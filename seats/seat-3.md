@@ -298,3 +298,11 @@ run_file: docs/runs/phase4/j11-handover-cmc.md
 wait_for: none
 done_when: report: j11-handover-cmc prepped after HR3
 note: first prep against today's main (0e0856ac1: HR3 #365, #370, J10, VC1 merged; or later). Take origin/main by a merge commit (slice-integration §5); renumber this slice's migrations after main's last (0357) with renumber-migrations.mjs, journal times after main's; db:generate no changes; DATABASE's numbers corrected. Redefinitions against main's latest, every line kept: the milestones and app.whatsapp_queue_milestone() (J9's 0331 or later), J4's subsidy guard and J10's objects (0353–0355), D2's dispatch definers, app.platform_only_permissions() (HR3's 0357); the new Handover tab changes the project pictures (review M2): remake them. js-budget.json: the menu slice has merged; drop any raise of a shared page that passes without it; new pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify (J9's visits race test and fail-closed's pin_codes case are known: rerun once, clearing db's vitest results cache for the latter). Report: j11-handover-cmc prepped after HR3. J8 (0358–0359) and AG1 merge before it: the lead renumbers at its pull request.
+
+lane: 412
+role: prep
+branch: feat/j11-handover-cmc
+run_file: docs/runs/phase4/j11-handover-cmc.md
+wait_for: none
+done_when: report: j11-handover-cmc prepped after HR3
+note: continue J11's prep (blocked at the phone baselines, 91becd9ac: five project tabs run past a 400 px screen). The lead's decision: the project page's tab bar wraps (`flex-wrap`, as schedule-screen.tsx's tab bar does), keeping the tabs whole and the border under the last row; no other layout change. Check the dialog cut on its left and the two element pictures taken off target return to normal with it. Rerun the web unit tests and lint on the folder; then phone's update and verify, each on a fresh database; desktop-light and desktop-dark again only if a desktop picture changes (it should not: five tabs fit). Report: j11-handover-cmc prepped after HR3.
