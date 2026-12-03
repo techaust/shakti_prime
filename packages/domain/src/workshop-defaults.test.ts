@@ -62,6 +62,11 @@ describe('workshop defaults', () => {
         },
         // J9 visit booking
         visitMinutes: 120,
+        // J11 handover, warranty and the CMC register
+        handover: {
+          warrantyStartsAt: 'handover',
+          cmc: { termYears: 5, reminderDaysBefore: 30 },
+        },
       },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },

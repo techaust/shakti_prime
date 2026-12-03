@@ -57,6 +57,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   // D2: the arrival photo, by whoever records the arrival; the challan's PDF, by the worker.
   arrival_photo: { key: 'inventory.dispatch.write', scope: 'entity' },
   challan_pdf: { key: 'files.process', scope: 'entity' },
+  // J11: a project's handover kit, by the worker.
+  handover_kit_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold

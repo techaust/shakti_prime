@@ -168,3 +168,5 @@ export { documentRequests, documentIntakes, documentSettings } from './document-
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+export { projectHandovers, cmcRegister } from './handover';

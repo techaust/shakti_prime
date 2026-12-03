@@ -58,6 +58,9 @@ export const FILE_PURPOSES = [
   // the delivery challan's PDF the render worker printed (docs/03-roadmap-appendix/phase3.md §8.1).
   'arrival_photo',
   'challan_pdf',
+  // J11: a project's handover kit the render worker printed, read with its handover
+  // (docs/03-roadmap-appendix/phase4.md §9.1).
+  'handover_kit_pdf',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;

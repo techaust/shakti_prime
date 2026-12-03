@@ -146,6 +146,11 @@ export const serials = pgTable(
     /** The goods receipt line it came in on (U2). */
     receiptLineId: uuid('receipt_line_id').references((): AnyPgColumn => goodsReceiptLines.id),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    /**
+     * J11: the day the customer's warranty starts, set at the project's handover (the handover day,
+     * or the delivery day as the workshop names); null until then.
+     */
+    warrantyStartsOn: date('warranty_starts_on'),
     warrantyUntil: date('warranty_until'),
     supplierWarrantyUntil: date('supplier_warranty_until'),
     dcrValidatedAt: timestamp('dcr_validated_at', { withTimezone: true }),
@@ -169,6 +174,11 @@ export const serials = pgTable(
       sql`(${t.state} in ('in_stock', 'reserved', 'picked', 'faulty') and ${t.binId} is not null)
           or (${t.state} in ('with_customer', 'with_supplier', 'scrapped') and ${t.binId} is null)
           or ${t.state} = 'in_transit'`,
+    ),
+    // J11: a warranty never ends before it starts.
+    check(
+      'serials_warranty_dates_check',
+      sql`${t.warrantyStartsOn} is null or ${t.warrantyUntil} is null or ${t.warrantyStartsOn} <= ${t.warrantyUntil}`,
     ),
     index('serials_entity_item_idx').on(t.entityId, t.itemId),
     // A goods receipt's serials, for its reversal (U2).

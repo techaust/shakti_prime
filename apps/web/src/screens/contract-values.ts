@@ -1019,6 +1019,8 @@ export const FILE_PURPOSES = [
   // D2: a dispatch's arrival photo and its challan's PDF.
   'arrival_photo',
   'challan_pdf',
+  // J11: a project's handover kit.
+  'handover_kit_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */

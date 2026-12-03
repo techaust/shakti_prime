@@ -35,6 +35,8 @@ describe('file purposes', () => {
         'expense_receipt',
         'arrival_photo',
         'challan_pdf',
+        // J11: a project's handover kit.
+        'handover_kit_pdf',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({

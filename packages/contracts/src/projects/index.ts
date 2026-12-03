@@ -10,3 +10,5 @@ export * from './schedule';
 export * from './subsidy';
 // J9 visit booking
 export * from './visits';
+// J11 Handover, warranty and the CMC register
+export * from './handover';

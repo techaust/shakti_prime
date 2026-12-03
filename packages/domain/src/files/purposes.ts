@@ -18,11 +18,13 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * the provider call it is the transcript of, under its lead's rule (`files_call_transcript_read`);
  * `document` reads it with the customer document that names it, under the documents' rule (a
  * sensitive one only with `documents.sensitive.read`), and its uploader until it is filed
- * (`files_customer_document_read`); null hides it from every request.
+ * (`files_customer_document_read`); `handover` reads it with the project handover that names it as
+ * its kit, under the handover's rule (`files_handover_kit_read`, J11); null hides it from every
+ * request.
  */
 export interface FilePurposeRule {
   write: Requirement | null;
-  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | null;
+  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | 'handover' | null;
 }
 
 const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
@@ -102,6 +104,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
     read: 'inventory.stock.read',
   },
   challan_pdf: { write: needs('files.process', 'entity'), read: 'inventory.stock.read' },
+  // J11: a project's handover kit, stored by the render worker and read only with its handover, by
+  // whoever reads the project (docs/03-roadmap-appendix/phase4.md §9.1).
+  handover_kit_pdf: { write: needs('files.process', 'entity'), read: 'handover' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */
@@ -111,7 +116,8 @@ export function filePurposeGrant(purpose: FilePurpose, access: 'write' | 'read')
     return rule.read === 'vault' ||
       rule.read === 'thread' ||
       rule.read === 'call' ||
-      rule.read === 'document'
+      rule.read === 'document' ||
+      rule.read === 'handover'
       ? null
       : rule.read;
   }
