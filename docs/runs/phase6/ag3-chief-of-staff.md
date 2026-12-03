@@ -323,3 +323,6 @@ Shared registration points take one line or one block each, kept together under 
 - At the merge: AG1 adds `amount_in_answer` and `cost_in_answer` too; keep one of each in the union.
 
 ## Review
+
+### 03-12-2026, the lead's cloud VM (worktree `ag3-chief-of-staff`, Postgres 54331): slice-reviewer, Tier A (in progress)
+Reviewed `ae6d6ed1` against `origin/main`. The security suite is running on the slot's database; the findings follow when it ends.
