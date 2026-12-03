@@ -1198,7 +1198,7 @@
     "briefing": {
       "heading": "This morning",
       "listCaption": "What is waiting this morning",
-      "writtenAt": "Summary written at {time}",
+      "writtenAt": "Summary written at <at>{time}</at>",
       "noSummary": "There is no written summary this morning. The figures below are up to date.",
       "nothingWaiting": "Nothing is waiting on your team this morning.",
       "since": "Oldest since {when}",

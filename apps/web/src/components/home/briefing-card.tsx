@@ -68,11 +68,8 @@ export async function BriefingCard({
                 <p>{card.narrative.text}</p>
                 <p className="text-text-muted text-sm">
                   {t.rich('writtenAt', {
-                    time: () => (
-                      <time dateTime={card.narrative?.writtenAt}>
-                        {formatTime(card.narrative?.writtenAt ?? '')}
-                      </time>
-                    ),
+                    time: formatTime(card.narrative.writtenAt),
+                    at: (chunks) => <time dateTime={card.narrative?.writtenAt}>{chunks}</time>,
                   })}
                 </p>
               </div>

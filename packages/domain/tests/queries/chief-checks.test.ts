@@ -244,9 +244,9 @@ describe('the cash figure', () => {
     expect(await as(chief, (c) => runChiefChecks(c, NOW, ['cash_received']))).toEqual([]);
     const seen = await as(chief, async ({ tx }) => {
       const { from, to } = cashWindow(NOW);
-      return (await tx.execute(receivedBetweenSql([E], from, to))) as unknown as unknown[];
+      return tx.execute(receivedBetweenSql([E], from, to));
     });
-    expect(seen).toEqual([]);
+    expect(seen.length).toBe(0);
   });
 });
 
