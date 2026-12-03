@@ -91,7 +91,9 @@ grant execute on function app.role_may_hold(text, text) to app_user;
 --> statement-breakpoint
 
 -- 4. Who is told the briefing is ready: every Executive and General Manager of the company who may
---    still receive notices there. For the notify worker (notifications.send) alone.
+--    still receive notices there and whose role there holds every grant the briefing is read with
+--    (chief_briefings_read), at company scope or wider, so nobody is told of a briefing they cannot
+--    read. For the notify worker (notifications.send) alone.
 create or replace function app.notice_briefing_people(p_entity smallint)
   returns table (user_id uuid)
   language plpgsql stable security definer set search_path = '' as $$
@@ -104,6 +106,12 @@ begin
      where uer.entity_id = p_entity
        and r.key in ('executive', 'general_manager')
        and app.notice_recipient_ok(uer.user_id, p_entity)
+       and (select pg_catalog.count(distinct rp.permission_key)
+              from public.role_permissions rp
+             where rp.role_id = uer.role_id
+               and rp.scope in ('entity', 'all')
+               and rp.permission_key in ('reports.read', 'crm.lead.read', 'crm.account.read',
+                                         'projects.read', 'inventory.stock.read')) = 5
      order by uer.user_id;
 end
 $$;

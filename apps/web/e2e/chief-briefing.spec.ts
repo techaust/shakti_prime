@@ -36,21 +36,19 @@ test.describe('as an Executive', () => {
     await expect(region.locator('time')).toHaveAttribute('datetime', /\dT\d/);
     await expect(region.getByText(/margin|profit|cost|rate\b/i)).toHaveCount(0);
     await expectNoAxeViolations(page);
+    // The card alone, its live counts and times masked: the other journeys change company 1's
+    // figures, so the picture holds the seed's summary and the card's shape only.
+    const list = region.getByRole('list', { name: 'What is waiting this morning' });
     await snap(page, 'chief-briefing-card', {
-      mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
+      element: region,
+      mask: [list, region.getByText(/came in over the last 7 days/), page.locator('time')],
     });
 
-    // A check that found something opens its own list.
-    const list = region.getByRole('list', { name: 'What is waiting this morning' });
-    const links = list.getByRole('link');
-    if ((await links.count()) > 0) {
-      const first = links.first();
-      const href = await first.getAttribute('href');
-      await first.click();
-      await expect(page).toHaveURL(new RegExp(`${href ?? ''}$`));
-    } else {
-      await expect(region.getByText('Nothing is waiting on your team this morning.')).toBeVisible();
-    }
+    // The seed's lead with no owner: the leads check links to the leads list.
+    const leads = list.getByRole('link', { name: /leads? (has|have) no owner/ });
+    await expect(leads).toBeVisible();
+    await leads.click();
+    await expect(page).toHaveURL(/\/leads$/);
   });
 
   test('finds the notice of the briefing in the notification centre', async ({ page }) => {

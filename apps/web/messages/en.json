@@ -1203,6 +1203,7 @@
       "nothingWaiting": "Nothing is waiting on your team this morning.",
       "since": "Oldest since {when}",
       "firstLapses": "First lapses {when}",
+      "lapsedAt": "Lapsed at {when}",
       "lapsed": "{count, plural, one {# has already lapsed} other {# have already lapsed}}",
       "pastLimit": "{count, plural, one {# past its time limit} other {# past their time limit}}",
       "noLimit": "No time limit is set",

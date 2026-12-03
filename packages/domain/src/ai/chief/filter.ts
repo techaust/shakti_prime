@@ -4,7 +4,8 @@ import {
   type ChiefFactsDto,
 } from '@shakti/contracts';
 import { NUMBER_WORDS, collectFigures } from '../ask/grounding';
-import { claimsIn, hasOtherScript, SPELLED_OUT } from '../concierge/claims';
+import { claimsIn, hasOtherScript, sentencesOf, SPELLED_OUT } from '../concierge/claims';
+import { asciiDigits } from '../../privacy/model-text';
 import { copilotTextProblem } from '../copilot/filter';
 import { AGENT_DEFAULTS } from '../agent-defaults';
 
@@ -21,9 +22,35 @@ import { AGENT_DEFAULTS } from '../agent-defaults';
 const COST_WORDS =
   /(?<![\p{L}\p{N}])(?:cost\p{L}*|margin\p{L}*|rates?|rated|pric\p{L}*|profit\p{L}*|discount\p{L}*|markup\p{L}*|mark-up|landed|valuation)(?![\p{L}\p{N}])/iu;
 
-/** A currency or a share, written any way: a sign, a word, an Indian magnitude. */
+/**
+ * A currency, a share or a word of money owed or worth, written any way: a sign, a currency's name,
+ * an Indian magnitude, or a word such as owes, outstanding, balance, valued or billing. None has a
+ * place in a briefing of counts and ages.
+ */
 const MONEY_WORDS =
-  /[₹$€£%]|(?<![\p{L}\p{N}])(?:rs\.?|inr|rupee\p{L}*|rupaye|rupiya|lakhs?|lacs?|crores?|percent\p{L}*|per\s+cent|pct)(?![\p{L}\p{N}])/iu;
+  /[₹$€£¥%]|(?<![\p{L}\p{N}])(?:rs\.?|inr|usd|dollars?|euros?|pounds?|paise|paisa|rupee\p{L}*|rupaye|rupiya|lakhs?|lacs?|crores?|percent\p{L}*|per\s+cent|pct|owes?|owed|owing|outstanding|balances?|dues|valued?|values|worth|billing|billed|invoic\p{L}*|receivables?|payables?|amounts?|sums?|totals?|cash|money|funds?)(?![\p{L}\p{N}])/iu;
+
+/** A figure with a magnitude after it, joined or spaced: 4k, 4 k, 2L, 3 cr, 5 mn, 2 thousand. */
+const MAGNITUDE =
+  /\d(?:[.,]?\d)*\s*(?:k|m|mn|bn|b|cr|crs|l|lac|lacs|lakhs?|crores?|hundreds?|thousands?|millions?|billions?)(?![\p{L}\p{N}])/iu;
+
+/** A figure said to be held, due or owed, or a word of money owed before a figure. */
+const OWED_FIGURE =
+  /\d+\s+(?:(?:is|are|was|were)\s+)?(?:held|due|owed|outstanding|pending|payable)(?![\p{L}])|(?<![\p{L}])(?:due|balance|owes?|owed)\s+(?:(?:of|is|was|at)\s+)?\d/iu;
+
+/**
+ * A figure joined to anything but space or plain punctuation: `4/6`, `1st`, `2-3`, `#4`, `4:30`,
+ * `-2`. Only a count standing alone may be a count of the facts.
+ */
+function joinedFigure(text: string): boolean {
+  for (const m of text.matchAll(/\d+/g)) {
+    const before = text.slice(0, m.index).slice(-1);
+    const after = text.slice(m.index + m[0].length);
+    if (/[\p{L}\p{N}/.,:#@+\-]/u.test(before)) return true;
+    if (/^(?:[\p{L}/:%#@+]|[.,\-]\d)/u.test(after)) return true;
+  }
+  return false;
+}
 
 /**
  * Words a narrative may begin a sentence with or set in capitals besides the people and the
@@ -74,6 +101,19 @@ export function offerableName(name: string): boolean {
   if (copilotTextProblem(text) !== undefined) return false;
   if (claimsIn(text).some((c) => c.kind !== 'number' && c.kind !== 'date')) return false;
   return !words.every((w) => NUMBER_WORD_SET.has(w.toLowerCase()) || claimsIn(w).length > 0);
+}
+
+/**
+ * Whether a text names a cost, margin, rate or price (`cost_in_answer`), or money in any form: a
+ * currency, a share, a word of money owed or worth, a figure with a magnitude, or a figure held,
+ * due or owed (`amount_in_answer`). Needs no facts, so `agents.briefing.record` asks it again.
+ */
+export function moneyProblem(text: string): 'cost_in_answer' | 'amount_in_answer' | undefined {
+  if (COST_WORDS.test(text)) return 'cost_in_answer';
+  if (MONEY_WORDS.test(text) || MAGNITUDE.test(text) || OWED_FIGURE.test(text)) {
+    return 'amount_in_answer';
+  }
+  return undefined;
 }
 
 /** The text with each of `names` blanked where it is written whole, longest first. */
@@ -134,13 +174,14 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
 
   const names = factNames(facts);
   const free = withoutNames(narrative, names);
-  if (COST_WORDS.test(free)) return { filtered: 'cost_in_answer' };
-  if (MONEY_WORDS.test(free)) return { filtered: 'amount_in_answer' };
+  const money = moneyProblem(free);
+  if (money !== undefined) return { filtered: money };
 
   const claims = claimsIn(free);
   if (claims.some((c) => c.kind === 'money')) return { filtered: 'amount_in_answer' };
 
-  // Every figure is one the facts give, in digits; a number in words is never one.
+  // Every figure is one the facts give, in digits standing alone; a number in words is never one.
+  if (joinedFigure(asciiDigits(free.normalize('NFKC')))) return { filtered: 'fact_not_grounded' };
   const allowed = factFigures(facts);
   for (const claim of claims) {
     if (claim.kind !== 'number') continue;
@@ -149,12 +190,16 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
     }
   }
 
-  // Every word set in a capital is a plain word, or a word of a name the facts give.
+  // Every word set in a capital inside a sentence is a plain word, or a word of a name the facts
+  // give; the word that opens a sentence is capitalised by grammar and read as a name only when it
+  // is one the facts give (so an ordinary opening passes).
   const known = new Set(names.flatMap(wordsOf).map((w) => w.toLowerCase()));
-  for (const word of wordsOf(narrative)) {
-    if (!/^\p{Lu}/u.test(word)) continue;
-    const lower = word.toLowerCase();
-    if (!PLAIN_WORDS.has(lower) && !known.has(lower)) return { filtered: 'unknown_person' };
+  for (const sentence of sentencesOf(narrative)) {
+    for (const [i, word] of wordsOf(sentence).entries()) {
+      if (i === 0 || !/^\p{Lu}/u.test(word)) continue;
+      const lower = word.toLowerCase();
+      if (!PLAIN_WORDS.has(lower) && !known.has(lower)) return { filtered: 'unknown_person' };
+    }
   }
   return { narrative };
 }

@@ -1,5 +1,6 @@
 import { ChiefBriefingDto, DomainError, newId, RecordChiefBriefingInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
+import { moneyProblem } from '../../ai/chief/filter';
 import { copilotTextProblem } from '../../ai/copilot/filter';
 import { defineCommand } from '../../command/define-command';
 import { isAgent } from '../../command/run-command';
@@ -11,8 +12,8 @@ import { requireEntity } from '../crm/opportunity-shared';
  * Staff records a company's morning briefing for one day in India, as its own principal
  * (`agents.briefing.write`, held by `agent:chief` alone; the insert policy asks for that role and
  * for a run of the company it recorded itself). The narrative is the one its output filter passed,
- * checked again for identity and contact numbers, instructions and links, and masked again before
- * it is stored. A company gets one briefing a day: a second is refused
+ * checked again for identity and contact numbers, instructions, links and money, cost or rate
+ * words, and masked again before it is stored. A company gets one briefing a day: a second is refused
  * (`chief_briefing_recorded`). The audit row keeps the day, how many checks it was made from and
  * the narrative's length, never its words; the event names the briefing alone.
  */
@@ -38,9 +39,12 @@ export const recordChiefBriefing = defineCommand({
         reason: 'agent_action_not_open',
       });
     }
-    // Checked again as the output filter checks any agent's text: no identity number, contact
-    // detail, instruction or link.
-    if (copilotTextProblem(input.narrative) !== undefined) {
+    // Checked again as the output filters check them, with no facts needed: no identity number,
+    // contact detail, instruction or link, and no money, share, cost, margin, rate or price.
+    if (
+      copilotTextProblem(input.narrative) !== undefined ||
+      moneyProblem(input.narrative) !== undefined
+    ) {
       throw new DomainError('validation_failed', 'the briefing did not pass the output filter', {
         reason: 'chief_briefing_refused',
       });

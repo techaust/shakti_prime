@@ -72,10 +72,49 @@ describe('filterChiefNarrative', () => {
   });
 
   it('refuses a name that is not the facts’ or the company’s', () => {
-    expect(reason('Suresh has 4 leads.')).toBe('unknown_person');
+    expect(reason('4 leads wait for Suresh.')).toBe('unknown_person');
+    expect(reason('4 leads have no owner; Suresh Patel could take them.')).toBe('unknown_person');
     expect(reason('The quote of Kisan Agro lapses.')).toBe('unknown_person');
     expect(reason('At Shakti Motor Pumps, 4 leads wait.')).toBe('kept');
     expect(reason('Sunita Rao’s quote lapses within 18 hours.')).toBe('kept');
+  });
+
+  it('lets an ordinary sentence opening pass, a word capitalised by grammar alone', () => {
+    for (const text of [
+      'However, 4 leads have no owner.',
+      'Your team has 4 leads with no owner.',
+      'Several quotes lapse within 18 hours: 3 in all.',
+      'Next, 2 orders are held for credit.',
+    ]) {
+      expect(reason(text)).toBe('kept');
+    }
+  });
+
+  it('refuses money in any form, and any figure not standing alone (review finding 1)', () => {
+    for (const text of [
+      '4k is held for credit.',
+      '4 k held for credit.',
+      '4 dollars held.',
+      'Ramesh Kumar owes 4.',
+      'the outstanding is 3',
+      '3 quotes are valued at 18.',
+      'billing value 18',
+      '2 L are held for credit.',
+      '3 cr is waiting.',
+      '4 mn waits.',
+      '2 is held for credit.',
+      '4 is due today.',
+      'A balance of 3 waits.',
+      '$4 waits.',
+      '4 USD waits.',
+    ]) {
+      expect({ text, reason: reason(text) }).toEqual({ text, reason: 'amount_in_answer' });
+    }
+    for (const text of ['4/6 leads have no owner.', 'The 1st lead has no owner.', '2-3 leads wait.']) {
+      expect({ text, reason: reason(text) }).toEqual({ text, reason: 'fact_not_grounded' });
+    }
+    // Held for credit, as a count of orders, is the check's own words.
+    expect(reason('2 orders are held for credit.')).toBe('kept');
   });
 
   it('refuses a link, a phone or identity number and an instruction', () => {

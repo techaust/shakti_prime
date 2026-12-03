@@ -498,6 +498,8 @@ export const CHIEF_BRIEFING = {
   company: { entityId: 1, name: 'Shakti Supreme' },
   narrative:
     'The leads with no owner and the orders held for credit come first this morning. The figures below show what else is waiting.',
+  /** An open lead of the company with no owner, so the card's leads check always links. */
+  unownedLead: { customer: 'Mohan Lal Kumawat', phoneEnding: '4410' },
 } as const;
 
 /**

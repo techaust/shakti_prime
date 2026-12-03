@@ -1283,7 +1283,7 @@ await ensureTriageJourney(ids.executive ?? '', ids.snapshotCaller ?? '');
 await ensureAutonomyJourney(ids.executive ?? '');
 // AG3: today's morning briefing of the journeys' first company, recorded as the Chief of Staff.
 progress('the morning briefing');
-await ensureChiefBriefingJourney();
+await ensureChiefBriefingJourney(ids.executive ?? '');
 
 progress('the UAT journeys');
 const uat = await ensureUatJourneys(ids.executive ?? '');

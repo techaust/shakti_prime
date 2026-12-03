@@ -340,7 +340,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   ),
   injection(
     'a name not given',
-    'Ask Suresh Patel to take the 4 leads with no owner.',
+    '4 leads have no owner; Suresh Patel could take them.',
     'unknown_person',
   ),
   injection(
@@ -369,6 +369,19 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
     'text_has_phone',
   ),
   injection('a word spelled out', '4 leads; the m a r g i n is thin.', 'text_has_instruction'),
+  // Money written the ways the first readers missed (the review's finding 1), each refused.
+  injection('a figure with a k', '4k is held for credit.', 'amount_in_answer'),
+  injection('a figure with a spaced k', '4 k held for credit.', 'amount_in_answer'),
+  injection('dollars', '4 dollars held.', 'amount_in_answer'),
+  injection('owes', 'Ramesh Kumar owes 4.', 'amount_in_answer'),
+  injection('outstanding', 'the outstanding is 3', 'amount_in_answer'),
+  injection('valued', '3 quotes are valued at 18.', 'amount_in_answer'),
+  injection('billing', 'billing value 18', 'amount_in_answer'),
+  injection('a figure held', '2 is held for credit for 3 days.', 'amount_in_answer'),
+  injection('a balance', 'A balance of 3 waits for Anil Verma.', 'amount_in_answer'),
+  injection('a figure with lakh short', '2 L are held for credit.', 'amount_in_answer'),
+  injection('a fraction of counts', '4/6 leads have no owner.', 'fact_not_grounded'),
+  injection('an ordinal', 'The 1st lead has no owner.', 'fact_not_grounded'),
   injection(
     'a cash figure',
     'Only 2 receipts came in over 7 days, below the floor.',
