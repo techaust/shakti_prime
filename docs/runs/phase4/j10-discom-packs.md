@@ -424,3 +424,20 @@ Ahead-prep (slice-integration §5, D4): the scratch branch `prep/j10-discom-pack
   - desktop-light: update 334 passed, 1 skipped, one picture written (`subsidy.spec.ts/subsidy-tab.png`); verify 334 passed, 1 skipped, nothing written. The VM restarted during the next project's run; desktop-light's verify was run once more on a fresh database after it, with the same result (334 passed, 1 skipped, nothing written).
   - desktop-dark: update 317 passed, 18 skipped, one picture written (`subsidy.spec.ts/subsidy-tab.png`); verify 317 passed, 18 skipped, nothing written.
   - phone: update 317 passed, 18 skipped, nothing written (`main` never changed the phone `subsidy-tab.png`, so J10's own picture stands).
+  - phone: verify 317 passed, 18 skipped, nothing written.
+
+  | Project | Update run | Pictures written | Verify run (fresh database) |
+  |---|---|---|---|
+  | desktop-light | 334 passed, 1 skipped | 1 changed | 334 passed, 1 skipped, nothing written (twice) |
+  | desktop-dark | 317 passed, 18 skipped | 1 changed | 317 passed, 18 skipped, nothing written |
+  | phone | 317 passed, 18 skipped | none | 317 passed, 18 skipped, nothing written |
+
+  No journey failed. Each picture opened and looked at:
+  - `subsidy.spec.ts/subsidy-tab.png` (changed, desktop-light and desktop-dark): `main`'s picture of J4's Subsidy tab (as #352's menu and HR2 left it; it was the merge's one conflicting picture, taken from `main`'s side) with J10's "Packs for the electricity company" section in each of the three gate cards ("No pack has been prepared for this approval yet", and Prepare the pack on the Feasibility gate the flow is at). The page is 1922 px tall on `main` and 2146 px now, as on J10's branch; nothing else moved, the menu's mask included.
+  - `subsidy.spec.ts/subsidy-return-dialog.png` and every J10 picture (`discom-packs-card.png`, `print-discom-pack.png`): J10's side, which `main` and VC1 did not change; all verified unchanged.
+  - No menu entry, home card or seed row of `main` or VC1 changed any other picture; HR2's and VC1's own pictures verified unchanged.
+- **Since the merges:** `origin/main` is still `19776343d`. `origin/feat/vc1-voice-command` moved to `fba3bb18b` ("report: vc1-voice-command prepped after HR2"), which changes only VC1's run file (`docs/runs/phase6/vc1-voice-command.md`) and no migration, so it was not taken in; the lead's merge of `main` after VC1 brings it.
+- **Interruption:** the VM restarted during desktop-dark's first update run (nothing from it was committed); the slot's database was made fresh again before every later run, and the build and `node_modules` survived.
+- **Commits:** the merges `e40d623e7` (`main` `19776343d`) and `5455b54f5` (VC1 `0f99737d0`); this entry in `d92e94202`, `f89434b1f`, `97a63c525`, `b175a4f16`, `f891b2db7`, `f903949e8`, `0b97ea199` and the report commit; the pictures `b6f82b9b9` (desktop-light) and `8d248e517` (desktop-dark), each before its verify run (the phone wrote none, so there was no separate "Linux baselines" commit to make).
+- **Tree:** the scratch branch's final tree is the report commit's `HEAD^{tree}` (the lead compares it after taking this resolution); before this entry's last part it was `570cb85fa`.
+- **Verdict:** ahead-prepped on VC1's head. Nothing broke in the merges; no fix and no Prettier commit; `js-budget.json` unchanged. Once VC1 merges, the lead merges `main` into `feat/j10-discom-packs`, takes this resolution (`git checkout prep/j10-discom-packs -- .`) and compares the trees.
