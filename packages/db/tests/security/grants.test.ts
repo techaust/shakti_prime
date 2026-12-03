@@ -188,6 +188,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     copilot_notes: { i: true, u: false },
     // Written only through the voice definers (0190): app_user reads it and nothing more.
     voice_sessions: { i: false, u: false },
+    // VC1: a proposal is filed by its person's Command session and changes only its decision
+    // (state, decided_at and result_id, column grants); nobody removes one but the anonymisation.
+    voice_commands: { i: true, u: false },
     // U1: a vendor and an item link change only their own columns (column grants); contacts are
     // replaced as a set and a link removed when the vendor stops supplying the item; a supplier
     // quote is written once and changes only its withdrawal (column grants).
@@ -258,6 +261,10 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // FN5: job costs and a month's reimbursements are written by their definers alone.
     job_cost_entries: { i: false, u: false },
     expense_reimbursements: { i: false, u: false },
+    // HR2: a request changes column by column (its decision), so it keeps its person, day, times
+    // and reason; a decision on a check-in is append-only.
+    regularisations: { i: true, u: false },
+    attendance_event_reviews: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -315,6 +322,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     subsidy_applications: { i: false, u: false },
     subsidy_gates: { i: false, u: false },
     subsidy_gate_events: { i: false, u: false },
+    // J10: a pack is added only by app.request_discom_pack() and made ready only by
+    // app.attach_discom_pack() (discom-packs.test.ts).
+    discom_packs: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
   };
@@ -622,6 +632,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',
+      // HR2: the approved leave days, a person's or the lists' people's facts, whether a team reader
+      // manages a person (the check-ins', requests' and reviews' policies) and the team roster.
+      'app.attendance_leave_days(uuid[],date,date)',
+      'app.attendance_manages(uuid)',
+      'app.attendance_people(uuid[])',
+      'app.attendance_person(uuid)',
+      'app.attendance_roster(smallint,text,uuid,integer,date)',
       // A customer's opt-out by the dial rules, for the queue, the leads list and Show number (E1).
       'app.call_opt_out(uuid)',
       // A caller profile is read by its person and by whoever manages them, and the converters
@@ -639,6 +656,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J10: a pack for the electricity company, the render worker's print loader.
+      'app.discom_pack_for_print(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.

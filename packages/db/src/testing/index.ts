@@ -435,6 +435,9 @@ export const ENTITY_TABLES = [
   // a person's own Talk to Shakti sessions, and everyone's to the Executive, read in a request
   // covering every company the session covers (docs/03-roadmap-appendix/phase2.md §7.5)
   'voice_sessions',
+  // VC1: a spoken request's proposals, read only by their own person in a request covering the
+  // proposal's company (docs/03-roadmap-appendix/phase6.md §5)
+  'voice_commands',
   // U1: the group's vendor master, read acting in any company with inventory.stock.read or
   // procurement.po.write; supplier quotes, of the group or of one company, read only with
   // procurement.rate.read (docs/03-roadmap-appendix/phase3.md §6.3)
@@ -511,6 +514,11 @@ export const ENTITY_TABLES = [
   // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
   'job_cost_entries',
   'expense_reimbursements',
+  // HR2: requests to correct a day and the decisions on check-ins under review, read by the
+  // person, by hr.attendance.read for the company or for the people the caller manages, and by HR
+  // (docs/03-roadmap-appendix/phase5.md §7.4)
+  'regularisations',
+  'attendance_event_reviews',
   // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
   // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
   // phase5.md §6.1)
@@ -575,6 +583,9 @@ export const ENTITY_TABLES = [
   'subsidy_applications',
   'subsidy_gates',
   'subsidy_gate_events',
+  // J10: a gate's DISCOM packs, read with the project (projects.read for the company, or at `own`
+  // scope by a person on it) (docs/03-roadmap-appendix/phase4.md §8.3)
+  'discom_packs',
   // J9: the times the Concierge offered a chat's customer for a visit, read by whoever reads the
   // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
   // §8.2)

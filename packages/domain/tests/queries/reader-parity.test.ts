@@ -77,6 +77,8 @@ import { searchPeople } from '../../src/queries/admin/search-people';
 import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit';
 import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue-queries';
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
+// VC1 Voice Command mode.
+import { listVoiceCommands } from '../../src/queries/voice/commands';
 // U1 vendors and supplier quotes.
 import {
   getVendor,
@@ -203,6 +205,15 @@ import {
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
+// HR2 attendance review
+import {
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from '../../src/queries/hr/attendance';
 // Q1 labels
 import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import {
@@ -330,6 +341,9 @@ import {
   readSubsidyFlow,
 } from '../../src/queries/projects/subsidy';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
+// J10 DISCOM packs
+import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
+import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-print';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -436,6 +450,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // U1: the vendor list, and a vendor sheet asked for a vendor that does not exist.
   listVendors: (ctx) => listVendors(ctx, { limit: 20, includeArchived: true }),
   getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
+  // VC1: the person's open spoken proposals.
+  listVoiceCommands: (ctx) => listVoiceCommands(ctx, {}),
   // The comparison of company 1, judged on one day on both pools (review L11).
   readQuoteComparison: (ctx) => readQuoteComparison(ctx, { entityId: 1 }, QUOTES_AT),
   // J3: a customer's documents, one document and the company's requirements.
@@ -688,6 +704,16 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
   listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
   listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
+  // HR2 attendance review: company 1's lists and a past month, judged at one moment.
+  readMyAttendanceMonth: (ctx) => readMyAttendanceMonth(ctx, { month: '2026-10' }, QUOTES_AT),
+  readTeamAttendanceDay: (ctx) =>
+    readTeamAttendanceDay(ctx, { entityId: 1, date: '2026-10-05', cursor: null }, QUOTES_AT),
+  readTeamAttendanceMonth: (ctx) =>
+    readTeamAttendanceMonth(ctx, { entityId: 1, month: '2026-10', cursor: null }, QUOTES_AT),
+  listCheckInsToReview: (ctx) => listCheckInsToReview(ctx, { entityId: 1, cursor: null }),
+  listRegularisations: (ctx) =>
+    listRegularisations(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  listAttendanceSites: (ctx) => listAttendanceSites(ctx, { entityId: 1 }),
   // H2 reservations and availability
   readLineAvailability: (ctx) =>
     readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),
@@ -703,6 +729,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
   listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
+  // J10: a project's packs for the electricity company, and the render worker's print loader.
+  listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
+  loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
   // J6 QC checklists, inspections and cost lines
   getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
   listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),

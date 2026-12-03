@@ -1,4 +1,9 @@
 import type {
+  // HR2 attendance review and regularisation
+  AttendanceDayMark,
+  AttendanceDayStatus,
+  CheckInReviewDecision,
+  RegularisationState,
   // RP1a the report library
   FunnelGroup,
   QuoteOrderGroup,
@@ -155,6 +160,7 @@ import type {
   // H2 reservations
   AvailabilityStatus,
   ReservationState,
+  VoiceCommandState,
   // J2 customer loans
   CustomerLoanState,
   LoanDispatchGate,
@@ -289,6 +295,8 @@ export const INBOUND_CALL_SERIES_VALUES = [
 export const VOICE_SESSION_MODE_VALUES = [
   'teach',
   'ask',
+  // VC1 Voice Command mode
+  'command',
 ] as const satisfies readonly VoiceSessionMode[];
 
 /** A company's channels (`ENTITY_CHANNEL_KINDS`), in the order Settings › Companies lists them. */
@@ -1011,6 +1019,8 @@ export const FILE_PURPOSES = [
   // D2: a dispatch's arrival photo and its challan's PDF.
   'arrival_photo',
   'challan_pdf',
+  // J10: a gate's DISCOM pack.
+  'discom_pack_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1056,6 +1066,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2 purchase orders.
   'purchase_order',
+  // J10: a gate's DISCOM pack.
+  'discom_pack',
 ] as const satisfies readonly PdfDocumentType[];
 
 export const FILE_SANITISING = [
@@ -1307,6 +1319,50 @@ export const EXPENSE_CLAIM_STATES = [
 /** The most lines a claim carries (`EXPENSE_CLAIM_MAX_LINES`). */
 export const EXPENSE_CLAIM_MAX_LINES = 30;
 
+// HR2 attendance review and regularisation
+/** The states of a request to correct a day, in the order the machine moves through them. */
+export const REGULARISATION_STATES = [
+  'requested',
+  'approved',
+  'rejected',
+  'cancelled',
+] as const satisfies readonly RegularisationState[];
+
+/** A decision on a check-in under review. */
+export const CHECK_IN_REVIEW_DECISIONS = [
+  'accepted',
+  'rejected',
+] as const satisfies readonly CheckInReviewDecision[];
+
+/** A day's status, the first that applies. */
+export const ATTENDANCE_DAY_STATUSES = [
+  'not_due',
+  'on_leave',
+  'holiday',
+  'weekly_off',
+  'waiting_review',
+  'absent',
+  'half_day',
+  'late',
+  'present',
+] as const satisfies readonly AttendanceDayStatus[];
+
+/** What is marked beside a day's status. */
+export const ATTENDANCE_DAY_MARKS = [
+  'late',
+  'no_check_out',
+  'regularised',
+  'outside_geofence',
+  'worked_on_day_off',
+] as const satisfies readonly AttendanceDayMark[];
+
+/** The shortest and longest reason or note (`ATTENDANCE_NOTE_MIN`, `ATTENDANCE_NOTE_MAX`). */
+export const ATTENDANCE_NOTE_MIN = 3;
+export const ATTENDANCE_NOTE_MAX = 300;
+
+/** The most check-ins one review decides (`CHECK_IN_REVIEW_MAX`). */
+export const CHECK_IN_REVIEW_MAX = 100;
+
 // FN5 expense approval and reimbursement
 /** The approvers' views of a company's claims (`EXPENSE_APPROVAL_VIEWS`). */
 export const EXPENSE_APPROVAL_VIEWS = [
@@ -1330,6 +1386,14 @@ export const RESERVATION_STATES = [
   'released',
   'lapsed',
 ] as const satisfies readonly ReservationState[];
+
+// VC1 Voice Command mode
+/** The states of a spoken task's proposal (`voice_command` machine). */
+export const VOICE_COMMAND_STATE_VALUES = [
+  'proposed',
+  'confirmed',
+  'discarded',
+] as const satisfies readonly VoiceCommandState[];
 
 // D2 dispatch, challans and the e-way bill gate
 /** A dispatch's kinds: a delivery, a collection at the hub, a transfer between hubs. */

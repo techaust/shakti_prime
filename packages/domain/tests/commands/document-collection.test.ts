@@ -867,6 +867,65 @@ describe('documents waiting for a person', () => {
     });
   });
 
+  it('page documents taken in the same microsecond across a page boundary, each once', async () => {
+    // More than a page of copies of one waiting document, all taken in at one instant with
+    // microseconds a millisecond cannot hold, and older than any other, so the first page ends
+    // inside the group.
+    const { intakeId } = await waiting(null);
+    const made = Array.from({ length: 55 }, () => newId());
+    const at = '2001-02-03T04:05:06.123456Z';
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const id of made) {
+          const [source, masked] = [newId(), newId()];
+          for (const [copy, column] of [
+            [source, 'source_file_id'],
+            [masked, 'masked_file_id'],
+          ] as const) {
+            await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                        sha256, status, scan_result, created_by, account_id)
+                     select ${copy}, f.entity_id, f.purpose, f.bucket, f.key || ${`-${copy}`}, f.name,
+                            f.content_type, f.size, f.sha256, f.status, f.scan_result, f.created_by,
+                            f.account_id
+                       from files f join document_intakes i on f.id = i.${tx(column)}
+                      where i.id = ${intakeId}`;
+          }
+          await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id,
+                     thread_id, message_id, source_file_id, state, sender_is_customer, scan_clean,
+                     masked_file_id, sensitive, classified_at, review_reason, created_by, created_at)
+                   select ${id}, entity_id, request_id, project_id, account_id, thread_id, message_id,
+                          ${source}, state, sender_is_customer, scan_clean, ${masked}, sensitive,
+                          classified_at, review_reason, created_by, ${at}::timestamptz
+                     from document_intakes where id = ${intakeId}`;
+        }
+      }),
+    );
+    try {
+      const seen: string[] = [];
+      let after: string | null = null;
+      for (let page = 0; page < 4; page++) {
+        const queue = await asPrincipal(manager, (ctx) =>
+          listDocumentQueue(ctx, { entityId: E, after }),
+        );
+        seen.push(...queue.items.map((i) => i.intakeId).filter((id) => made.includes(id)));
+        after = queue.next;
+        if (after === null || seen.length >= made.length) break;
+      }
+      expect(new Set(seen).size).toBe(seen.length);
+      expect(seen).toHaveLength(made.length);
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          const files = await tx<{ id: string }[]>`
+            select unnest(array[source_file_id, masked_file_id]) as id
+              from document_intakes where id = any(${made}::uuid[])`;
+          await tx`delete from document_intakes where id = any(${made}::uuid[])`;
+          await tx`delete from files where id = any(${files.map((f) => f.id)}::uuid[])`;
+        }),
+      );
+    }
+  });
+
   it('are filed by a person as the kind they choose, against the project’s own customer', async () => {
     const { customer, intakeId } = await waiting(null);
     const filed = await run<DocumentIntakeMoved>(manager, fileDocumentIntake, {

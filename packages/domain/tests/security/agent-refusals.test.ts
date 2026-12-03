@@ -640,6 +640,18 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'notifications.push.unsubscribe': { endpoint: 'https://fcm.googleapis.com/fcm/send/refused' },
   // Talk to Shakti is started by the person who speaks (docs/03-roadmap-appendix/phase2.md §7.5).
   'voice.session.start': { mode: 'ask', consentRecording: true },
+  // VC1: a spoken request is filed by the person's own Command session, and confirmed or
+  // discarded only by the person at the screen.
+  'voice.command.propose': {
+    actionType: 'crm.task.create',
+    lead: 'Refused lead',
+    person: 'self',
+    kind: 'callback',
+    date: '2097-03-10',
+    time: '10:00',
+  },
+  'voice.command.confirm': { commandId: newId() },
+  'voice.command.discard': { groupId: newId() },
   // Merges and decisions on duplicates (SECURITY §3.3: an agent only suggests a candidate).
   'crm.customer.merge': { entityId: 1, keptAccountId: newId(), mergedAccountId: newId() },
   'crm.customer.unmerge': { entityId: 1, mergeId: newId() },
@@ -943,6 +955,17 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
   // FN5: no agent takes any step of a claim's approval or pays a month.
   ...FN5_INPUTS,
+  // HR2: a correction of a day and a review of check-ins are people's alone.
+  'hr.regularisation.request': {
+    employeeId: newId(),
+    onDate: '2031-03-03',
+    checkInAt: '2031-03-03T04:00:00.000Z',
+    reason: 'Forgot to check in',
+  },
+  'hr.regularisation.approve': { id: newId() },
+  'hr.regularisation.reject': { id: newId(), note: 'Was on leave' },
+  'hr.regularisation.cancel': { id: newId() },
+  'hr.attendance.review': { eventIds: [newId()], decision: 'accepted' },
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },
@@ -1000,6 +1023,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
+  // J10: a gate's pack for the electricity company is prepared by a person.
+  'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },
   // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
   'projects.visit.book': {
     entityId: 1,
@@ -1826,6 +1851,8 @@ describe('a voice session (SECURITY §3.4)', () => {
         'knowledge.file.add',
         // ... and uploads that recording first (§7.5); no agent begins an upload (J3).
         'files.upload.begin',
+        // VC1: a Command session files a spoken request as proposals; only the person confirms.
+        'voice.command.propose',
       ].sort(),
     );
     for (const command of PEOPLE_ONLY.filter((c) => c.voiceSession !== true)) {

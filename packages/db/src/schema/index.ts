@@ -76,6 +76,8 @@ export { ingestSources, ingestKeys, leadQualifications } from './lead-ingest';
 export { providerCalls } from './provider-calls';
 export { copilotNotes } from './copilot-notes';
 export { voiceSessions } from './voice-sessions';
+// VC1 Voice Command mode
+export { voiceCommands } from './voice-commands';
 // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
 export { vendors, vendorContacts, itemVendors, vendorQuotes } from './vendors';
 // H1 stock ledger
@@ -152,6 +154,8 @@ export {
   expenseClaims,
   expenseLines,
 } from './attendance-expenses';
+// HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+export { regularisations, attendanceEventReviews } from './attendance-review';
 // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
 export { expenseReimbursements, jobCostEntries } from './expense-approval';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
@@ -166,3 +170,5 @@ export { documentRequests, documentIntakes, documentSettings } from './document-
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { discomPacks } from './discom-packs';

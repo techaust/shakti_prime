@@ -14,6 +14,8 @@ import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { purchaseOrderMachine } from './machines/purchase-order';
+// HR2 attendance review and regularisation
+import { regularisationMachine } from './machines/regularisation';
 import { qcInspectionMachine } from './machines/qc-inspection';
 import { quoteMachine } from './machines/quote';
 import { reservationMachine } from './machines/reservation';
@@ -29,6 +31,8 @@ import { taskMachine } from './machines/task';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -71,6 +75,10 @@ export const MACHINES: readonly AnyMachine[] = [
   paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
+  // VC1 Voice Command mode
+  voiceCommandMachine,
+  // HR2 attendance review and regularisation
+  regularisationMachine,
 ];
 
 /**
@@ -118,6 +126,10 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // VC1 Voice Command mode
+  'voice_command',
+  // HR2 attendance review and regularisation
+  'regularisation',
   // J7 document collection on WhatsApp
   'document_filing',
   // J4 PM Surya Ghar and subsidy gates

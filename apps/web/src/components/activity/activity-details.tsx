@@ -122,8 +122,13 @@ import {
   ATTENDANCE_EVENT_TYPES,
   ATTENDANCE_SITE_KINDS,
   EXPENSE_CLAIM_STATES,
+  // HR2 attendance review and regularisation
+  CHECK_IN_REVIEW_DECISIONS,
+  REGULARISATION_STATES,
   // H2 reservations
   RESERVATION_STATES,
+  // VC1 Voice Command mode
+  VOICE_COMMAND_STATE_VALUES,
   // D2 dispatch
   DISPATCH_KINDS,
   DISPATCH_STATES,
@@ -752,9 +757,22 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(EXPENSE_CLAIM_STATES, value)
           ? t(`values.expenseClaimState.${value}`)
           : wordsOf(value);
+      // HR2 attendance review and regularisation
+      case 'regularisationState':
+        return oneOf(REGULARISATION_STATES, value)
+          ? t(`values.regularisationState.${value}`)
+          : wordsOf(value);
+      case 'checkInReview':
+        return oneOf(CHECK_IN_REVIEW_DECISIONS, value)
+          ? t(`values.checkInReview.${value}`)
+          : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
+          : wordsOf(value);
+      case 'voiceCommandState':
+        return oneOf(VOICE_COMMAND_STATE_VALUES, value)
+          ? t(`values.voiceCommandState.${value}`)
           : wordsOf(value);
       case 'dispatchState':
         return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);

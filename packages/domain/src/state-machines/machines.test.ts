@@ -12,6 +12,7 @@ import { fileUploadMachine } from './machines/file-upload';
 import { inboxItemMachine } from './machines/inbox-item';
 import { knowledgeFileMachine } from './machines/knowledge-file';
 import { leaveRequestMachine } from './machines/leave-request';
+import { regularisationMachine } from './machines/regularisation';
 import { opportunityMachine } from './machines/opportunity';
 import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
@@ -30,6 +31,8 @@ import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
 import { MACHINE_REASONS, MACHINES } from './registry';
 import { everything, holding, platform } from './test-support';
 
@@ -85,6 +88,16 @@ const FIXTURES: Fixture[] = [
     machine: leaveRequestMachine,
     record: { employeeUserId: newId(), callerAsked: true },
     params: {},
+  },
+  // HR2: someone else's day, asked for by someone else; the asker takes it back.
+  {
+    machine: regularisationMachine,
+    record: { employeeUserId: newId(), callerAsked: false },
+    params: {},
+    events: {
+      request: { record: { callerAsked: true } },
+      cancel: { record: { callerAsked: true } },
+    },
   },
   // FN1: a proforma of a confirmed order; a milestone whose rule's moment has come.
   {
@@ -289,6 +302,12 @@ const FIXTURES: Fixture[] = [
     params: { target: { refType: 'sales_order', refId: newId() } },
     events: { queue: { record: { matchFound: false } } },
   },
+  // VC1: a proposal decided before it expires.
+  {
+    machine: voiceCommandMachine,
+    record: { expiresAt: new Date(NOW.getTime() + HOUR) },
+    params: {},
+  },
 ];
 
 type AnyTransition = AnyMachine['transitions'][number];
@@ -425,6 +444,9 @@ const PO_DRAFTER = holding(
   ],
   'inventory_manager',
 ) as Extract<Actor, { kind: 'principal' }>;
+
+/** A decider holding every grant, whose own day a correction is (HR2). */
+const REGULARISATION_SELF = everything() as Extract<Actor, { kind: 'principal' }>;
 
 const GUARDS: GuardCase[] = [
   // Stock count (H3)
@@ -1305,6 +1327,32 @@ const GUARDS: GuardCase[] = [
     params: { reason: ' ' },
     code: 'validation_failed',
     reason: 'transition_reason_missing',
+  },
+  // Regularisation (HR2): never one's own day or one's own request; cancelled only by the asker.
+  {
+    fixture: 'regularisation',
+    from: 'requested',
+    event: 'approve',
+    record: { callerAsked: true },
+    code: 'forbidden',
+    reason: 'regularisation_own_request',
+  },
+  {
+    fixture: 'regularisation',
+    from: 'requested',
+    event: 'reject',
+    record: { employeeUserId: REGULARISATION_SELF.principal.id },
+    actor: REGULARISATION_SELF,
+    code: 'forbidden',
+    reason: 'regularisation_own_decision',
+  },
+  {
+    fixture: 'regularisation',
+    from: 'requested',
+    event: 'cancel',
+    record: { callerAsked: false },
+    code: 'forbidden',
+    reason: 'regularisation_cancel_not_yours',
   },
 ];
 
