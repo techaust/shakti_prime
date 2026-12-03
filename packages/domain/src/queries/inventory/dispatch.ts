@@ -1,0 +1,385 @@
+import {
+  DispatchListDto,
+  DispatchSheetDto,
+  DomainError,
+  hasGrant,
+  ListDispatchesInput,
+  ListLapsingDispatchesInput,
+  ListOrderDispatchesInput,
+  OrderDispatchesDto,
+  ReadDispatchInput,
+  ResolveDispatchScanInput,
+  type DispatchRowDto,
+  type DispatchScanDto,
+} from '@shakti/contracts';
+import { isPerson } from '../../command/run-command';
+import type { RequestContext } from '@shakti/db';
+import { sql, type SQL } from 'drizzle-orm';
+import { parseLabelPayload } from '../../labels/payload';
+import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { parseQueryInput } from '../parse-input';
+
+/**
+ * The dispatch screens' reads (D2, docs/03-roadmap-appendix/phase3.md §8.1): a company's dispatches
+ * by section, those whose e-way bill lapses soon, one dispatch's sheet, and an order's Dispatch tab.
+ * Row security decides the dispatches (`inventory.stock.read` or `inventory.dispatch.write` for the
+ * company, or the order's own readers); the order's number, customer and site come through
+ * `app.dispatch_order_facts()` for a dispatcher who reads no order. No read carries a cost: a
+ * transfer's consignment value is shown only to a holder of `finance.cost.read`.
+ */
+
+type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+const HOUR_MS = 3_600_000;
+
+function requireCompany(ctx: Ctx, entityId: number): void {
+  if (!ctx.entityIds.includes(entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
+  }
+}
+
+const iso = (value: Date | string | null): string | null =>
+  value === null ? null : new Date(value).toISOString();
+
+interface RowFacts {
+  id: string;
+  entityId: number;
+  dispatchNo: number;
+  kind: string;
+  state: string;
+  salesOrderId: string | null;
+  fromHubName: string;
+  toHubName: string | null;
+  challanNo: string | null;
+  ewayValidUntil: Date | string | null;
+  createdAt: Date | string;
+  departedAt: Date | string | null;
+  deliveredAt: Date | string | null;
+}
+
+interface OrderFacts {
+  dispatch_id: string;
+  so_no: string;
+  customer_name: string;
+  address: string | null;
+  village: string | null;
+  tehsil: string | null;
+  district: string | null;
+  pin: string | null;
+}
+
+/** The columns every dispatch read selects, over `d` (dispatches). */
+const ROW_COLUMNS = sql`
+  d.id, d.entity_id as "entityId", d.dispatch_no as "dispatchNo", d.kind, d.state,
+  d.sales_order_id as "salesOrderId", fw.name as "fromHubName", tw.name as "toHubName",
+  c.challan_no as "challanNo",
+  (select e.valid_until from eway_bills e where e.dispatch_id = d.id
+    order by e.recorded_at desc, e.id desc limit 1) as "ewayValidUntil",
+  d.created_at as "createdAt", d.departed_at as "departedAt", d.delivered_at as "deliveredAt"`;
+
+const ROW_JOINS = sql`
+  join warehouses fw on fw.id = d.from_warehouse_id
+  left join warehouses tw on tw.id = d.to_warehouse_id
+  left join delivery_challans c on c.dispatch_id = d.id`;
+
+/** The order facts of these dispatches, for a reader with the stock or dispatch grants. */
+async function orderFacts(ctx: Ctx, ids: readonly string[]): Promise<Map<string, OrderFacts>> {
+  if (ids.length === 0) return new Map();
+  const rows = (await ctx.tx.execute(
+    sql`select * from app.dispatch_order_facts(${`{${ids.join(',')}}`}::uuid[])`,
+  )) as unknown as OrderFacts[];
+  return new Map(rows.map((r) => [r.dispatch_id, r]));
+}
+
+/**
+ * Whether the reader is a person holding the stock or dispatch grants that
+ * app.dispatch_order_facts() asks: an agent reads no customer's name or address through a dispatch.
+ */
+function readsDispatches(ctx: Ctx): boolean {
+  return (
+    isPerson(ctx.principal) &&
+    (hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity') ||
+      hasGrant(ctx.principal.permissions, 'inventory.dispatch.write', 'entity'))
+  );
+}
+
+function place(f: OrderFacts | undefined): string | null {
+  if (f === undefined) return null;
+  const parts = [f.village, f.district].filter((p): p is string => p !== null && p !== '');
+  return parts.length === 0 ? null : parts.join(', ');
+}
+
+function rowOf(r: RowFacts, f: OrderFacts | undefined): DispatchRowDto {
+  return {
+    id: r.id,
+    entityId: r.entityId,
+    dispatchNo: r.dispatchNo,
+    kind: r.kind as DispatchRowDto['kind'],
+    state: r.state as DispatchRowDto['state'],
+    salesOrderId: r.salesOrderId,
+    soNo: f?.so_no ?? null,
+    customerName: f?.customer_name ?? null,
+    place: place(f),
+    fromHubName: r.fromHubName,
+    toHubName: r.toHubName,
+    challanNo: r.challanNo,
+    ewayValidUntil: iso(r.ewayValidUntil),
+    createdAt: new Date(r.createdAt).toISOString(),
+    departedAt: iso(r.departedAt),
+    deliveredAt: iso(r.deliveredAt),
+  };
+}
+
+async function rowsOf(ctx: Ctx, rows: readonly RowFacts[]): Promise<DispatchRowDto[]> {
+  const facts = readsDispatches(ctx)
+    ? await orderFacts(
+        ctx,
+        rows.filter((r) => r.salesOrderId !== null).map((r) => r.id),
+      )
+    : new Map<string, OrderFacts>();
+  return rows.map((r) => rowOf(r, facts.get(r.id)));
+}
+
+/** The start of today in India, for the delivered-today section. */
+function istDayStart(now: Date): Date {
+  const ist = new Date(now.getTime() + 5.5 * HOUR_MS);
+  const midnight = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+  return new Date(midnight - 5.5 * HOUR_MS);
+}
+
+/**
+ * `inventory.dispatch.list`: one company's dispatches in one section, newest first, a page at a
+ * time by `(created_at, id)`: to pick (draft), ready, in transit, or delivered since the start of
+ * today in India.
+ */
+export async function listDispatches(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<DispatchListDto> {
+  const input = parseQueryInput(ListDispatchesInput, rawInput, 'inventory.dispatch.list');
+  requireCompany(ctx, input.entityId);
+  const section: SQL =
+    input.view === 'to_pick'
+      ? sql`d.state = 'draft'`
+      : input.view === 'ready'
+        ? sql`d.state = 'ready'`
+        : input.view === 'in_transit'
+          ? sql`d.state = 'in_transit'`
+          : sql`d.state = 'delivered' and d.delivered_at >= ${istDayStart(now).toISOString()}::timestamptz`;
+  const after =
+    input.after === undefined
+      ? sql`true`
+      : sql`(d.created_at, d.id) < (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
+  const rows = (await ctx.tx.execute(sql`
+    select ${ROW_COLUMNS}
+      from dispatches d ${ROW_JOINS}
+     where d.entity_id = ${input.entityId} and ${section} and ${after}
+     order by d.created_at desc, d.id desc
+     limit ${input.limit + 1}`)) as unknown as RowFacts[];
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return DispatchListDto.parse({
+    items: await rowsOf(ctx, page),
+    next:
+      rows.length > input.limit && last !== undefined
+        ? { createdAt: new Date(last.createdAt).toISOString(), id: last.id }
+        : null,
+  });
+}
+
+/**
+ * `inventory.dispatch.lapsing`: the company's dispatches in transit whose latest e-way bill lapses
+ * within `WORKSHOP_DEFAULTS.dispatch.ewayWarningHours`, or has lapsed, soonest first (at most 50):
+ * the top of the dispatch list.
+ */
+export async function listLapsingDispatches(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<DispatchRowDto[]> {
+  const input = parseQueryInput(ListLapsingDispatchesInput, rawInput, 'inventory.dispatch.lapsing');
+  requireCompany(ctx, input.entityId);
+  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
+  const rows = (await ctx.tx.execute(sql`
+    select ${ROW_COLUMNS}
+      from dispatches d ${ROW_JOINS}
+     where d.entity_id = ${input.entityId} and d.state = 'in_transit'
+       and (select e.valid_until from eway_bills e where e.dispatch_id = d.id
+             order by e.recorded_at desc, e.id desc limit 1) <= ${until.toISOString()}::timestamptz
+     order by "ewayValidUntil", d.id
+     limit 50`)) as unknown as RowFacts[];
+  return rowsOf(ctx, rows);
+}
+
+interface SheetExtra {
+  vehicleNo: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
+  consignmentValue: string | null;
+  needsEwayBill: boolean | null;
+  cancelReason: string | null;
+  arrivalPhotoFileId: string | null;
+  challanId: string | null;
+  challanPdfFileId: string | null;
+}
+
+/**
+ * `inventory.dispatch.read`: one dispatch's sheet: its lines with what was picked and their serials,
+ * its packages, challan and e-way bills, the vehicle and the arrival. A delivery's line values and
+ * consignment value are the order's prices with GST; a transfer's consignment value is a cost and
+ * comes only to a holder of `finance.cost.read`, its lines never with a value.
+ */
+export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<DispatchSheetDto> {
+  const input = parseQueryInput(ReadDispatchInput, rawInput, 'inventory.dispatch.read');
+  requireCompany(ctx, input.entityId);
+  const [row] = (await ctx.tx.execute(sql`
+    select ${ROW_COLUMNS}, d.vehicle_no as "vehicleNo", d.driver_name as "driverName",
+           d.driver_phone as "driverPhone",
+           -- A transfer's value is a cost in dispatch_costs: row security shows it only to a
+           -- holder of finance.cost.read; the e-way bill answer comes without it.
+           coalesce(d.consignment_value, dc.consignment_value)::text as "consignmentValue",
+           app.dispatch_needs_eway(d.id) as "needsEwayBill",
+           d.cancel_reason as "cancelReason", d.arrival_photo_file_id as "arrivalPhotoFileId",
+           c.id as "challanId", c.pdf_file_id as "challanPdfFileId"
+      from dispatches d ${ROW_JOINS}
+      left join dispatch_costs dc on dc.dispatch_id = d.id
+     where d.id = ${input.dispatchId} and d.entity_id = ${input.entityId}`)) as unknown as (RowFacts &
+    SheetExtra)[];
+  if (row === undefined) {
+    throw new DomainError('not_found', `dispatch ${input.dispatchId} is not visible`, {
+      reason: 'dispatch_missing',
+    });
+  }
+  const transfer = row.kind === 'transfer';
+  const lines = (await ctx.tx.execute(sql`
+    select l.id, l.position, l.item_id as "itemId", i.sku, i.name as "itemName", i.hsn,
+           i.is_serial_tracked as tracked,
+           (select sol.description from sales_order_lines sol
+             where sol.id = l.sales_order_line_id and sol.kit_id is not null) as "kitName",
+           l.qty::text as qty, l.qty_picked::text as "qtyPicked", l.value::text as value,
+           coalesce((select array_agg(s.serial_no order by s.serial_no)
+                       from dispatch_serials ds join serials s on s.id = ds.serial_id
+                      where ds.dispatch_line_id = l.id), '{}') as serials
+      from dispatch_lines l join items i on i.id = l.item_id
+     where l.dispatch_id = ${row.id}
+     order by l.position`)) as unknown as DispatchSheetDto['lines'];
+  const packages = (await ctx.tx.execute(sql`
+    select p.package_no as "packageNo", p.weight_kg::text as "weightKg", p.lines
+      from dispatch_packages p where p.dispatch_id = ${row.id}
+     order by p.package_no`)) as unknown as DispatchSheetDto['packages'];
+  const bills = (await ctx.tx.execute(sql`
+    select e.id, e.ewb_no as "ewbNo", e.valid_from as "validFrom", e.valid_until as "validUntil",
+           e.vehicle_no as "vehicleNo", e.linked_ref_type as "linkedRefType",
+           e.linked_ref as "linkedRef", e.recorded_at as "recordedAt"
+      from eway_bills e where e.dispatch_id = ${row.id}
+     order by e.recorded_at desc, e.id desc`)) as unknown as {
+    id: string;
+    ewbNo: string;
+    validFrom: Date | string;
+    validUntil: Date | string;
+    vehicleNo: string | null;
+    linkedRefType: 'invoice' | 'challan';
+    linkedRef: string;
+    recordedAt: Date | string;
+  }[];
+  const [base] = await rowsOf(ctx, [row]);
+  if (base === undefined) throw new DomainError('internal', 'the dispatch row was lost');
+  const facts = readsDispatches(ctx) ? (await orderFacts(ctx, [row.id])).get(row.id) : undefined;
+  const showsValue =
+    !transfer || hasGrant(ctx.principal.permissions, 'finance.cost.read', 'entity');
+  const value = showsValue ? row.consignmentValue : null;
+  return DispatchSheetDto.parse({
+    ...base,
+    vehicleNo: row.vehicleNo,
+    driverName: row.driverName,
+    driverPhone: row.driverPhone,
+    addressLines:
+      facts === undefined
+        ? []
+        : [
+            facts.address,
+            [facts.village, facts.tehsil].filter(Boolean).join(', '),
+            [facts.district, facts.pin].filter(Boolean).join(' '),
+          ].filter((line): line is string => line !== null && line !== ''),
+    consignmentValue: value,
+    needsEwayBill: row.needsEwayBill,
+    cancelReason: row.cancelReason,
+    arrivalPhotoFileId: row.arrivalPhotoFileId,
+    challan:
+      row.challanId === null || row.challanNo === null
+        ? null
+        : { id: row.challanId, challanNo: row.challanNo, pdfFileId: row.challanPdfFileId },
+    lines: lines.map((l) => ({ ...l, value: transfer ? null : l.value })),
+    packages,
+    ewayBills: bills.map((b) => ({
+      ...b,
+      validFrom: new Date(b.validFrom).toISOString(),
+      validUntil: new Date(b.validUntil).toISOString(),
+      recordedAt: new Date(b.recordedAt).toISOString(),
+    })),
+  });
+}
+
+/**
+ * `inventory.dispatch.order`: an order's Dispatch tab: its dispatches, newest first, and the hubs
+ * that hold its stock (active reservations, which `inventory.stock.read` reads) with no dispatch of
+ * the order still to leave from them, each with how many lines a dispatch from it would carry.
+ */
+export async function listOrderDispatches(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<OrderDispatchesDto> {
+  const input = parseQueryInput(ListOrderDispatchesInput, rawInput, 'inventory.dispatch.order');
+  requireCompany(ctx, input.entityId);
+  const rows = (await ctx.tx.execute(sql`
+    select ${ROW_COLUMNS}
+      from dispatches d ${ROW_JOINS}
+     where d.entity_id = ${input.entityId} and d.sales_order_id = ${input.salesOrderId}
+     order by d.created_at desc, d.id desc
+     limit 100`)) as unknown as RowFacts[];
+  const hubs = (await ctx.tx.execute(sql`
+    select r.warehouse_id as "hubId", w.name as "hubName",
+           count(distinct (r.sales_order_line_id, r.item_id))::int as lines
+      from reservations r join warehouses w on w.id = r.warehouse_id
+     where r.entity_id = ${input.entityId} and r.sales_order_id = ${input.salesOrderId}
+       and r.state = 'active'
+       and not exists (select 1 from dispatches d
+                        where d.sales_order_id = r.sales_order_id and d.from_warehouse_id = r.warehouse_id
+                          and d.state in ('draft', 'ready'))
+     group by r.warehouse_id, w.name
+     order by w.name`)) as unknown as OrderDispatchesDto['hubs'];
+  return OrderDispatchesDto.parse({ dispatches: await rowsOf(ctx, rows), hubs });
+}
+
+/**
+ * `inventory.dispatch.scan`: what a code scanned on the picking screen is for one line of a
+ * dispatch: Q1's serial label (`parseLabelPayload()`), or a serial number as the maker printed it.
+ * A serial of the line's item that the company holds in stock answers `known` with its number; one
+ * of another item, or another kind of label (a bin, a package), `wrong_pattern`; anything else
+ * `unknown`. Whether it is held for the order line is the pick's own check.
+ */
+export async function resolveDispatchScan(ctx: Ctx, rawInput: unknown): Promise<DispatchScanDto> {
+  const input = parseQueryInput(ResolveDispatchScanInput, rawInput, 'inventory.dispatch.scan');
+  requireCompany(ctx, input.entityId);
+  const [line] = (await ctx.tx.execute(sql`
+    select l.item_id as "itemId" from dispatch_lines l
+     where l.id = ${input.lineId} and l.dispatch_id = ${input.dispatchId}
+       and l.entity_id = ${input.entityId}`)) as unknown as { itemId: string }[];
+  if (line === undefined) return { verdict: 'unknown' };
+  const parsed = parseLabelPayload(input.code);
+  if (parsed.kind === 'unknown') return { verdict: 'wrong_pattern' };
+  if (parsed.kind === 'label' && parsed.labelKind !== 'serial') return { verdict: 'wrong_pattern' };
+  const match =
+    parsed.kind === 'label'
+      ? sql`s.id = ${parsed.id}`
+      : sql`lower(s.serial_no) = lower(${input.code}) and s.item_id = ${line.itemId}`;
+  const [serial] = (await ctx.tx.execute(sql`
+    select s.serial_no as "serialNo", s.item_id as "itemId", s.state from serials s
+     where s.entity_id = ${input.entityId} and ${match}
+     limit 1`)) as unknown as { serialNo: string; itemId: string; state: string }[];
+  if (serial === undefined) return { verdict: 'unknown' };
+  if (serial.itemId !== line.itemId) return { verdict: 'wrong_pattern' };
+  if (serial.state !== 'in_stock' && serial.state !== 'reserved') return { verdict: 'unknown' };
+  return { verdict: 'known', value: serial.serialNo };
+}
