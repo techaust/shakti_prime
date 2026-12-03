@@ -49,4 +49,67 @@ describe('the API client', () => {
     const down = createApi(() => Promise.reject(new TypeError('Network request failed')));
     expect(await down.me('t')).toEqual({ ok: false, reason: 'offline' });
   });
+
+  describe('a photo’s upload (F4)', () => {
+    const signed = {
+      fileId: '01990000-0000-7000-8000-00000000000a',
+      uploadUrl: 'https://store.test/a',
+      headers: { 'x-amz-checksum-sha256': 'c' },
+    };
+
+    it('reads the photo first: one the phone no longer has is missing, never offline', async () => {
+      const gone = createApi(() => Promise.reject(new TypeError('Network request failed')));
+      expect(await gone.sendPhoto(signed, { uri: 'file:///cache/a.jpg', size: 3 })).toEqual({
+        ok: false,
+        reason: 'photo_missing',
+      });
+      const shorter = createApi(() => Promise.resolve(new Response(new Blob(['ab']))));
+      expect(await shorter.sendPhoto(signed, { uri: 'file:///cache/a.jpg', size: 3 })).toEqual({
+        ok: false,
+        reason: 'photo_missing',
+      });
+    });
+
+    it('sends the bytes to the signed address, and offline when the store cannot be reached', async () => {
+      const fetchImpl = jest.fn((url: string) =>
+        url.startsWith('file:')
+          ? Promise.resolve(new Response(new Blob(['abc'])))
+          : Promise.resolve(new Response(null, { status: 200 })),
+      );
+      const api = createApi(fetchImpl as unknown as typeof fetch);
+      expect(await api.sendPhoto(signed, { uri: 'file:///docs/a.jpg', size: 3 })).toEqual({
+        ok: true,
+        data: null,
+      });
+      const [url, init] = fetchImpl.mock.calls[1] as unknown as [string, RequestInit];
+      expect(url).toBe(signed.uploadUrl);
+      expect(init).toMatchObject({ method: 'PUT', headers: signed.headers });
+      const cut = createApi(((url: string) =>
+        url.startsWith('file:')
+          ? Promise.resolve(new Response(new Blob(['abc'])))
+          : Promise.reject(new TypeError('Network request failed'))) as unknown as typeof fetch);
+      expect(await cut.sendPhoto(signed, { uri: 'file:///docs/a.jpg', size: 3 })).toEqual({
+        ok: false,
+        reason: 'offline',
+      });
+    });
+
+    it('marks the upload complete with the photo’s own key, the same on every try', async () => {
+      const fetchImpl = jest.fn(() =>
+        Promise.resolve(Response.json({ fileId: signed.fileId, status: 'scanning' })),
+      );
+      const api = createApi(fetchImpl as unknown as typeof fetch);
+      const key = '01990000-0000-7000-8000-0000000000aa';
+      for (let i = 0; i < 2; i += 1) {
+        expect(await api.completePhoto('t', signed.fileId, 'attendance_selfie', key)).toEqual({
+          ok: true,
+          data: { fileId: signed.fileId },
+        });
+      }
+      for (const call of fetchImpl.mock.calls as unknown as [string, RequestInit][]) {
+        expect(call[0]).toBe(`https://bos.test/api/v1/files/${signed.fileId}/complete`);
+        expect(call[1].headers).toMatchObject({ 'idempotency-key': key });
+      }
+    });
+  });
 });

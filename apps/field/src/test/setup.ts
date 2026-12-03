@@ -56,3 +56,15 @@ jest.mock(
     (jest.requireActual('react-native-safe-area-context/jest/mock') as { default: unknown })
       .default,
 );
+
+// F4: the camera and the position, whose native modules the capture screens' default `Capture`
+// loads; the screens' tests hand them a stand-in, so these are never called.
+jest.mock('expo-camera', () => ({
+  CameraView: () => null,
+  useCameraPermissions: () => [{ granted: false }, jest.fn(), jest.fn()],
+}));
+jest.mock('expo-location', () => ({
+  Accuracy: { High: 4 },
+  requestForegroundPermissionsAsync: jest.fn(() => Promise.resolve({ granted: false })),
+  getCurrentPositionAsync: jest.fn(),
+}));

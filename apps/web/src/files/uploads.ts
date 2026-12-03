@@ -11,6 +11,7 @@ import {
   completeUpload,
   executeCommand,
   executeQuery,
+  getFile,
   getStoredFile,
   type ExecuteOptions,
   type FileStore,
@@ -69,6 +70,9 @@ export async function presignUpload(
 /**
  * `POST /files/:id/complete` and the screens' `finishUpload`: the store is asked what landed
  * under the file's key, and `files.upload.complete` compares it with what the upload declared.
+ * Its uploader's repeat of a complete already made (the first answer lost on a weak signal) is
+ * answered as the file stands, with nothing changed and the store not read: by then the checks
+ * may have replaced the bytes, so a fresh comparison would refuse what was done.
  */
 export async function completeUploadFor(
   principal: Principal,
@@ -85,6 +89,15 @@ export async function completeUploadFor(
   );
   if (file?.purpose !== purpose) {
     throw new DomainError('not_found', `file ${fileId} is not visible`, { reason: 'file_missing' });
+  }
+  if (file.status !== 'pending' && file.createdBy === principal.id) {
+    const current = await executeQuery(
+      principal,
+      { requestId: call.requestId },
+      (ctx) => getFile(ctx, fileId),
+      { name: 'files.upload.read' },
+    );
+    if (current !== undefined) return current;
   }
   const stored = await store.head(file.key);
   return executeCommand(

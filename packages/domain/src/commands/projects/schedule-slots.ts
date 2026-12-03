@@ -130,6 +130,14 @@ export const confirmSlot = defineCommand({
       confirmedBy: ctx.principal.id,
       overrideReason: overrideReason ?? row.overrideReason,
     });
+    // J9: the customer is told who comes and when (`visit_booked`, once per visit and time).
+    ctx.emit({
+      type: 'projects.visit.booked',
+      entityId: written.entityId,
+      aggregateType: 'schedule_slot',
+      aggregateId: written.id,
+      payload: { projectId: written.projectId, startsAt: written.startsAt.toISOString() },
+    });
     ctx.audit({
       aggregateType: 'schedule_slot',
       aggregateId: row.id,
@@ -186,6 +194,21 @@ export const moveSlot = defineCommand({
       travelMin,
       overrideReason,
     });
+    // J9: a confirmed visit moved to another time, engineer or crew is told to the customer again.
+    if (
+      written.state === 'confirmed' &&
+      (written.startsAt.getTime() !== row.startsAt.getTime() ||
+        written.engineerId !== row.engineerId ||
+        written.crewId !== row.crewId)
+    ) {
+      ctx.emit({
+        type: 'projects.visit.booked',
+        entityId: written.entityId,
+        aggregateType: 'schedule_slot',
+        aggregateId: written.id,
+        payload: { projectId: written.projectId, startsAt: written.startsAt.toISOString() },
+      });
+    }
     ctx.audit({
       aggregateType: 'schedule_slot',
       aggregateId: row.id,
@@ -197,7 +220,11 @@ export const moveSlot = defineCommand({
   },
 });
 
-/** `projects.slot.cancel`: a visit not done, with the person's reason. People only. */
+/**
+ * `projects.slot.cancel`: a visit not done, with the person's reason. People only. A cancelled
+ * visit holds no confirmation (`schedule_slots_confirmed_check`), so a confirmed one gives up who
+ * confirmed it and when, which its audit row keeps.
+ */
 export const cancelSlot = defineCommand({
   name: 'projects.slot.cancel',
   permission: 'projects.schedule.write',
@@ -218,12 +245,19 @@ export const cancelSlot = defineCommand({
       state: moved.to,
       stateChangedAt: ctx.now,
       cancelReason: input.reason,
+      confirmedAt: null,
+      confirmedBy: null,
     });
     ctx.audit({
       aggregateType: 'schedule_slot',
       aggregateId: row.id,
       entityId: row.entityId,
-      before: { slotState: row.state },
+      before: {
+        slotState: row.state,
+        ...(row.confirmedAt === null
+          ? {}
+          : { confirmedAt: row.confirmedAt.toISOString(), confirmedById: row.confirmedBy }),
+      },
       after: { slotState: written.state, cancelReason: written.cancelReason },
     });
     return slotDto(written);

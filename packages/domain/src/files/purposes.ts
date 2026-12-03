@@ -7,7 +7,8 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * Postgres compares the two, so they cannot drift apart.
  *
  * `write` is the permission, at its narrowest scope, that may upload the file; null when no request
- * may (the field photos wait for their modules). `read` is the permission that reads it: a holder
+ * may (the field photos wait for their modules); one marked `peopleOnly` refuses an agent whatever
+ * it holds. `read` is the permission that reads it: a holder
  * at entity scope reads every such file of the company, a narrower holder the files they uploaded;
  * `company` lets every principal of the company read it (a logo and a letterhead print on every
  * document); `vault` reads it with its Knowledge Vault file, by that file's sensitivity, and its
@@ -17,11 +18,12 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * the provider call it is the transcript of, under its lead's rule (`files_call_transcript_read`);
  * `document` reads it with the customer document that names it, under the documents' rule (a
  * sensitive one only with `documents.sensitive.read`), and its uploader until it is filed
- * (`files_customer_document_read`); null hides it from every request.
+ * (`files_customer_document_read`); `pack` reads it with the DISCOM pack that names it, under the
+ * pack's rule, the project's (`files_discom_pack_read`, J10); null hides it from every request.
  */
 export interface FilePurposeRule {
   write: Requirement | null;
-  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | null;
+  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | 'pack' | null;
 }
 
 const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
@@ -32,7 +34,6 @@ const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
 export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> = {
   job_photo: { write: null, read: null },
   survey_photo: { write: null, read: null },
-  qc_photo: { write: null, read: null },
   receipt: { write: null, read: null },
   signature: { write: null, read: null },
   selfie: { write: null, read: null },
@@ -67,6 +68,12 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   },
   // Q1: a sheet of QR labels, printed by the render worker and opened by whoever handles stock.
   label_sheet: { write: needs('files.process', 'entity'), read: 'inventory.stock.move' },
+  // J6: a quality check's photo, taken by whoever writes the project (the engineer on it at `own`
+  // scope) and read with the project's QC tab (docs/03-roadmap-appendix/phase4.md §7.3).
+  qc_photo: {
+    write: { ...needs('projects.write', 'own'), peopleOnly: true },
+    read: 'projects.read',
+  },
   // U2: a purchase order's PDF prints its rates, so it is stored by the render worker alone and
   // read only with procurement.rate.read, as a supplier's quote document is.
   purchase_order_pdf: {
@@ -77,6 +84,28 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // read with finance.read (a holder for the company reads every one; a narrower holder reads it
   // with the proforma, `files_proforma_pdf_read`).
   proforma_pdf: { write: needs('files.process', 'entity'), read: 'finance.read' },
+  // F4: a check-in's selfie, uploaded and read by the person who took it (nobody holds the grant
+  // wider than their own), and by HR through `files_attendance_selfie_hr_read`; kept 90 days.
+  attendance_selfie: {
+    write: needs('hr.attendance.record', 'own'),
+    read: 'hr.attendance.record',
+  },
+  // F4: an expense line's receipt, uploaded and read by the person who claims.
+  expense_receipt: {
+    write: needs('finance.expense.submit', 'own'),
+    read: 'finance.expense.submit',
+  },
+  // D2: the photo of a dispatch's material at the site, uploaded by whoever records its arrival
+  // (question 7 (a)), and the delivery challan's PDF, stored by the render worker; both read with
+  // the stock.
+  arrival_photo: {
+    write: needs('inventory.dispatch.write', 'entity'),
+    read: 'inventory.stock.read',
+  },
+  challan_pdf: { write: needs('files.process', 'entity'), read: 'inventory.stock.read' },
+  // J10: a PM Surya Ghar gate's DISCOM pack, stored by the render worker alone and read with its
+  // pack, by the project's readers (docs/03-roadmap-appendix/phase4.md §8.3).
+  discom_pack_pdf: { write: needs('files.process', 'entity'), read: 'pack' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */
@@ -86,7 +115,8 @@ export function filePurposeGrant(purpose: FilePurpose, access: 'write' | 'read')
     return rule.read === 'vault' ||
       rule.read === 'thread' ||
       rule.read === 'call' ||
-      rule.read === 'document'
+      rule.read === 'document' ||
+      rule.read === 'pack'
       ? null
       : rule.read;
   }

@@ -70,6 +70,7 @@ export const expenseClaimMachine = defineMachine<
     'SECURITY §3.2 `finance.expense.approve`',
   ],
   states: EXPENSE_CLAIM_STATES,
+  stored: { table: 'expense_claims', stateColumn: 'state' },
   initial: 'draft',
   terminal: ['rejected', 'reimbursed'],
   proposedStates: ['draft', 'submitted', 'manager_approved', 'approved', 'rejected', 'reimbursed'],
@@ -112,6 +113,8 @@ export const expenseClaimMachine = defineMachine<
       ],
       note: 'The GM holds `finance.expense.approve` at entity scope for the manager step; the Accounts step needs `finance.expense.verify`, which only Accounts and the Executive hold.',
     },
+    // FN5 (docs/03-roadmap-appendix/phase5.md §8.1): the design names `reject`, and no platform
+    // job reimburses a claim; Accounts pays a month's approved claims together.
     {
       from: ['submitted', 'manager_approved'],
       event: 'reject',
@@ -119,16 +122,20 @@ export const expenseClaimMachine = defineMachine<
       permission: 'finance.expense.approve',
       scope: 'team',
       guard: allOf(reasonGiven(), notOwnClaim),
-      proposed: true,
+      note: 'Approval and rejection are of the whole claim. A rejected claim is final: the person makes a new claim.',
     },
     {
       from: ['approved'],
       event: 'reimburse',
       to: 'reimbursed',
       permission: 'finance.payment.write',
-      system: true,
+      scope: 'entity',
       effects: [
-        { key: 'export_line', description: 'included in the monthly reimbursement export (HR-04)' },
+        {
+          key: 'export_line',
+          description:
+            "included once in its company's monthly reimbursement, the first month's run after its approval (HR-04)",
+        },
       ],
     },
   ],

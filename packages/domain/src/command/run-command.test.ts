@@ -888,3 +888,77 @@ describe('a permission named by the input', () => {
     await expect(run(everything, 'vault')).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
+
+describe('a requirement for people only (J6 review L1)', () => {
+  const photoGrant = { key: 'projects.write' as const, scope: 'own' as const };
+  const byInput = defineCommand({
+    name: 'test.photo_by_kind',
+    permission: {
+      keys: ['projects.write'],
+      of: () => ({ permission: 'projects.write', minScope: 'own', peopleOnly: true }),
+    },
+    auditFields: [],
+    input: z.object({ kind: z.string() }).strict(),
+    output: z.object({ kind: z.string() }).strict(),
+    handler: (_ctx, input) => Promise.resolve({ kind: input.kind }),
+  });
+  const alsoPeople = defineCommand({
+    name: 'test.also_people',
+    permission: 'crm.lead.read',
+    alsoRequires: [{ permission: 'projects.write', minScope: 'own', peopleOnly: true }],
+    auditFields: [],
+    input: z.object({ kind: z.string() }).strict(),
+    output: z.object({ kind: z.string() }).strict(),
+    handler: (_ctx, input) => Promise.resolve({ kind: input.kind }),
+  });
+  const callers: [string, Principal, boolean][] = [
+    [
+      'a person',
+      principal({ permissions: [photoGrant, { key: 'crm.lead.read', scope: 'own' }] }),
+      true,
+    ],
+    [
+      'an agent',
+      principal({
+        kind: 'agent',
+        roleKey: 'agent:orchestrator',
+        permissions: [photoGrant, { key: 'crm.lead.read', scope: 'own' }],
+      }),
+      false,
+    ],
+    [
+      'a voice session',
+      principal({
+        kind: 'voice_session',
+        voiceSessionId: newId(),
+        permissions: [photoGrant, { key: 'crm.lead.read', scope: 'own' }],
+      }),
+      false,
+    ],
+    [
+      'the workers',
+      principal({
+        kind: 'system',
+        roleKey: 'system:workers',
+        permissions: [photoGrant, { key: 'crm.lead.read', scope: 'own' }],
+      }),
+      false,
+    ],
+  ];
+
+  for (const command of [byInput, alsoPeople]) {
+    it.each(callers)(`${command.name}: %s`, async (_who, caller, allowed) => {
+      const result: unknown = await runCommand(
+        command,
+        { context: context(caller), audit: memoryAuditSink(), outbox: memoryOutboxSink() },
+        { kind: 'qc_photo' },
+      ).catch((e: unknown) => e);
+      if (allowed) {
+        expect(result).toEqual({ kind: 'qc_photo' });
+      } else {
+        expect(result).toMatchObject({ code: 'forbidden', details: { reason: 'people_only' } });
+        expect(failureOf(result)?.stage).toBe('guard');
+      }
+    });
+  }
+});

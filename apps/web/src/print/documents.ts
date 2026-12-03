@@ -6,6 +6,7 @@
 import {
   DomainError,
   PO_PDF_AS_APPROVED,
+  type ChallanForPrint,
   PO_PDF_CANCELLED,
   type LabelKind,
   type LabelSize,
@@ -17,12 +18,16 @@ import {
   type RenderedFilePurpose,
 } from '@shakti/contracts';
 import {
+  attachChallanPdf,
+  attachDiscomPack,
   attachProformaPdf,
   attachQuotePdf,
   executeCommand,
   executeQuery,
   labelPayload,
+  loadChallanForPrint,
   loadCompanyForPrint,
+  loadDiscomPackForPrint,
   loadLabelsForPrint,
   loadProformaForPrint,
   loadQuoteForPrint,
@@ -38,8 +43,10 @@ import {
   type QuoteForPrint,
   type StoredFile,
 } from '@shakti/domain';
+import { renderChallan } from './challan-template';
 import type { CompanyPrint, PrintImage } from './company';
 import { printCopy, type PrintCopy } from './copy';
+import { renderDiscomPack, type DiscomPackPrint } from './discom-pack-template';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
 import { renderLabelsHtml, type LabelPrint } from './label-template';
@@ -500,6 +507,82 @@ const purchaseOrderDocument: DocumentType<PurchaseOrderPrint> = {
   render: (print) => renderPurchaseOrder(print.data, print.company, print.printedOn, print.version),
 };
 
+/** D2: a delivery challan as the template prints it, with the company's letterhead. */
+interface ChallanPrint {
+  data: ChallanForPrint;
+  company: CompanyPrint;
+  printedOn: string;
+}
+
+const challanDocument: DocumentType<ChallanPrint> = {
+  purpose: 'challan_pdf',
+  // One file per request to print: a delivery that runs again finds the file it recorded.
+  fileId: (job) => job.eventId,
+  fileName: (print) =>
+    printCopy()('challan.fileName', { number: print.data.challanNo.replaceAll('/', '-') }),
+  load: async (target, ctx) => {
+    const data = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => loadChallanForPrint(q, target.documentId),
+      { name: 'print.challan.load' },
+    );
+    if (data.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    return { data, company: await loadCompanyLetterhead(ctx), printedOn: ctx.today };
+  },
+  render: (print) => renderChallan(print.data, print.company, print.printedOn),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachChallanPdf,
+      { entityId: ctx.entityId, challanId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
+// J10 DISCOM packs
+/**
+ * A PM Surya Ghar gate's pack for the electricity company (docs/03-roadmap-appendix/phase4.md
+ * §8.3): read by the worker through its own definer (`app.discom_pack_for_print()`), from the
+ * project's records only, on the company's letterhead (never the bank account), and attached to its
+ * pack. The file's id is the pack's, so a repeated delivery records one file.
+ */
+const discomPackDocument: DocumentType<DiscomPackPrint> = {
+  purpose: 'discom_pack_pdf',
+  fileId: (_job, target) => target.documentId,
+  fileName: (print) =>
+    printCopy()('discomPack.fileName', {
+      project: print.pack.projectNo.replaceAll('/', '-'),
+      gate: printCopy()(`discomPack.gates.${print.pack.gate}`),
+    }),
+  load: async (target, ctx) => {
+    const pack = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => loadDiscomPackForPrint(q, target.documentId),
+      { name: 'print.discom_pack.load' },
+    );
+    if (pack.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    return { pack, company: await loadCompanyLetterhead(ctx), printedOn: ctx.today };
+  },
+  render: (print) => renderDiscomPack(print),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachDiscomPack,
+      { entityId: ctx.entityId, packId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
 /**
  * The registered types: the proof page, the quote with its record and attach command (S1), the
  * purchase order (U2), and the proforma with its own (FN1).
@@ -511,6 +594,10 @@ export const DOCUMENT_TYPES: Partial<Record<PdfDocumentType, RegisteredDocument>
   purchase_order: register(purchaseOrderDocument),
   // FN1: a proforma, with its record and attach command.
   proforma: register(proformaDocument),
+  // D2: a dispatch's delivery challan, with its record and attach command.
+  delivery_challan: register(challanDocument),
+  // J10: a gate's pack for the electricity company, with its record and attach command.
+  discom_pack: register(discomPackDocument),
 };
 
 /** The registered type of a job, or undefined for a type no loader prints yet. */
