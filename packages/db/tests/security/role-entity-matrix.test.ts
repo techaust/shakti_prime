@@ -80,6 +80,11 @@ const AGENT_CONTROLS: Rule = {
   rules: [grant('agents.autonomy.write', 'entity'), grant('agents.killswitch', 'entity')],
 };
 const INBOX = grant('agents.inbox.act', 'own');
+/** J10: a DISCOM pack and its PDF name the customer and the site: a person who reads both. */
+const DISCOM_PACK_READ: Rule = {
+  kind: 'all',
+  rules: [grant('projects.read', 'own'), ACCOUNT_READ, { kind: 'person' }],
+};
 
 /** U1: the vendor master's readers, and the supplier rates' (docs/03-roadmap-appendix/phase3.md §6.3). */
 const VENDOR_READ: Rule = {
@@ -180,6 +185,8 @@ const CLAIM_APPROVERS: Rule = {
     grant('finance.payment.write', 'entity'),
   ],
 };
+/** HR3: incentive rules and everyone's statements (docs/03-roadmap-appendix/phase5.md §8.3). */
+const INCENTIVE_MANAGE = grant('hr.incentive.manage', 'all');
 /**
  * HR2: a check-in, a request to correct a day and a decision on a check-in: the person's own
  * whatever their role; someone they manage with hr.attendance.read at team scope; anyone of the
@@ -251,6 +258,9 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // by a person only (files_dispatch_people): the challan names the customer and the site.
   arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
   challan_pdf: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
+  // J10: a DISCOM pack's PDF, read only with its pack (files_discom_pack_read): a person who
+  // reads the project and the customer; the matrix acts as the project's owner.
+  discom_pack_pdf: DISCOM_PACK_READ,
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -414,6 +424,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gates: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gate_events: { read: grant('projects.read', 'own'), leak: otherCompany },
+  // J10: a gate's DISCOM packs, with the project, by a person who reads the customer.
+  discom_packs: { read: DISCOM_PACK_READ, leak: otherCompany },
   // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
   // schedulers and project readers.
   visit_offers: {
@@ -675,6 +687,23 @@ const RULES: Record<MatrixTable, TableRule> = {
   stock_valuation_checks: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // FN3: a milestone's reminders with finance.read over the order, as the milestone.
   payment_reminders: { read: FINANCE_READ, leak: otherCompany },
+  // HR3: rules and slabs with hr.incentive.manage; closed months by any statement reader; the
+  // ledger's rows by their person, and everyone's by HR and the Executive. No agent, no team lead,
+  // no Accounts (docs/03-roadmap-appendix/phase5.md §8.3).
+  incentive_rules: { read: INCENTIVE_MANAGE, leak: otherCompany },
+  incentive_rule_slabs: { read: INCENTIVE_MANAGE, leak: otherCompany },
+  incentive_closes: {
+    read: { kind: 'any', rules: [grant('hr.incentive.read', 'own'), INCENTIVE_MANAGE] },
+    leak: otherCompany,
+  },
+  incentive_accruals: {
+    read: CONTEXT,
+    readRow: (row) =>
+      row.hr === 'own'
+        ? grant('hr.incentive.read', 'own')
+        : { kind: 'any', rules: [grant('hr.incentive.read', 'all'), INCENTIVE_MANAGE] },
+    leak: otherCompany,
+  },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];

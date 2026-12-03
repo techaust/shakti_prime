@@ -560,6 +560,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // J8: a serial's DCR certificate number is corrected by a person.
+  'inventory.serial.dcr_certificate.set': {
+    entityId: 1,
+    serialIds: [newId()],
+    certificateNo: 'DCR/REFUSED/1',
+    reason: 'Refused correction',
+  },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {
@@ -948,6 +955,24 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
   // FN5: no agent takes any step of a claim's approval or pays a month.
   ...FN5_INPUTS,
+  // HR3: incentive rules, a month's confirmation and a cancel by hand are HR's.
+  'hr.incentive.rule.publish': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    mode: 'flat',
+    releaseOn: 'order_paid',
+    effectiveFrom: '2099-01',
+    slabs: [{ fromPct: '100', perUnit: '1.00' }],
+  },
+  'hr.incentive.rule.archive': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    effectiveFrom: '2099-01',
+  },
+  'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
+  'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
   // HR2: a correction of a day and a review of check-ins are people's alone.
   'hr.regularisation.request': {
     employeeId: newId(),
@@ -1016,6 +1041,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
+  // J10: a gate's pack for the electricity company is prepared by a person.
+  'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },
   // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
   'projects.visit.book': {
     entityId: 1,
@@ -1613,6 +1640,12 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.visit.remind': { entityId: 1 },
     // AU1: the nightly demotion check, the platform's alone.
     'agents.autonomy.demote_check': { entityId: 1 },
+    // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
+    'hr.incentive.close': { entityId: 1, month: '2026-01' },
+    'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.withdraw': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.cancel_order': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.copy_partner': { entityId: 1, commissionAccrualId: newId(), eventId: newId() },
   };
 
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {
