@@ -274,3 +274,11 @@ run_file: docs/runs/phase4/j11-handover-cmc.md
 wait_for: none
 done_when: report: j11-handover-cmc early check
 note: build J11 from its brief (the lead confirmed it; the owner's word of 03-12: full pace, the built-and-unmerged cap does not hold back builds whose dependencies have merged). Take origin/main in by a merge commit first; migrations after main's last (0352 or later), journal times after main's; any function, check or key you redefine starts from main's latest body (J4's subsidy guard, D2's dispatch definers, app.platform_only_permissions(): J7's 0342). Stop at the run file's early check: push report: j11-handover-cmc early check, then the lead answers in a lane of its own.
+
+lane: 390
+role: build
+branch: feat/j11-handover-cmc
+run_file: docs/runs/phase4/j11-handover-cmc.md
+wait_for: none
+done_when: report: j11-handover-cmc done
+note: continue. The lead read the early check (03-12): accepted, decisions included (the third definer app.request_handover_kit(), the events on project_handover, the 15 MB kit limit pending the print budget run, the renewal dates, the kit's CMC sentence as written). Also flip J1's `complete` effects handover_kit and register_warranty from proposed to built in project-standard.ts (J11 builds them), then machines:docs. Manuals stay out of the kit; the client's question (each product's manual as a PDF) goes in the run file's open points for the client pack. Never run docker on a seat, even read-only. Go on to the done stage the report lists (the milestones and app.whatsapp_queue_milestone() from main's latest body, the reminder notices, the reads with EXPLAIN, the screens and menu, the journeys, the print budget run, js-budget for new pages, the documents; the whole-repository lint and build last). Report: j11-handover-cmc done.
