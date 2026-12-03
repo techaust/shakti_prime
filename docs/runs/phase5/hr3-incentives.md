@@ -675,4 +675,12 @@ Opus 5.5 at high. As [slice-integration §5](../../runbooks/slice-integration.md
   - `unit` (after the dictionary fix): contracts 355, db 202, domain 3,701, web 1,482 and 1 skipped, tally-connector 68 and 1 skipped, voice 51, voice-agent 36, ui 107, tokens 146, copy-lint 17; 12 of 12 tasks.
   - `security dbverify`: db 2,882, domain 2,259, web 604 and 2 skipped; 4 of 4 tasks; `db:verify` clean. The `pin_codes` case passed with no cache removed.
   - `audit build jsbudget gitleaks`: all rc=0; every page within its budget (112 pages); 28 commits scanned, no leaks.
-- **Not run: journeys and baselines** (the lead's word). VC1's and J10's desktop pictures (`voice-command` ×3, `voice-start`, `discom-packs-card`, `subsidy-tab`, `subsidy-return-dialog`, light and dark) were made without HR3's Incentives menu entry. HR3's pictures of the homes and `roles` were made without VC1's and J10's changes. So CI's screenshot comparison on the pull request may ask for these to be remade.
+- **Journeys and Linux baselines** (at the lead's later word; the build of `76e28558b`, whose code `b5e5b0cc2` keeps; `e2e:snap -- --project=<project>` through `heavy.sh`, each run on its own fresh database from `fresh-db.sh shakti-pg-hr3-incentives 54346`, then `pnpm db:migrate && pnpm db:seed`; the update run with `--update-snapshots=changed`, the verify run on a second fresh database). No journey failed.
+
+| Project | Update run | Pictures changed | Verify run | Commit |
+|---|---|---|---|---|
+| desktop-light | 337 passed, 1 skipped | 1 | 337 passed, 1 skipped, nothing changed | `53fd12c24` |
+| desktop-dark | 320 passed, 18 skipped | 1 | 320 passed, 18 skipped, nothing changed | `bfb077884` |
+| phone | 320 passed, 18 skipped | 0 | 320 passed, 18 skipped, nothing changed | none |
+
+- **The pictures that changed:** `subsidy-tab`, light and dark, measured against J10's picture: the masked menu one entry (7,582 pixels) longer with HR3's Incentives, and nothing else (the dark one also has 44 pixels of anti-aliasing in the header, at most 3 colour levels apart). VC1's and J10's other desktop pictures and HR3's homes and `roles` matched as they were: none changed by more than the 300-pixel allowance.
