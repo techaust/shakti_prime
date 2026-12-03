@@ -429,6 +429,16 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// HR3 incentives.
+import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeIncentiveMonth } from '../commands/hr/incentives-close';
+import {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from '../commands/hr/incentives-moves';
+import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -853,6 +863,16 @@ export const commands = Object.freeze({
   // AG2 the Project Orchestrator: a late step's alert and its dismissal.
   [alertLateStep.name]: alertLateStep,
   [dismissLateStep.name]: dismissLateStep,
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+  [publishIncentiveRule.name]: publishIncentiveRule,
+  [archiveIncentiveRule.name]: archiveIncentiveRule,
+  [closeIncentiveMonth.name]: closeIncentiveMonth,
+  [releaseOrderIncentives.name]: releaseOrderIncentives,
+  [withdrawOrderIncentives.name]: withdrawOrderIncentives,
+  [cancelOrderIncentives.name]: cancelOrderIncentives,
+  [copyPartnerIncentive.name]: copyPartnerIncentive,
+  [confirmIncentiveMonth.name]: confirmIncentiveMonth,
+  [cancelIncentive.name]: cancelIncentive,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

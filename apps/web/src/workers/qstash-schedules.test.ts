@@ -25,6 +25,7 @@ describe('the QStash schedules of an environment', () => {
       'agent-demotion-production',
       'eway-watch-production',
       'orchestrator-scan-production',
+      'incentive-close-production',
     ]);
     for (const schedule of schedules) {
       expect(schedule.destination).toMatch(/^https:\/\/shaktiprime\.com\/api\/v1\/workers\//);
@@ -66,6 +67,7 @@ describe('the QStash schedules of an environment', () => {
       'agent-demotion': 3,
       'eway-watch': 0,
       'orchestrator-scan': 3,
+      'incentive-close': 3,
     });
   });
 

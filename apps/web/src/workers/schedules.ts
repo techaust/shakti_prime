@@ -41,6 +41,9 @@ export const JOB_SCHEDULES = {
   // AG2: 02:00 UTC, half past seven in the morning in India, before the working day, so the
   // Project Orchestrator's suggestions are waiting when the project managers start.
   'orchestrator-scan': '0 2 * * *',
+  // HR3: 19:00 UTC, half past midnight in India, so the month that has just ended is closed on its
+  // next day; a missed day catches up (docs/03-roadmap-appendix/phase5.md §8.3).
+  'incentive-close': '0 19 * * *',
 } as const;
 
 export type ScheduledRoute = keyof typeof JOB_SCHEDULES;

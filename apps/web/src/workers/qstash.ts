@@ -43,6 +43,9 @@ export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
 /** AG2: where the daily schedule calls the Project Orchestrator's scan. */
 export const ORCHESTRATOR_SCAN_PATH = '/api/v1/workers/agents/orchestrator';
 
+/** HR3: where the daily schedule calls the incentive close (docs/03-roadmap-appendix/phase5.md §8.3). */
+export const INCENTIVE_CLOSE_PATH = '/api/v1/workers/hr/incentives/close';
+
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
 
