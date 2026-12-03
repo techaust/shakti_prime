@@ -4157,7 +4157,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `agent_actions_executed_idx` (btree): `entity_id, agent, action_type, created_at` where `"agent_actions"."state" = 'executed'`
 - `agent_actions_opportunity_idx` (btree): `("input_json" ->> 'opportunityId')`
-- `agent_actions_project_open_idx` (btree): `("input_json" ->> 'projectId')` where `"agent_actions"."state" in ('proposed', 'rejected')`
+- `agent_actions_project_open_idx` (btree): `("input_json" ->> 'projectId')` where `"agent_actions"."state" in ('proposed', 'rejected', 'dismissed')`
 - `agent_actions_record_idx` (btree): `entity_id, agent, action_type, decided_at` where `"agent_actions"."autonomy" = 'needs_approval' and "agent_actions"."state" in ('approved', 'rejected')`
 - `agent_actions_result_idx` (btree): `result_id` where `"agent_actions"."result_id" is not null`
 - `agent_actions_run_idx` (btree): `run_id, entity_id`
