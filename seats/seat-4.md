@@ -1,7 +1,7 @@
 seat: 4
-max_agents: 3
-updated: 03-12-2026 09:05 UTC
-note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 03-12-2026 09:00 UTC: 88 of its weekly bar against a line of 93 (reset Fri 04-12 05:00): 3 agents.
+max_agents: 2
+updated: 03-12-2026 19:50 UTC
+note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 03-12-2026 09:00 UTC: 88 of its weekly bar against a line of 93 (reset Fri 04-12 05:00): 3 agents. Overnight 03-12 (the 09:00 reading is over 5 hours old, D6): at most 2 agents (seat 3: 1, above its line); a running agent finishes its lane.
 
 lane: 279
 role: build
