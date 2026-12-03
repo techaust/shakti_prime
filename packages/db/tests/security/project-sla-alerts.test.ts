@@ -251,7 +251,7 @@ describe('app.orchestrator_open_steps', () => {
       ((await open(orchestrator())) as unknown as { action_type: string }[])
         .map((r) => r.action_type)
         .sort(),
-    ).toEqual(['projects.slot.propose', 'projects.sla.alert']);
+    ).toEqual(['projects.sla.alert', 'projects.slot.propose']);
     expect(await failure(open(manager))).toMatch(/only the Orchestrator/);
     expect(await failure(open(principalFor('agent:chief', [E])))).toMatch(/only the Orchestrator/);
     expect(await failure(open(orchestrator(), OTHER))).toMatch(/outside the request/);

@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that may act on its own, the scheduling of customers' visits and requests to customers, untrusted text in a prompt |
 | Usage | briefed 01-12-2026 14:15 UTC by a subagent of the lead's cloud session (Opus 5.5 at high); built from 03-12-2026 by a builder agent in the lead's cloud VM (Opus 5.5 at high) |
-| State | done 03-12-2026 (early check accepted by the lead the same day); briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
+| State | fixes 03-12-2026 (review of seat 1 answered; a re-check follows); briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
 | Next step | the build lane opens once AU1 and J7 have merged; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -228,6 +228,22 @@ Opus 5.5 at high. The early check's decisions were accepted by the lead as made.
 - The SLA card's days late are worked out at read time without confirmed visits; the command checks again on approval.
 - The live eval script has no `package.json` or workflow line (G6).
 - An executed alert sends `agent_acted` and `project_step_late` to the same owner.
+
+### 03-12-2026, the lead's cloud VM (fixes)
+Opus 5.5 at high. `main` (`f8816384`, with #369 and #370) taken in by a merge commit, which carries the fixes (`7f7ab2a6`). Migrations renumbered after J10's 0355: 0356 (generated, journal time after main's) and 0357 (custom).
+
+**The review's nine findings:**
+1. `projects.slot.cancel` calls `recordReversal()` only when the visit was `proposed` before the cancel; the definer's branch is simply "cancelled". Test: an Automatic visit confirmed, then cancelled, stays Automatic with its action not reversed; a proposed one cancelled demotes.
+2. The scan hands on with a cursor: body `{ entityId, after: { updatedAt, id }, scanned, day }` (strict); `publishWorkerRun()` deduplicated by the IST day and the place it stopped; `scanned` keeps `projectsPerScan` per company across hand-overs; the steps keep the run's day. Tests: a cut-short call hands on after the project it stopped at and the next call goes on without running it again; a call from company 2 goes on to the last company. Comments and API §3.6 corrected.
+3. A suggestion a person rejected holds the same step for `AGENT_DEFAULTS.orchestrator.rejectedHoldDays` (7, flagged), through `app.orchestrator_open_steps(…, p_rejected_days)` and the index widened to `rejected`. Tests: domain (a rejected alert is not filed again) and security (rejected 1 day ago holds, 30 days ago does not).
+4. A dismissal that lost the race answers `sla_alert_dismissed`.
+5. A named step's key goes in `untrusted` (`step_key`) beside its title (sets test).
+6. An alert suggestion is left out of its owner's inbox (list and count) and its decision by the owner is refused (`sla_alert_own_project`). Test.
+7. "A project step is late"; the push ends at "Tap to see the project."; `agent_acted` about a project opens the project.
+8. A board test with `byOrchestrator` true; a snapshot of the notice row in the journey.
+9. PROJ-5 in the workshop pack and its answer table; exit-gate-actions names it.
+
+**Checks (lane b, fresh database):** contracts, db, domain and web typecheck clean; unit tests contracts 355, db 200, domain 3,714, web 1,387 passed; copy-lint and format clean; build passed; js-budget within budget (110 pages); journey `orchestrator.spec.ts` 31 passed on the three projects with axe (pictures removed); whole-repository `pnpm lint` passed; `pnpm test:security` (after one fix to the new security test's expected order): db 2,845, domain 2,235 and web 604 passed (2 skipped).
 
 ## Review
 
