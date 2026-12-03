@@ -281,7 +281,10 @@ test.describe('the Inventory home', () => {
       const sheet = page.getByRole('dialog');
       await expect(sheet.getByText('Stock ageing')).toBeVisible();
       await expect(sheet.getByText('Rows in the file')).toBeVisible();
-      await expect(sheet.locator('dt:text-is("Values included") + dd')).toHaveText('Yes');
+      // The change list: each field with what it was before and after.
+      await expect(sheet.getByRole('listitem').filter({ hasText: 'Values included' })).toHaveText(
+        /After\s*Yes$/,
+      );
       await expectNoAxeViolations(page);
     });
   });
