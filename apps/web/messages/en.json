@@ -3315,7 +3315,8 @@
       "askReason": "Reason given",
       "decision": "Decision",
       "reviewNote": "Note on the review",
-      "readings": "Readings offered"
+      "readings": "Readings offered",
+      "confirmedAt": "Visit confirmed at"
     },
     "values": {
       "percent": "{value}%",
