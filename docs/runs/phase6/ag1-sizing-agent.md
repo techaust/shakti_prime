@@ -408,7 +408,7 @@ Every changed picture opened beside the one before it, and compared with AG1's o
 
 **The desktop-dark verify's one failure:** `subsidy.spec.ts/subsidy-return-dialog` (J4's journey, a serial group: its Project Manager step then failed on retry because the first try had already sent the approval). 14,567 pixels differed. The dialog's own text and controls were the same; only the masks of the page behind the dialog fell in other places, as J10's prep recorded for the same picture. The update run had matched the committed picture; the actual matched neither of the picture's two committed versions. A second full verify on a fresh database passed with nothing changed. **For the lead:** where the masks fall behind this dialog changes between runs. AG1 does not change this journey or page, and a prep lane changes no journey.
 
-**Still for the lead (from 02-12-2026):** the unmasked "Valid until" date in `sizing-suggestion-builder` moves each day (about 45 pixels a digit against the allowance of 300); mask it in a fix round.
+**The "Valid until" date, masked (the lead's word):** `2a51e2c1f` masks it in `sizing-agent.spec.ts` (`page.getByText(/^Valid until \d{2}-\d{2}-\d{4}$/)`). Only `sizing-suggestion-builder` was remade on each project (fresh database, `--update-snapshots=all --grep "one changed in the builder is approved"`), then verified on a fresh database without updating: 20 passed on each project, nothing changed. Each picture differs from the one before only where the date is now masked (2,744 pixels).
 
 **Commits:** `9a978b28b`, `ef340e623` and `4fe679531` (the merges); `1a25fc600`, `7012a3228` and `bec3492e9` (desktop-light, desktop-dark and phone pictures, before their verify runs); this report. All pushed to `prep/ag1-sizing-agent` only.
 
