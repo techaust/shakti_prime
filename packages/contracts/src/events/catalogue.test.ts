@@ -104,6 +104,8 @@ describe('the event catalogue', () => {
         'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
         'projects.project.order_cancelled',
+        // AG2: a late step's alert, told to the owner or the General Managers.
+        'projects.sla.alerted',
         // J9: a visit confirmed, told to the customer (`visit_booked`).
         'projects.visit.booked',
         // A sheet of QR labels (Q1).

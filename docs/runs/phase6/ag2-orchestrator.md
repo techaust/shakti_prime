@@ -5,8 +5,8 @@
 | Branch | `feat/ag2-orchestrator` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304). **Built only after AU1 and J7 have merged** (and J9 and J4, which stand ahead of them in the queue): the lead merges `main` into this branch before the build lane opens |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that may act on its own, the scheduling of customers' visits and requests to customers, untrusted text in a prompt |
-| Usage | briefed 01-12-2026 14:15 UTC by a subagent of the lead's cloud session (Opus 5.5 at high) |
-| State | briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
+| Usage | briefed 01-12-2026 14:15 UTC by a subagent of the lead's cloud session (Opus 5.5 at high); built from 03-12-2026 by a builder agent in the lead's cloud VM (Opus 5.5 at high) |
+| State | early check reported 03-12-2026, waiting for the lead's continue; briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
 | Next step | the build lane opens once AU1 and J7 have merged; the builder takes main in by a merge commit first |
 
 ## Brief
@@ -182,7 +182,7 @@ Opus 5.5 at high. `main` taken in by a merge commit (`48ea8bbf`, main at `d9fc9b
 
 **Tests added:** `projects/sla.test.ts` 11; `ai/orchestrator/candidates.test.ts` 6, `filter.test.ts` 7, `orchestrator-sets.test.ts` 30 (14 eval, 14 injection; every injection case ends filtered or with nothing); `action-types.test.ts` +1; `tests/commands/orchestrator.test.ts` 12; `db/tests/security/project-sla-alerts.test.ts` 6; the sweep +3.
 
-**Checks:** domain, db and web typecheck clean; the orchestrator unit tests 72 passed; the db security files `project-sla-alerts`, `role-entity-matrix`, `grants` and `enum-sync` 480 passed; the domain files `orchestrator`, `agent-refusals`, `agent-autonomy` and `schedule` 134 passed (after the fixes, the re-run files 378 + 12 passed); copy-lint clean; `format:check` clean; eslint on each touched folder (two findings fixed and re-run). The whole `test:security` has not run yet (the VM's lock); it runs before `done`.
+**Checks:** domain, db and web typecheck clean; the orchestrator unit tests 72 passed; the db security files `project-sla-alerts`, `role-entity-matrix`, `grants` and `enum-sync` 480 passed; the domain files `orchestrator`, `agent-refusals`, `agent-autonomy` and `schedule` 134 passed (after the fixes, the re-run files 378 + 12 passed); copy-lint clean; `format:check` clean; eslint on each touched folder clean (two findings fixed and re-run); the unit suites of the touched packages: db 200, domain 3,714, contracts 355 and web 585 tests, three registration misses fixed (the domain index exports, the subscribed list, the browser's copy of the filter reasons) and their files re-run green. The whole `test:security` has not run yet (the VM's lock); it runs before `done`.
 
 **Decisions the brief did not settle:**
 1. The SLA days are one named default, `AGENT_DEFAULTS.orchestrator.stepSlaDays = 7` (the lead's note on question 1 (a)), not a keyed `WORKSHOP_DEFAULTS.projects.stepSlaDays`; workshop item PROJ-5 for the owner. `slaRepeatDays` 3 and `documentChaseDays` 3 sit beside it.

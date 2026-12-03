@@ -569,6 +569,8 @@ export const AGENT_FILTER_REASON_VALUES = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG2: the Orchestrator chose a visit time it was not offered.
+  'unknown_slot',
 ] as const satisfies readonly AgentFilterReason[];
 
 /** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */

@@ -1387,6 +1387,10 @@ export { bookVisit } from './commands/projects/visit-book';
 export { offerVisit } from './commands/projects/visit-offer';
 export { proposeVisit } from './commands/projects/visit-propose';
 export { remindVisits } from './commands/projects/visit-remind';
+// AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5).
+export { alertLateStep, dismissLateStep } from './commands/projects/sla-alerts';
+export { runOrchestrator, ORCHESTRATOR_PURPOSE, scanEventId } from './ai/orchestrator/run';
+export type { OrchestratorResult, OrchestratorTrigger } from './ai/orchestrator/run';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
   pickVisitOffers,
