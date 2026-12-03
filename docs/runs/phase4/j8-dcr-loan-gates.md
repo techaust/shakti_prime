@@ -503,6 +503,33 @@ Opus 5.5 at high, a prep lane on the scratch branch `prep/j8-dcr-loan-gates`, fr
 - The merged tree is `d0e77517d97f3ca785978c4a59c0ceb3e659c907`, the same as `e7d2b3aee`'s. `main` brought no migration, so J8's migrations stay at 0358 and 0359, and nothing was renumbered or regenerated.
 - Because the tree is unchanged, the previous entry's `integrate.sh` parts and journey counts still stand for this tree, including the known failure of `dispatch-list.png`. No part and no journey was run again in this lane.
 
+### Integration ahead-prep on HR3, the list fixed, 03-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031)
+Opus 5.5 at high, the same lane after the lead's answer to the block: the fix is in D2's picture, which should never have read rows that other journeys leave in company 1's Ready view. From `0186a8183`; nothing else in the slice's code changed.
+
+**The fix** (`0c829d8f8`, `apps/web/e2e/dispatch.spec.ts`)
+- Before the `dispatch-list` picture, every row of the Ready table (`getByRole('table', { name: 'Ready' })`) except D2's own dispatch (the row holding the link to its sheet) is removed from the page. The spec then checks that one row is left. A comment says why: J8's loan and panel dispatches wait in Ready while `dispatch-gates.spec.ts` runs beside `dispatch.spec.ts`.
+- The rows are removed, not masked, because a mask keeps their height. `pipelines.spec.ts` does the same for its partner and stage lists. The picture now holds the table's heads and D2's row only, whichever journey runs first. It removes J8's loan dispatch too, not only the panel one. No change to `users.ts`, to J8's seed or to any checks file.
+- Lint of `apps/web/e2e` (through `heavy.sh`): rc=0, no warning. `pnpm --filter web typecheck` (through `heavy.sh`): rc=0. Prettier: "All matched files use Prettier code style!".
+
+**`integrate.sh`, the "unit" part** (through `heavy.sh`, in the background, at `0c829d8f8`)
+- rc=0, `=== INTEGRATION PARTIAL (unit)`, 12 of 12 tasks, none cached.
+- Counts: copy-lint 17, tokens 146, ui 107, voice 51, contracts 355, voice-agent 36, db 202, tally-connector 68 (1 skipped), field 68, domain 3711 (145 files), web 1482 (1 skipped, 200 files).
+- The other parts were not run again. The only change since the previous entry's runs is this spec, which only the lint, the typecheck, the format check and the journeys read.
+
+**Journeys and Linux baselines** (each run on a fresh slot database: `fresh-db.sh shakti-pg-j8-dcr-loan-gates 54331`, `db:migrate`, `db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`; every journey; the build is a `heavy.sh pnpm build` at `0c829d8f8`)
+
+| Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+|---|---|---|
+| desktop-light | 343 passed, 1 skipped; nothing changed | 343 passed, 1 skipped; nothing written, no failure, nothing flaky |
+| desktop-dark | 326 passed, 18 skipped; nothing changed | 326 passed, 18 skipped; nothing written, no failure, nothing flaky |
+| phone | 326 passed, 18 skipped; nothing changed | 326 passed, 18 skipped; nothing written, no failure, nothing flaky |
+
+- `dispatch-list.png` did not change in any project. With J8's rows gone, it matches `main`'s pictures, which show D2's one Ready row ("Journey dispatch farm", `JRN/SO/2098-99/D001`). I opened the desktop-light picture to check it.
+- The overlap that put J8's row in the picture still happened in every run. D2's first journey (`dispatch.spec.ts:86`, about 12 to 15 s) ran alongside J8's panel journey (`dispatch-gates.spec.ts:141`, about 10 to 11 s) on the other worker. Each picture still matched.
+- No other picture changed, so there was no picture to commit.
+
+**Final tree** of the commit before this report (`0c829d8f8`): `cac32904e6af3893788b5a3cd530597caffe5471`. The report commit after it changes only this file.
+
 ## Review
 
 ### Tier A review, 02-12-2026, the lead's cloud VM (worktree on Postgres 54347), Opus 5.5 at high
