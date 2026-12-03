@@ -669,6 +669,7 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'subsidyStage':
       case 'subsidyGate':
       case 'subsidyGateState':
+      case 'cmcState':
       case 'voucherState':
       case 'paymentMilestoneState':
       case 'reconMethod':

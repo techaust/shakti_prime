@@ -187,12 +187,13 @@ describe('the document registry', () => {
       'purchase_order',
       'proforma',
       'delivery_challan',
+      'handover_kit',
     ]);
     expect(documentType('quote')?.purpose).toBe('quote_pdf');
     expect(documentType('purchase_order')?.purpose).toBe('purchase_order_pdf');
     expect(documentType('proforma')?.purpose).toBe('proforma_pdf');
     expect(documentType('delivery_challan')?.purpose).toBe('challan_pdf');
-    expect(documentType('handover_kit')).toBeUndefined();
+    expect(documentType('handover_kit')?.purpose).toBe('handover_kit_pdf');
   });
 });
 

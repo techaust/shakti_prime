@@ -809,6 +809,15 @@
     "dispatch_package_lines": "Each package must hold items of this dispatch, never more than was picked.",
     "stock_dispatch_only": "Stock is picked and sent only from its dispatch. Open the dispatch to do this.",
     "challan_pdf_mismatch": "This delivery challan already has its document. Refresh the page to see it.",
+    "project_not_at_handover": "This project is not ready to hand over yet. Finish its last step first.",
+    "project_handover_recorded": "This project has already been handed over.",
+    "project_handover_missing": "This project has not been handed over yet, so it has no handover kit.",
+    "handover_kit_mismatch": "This handover kit could not be attached. Ask for the kit again.",
+    "cmc_missing": "This maintenance contract was not found. Refresh the page and try again.",
+    "cmc_not_due": "This maintenance contract is not due for renewal yet.",
+    "cmc_not_ended": "This maintenance contract has not ended yet.",
+    "cmc_years_invalid": "Choose between 1 and 5 years for the renewal.",
+    "cmc_transition_not_allowed": "Only a maintenance contract that is due or has ended can be renewed.",
     "visit_thread_unbound": "The assistant can offer visit times only in the chat it is answering.",
     "visit_project_missing": "This customer has no project waiting for a visit in this company. Book the visit from the scheduling board instead.",
     "visit_offer_missing": "We couldn't find the visit times offered in this chat. Offer new times.",
@@ -2572,6 +2581,10 @@
       "visitOffer": "Visit times offered to the customer by the assistant",
       "visitPropose": "Visit time picked by the customer, proposed by the assistant",
       "visitRemind": "Visit reminders sent",
+      "handoverKitPrepare": "Handover kit asked for again",
+      "handoverKitAttach": "Handover kit printed",
+      "cmcRenew": "Maintenance contract renewed",
+      "cmcRemind": "Maintenance contract reminders checked",
       "reconMatch": "Tally entries matched to orders",
       "reconLink": "Tally entry linked to an order",
       "reconUnlink": "Tally entry unlinked from its order",
@@ -2741,7 +2754,10 @@
       "subsidyGateRejected": "Subsidy approval returned",
       "qcSubmitted": "Quality check submitted",
       "qcSignedOff": "Quality check signed off",
-      "qcRejected": "Quality check sent back"
+      "qcRejected": "Quality check sent back",
+      "projectHandedOver": "Project handed over",
+      "handoverKitReady": "Handover kit ready",
+      "cmcReminderDue": "Maintenance year coming up"
     },
     "sheet": {
       "title": "{action}",
@@ -3257,6 +3273,11 @@
       "subsidyGates": "Approvals to get",
       "sanctionedLoadLocked": "Sanctioned load locked",
       "subsidyCreditedOn": "Subsidy received on",
+      "cmcState": "Maintenance contract status",
+      "cmcYears": "Years of maintenance",
+      "cmcStartsOn": "Maintenance starts",
+      "cmcEndsOn": "Maintenance ends",
+      "cmcRemindedYear": "Maintenance year reminded",
       "portalApplicationNo": "Portal application number",
       "consumerNo": "Electricity consumer number",
       "discom": "Electricity company",
@@ -3711,6 +3732,12 @@
       "checkInReview": {
         "accepted": "Accepted",
         "rejected": "Rejected"
+      },
+      "cmcState": {
+        "active": "Running",
+        "due": "Due for renewal",
+        "expired": "Ended",
+        "renewed": "Renewed"
       }
     }
   },
@@ -3985,6 +4012,41 @@
       "received": "Received in good condition",
       "printed": "Printed on {date}",
       "fileName": "Delivery challan {number}.pdf"
+    },
+    "handoverKit": {
+      "title": "Handover kit",
+      "project": "Project number",
+      "order": "Order number",
+      "handedOver": "Handed over on",
+      "customer": "Customer",
+      "holdsTitle": "What this kit holds",
+      "holds": {
+        "cards": "A warranty card for each product with a serial number",
+        "items": "The other items delivered",
+        "certificates": "The commissioning report and the net meter certificate"
+      },
+      "cmcTitle": "Maintenance contract",
+      "cmc": "{company} maintains this solar system from {start} until {end}.",
+      "cardsTitle": "Warranty cards",
+      "noCards": "No product with a serial number was delivered.",
+      "card": {
+        "product": "Product",
+        "serial": "Serial number",
+        "starts": "Warranty starts",
+        "ends": "Warranty ends"
+      },
+      "itemsTitle": "Other items delivered",
+      "columns": {
+        "item": "Item",
+        "quantity": "Quantity"
+      },
+      "certificates": {
+        "commissioning_report": "Commissioning report",
+        "net_meter_certificate": "Net meter certificate"
+      },
+      "notRecorded": "Not recorded yet",
+      "printed": "Printed on {date}",
+      "fileName": "Handover kit {number}.pdf"
     }
   },
   "imports": {
@@ -4847,7 +4909,8 @@
       "attendance_selfie": "Check-in photo",
       "expense_receipt": "Expense receipt",
       "arrival_photo": "Photo of the material at the site",
-      "challan_pdf": "Delivery challan"
+      "challan_pdf": "Delivery challan",
+      "handover_kit_pdf": "Handover kit"
     },
     "types": {
       "jpeg": "JPEG picture",
