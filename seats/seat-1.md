@@ -210,3 +210,11 @@ run_file: docs/runs/phase6/ag3-chief-of-staff.md
 wait_for: none
 done_when: report: ag3-chief-of-staff prepped after HR3
 note: first prep against today's main (0e0856ac1: HR3 #365, #370, J10, VC1 merged; or later). Take origin/main by a merge commit (slice-integration §5); renumber this slice's migrations after main's last (0357) with renumber-migrations.mjs, journal times after main's; db:generate no changes; DATABASE's numbers corrected. Redefinitions against main's latest, every line kept: app.role_may_hold() (J9's 0328 unless later), app.platform_only_permissions() (HR3's 0357 is the latest), the notice checks (AU1's 0322 or later), AU1's objects; at the merge with AG1 later, both add amount_in_answer and cost_in_answer: keep one of each. js-budget.json: the menu slice has merged; drop any raise of a shared page that passes without it; new pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify (J9's visits race test and fail-closed's pin_codes case are known: rerun once, clearing db's vitest results cache for the latter). Report: ag3-chief-of-staff prepped after HR3. J8 (0358–0359) and AG1 merge before it: the lead renumbers at its pull request.
+
+lane: 409
+role: build
+branch: feat/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: none
+done_when: report: hr4-ca-export done
+note: continue. The lead read the early check (03-12): accepted, every decision as you made it (the brief's first choices where it asked the lead to confirm; the two extra definers and queries; salary_sheet_inputs_changed; the frozen lines; the two restrictive file policies). Go on to done: the screens and their actions through executeCommand()/executeQuery(), the file (its columns are the brief's; nothing the CA must give is invented: name any open column as a named default), en.json and copy-lint's button keys, the journeys with axe (run them; Linux pictures are the lead's prep), EXPLAIN for the reads, js-budget for new pages (measure plus 5 %, the measure in the reason), the documents, the whole security suite, the whole-repository lint and build last. Report: hr4-ca-export done.
