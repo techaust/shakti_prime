@@ -282,3 +282,11 @@ run_file: docs/runs/phase6/ag3-chief-of-staff.md
 wait_for: none
 done_when: review: ag3-chief-of-staff re-checked
 note: Re-check of AG3's fix round (your review; the fixes up to "report: ag3-chief-of-staff fixes", d20b63016). Finding 1 above all: try to get money past the filter again in forms the fix may miss (lakh and crore in words, "Rs." with a stop, "INR", "₹" with a space, figures with commas or decimals, "4 thousand", ordinal tricks, a figure inside a name, a range "3-4", a percentage), and confirm only the facts' own counts and ages pass; add any that pass to your findings. Then each of 2 to 9: fixed as asked, with a test that fails without it; 8 edited 0354 in place (not on main, so allowed): check the notice definer's body. Run the chief suites, the injection set and the whole security suite on your slot's database (J9's visits race test is a known flake: rerun it alone if it fails). Write a Re-check entry under the Review section, then review: ag3-chief-of-staff re-checked.
+
+lane: 397
+role: review
+branch: feat/h4-inventory-home
+run_file: docs/runs/phase3/h4-inventory-home.md
+wait_for: none
+done_when: review: h4-inventory-home done
+note: Tier A review of H4, the inventory home and reports (built in the lead's VM), with the slice-reviewer's checklist and the phase3 design's H4 section. Check above all: no value, cost or rate reaches a stock reader without finance.cost.read (the export leaves out the valuation, which RP1a's download covers); inventory.report.export is a command with reports.export at the company and the report's own grant, people only, audited with its filters and row count, no personal value in the audit row; every figure equals its list under the same viewer; the palette's widened search rule (canSearch() now admits stock readers): what each role can now find, that a stock reader reaches no lead, customer or price it could not read before, and the serial search's row security; the stock-health tile loaded after the page through executeQuery() under the viewer; the new index; EXPLAIN for every report and the recorded follow-ups. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: h4-inventory-home done.
