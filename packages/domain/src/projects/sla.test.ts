@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AGENT_DEFAULTS } from '../ai/agent-defaults';
+import { commands } from '../command/registry';
+import { projectStandardMachine } from '../state-machines/machines/project-standard';
 import { currentStep, istDaysBetween, stepClock, type ClockStep } from './sla';
 
 // The step clock (AG2, the run file's point 4) at each of its edges: a skipped step, a hold and
@@ -117,5 +119,20 @@ describe('currentStep and istDaysBetween', () => {
     expect(istDaysBetween(ist('2031-03-01T23:00:00'), ist('2031-03-02T00:30:00'))).toBe(1);
     // 05:00 and 23:00 in India on one day are the same day, on two UTC dates.
     expect(istDaysBetween(ist('2031-03-01T05:00:00'), ist('2031-03-01T23:00:00'))).toBe(0);
+  });
+});
+
+describe('a step done', () => {
+  it('is never opened again in J1, so the clock of the step after it never runs backwards', () => {
+    // The one command that moves a step closes it; none reopens one.
+    expect(Object.keys(commands).filter((n) => n.startsWith('projects.milestone.'))).toEqual([
+      'projects.milestone.complete',
+    ]);
+    expect(Object.keys(commands).filter((n) => /reopen|undone|uncomplete/.test(n))).toEqual([]);
+    expect(
+      projectStandardMachine.transitions
+        .filter((t) => t.event.startsWith('milestone.'))
+        .map((t) => t.event),
+    ).toEqual(['milestone.complete']);
   });
 });
