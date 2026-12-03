@@ -117,6 +117,10 @@ async function removeRows(): Promise<void> {
       await tx`delete from projects where id::text like ${like}`;
       await tx`delete from sales_orders where id::text like ${like}`;
       await tx`delete from files where id::text like ${like}`;
+      // The milestones this suite mapped, so the entity matrix's own `handover_kit` row (DB suite)
+      // finds the company's slot free on the next run.
+      await tx`delete from whatsapp_milestones
+                where template_id in (select id from whatsapp_templates where name like ${'j11w\\_%'})`;
     }),
   );
 }

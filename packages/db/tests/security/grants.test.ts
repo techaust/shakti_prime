@@ -716,7 +716,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
       'app.project_customers(uuid[])',
+      // J11: the Handover tab's installed serials and its two WhatsApp messages.
+      'app.project_handover_serials(uuid)',
       'app.project_is_mine(uuid)',
+      'app.project_milestone_sends(uuid)',
       'app.project_missing_documents(uuid,text)',
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
