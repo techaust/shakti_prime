@@ -14,6 +14,14 @@ export { pumpDutyPoint } from './duty-point';
 export type { CurvePoint, DutyPointResult } from './duty-point';
 export { dcrRule, sanctionedLoadRule } from './rules';
 export type { DcrRuleInput, DcrRuleResult, ModuleLine, SanctionedLoadInput } from './rules';
+export { dcrSerialCheck } from './dcr-serials';
+export type {
+  DcrLine,
+  DcrSerial,
+  DcrSerialCheckInput,
+  DcrSerialCheckResult,
+  DcrSerialProblem,
+} from './dcr-serials';
 export { pumpMatch } from './match';
 export { quoteSizingFacts } from './quote-facts';
 export type { QuoteSizingContext, QuoteSizingFacts } from './quote-facts';

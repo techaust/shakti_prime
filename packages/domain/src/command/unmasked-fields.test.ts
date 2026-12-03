@@ -168,6 +168,9 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
   // R2: a supplier return's e-way bill number, twelve digits by law.
   'inventory.return.send': { ewbNo: AADHAAR },
+  // J8: a manufacturer's DCR certificate number is a reference, typed at receipt or corrected.
+  'inventory.serial.dcr_certificate.set': { certificateNo: AADHAAR },
+  'procurement.grn.post': { 'lines.dcrCertificateNo': AADHAAR },
 };
 
 /** What a person might type into a text field: never valid in a field left whole. */

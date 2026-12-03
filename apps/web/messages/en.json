@@ -925,7 +925,25 @@
     "surplus_serial_on_dispatch": "A serial number taken from leftover stock stays on the dispatch. Cancel the dispatch to put it back.",
     "stock_surplus_bin": "A bin for leftover stock takes stock only as leftovers, a count or an adjustment. Choose another bin.",
     "stock_surplus_only": "Leftover stock is logged and used only from its own screens. Open Leftover stock to do this.",
-    "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return."
+    "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return.",
+    "dcr_serials_none": "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered.",
+    "dcr_certificate_invalid": "A certificate number has up to 80 letters, numbers and the signs / _ . - with no spaces. Check the number and try again.",
+    "dcr_certificate_reason": "Say in a few words why the certificate number changes.",
+    "dcr_certificate_not_dcr_item": "This item is not a made-in-India (DCR) panel, so it takes no DCR certificate number. Check the item.",
+    "dcr_certificate_kept": "A recorded certificate number can't be removed. Record the correct number instead.",
+    "dcr_serials_count": "Choose between 1 and 200 serial numbers, each once.",
+    "dcr_certificate_missing": "A panel serial number has no DCR certificate number yet. Record the number from the panel's certificate.",
+    "dcr_serial_missing": "Some of these serial numbers are not in this company's stock records. Check the list and try again.",
+    "incentive_month_open": "This month is not over yet. Its incentives are worked out once the month has ended.",
+    "incentive_rule_month_past": "A rule can start this month or a later one. Choose this month or a month ahead.",
+    "incentive_rule_missing": "There is no rule to stop for this role and measure. Refresh the page to see the rules.",
+    "incentive_month_not_closed": "This month's incentives are not worked out yet. Confirm it once the month has closed.",
+    "incentive_month_confirmed": "This month has already been confirmed. Refresh the page to see it.",
+    "incentive_cancel_not_settled": "Only a partner's commission on an order settled by a credit note can be cancelled here.",
+    "incentive_accrual_missing": "We couldn't find this incentive. Refresh the page to see the month's statement.",
+    "incentive_release_metric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
+    "incentive_slab_repeated": "Each slab needs its own percentage of the target. Change or remove the repeated one.",
+    "incentive_accrual_transition_not_allowed": "This incentive can't do that in its current status. Refresh the page to see where it stands."
   },
   "auth": {
     "signIn": {
@@ -1062,7 +1080,9 @@
     "projectsDocuments": "Documents to check",
     "hrAttendance": "My attendance",
     "hrAttendanceTeam": "Team attendance",
-    "hrOffices": "Offices"
+    "hrOffices": "Offices",
+    "hrIncentives": "Incentives",
+    "hrIncentiveRules": "Incentive rules"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1192,7 +1212,9 @@
       "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
       "hrAttendance": "Your days this month, and asking to correct one.",
       "hrAttendanceTeam": "Your team's days, check-ins to review and corrections to decide.",
-      "hrOffices": "The offices and hubs people check in at."
+      "hrOffices": "The offices and hubs people check in at.",
+      "hrIncentives": "What you earned each month, and for HR everyone's.",
+      "hrIncentiveRules": "What each role earns against its monthly target."
     },
     "progress": {
       "period": {
@@ -2665,7 +2687,17 @@
       "surplusLog": "Leftover stock logged",
       "surplusReuse": "Leftover stock added to a dispatch",
       "surplusUnhold": "Leftover stock taken off a dispatch",
-      "surplusScrap": "Leftover stock written off"
+      "surplusScrap": "Leftover stock written off",
+      "serialDcrCertificateSet": "Panel certificate number recorded",
+      "incentiveRulePublish": "Incentive rule published",
+      "incentiveRuleArchive": "Incentive rule stopped",
+      "incentiveClose": "Month's incentives worked out",
+      "incentiveRelease": "Incentives released on payment",
+      "incentiveWithdraw": "Incentives taken back as the order owes again",
+      "incentiveCancelOrder": "Incentives cancelled with their order",
+      "incentiveCopyPartner": "Partner's commission added to the incentives",
+      "incentiveConfirmMonth": "Month's incentives confirmed",
+      "incentiveCancel": "Partner's commission cancelled"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2796,7 +2828,8 @@
       "returnCancelled": "Return cancelled",
       "surplusLogged": "Leftover stock logged",
       "surplusReused": "Leftover stock used on a dispatch",
-      "surplusScrapped": "Leftover stock written off"
+      "surplusScrapped": "Leftover stock written off",
+      "orderUnpaid": "Order owes again"
     },
     "sheet": {
       "title": "{action}",
@@ -3345,7 +3378,12 @@
       "returnReason": "Why it came back",
       "returnDecision": "What was decided",
       "surplusState": "Leftover stock",
-      "scrapReason": "Why it was written off"
+      "scrapReason": "Why it was written off",
+      "confirmedAt": "Visit confirmed at",
+      "dcrCertificateNo": "DCR certificate number",
+      "accrualCount": "Incentives worked out",
+      "releasedCount": "Incentives released",
+      "slabCount": "Slabs"
     },
     "values": {
       "percent": "{value}%",
@@ -5676,7 +5714,9 @@
       "finance_recon_match": "Match records from Tally to their orders",
       "reports_read": "See reports",
       "documents_classify": "Sort the documents customers send on WhatsApp",
-      "hr_attendance_read": "See the attendance of their team or company"
+      "hr_attendance_read": "See the attendance of their team or company",
+      "hr_incentive_read": "See incentive statements",
+      "hr_incentives_process": "Work out incentives when a month closes and release them when confirmed"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -8494,7 +8534,10 @@
       "nothing": "Enter what came in on at least one line.",
       "submit": "Save receipt",
       "back": "Back",
-      "posted": "Goods received under {number}."
+      "posted": "Goods received under {number}.",
+      "certificate": "DCR certificate number",
+      "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page.",
+      "certificateWrongPattern": "{code} does not look like a DCR certificate number"
     },
     "receipts": {
       "title": "Goods received",
@@ -8769,7 +8812,14 @@
       "warrantyUntil": "Warranty to the customer until",
       "supplierWarrantyUntil": "Supplier's warranty until",
       "notSet": "Not set",
-      "movements": "Movements"
+      "movements": "Movements",
+      "dcrCertificate": "DCR certificate number",
+      "dcrNotRecorded": "Not recorded yet",
+      "almmRef": "ALMM reference",
+      "dcrValidatedAt": "Panel check passed",
+      "dcrNotValidated": "Not sent out on a checked dispatch yet",
+      "dcrRecord": "Add certificate number",
+      "dcrChange": "Change certificate"
     },
     "labels": {
       "printLabels": "Print labels for {name}",
@@ -11250,6 +11300,44 @@
       "made": "Dispatch {number} made. Pick it now.",
       "makeDelivery": "Deliver from here",
       "makeCollection": "Customer collects"
+    },
+    "gates": {
+      "title": "Checks before it leaves",
+      "loanLabel": "Customer's loan",
+      "loan": {
+        "waiting": "Waits for the customer's loan",
+        "rejected": "Waits: the lender turned the loan down",
+        "met": "The loan has reached the agreed stage",
+        "none": "No loan holds this dispatch"
+      },
+      "openLoan": "Open the order's loan",
+      "panelsLabel": "Made-in-India (DCR) panels",
+      "panels": {
+        "notRequired": "Not checked: this order's scheme does not need made-in-India panels.",
+        "ok": "Every panel is ready to go",
+        "held": "{count, plural, one {# panel problem holds this dispatch} other {# panel problems hold this dispatch}}",
+        "listLabel": "Panel problems to fix"
+      },
+      "reasons": {
+        "dcr_module_not_dcr": "{item} is not a made-in-India (DCR) panel. Send DCR panels instead.",
+        "dcr_almm_missing": "{item} has no ALMM reference in the catalogue. Ask for it to be added to the item.",
+        "dcr_module_untracked": "{item} is not tracked by serial number, so no certificate can be recorded on it.",
+        "dcr_certificate_missing": "Serial {serial} of {item} has no DCR certificate number yet.",
+        "dcr_serials_none": "No panel has gone out to this site yet."
+      },
+      "record": "Add certificate number",
+      "certificate": {
+        "title": "Add a DCR certificate number",
+        "intro": "Type or scan the number from the panel's DCR certificate. It is kept on every serial you choose here.",
+        "serials": "Serial numbers",
+        "oneSerial": "Serial {serial}",
+        "number": "Certificate number",
+        "numberHelper": "Letters, numbers and the signs / _ . - with no spaces, as printed on the certificate.",
+        "reason": "Why you are recording it",
+        "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
+        "submit": "Save number",
+        "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
+      }
     }
   },
   "stockValuation": {
@@ -11849,6 +11937,136 @@
       "returnFrom": "Return from dispatch {number}",
       "leftoversIntro": "Leftover stock of this order’s items, which its next dispatch can take:",
       "leftover": "{item}: {qty} at {hub}"
+    }
+  },
+  "incentives": {
+    "title": "Incentives",
+    "intro": "What each person and referral partner earned in a month that has closed, and what has been released for payment.",
+    "filters": "Choose the month",
+    "company": "Company",
+    "month": "Month",
+    "apply": "Show",
+    "noMonths": "No month has been worked out yet. A month's incentives are worked out the day after it ends, once the company has an incentive rule.",
+    "confirmed": "HR has confirmed this month.",
+    "notConfirmed": "HR has not confirmed this month yet.",
+    "confirmMonth": "Confirm the month",
+    "confirmTitle": "Confirm {month}",
+    "confirmIntro": "This releases the month's incentives that wait for HR, such as those for calls and leads qualified. It cannot be undone.",
+    "submit": "Confirm",
+    "confirmDone": "{month} confirmed. {count, plural, =0 {Nothing was waiting for it.} one {# incentive released.} other {# incentives released.}}",
+    "payeesCaption": "What each person and partner earned in {month}",
+    "columns": {
+      "name": "Name",
+      "earned": "Earned",
+      "released": "Released",
+      "waiting": "Waiting",
+      "withdrawn": "Taken back"
+    },
+    "partner": "Referral partner",
+    "unnamed": "Name not shown",
+    "noPayees": "Nobody earned an incentive in this month.",
+    "nextPage": "Next page",
+    "firstPage": "First page",
+    "statement": {
+      "title": "Statement for {name}",
+      "own": "Your statement for {month}",
+      "of": "{month}",
+      "leftOn": "Left on {date}",
+      "phone": "Phone {phone}",
+      "phoneEnding": "Phone ending {digits}",
+      "totals": "Earned {earned}. Released {released}. Waiting {waiting}. Taken back {withdrawn}.",
+      "caption": "What each line earned",
+      "empty": "You earned no incentive in this month.",
+      "emptyPayee": "Nothing was earned in this month.",
+      "columns": {
+        "what": "For",
+        "order": "Order",
+        "target": "Monthly target",
+        "actual": "Done",
+        "slab": "Slab reached",
+        "rate": "Rate",
+        "units": "Counted",
+        "amount": "Amount",
+        "state": "Status"
+      },
+      "commission": "Referral commission",
+      "noTarget": "No monthly target was set, so nothing was earned.",
+      "belowSlab": "The month did not reach the first slab, so nothing was earned.",
+      "slab": "From {pct} %",
+      "settledByCreditNote": "Settled with a credit note",
+      "releaseOn": {
+        "order_paid": "Released when the order is paid in full",
+        "month_confirmed": "Released when HR confirms the month"
+      },
+      "cancelCommission": "Cancel",
+      "cancelTitle": "Cancel this commission",
+      "cancelIntro": "A credit note settled this order, so no payment will release this commission. Say why you are cancelling it.",
+      "reason": "Reason",
+      "reasonMissing": "Say why you are cancelling this commission.",
+      "cancelSubmit": "Cancel commission",
+      "cancelDone": "Commission cancelled."
+    },
+    "state": {
+      "accrued": "Waiting",
+      "released": "Released",
+      "withdrawn": "Taken back",
+      "cancelled": "Cancelled"
+    },
+    "metric": {
+      "calls": "Calls",
+      "qualified": "Leads qualified",
+      "orders": "Orders",
+      "kw": "kW sold"
+    },
+    "rules": {
+      "title": "Incentive rules",
+      "intro": "What each role earns for calls, leads qualified, orders or kW against each person's monthly target, and when it is released.",
+      "empty": "No incentive rule is set yet. Rules are added once the company's incentive policy is given.",
+      "caption": "The company's incentive rules, newest first",
+      "columns": {
+        "role": "Role",
+        "metric": "Counts",
+        "mode": "How slabs pay",
+        "release": "Released",
+        "from": "From",
+        "version": "Version",
+        "slabs": "Slabs"
+      },
+      "stopped": "Stopped",
+      "slab": "From {pct} %: {rate} each",
+      "mode": {
+        "flat": "The slab reached pays every unit",
+        "stepped": "Each slab pays the units inside it"
+      },
+      "release": {
+        "order_paid": "When the order is paid in full",
+        "month_confirmed": "When HR confirms the month"
+      },
+      "newRule": "New rule",
+      "publishTitle": "Publish a rule",
+      "publishIntro": "A rule pays a role for one measure against each person's monthly target. It starts on the first day of the month you choose, this month or later, and replaces that role's rule for the measure from then on.",
+      "role": "Role",
+      "metric": "Counts",
+      "modeLabel": "How slabs pay",
+      "releaseOn": "Released",
+      "fromMonth": "From month",
+      "fromYear": "Year",
+      "slabs": "Slabs",
+      "slabFrom": "From % of target",
+      "slabRate": "Rupees each",
+      "addSlab": "Add a slab",
+      "remove": "Remove",
+      "removeNamed": "Remove slab {number}",
+      "slabsInvalid": "Give each slab a percentage of the target and an amount in rupees, and each percentage once.",
+      "releaseMetric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
+      "monthPast": "Choose this month or a later one.",
+      "submit": "Publish",
+      "publishDone": "Rule published.",
+      "stop": "Stop",
+      "stopTitle": "Stop this rule",
+      "stopIntro": "From the month you choose, this rule pays nothing. Months already worked out keep what they earned.",
+      "stopSubmit": "Stop rule",
+      "stopDone": "Rule stopped."
     }
   }
 }

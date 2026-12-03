@@ -19,6 +19,9 @@ export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
+export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';
+export type { DcrDispatchFixture, DcrDispatchSpec, DcrModuleSpec } from './dcr-fixture';
 // FN3 collections.
 export {
   dueMilestone,
@@ -597,6 +600,13 @@ export const ENTITY_TABLES = [
   // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
   // §8.2)
   'visit_offers',
+  // HR3: a company's incentive rules and slabs, read with hr.incentive.manage; its closed months,
+  // read by any reader of a statement; the incentive ledger, append-only, read by its person and by
+  // HR and the Executive (docs/03-roadmap-appendix/phase5.md §8.3)
+  'incentive_rules',
+  'incentive_rule_slabs',
+  'incentive_closes',
+  'incentive_accruals',
 ] as const;
 
 /**

@@ -1173,9 +1173,10 @@ end
 $$;
 --> statement-breakpoint
 
---    c. app.dispatch_depart() (D2's, the dispatch migration): the leftover lots held for the
---       dispatch's lines (app.surplus_reuse()) leave in the departure's batch by `surplus_out` at
---       zero, straight out of the hub's surplus bin, past the same gate, and are `reused`.
+--    c. app.dispatch_depart() (J8's, the DCR and loan gates migration, D2's with J8's stamp): the
+--       leftover lots held for the dispatch's lines (app.surplus_reuse()) leave in the departure's
+--       batch by `surplus_out` at zero, straight out of the hub's surplus bin, past the same gate,
+--       and are `reused`.
 create or replace function app.dispatch_depart(p_id uuid, p_vehicle text, p_driver text, p_phone text)
   returns uuid[]
   language plpgsql volatile security definer set search_path = '' as $$
@@ -1201,6 +1202,8 @@ begin
    where id = p_id
   returning * into v_d;
   perform app.dispatch_gate(v_d);
+  -- J8: each solar module serial a DCR-required dispatch takes out records when the gate passed it.
+  perform app.dcr_dispatch_stamp(v_d);
   if v_d.kind = 'transfer' then
     v_transit := app.dispatch_transit_bin(v_d.from_warehouse_id, v_d.to_warehouse_id);
   end if;

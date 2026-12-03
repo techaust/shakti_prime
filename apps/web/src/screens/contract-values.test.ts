@@ -18,6 +18,14 @@ import {
   // FN4 stock valuation reconciliation
   STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
+  // HR3 incentives
+  INCENTIVE_MODES as CONTRACT_INCENTIVE_MODES,
+  INCENTIVE_REASON_MAX as CONTRACT_INCENTIVE_REASON_MAX,
+  INCENTIVE_RELEASES as CONTRACT_INCENTIVE_RELEASES,
+  INCENTIVE_SLAB_PCT_MAX as CONTRACT_INCENTIVE_SLAB_PCT_MAX,
+  INCENTIVE_SLABS_MAX as CONTRACT_INCENTIVE_SLABS_MAX,
+  ORDER_METRICS,
+  STAFF_ROLE_KEYS,
   STOCK_CHECK_TALLY_SOURCES as CONTRACT_STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UnavailabilityKindSchema,
@@ -192,6 +200,11 @@ import {
   ReturnKindSchema,
   ReturnStateSchema,
   SurplusStateSchema,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX,
+  DCR_CERTIFICATE_PATTERN,
+  DCR_PROJECT_REASONS,
+  DCR_SERIALS_MAX,
   WarehouseKindSchema,
   // U2 purchase orders
   GoodsReceiptStateSchema,
@@ -432,6 +445,11 @@ import {
   RETURN_KINDS as RETURN_KINDS_WEB,
   RETURN_STATES as RETURN_STATES_WEB,
   SURPLUS_STATES as SURPLUS_STATES_WEB,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX as DCR_CERTIFICATE_NO_MAX_WEB,
+  DCR_CERTIFICATE_PATTERN as DCR_CERTIFICATE_PATTERN_WEB,
+  DCR_PROJECT_REASONS as DCR_PROJECT_REASONS_WEB,
+  DCR_SERIALS_MAX as DCR_SERIALS_MAX_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -459,6 +477,14 @@ import {
   STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UNAVAILABILITY_KINDS,
+  // HR3 incentives
+  INCENTIVE_MODES,
+  INCENTIVE_ORDER_METRICS,
+  INCENTIVE_REASON_MAX,
+  INCENTIVE_RELEASES,
+  INCENTIVE_ROLE_KEYS,
+  INCENTIVE_SLAB_PCT_MAX,
+  INCENTIVE_SLABS_MAX,
 } from './contract-values';
 // J3 customer documents and requirements
 import {
@@ -669,6 +695,11 @@ describe('the contract values copied for the browser', () => {
     expect(RETURN_STATES_WEB).toEqual(ReturnStateSchema.options);
     expect(RETURN_DECISIONS_WEB).toEqual(ReturnDecisionSchema.options);
     expect(SURPLUS_STATES_WEB).toEqual(SurplusStateSchema.options);
+    // J8 DCR gates
+    expect(DCR_PROJECT_REASONS_WEB).toEqual(DCR_PROJECT_REASONS);
+    expect(DCR_CERTIFICATE_PATTERN_WEB).toBe(DCR_CERTIFICATE_PATTERN);
+    expect(DCR_CERTIFICATE_NO_MAX_WEB).toBe(DCR_CERTIFICATE_NO_MAX);
+    expect(DCR_SERIALS_MAX_WEB).toBe(DCR_SERIALS_MAX);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);
@@ -706,6 +737,14 @@ describe('the contract values copied for the browser', () => {
     expect(STOCK_CHECK_TALLY_SOURCES).toEqual(CONTRACT_STOCK_CHECK_TALLY_SOURCES);
     expect(STOCK_CHECK_NOTE_MAX).toBe(CONTRACT_STOCK_CHECK_NOTE_MAX);
     expect(STOCK_CHECK_REASON_MAX).toBe(CONTRACT_STOCK_CHECK_REASON_MAX);
+    // HR3 incentives
+    expect(INCENTIVE_MODES).toEqual(CONTRACT_INCENTIVE_MODES);
+    expect(INCENTIVE_RELEASES).toEqual(CONTRACT_INCENTIVE_RELEASES);
+    expect(INCENTIVE_ORDER_METRICS).toEqual(ORDER_METRICS);
+    expect(INCENTIVE_ROLE_KEYS).toEqual(STAFF_ROLE_KEYS);
+    expect(INCENTIVE_SLABS_MAX).toBe(CONTRACT_INCENTIVE_SLABS_MAX);
+    expect(INCENTIVE_SLAB_PCT_MAX).toBe(CONTRACT_INCENTIVE_SLAB_PCT_MAX);
+    expect(INCENTIVE_REASON_MAX).toBe(CONTRACT_INCENTIVE_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);
