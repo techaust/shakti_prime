@@ -298,3 +298,11 @@ run_file: docs/runs/phase3/r2-returns-surplus.md
 wait_for: none
 done_when: review: r2-returns-surplus done
 note: Tier A review of R2, customer returns, supplier returns and leftover stock (built in the lead's VM), with the slice-reviewer's checklist and the phase3 design's R2 section. Check above all: app.stock_move() (the zero-cost rule only), app.bins_guard() and D2's depart, cancel, deliver and availability definers each keep every line of main's latest body plus R2's change (diff each against main's latest migration defining it); the e-way bill gate on supplier returns (the value with GST, the bill entered at Send) holds on every path, the command and a direct definer call, as the dispatch gate does; the append-only stock ledger stays append-only; no cost or rate reaches a stock reader without finance.cost.read; held serials and lots; the refusal on an invoiced or closed order; the five queries in reader parity; EXPLAIN. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: r2-returns-surplus done.
+
+lane: 402
+role: fix
+branch: feat/r2-returns-surplus
+run_file: docs/runs/phase3/r2-returns-surplus.md
+wait_for: none
+done_when: report: r2-returns-surplus fixes
+note: R2's fix round from your own review (the builder was the lead's VM, whose account is near its limit, so the round is yours; a re-check on another seat follows for the high). Fix 1 (high: what comes back from a customer is bounded once, the dispatch's delivered quantity less every return and every leftover logged against it, in one definer both paths call, with a test that a return and a leftover together cannot exceed what was delivered, by the command and by a direct definer call), 2 (a returned leftover enters quarantine at the leftover's own cost rule, not a zero that then reads as costed stock: decide with the brief's point 12 and test it), 3 (a serial already in the hub's quarantine bin can go back to its supplier: Send takes it from where it is), 5 to 8 as your review proposes. 4 (D2's dispatch-sheet pictures) is the lead's prep, not a fix: mark it so. Do not merge main. Run the touched suites and the whole security suite through heavy.sh, then report: r2-returns-surplus fixes.
