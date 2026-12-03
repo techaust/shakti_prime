@@ -43,6 +43,8 @@ import {
   handleProjectInstalled,
 } from '../src/workers/messaging/milestones';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
+import { handleNoticeEvent } from '../src/workers/notify/notify-event';
+import { runProjectReminders } from '../src/workers/project-reminders';
 
 // J11 on real Postgres (docs/03-roadmap-appendix/phase4.md §9.1, PRD WA-01): a project's
 // installation and its handover kit go to the customer on WhatsApp as the `installed` and
@@ -65,6 +67,7 @@ let lc: Principal;
 let exec: Principal;
 let manager: Principal;
 let otherManager: Principal;
+let gm: Principal;
 let teamId: string;
 let channel: WhatsAppChannelFixture;
 
@@ -106,6 +109,7 @@ async function removeRows(): Promise<void> {
       await tx`set local session_replication_role = replica`;
       const projects = tx`select id from projects where id::text like ${like}`;
       await tx`delete from whatsapp_milestone_sends where subject_id in (${projects})`;
+      await tx`delete from notifications where subject_id in (${projects})`;
       await tx`delete from cmc_register where project_id in (${projects})`;
       await tx`delete from project_handovers where project_id in (${projects})`;
       await tx`delete from subsidy_applications where project_id in (${projects})`;
@@ -127,6 +131,8 @@ beforeAll(async () => {
   manager = principalFor('project_manager', [E], { id: pm.id });
   const other = await createTestUser([{ entityId: OTHER, roleKey: 'project_manager' }]);
   otherManager = principalFor('project_manager', [OTHER], { id: other.id });
+  const general = await createTestUser([{ entityId: E, roleKey: 'general_manager' }]);
+  gm = principalFor('general_manager', [E], { id: general.id });
   channel = await whatsappChannel(E);
   installedTemplate = await template(`j11w_installed_${RUN}`, ['Order', 'Date'], true);
   await mapTo('installed', installedTemplate);
@@ -499,5 +505,63 @@ describe('the handover kit on WhatsApp (handover_kit)', () => {
     } finally {
       await mapTo('installed', installedTemplate);
     }
+  });
+});
+
+describe('the CMC’s yearly reminder (point 6)', () => {
+  it('runs in the daily reminders, once a year, and tells the company’s General Managers', async () => {
+    const customer = await customerOnWhatsApp();
+    const project = await projectOf(customer, 'surya_ghar', 'dbt_tracking');
+    const cmc = nextId();
+    // A term whose first anniversary is ten days away, in India.
+    const [start] = await asMigrator(
+      (m) => m<{ day: string }[]>`
+        select ((now() at time zone 'Asia/Kolkata')::date - interval '1 year' + interval '10 days')::date::text as day`,
+    );
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into cmc_register (id, entity_id, project_id, starts_on, ends_on, term_years,
+                   state, reminded_year, created_by)
+          values (${cmc}, ${E}, ${project.projectId}, ${start?.day ?? ''}::date,
+                  (${start?.day ?? ''}::date + interval '5 years' - interval '1 day')::date, 5,
+                  'active', 0, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
+      }),
+    );
+    expect(await runProjectReminders()).toMatchObject({ done: true });
+    expect(await runProjectReminders()).toMatchObject({ done: true });
+    const events = await asOutboxPublisher(
+      (p) => p<{ id: string; payload_json: Record<string, unknown> }[]>`
+        select id, payload_json from outbox_events
+         where type = 'projects.cmc.reminder_due' and payload_json->>'cmcId' = ${cmc}`,
+    );
+    expect(events.map((e) => e.payload_json)).toEqual([
+      expect.objectContaining({ cmcId: cmc, year: 1, last: false }),
+    ]);
+    const [row] = events;
+    if (row === undefined) throw new Error('no reminder');
+    const event = {
+      ...eventOf('projects.cmc.reminder_due', 'project', project.projectId, {}),
+      id: row.id,
+      payload: row.payload_json,
+    };
+    await handleNoticeEvent(event, eventContext());
+    await handleNoticeEvent(event, eventContext());
+    const notices = await asMigrator(
+      (m) => m<{ type: string; subject_type: string }[]>`
+        select type, subject_type from notifications
+         where user_id = ${gm.id} and subject_id = ${project.projectId}`,
+    );
+    expect(notices).toEqual([{ type: 'cmc_year_due', subject_type: 'project' }]);
+    // Nobody but a General Manager is told while the company has one.
+    const others = await asMigrator(
+      (m) => m<{ user_id: string }[]>`
+        select n.user_id from notifications n
+         where n.subject_id = ${project.projectId}
+           and not exists (select 1 from user_entity_roles uer join roles r on r.id = uer.role_id
+                            where uer.user_id = n.user_id and uer.entity_id = ${E}
+                              and r.key = 'general_manager')`,
+    );
+    expect(others).toEqual([]);
   });
 });

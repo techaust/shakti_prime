@@ -271,6 +271,12 @@ import {
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
+import {
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+  listProjectMilestoneSends,
+} from '../../src/queries/projects/handover';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
@@ -724,6 +730,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
   listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
+  // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
+  getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
+  listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),
+  listCmcRegister: (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'due' }),
   // J6 QC checklists, inspections and cost lines
   getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
   listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),
@@ -748,6 +758,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // J11: the CMC register's counts by state.
+  cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
   resolveDispatchScan: (ctx) =>
     resolveDispatchScan(ctx, {

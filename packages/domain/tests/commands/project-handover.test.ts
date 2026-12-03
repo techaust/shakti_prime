@@ -1,6 +1,7 @@
 import {
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
+  type CmcRegisterPageDto,
   type CmcRemindersDto,
   type CmcRenewedDto,
   type HandoverKitDto,
@@ -33,6 +34,12 @@ import { approveSubsidyGate } from '../../src/commands/projects/subsidy-gates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { cmcEndsOn, cmcRunStep, type CmcTerm } from '../../src/projects/cmc';
 import { istDay } from '../../src/projects/schedule';
+import {
+  cmcNextReminderOn,
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+} from '../../src/queries/projects/handover';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
 // J11 Handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1, PRD PRJ-06
@@ -548,5 +555,100 @@ describe('the CMC register', () => {
       renewedFromId: renewed.next.id,
     });
     expect((await termsOf(project)).map((t) => t.state)).toEqual(['renewed', 'renewed', 'active']);
+  });
+});
+
+describe('the reads (point 9)', () => {
+  const read = <T>(principal: Principal, query: (ctx: never) => Promise<T>) =>
+    asPrincipal(principal, (ctx) => query(ctx as never));
+
+  it('the Handover tab: nothing before the handover, then the handover, its kit and the CMC', async () => {
+    const standard = await makeProject('standard');
+    const before = await read(manager, (ctx) =>
+      getProjectHandover(ctx, { entityId: E, projectId: standard }),
+    );
+    expect(before).toEqual({
+      projectId: standard,
+      entityId: E,
+      flow: 'standard',
+      handover: null,
+      serials: [],
+      sends: [],
+      cmc: null,
+    });
+    await run(manager, completeProject, { entityId: E, projectId: standard });
+    const after = await read(manager, (ctx) =>
+      getProjectHandover(ctx, { entityId: E, projectId: standard }),
+    );
+    expect(after.handover).toMatchObject({
+      warrantyBasis: WORKSHOP_DEFAULTS.projects.handover.warrantyStartsAt,
+      serialsRegistered: 0,
+      kitFileId: null,
+      kitReadyAt: null,
+    });
+    expect(after.cmc).toBeNull();
+
+    const surya = await makeProject('surya_ghar');
+    await run(gm, approveSubsidyGate, { entityId: E, gateId: await atNetMeter(surya) });
+    const tab = await read(engineer, (ctx) =>
+      getProjectHandover(ctx, { entityId: E, projectId: surya }),
+    ).then(
+      () => 'read',
+      (e: unknown) => (e as { code?: string }).code,
+    );
+    // An engineer who is not on the project reads no handover.
+    expect(tab).toBe('not_found');
+    const suryaTab = await read(gm, (ctx) =>
+      getProjectHandover(ctx, { entityId: E, projectId: surya }),
+    );
+    expect(suryaTab.cmc).toMatchObject({ state: 'active', termYears: YEARS, remindedYear: 0 });
+  });
+
+  it('is refused in another company', async () => {
+    const project = await makeProject('standard');
+    const refused = await read(otherManager, (ctx) =>
+      getProjectHandover(ctx, { entityId: E, projectId: project }),
+    ).then(
+      () => 'read',
+      (e: unknown) => (e as { code?: string }).code,
+    );
+    expect(refused).toBe('forbidden');
+    const listed = await read(otherManager, (ctx) =>
+      listCmcRegister(ctx, { entityId: E, state: 'active' }),
+    ).then(
+      () => 'read',
+      (e: unknown) => (e as { code?: string }).code,
+    );
+    expect(listed).toBe('forbidden');
+  });
+
+  it('the register: a state’s terms by end date, a page at a time, with the counts', async () => {
+    const counts = await read(gm, (ctx) => cmcRegisterCounts(ctx, { entityId: E }));
+    expect(counts.active).toBeGreaterThan(0);
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    for (;;) {
+      const page: CmcRegisterPageDto = await read(gm, (ctx) =>
+        listCmcRegister(ctx, {
+          entityId: E,
+          state: 'active',
+          limit: 1,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      );
+      pages += 1;
+      for (const line of page.items) {
+        expect(line.state).toBe('active');
+        expect(line.customerName).not.toBe('');
+        expect(line.nextReminderOn).toBe(cmcNextReminderOn(line));
+        seen.push(`${line.endsOn}|${line.id}`);
+      }
+      if (page.nextCursor === null || pages > 500) break;
+      cursor = page.nextCursor;
+    }
+    expect(seen).toEqual([...seen].sort());
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen).toHaveLength(counts.active);
   });
 });
