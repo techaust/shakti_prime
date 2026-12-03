@@ -20,6 +20,8 @@ import {
   type ProjectSuryaGharRecord,
 } from '../../state-machines/machines/project-surya-ghar';
 import { requireEntity } from '../crm/opportunity-shared';
+// J11 handover, warranty and the CMC register
+import { recordHandover } from '../../projects/handover';
 import { lockProject, personActor, writeProject } from './project-shared';
 import {
   lockFlow,
@@ -433,6 +435,8 @@ export const installSubsidyNetMeter = defineCommand({
   async handler(ctx, input) {
     const moved = await moveStage(ctx, input, 'net_meter.installed');
     ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });
+    // J11: the handover at the net meter's approval (question 11 (a)): warranties, kit and CMC.
+    await recordHandover(ctx, input.projectId);
     return moved.flow;
   },
 });

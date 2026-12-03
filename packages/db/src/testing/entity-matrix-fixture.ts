@@ -218,6 +218,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   subsidy_gate_events: 'x.id::text',
   // J9 visit booking.
   visit_offers: 'x.id::text',
+  // J11 handover, warranty and the CMC register.
+  project_handovers: 'x.id::text',
+  cmc_register: 'x.id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -338,6 +341,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table subsidy_gate_events enable trigger subsidy_gate_events_append_only`;
       await tx`delete from subsidy_gates where id::text like ${like}`;
       await tx`delete from subsidy_applications where id::text like ${like}`;
+      // J11: a handover and a CMC term name their project; a term may name the one it follows.
+      await tx`delete from cmc_register where id::text like ${like}`;
+      await tx`delete from project_handovers where id::text like ${like}`;
       // FN5: job costs are append-only and name their project.
       await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
       await tx`delete from job_cost_entries where id::text like ${like}`;
@@ -782,6 +788,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     subsidy_gate_events: [],
     // J9 visit booking.
     visit_offers: [],
+    // J11 handover, warranty and the CMC register.
+    project_handovers: [],
+    cmc_register: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -1870,6 +1879,22 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.subsidy_applications.push({ key: application, entities: [e] });
         rows.subsidy_gates.push({ key: gate, entities: [e] });
         rows.subsidy_gate_events.push({ key: event, entities: [e] });
+      }
+      // J11: each company's handover of that project (cancelled after it), and its CMC term, which
+      // ended with no renewal.
+      for (const e of ALL_ENTITY_IDS) {
+        const project = per(e, 0xd8);
+        const handover = per(e, 0xdc);
+        const cmc = per(e, 0xdd);
+        await tx`insert into project_handovers (id, entity_id, project_id, handed_over_at, handed_over_by,
+                   warranty_basis, serials_registered, kit_requested_at)
+          values (${handover}, ${e}, ${project}, '2098-06-01T06:00:00Z', ${ownerId}, 'handover', 0,
+                  '2098-06-01T06:00:00Z')`;
+        await tx`insert into cmc_register (id, entity_id, project_id, starts_on, ends_on, term_years, state,
+                   created_by)
+          values (${cmc}, ${e}, ${project}, '2098-06-01', '2103-05-31', 5, 'expired', ${ownerId})`;
+        rows.project_handovers.push({ key: handover, entities: [e] });
+        rows.cmc_register.push({ key: cmc, entities: [e] });
       }
       // J9: each company's offer of a time for a visit to the owner's project's step, on its
       // customer's chat, far ahead.

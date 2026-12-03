@@ -414,6 +414,9 @@ const RULES: Record<MatrixTable, TableRule> = {
   subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gates: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gate_events: { read: grant('projects.read', 'own'), leak: otherCompany },
+  // J11: a project's handover and its CMC terms, read with the project.
+  project_handovers: { read: grant('projects.read', 'own'), leak: otherCompany },
+  cmc_register: { read: grant('projects.read', 'own'), leak: otherCompany },
   // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
   // schedulers and project readers.
   visit_offers: {

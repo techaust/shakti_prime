@@ -322,6 +322,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     subsidy_applications: { i: false, u: false },
     subsidy_gates: { i: false, u: false },
     subsidy_gate_events: { i: false, u: false },
+    // J11: written only by their definers.
+    project_handovers: { i: false, u: false },
+    cmc_register: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
   };

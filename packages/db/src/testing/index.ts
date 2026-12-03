@@ -587,6 +587,11 @@ export const ENTITY_TABLES = [
   // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
   // §8.2)
   'visit_offers',
+  // J11: a project's handover and its CMC terms, read with the project (projects.read for the
+  // company, or at `own` scope by a person on it); written only by their definers
+  // (docs/03-roadmap-appendix/phase4.md §9.1)
+  'project_handovers',
+  'cmc_register',
 ] as const;
 
 /**

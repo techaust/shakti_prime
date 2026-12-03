@@ -425,6 +425,10 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// J11 handover, warranty and the CMC register.
+import { attachHandoverKit, prepareHandoverKit } from '../commands/projects/handover-kit';
+import { renewCmc } from '../commands/projects/cmc-renew';
+import { remindCmc } from '../commands/projects/cmc-remind';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -843,6 +847,11 @@ export const commands = Object.freeze({
   [signOffPromotion.name]: signOffPromotion,
   [checkDemotions.name]: checkDemotions,
   [noteReversal.name]: noteReversal,
+  // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+  [prepareHandoverKit.name]: prepareHandoverKit,
+  [attachHandoverKit.name]: attachHandoverKit,
+  [renewCmc.name]: renewCmc,
+  [remindCmc.name]: remindCmc,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

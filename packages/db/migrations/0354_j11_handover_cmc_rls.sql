@@ -516,10 +516,10 @@ grant execute on function app.renew_cmc(uuid, integer, date) to app_user;
 --     year (`reminded_year`, under the row's lock); then the move due by `today` (the run's day in
 --     India, never ahead of the database's next day): `expire` the day after the end, else
 --     `fall_due` `days` days before it. A run missed catches up. Answers every term it looked at,
---     with its move (or none) and the year reminded (or null).
+--     with its end, its move (or none) and the year reminded (or null).
 create or replace function app.cmc_reminders_run(
   p_entity smallint, p_today date, p_days integer, p_after uuid, p_limit integer
-) returns table (cmc_id uuid, project_id uuid, from_state text, to_state text,
+) returns table (cmc_id uuid, project_id uuid, ends_on date, from_state text, to_state text,
                  remind_year integer, is_last boolean)
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -572,6 +572,7 @@ begin
     end if;
     cmc_id := v_c.id;
     project_id := v_c.project_id;
+    ends_on := v_c.ends_on;
     from_state := v_c.state;
     to_state := v_to;
     remind_year := v_year;
