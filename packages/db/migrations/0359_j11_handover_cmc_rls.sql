@@ -84,7 +84,7 @@ $$;
 revoke execute on function app.projects_guard() from public, readonly_reporter;
 --> statement-breakpoint
 
--- 5. The file purposes (0337's), with the handover kit: stored by the render worker, read with no
+-- 5. The file purposes (J10's), with the handover kit: stored by the render worker, read with no
 --    generic grant (its handover's policy below reads it).
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
@@ -108,6 +108,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'attendance_selfie' then 'hr.attendance.record:own'
       when 'expense_receipt' then 'finance.expense.submit:own'
       when 'qc_photo' then 'projects.write:own'
+      when 'discom_pack_pdf' then 'files.process:entity'
       when 'handover_kit_pdf' then 'files.process:entity'
     end
     when 'read' then case p_purpose
@@ -139,8 +140,8 @@ $$;
 --    the platform or a voice session) who also holds crm.account.read (at any scope). A Field
 --    Engineer or another project reader without the customer read sees the handover, not its kit.
 --    The render worker still reads what it stores through files_read (files.process). The policy
---    runs on app_reader too, which executes app.request_is_person() from here (an invoker
---    function reading only principals, which app_reader selects).
+--    runs on app_reader too, which executes app.request_is_person() (an invoker function reading
+--    only principals, which app_reader selects) by J10's grant; repeating it here changes nothing.
 grant execute on function app.request_is_person() to app_reader;
 --> statement-breakpoint
 create policy files_handover_kit_read on files for select to app_user, app_reader using (

@@ -170,3 +170,12 @@ export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy'
 export { visitOffers } from './visit-offers';
 // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
 export { projectHandovers, cmcRegister } from './handover';
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+export {
+  incentiveRules,
+  incentiveRuleSlabs,
+  incentiveCloses,
+  incentiveAccruals,
+} from './incentives';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { discomPacks } from './discom-packs';

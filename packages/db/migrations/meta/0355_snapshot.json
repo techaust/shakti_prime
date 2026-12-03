@@ -1,6 +1,6 @@
 {
-  "id": "3900fdc2-099f-489e-8e1e-4f8b719c85e9",
-  "prevId": "05969535-c5db-4671-852e-4c763d146ca1",
+  "id": "1b01f7f5-4567-4674-b1da-7791522e5a55",
+  "prevId": "e6bdb7e9-fa8d-4821-acb2-57b667d4a814",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4608,276 +4608,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.cmc_register": {
-      "name": "cmc_register",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "starts_on": {
-          "name": "starts_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ends_on": {
-          "name": "ends_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "term_years": {
-          "name": "term_years",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "state_changed_at": {
-          "name": "state_changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "renewed_from_id": {
-          "name": "renewed_from_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reminded_year": {
-          "name": "reminded_year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "cmc_register_project_live_unique": {
-          "name": "cmc_register_project_live_unique",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"cmc_register\".\"state\" in ('active', 'due')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "cmc_register_entity_state_ends_idx": {
-          "name": "cmc_register_entity_state_ends_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "state",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "ends_on",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "cmc_register_project_idx": {
-          "name": "cmc_register_project_idx",
-          "columns": [
-            {
-              "expression": "project_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "cmc_register_entity_id_entities_id_fk": {
-          "name": "cmc_register_entity_id_entities_id_fk",
-          "tableFrom": "cmc_register",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "cmc_register_created_by_principals_id_fk": {
-          "name": "cmc_register_created_by_principals_id_fk",
-          "tableFrom": "cmc_register",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "cmc_register_updated_by_principals_id_fk": {
-          "name": "cmc_register_updated_by_principals_id_fk",
-          "tableFrom": "cmc_register",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "cmc_register_project_fk": {
-          "name": "cmc_register_project_fk",
-          "tableFrom": "cmc_register",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "cmc_register_renewed_from_fk": {
-          "name": "cmc_register_renewed_from_fk",
-          "tableFrom": "cmc_register",
-          "tableTo": "cmc_register",
-          "columnsFrom": [
-            "renewed_from_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "cmc_register_id_entity_unique": {
-          "name": "cmc_register_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        },
-        "cmc_register_renewed_from_unique": {
-          "name": "cmc_register_renewed_from_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "renewed_from_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "cmc_register_state_check": {
-          "name": "cmc_register_state_check",
-          "value": "\"cmc_register\".\"state\" in ('active', 'due', 'expired', 'renewed')"
-        },
-        "cmc_register_term_years_check": {
-          "name": "cmc_register_term_years_check",
-          "value": "\"cmc_register\".\"term_years\" between 1 and 10"
-        },
-        "cmc_register_dates_check": {
-          "name": "cmc_register_dates_check",
-          "value": "\"cmc_register\".\"ends_on\" >= \"cmc_register\".\"starts_on\""
-        },
-        "cmc_register_reminded_year_check": {
-          "name": "cmc_register_reminded_year_check",
-          "value": "\"cmc_register\".\"reminded_year\" between 0 and \"cmc_register\".\"term_years\""
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.commission_accruals": {
       "name": "commission_accruals",
       "schema": "",
@@ -8070,6 +7800,221 @@
         "delivery_challans_no_check": {
           "name": "delivery_challans_no_check",
           "value": "char_length(\"delivery_challans\".\"challan_no\") between 1 and 60"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.discom_packs": {
+      "name": "discom_packs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_id": {
+          "name": "gate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate": {
+          "name": "gate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'preparing'"
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "discom_packs_project_gate_idx": {
+          "name": "discom_packs_project_gate_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "discom_packs_file_idx": {
+          "name": "discom_packs_file_idx",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "discom_packs_entity_id_entities_id_fk": {
+          "name": "discom_packs_entity_id_entities_id_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_requested_by_principals_id_fk": {
+          "name": "discom_packs_requested_by_principals_id_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "requested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_gate_fk": {
+          "name": "discom_packs_gate_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "subsidy_gates",
+          "columnsFrom": [
+            "gate_id",
+            "project_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "project_id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_project_fk": {
+          "name": "discom_packs_project_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_file_fk": {
+          "name": "discom_packs_file_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "files",
+          "columnsFrom": [
+            "file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "discom_packs_gate_check": {
+          "name": "discom_packs_gate_check",
+          "value": "\"discom_packs\".\"gate\" in ('portal_registration', 'feasibility', 'net_metering')"
+        },
+        "discom_packs_reason_check": {
+          "name": "discom_packs_reason_check",
+          "value": "\"discom_packs\".\"reason\" in ('submitted', 'resubmitted', 'prepared')"
+        },
+        "discom_packs_state_check": {
+          "name": "discom_packs_state_check",
+          "value": "\"discom_packs\".\"state\" in ('preparing', 'ready')"
+        },
+        "discom_packs_ready_check": {
+          "name": "discom_packs_ready_check",
+          "value": "(\"discom_packs\".\"state\" = 'ready') = (\"discom_packs\".\"file_id\" is not null and \"discom_packs\".\"ready_at\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -13365,7 +13310,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'handover_kit_pdf')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -19100,7 +19045,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'cmc_year_due', 'cmc_ending')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -19299,7 +19244,7 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'cmc_year_due', 'cmc_ending')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
@@ -24582,211 +24527,6 @@
         "project_flow_templates_steps_check": {
           "name": "project_flow_templates_steps_check",
           "value": "jsonb_typeof(\"project_flow_templates\".\"steps_json\") = 'array' and jsonb_array_length(\"project_flow_templates\".\"steps_json\") between 1 and 30"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.project_handovers": {
-      "name": "project_handovers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "handed_over_at": {
-          "name": "handed_over_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "handed_over_by": {
-          "name": "handed_over_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "warranty_basis": {
-          "name": "warranty_basis",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "serials_registered": {
-          "name": "serials_registered",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kit_requested_at": {
-          "name": "kit_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kit_file_id": {
-          "name": "kit_file_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kit_ready_at": {
-          "name": "kit_ready_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "project_handovers_kit_file_idx": {
-          "name": "project_handovers_kit_file_idx",
-          "columns": [
-            {
-              "expression": "kit_file_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"project_handovers\".\"kit_file_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "project_handovers_handed_over_by_idx": {
-          "name": "project_handovers_handed_over_by_idx",
-          "columns": [
-            {
-              "expression": "handed_over_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "project_handovers_entity_id_entities_id_fk": {
-          "name": "project_handovers_entity_id_entities_id_fk",
-          "tableFrom": "project_handovers",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "project_handovers_handed_over_by_principals_id_fk": {
-          "name": "project_handovers_handed_over_by_principals_id_fk",
-          "tableFrom": "project_handovers",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "handed_over_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "project_handovers_project_fk": {
-          "name": "project_handovers_project_fk",
-          "tableFrom": "project_handovers",
-          "tableTo": "projects",
-          "columnsFrom": [
-            "project_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "project_handovers_kit_file_fk": {
-          "name": "project_handovers_kit_file_fk",
-          "tableFrom": "project_handovers",
-          "tableTo": "files",
-          "columnsFrom": [
-            "kit_file_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "project_handovers_project_unique": {
-          "name": "project_handovers_project_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "project_id"
-          ]
-        },
-        "project_handovers_id_entity_unique": {
-          "name": "project_handovers_id_entity_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "id",
-            "entity_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "project_handovers_warranty_basis_check": {
-          "name": "project_handovers_warranty_basis_check",
-          "value": "\"project_handovers\".\"warranty_basis\" in ('handover', 'delivery')"
-        },
-        "project_handovers_serials_registered_check": {
-          "name": "project_handovers_serials_registered_check",
-          "value": "\"project_handovers\".\"serials_registered\" >= 0"
-        },
-        "project_handovers_kit_check": {
-          "name": "project_handovers_kit_check",
-          "value": "(\"project_handovers\".\"kit_file_id\" is null) = (\"project_handovers\".\"kit_ready_at\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -31210,12 +30950,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "warranty_starts_on": {
-          "name": "warranty_starts_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "warranty_until": {
           "name": "warranty_until",
           "type": "date",
@@ -31481,10 +31215,6 @@
         "serials_bin_check": {
           "name": "serials_bin_check",
           "value": "(\"serials\".\"state\" in ('in_stock', 'reserved', 'picked', 'faulty') and \"serials\".\"bin_id\" is not null)\n          or (\"serials\".\"state\" in ('with_customer', 'with_supplier', 'scrapped') and \"serials\".\"bin_id\" is null)\n          or \"serials\".\"state\" = 'in_transit'"
-        },
-        "serials_warranty_dates_check": {
-          "name": "serials_warranty_dates_check",
-          "value": "\"serials\".\"warranty_starts_on\" is null or \"serials\".\"warranty_until\" is null or \"serials\".\"warranty_starts_on\" <= \"serials\".\"warranty_until\""
         }
       },
       "isRLSEnabled": false
@@ -34231,6 +33961,15 @@
           "nullsNotDistinct": false,
           "columns": [
             "id",
+            "entity_id"
+          ]
+        },
+        "subsidy_gates_id_project_entity_unique": {
+          "name": "subsidy_gates_id_project_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "project_id",
             "entity_id"
           ]
         }

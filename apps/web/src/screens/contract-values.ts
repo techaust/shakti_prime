@@ -29,6 +29,10 @@ import type {
   StockCountState,
   // FN4 stock valuation reconciliation
   StockCheckTallySource,
+  // HR3 incentives
+  IncentiveMode,
+  IncentiveRelease,
+  StaffRoleKey,
   // J5 scheduling board
   UnavailabilityKind,
   // TC2 Tally ingest
@@ -1028,6 +1032,8 @@ export const FILE_PURPOSES = [
   'challan_pdf',
   // J11: a project's handover kit.
   'handover_kit_pdf',
+  // J10: a gate's DISCOM pack.
+  'discom_pack_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1073,6 +1079,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2 purchase orders.
   'purchase_order',
+  // J10: a gate's DISCOM pack.
+  'discom_pack',
 ] as const satisfies readonly PdfDocumentType[];
 
 export const FILE_SANITISING = [
@@ -1567,6 +1575,30 @@ export const STOCK_CHECK_TALLY_SOURCES = [
 ] as const satisfies readonly StockCheckTallySource[];
 export const STOCK_CHECK_NOTE_MAX = 500;
 export const STOCK_CHECK_REASON_MAX = 300;
+// HR3 incentives: how slabs pay, what releases an accrual, the metrics a payment releases, the
+// roles a rule is for, and the limits of a rule's slabs and of a cancel's reason.
+export const INCENTIVE_MODES = ['flat', 'stepped'] as const satisfies readonly IncentiveMode[];
+export const INCENTIVE_RELEASES = [
+  'order_paid',
+  'month_confirmed',
+] as const satisfies readonly IncentiveRelease[];
+export const INCENTIVE_ORDER_METRICS = ['orders', 'kw'] as const satisfies readonly TargetMetric[];
+export const INCENTIVE_ROLE_KEYS = [
+  'executive',
+  'general_manager',
+  'sales_team_lead',
+  'tele_caller_cc',
+  'tele_caller_lc',
+  'store_manager',
+  'inventory_manager',
+  'project_manager',
+  'field_engineer',
+  'accounts',
+  'hr_admin',
+] as const satisfies readonly StaffRoleKey[];
+export const INCENTIVE_SLABS_MAX = 12;
+export const INCENTIVE_SLAB_PCT_MAX = 1000;
+export const INCENTIVE_REASON_MAX = 500;
 
 // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
 /** The library's reports, in the order the library lists them (`REPORT_KEYS`). */

@@ -12,3 +12,5 @@ export * from './subsidy';
 export * from './visits';
 // J11 Handover, warranty and the CMC register
 export * from './handover';
+// J10 DISCOM packs
+export * from './discom-packs';

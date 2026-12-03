@@ -74,6 +74,8 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   challan_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // J11: a handover kit as the render worker prints it, its certificates' pages drawn as pictures.
   handover_kit_pdf: { contentTypes: ['application/pdf'], maxBytes: 15 * MB },
+  // J10: a DISCOM pack of four parts as the render worker prints it.
+  discom_pack_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };
 
 /** Why an upload is refused before it starts; each has a sentence in the message catalogue. */

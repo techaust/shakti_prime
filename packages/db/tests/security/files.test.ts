@@ -59,6 +59,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   challan_pdf: { key: 'files.process', scope: 'entity' },
   // J11: a project's handover kit, by the worker.
   handover_kit_pdf: { key: 'files.process', scope: 'entity' },
+  // J10: a DISCOM pack's PDF, by the worker.
+  discom_pack_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold

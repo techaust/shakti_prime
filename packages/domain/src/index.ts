@@ -1174,6 +1174,24 @@ export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
 export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/hr/attendance';
 export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+export { cancelIncentive, confirmIncentiveMonth } from './commands/hr/incentives';
+export { closeIncentiveMonth } from './commands/hr/incentives-close';
+export {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from './commands/hr/incentives-moves';
+export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
+export { planClose, slabAmount, splitByOrder } from './hr/incentives';
+export {
+  incentiveMonthsDue,
+  listIncentiveMonth,
+  listIncentiveMonths,
+  listIncentiveRules,
+  readIncentiveStatement,
+} from './queries/hr/incentives';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export {
   approveRegularisation,
@@ -1408,3 +1426,8 @@ export {
 } from './queries/projects/handover';
 export { cmcMachine } from './state-machines/machines/cmc';
 export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from './projects/cmc';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
+export { requestDiscomPack } from './projects/discom-packs';
+export { listDiscomPacks } from './queries/projects/discom-packs';
+export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

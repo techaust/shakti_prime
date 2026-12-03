@@ -16,6 +16,8 @@ import {
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
 import { renderHandoverKit } from '../../src/print/handover-kit-template';
+import { renderDiscomPack } from '../../src/print/discom-pack-template';
+import { fixtureDiscomPackPrint } from '../../src/print/fixtures/discom-pack';
 import { renderLabelsHtml } from '../../src/print/label-template';
 import { renderLetterheadProof } from '../../src/print/letterhead-proof-template';
 import { renderProforma } from '../../src/print/proforma-template';
@@ -32,6 +34,8 @@ export const PRINT_PAGES = [
   'label-package',
   'proforma',
   'handover-kit',
+  // J10: the pack for the electricity company.
+  'discom-pack',
 ] as const;
 
 const picture = (width: number, height: number, colour: [number, number, number]): PrintImage => ({
@@ -65,6 +69,8 @@ export async function writePrintPages(): Promise<void> {
       company,
       '2026-12-03',
     ).html,
+    // J10: the pack's four parts, on the same letterhead.
+    'discom-pack': renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
   };
   mkdirSync(PRINT_PAGES_DIR, { recursive: true });
   for (const name of PRINT_PAGES) writeFileSync(join(PRINT_PAGES_DIR, `${name}.html`), pages[name]);
