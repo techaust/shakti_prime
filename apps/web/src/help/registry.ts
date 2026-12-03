@@ -4,7 +4,8 @@
 // `apps/web/help/guides/<guide>.md`. A test fails when a menu screen has no file. Browser code:
 // types only from the contracts.
 import type { Route } from 'next';
-import { activeNavId, NAV_ITEMS } from '../nav';
+import { activeNavId } from '../components/shell/nav-entry';
+import { NAV_ITEMS } from '../nav';
 
 /** The help of a screen outside the menu (a record's own page under no menu item, the profile). */
 export const GENERAL_HELP = 'general';
