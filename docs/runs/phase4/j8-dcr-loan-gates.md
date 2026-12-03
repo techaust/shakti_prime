@@ -436,6 +436,53 @@ Opus 5.5 at high, on the scratch branch `prep/j8-dcr-loan-gates` made from `feat
 
 **Final tree** after the pictures (`807d57102`): `3fd66c438516e20e9417af0703548b424653a13b`. The report commit after it changes only this file.
 
+### Integration ahead-prep on HR3's head, 03-12-2026, the lead's cloud VM (worktree on Postgres 54347, app on 3047)
+Opus 5.5 at high, a prep lane on the scratch branch `prep/j8-dcr-loan-gates`, from `f33c800db` (the prep on VC1). The VM restarted after part 1; part 1 had already passed at `522d3c94f`, and the other parts ran after the restart. Nothing in the slice's code changed; no Prettier finding.
+
+**Taking `main` and HR3's head** (slice-integration §5, the ahead-prep paragraph)
+- `main` at `14c62b5f1` (VC1 #366, #367, #368, J10 #369), taken by the merge commit `b6c22b655`. Conflicts: `apps/web/e2e/setup/seed.ts` (by hand: J8's `ensureDispatchGateJourneys()` call, then J10's `ensureDiscomPackJourneys()`), `grants.test.ts` (by hand: J10's `app.discom_pack_for_print(uuid)`, then J8's `app.dispatch_dcr_problems(uuid)`, in name order), DATABASE §4.1 (by hand: J8's subsidy guards' row, then J10's `app.discom_packs_guard()` row), `en.json` (`merge-json.py`, no key changed on both sides), `copy-lint.config.json` (`merge-copylint.py`), `docs/data/` (`main`'s, then `pnpm db:docs`), the migration journal and snapshots (by the renumbering).
+- HR3's head `254168f2f` (`feat/hr3-incentives`), taken by the merge commit `522d3c94f`. Conflicts: `contract-values.ts` (`merge-union.py`, one hunk: J8's DCR constants, then HR3's incentive constants), `en.json` (`merge-json.py`, no key changed on both sides), `copy-lint.config.json` (a scratch copy of `merge-copylint.py` with `origin/feat/hr3-incentives` as the other side), the desktop `catalogue-read-only.png` pictures (HR3's taken; J8's rows restored by the update runs below), `docs/data/` (HR3's, then `pnpm db:docs`), the migration journal and snapshots (by the renumbering).
+- `main` then moved to `f88163842` (#370, the J5 cancel fix, domain only, no migration), taken by the merge commit `5d10f97ec` with no conflict; the unit and security parts were run again after it.
+- After the merges: 10,041 keys in `en.json`, none twice; 415 names in the copy-lint button pattern, none twice.
+- `renumber-migrations.mjs origin/main f33c800db`, then `renumber-migrations.mjs origin/feat/hr3-incentives b6c22b655`: `j8_dcr_certificate` is now **0358** and `j8_dcr_loan_gates_rls` is now **0359**, after HR3's 0357. Journal times are 1796218361184 and 1796218362184, after 0357's 1796218360184. The snapshots chain: 0358's `prevId` is 0357's `id`, and 0359's `prevId` is 0358's `id`.
+- `pnpm db:generate`: "No schema changes, nothing to migrate" after each renumbering. `pnpm db:docs` and `machines:docs` were run. DATABASE §4.1's ten J8 rows cite 0359; J10's rows keep 0353 to 0355 and HR3's keep 0356 and 0357. No other document cites J8's numbers.
+
+**Redefinitions checked** (each J8 body in 0359 diffed against the latest definition on the merged base)
+- `app.dispatch_gate()`: the latest is still D2's 0316. No line removed; J8 adds 23 lines (the `v_loan` and `v_dcr` declarations, the loan gate and the DCR check).
+- `app.dispatch_depart()`: the latest is still 0306. No line removed; J8 adds two (`perform app.dcr_dispatch_stamp(v_d)` and its comment).
+- `app.subsidy_applications_guard()`: the latest is still J4's 0340. No line removed except the two-line comment J8 rewords; J8 adds the `app.dcr_project_check()` refusal.
+- J10's 0353 to 0355 and HR3's 0356 and 0357 redefine none of J8's 17 functions or its trigger. J10's definers `app.request_discom_pack()` and `app.discom_pack_for_print()` read `subsidy_applications`, `dispatches`, `dispatch_serials` and `serials` but change none of them. HR3's 0357 redefines `app.platform_only_permissions()` and J10's 0354 redefines `app.file_purpose_grant()`; J8 touches neither. J8 adds no foreign key; its one check, `serials_dcr_certificate_no_check`, is new.
+
+**`integrate.sh` in four parts** (through `heavy.sh`, each in the background, on 54340)
+- Part 1, "install lint format copylint generated typecheck", at `522d3c94f`: every step rc=0. `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Prettier: "All matched files use Prettier code style!".
+- Part 2, "unit": the first run failed only on `contracts`' timing case `serial-pattern.test.ts` ("a 100-character near miss in under 50 ms": 77.8 ms, with the load average at 12 on four processors while another lane ran). Run alone through the lock, it passed (10 of 10). Run again at `522d3c94f` and at `5d10f97ec`: rc=0, `=== INTEGRATION PARTIAL (unit)`. Counts: tokens 146, copy-lint 17, ui 107, voice 51, voice-agent 36, contracts 355, db 202, tally-connector 68 (1 skipped), field 68, domain 3711, web 1482 (1 skipped).
+- Part 3, "security dbverify": rc=0 at `522d3c94f`. At `5d10f97ec` the first run failed only on `fail-closed.test.ts`'s pin_codes case; after `packages/db/node_modules/.vite/vitest/*/results.json` was deleted, the second run passed: both rc=0, `=== INTEGRATION PARTIAL (security dbverify)`. Counts: db 2897 (93 files), domain 2282 (151 files), web 604 (2 skipped, 54 files). `db:verify`: "every migration is applied as it is on disk".
+- Part 4, "audit build jsbudget gitleaks", at `5d10f97ec`: every step rc=0. `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. `js-budget`: "Every page is within its budget (112 pages)"; `js-budget.json` is HR3's, unchanged by J8. Gitleaks: 60 commits scanned, no leaks.
+
+**Journeys and Linux baselines** (each run on a fresh slot database: `fresh-db.sh shakti-pg-j8-dcr-loan-gates 54347`, `db:migrate`, `db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`; every journey; the build is part 4's)
+
+| Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+|---|---|---|
+| desktop-light | 343 passed, 1 skipped; 4 changed (a fifth put back, below) | twice 339 passed, 1 failed, 3 did not run, 1 skipped; nothing written. `dispatch.spec.ts` alone: 23 passed |
+| desktop-dark | 326 passed, 18 skipped; 4 changed (a fifth put back, below) | 322 passed, 1 failed, 3 did not run, 18 skipped; nothing written. `dispatch.spec.ts` alone: 23 passed |
+| phone | 326 passed, 18 skipped; nothing changed (one put back, below) | 322 passed, 1 failed, 3 did not run, 18 skipped; nothing written. `dispatch.spec.ts` alone: 23 passed |
+
+- Changed on both desktop projects, each opened and compared with its old picture:
+  - `dispatch-gates.spec.ts`: `dispatch-gates-loan.png`, `dispatch-gates-panels.png` and `serial-dcr.png`. Only the menu's masked box differs: it is 34 px taller, from HR3's menu (7,582 pixels at x 8 to 230, y 714 to 747).
+  - `catalogue.spec.ts/catalogue-read-only.png`: J8's two seed items, "Journey DCR panel" (`JRN-GATE-PNL`) and "Journey gated pump" (`JRN-GATE-PMP`), are back in their code order, with the rows below moved down; the merge had taken HR3's picture without them.
+- Commits: `a32fe8197` (desktop-light), `3d547765f` (desktop-dark).
+- Each failure is the same picture, D2's `dispatch.spec.ts/dispatch-list.png` (below); the three that did not run are that spec's later steps.
+
+**For the lead** (not caused by the merge; not fixed here)
+- D2's `dispatch-list.png` (the Ready tab, its rows not masked) now catches J8's panel dispatch every time: on all three update runs and on all four full verify runs. The earlier preps saw it only now and then.
+  - Each update run wrote the picture with a second Ready row, "Journey panel rooftop … G011" (light), "G012" (dark) or "G013" (phone). I put back `main`'s picture each time.
+  - Each full verify then failed on it (18,574, 18,658 and 19,228 pixels different).
+  - Run alone on a fresh database, `dispatch.spec.ts` passes in each project, so `main`'s pictures are right.
+  - CI will most likely fail J8's pull request on it. The fix is to scope that picture to D2's own row, or to mask the other rows of the Ready tab, in D2's spec. Another fix is to make J8's spec send off its panel dispatch before `dispatch.spec.ts` reaches the Ready tab. Either is a code change for the slice's own branch.
+- HR3 merged as #365 while the journeys ran (`main` `0e0856ac1`). It adds nothing that this branch lacks: HR3's final head `70ac9e11d` is `254168f2f` with #370, and both are merged here. Taking it into the slice's branch conflicts only in `en.json` as text. Every key of `main` is here with the same value, and J8 adds 48 keys, so `merge-json.py` resolves it.
+
+**Final tree** after the pictures (`3d547765f`): `36bbfd848a8c0d4af7417c61eed9944135d5fee6`. The report commit after it changes only this file.
+
 ## Review
 
 ### Tier A review, 02-12-2026, the lead's cloud VM (worktree on Postgres 54347), Opus 5.5 at high
