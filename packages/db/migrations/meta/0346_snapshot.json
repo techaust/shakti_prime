@@ -1,6 +1,6 @@
 {
-  "id": "c5ea6bd2-8fd6-497b-9fb2-e0279516a98c",
-  "prevId": "4fadd682-2335-4b47-b8bd-5023212c77a0",
+  "id": "48ca1e9d-0e0d-4fce-8792-3b756dcbe05e",
+  "prevId": "e4791138-0462-438d-a6eb-c995bad45cff",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16254,88 +16254,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.job_budgets": {
-      "name": "job_budgets",
-      "schema": "",
-      "columns": {
-        "sales_order_id": {
-          "name": "sales_order_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "uncosted_items": {
-          "name": "uncosted_items",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "taken_at": {
-          "name": "taken_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "job_budgets_entity_id_entities_id_fk": {
-          "name": "job_budgets_entity_id_entities_id_fk",
-          "tableFrom": "job_budgets",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "job_budgets_order_fk": {
-          "name": "job_budgets_order_fk",
-          "tableFrom": "job_budgets",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "job_budgets_amount_check": {
-          "name": "job_budgets_amount_check",
-          "value": "\"job_budgets\".\"amount\" >= 0"
-        },
-        "job_budgets_uncosted_check": {
-          "name": "job_budgets_uncosted_check",
-          "value": "\"job_budgets\".\"uncosted_items\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.job_cost_entries": {
       "name": "job_cost_entries",
       "schema": "",
@@ -16534,10 +16452,6 @@
         "job_cost_entries_ref_type_check": {
           "name": "job_cost_entries_ref_type_check",
           "value": "\"job_cost_entries\".\"ref_type\" ~ '^[a-z][a-z_]{0,39}$'"
-        },
-        "job_cost_entries_amount_check": {
-          "name": "job_cost_entries_amount_check",
-          "value": "\"job_cost_entries\".\"amount\" <> 0"
         }
       },
       "isRLSEnabled": false
@@ -29525,34 +29439,6 @@
             },
             {
               "expression": "confirmed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"sales_orders\".\"confirmed_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_orders_entity_confirmed_idx": {
-          "name": "sales_orders_entity_confirmed_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "confirmed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

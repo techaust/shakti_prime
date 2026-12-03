@@ -59,6 +59,9 @@ import {
   Link2,
   // FN6 job costing
   PiggyBank,
+  // HR2 attendance review
+  CalendarCheck,
+  MapPin,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -94,7 +97,9 @@ export interface NavItem {
  * The single list of BOS screens (docs/08-design-system.md §5, BLUEPRINT §11.1): the sidebar, the phone menu,
  * the command palette's "Go to" group and the home shortcuts all read it. An item is shown when
  * the principal's own grants allow it, never by role name; the screen and the command behind it
- * check again, so hiding an item is a courtesy, not the guard.
+ * check again, so hiding an item is a courtesy, not the guard. It is read on the server: the shell
+ * receives only the entries a person may open (`shellNav()`) and draws their icons from one sprite
+ * (`menu-icons.ts`), so a new item adds nothing to the JavaScript of every staff page.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', href: '/home', label: 'home', icon: House, group: 'work', requires: [] },
@@ -490,6 +495,25 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
   },
+  // HR2 attendance review (docs/03-roadmap-appendix/phase5.md §7.4): My attendance for every staff
+  // role (its own days), Team attendance for the holders of hr.attendance.read (a team or a
+  // company).
+  {
+    id: 'hr-attendance',
+    href: '/hr/attendance',
+    label: 'hrAttendance',
+    icon: CalendarCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.record', scope: 'own' }],
+  },
+  {
+    id: 'hr-attendance-team',
+    href: '/hr/attendance/team',
+    label: 'hrAttendanceTeam',
+    icon: ClipboardCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.read', scope: 'team' }],
+  },
   // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
   // claims its own expenses.
   {
@@ -612,6 +636,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },
+  // HR2: the offices and hubs people check in at (F4's hr.attendance.site.set).
+  {
+    id: 'hr-offices',
+    href: '/hr/offices',
+    label: 'hrOffices',
+    icon: MapPin,
+    group: 'admin',
+    requires: [{ key: 'hr.employee.write', scope: 'all' }],
+  },
   {
     id: 'settings-whatsapp-templates',
     href: '/settings/whatsapp-templates',
@@ -728,14 +761,4 @@ export function navAnyOf(id: string): readonly PermissionGrant[] {
   const item = NAV_ITEMS.find((i) => i.id === id);
   if (item === undefined) throw new Error(`no menu item ${id}`);
   return item.anyOf ?? [];
-}
-
-/** The menu item a path belongs to: the longest matching `href`, so `/leads/new` is not Leads. */
-export function activeNavId(pathname: string, items: readonly NavItem[]): string | undefined {
-  let best: NavItem | undefined;
-  for (const item of items) {
-    const matches = pathname === item.href || pathname.startsWith(`${item.href}/`);
-    if (matches && (best === undefined || item.href.length > best.href.length)) best = item;
-  }
-  return best?.id;
 }

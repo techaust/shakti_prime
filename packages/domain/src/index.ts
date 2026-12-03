@@ -1166,6 +1166,33 @@ export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
 export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/hr/attendance';
 export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
+// HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+export {
+  approveRegularisation,
+  cancelRegularisation,
+  rejectRegularisation,
+  requestRegularisation,
+} from './commands/hr/regularisations';
+export { reviewCheckIns } from './commands/hr/check-in-reviews';
+export {
+  attendanceMonthTotals,
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from './queries/hr/attendance';
+export {
+  attendanceDayWindow,
+  attendanceTotals,
+  checkInCounts,
+  classifyAttendanceDay,
+  type AttendanceDay,
+  type AttendanceDayInput,
+  type AttendanceShift,
+  type AttendanceTotals,
+} from './hr/attendance-day';
 export {
   createExpenseClaim,
   submitExpenseClaim,
