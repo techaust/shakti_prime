@@ -5,9 +5,9 @@
 | Branch | `feat/ag3-chief-of-staff` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that writes to every Executive and General Manager each morning, reads across modules, and must keep cost, margin and rate out of its narrative; a new agent-only permission and a new table under row security |
-| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:20 to 14:45 UTC; built by a `slice-builder` lane in the lead's cloud VM, Opus 5.5 at high, from 03-12-2026 09:00 UTC |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; the Chief gains no `finance.read`, so checks 5 and 6 stay on the card only) |
-| Next step | the lead reads, edits and commits the brief; the build lane opens once AU1 and RP1a have merged and `main` is taken into this branch by a merge commit (point 1) |
+| Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:20 to 14:45 UTC; built by a `slice-builder` lane in the lead's cloud VM, Opus 5.5 at high, 03-12-2026 09:00 to 12:35 UTC |
+| State | built (the lead's cloud VM, 03-12-2026): early check accepted; `report: ag3-chief-of-staff done` |
+| Next step | the lead's review lane, then integration with the Linux baselines (`chief-briefing-card`, and `home-executive` and `home-general-manager`, which now show the card) |
 
 ## Brief
 Build AG3 of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the AG3 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail), with question 4 (a) and question 1 (a) as decided. The sources are [BLUEPRINT §9.3](../../01-blueprint.md#93-agent-autopilot) agent 6 and its cost rule ("agent narratives never contain cost data"), [§7.8](../../01-blueprint.md#78-ai-threat-model), PRD AI-04 and AI-05, and [SECURITY §3.3 and §6](../../07-security.md#33-agent-principals). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands); load the `add-table` and `add-command` skills.
@@ -295,5 +295,31 @@ Shared registration points take one line or one block each, kept together under 
 7. The read policy is by grants alone, so the Chief also reads its own rows; no `readonly_reporter` grant.
 8. The command re-checks phone, identity, instruction and link (`chief_briefing_refused`).
 9. Purge 02:10 UTC; run budget 10 s, three retries.
+
+### 03-12-2026, the lead's cloud VM: done
+**After the early check** (the lead accepted every decision): the cash figure stays the viewer's alone. The 08:00 run never computes it: `agent:chief` holds no `finance.read`, `readChiefFacts()` runs only the four checks of the narrative, and a test proves the Chief gets no cash check and reads no payment row under the policies (`chief-checks.test.ts`, "the cash figure").
+
+**Built since:** the card (`components/home/briefing-card.tsx`, `homeBriefing()`, at the top of the first of the Executive's and the Manager's sections, once for a person who is both): the summary with its `<time>`, each check that found something linked to its list where the person's menu opens it (leads, quotes, orders, dispatch, reconciliation), the money received only under `finance.read`; `formatTime()`; the journey `e2e/chief-briefing.spec.ts` and its seed (`setup/chief-briefing.ts`, today's briefing of company 1 through `agents.briefing.record` as the Chief, no model call); SECURITY's Chief of Staff section, §3.3, the agent-only list and matrix row; DATABASE §4.1, §6.9, §7; API §3.6; ARCHITECTURE's schedules; phase6 Built (AG3); `docs/data/` and `docs/state-machines/` regenerated. No new page, menu entry or help file (HP1 has not merged).
+
+**Tests:** as the early check's, plus the cash test (the checks file 7) and the journey (4 cases, desktop light and phone).
+
+**Checks (lane b of the lock):**
+- `pnpm test:security` on a fresh database: db 2833, domain 2237, web 601 passed (2 skipped); the changed files rerun after: 18 and 5 passed.
+- Unit: domain 3720, web 1372 (1 skipped), contracts 355, db 201.
+- `pnpm typecheck`, whole-repository `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: clean. `pnpm build`: passed. `js-budget`: every page within its budget (110 pages; the card adds no client code).
+- The journey on the slot (`e2e:seed`, `next start`, desktop light and phone): 8 of 8 passed with axe. The pictures Playwright wrote outside its image were deleted; the Linux baselines are the lead's prep: the new `chief-briefing-card`, and `home-executive` and `home-general-manager` (targets.spec.ts), which now show the card.
+
+**`EXPLAIN (ANALYZE)`** (`tests/spike/chief-explain.ts` at the `spike:lists` volume: 50,000 leads, one in ten without an owner, 15,000 quotes, 300 dispatches on the road, receipts and 1,000 queue entries):
+- Unassigned leads: `opportunities_entity_owner_idx` (owner null), 5 to 13 ms. E-way bills: `dispatches_in_transit_idx`, 4 ms.
+- Quotes lapsing, RP1a's builder: 20 ms, with a sequential read of `opportunities` under the quotes' lead policy. RP1a's own plan, left as it is.
+- Held orders, the queue and the cash: 1 to 6 ms.
+- The facts' names: 2 to 35 ms. The card: the same checks plus the briefing read (0.07 ms; at most 360 rows a quarter, served by `chief_briefings_entity_date_unique`).
+- No index added.
+
+**Left for others:**
+- The owner: the QStash schedule `chief-briefing-<environment>` and a daily cap for `agent:chief` on Admin › Agents. With no cap set, no model is called.
+- The client pack: the cash floor per company (`WORKSHOP_DEFAULTS.briefing.cashFloorRupeesByCompany`, empty for now).
+- G6: the live eval of `chief-1`.
+- At the merge: AG1 adds `amount_in_answer` and `cost_in_answer` too; keep one of each in the union.
 
 ## Review
