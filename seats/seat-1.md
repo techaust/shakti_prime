@@ -170,3 +170,11 @@ run_file: docs/runs/phase4/j11-handover-cmc.md
 wait_for: none
 done_when: review: j11-handover-cmc done
 note: Tier A review of J11 (handover and CMC, built by seat 3), with the slice-reviewer's checklist and the phase4 design's J11 section. Check above all: the handover kit's PDF (rendered light by headless Chromium from an HTML template) carries no identity number unmasked and reaches only the people the project's and the customer's reads allow; the three definers (request_handover_kit among them) check their permission and company and are people only where the brief says; the milestones and app.whatsapp_queue_milestone() keep every line of main's latest bodies (J9's 0331 or later) plus J11's; customer messages only through approved templates; the CMC renewal dates and states; the reminder run under projects.reminders.process; J1's handover_kit and register_warranty effects flipped to built; EXPLAIN for the new reads; the journeys with axe. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: j11-handover-cmc done.
+
+lane: 396
+role: review
+branch: feat/ag2-orchestrator
+run_file: docs/runs/phase6/ag2-orchestrator.md
+wait_for: none
+done_when: review: ag2-orchestrator done
+note: Tier A review of AG2, the Project Orchestrator (built in the lead's VM), with the slice-reviewer's checklist, the phase6 design §2 point 3 and §5 AG2. Check above all: agent:orchestrator keeps its declared grants only (no finance.cost.read, procurement.rate.read, documents.sensitive.read, or any write beyond its three action types), acts only through commands with AU1's autonomy (Shadow first), and customer messages go only through approved templates and the WhatsApp rules; customer WhatsApp content is untrusted (the injection set fails safe); the SLA clock and its named defaults; app.agent_note_reversal() keeps every line of main's latest body (AU1's 0321 or a later one) plus AG2's branches; project_sla_alerts' row security and its definers; the filter's refusals and the five reason codes; the Inbox cards read under the viewer; the 07:30 IST schedule in schedules.ts and qstash-schedules.ts; NOTICE_EVENT_TYPES carries projects.sla.alerted. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: ag2-orchestrator done.
