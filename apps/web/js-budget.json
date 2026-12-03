@@ -295,11 +295,11 @@
     },
     "/finance/job-costs": {
       "maxKb": 240,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and Job costs: the filters with their two date fields, the jobs' grid with each job's cost by kind, budget, revenue and margin, or the totals by business line, company or engineer with their tiles (FN6). Measured 227.7 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and Job costs: the filters with their two date fields, the jobs' grid with each job's cost by kind, budget, revenue and margin, or the totals by business line, company or engineer with their tiles (FN6). Measured 228.4 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
     "/finance/job-costs/[orderId]": {
-      "maxKb": 237,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a job's sheet: its figures and cost by kind as tiles, its budget, the grid of its costs with where each came from and the grid of its Tally invoices and credit notes (FN6). Measured 225.7 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+      "maxKb": 238,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a job's sheet: its figures and cost by kind as tiles, its budget, the grid of its costs with where each came from and the grid of its Tally invoices and credit notes (FN6). Measured 226.3 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
     "/finance/stock-valuation": {
       "maxKb": 243,
