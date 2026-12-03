@@ -90,6 +90,13 @@ function month(opts: {
   };
 }
 
+/** The day of `date` among classified days. */
+function dayOn<D extends { date: string }>(days: readonly D[], date: string): D {
+  const day = days.find((d) => d.date === date);
+  if (day === undefined) throw new Error(`no day ${date}`);
+  return day;
+}
+
 /** A worked day: in and out at these IST times. */
 const worked = (date: string, inAt: string, outAt: string, outDate = date) => [
   event('office_in', ist(date, inAt)),
@@ -110,9 +117,9 @@ describe('shiftLengthMinutes', () => {
 describe('scheduledWorkingDays', () => {
   it('counts the days that are neither a weekly day off nor a holiday', () => {
     // 30 days, 5 Sundays, one holiday on a Wednesday.
-    expect(scheduledWorkingDays(DATES, DAY_SHIFT, new Set(['2026-11-11']), '2026-01-01', null)).toBe(
-      24,
-    );
+    expect(
+      scheduledWorkingDays(DATES, DAY_SHIFT, new Set(['2026-11-11']), '2026-01-01', null),
+    ).toBe(24);
   });
 
   it('counts only the days within employment, for a person who joined mid-month', () => {
@@ -129,45 +136,66 @@ describe('scheduledWorkingDays', () => {
 
 describe('extraMinutesOfDay', () => {
   it('on a working day counts only the minutes beyond the shift', () => {
-    const [day] = month({ shift: DAY_SHIFT, checkIns: worked('2026-11-02', '09:30', '19:15') })
-      .days.filter((d) => d.date === '2026-11-02');
-    expect(day?.status).toBe('present');
-    expect(day?.minutesWorked).toBe(585);
-    expect(extraMinutesOfDay(day!, DAY_SHIFT)).toBe(75);
+    const day = dayOn(
+      month({
+        shift: DAY_SHIFT,
+        checkIns: worked('2026-11-02', '09:30', '19:15'),
+      }).days,
+      '2026-11-02',
+    );
+    expect(day.status).toBe('present');
+    expect(day.minutesWorked).toBe(585);
+    expect(extraMinutesOfDay(day, DAY_SHIFT)).toBe(75);
   });
 
   it('counts none on a working day shorter than the shift', () => {
-    const [day] = month({ shift: DAY_SHIFT, checkIns: worked('2026-11-02', '09:30', '17:00') })
-      .days.filter((d) => d.date === '2026-11-02');
-    expect(extraMinutesOfDay(day!, DAY_SHIFT)).toBe(0);
+    const day = dayOn(
+      month({
+        shift: DAY_SHIFT,
+        checkIns: worked('2026-11-02', '09:30', '17:00'),
+      }).days,
+      '2026-11-02',
+    );
+    expect(extraMinutesOfDay(day, DAY_SHIFT)).toBe(0);
   });
 
   it('on a weekly day off counts every minute worked', () => {
-    const [day] = month({ shift: DAY_SHIFT, checkIns: worked('2026-11-08', '10:00', '13:00') })
-      .days.filter((d) => d.date === '2026-11-08');
-    expect(day?.status).toBe('weekly_off');
-    expect(day?.marks).toContain('worked_on_day_off');
-    expect(extraMinutesOfDay(day!, DAY_SHIFT)).toBe(180);
+    const day = dayOn(
+      month({
+        shift: DAY_SHIFT,
+        checkIns: worked('2026-11-08', '10:00', '13:00'),
+      }).days,
+      '2026-11-08',
+    );
+    expect(day.status).toBe('weekly_off');
+    expect(day.marks).toContain('worked_on_day_off');
+    expect(extraMinutesOfDay(day, DAY_SHIFT)).toBe(180);
   });
 
   it('on a holiday counts every minute worked', () => {
-    const [day] = month({
-      shift: DAY_SHIFT,
-      holidays: ['2026-11-11'],
-      checkIns: worked('2026-11-11', '09:30', '18:00'),
-    }).days.filter((d) => d.date === '2026-11-11');
-    expect(day?.status).toBe('holiday');
-    expect(extraMinutesOfDay(day!, DAY_SHIFT)).toBe(510);
+    const day = dayOn(
+      month({
+        shift: DAY_SHIFT,
+        holidays: ['2026-11-11'],
+        checkIns: worked('2026-11-11', '09:30', '18:00'),
+      }).days,
+      '2026-11-11',
+    );
+    expect(day.status).toBe('holiday');
+    expect(extraMinutesOfDay(day, DAY_SHIFT)).toBe(510);
   });
 
   it('on a night shift measures the shift across midnight', () => {
     // In at 22:00 on the 3rd, out at 07:30 on the 4th: 570 minutes, 90 beyond the 480 of the shift.
-    const [day] = month({
-      shift: NIGHT_SHIFT,
-      checkIns: worked('2026-11-03', '22:00', '07:30', '2026-11-04'),
-    }).days.filter((d) => d.date === '2026-11-03');
-    expect(day?.status).toBe('present');
-    expect(extraMinutesOfDay(day!, NIGHT_SHIFT)).toBe(90);
+    const day = dayOn(
+      month({
+        shift: NIGHT_SHIFT,
+        checkIns: worked('2026-11-03', '22:00', '07:30', '2026-11-04'),
+      }).days,
+      '2026-11-03',
+    );
+    expect(day.status).toBe('present');
+    expect(extraMinutesOfDay(day, NIGHT_SHIFT)).toBe(90);
   });
 
   it('counts none on a day without a check-out', () => {
@@ -218,7 +246,10 @@ describe('salarySheetDayFigures', () => {
   it('counts the days off worked and their minutes', () => {
     const { figures } = month({
       shift: DAY_SHIFT,
-      checkIns: [...worked('2026-11-08', '10:00', '12:00'), ...worked('2026-11-02', '09:30', '19:00')],
+      checkIns: [
+        ...worked('2026-11-08', '10:00', '12:00'),
+        ...worked('2026-11-02', '09:30', '19:00'),
+      ],
     });
     expect(figures.dayOffWorkedDays).toBe(1);
     expect(figures.extraMinutes).toBe(120 + 60);

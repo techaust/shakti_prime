@@ -1,6 +1,11 @@
 import type { SalarySheetLineDto } from '@shakti/contracts';
 import { fromPaise, moneyFromPaise, toPaise } from '../money/paise';
-import { attendanceTotals, defaultShift, type AttendanceDay, type AttendanceShift } from './attendance-day';
+import {
+  attendanceTotals,
+  defaultShift,
+  type AttendanceDay,
+  type AttendanceShift,
+} from './attendance-day';
 import { isoWeekday } from './leave-days';
 
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1, question 9 (a)): the

@@ -31,10 +31,9 @@ const TEXT: SalarySheetWorkbookText = {
     (typeof SALARY_SHEET_COLUMNS)[number],
     string
   >,
-  claimColumns: Object.fromEntries(SALARY_SHEET_CLAIM_COLUMNS.map((c) => [c, `claim ${c}`])) as Record<
-    (typeof SALARY_SHEET_CLAIM_COLUMNS)[number],
-    string
-  >,
+  claimColumns: Object.fromEntries(
+    SALARY_SHEET_CLAIM_COLUMNS.map((c) => [c, `claim ${c}`]),
+  ) as Record<(typeof SALARY_SHEET_CLAIM_COLUMNS)[number], string>,
 };
 
 const person = (n: number, over: Partial<SalarySheetLineDto> = {}): SalarySheetLineDto => ({
@@ -118,6 +117,13 @@ const CONTENT: SalarySheetContentDto = {
   ],
 };
 
+/** A worksheet of the book by its name. */
+function sheetOf(book: ExcelJS.Workbook, name: string): ExcelJS.Worksheet {
+  const sheet = book.getWorksheet(name);
+  if (sheet === undefined) throw new Error(`no worksheet ${name}`);
+  return sheet;
+}
+
 async function readBack(bytes: Uint8Array) {
   const book = new ExcelJS.Workbook();
   await book.xlsx.load(bytes as unknown as ArrayBuffer);
@@ -127,10 +133,9 @@ async function readBack(bytes: Uint8Array) {
 describe('salarySheetWorkbook', () => {
   it('writes the header, one row per line in order, then the totals', async () => {
     const book = await readBack(await salarySheetWorkbook(CONTENT, TEXT));
-    const people = book.getWorksheet('People');
-    expect(people).toBeDefined();
+    const people = sheetOf(book, 'People');
     const rows: unknown[][] = [];
-    people!.eachRow({ includeEmpty: true }, (row) => {
+    people.eachRow({ includeEmpty: true }, (row) => {
       rows.push((row.values as unknown[]).slice(1));
     });
     expect(rows[0]).toEqual(['Company', 'Shakti Supreme']);
@@ -165,7 +170,7 @@ describe('salarySheetWorkbook', () => {
 
   it('keeps a name beginning with = as text, never a formula', async () => {
     const book = await readBack(await salarySheetWorkbook(CONTENT, TEXT));
-    const people = book.getWorksheet('People')!;
+    const people = sheetOf(book, 'People');
     let found: ExcelJS.Cell | undefined;
     people.eachRow((row) => {
       if (row.getCell(1).value === '=1+1') found = row.getCell(1);
@@ -176,7 +181,7 @@ describe('salarySheetWorkbook', () => {
 
   it('formats money in rupees and time beyond the shift in hours and minutes', async () => {
     const book = await readBack(await salarySheetWorkbook(CONTENT, TEXT));
-    const people = book.getWorksheet('People')!;
+    const people = sheetOf(book, 'People');
     const heading = people.getRow(9);
     expect(heading.getCell(1).value).toBe('col name');
     const first = people.getRow(10);
@@ -187,7 +192,7 @@ describe('salarySheetWorkbook', () => {
 
   it('lists each claim once on its own worksheet', async () => {
     const book = await readBack(await salarySheetWorkbook(CONTENT, TEXT));
-    const claims = book.getWorksheet('Claims')!;
+    const claims = sheetOf(book, 'Claims');
     const rows: unknown[][] = [];
     claims.eachRow((row) => {
       rows.push((row.values as unknown[]).slice(1));
@@ -214,7 +219,7 @@ describe('salarySheetWorkbook', () => {
   it('writes no replaced-version line on the first version', async () => {
     const first = { ...CONTENT, sheet: { ...CONTENT.sheet, version: 1, reason: null } };
     const book = await readBack(await salarySheetWorkbook(first, TEXT));
-    const people = book.getWorksheet('People')!;
+    const people = sheetOf(book, 'People');
     expect(people.getRow(7).getCell(1).value).toBeNull();
     expect(people.getRow(8).getCell(1).value).toBe('col name');
   });

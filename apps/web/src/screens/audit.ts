@@ -474,6 +474,10 @@ const ACTIONS = {
   'hr.incentive.copy_partner': 'incentiveCopyPartner',
   'hr.incentive.confirm_month': 'incentiveConfirmMonth',
   'hr.incentive.cancel': 'incentiveCancel',
+  // HR4 the monthly sheet for the CA
+  'hr.salary_sheet.issue': 'salarySheetIssue',
+  'hr.salary_sheet.file.record': 'salarySheetFileRecord',
+  'hr.salary_sheet.download': 'salarySheetDownload',
   // J7 document collection on WhatsApp
   'documents.request.create': 'documentRequestCreate',
   'documents.request.deliver': 'documentRequestDeliver',

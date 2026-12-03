@@ -2606,6 +2606,9 @@
       "incentiveCopyPartner": "Partner's commission added to the incentives",
       "incentiveConfirmMonth": "Month's incentives confirmed",
       "incentiveCancel": "Partner's commission cancelled",
+      "salarySheetIssue": "Salary sheet made",
+      "salarySheetFileRecord": "Salary sheet file stored",
+      "salarySheetDownload": "Salary sheet downloaded",
       "promotionSignoff": "Agent allowed to act on its own",
       "demotionCheck": "Nightly check of agents acting on their own",
       "reversalNote": "Agent action undone",
@@ -5043,7 +5046,8 @@
       "expense_receipt": "Expense receipt",
       "arrival_photo": "Photo of the material at the site",
       "challan_pdf": "Delivery challan",
-      "discom_pack_pdf": "Pack for the electricity company"
+      "discom_pack_pdf": "Pack for the electricity company",
+      "salary_sheet": "Salary sheet for the CA"
     },
     "types": {
       "jpeg": "JPEG picture",

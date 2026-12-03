@@ -702,8 +702,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // month no suite makes (2098-01, the entity matrix's own) a page at a time and in full.
   listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
   checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
-  listSalarySheetVersions: (ctx) =>
-    listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
+  listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
   readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
   readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),

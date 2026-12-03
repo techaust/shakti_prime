@@ -35,11 +35,7 @@ export function salarySheetKey(entityId: number, sheetId: string): string {
 const s = schema.salarySheets;
 
 /** A version of the company's, under its read policy, or not found. */
-async function sheetOf(
-  tx: RequestTx,
-  entityId: number,
-  sheetId: string,
-) {
+async function sheetOf(tx: RequestTx, entityId: number, sheetId: string) {
   const [row] = await tx
     .select({ id: s.id, monthEnd: s.monthEnd, version: s.version, fileId: s.fileId })
     .from(s)
@@ -198,7 +194,7 @@ export const downloadSalarySheet = defineCommand({
             .select({ key: f.key, name: f.name, status: f.status, deletedAt: f.deletedAt })
             .from(f)
             .where(and(eq(f.id, sheet.fileId), eq(f.entityId, input.entityId)));
-    if (file === undefined || file.status !== 'ready' || file.deletedAt !== null) {
+    if (file?.status !== 'ready' || file.deletedAt !== null) {
       throw new DomainError('conflict', `salary sheet ${sheet.id} has no stored file`, {
         reason: 'salary_sheet_file_missing',
       });

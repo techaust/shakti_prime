@@ -34,7 +34,11 @@ import {
 import { attendanceShifts } from '../../hr/attendance-load';
 import { holidaysBetween } from '../../hr/calendar';
 import { datesBetween } from '../../hr/leave-days';
-import { NOT_EMPLOYED_FIGURES, salarySheetChanges, salarySheetDayFigures } from '../../hr/salary-sheet';
+import {
+  NOT_EMPLOYED_FIGURES,
+  salarySheetChanges,
+  salarySheetDayFigures,
+} from '../../hr/salary-sheet';
 import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { monthEndOf } from '../finance/stock-valuation';
@@ -137,19 +141,16 @@ export async function salarySheetMonth(
   const people = (await tx.execute(sql`
     select id, name, office, shift_id, joined_on::text as joined_on, left_on::text as left_on,
            user_id, employed
-      from app.salary_sheet_people(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as
-    MonthPersonRow[];
+      from app.salary_sheet_people(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as MonthPersonRow[];
   const facts = (await tx.execute(sql`
     select kind, id, employee_id, ${utc('at')} as at, event_type, needs_review, decision,
            on_date::text as on_date, ${utc('check_in_at')} as check_in_at,
            ${utc('check_out_at')} as check_out_at, ${utc('decided_at')} as decided_at,
            from_date::text as from_date, to_date::text as to_date, is_paid
-      from app.salary_sheet_attendance(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as
-    AttendanceRow[];
+      from app.salary_sheet_attendance(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as AttendanceRow[];
   const moneyRows = (await tx.execute(sql`
     select kind, employee_id, user_id, name, amount::text as amount, reimbursement_id, claim_id
-      from app.salary_sheet_money(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as
-    MoneyRow[];
+      from app.salary_sheet_money(${entityId}::smallint, ${monthEnd}::date)`)) as unknown as MoneyRow[];
 
   const checkIns = new Map<string, DayCheckIn[]>();
   const regularisations = new Map<string, DayRegularisation[]>();
@@ -286,7 +287,7 @@ const sheetColumns = {
   createdAt: t.createdAt,
   madeByName: maker.displayName,
 };
-type SheetRow = {
+interface SheetRow {
   id: string;
   entityId: number;
   monthEnd: string;
@@ -296,7 +297,7 @@ type SheetRow = {
   fileId: string | null;
   createdAt: Date;
   madeByName: string | null;
-};
+}
 
 function toSheetDto(row: SheetRow): SalarySheetDto {
   return {
@@ -506,7 +507,7 @@ export async function listSalarySheets(
     input.cursor === null ? lastOver : previousMonth(decodeCursor(MonthCursor, input.cursor));
   const months: string[] = [];
   if (firstMonth !== null) {
-    for (let m = start; m >= firstMonth && months.length <= SALARY_SHEET_MONTHS_PAGE; ) {
+    for (let m = start; m >= firstMonth && months.length <= SALARY_SHEET_MONTHS_PAGE;) {
       months.push(m);
       m = previousMonth(m);
     }
@@ -535,11 +536,7 @@ export async function listSalarySheetVersions(
   ctx: SalarySheetReadContext,
   rawInput: unknown,
 ): Promise<SalarySheetVersionsDto> {
-  const input = parseQueryInput(
-    ListSalarySheetVersionsInput,
-    rawInput,
-    'hr.salary_sheet.versions',
-  );
+  const input = parseQueryInput(ListSalarySheetVersionsInput, rawInput, 'hr.salary_sheet.versions');
   salarySheetGuard(ctx, input.entityId);
   const rows = await monthVersions(ctx.tx, input.entityId, monthEndOf(input.month));
   return SalarySheetVersionsDto.parse({ month: input.month, versions: rows.map(toSheetDto) });
@@ -600,11 +597,7 @@ export async function readSalarySheetContent(
   ctx: SalarySheetReadContext,
   rawInput: unknown,
 ): Promise<SalarySheetContentDto> {
-  const input = parseQueryInput(
-    ReadSalarySheetContentInput,
-    rawInput,
-    'hr.salary_sheet.content',
-  );
+  const input = parseQueryInput(ReadSalarySheetContentInput, rawInput, 'hr.salary_sheet.content');
   salarySheetGuard(ctx, input.entityId);
   const sheet = await oneSheet(ctx.tx, input.entityId, input.sheetId);
   const claimRows = (await ctx.tx.execute(sql`

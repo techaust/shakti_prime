@@ -187,7 +187,9 @@ beforeAll(async () => {
   hr = await createTestPrincipal('hr_admin', [E], { id: hrUser.id });
   ruleId = newId();
   await asMigrator(
-    (m) => m`insert into incentive_rules (id, entity_id, role_key, metric, version, effective_from, mode,
+    (
+      m,
+    ) => m`insert into incentive_rules (id, entity_id, role_key, metric, version, effective_from, mode,
                                           release_on, published_by)
              select ${ruleId}, ${E}, 'tele_caller_lc', 'calls', coalesce(max(version), 0) + 1,
                     ${`${month(1)}-01`}, 'flat', 'month_confirmed', ${hr.id}
@@ -206,7 +208,10 @@ beforeAll(async () => {
   sheetId = made.id;
   fileId = sheetId;
   const [count] = await asMigrator(
-    (m) => m<{ n: number }[]>`select count(*)::int as n from salary_sheet_lines where sheet_id = ${sheetId}`,
+    (m) =>
+      m<
+        { n: number }[]
+      >`select count(*)::int as n from salary_sheet_lines where sheet_id = ${sheetId}`,
   );
   lineCount = count?.n ?? 0;
 });
@@ -230,9 +235,11 @@ describe('salary sheets: who reads what (docs/07-security.md §3.2)', () => {
         }
       }
     }
-    expect(ROLE_KEYS.filter((r) => hasGrant(principalFor(r, [E]).permissions, 'hr.export', 'all')).sort()).toEqual(
-      ['accounts', 'executive', 'hr_admin'],
-    );
+    expect(
+      ROLE_KEYS.filter((r) =>
+        hasGrant(principalFor(r, [E]).permissions, 'hr.export', 'all'),
+      ).sort(),
+    ).toEqual(['accounts', 'executive', 'hr_admin']);
   });
 
   it('another company’s holder reads nothing, and nobody reads without a company', async () => {
@@ -282,7 +289,9 @@ describe('salary sheet definers refuse anyone without hr.export for the company'
       const who = principalFor(role, [E]);
       if (hasGrant(who.permissions, 'hr.export', 'all')) continue;
       for (const call of calls()) {
-        expect(await failure(as(who, call))).toMatch(/hr\.export for the company is required|permission denied/);
+        expect(await failure(as(who, call))).toMatch(
+          /hr\.export for the company is required|permission denied/,
+        );
       }
     }
   });
@@ -318,13 +327,19 @@ describe('salary sheets are append-only, and a version’s file is set once', ()
 
   it('refuses even the table owner a change to a line, a run or a sheet but its file', async () => {
     expect(
-      await failure(asMigrator((m) => m`update salary_sheet_lines set name = 'x' where sheet_id = ${sheetId}`)),
+      await failure(
+        asMigrator((m) => m`update salary_sheet_lines set name = 'x' where sheet_id = ${sheetId}`),
+      ),
     ).toMatch(/append-only/);
     expect(
-      await failure(asMigrator((m) => m`delete from salary_sheet_runs where sheet_id = ${sheetId}`)),
+      await failure(
+        asMigrator((m) => m`delete from salary_sheet_runs where sheet_id = ${sheetId}`),
+      ),
     ).toMatch(/append-only/);
     expect(
-      await failure(asMigrator((m) => m`update salary_sheets set people_count = 9 where id = ${sheetId}`)),
+      await failure(
+        asMigrator((m) => m`update salary_sheets set people_count = 9 where id = ${sheetId}`),
+      ),
     ).toMatch(/changes only by its file being recorded, once/);
   });
 
@@ -343,7 +358,9 @@ describe('salary sheets are append-only, and a version’s file is set once', ()
     expect((await attach(SHA))[0]?.ok).toBe(false);
     expect(await failure(attach('d'.repeat(64)))).toMatch(/salary_sheet_file_recorded/);
     expect(
-      await failure(asMigrator((m) => m`update salary_sheets set file_id = null where id = ${sheetId}`)),
+      await failure(
+        asMigrator((m) => m`update salary_sheets set file_id = null where id = ${sheetId}`),
+      ),
     ).toMatch(/changes only by its file being recorded, once/);
     const [file] = await asMigrator(
       (m) => m<{ purpose: string; status: string; content_type: string; key: string }[]>`
@@ -419,18 +436,20 @@ describe('app.salary_sheet_issue checks the people and the money in SQL', () => 
     const lines = await linesFor(M);
     const change = (id: string, patch: Record<string, unknown>) =>
       lines.map((l) => (l.employeeId === id ? { ...l, ...patch } : l));
-    expect(await failure(issue(M, 0, null, change(carol.employeeId, { incentiveAmount: '200.01' })))).toMatch(
-      /salary_sheet_money_differs/,
-    );
-    expect(await failure(issue(M, 0, null, change(dave.employeeId, { reimbursedAmount: '0.00' })))).toMatch(
-      /salary_sheet_money_differs/,
-    );
+    expect(
+      await failure(issue(M, 0, null, change(carol.employeeId, { incentiveAmount: '200.01' }))),
+    ).toMatch(/salary_sheet_money_differs/);
+    expect(
+      await failure(issue(M, 0, null, change(dave.employeeId, { reimbursedAmount: '0.00' }))),
+    ).toMatch(/salary_sheet_money_differs/);
     expect(await failure(issue(M, 0, null, change(dave.employeeId, { claimCount: 2 })))).toMatch(
       /salary_sheet_money_differs/,
     );
-    expect(await failure(issue(M, 0, null, change(carol.employeeId, { reimbursedAmount: '75.25', claimCount: 1 })))).toMatch(
-      /salary_sheet_money_differs/,
-    );
+    expect(
+      await failure(
+        issue(M, 0, null, change(carol.employeeId, { reimbursedAmount: '75.25', claimCount: 1 })),
+      ),
+    ).toMatch(/salary_sheet_money_differs/);
   });
 
   it('makes the version from lines that hold, takes the month’s run once, and refuses a stale version', async () => {
@@ -439,8 +458,12 @@ describe('app.salary_sheet_issue checks the people and the money in SQL', () => 
     expect(v1?.id).toBeDefined();
     expect(await failure(issue(M, 0, null, lines))).toMatch(/salary_sheet_changed/);
     // A later version says why, in 3 to 300 characters.
-    expect(await failure(issue(M, 1, null, await linesFor(M)))).toMatch(/salary_sheets_reason_check/);
-    expect(await failure(issue(M, 1, 'no', await linesFor(M)))).toMatch(/salary_sheets_reason_check/);
+    expect(await failure(issue(M, 1, null, await linesFor(M)))).toMatch(
+      /salary_sheets_reason_check/,
+    );
+    expect(await failure(issue(M, 1, 'no', await linesFor(M)))).toMatch(
+      /salary_sheets_reason_check/,
+    );
     const [v2] = await issue(M, 1, 'A day corrected', await linesFor(M));
     const runs = await asMigrator(
       (m) => m<{ sheet_id: string; month_end: string }[]>`
@@ -468,12 +491,15 @@ describe('app.salary_sheet_issue checks the people and the money in SQL', () => 
 
   it('refuses a month not over in India, and a payee not on the staff list', async () => {
     const now = new Date(Date.now() + 330 * 60_000);
-    const running = `${now.toISOString().slice(0, 7)}`;
+    const running = now.toISOString().slice(0, 7);
     const [y, mo] = running.split('-').map(Number) as [number, number];
     const end = `${running}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0')}`;
     expect(
       await failure(
-        as(hr, sql`select app.salary_sheet_issue(${E}::smallint, ${end}::date, 0, null, '[]'::jsonb)`),
+        as(
+          hr,
+          sql`select app.salary_sheet_issue(${E}::smallint, ${end}::date, 0, null, '[]'::jsonb)`,
+        ),
       ),
     ).toMatch(/salary_sheet_month_open/);
     const stranger = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc' }], {
@@ -511,7 +537,10 @@ describe('nothing private in a definer’s answer or a line', () => {
       'salary_sheet_people',
     ]);
     for (const row of rows) {
-      const columns = /TABLE\((.*)\)/.exec(row.result)?.[1]?.split(', ').map((c) => c.split(' ')[0]);
+      const columns = /TABLE\((.*)\)/
+        .exec(row.result)?.[1]
+        ?.split(', ')
+        .map((c) => c.split(' ')[0]);
       expect(columns?.length).toBeGreaterThan(0);
       for (const column of columns ?? []) expect(column).not.toMatch(FORBIDDEN);
     }
@@ -525,7 +554,10 @@ describe('nothing private in a definer’s answer or a line', () => {
   it('never answers a person’s phone', async () => {
     const answers = await Promise.all([
       as(hr, sql`select * from app.salary_sheet_people(${E}::smallint, ${lastDay(MAIN)}::date)`),
-      as(hr, sql`select * from app.salary_sheet_attendance(${E}::smallint, ${lastDay(MAIN)}::date)`),
+      as(
+        hr,
+        sql`select * from app.salary_sheet_attendance(${E}::smallint, ${lastDay(MAIN)}::date)`,
+      ),
       as(hr, sql`select * from app.salary_sheet_money(${E}::smallint, ${lastDay(MAIN)}::date)`),
       as(hr, sql`select * from app.salary_sheet_claims(${sheetId}::uuid)`),
       as(hr, sql`select * from salary_sheet_lines where sheet_id = ${sheetId}`),
@@ -543,7 +575,9 @@ describe('nothing private in a definer’s answer or a line', () => {
     );
     const ids = people.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(people.filter((p) => [alice.employeeId, bob.employeeId, leaver.employeeId].includes(p.id))).toEqual(
+    expect(
+      people.filter((p) => [alice.employeeId, bob.employeeId, leaver.employeeId].includes(p.id)),
+    ).toEqual(
       expect.arrayContaining([
         { id: alice.employeeId, employed: true },
         { id: bob.employeeId, employed: true },
