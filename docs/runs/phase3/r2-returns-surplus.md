@@ -5,8 +5,8 @@
 | Branch | `feat/r2-returns-surplus` on GitHub, from `main` `31e56c06` (the brief only; the build takes `main` in once D2 has merged) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
-| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end); fix round in the same VM (slot Postgres 54332), Opus 5.5 at high, 03-12-2026 (start and end) |
-| State | fixes (03-12-2026): review findings 1 to 3 and 5 to 8 applied, 4 left to the lead's prep; the lead's prep moves 0356 and 0357, makes the three Linux pictures and `dispatch-sheet` again, and asks the owner for `checks-ok` |
+| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end); fix round in the same VM (slot Postgres 54332), Opus 5.5 at high, 03-12-2026 (start and end); fix round 2 after J8 in the same VM (slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end) |
+| State | fixes 2 (03-12-2026): `main` taken in after J8 (#371), R2's migrations at 0360 and 0361; the re-check's two highs and its low fixed; the lead's prep makes the three Linux pictures and `dispatch-sheet` again and asks the owner for `checks-ok` |
 | Next step | a re-check of finding 1 on another seat, then the lead's integration |
 
 ## Brief
@@ -218,6 +218,47 @@ Also: `en.json` `returns.actions.receiveIntro` and `returns.form.customerIntro` 
 2. An untracked item's return takes back its costed part first, so returned goods can go to storage and fill the backorder; the rest comes back as leftover stock. A serial follows its own departure.
 3. Fix 3 widens R3's `out` row rather than routing the serial through another bin: the brief forbids updating R3's rows, so the lead should confirm it (the re-check can judge it).
 4. A return whose lines are all leftover stock closes on receipt (`received_at` and `closed_at` together), since nothing is left to decide.
+
+### 03-12-2026, the lead's cloud VM: fix round 2 after J8
+The re-check of the first fix round found R2 clashing with J8 (#371, migrations 0358 and 0359): R2's `app.dispatch_depart()` started from D2's body and would drop J8's stamp once moved after 0359 (high); a reused leftover serial has no `dispatch_pick`, so J8's DCR check and stamp never saw it (high); a serial on a draft return could still be logged as a leftover, after which the return could not be received (low). Skills: none newly loaded (no table, command or screen added).
+
+**`main` taken in** (`35f24b744`, a merge commit from `4f9b09f54`, `main` at `42c7617c0`: HR3 #365, the J5 cancel fix #370, J8 #371): `en.json` by `merge-json.py` (no key changed on both sides), `copy-lint.config.json` by `merge-copylint.py`, the lists (`seed.ts`, `audit.ts`, `contract-values.test.ts`, `contracts/src/index.ts`, `registry.ts`, `unmasked-fields.test.ts`, `domain/src/index.ts`, `reader-parity.test.ts`, `agent-refusals.test.ts`) by `merge-union.py`, each hunk read; DATABASE by hand (D2's dispatch definers row is J8's text with R2's sentence, citing 0359 and 0361; the helpers row J8's, R2's rows after it; every R2 row now cites 0360 or 0361, HR3's keep 0356 and 0357). `renumber-migrations.mjs`: `0356_r2_returns_surplus` to **0360**, `0357_r2_returns_surplus_rls` to **0361**, journal times after 0359's; `pnpm db:generate` "No schema changes"; `db:docs` regenerated; `machines:docs` unchanged.
+
+**Every function R2 redefines, from `main`'s latest body on the merged base** (each extracted from both migrations and diffed; only R2's lines differ, every line of `main`'s kept):
+| Function | `main`'s latest | R2's change |
+|---|---|---|
+| `app.stock_move()` | 0261 (H2) | the surplus flag, `stock_surplus_bin`, the average's weight without surplus bins, cost 0 and no average move for a surplus line |
+| `app.bins_guard()` | 0231 (H1) | a bin turns to or from `surplus` only while empty |
+| `app.line_availability()` | 0304 (H3) | the dispatched column from `app.order_line_delivered()` |
+| `app.dispatch_deliver()` | 0308 (D2) | complete when delivered less returned covers each need |
+| `app.dispatch_cancel()` | 0306 (D2) | held lots back to available, their need back on order |
+| `app.dispatch_depart()` | **0359 (J8)** | J8's `perform app.dcr_dispatch_stamp(v_d);` after the gate now kept; the held lots out by `surplus_out` in the same batch, then `reused` |
+| `app.dcr_pick_lines()` | 0359 (J8), new in this round | the picks not put back, and the leftover lots `held` or `reused` on the dispatches' lines |
+| `app.dcr_dispatch_stamp()` | 0359 (J8), new in this round | after J8's update of the picked serials, the same update of the leftover serials held for the dispatch's lines |
+
+`app.dispatch_gate()` (J8's, 0359) is not redefined by R2: the gate calls `app.dcr_dispatch_check()`, which reads `app.dcr_pick_lines()`. D2's sales-order cancel guard is TypeScript (`app.order_dispatch_active()`, R2's own), unchanged by `main`. No migration on `main` after 0359 redefines any of the eight. R2's update of R3's `return_supplier` row (fix 3 of the first round) is unchanged; J8 touches no registry row.
+
+**The DCR path (one rule for every serial leaving on a dispatch):** J8's check reads the leftover reuse rows rather than giving a reused serial a `dispatch_pick` (a pick names its `pick` movement into the dispatch bin, and a leftover leaves straight from the surplus bin by `surplus_out`, so a pick row for it would be a second ledger of the same departure). `app.dcr_pick_lines()` is the one source of the solar module lines for the departure's gate, the dispatch sheet's panels (`app.dispatch_dcr_problems()`, so the command's `dispatchGateFacts()` and the sheet name a leftover serial as a picked one) and a project's `material.delivered` check (reused lots of its order's departed dispatches); `app.dcr_dispatch_stamp()` stamps both kinds of serial at departure.
+
+**A serial on an open return:** `app.surplus_log()` refuses a serial on a draft customer return (`surplus_serial_on_return`: "This serial number is on a return that is still open. Receive or cancel that return first."), under the sales order's lock that create and update take too; the reverse already held (a serial logged is no longer `with_customer`, so `return_serial_invalid`). Added to `RETURN_REFUSALS`, the command's conflicts and DATABASE's `app.surplus_log()` row.
+
+**Tests** (`packages/domain/tests/commands/returns.test.ts`, 21 to 23):
+- a leftover DCR module (a serial with no certificate, logged from an earlier non-DCR delivery) reused on a dispatch of an order under a DCR scheme: the sheet's gates name it (`dcr_certificate_missing`), Send off is refused `dcr_serials_unvalidated` naming the item and serial by the command and by a direct `app.dispatch_depart()` call, the lot stays held and the serial unstamped; with its certificate (`inventory.serial.dcr_certificate.set`) it departs, its `dcr_validated_at` is set, the serial is `in_transit`, the lot `reused`, the `surplus_out` at zero, ledger and pool equal;
+- a serial on a draft return: logging it is refused `surplus_serial_on_return` by the command and by `app.surplus_log()`, the serial stays with the customer; the other serial logged is refused on a new return (`return_serial_invalid`); once the return is cancelled the first is logged, ledger and pool equal.
+
+**Checks** (each through `bash tools/integration/heavy.sh`, slot Postgres 54353 fresh, migrated to 0361 and seeded):
+- `pnpm typecheck`: 12 tasks successful (after the merge and again after the fixes).
+- `pnpm exec eslint --max-warnings 0 packages/domain/tests/commands packages/domain/src/commands/inventory packages/contracts/src/inventory`: 0 problems; `pnpm copy-lint` clean; `pnpm format:check` clean.
+- Unit tests: contracts 29 files / 355 passed; domain 145 / 3,828 passed; db 16 / 202 passed; web 201 / 1,487 passed, 1 skipped.
+- `returns.test.ts` on the slot: 23 passed.
+SECURITY_SUITE_LINE
+
+**Not run in this round:** `pnpm build`, `js-budget`, the journeys and the Linux pictures (no page, component or action changed; one sentence of copy added, which no journey reads); the whole-repository `pnpm lint` (left to the lead's integration run with the build); the `EXPLAIN (ANALYZE)` spike (the leftover branch of `app.dcr_pick_lines()` reads `surplus_pool_dispatch_line_idx` through the dispatch's lines, a handful of rows per dispatch).
+
+**Decisions the re-check did not settle:**
+1. The DCR rule reads the reuse rows (`surplus_pool` `held` or `reused` on the dispatch's lines) inside J8's own helper, so every caller of the check meets them, rather than a `dispatch_pick` for a leftover.
+2. A reused lot keeps counting for its order's project check after a customer return brings it back, as a returned pick does in J8's check (neither subtracts returns).
+3. Only a draft return holds its serials against a leftover log; a received return's serials are no longer with the customer, so the existing state check refuses them.
 
 ## Review
 
