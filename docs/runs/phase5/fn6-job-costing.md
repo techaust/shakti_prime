@@ -636,3 +636,19 @@ Opus 5.5 at high. An ahead-prep ([slice-integration §5](../../runbooks/slice-in
   - The audit: "All found vulnerabilities were already reviewed" (5 moderate ignored).
   - jsbudget: "Every page is within its budget (112 pages)"; no page within 1 kB of its limit.
   - gitleaks: 62 commits, no leaks.
+
+**Journeys and Linux baselines** (each run on its own fresh database from `fresh-db.sh shakti-pg-fn6-job-costing 54331`, through `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, on the build of `b1d30b70d`; VC1's `voice-command.spec.ts` ran with the rest). No journey failed.
+
+| Project | Update (`--update-snapshots=changed`) | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 335 passed, 1 skipped; 11 changed | 335 passed, 1 skipped, nothing changed | `afa2c7dc6` |
+| desktop-dark | 319 passed, 17 skipped; 11 changed | 319 passed, 17 skipped, nothing changed | `856dd161d` |
+| phone | 319 passed, 17 skipped; 2 changed | 319 passed, 17 skipped, nothing changed | `d62d0726e` |
+
+**Pictures looked at** (each measured against the one it replaces; the homes, the catalogue, the hubs, the warranty list and the sheet opened):
+- **FN6's menu entry beside HR2's and VC1's,** both desktop projects: `design`, `admin-agents`, `integration-health` and `settings-pipelines` gain one row of the masked menu (y 2312 to 2346, 7,582 pixels); `finance-order-payments-accounts` and `job-cost-sheet` the same row at y 1156 to 1190, the Accounts menu with HR2's My attendance beside Job costs.
+- **The Job costs card** beside RP1a's Reports and HR2's attendance cards: `home-executive` (the cards from Job costs on move one place; same height) and `home-accounts` (+88 px) on both desktop projects; both homes on phone (+110 px each). No margin figure shows.
+- **FN6's journey seed rows,** remade because the merge took `main`'s side: the `JRN-JOB-PUMP` item in `catalogue-read-only`, the `JRNJOBHUB` hub in `stock-hubs` (+237 px) and the closed claim in `warranty-list`'s masked list (one row taller).
+- No picture changed for a reason outside FN6's own screens, its menu entry, its card and its seed rows.
+
+The baselines' tree (`d62d0726e`) is `f75b18233f20c298e496229cdf69e20248356c87`; this entry's commit changes only this file.
