@@ -72,9 +72,10 @@ test.describe('as the Project Manager, a project whose pumps were delivered', ()
     await expect(cards.getByText(todayInIndia()).first()).toBeVisible();
     await expect(page.getByText('The handover day')).toBeVisible();
 
-    // No queue on this machine: the worker prints the kit in the app, and the tab asks until then.
-    await expect(page.getByText('The kit is being prepared. This takes a minute.')).toBeVisible();
-    const open = page.getByRole('button', { name: 'Open the kit' });
+    // No queue on this machine: the worker prints the kit in the app, often before the tab is
+    // drawn again; otherwise the tab says it is being prepared and asks until it is ready.
+    const kit = page.getByRole('region', { name: 'Handover kit', exact: true });
+    const open = kit.getByRole('button', { name: 'Open the kit' });
     await expect(open).toBeVisible({ timeout: 90_000 });
     // The customer has no WhatsApp chat, so the tab says the kit did not reach them.
     await expect(
