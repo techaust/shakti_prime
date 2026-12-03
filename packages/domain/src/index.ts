@@ -445,6 +445,14 @@ export {
   type VoiceSessionFacts,
 } from './queries/voice/sessions';
 export { voiceSessionPrincipal } from './auth/voice-principal';
+// VC1 Voice Command mode
+export {
+  confirmVoiceCommand,
+  discardVoiceCommand,
+  proposeVoiceCommand,
+} from './commands/voice/commands';
+export { voiceCommandTypesFor, VOICE_COMMAND_TYPES } from './commands/voice/command-types';
+export { listVoiceCommands } from './queries/voice/commands';
 export { createImportJob } from './commands/imports/create-job';
 export { mapImportJob } from './commands/imports/map-job';
 export { previewImportJob } from './commands/imports/preview-job';
@@ -1404,3 +1412,8 @@ export {
   visitOfferLine,
   visitTimeWords,
 } from './projects/visits';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
+export { requestDiscomPack } from './projects/discom-packs';
+export { listDiscomPacks } from './queries/projects/discom-packs';
+export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

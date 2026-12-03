@@ -87,10 +87,14 @@ import { ensureReservationJourneys } from './reservations';
 import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
+// J10 DISCOM packs
+import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
+// VC1 Voice Command mode
+import { ensureVoiceCommandJourneys } from './voice-command';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -1035,6 +1039,13 @@ await ensureSubsidyJourneys({
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',
 });
+// J10 DISCOM packs
+progress('the DISCOM pack journeys');
+await ensureDiscomPackJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
 // J6 QC checklists and cost lines
 progress('the quality check and cost journeys');
 await ensureQcJourneys({
@@ -1069,6 +1080,12 @@ const visits = await ensureVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// VC1: the Command journeys' spoken requests, filed as the Executive's and the GM's sessions.
+progress('the voice command journeys');
+const voiceCommands = await ensureVoiceCommandJourneys({
+  executive: ids.executive ?? '',
+  gm: ids.gm ?? '',
 });
 // F1: the phones of Team members › Phones, one owner per project in company 1.
 progress('the field app phones');
@@ -1321,6 +1338,7 @@ const seeded: SeededUsers = {
   attendance,
   loans,
   visits,
+  voiceCommands,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));
 await writePrintPages();

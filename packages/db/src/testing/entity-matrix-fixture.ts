@@ -93,6 +93,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   ask_conversations: 'x.id::text',
   ask_messages: 'x.id::text',
   voice_sessions: 'x.id::text',
+  // VC1 Voice Command mode
+  voice_commands: 'x.id::text',
   targets: 'x.id::text',
   pipelines: 'x.id::text',
   pipeline_stages: 'x.id::text',
@@ -214,6 +216,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   subsidy_applications: 'x.id::text',
   subsidy_gates: 'x.id::text',
   subsidy_gate_events: 'x.id::text',
+  // J10 DISCOM packs.
+  discom_packs: 'x.id::text',
   // J9 visit booking.
   visit_offers: 'x.id::text',
   // HR3 incentives.
@@ -348,6 +352,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // J10: a pack names its gate and its file, and is kept.
+      await tx`alter table discom_packs disable trigger discom_packs_guard`;
+      await tx`delete from discom_packs where id::text like ${like}`;
+      await tx`alter table discom_packs enable trigger discom_packs_guard`;
       // J4: a subsidy flow names its project; its history is append-only.
       await tx`alter table subsidy_gate_events disable trigger subsidy_gate_events_append_only`;
       await tx`delete from subsidy_gate_events where id::text like ${like}`;
@@ -466,6 +474,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from notifications where id::text like ${like}`;
       // A conversation's messages go with it.
       await tx`delete from ask_conversations where id::text like ${like}`;
+      // VC1: a spoken request's proposals name their session, so they go first.
+      await tx`delete from voice_commands where id::text like ${like}`;
       // A voice session and its own principal row.
       await tx`delete from voice_sessions where id::text like ${like}`;
       await tx`delete from principals where kind = 'voice_session' and id::text like ${like}`;
@@ -673,6 +683,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     ask_conversations: [],
     ask_messages: [],
     voice_sessions: [],
+    voice_commands: [],
     targets: [],
     pipelines: [{ key: groupPipeline, entities: null }],
     pipeline_stages: [{ key: groupStage, entities: null }],
@@ -793,6 +804,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     subsidy_applications: [],
     subsidy_gates: [],
     subsidy_gate_events: [],
+    // J10 DISCOM packs.
+    discom_packs: [],
     // J9 visit booking.
     visit_offers: [],
     // HR3 incentives.
@@ -965,6 +978,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           // D2: an arrival photo and a challan's PDF, read with inventory.stock.read.
           ['arrival_photo', per(e, 0xc8), 'image/jpeg'],
           ['challan_pdf', per(e, 0xc9), 'application/pdf'],
+          // J10: a DISCOM pack's PDF, read with its pack (the project's readers).
+          ['discom_pack_pdf', per(e, 0xdc), 'application/pdf'],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -1888,6 +1903,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.subsidy_applications.push({ key: application, entities: [e] });
         rows.subsidy_gates.push({ key: gate, entities: [e] });
         rows.subsidy_gate_events.push({ key: event, entities: [e] });
+        // J10: the gate's DISCOM pack, ready with its PDF.
+        const pack = per(e, 0xdd);
+        await tx`insert into discom_packs (id, entity_id, project_id, gate_id, gate, reason, state, file_id,
+                   requested_by, ready_at)
+          values (${pack}, ${e}, ${project}, ${gate}, 'portal_registration', 'submitted', 'ready',
+                  ${per(e, 0xdc)}, ${ownerId}, now())`;
+        rows.discom_packs.push({ key: pack, entities: [e] });
       }
       // J9: each company's offer of a time for a visit to the owner's project's step, on its
       // customer's chat, far ahead.
@@ -1932,6 +1954,24 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           { key: own, entities: only, hr: 'own' },
           { key: released, entities: only, hr: 'own' },
           { key: others, entities: only, hr: 'managed' },
+        );
+      }
+      // VC1: each company's proposal of a callback on its lead, filed by the owner's session there
+      // (written as the owner, whose guard sets its times), and the other person's of the same.
+      for (const e of ALL_ENTITY_IDS) {
+        const [own, others] = [per(e, 0xa9), per(e, 0xaa)];
+        const input = JSON.stringify({
+          entityId: e,
+          opportunityId: per(e, 0x08),
+          kind: 'callback',
+          dueAt: '2098-06-01T04:30:00.000Z',
+        });
+        await tx`insert into voice_commands (id, entity_id, session_id, user_id, group_id, action_type, input_json, expires_at) values
+          (${own}, ${e}, ${per(e, 0x70)}, ${ownerId}, ${own}, 'crm.task.create', ${input}::text::jsonb, now() + interval '1 minute'),
+          (${others}, ${e}, ${per(e, 0x71)}, ${otherUserId}, ${others}, 'crm.task.create', ${input}::text::jsonb, now() + interval '1 minute')`;
+        rows.voice_commands.push(
+          { key: own, entities: [e] },
+          { key: others, entities: [e], othersOwn: true },
         );
       }
 

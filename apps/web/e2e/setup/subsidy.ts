@@ -24,6 +24,8 @@ export async function ensureSubsidyJourneys(people: {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const like = `${P}%`;
+      // J10: the packs its gates' sendings asked for.
+      await tx`delete from discom_packs where project_id::text like ${like}`;
       await tx`delete from subsidy_gate_events where project_id::text like ${like}`;
       await tx`delete from subsidy_gates where project_id::text like ${like}`;
       await tx`delete from subsidy_applications where project_id::text like ${like}`;

@@ -164,6 +164,7 @@ import type {
   // H2 reservations
   AvailabilityStatus,
   ReservationState,
+  VoiceCommandState,
   // J2 customer loans
   CustomerLoanState,
   LoanDispatchGate,
@@ -298,6 +299,8 @@ export const INBOUND_CALL_SERIES_VALUES = [
 export const VOICE_SESSION_MODE_VALUES = [
   'teach',
   'ask',
+  // VC1 Voice Command mode
+  'command',
 ] as const satisfies readonly VoiceSessionMode[];
 
 /** A company's channels (`ENTITY_CHANNEL_KINDS`), in the order Settings › Companies lists them. */
@@ -1020,6 +1023,8 @@ export const FILE_PURPOSES = [
   // D2: a dispatch's arrival photo and its challan's PDF.
   'arrival_photo',
   'challan_pdf',
+  // J10: a gate's DISCOM pack.
+  'discom_pack_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1065,6 +1070,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2 purchase orders.
   'purchase_order',
+  // J10: a gate's DISCOM pack.
+  'discom_pack',
 ] as const satisfies readonly PdfDocumentType[];
 
 export const FILE_SANITISING = [
@@ -1383,6 +1390,14 @@ export const RESERVATION_STATES = [
   'released',
   'lapsed',
 ] as const satisfies readonly ReservationState[];
+
+// VC1 Voice Command mode
+/** The states of a spoken task's proposal (`voice_command` machine). */
+export const VOICE_COMMAND_STATE_VALUES = [
+  'proposed',
+  'confirmed',
+  'discarded',
+] as const satisfies readonly VoiceCommandState[];
 
 // D2 dispatch, challans and the e-way bill gate
 /** A dispatch's kinds: a delivery, a collection at the hub, a transfer between hubs. */

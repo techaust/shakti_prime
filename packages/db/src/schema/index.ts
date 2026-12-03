@@ -76,6 +76,8 @@ export { ingestSources, ingestKeys, leadQualifications } from './lead-ingest';
 export { providerCalls } from './provider-calls';
 export { copilotNotes } from './copilot-notes';
 export { voiceSessions } from './voice-sessions';
+// VC1 Voice Command mode
+export { voiceCommands } from './voice-commands';
 // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
 export { vendors, vendorContacts, itemVendors, vendorQuotes } from './vendors';
 // H1 stock ledger
@@ -173,3 +175,5 @@ export {
   incentiveCloses,
   incentiveAccruals,
 } from './incentives';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { discomPacks } from './discom-packs';

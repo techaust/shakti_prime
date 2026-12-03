@@ -80,6 +80,11 @@ const AGENT_CONTROLS: Rule = {
   rules: [grant('agents.autonomy.write', 'entity'), grant('agents.killswitch', 'entity')],
 };
 const INBOX = grant('agents.inbox.act', 'own');
+/** J10: a DISCOM pack and its PDF name the customer and the site: a person who reads both. */
+const DISCOM_PACK_READ: Rule = {
+  kind: 'all',
+  rules: [grant('projects.read', 'own'), ACCOUNT_READ, { kind: 'person' }],
+};
 
 /** U1: the vendor master's readers, and the supplier rates' (docs/03-roadmap-appendix/phase3.md §6.3). */
 const VENDOR_READ: Rule = {
@@ -253,6 +258,9 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // by a person only (files_dispatch_people): the challan names the customer and the site.
   arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
   challan_pdf: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
+  // J10: a DISCOM pack's PDF, read only with its pack (files_discom_pack_read): a person who
+  // reads the project and the customer; the matrix acts as the project's owner.
+  discom_pack_pdf: DISCOM_PACK_READ,
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -416,6 +424,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gates: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gate_events: { read: grant('projects.read', 'own'), leak: otherCompany },
+  // J10: a gate's DISCOM packs, with the project, by a person who reads the customer.
+  discom_packs: { read: DISCOM_PACK_READ, leak: otherCompany },
   // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
   // schedulers and project readers.
   visit_offers: {
@@ -542,6 +552,13 @@ const RULES: Record<MatrixTable, TableRule> = {
     read: CONTEXT,
     readRow: (row) => (row.othersOwn === true ? grant('audit.read', 'all') : CONTEXT),
     group: NEVER,
+    leak: otherCompany,
+  },
+  // VC1: a person's own proposals of a spoken request in the company they act in, whatever their
+  // role; never another's, not even to the Executive.
+  voice_commands: {
+    read: CONTEXT,
+    readRow: (row) => (row.othersOwn === true ? NEVER : CONTEXT),
     leak: otherCompany,
   },
   // A caller's own target and their team's, whatever their role; another caller's only to a

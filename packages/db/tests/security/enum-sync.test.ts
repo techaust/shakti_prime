@@ -17,6 +17,8 @@ import {
   PaymentPlanFailureSchema,
   ProformaStateSchema,
   VOICE_SESSION_MODES,
+  VOICE_COMMAND_ACTION_TYPES,
+  VOICE_COMMAND_STATES,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
@@ -196,6 +198,9 @@ import {
   EXPENSE_CLAIM_STATES,
   // FN5 expense approval and reimbursement
   JOB_COST_TYPES,
+  // J10 DISCOM packs
+  DiscomPackReasonSchema,
+  DiscomPackStateSchema,
   // HR2 attendance review and regularisation
   CHECK_IN_REVIEW_DECISIONS,
   REGULARISATION_STATES,
@@ -405,6 +410,11 @@ const PAIRS: Record<string, readonly string[]> = {
   // An inbound call came in on a line a customer calls (T4); a missed call names its lead.
   provider_calls_inbound_check: ['inbound', ...INBOUND_CALL_SERIES, 'missed_call'],
   voice_sessions_mode_check: VOICE_SESSION_MODES,
+  // VC1 Voice Command mode
+  voice_commands_action_type_check: VOICE_COMMAND_ACTION_TYPES,
+  voice_commands_state_check: VOICE_COMMAND_STATES,
+  // A decision has its time, and only a confirmed one names what it made.
+  voice_commands_decided_check: ['proposed', 'confirmed'],
   // H1: a hub, its bins, the serials and the ledger. A godown or factory has its site; a transit
   // bin, and only one, names its pair; a reversal, and only one, names what it reverses; a serial
   // sits in a bin while the company holds it, in none once it has left, either way in transit.
@@ -624,6 +634,11 @@ const PAIRS: Record<string, readonly string[]> = {
   subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
   subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
   subsidy_gate_events_reason_check: ['reject'],
+  // J10: a pack's gate, why it was asked for and its states; a ready one names its file.
+  discom_packs_gate_check: SubsidyGateKeySchema.options,
+  discom_packs_reason_check: DiscomPackReasonSchema.options,
+  discom_packs_state_check: DiscomPackStateSchema.options,
+  discom_packs_ready_check: ['ready'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {
