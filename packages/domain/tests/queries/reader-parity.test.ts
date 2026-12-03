@@ -340,6 +340,9 @@ import {
   readSubsidyFlow,
 } from '../../src/queries/projects/subsidy';
 import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
+// J10 DISCOM packs
+import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
+import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-print';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -721,6 +724,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
   listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
+  // J10: a project's packs for the electricity company, and the render worker's print loader.
+  listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
+  loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
   // J6 QC checklists, inspections and cost lines
   getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
   listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),

@@ -635,6 +635,10 @@ const eventCatalogue = {
       // D2: a dispatch's delivery challan, numbered when it is ready to leave.
       'inventory.dispatch.ready',
       'finance.order.settle_cancelled',
+      // J10: a gate's DISCOM pack, when the gate is sent or sent again, and by hand.
+      'projects.subsidy.gate.submit',
+      'projects.subsidy.gate.resubmit',
+      'projects.subsidy.pack.prepare',
     ],
     subscribed: true,
     payload: z

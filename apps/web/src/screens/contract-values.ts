@@ -1019,6 +1019,8 @@ export const FILE_PURPOSES = [
   // D2: a dispatch's arrival photo and its challan's PDF.
   'arrival_photo',
   'challan_pdf',
+  // J10: a gate's DISCOM pack.
+  'discom_pack_pdf',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1064,6 +1066,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2 purchase orders.
   'purchase_order',
+  // J10: a gate's DISCOM pack.
+  'discom_pack',
 ] as const satisfies readonly PdfDocumentType[];
 
 export const FILE_SANITISING = [
