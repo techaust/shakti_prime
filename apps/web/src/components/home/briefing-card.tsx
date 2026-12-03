@@ -3,6 +3,7 @@ import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatDateTime, formatRupees, formatTime } from '../../screens/format';
+import { checkTimeLine } from '../../screens/briefing';
 import { HomeBlock } from './progress';
 
 // The Chief of Staff's morning card (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 10), at the
@@ -19,19 +20,8 @@ function details(
   check: ChiefCheckDto,
 ): string[] {
   const out: string[] = [];
-  if (check.at !== null) {
-    const when = formatDateTime(check.at);
-    // The first item of a lapsing check is the earliest; when any has lapsed (an e-way bill on the
-    // road past its time), that first one has, and its time is past.
-    const lapsed = check.time === 'until' && (check.pastLimit ?? 0) > 0;
-    out.push(
-      check.time === 'since'
-        ? t('since', { when })
-        : lapsed
-          ? t('lapsedAt', { when })
-          : t('firstLapses', { when }),
-    );
-  }
+  const line = checkTimeLine(check);
+  if (line !== null && check.at !== null) out.push(t(line, { when: formatDateTime(check.at) }));
   if (!check.limitSet) out.push(t('noLimit'));
   else if (check.pastLimit !== null && check.pastLimit > 0) {
     out.push(

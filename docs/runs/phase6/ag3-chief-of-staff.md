@@ -446,3 +446,17 @@ Re-checked `c97eb751..d20b6301` (16 files) against the nine findings above.
 - **The journeys:** findings 2 and 5 are journey changes. I could not sign in, so I read them only. The lead's journey and Linux baseline run proves them.
 - **Builds and checks:** I did not run `pnpm build`, `js-budget`, typecheck or lint again.
 - **The live model:** I made no call to it (G6).
+
+### 03-12-2026, the lead's cloud VM: fixes 2 (the re-check's R1 to R3, and a test for finding 9)
+- **R1:** a capitalised word passes only if it is a plain word, a common sentence opening ("However", "Your", "Several", "Next" and others) or a name the facts give, wherever it stands. The re-check's four cases are added to the injection set, each refused.
+- **R2:** the paying and slang forms are refused: grand, bucks, pc, collect, apiece, each with a figure, short by, received, came in. So are digits split into one number (`4 5 0 0 0`). Two eval answers now say "arrived" for "came in", and the prompt names these words.
+- **R3:** a display name that reads as a magnitude (K, L, Cr, Lac, Mn) is never offered to the model. The money check now reads the whole answer, given names included.
+- **Finding 9:** `checkTimeLine()` (`screens/briefing.ts`) has a unit test for a lapsed item.
+- **Totals:** 22 eval and 51 injection cases.
+
+**Checks (lane b):**
+- Chief unit and set tests: 90 passed.
+- Chief security files: domain 103 (with the refusal sweep), db 5 and web 6 passed.
+- `briefing.test.ts`: 2 passed.
+- Typecheck, whole-repository lint, copy-lint and `format:check`: clean.
+- The journey was not rerun; the card only takes its time line from the helper now.

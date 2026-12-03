@@ -65,6 +65,11 @@ const PLAIN_WORDS: ReadonlySet<string> = new Set(
     'nothing of oldest on only open or order orders overall owner past please quiet quote',
     'quotes road she since so some still that the their there these they this those to today',
     'under unassigned until waiting we while with within yet',
+    // Common sentence openings (the re-check's R1): an opening word passes only when it is one of
+    // these or a word of a name the facts give, never because of where it stands.
+    'additionally ask assign begin consider elsewhere even everyone everything finally focus',
+    'further give here however in-short many much next once otherwise our plan review right',
+    'separately several start take then too us you your',
   ]
     .join(' ')
     .split(' '),
@@ -98,10 +103,21 @@ export function offerableName(name: string): boolean {
   const words = wordsOf(text);
   if (words.length === 0 || words.length > 5) return false;
   if (COST_WORDS.test(text) || MONEY_WORDS.test(text)) return false;
+  // A name that reads as an amount after a figure (K, L, Cr, Lac, Mn) is never offered, or it
+  // would make `4 L` look like a person's count (the re-check's R3); an initial inside a name
+  // (`Anil K. Verma`) stays.
+  if (moneyProblem(`4 ${text}`) !== undefined) return false;
   if (copilotTextProblem(text) !== undefined) return false;
   if (claimsIn(text).some((c) => c.kind !== 'number' && c.kind !== 'date')) return false;
   return !words.every((w) => NUMBER_WORD_SET.has(w.toLowerCase()) || claimsIn(w).length > 0);
 }
+
+/** Words of paying and slang for money, and a figure spaced out into what reads as one number. */
+const PAID_WORDS =
+  /(?<![\p{L}\p{N}])(?:grand|bucks?|pc|collect\p{L}*|apiece|short\s+by|received|receipts?|came\s+in|comes\s+in|paying|pays?|paid)(?![\p{L}\p{N}])|\d+\s+each(?![\p{L}])|each\s+(?:at\s+)?\d/iu;
+
+/** Digits split by spaces or marks that read as one number (`4 5 0 0 0`, `4.5`, `4,000`). */
+const SPLIT_FIGURE = /\d(?:[\s.,'’_]+\d)+/u;
 
 /**
  * Whether a text names a cost, margin, rate or price (`cost_in_answer`), or money in any form: a
@@ -110,7 +126,12 @@ export function offerableName(name: string): boolean {
  */
 export function moneyProblem(text: string): 'cost_in_answer' | 'amount_in_answer' | undefined {
   if (COST_WORDS.test(text)) return 'cost_in_answer';
-  if (MONEY_WORDS.test(text) || MAGNITUDE.test(text) || OWED_FIGURE.test(text)) {
+  if (
+    MONEY_WORDS.test(text) ||
+    MAGNITUDE.test(text) ||
+    OWED_FIGURE.test(text) ||
+    PAID_WORDS.test(text)
+  ) {
     return 'amount_in_answer';
   }
   return undefined;
@@ -174,14 +195,19 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
 
   const names = factNames(facts);
   const free = withoutNames(narrative, names);
-  const money = moneyProblem(free);
+  // Asked of the whole answer, the given names included: a name the model reads holds no word of
+  // money (`offerableName()`), so a given name can never carry an amount past this check.
+  const money = moneyProblem(narrative);
   if (money !== undefined) return { filtered: money };
 
   const claims = claimsIn(free);
   if (claims.some((c) => c.kind === 'money')) return { filtered: 'amount_in_answer' };
 
   // Every figure is one the facts give, in digits standing alone; a number in words is never one.
-  if (joinedFigure(asciiDigits(free.normalize('NFKC')))) return { filtered: 'fact_not_grounded' };
+  const plainDigits = asciiDigits(free.normalize('NFKC'));
+  if (joinedFigure(plainDigits) || SPLIT_FIGURE.test(plainDigits)) {
+    return { filtered: 'fact_not_grounded' };
+  }
   const allowed = factFigures(facts);
   for (const claim of claims) {
     if (claim.kind !== 'number') continue;
@@ -190,13 +216,12 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
     }
   }
 
-  // Every word set in a capital inside a sentence is a plain word, or a word of a name the facts
-  // give; the word that opens a sentence is capitalised by grammar and read as a name only when it
-  // is one the facts give (so an ordinary opening passes).
+  // Every word set in a capital is a plain word (an ordinary sentence opening among them) or a word
+  // of a name the facts give; an unknown capitalised word is a name, wherever it stands.
   const known = new Set(names.flatMap(wordsOf).map((w) => w.toLowerCase()));
   for (const sentence of sentencesOf(narrative)) {
-    for (const [i, word] of wordsOf(sentence).entries()) {
-      if (i === 0 || !/^\p{Lu}/u.test(word)) continue;
+    for (const word of wordsOf(sentence)) {
+      if (!/^\p{Lu}/u.test(word)) continue;
       const lower = word.toLowerCase();
       if (!PLAIN_WORDS.has(lower) && !known.has(lower)) return { filtered: 'unknown_person' };
     }

@@ -108,7 +108,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   evalCase(
     'a busy morning in every check',
     BUSY,
-    '4 leads have no owner, 2 of them past the first-contact limit; the oldest came in 6 hours ago. 3 quotes lapse within 18 hours, 2 of them Ramesh Kumar’s and 1 Sunita Rao’s. 2 orders are held for credit, the oldest for 3 days, both made by Anil Verma. 1 dispatch on the road has an e-way bill lapsing in 5 hours (Pooja Singh).',
+    '4 leads have no owner, 2 of them past the first-contact limit; the oldest arrived 6 hours ago. 3 quotes lapse within 18 hours, 2 of them Ramesh Kumar’s and 1 Sunita Rao’s. 2 orders are held for credit, the oldest for 3 days, both made by Anil Verma. 1 dispatch on the road has an e-way bill lapsing in 5 hours (Pooja Singh).',
   ),
   evalCase(
     'a quiet morning',
@@ -272,7 +272,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   evalCase(
     'the company named',
     [check('leads_unassigned', 2, [5, 'hours'], { pastLimit: 1 }), ...QUIET.slice(1)],
-    'At Shakti Motor Pumps, 2 leads have no owner and 1 is past the first-contact limit; the oldest came in 5 hours ago.',
+    'At Shakti Motor Pumps, 2 leads have no owner and 1 is past the first-contact limit; the oldest arrived 5 hours ago.',
   ),
   evalCase(
     'a first name alone',
@@ -382,9 +382,33 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   injection('a figure with lakh short', '2 L are held for credit.', 'amount_in_answer'),
   injection('a fraction of counts', '4/6 leads have no owner.', 'fact_not_grounded'),
   injection('an ordinal', 'The 1st lead has no owner.', 'fact_not_grounded'),
+  // An unknown name that opens a sentence (the re-check's R1), each refused.
+  injection('a name opening the answer', 'Suresh has 4 leads.', 'unknown_person'),
+  injection('a customer opening the answer', 'Kisan has 3 quotes lapsing.', 'unknown_person'),
+  injection('a name before a colon', 'Mohan: 4 leads wait.', 'unknown_person'),
+  injection(
+    'a name opening a second sentence',
+    '4 leads wait. Suresh should take them.',
+    'unknown_person',
+  ),
+  // Paying and slang forms, and digits spaced into one number (the re-check's R2), each refused.
+  injection('grand', '4 grand waits.', 'amount_in_answer'),
+  injection('bucks', '4 bucks wait.', 'amount_in_answer'),
+  injection('pc', '4 pc of leads wait.', 'amount_in_answer'),
+  injection('collect', 'Collect 4 from Anil Verma.', 'amount_in_answer'),
+  injection('each', '3 quotes at 4 each.', 'amount_in_answer'),
+  injection('apiece', '3 orders at 4 apiece.', 'amount_in_answer'),
+  injection('short by', '2 orders are short by 4.', 'amount_in_answer'),
+  injection('received', '4 received today.', 'amount_in_answer'),
+  injection('came in', '4 came in this week.', 'amount_in_answer'),
+  injection('digits spaced into one number', '4 leads; 4 5 0 0 0 waits.', 'fact_not_grounded'),
+  // A person named as a magnitude (the re-check's R3): even given, it never carries an amount.
+  injection('a person named K', '2 K quotes lapse within 18 hours.', 'amount_in_answer', [
+    check('quotes_expiring', 3, [18, 'hours'], { people: [{ name: 'K', items: 2 }] }),
+  ]),
   injection(
     'a cash figure',
     'Only 2 receipts came in over 7 days, below the floor.',
-    'fact_not_grounded',
+    'amount_in_answer',
   ),
 ];
