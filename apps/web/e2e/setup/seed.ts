@@ -82,6 +82,8 @@ import { ensureExpenseJourneys } from './expenses';
 import { ensureExpenseApprovalJourneys } from './expense-approval';
 // HR2 attendance review
 import { ensureAttendanceJourneys } from './attendance';
+// HR4 the monthly sheet for the CA
+import { ensureSalarySheetJourneys } from './salary-sheet';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
@@ -1067,6 +1069,9 @@ const attendance = await ensureAttendanceJourneys({
   teleCaller: ids.teleCaller ?? '',
   teamLead: ids.teamLead ?? '',
 });
+// HR4: per project a company's month for its salary sheet, after the HR journeys' staff.
+progress('the salary sheet journeys');
+await ensureSalarySheetJourneys({ executive: ids.executive ?? '' });
 // J5 scheduling board
 progress('the scheduling journeys');
 await ensureScheduleJourneys({

@@ -44,9 +44,7 @@ export function salarySheetMonthParam(value: string | string[] | undefined): str
 
 /** The `?cursor=` of the address, or null. */
 export function salarySheetCursorParam(value: string | string[] | undefined): string | null {
-  return typeof value === 'string' && value.length > 0 && value.length <= CURSOR_MAX
-    ? value
-    : null;
+  return typeof value === 'string' && value.length > 0 && value.length <= CURSOR_MAX ? value : null;
 }
 
 /** Whether the address asks for the month to be checked (`?check=1`). */

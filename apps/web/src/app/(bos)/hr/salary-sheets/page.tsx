@@ -32,9 +32,8 @@ export default async function SalarySheetsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(
-    navRequires('hr-salary-sheets'),
-  );
+  const guard = screenAccess(navRequires('hr-salary-sheets'));
+  const { principal, access, activeEntityId } = await guard;
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();

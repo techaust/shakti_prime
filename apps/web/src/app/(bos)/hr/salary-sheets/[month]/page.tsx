@@ -56,9 +56,8 @@ export default async function SalarySheetMonthPage({
   params: Promise<{ month: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(
-    navRequires('hr-salary-sheets'),
-  );
+  const guard = screenAccess(navRequires('hr-salary-sheets'));
+  const { principal, access, activeEntityId } = await guard;
   const month = salarySheetMonthParam((await params).month);
   if (month === undefined) notFound();
   const query = await searchParams;

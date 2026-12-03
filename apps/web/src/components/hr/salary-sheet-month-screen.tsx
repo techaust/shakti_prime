@@ -296,9 +296,7 @@ function CheckSection({
       cell: (l) => (
         <span className="flex flex-col gap-1">
           <span>{l.name}</span>
-          {l.office === null ? null : (
-            <span className="text-text-muted text-sm">{l.office}</span>
-          )}
+          {l.office === null ? null : <span className="text-text-muted text-sm">{l.office}</span>}
           {l.joinedOn === null ? null : (
             <span className="text-text-muted text-sm">
               {t('joinedOn', { date: formatDate(l.joinedOn) })}
@@ -309,9 +307,7 @@ function CheckSection({
               {t('leftOn', { date: formatDate(l.leftOn) })}
             </span>
           )}
-          {l.employed ? null : (
-            <span className="text-text-muted text-sm">{t('notEmployed')}</span>
-          )}
+          {l.employed ? null : <span className="text-text-muted text-sm">{t('notEmployed')}</span>}
           {l.employed && !l.hasShift ? (
             <span className="text-text-muted text-sm">{t('noShiftSet')}</span>
           ) : null}
@@ -325,14 +321,12 @@ function CheckSection({
         </span>
       ),
     },
-    ...DAY_COLUMNS.map(
-      (c): DataGridColumn<SalarySheetCheckLineDto> => ({
-        id: c,
-        header: t(`columns.${c}`),
-        numeric: true,
-        cell: (l) => dayCount(l[c]),
-      }),
-    ),
+    ...DAY_COLUMNS.map((c): DataGridColumn<SalarySheetCheckLineDto> => ({
+      id: c,
+      header: t(`columns.${c}`),
+      numeric: true,
+      cell: (l) => dayCount(l[c]),
+    })),
     {
       id: 'extraTime',
       header: t('columns.extraTime'),
