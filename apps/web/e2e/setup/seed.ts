@@ -89,6 +89,8 @@ import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
+// AG2 the Project Orchestrator.
+import { ensureOrchestratorJourneys } from './orchestrator';
 // VC1 Voice Command mode
 import { ensureVoiceCommandJourneys } from './voice-command';
 // F1 field app foundation.
@@ -1059,6 +1061,13 @@ await ensureScheduleJourneys({
 // J9 visit booking, after the WhatsApp chats' numbers.
 progress('the visit journeys');
 const visits = await ensureVisitJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// AG2: the Project Orchestrator's suggestions about three projects per journey project.
+progress('the orchestrator journeys');
+await ensureOrchestratorJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
