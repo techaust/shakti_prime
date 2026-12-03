@@ -91,10 +91,7 @@ export const stockReturns = pgTable(
           and (${t.kind} = 'customer' or ${t.state} in ('draft', 'sent', 'cancelled'))
           and (${t.kind} = 'supplier' or ${t.state} in ('draft', 'received', 'closed', 'cancelled'))`,
     ),
-    check(
-      'stock_returns_reason_check',
-      sql`char_length(btrim(${t.reason})) between 3 and 300`,
-    ),
+    check('stock_returns_reason_check', sql`char_length(btrim(${t.reason})) between 3 and 300`),
     // The stamp of each state reached, and only those.
     check(
       'stock_returns_stamps_check',
@@ -292,10 +289,7 @@ export const surplusPool = pgTable(
       columns: [t.projectId, t.entityId],
       foreignColumns: [projects.id, projects.entityId],
     }),
-    check(
-      'surplus_pool_qty_check',
-      sql`${t.qty} > 0 and (${t.serialId} is null or ${t.qty} = 1)`,
-    ),
+    check('surplus_pool_qty_check', sql`${t.qty} > 0 and (${t.serialId} is null or ${t.qty} = 1)`),
     check(
       'surplus_pool_source_check',
       sql`${t.sourceKind} in ('dispatch', 'order', 'return', 'count', 'adjustment')
@@ -307,9 +301,19 @@ export const surplusPool = pgTable(
           and (${t.state} in ('held', 'reused')) = (${t.dispatchLineId} is not null)
           and (${t.state} in ('reused', 'scrapped')) = (${t.outMovementId} is not null)`,
     ),
-    check('surplus_pool_note_check', sql`${t.note} is null or char_length(${t.note}) between 1 and 300`),
+    check(
+      'surplus_pool_note_check',
+      sql`${t.note} is null or char_length(${t.note}) between 1 and 300`,
+    ),
     // Leftover stock by hub, item and state; the suggestions by company, item and state.
-    index('surplus_pool_hub_item_idx').on(t.entityId, t.warehouseId, t.itemId, t.state, t.createdAt, t.id),
+    index('surplus_pool_hub_item_idx').on(
+      t.entityId,
+      t.warehouseId,
+      t.itemId,
+      t.state,
+      t.createdAt,
+      t.id,
+    ),
     index('surplus_pool_suggest_idx').on(t.entityId, t.itemId, t.state),
     index('surplus_pool_bin_item_idx')
       .on(t.binId, t.itemId, t.createdAt, t.id)

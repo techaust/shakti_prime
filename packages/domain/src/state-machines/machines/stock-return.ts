@@ -1,7 +1,8 @@
 import { RETURN_STATES, type ReturnKind, type ReturnState } from '@shakti/contracts';
 import { defineMachine, reasonGiven, type Guard } from '../define-machine';
 
-export type StockReturnEvent = 'create' | 'update' | 'receive' | 'dispose' | 'close' | 'send' | 'cancel';
+export type StockReturnEvent =
+  'create' | 'update' | 'receive' | 'dispose' | 'close' | 'send' | 'cancel';
 
 export interface StockReturnRecord {
   state: ReturnState | null;
@@ -78,7 +79,8 @@ export const stockReturnMachine = defineMachine<
   stateNotes: {
     draft: 'Lines and serials chosen; nothing has moved.',
     received: "A customer's goods are in the hub's quarantine bin, each line awaiting a decision.",
-    closed: 'Every line of a customer return is decided: to storage, to leftover stock or written off.',
+    closed:
+      'Every line of a customer return is decided: to storage, to leftover stock or written off.',
     sent: 'The goods left for the supplier; the purchase order is partly received again.',
   },
   transitions: [

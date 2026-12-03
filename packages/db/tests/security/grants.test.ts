@@ -695,6 +695,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',
+      // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
+      // delivered still with the customer), the order page's Cancel order.
+      'app.order_dispatch_active(uuid)',
       // FN1: whether a reader reads an order's money (the proforma and milestone policies), and the
       // dispatch's payment gate.
       'app.order_dispatch_payment_gate(uuid)',

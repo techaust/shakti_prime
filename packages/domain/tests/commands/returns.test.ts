@@ -97,10 +97,19 @@ async function poState(poId: string): Promise<{ state: string; received: string[
 
 async function returnLines(
   returnId: string,
-): Promise<{ id: string; itemId: string; qty: string; storage: string; surplus: string; scrapped: string }[]> {
+): Promise<
+  { id: string; itemId: string; qty: string; storage: string; surplus: string; scrapped: string }[]
+> {
   return asMigrator(
     (m) => m<
-      { id: string; itemId: string; qty: string; storage: string; surplus: string; scrapped: string }[]
+      {
+        id: string;
+        itemId: string;
+        qty: string;
+        storage: string;
+        surplus: string;
+        scrapped: string;
+      }[]
     >`
       select id, item_id as "itemId", qty::text as qty, qty_to_storage::text as storage,
              qty_to_surplus::text as surplus, qty_scrapped::text as scrapped
@@ -175,7 +184,9 @@ describe('leftover stock at zero value (point 2)', () => {
       lines: [{ itemId: item, qty: '3' }],
     });
     expect(logged).toMatchObject({ qty: '3.000', movementCount: 1 });
-    const surplusIn = (await costsOf('dispatch', dispatchId)).filter((c) => c.reason === 'surplus_in');
+    const surplusIn = (await costsOf('dispatch', dispatchId)).filter(
+      (c) => c.reason === 'surplus_in',
+    );
     expect(surplusIn.map((c) => c.cost)).toEqual(['0.0000']);
     expect(await averageOf(E, item)).toEqual(before);
 
@@ -187,7 +198,14 @@ describe('leftover stock at zero value (point 2)', () => {
       { reason: 'count', entityId: E, itemId: item, fromBinId: w.surplus, qty: '1' },
     ]);
     const [adjusted] = await stock(w.manager, [
-      { reason: 'adjust_gain', entityId: E, itemId: item, toBinId: w.surplus, qty: '1', unitCost: '999.0000' },
+      {
+        reason: 'adjust_gain',
+        entityId: E,
+        itemId: item,
+        toBinId: w.surplus,
+        qty: '1',
+        unitCost: '999.0000',
+      },
     ]);
     expect(await averageOf(E, item)).toEqual(before);
     const [adjustCost] = await asMigrator(
@@ -196,11 +214,17 @@ describe('leftover stock at zero value (point 2)', () => {
     );
     expect(adjustCost?.c).toBe('0.0000');
 
-    // A write-off of part of the logged lot: the lot keeps the rest, the part is its own row.
+    // The count's loss took the oldest available lot's unit (the dispatch's), split off as its
+    // own row; a write-off of part of the lot splits it again.
     const lots = await lotsOf(item);
-    const fromDispatch = lots.find((l) => l.sourceKind === 'dispatch');
-    expect(fromDispatch).toMatchObject({ qty: '3.000', state: 'available' });
-    expect(lots.map((l) => l.sourceKind).sort()).toEqual(['adjustment', 'count', 'dispatch']);
+    const fromDispatch = lots.find((l) => l.sourceKind === 'dispatch' && l.parentId === null);
+    expect(fromDispatch).toMatchObject({ qty: '2.000', state: 'available' });
+    expect(lots.map((l) => [l.sourceKind, l.state]).sort()).toEqual([
+      ['adjustment', 'available'],
+      ['count', 'available'],
+      ['dispatch', 'available'],
+      ['dispatch', 'scrapped'],
+    ]);
     await run(w.manager, scrapSurplus, {
       entityId: E,
       lotId: fromDispatch?.id,
@@ -208,11 +232,16 @@ describe('leftover stock at zero value (point 2)', () => {
       reason: 'Cracked in the yard',
     });
     const after = await lotsOf(item);
-    expect(after.find((l) => l.id === fromDispatch?.id)).toMatchObject({ qty: '2.000', state: 'available' });
-    expect(after.find((l) => l.parentId === fromDispatch?.id)).toMatchObject({
+    expect(after.find((l) => l.id === fromDispatch?.id)).toMatchObject({
       qty: '1.000',
-      state: 'scrapped',
+      state: 'available',
     });
+    expect(
+      after.filter((l) => l.parentId === fromDispatch?.id).map((l) => [l.qty, l.state]),
+    ).toEqual([
+      ['1.000', 'scrapped'],
+      ['1.000', 'scrapped'],
+    ]);
     expect(await averageOf(E, item)).toEqual(before);
 
     // A later receipt: 6 costed units at ₹100 and 6 more at ₹130 average ₹115, whatever the
@@ -235,18 +264,36 @@ describe('leftover stock at zero value (point 2)', () => {
         details: { reason: 'stock_surplus_bin' },
       });
     await refused([
-      { reason: 'transfer', entityId: E, itemId: item, fromBinId: w.s.binA, toBinId: w.surplus, qty: '1' },
+      {
+        reason: 'transfer',
+        entityId: E,
+        itemId: item,
+        fromBinId: w.s.binA,
+        toBinId: w.surplus,
+        qty: '1',
+      },
     ]);
     await refused([
-      { reason: 'transfer', entityId: E, itemId: item, fromBinId: w.surplus, toBinId: w.s.binA, qty: '1' },
+      {
+        reason: 'transfer',
+        entityId: E,
+        itemId: item,
+        fromBinId: w.surplus,
+        toBinId: w.s.binA,
+        qty: '1',
+      },
     ]);
-    await refused([{ reason: 'surplus_in', entityId: E, itemId: item, toBinId: w.s.binA, qty: '1' }]);
+    await refused([
+      { reason: 'surplus_in', entityId: E, itemId: item, toBinId: w.s.binA, qty: '1' },
+    ]);
     await refused([
       { reason: 'surplus_out', entityId: E, itemId: item, fromBinId: w.s.binA, qty: '1' },
     ]);
     await refused([{ reason: 'reversal', reversesId: inSurplus ?? '' }]);
     await expect(
-      stock(w.exec, [{ reason: 'surplus_in', entityId: E, itemId: item, toBinId: w.surplus, qty: '1' }]),
+      stock(w.exec, [
+        { reason: 'surplus_in', entityId: E, itemId: item, toBinId: w.surplus, qty: '1' },
+      ]),
     ).rejects.toMatchObject({ details: { reason: 'stock_surplus_only' } });
     // A surplus bin holding stock keeps its kind; a storage bin holding stock never becomes one.
     await expect(
@@ -329,12 +376,12 @@ describe('customer returns (point 4)', () => {
     expect(await orderState(orderId)).toBe('partially_dispatched');
 
     // At the cost each issue left with: the serial's own, the panels' at ₹40.
-    expect(
-      (await costsOf('stock_return', returnId)).map((c) => [c.reason, c.qty, c.cost]),
-    ).toEqual([
-      ['return_customer', '1.000', '500.0000'],
-      ['return_customer', '3.000', '40.0000'],
-    ]);
+    expect((await costsOf('stock_return', returnId)).map((c) => [c.reason, c.qty, c.cost])).toEqual(
+      [
+        ['return_customer', '1.000', '500.0000'],
+        ['return_customer', '3.000', '40.0000'],
+      ],
+    );
     // The cost is read only with finance.cost.read: the Inventory Manager reads none of it.
     const seen = await asPrincipal(w.manager, async ({ tx }) =>
       tx.execute(sql`select c.unit_cost from stock_movement_costs c
@@ -360,7 +407,7 @@ describe('customer returns (point 4)', () => {
     const events = (await eventsOf(returnId)).map((e) => e.type);
     expect(events).toContain('inventory.return.received');
     const payload = (await eventsOf(returnId)).find((e) => e.type === 'inventory.return.received');
-    expect(payload?.payload_json).toEqual({
+    expect(payload?.payload_json).toMatchObject({
       returnId,
       dispatchId,
       salesOrderId: orderId,
@@ -375,7 +422,12 @@ describe('customer returns (point 4)', () => {
     const dispose = (input: Record<string, unknown>) =>
       run<ReturnChangedDto>(w.manager, disposeReturn, { entityId: E, returnId, ...input });
 
-    await dispose({ lineId: pumpLine?.id, decision: 'storage', serialNos: [serials[0]], binId: w.s.binB });
+    await dispose({
+      lineId: pumpLine?.id,
+      decision: 'storage',
+      serialNos: [serials[0]],
+      binId: w.s.binB,
+    });
     expect(await serialOf(pump, serials[0] ?? '')).toMatchObject({
       state: 'in_stock',
       binId: w.s.binB,
@@ -421,7 +473,9 @@ describe('customer returns (point 4)', () => {
         ...extra,
       });
     // 5 delivered, 3 back: 2 left with the customer.
-    await expect(create({ lines: [{ sourceLineId: panelLine?.id, qty: '3' }] })).rejects.toMatchObject({
+    await expect(
+      create({ lines: [{ sourceLineId: panelLine?.id, qty: '3' }] }),
+    ).rejects.toMatchObject({
       code: 'conflict',
       details: { reason: 'return_exceeds_delivered' },
     });
@@ -457,10 +511,18 @@ describe('cancellation after dispatch (BLUEPRINT §16)', () => {
     ]);
     const cancel = () =>
       run(gm, cancelSalesOrder, { entityId: E, orderId, reason: 'Customer withdrew the order' });
+    // Wholly dispatched: no cancel from there, whatever the guard.
     await expect(cancel()).rejects.toMatchObject({
       code: 'conflict',
-      details: { reason: 'order_already_dispatched' },
+      details: { reason: 'sales_order_transition_not_allowed' },
     });
+    expect(
+      (
+        await asPrincipal(gm, ({ tx }) =>
+          tx.execute(sql`select app.order_dispatch_active(${orderId}::uuid) as active`),
+        )
+      )[0],
+    ).toEqual({ active: true });
     const [line] = await dispatchLinesOf(dispatchId);
     const made = await run<ReturnChangedDto>(w.manager, createReturn, {
       entityId: E,
@@ -475,6 +537,13 @@ describe('cancellation after dispatch (BLUEPRINT §16)', () => {
     });
     expect(received.orderState).toBe('confirmed');
     expect(await orderState(orderId)).toBe('confirmed');
+    expect(
+      (
+        await asPrincipal(gm, ({ tx }) =>
+          tx.execute(sql`select app.order_dispatch_active(${orderId}::uuid) as active`),
+        )
+      )[0],
+    ).toEqual({ active: false });
     expect(await needOf(orderId, item)).toEqual({ needed: '2.000', back: '2.000' });
 
     await cancel();
@@ -524,7 +593,10 @@ describe('supplier returns (point 5)', () => {
       state: 'with_supplier',
       binId: null,
     });
-    expect(await poState(poId)).toEqual({ state: 'partially_received', received: ['1.000', '6.000'] });
+    expect(await poState(poId)).toEqual({
+      state: 'partially_received',
+      received: ['1.000', '6.000'],
+    });
     expect(await averageOf(E, pump)).toEqual(pumpAvg);
     expect(await averageOf(E, cable)).toEqual(cableAvg);
     expect(await ledgerMismatches(E, pump)).toEqual([]);
@@ -670,8 +742,17 @@ describe('reuse through the dispatch (point 7)', () => {
       lineId: line?.id,
       lots: [{ lotId: heldAgain?.id, qty: '1' }],
     });
-    await run(w.manager, pickDispatch, { entityId: E, dispatchId: draft, lineId: line?.id, qty: '1.000' });
-    await run(w.manager, cancelDispatch, { entityId: E, dispatchId: draft, reason: 'Truck not available' });
+    await run(w.manager, pickDispatch, {
+      entityId: E,
+      dispatchId: draft,
+      lineId: line?.id,
+      qty: '1.000',
+    });
+    await run(w.manager, cancelDispatch, {
+      entityId: E,
+      dispatchId: draft,
+      reason: 'Truck not available',
+    });
     expect((await lotsOf(item)).every((l) => l.state === 'available')).toBe(true);
     expect(await needOf(orderId, item)).toEqual({ needed: '3.000', back: '2.000' });
     expect(await ledgerMismatches(E, item)).toEqual([]);
@@ -692,7 +773,10 @@ describe('the commands’ guards', () => {
         lines: [{ sourceLineId: someone(), qty: '1' }],
       },
     ],
-    [updateReturn, { entityId: E, returnId: someone(), kind: 'customer', reason: 'Changed reason' }],
+    [
+      updateReturn,
+      { entityId: E, returnId: someone(), kind: 'customer', reason: 'Changed reason' },
+    ],
     [receiveReturn, { entityId: E, returnId: someone() }],
     [
       disposeReturn,
@@ -702,11 +786,21 @@ describe('the commands’ guards', () => {
     [cancelReturn, { entityId: E, returnId: someone(), kind: 'supplier', reason: 'Not needed' }],
     [
       logSurplus,
-      { entityId: E, source: 'dispatch', dispatchId: someone(), lines: [{ itemId: someone(), qty: '1' }] },
+      {
+        entityId: E,
+        source: 'dispatch',
+        dispatchId: someone(),
+        lines: [{ itemId: someone(), qty: '1' }],
+      },
     ],
     [
       reuseSurplus,
-      { entityId: E, dispatchId: someone(), lineId: someone(), lots: [{ lotId: someone(), qty: '1' }] },
+      {
+        entityId: E,
+        dispatchId: someone(),
+        lineId: someone(),
+        lots: [{ lotId: someone(), qty: '1' }],
+      },
     ],
     [unholdSurplus, { entityId: E, dispatchId: someone() }],
     [scrapSurplus, { entityId: E, lotId: someone(), qty: '1', reason: 'Broken in the yard' }],

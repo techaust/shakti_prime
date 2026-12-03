@@ -602,6 +602,14 @@ const EVENT_NAMES = {
   'inventory.eway.alert': 'ewayAlert',
   'inventory.dispatch.delivered': 'dispatchDelivered',
   'inventory.dispatch.cancelled': 'dispatchCancelled',
+  // R2 returns and the surplus pool
+  'inventory.return.received': 'returnReceived',
+  'inventory.return.closed': 'returnClosed',
+  'inventory.return.sent': 'returnSent',
+  'inventory.return.cancelled': 'returnCancelled',
+  'inventory.surplus.logged': 'surplusLogged',
+  'inventory.surplus.reused': 'surplusReused',
+  'inventory.surplus.scrapped': 'surplusScrapped',
   // J1 projects
   'projects.project.drafted': 'projectDrafted',
   'projects.project.milestone_completed': 'milestoneCompleted',

@@ -306,7 +306,9 @@ describe('app.stock_move() reads the registry', () => {
       SHAPE_REFUSED,
     ]);
     // Never committed: the reason keeps R2's row, which an Executive passes to the shape check.
-    expect(await failure(post(principalFor('executive', [1]), 'surplus_in'))).toEqual(SHAPE_REFUSED);
+    expect(await failure(post(principalFor('executive', [1]), 'surplus_in'))).toEqual(
+      SHAPE_REFUSED,
+    );
   });
 });
 

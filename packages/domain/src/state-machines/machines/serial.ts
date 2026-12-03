@@ -107,7 +107,7 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       permission: 'inventory.stock.adjust',
       scope: 'entity',
       guard: inFromBin,
-      note: "An adjustment loss, damage or a count loss, or the reversal of the movement that brought it in (H1); a returned serial written off from quarantine (`return_customer` out, R3 and R2); a leftover written off out of a surplus bin (`damage`, R2).",
+      note: 'An adjustment loss, damage or a count loss, or the reversal of the movement that brought it in (H1); a returned serial written off from quarantine (`return_customer` out, R3 and R2); a leftover written off out of a surplus bin (`damage`, R2).',
       effects: [{ key: 'clear_bin', description: 'the serial leaves its bin' }],
     },
     {

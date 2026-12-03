@@ -187,6 +187,11 @@ import {
   // D2 dispatch
   DispatchKindSchema,
   DispatchStateSchema,
+  // R2 returns and the surplus pool
+  ReturnDecisionSchema,
+  ReturnKindSchema,
+  ReturnStateSchema,
+  SurplusStateSchema,
   WarehouseKindSchema,
   // U2 purchase orders
   GoodsReceiptStateSchema,
@@ -422,6 +427,11 @@ import {
   // D2 dispatch
   DISPATCH_KINDS as DISPATCH_KINDS_WEB,
   DISPATCH_STATES as DISPATCH_STATES_WEB,
+  // R2 returns and the surplus pool
+  RETURN_DECISIONS as RETURN_DECISIONS_WEB,
+  RETURN_KINDS as RETURN_KINDS_WEB,
+  RETURN_STATES as RETURN_STATES_WEB,
+  SURPLUS_STATES as SURPLUS_STATES_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -654,6 +664,11 @@ describe('the contract values copied for the browser', () => {
     // D2 dispatch
     expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);
     expect(DISPATCH_STATES_WEB).toEqual(DispatchStateSchema.options);
+    // R2 returns and the surplus pool
+    expect(RETURN_KINDS_WEB).toEqual(ReturnKindSchema.options);
+    expect(RETURN_STATES_WEB).toEqual(ReturnStateSchema.options);
+    expect(RETURN_DECISIONS_WEB).toEqual(ReturnDecisionSchema.options);
+    expect(SURPLUS_STATES_WEB).toEqual(SurplusStateSchema.options);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);

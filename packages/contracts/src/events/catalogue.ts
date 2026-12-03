@@ -493,7 +493,8 @@ const eventCatalogue = {
       .strict(),
   },
   'inventory.return.closed': {
-    meaning: 'Every line of a customer return is decided: to storage, to leftover stock or written off.',
+    meaning:
+      'Every line of a customer return is decided: to storage, to leftover stock or written off.',
     emittedBy: ['inventory.return.dispose'],
     subscribed: false,
     payload: z
@@ -543,9 +544,7 @@ const eventCatalogue = {
       "A draft dispatch's line took leftover stock; the same quantity of its reservation was freed.",
     emittedBy: ['inventory.surplus.reuse'],
     subscribed: false,
-    payload: z
-      .object({ dispatchId: IdSchema, lineId: IdSchema, qty: StockQtySchema })
-      .strict(),
+    payload: z.object({ dispatchId: IdSchema, lineId: IdSchema, qty: StockQtySchema }).strict(),
   },
   'inventory.surplus.scrapped': {
     meaning: 'Leftover stock was written off out of its surplus bin.',

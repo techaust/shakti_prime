@@ -1180,7 +1180,7 @@ begin
   update public.surplus_pool p
      set state = 'reused', state_changed_at = pg_catalog.now(), out_movement_id = x.movement_id,
          updated_by = v_actor
-    from (select l.id, v_ids[v_issues + l.n] as movement_id
+    from (select l.id, v_ids[v_issues + l.n::integer] as movement_id
             from pg_catalog.unnest(v_lots) with ordinality as l(id, n)) x
    where p.id = x.id;
   return v_ids;

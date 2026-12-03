@@ -204,7 +204,12 @@ export async function completeDispatch(
 /** An order of the lines given, its stock gained at the cost given, wholly delivered. */
 export async function deliveredOrder(
   w: ReturnsWorld,
-  lines: readonly { itemId: string; qty: string; unitCost: string; serialNos?: readonly string[] }[],
+  lines: readonly {
+    itemId: string;
+    qty: string;
+    unitCost: string;
+    serialNos?: readonly string[];
+  }[],
 ): Promise<{ orderId: string; lineIds: string[]; dispatchId: string }> {
   for (const l of lines) await gain(w, w.s.binA, l.itemId, l.qty, l.unitCost, l.serialNos ?? []);
   const { orderId, lineIds } = await confirmedOrder(

@@ -539,7 +539,7 @@ describe('app.stock_reason_moves, the directions and serial rules', () => {
       ['warranty_replacement', 'out', ['in_stock'], false, 'in_stock', '23514'],
       ['return_supplier', 'out', ['with_customer'], false, 'with_supplier', '23514'],
       ['transfer', 'transfer', ['in_stock'], false, 'scrapped', '23514'],
-      // A reason with no grant row.
+      // A reason with no grant row (R2's surplus_in, its rows taken away in the rolled-back case).
       ['surplus_in', 'in', ['scrapped'], false, 'in_stock', '23503'],
       // Only a reversal row is keyed by the reason it reverses, and never by the reversal itself.
       ['adjust_gain', 'in', ['scrapped'], false, 'in_stock', '23514', 'receipt'],
@@ -555,6 +555,9 @@ describe('app.stock_reason_moves, the directions and serial rules', () => {
                 from unnest(array['receipt', 'return_customer', 'warranty_replacement', 'return_supplier']) r
               on conflict (reason) do nothing`;
             await tx`delete from app.stock_reason_moves where reason = ${reason}`;
+            if (code === '23503') {
+              await tx`delete from app.stock_reason_grants where reason = ${reason}`;
+            }
             await tx`insert into app.stock_reason_moves
                 (reason, direction, reverses_reason, from_states, creates, to_state, opened_by)
               values (${reason}, ${direction}, ${reverses}, ${textArray(fromStates)}::text[], ${creates},
@@ -888,11 +891,8 @@ describe('which reasons a reversal reverses (addendum 2)', () => {
   it('a reason its grant row marks reversible, and no other', async () => {
     await rolledBack(async (tx) => {
       const f = await fixture(tx);
-      // A reason a later slice opened as reversible (U2's receipt), and one opened as not.
-      await tx`insert into app.stock_reason_grants (reason, permission, reversible, opened_by) values
-        ('surplus_in', 'inventory.stock.adjust:entity', false, 'x4-stock-reasons')`;
-      await tx`insert into app.stock_reason_moves (reason, direction, from_states, creates, to_state, opened_by) values
-        ('surplus_in', 'in', '{scrapped}', false, 'in_stock', 'x4-stock-reasons')`;
+      // A reason a later slice opened as reversible (U2's receipt), and one opened as not (R3's
+      // return_customer).
       const into = (reason: string): Line => ({
         reason,
         entity_id: 1,
@@ -900,9 +900,9 @@ describe('which reasons a reversal reverses (addendum 2)', () => {
         to_bin_id: f.binA,
         qty: '2',
       });
-      const [receipt, surplus, gained] = await posted(tx, [
+      const [receipt, returned, gained] = await posted(tx, [
         into('receipt'),
-        into('surplus_in'),
+        into('return_customer'),
         into('adjust_gain'),
       ]);
       const [reversal] = await posted(tx, [{ reason: 'reversal', reverses_id: receipt }]);
@@ -911,7 +911,7 @@ describe('which reasons a reversal reverses (addendum 2)', () => {
          where entity_id = 1 and bin_id = ${f.binA} and item_id = ${f.cable}`;
       expect(q).toBe('4.000');
       const notAllowed = refused('stock_reversal_not_allowed');
-      expect(await post(tx, [{ reason: 'reversal', reverses_id: surplus }])).toEqual(notAllowed);
+      expect(await post(tx, [{ reason: 'reversal', reverses_id: returned }])).toEqual(notAllowed);
       // A reversal is never reversed, as in H1.
       expect(await post(tx, [{ reason: 'reversal', reverses_id: reversal }])).toEqual(notAllowed);
       // One of H1's rows marked not reversible: its movements are no longer reversed.
@@ -1199,12 +1199,20 @@ describe('R2’s rows move a serial as the returns and leftover stock need', () 
       const failure = e as { code?: unknown; constraint_name?: unknown };
       return {
         ...(typeof failure.code === 'string' ? { code: failure.code } : {}),
-        ...(typeof failure.constraint_name === 'string' ? { refusal: failure.constraint_name } : {}),
+        ...(typeof failure.constraint_name === 'string'
+          ? { refusal: failure.constraint_name }
+          : {}),
       };
     }
   }
 
-  const line = (f: Fixture, serialNo: string, reason: string, from?: string, to?: string): Line => ({
+  const line = (
+    f: Fixture,
+    serialNo: string,
+    reason: string,
+    from?: string,
+    to?: string,
+  ): Line => ({
     reason,
     entity_id: 1,
     item_id: f.pump,
@@ -1242,7 +1250,10 @@ describe('R2’s rows move a serial as the returns and leftover stock need', () 
         line(f, inStock, 'return_supplier', f.binB, f.quarantine),
         line(f, inStock, 'return_supplier', f.quarantine),
       ]);
-      expect(await serial(tx, f.pump, inStock)).toMatchObject({ state: 'with_supplier', bin: null });
+      expect(await serial(tx, f.pump, inStock)).toMatchObject({
+        state: 'with_supplier',
+        bin: null,
+      });
     });
   });
 

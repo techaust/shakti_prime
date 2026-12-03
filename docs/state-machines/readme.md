@@ -12,7 +12,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Task | **yes** | 3 | 4 | 0 | [task.md](task.md) |
 | Duplicate candidate | **yes** | 3 | 3 | 0 | [duplicate-candidate.md](duplicate-candidate.md) |
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
-| Sales order | **yes** | 7 | 11 | 3 | [sales-order.md](sales-order.md) |
+| Sales order | **yes** | 7 | 13 | 5 | [sales-order.md](sales-order.md) |
 | Dispatch | **yes** | 5 | 7 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
 | Project, PM Surya Ghar flow | **yes** | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
@@ -27,17 +27,18 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
-| Serial | **yes** | 8 | 19 | 15 | [serial.md](serial.md) |
+| Serial | **yes** | 8 | 21 | 17 | [serial.md](serial.md) |
 | QC inspection | **yes** | 3 | 3 | 6 | [qc-inspection.md](qc-inspection.md) |
 | Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
 | Scheduled visit | **yes** | 4 | 6 | 4 | [schedule-slot.md](schedule-slot.md) |
-| Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
+| Purchase order | **yes** | 7 | 11 | 1 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
 | Voice command | **yes** | 3 | 3 | 0 | [voice-command.md](voice-command.md) |
 | Attendance correction | **yes** | 4 | 4 | 0 | [regularisation.md](regularisation.md) |
+| Stock return | **yes** | 5 | 7 | 7 | [stock-return.md](stock-return.md) |
 
 ## Workshop defaults
 

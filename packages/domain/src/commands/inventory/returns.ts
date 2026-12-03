@@ -141,7 +141,10 @@ export const updateReturn = defineCommand({
       aggregateId: r.id,
       entityId: r.entityId,
       before: { quantity: Number(before) },
-      after: { returnReason: input.reason ?? null, quantity: Number(await returnQty(ctx.tx, r.id)) },
+      after: {
+        returnReason: input.reason ?? null,
+        quantity: Number(await returnQty(ctx.tx, r.id)),
+      },
     });
     return changed(ctx, r);
   },

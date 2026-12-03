@@ -2769,7 +2769,14 @@
       "subsidyGateRejected": "Subsidy approval returned",
       "qcSubmitted": "Quality check submitted",
       "qcSignedOff": "Quality check signed off",
-      "qcRejected": "Quality check sent back"
+      "qcRejected": "Quality check sent back",
+      "returnReceived": "Return received",
+      "returnClosed": "Return closed",
+      "returnSent": "Return sent to the supplier",
+      "returnCancelled": "Return cancelled",
+      "surplusLogged": "Leftover stock logged",
+      "surplusReused": "Leftover stock used on a dispatch",
+      "surplusScrapped": "Leftover stock written off"
     },
     "sheet": {
       "title": "{action}",
