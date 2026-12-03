@@ -649,6 +649,16 @@ describe('the reads (point 9)', () => {
     }
     expect(seen).toEqual([...seen].sort());
     expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toHaveLength(counts.active);
+    // Other suites open terms in this company as they run (J4's net meter approval), so the list is
+    // checked against this suite's own running terms, each listed once, and the counts against it.
+    const own = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select c.id::text from cmc_register c
+         where c.entity_id = ${E} and c.state = 'active' and c.project_id::text like ${like}`,
+    );
+    expect(own.length).toBeGreaterThan(0);
+    const listed = new Set(seen.map((s) => s.split('|')[1]));
+    for (const { id } of own) expect(listed.has(id), id).toBe(true);
+    expect(counts.active).toBeGreaterThanOrEqual(own.length);
   });
 });

@@ -532,12 +532,15 @@ describe('the CMC’s yearly reminder (point 6)', () => {
                   'active', 0, ${SYSTEM_WORKERS_PRINCIPAL_ID})`;
       }),
     );
+    // The suite's ids are the same each run, so only this run's events are read.
+    const [since] = await asMigrator((m) => m<{ at: string }[]>`select now()::text as at`);
     expect(await runProjectReminders()).toMatchObject({ done: true });
     expect(await runProjectReminders()).toMatchObject({ done: true });
     const events = await asOutboxPublisher(
       (p) => p<{ id: string; payload_json: Record<string, unknown> }[]>`
         select id, payload_json from outbox_events
-         where type = 'projects.cmc.reminder_due' and payload_json->>'cmcId' = ${cmc}`,
+         where type = 'projects.cmc.reminder_due' and payload_json->>'cmcId' = ${cmc}
+           and created_at >= ${since?.at ?? ''}::timestamptz`,
     );
     expect(events.map((e) => e.payload_json)).toEqual([
       expect.objectContaining({ cmcId: cmc, year: 1, last: false }),
