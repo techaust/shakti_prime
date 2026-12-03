@@ -134,6 +134,8 @@ export {
   deliveryChallans,
   ewayBills,
 } from './dispatch';
+// R2 returns and the surplus pool (docs/03-roadmap-appendix/phase3.md §9.1).
+export { stockReturns, stockReturnLines, stockReturnSerials, surplusPool } from './returns';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export { projects, projectAssignments, projectFlowTemplates, projectMilestones } from './projects';
 // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §6.4).
