@@ -127,6 +127,8 @@ import {
   REGULARISATION_STATES,
   // H2 reservations
   RESERVATION_STATES,
+  // VC1 Voice Command mode
+  VOICE_COMMAND_STATE_VALUES,
   // D2 dispatch
   DISPATCH_KINDS,
   DISPATCH_STATES,
@@ -768,6 +770,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
+          : wordsOf(value);
+      case 'voiceCommandState':
+        return oneOf(VOICE_COMMAND_STATE_VALUES, value)
+          ? t(`values.voiceCommandState.${value}`)
           : wordsOf(value);
       case 'dispatchState':
         return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);

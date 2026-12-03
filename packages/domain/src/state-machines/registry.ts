@@ -33,6 +33,8 @@ import { taskMachine } from './machines/task';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -77,6 +79,8 @@ export const MACHINES: readonly AnyMachine[] = [
   reservationMachine,
   // F3 field jobs in the app
   surveyMachine,
+  // VC1 Voice Command mode
+  voiceCommandMachine,
   // HR2 attendance review and regularisation
   regularisationMachine,
 ];
@@ -126,6 +130,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // VC1 Voice Command mode
+  'voice_command',
   // HR2 attendance review and regularisation
   'regularisation',
   // J7 document collection on WhatsApp
