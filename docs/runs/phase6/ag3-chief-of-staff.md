@@ -460,3 +460,52 @@ Re-checked `c97eb751..d20b6301` (16 files) against the nine findings above.
 - `briefing.test.ts`: 2 passed.
 - Typecheck, whole-repository lint, copy-lint and `format:check`: clean.
 - The journey was not rerun; the card only takes its time line from the helper now.
+
+## Integration
+
+### 03-12-2026, the lead's cloud VM (worktree `ag3-chief-of-staff`, Postgres 54331): Integration prep, blocked at the journeys
+**Merge.** `main` `0e0856ac1` (J10 #369, HR3 #365, #370; last migration 0357) taken in by the merge commit `7ca353578`. The conflicts:
+- `schedules.ts`, `qstash.ts`, `qstash-schedules.ts` and their two tests: `chief-briefing` and `incentive-close` both kept by `merge-union.py`; `check-ins.test.ts`'s route count raised from 16 to 17, since both sides had raised it from 15.
+- DOCS: API's briefing and incentive close rows both kept, with both schedule names in the schedule list; SECURITY's agent-only line taken from the slice and its platform-only line from `main`, which has `hr.incentives.process`.
+- `docs/data/` regenerated with `pnpm db:docs`.
+
+Migrations: `0353_ag3_chief_briefings` moves to `0358_ag3_chief_briefings` and `0354_ag3_chief_briefings_rls` moves to `0359_ag3_chief_briefings_rls`, with journal times 1796286800946 and 1796286828475, after `main`'s 1796218360184. `pnpm db:generate` reported "No schema changes"; DATABASE's `chief_briefings` row now cites 0358.
+
+**Redefinitions against `main`'s latest.** In each case the slice's version keeps every value of `main`'s:
+- `agent_runs_filter_reason_check` (`main`'s latest is 0212): 20 values, and the slice adds `amount_in_answer`, `cost_in_answer` and `text_has_other_script`.
+- `notifications_type_check` and `notification_preferences_type_check` (AU1's 0322, still the latest): 23 values each, and the slice adds `chief_briefing`.
+- `notifications_subject_type_check` (0322): 11 values, and the slice adds `chief_briefing`.
+- `app.role_may_hold()` (J9's 0328, still the latest): the same body apart from `agents.briefing.write` in the agent-only list.
+- `app.platform_only_permissions()` (HR3's 0357) and `app.notice_executives()` (AU1's 0323): not redefined by the slice.
+- `app.purge_chief_briefings()` and `app.notice_briefing_people()`: the slice's own; `main` has neither.
+- The new foreign keys reference `entities`, `principals` and `agent_runs (id, entity_id)` only, and the cron name `chief-briefings-purge` is used once.
+- Shared lists: `en.json` and `copy-lint.config.json` parse with no duplicate key. I checked every line either side added to the 20 shared TypeScript lists for a second copy: the only repeated keys are a permission named in both `PERMISSIONS` and its agent-only or platform-only list, as on `main`. No key is used twice.
+- Typecheck right after the merge: 12 of 12 tasks.
+
+**`integrate.sh`, in four parts through the lock:**
+- `install lint format copylint generated typecheck`: every step rc=0, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: rc=0, `=== INTEGRATION PARTIAL (unit)`. Tests passed: copy-lint 17, tokens 146, ui 107, voice 51, voice-agent 36, contracts 355, db 203, tally-connector 68 (1 skipped), domain 3,791, web 1,484 (1 skipped).
+- `security dbverify`: rc=0, `=== INTEGRATION PARTIAL (security dbverify)`. Tests passed: db 2,891 (93 files), domain 2,290 (152 files), web 610 (2 skipped, 55 files).
+- `audit build jsbudget gitleaks`: rc=0, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit found 5 moderate findings, all already ignored; every page is within its JavaScript budget (112 pages), and `js-budget.json` is unchanged from `main`; gitleaks scanned 22 commits and found no leaks.
+
+**Journeys: blocked.** desktop-light, on a fresh database (`fresh-db.sh shakti-pg-ag3-chief-of-staff 54331`), with `e2e:snap -- --project=desktop-light --update-snapshots=changed`: 340 passed, 1 skipped and 1 failed (including its retry):
+
+```
+[desktop-light] › e2e/triage.spec.ts:28:3 › as an Executive › a new lead's proposals show on the report and nothing reaches the inbox
+Error: expect(locator).toHaveCount(expected) failed
+Locator:  getByText('Shadow only. There is no action for this yet')
+Expected: 2
+Received: 3
+  > 39 |     ).toHaveCount(2);
+```
+
+The third notice is under "What Chief of Staff may do" on Admin › Agents: it is the slice's own shadow-only kind, `agents.briefing.compose` (`packages/domain/src/ai/action-types.ts`). The merge did not cause it: since the merge base `d9fc9b04`, `main` has changed neither `triage.spec.ts` nor the action types and agents screen, so the slice fails this journey without `main`'s commits too. I left it unfixed, as the lane's rules say. The fix belongs to the slice: scope the count in `triage.spec.ts` to the Intake and Triage section, or make it 3.
+
+That run changed these pictures, which I looked at and then discarded unverified:
+- desktop-light `admin-agents`: the Chief of Staff's section.
+- `integration-health`: a new scheduled upkeep row, "Remove morning briefings after 90 days", which makes the page 41 px taller.
+- `notification-settings`: the briefing notice.
+- `home-executive` and `home-general-manager`: the briefing card.
+- A new `chief-briefing.spec.ts/chief-briefing-card.png`: the slice had no Linux baseline for it yet.
+
+The dark and phone projects and every verify run were not started. After the fix, the prep runs again from the journeys; the merge and the four `integrate.sh` parts stand for this tree.
