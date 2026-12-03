@@ -323,8 +323,9 @@ export const AGENT_DEFAULTS = {
    *   every step (the lead's decision of 01-12-2026, question 1 (a); the workshop item PROJ-5 asks
    *   the project manager to confirm it); `slaRepeatDays`: a step still late is raised again
    *   after these days;
-   * - `rejectedHoldDays`: a suggestion a person rejected holds the same proposal for the same step
-   *   for these days, so it is not filed again every morning;
+   * - `rejectedHoldDays`: a suggestion a person rejected (Needs approval) or dismissed (Suggest)
+   *   holds the same proposal for the same step for these days, so it is not filed again every
+   *   morning;
    * - `promptVersion`: named with every change of the prompt.
    */
   orchestrator: {

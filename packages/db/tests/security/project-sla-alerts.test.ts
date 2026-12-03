@@ -214,7 +214,7 @@ describe('project_sla_alerts: dismissing', () => {
 });
 
 describe('app.orchestrator_open_steps', () => {
-  it('answers only the Orchestrator, about its own suggestions waiting or lately rejected in its company', async () => {
+  it('answers only the Orchestrator, about its own suggestions waiting, or lately rejected or dismissed, in its company', async () => {
     const project = await projectOf(E, manager.id);
     const runId = newId();
     const actionId = newId();
@@ -227,17 +227,21 @@ describe('app.orchestrator_open_steps', () => {
                 jsonb_build_object('entityId', ${E}::int, 'projectId', ${project.id}::text,
                                    'milestoneId', ${project.steps[0]}::text),
                 'needs_approval', 'proposed', ${agent})`;
-      // A visit a person rejected a day ago holds; one rejected thirty days ago no longer does.
-      for (const [type, days] of [
-        ['projects.slot.propose', 1],
-        ['documents.request.create', 30],
+      // A visit a person rejected a day ago holds; documents rejected thirty days ago no longer
+      // do. Under Suggest, documents a person dismissed two days ago hold; an alert dismissed
+      // thirty days ago no longer does.
+      for (const [type, autonomy, state, days] of [
+        ['projects.slot.propose', 'needs_approval', 'rejected', 1],
+        ['documents.request.create', 'needs_approval', 'rejected', 30],
+        ['documents.request.create', 'suggest', 'dismissed', 2],
+        ['projects.sla.alert', 'suggest', 'dismissed', 30],
       ] as const) {
         await m`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state,
                                            decided_by, decided_at, created_by)
           values (${newId()}, ${E}, ${runId}, 'agent:orchestrator', ${type},
                   jsonb_build_object('entityId', ${E}::int, 'projectId', ${project.id}::text,
                                      'milestoneId', ${project.steps[0]}::text),
-                  'needs_approval', 'rejected', ${manager.id}, now() - make_interval(days => ${days}),
+                  ${autonomy}, ${state}, ${manager.id}, now() - make_interval(days => ${days}),
                   ${agent})`;
       }
     });
@@ -251,7 +255,7 @@ describe('app.orchestrator_open_steps', () => {
       ((await open(orchestrator())) as unknown as { action_type: string }[])
         .map((r) => r.action_type)
         .sort(),
-    ).toEqual(['projects.sla.alert', 'projects.slot.propose']);
+    ).toEqual(['documents.request.create', 'projects.sla.alert', 'projects.slot.propose']);
     expect(await failure(open(manager))).toMatch(/only the Orchestrator/);
     expect(await failure(open(principalFor('agent:chief', [E])))).toMatch(/only the Orchestrator/);
     expect(await failure(open(orchestrator(), OTHER))).toMatch(/outside the request/);

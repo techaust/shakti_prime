@@ -136,8 +136,9 @@ grant execute on function app.project_sla_alert_record(uuid, smallint, uuid, uui
 --> statement-breakpoint
 
 -- 4. The Orchestrator's own suggestions about the projects named that still wait for a person
---    (state `proposed`, under Suggest or Needs approval) or that a person rejected within
---    `p_rejected_days`, so its next run proposes nothing more for the same step meanwhile. It
+--    (state `proposed`, under Suggest or Needs approval) or that a person turned down within
+--    `p_rejected_days` (rejected under Needs approval, dismissed under Suggest), so its next run
+--    proposes nothing more for the same step meanwhile. It
 --    answers only the Orchestrator (the request's role), in a company of the request, and only of
 --    its own actions: the action type, and the step each names (a visit's or an alert's step, or a
 --    documents request's step key). Nothing about who decided or why.
@@ -159,7 +160,7 @@ begin
       from public.agent_actions a
      where (a.input_json ->> 'projectId') = any (
              select pg_catalog.unnest(coalesce(p_projects, '{}'::uuid[]))::text)
-       and a.state in ('proposed', 'rejected')
+       and a.state in ('proposed', 'rejected', 'dismissed')
        and (a.state = 'proposed'
             or a.decided_at > pg_catalog.now()
                               - pg_catalog.make_interval(days => greatest(p_rejected_days, 0)))

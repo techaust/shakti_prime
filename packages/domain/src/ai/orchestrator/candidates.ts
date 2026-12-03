@@ -31,8 +31,8 @@ import type { OfferedTime, OrchestratorVisitFacts } from './facts';
 //   answers `queued`), and no request for that step was made in the last `documentChaseDays`;
 // - its alert, when the step has run past its days (`stepClock()`) and was not alerted within
 //   `slaRepeatDays`.
-// For each, nothing of the agent's for the same step may still be open, or rejected within
-// `rejectedHoldDays`, so a person's no holds for those days.
+// For each, nothing of the agent's for the same step may still be open, or rejected or dismissed
+// within `rejectedHoldDays`, so a person's no holds for those days.
 
 export interface CandidateStep extends ClockStep {
   key: string;
@@ -52,7 +52,8 @@ export interface CandidateProject {
 
 /**
  * One suggestion of the agent's about the project that still waits for a person, or that a person
- * rejected within `AGENT_DEFAULTS.orchestrator.rejectedHoldDays`.
+ * rejected (Needs approval) or dismissed (Suggest) within
+ * `AGENT_DEFAULTS.orchestrator.rejectedHoldDays`.
  */
 export interface OpenSuggestion {
   actionType: string;

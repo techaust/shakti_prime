@@ -27,6 +27,7 @@ import {
   whatsappChannel,
   whatsappCustomer,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runOrchestrator } from '../../src/ai/orchestrator/run';
 import { createAiProvider } from '../../src/ai/provider';
@@ -35,7 +36,11 @@ import { fakeModelTransport, fakeReply } from '../../src/ai/transport';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
-import { approveInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
+import {
+  approveInboxItem,
+  dismissInboxItem,
+  rejectInboxItem,
+} from '../../src/commands/agents/inbox';
 import { listInbox } from '../../src/queries/agents/inbox';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { requestDocuments } from '../../src/commands/documents/request';
@@ -189,6 +194,26 @@ const visitAt = (project: Project, day: string) => ({
   startsAt: new Date(`${day}T10:00:00+05:30`).toISOString(),
   endsAt: new Date(`${day}T12:00:00+05:30`).toISOString(),
 });
+
+/** Polls until a backend other than `holder` waits on a lock it holds; fails after 10 s. */
+async function waitForLockWait(holder: number): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  await asMigrator(async (m) => {
+    for (;;) {
+      const [row] = await m<{ waiting: number }[]>`
+        select count(*)::int as waiting
+          from pg_stat_activity
+         where pid <> ${holder}
+           and wait_event_type = 'Lock'
+           and ${holder} = any (pg_blocking_pids(pid))`;
+      if ((row?.waiting ?? 0) > 0) return;
+      if (Date.now() > deadline) {
+        throw new Error('the second dismissal did not wait on the first within 10 seconds');
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  });
+}
 
 async function actionOf(actionId: string | null) {
   const [row] = await asMigrator(
@@ -396,6 +421,59 @@ describe('projects.sla.dismiss', () => {
     );
   });
 
+  it('answers a dismissal that lost the race to another as already dismissed', async () => {
+    const { alert } = await raised();
+    let holding!: (pid: number) => void;
+    const held = new Promise<number>((resolve) => {
+      holding = resolve;
+    });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // The General Manager's dismissal is written and not committed yet.
+    const first = asPrincipal(gm, async (context) => {
+      await runCommand(
+        dismissLateStep,
+        { context, audit, outbox, hosted: false },
+        { entityId: E, alertId: alert.id, reason: 'in_hand' },
+      );
+      const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
+        pid: number;
+      }[];
+      holding(me?.pid ?? 0);
+      await gate;
+    });
+    const holder = await held;
+    let settled = false;
+    // The owner reads the alert still open, so their update waits on the first one's row.
+    const second = run(manager, dismissLateStep, {
+      entityId: E,
+      alertId: alert.id,
+      reason: 'not_late',
+    })
+      .then(
+        () => 'dismissed',
+        (e: unknown) => e,
+      )
+      .finally(() => {
+        settled = true;
+      });
+    try {
+      await waitForLockWait(holder);
+      expect(settled).toBe(false);
+    } finally {
+      release();
+      await first;
+    }
+    expect(await second).toMatchObject(reason('sla_alert_dismissed'));
+    const [row] = await asMigrator(
+      (m) => m<{ dismissed_by: string; dismiss_reason: string }[]>`
+        select dismissed_by, dismiss_reason from project_sla_alerts where id = ${alert.id}`,
+    );
+    expect(row).toEqual({ dismissed_by: gm.id, dismiss_reason: 'in_hand' });
+  });
+
   it('is a writer of the company’s projects’ too, never someone else on the project or an agent', async () => {
     const { project, alert } = await raised();
     await asMigrator(
@@ -545,6 +623,39 @@ describe('the Orchestrator’s runs', () => {
       { provider: provider(answer) },
     );
     expect(later.runs.sla).toBeUndefined();
+  });
+
+  it('under Suggest, holds a suggestion a person dismissed as one rejected', async () => {
+    await clearSettings();
+    await allowSpending();
+    for (const type of [VISIT, DOCUMENTS, SLA]) await setAutonomy(type, 'suggest');
+    const project = await makeProject();
+    const answer = JSON.stringify({ visit: { choice: 'S1', reason: 'shortest_trip' } });
+    const { runs } = await runOrchestrator(
+      { entityId: E, projectId: project.projectId, eventId: newId() },
+      { provider: provider(answer) },
+    );
+    expect(runs.visit?.outcome).toBe('proposed');
+    expect(runs.sla?.outcome).toBe('proposed');
+    // A Suggest suggestion is met with a dismissal, never a rejection; the owner the alert is
+    // about may not dismiss it either.
+    await expect(
+      run(gm, rejectInboxItem, { entityId: E, itemId: runs.sla?.inboxItemId }),
+    ).rejects.toMatchObject(reason('agent_suggestion_only'));
+    await expect(
+      run(manager, dismissInboxItem, { entityId: E, itemId: runs.sla?.inboxItemId }),
+    ).rejects.toMatchObject(reason('sla_alert_own_project'));
+    await run(gm, dismissInboxItem, { entityId: E, itemId: runs.sla?.inboxItemId });
+    await run(manager, dismissInboxItem, { entityId: E, itemId: runs.visit?.inboxItemId });
+    for (const r of [runs.visit, runs.sla]) {
+      expect((await actionOf(r?.actionId ?? null))?.state).toBe('dismissed');
+    }
+    // The next run, the next morning's included, files neither again while the dismissals hold.
+    const later = await runOrchestrator(
+      { entityId: E, projectId: project.projectId, eventId: newId() },
+      { provider: provider(answer) },
+    );
+    expect(later.runs).toEqual({});
   });
 
   it('never runs documents.request.create as the agent, even with Automatic stored', async () => {

@@ -1110,7 +1110,7 @@
             }
           ],
           "isUnique": false,
-          "where": "\"agent_actions\".\"state\" in ('proposed', 'rejected')",
+          "where": "\"agent_actions\".\"state\" in ('proposed', 'rejected', 'dismissed')",
           "concurrently": false,
           "method": "btree",
           "with": {}

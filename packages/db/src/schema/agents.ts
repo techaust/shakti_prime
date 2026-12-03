@@ -248,10 +248,11 @@ export const agentActions = pgTable(
       .on(t.entityId, t.agent, t.createdAt.desc(), t.id.desc())
       .where(sql`${t.state} = 'shadowed'`),
     // AG2: the Orchestrator's suggestions about one project still waiting for a person, or
-    // rejected lately, which its next run leaves alone (`app.orchestrator_open_steps()`).
+    // rejected or dismissed lately, which its next run leaves alone
+    // (`app.orchestrator_open_steps()`).
     index('agent_actions_project_open_idx')
       .using('btree', sql`(${t.inputJson} ->> 'projectId')`)
-      .where(sql`${t.state} in ('proposed', 'rejected')`),
+      .where(sql`${t.state} in ('proposed', 'rejected', 'dismissed')`),
     // The Concierge's shadow report (A3): one company's drafts of one agent and action type,
     // whatever became of them, newest first.
     index('agent_actions_type_created_idx').on(

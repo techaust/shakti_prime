@@ -20,6 +20,7 @@ import {
   fakeReply,
   memoryKeyValue,
   memoryLogger,
+  scanProjects,
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -38,6 +39,7 @@ const E = 4;
 let manager: Principal;
 let executive: Principal;
 let projectId: string;
+let secondId: string;
 
 afterAll(async () => {
   await asMigrator(
@@ -127,6 +129,7 @@ beforeAll(async () => {
       // A second project, unchanged next longest, so a call cut short after the first has more.
       const secondOrder = newId();
       const second = newId();
+      secondId = second;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
                  round_off, grand_total, confirmed_at, confirmed_by, created_by)
@@ -245,7 +248,15 @@ describe('the scan', () => {
     const next = sent[0]?.next;
     expect(next).toMatchObject({ entityId: E, scanned: 1, after: { id: projectId } });
     expect(sent[0]?.id).toBe(`orchestrator-scan-${next?.day ?? ''}-${String(E)}-${projectId}`);
-    // The next call starts after that project, so it never runs it again, and finishes the run.
+    // The next call reads the company after that project: the second one first, never the first
+    // again (read from the start, the first comes first).
+    const after = next?.after ?? null;
+    expect(after).not.toBeNull();
+    expect((await scanProjects(E, null, 1)).map((p) => p.id)).toEqual([projectId]);
+    const following = (await scanProjects(E, after, 200)).map((p) => p.id);
+    expect(following[0]).toBe(secondId);
+    expect(following).not.toContain(projectId);
+    // So the next call never runs it again, and it finishes the run.
     const before = await runsOf();
     const rest = await runOrchestratorScan(next ?? {}, { budgetMs: 600_000, deps: deps(), handOn });
     expect(rest.done).toBe(true);

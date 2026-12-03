@@ -6901,7 +6901,7 @@
       "po_mail_not_sent": "A purchase order you sent by email did not go",
       "eway_bill_lapsing": "An e-way bill on the road lapses soon",
       "eway_bill_lapsed": "An e-way bill on the road has lapsed",
-      "agent_acted": "An agent did something on its own for your lead",
+      "agent_acted": "An agent did something on its own",
       "agent_demoted": "An agent went back to asking for approval",
       "project_step_late": "A project step is late"
     },
@@ -7141,7 +7141,7 @@
     },
     "agent_acted": {
       "title": "An agent acted on its own",
-      "body": "An agent did something for one of your leads without waiting for approval. Tap to open the customer and check it."
+      "body": "An agent did something without waiting for approval. Tap to see what it did and check it."
     },
     "agent_demoted": {
       "title": "An agent needs approval again",
