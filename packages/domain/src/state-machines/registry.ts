@@ -33,6 +33,8 @@ import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
 // DP1 privacy rights
 import { privacyRequestMachine } from './machines/privacy-request';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -77,6 +79,8 @@ export const MACHINES: readonly AnyMachine[] = [
   reservationMachine,
   // DP1 privacy rights
   privacyRequestMachine,
+  // VC1 Voice Command mode
+  voiceCommandMachine,
   // HR2 attendance review and regularisation
   regularisationMachine,
 ];
@@ -128,6 +132,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'schedule_slot',
   // DP1 privacy rights
   'privacy_request',
+  // VC1 Voice Command mode
+  'voice_command',
   // HR2 attendance review and regularisation
   'regularisation',
   // J7 document collection on WhatsApp

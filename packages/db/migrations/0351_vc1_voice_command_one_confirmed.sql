@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "voice_commands_group_confirmed_idx" ON "voice_commands" USING btree ("group_id") WHERE "voice_commands"."state" = 'confirmed';
