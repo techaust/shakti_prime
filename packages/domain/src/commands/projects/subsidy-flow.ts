@@ -443,7 +443,8 @@ export const installSubsidyNetMeter = defineCommand({
 
 /**
  * `subsidy.credited`: the DBT subsidy reached the customer on the day given; the flow and its
- * project are completed. The handover kit and the CMC entry come with J11.
+ * project are completed. The handover, its kit and the CMC term came at the net meter's approval
+ * (J11, `installSubsidyNetMeter`).
  */
 export const creditSubsidy = defineCommand({
   name: 'projects.subsidy.credit',

@@ -678,6 +678,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // documents.document.file).
       'app.file_is_sensitive(uuid)',
       // HR1: whether an employee's manager is the caller, for the employees policy.
+      // J11: the handover kit's print loader of the render worker.
+      'app.handover_kit_for_print(uuid)',
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
