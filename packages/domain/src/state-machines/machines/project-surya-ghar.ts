@@ -251,7 +251,10 @@ export const projectSuryaGharMachine = defineMachine<
           key: 'register_warranty',
           description: 'record the handover and register the warranty per installed serial (J11)',
         },
-        { key: 'handover_kit', description: 'print the handover kit and send it on WhatsApp (J11)' },
+        {
+          key: 'handover_kit',
+          description: 'print the handover kit and send it on WhatsApp (J11)',
+        },
         { key: 'cmc_register', description: 'open the CMC register entry (PRJ-07, J11)' },
       ],
     },

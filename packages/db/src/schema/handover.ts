@@ -74,10 +74,7 @@ export const projectHandovers = pgTable(
     ),
     check('project_handovers_serials_registered_check', sql`${t.serialsRegistered} >= 0`),
     // A kit is ready with its file, and never before it was asked for.
-    check(
-      'project_handovers_kit_check',
-      sql`(${t.kitFileId} is null) = (${t.kitReadyAt} is null)`,
-    ),
+    check('project_handovers_kit_check', sql`(${t.kitFileId} is null) = (${t.kitReadyAt} is null)`),
   ],
 );
 
@@ -132,9 +129,6 @@ export const cmcRegister = pgTable(
     check('cmc_register_state_check', sql`${t.state} in ('active', 'due', 'expired', 'renewed')`),
     check('cmc_register_term_years_check', sql`${t.termYears} between 1 and 10`),
     check('cmc_register_dates_check', sql`${t.endsOn} >= ${t.startsOn}`),
-    check(
-      'cmc_register_reminded_year_check',
-      sql`${t.remindedYear} between 0 and ${t.termYears}`,
-    ),
+    check('cmc_register_reminded_year_check', sql`${t.remindedYear} between 0 and ${t.termYears}`),
   ],
 );

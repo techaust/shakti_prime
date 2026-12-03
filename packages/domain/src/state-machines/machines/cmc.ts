@@ -60,7 +60,7 @@ export const cmcMachine = defineMachine<CmcMachineState, CmcEvent, CmcRecord, Cm
   name: 'cmc',
   title: 'CMC term',
   summary:
-    '`cmc_register.state`, one term of a PM Surya Ghar installation\'s comprehensive maintenance contract: from the handover day for five years by default, reminded to the General Manager before each anniversary.',
+    "`cmc_register.state`, one term of a PM Surya Ghar installation's comprehensive maintenance contract: from the handover day for five years by default, reminded to the General Manager before each anniversary.",
   sources: ['BLUEPRINT §8.5 (CMC register)', 'PRD PRJ-07', 'DATABASE §6.6 `cmc_register`'],
   states: CMC_MACHINE_STATES,
   initial: 'active',

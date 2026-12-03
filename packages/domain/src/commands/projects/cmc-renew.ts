@@ -54,7 +54,8 @@ export const renewCmc = defineCommand({
     )) as unknown as { next: string }[];
     const nextId = rows[0]?.next;
     const renewed = await readCmcRow(ctx.tx, input.entityId, old.id);
-    const next = nextId === undefined ? undefined : await readCmcRow(ctx.tx, input.entityId, nextId);
+    const next =
+      nextId === undefined ? undefined : await readCmcRow(ctx.tx, input.entityId, nextId);
     if (renewed === undefined || next === undefined) {
       throw new DomainError('internal', 'the renewal answered no term');
     }
