@@ -8522,7 +8522,7 @@
       "reverseConfirm": "Reverse receipt",
       "reversedToast": "Receipt {number} reversed.",
       "returnToSupplier": "Return to supplier",
-      "returnLabel": "Return goods of receipt {number} to the supplier"
+      "returnLabel": "Return to supplier, receipt {number}"
     }
   },
   "inventory": {
@@ -11833,7 +11833,7 @@
       "atHub": "{qty} at {hub}",
       "held": "{qty} taken for this dispatch",
       "use": "Use leftover stock",
-      "useLabel": "Use leftover {item}",
+      "useLabel": "Use leftover stock for {item}",
       "putBack": "Put back",
       "putBackLabel": "Put back leftover {item}",
       "putBackDone": "Leftover {item} put back.",

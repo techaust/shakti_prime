@@ -49,7 +49,7 @@ test.describe('returns and leftover stock', () => {
       await expect(
         page.getByRole('heading', { level: 1, name: /^Return from dispatch \d+$/ }),
       ).toBeVisible();
-      const scan = await hydrated(page.getByLabel('Scan a serial number'));
+      const scan = await hydrated(page.getByLabel('Serial numbers'));
       for (const serial of [kept, broken]) {
         await scan.fill(serial);
         await scan.press('Enter');
@@ -64,6 +64,8 @@ test.describe('returns and leftover stock', () => {
       await dialogDo(page, 'Receive', 'Receive');
       await expect(page.getByText('Received', { exact: true }).first()).toBeVisible();
       await expectNoAxeViolations(page);
+      // The notice that the return was received fades on its own; the picture waits for it.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       await snap(page, 'returns-sheet-received', {
         mask: [page.getByRole('heading', { level: 1 }), page.locator('time'), page.locator('dd')],
       });
@@ -112,7 +114,7 @@ test.describe('returns and leftover stock', () => {
       await expect(leftovers.getByText(/1 at /).first()).toBeVisible();
       await expectNoAxeViolations(page);
       await (
-        await hydrated(leftovers.getByRole('button', { name: `Use leftover ${panel}` }))
+        await hydrated(leftovers.getByRole('button', { name: `Use leftover stock for ${panel}` }))
       ).click();
       const dialog = page.getByRole('dialog');
       await expectNoAxeViolations(page, DIALOG_ONLY);
@@ -139,7 +141,7 @@ test.describe('returns and leftover stock', () => {
       await (
         await hydrated(
           page.getByRole('link', {
-            name: `Return goods of receipt ${RETURNS_JOURNEY.grnNo[project]} to the supplier`,
+            name: `Return to supplier, receipt ${RETURNS_JOURNEY.grnNo[project]}`,
           }),
         )
       ).click();
