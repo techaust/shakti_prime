@@ -569,6 +569,10 @@ export const AGENT_FILTER_REASON_VALUES = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG3: the Chief of Staff's narrative.
+  'amount_in_answer',
+  'cost_in_answer',
+  'text_has_other_script',
 ] as const satisfies readonly AgentFilterReason[];
 
 /** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */

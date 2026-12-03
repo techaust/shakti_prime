@@ -235,6 +235,7 @@ sequenceDiagram
   | `reservation-scan` | 18:50 UTC (00:20 IST) | `/workers/reservations/scan` |
   | `payment-reminders` | 04:00 UTC (09:30 IST) | `/workers/finance/reminders` |
   | `agent-demotion` | 22:15 UTC (03:45 IST) | `/workers/agents/demotion` |
+  | `chief-briefing` | 02:30 UTC (08:00 IST) | `/workers/agents/briefing` |
   | `lead-anonymise` | 22:30 UTC (04:00 IST) | `/workers/crm/anonymise` |
   | `webhook-sweep` | every minute | `/workers/webhooks/sweep` |
 
