@@ -5,9 +5,9 @@
 | Branch | `feat/r2-returns-surplus` on GitHub, from `main` `31e56c06` (the brief only; the build takes `main` in once D2 has merged) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
-| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 |
-| State | early check (03-12-2026): schema, ledger rule, registry rows, definers, machines, commands and their tests committed; screens, queries and journeys wait for the lead |
-| Next step | the build lane opens once D2 has merged and the cap allows; the builder takes main in by a merge commit first |
+| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end) |
+| State | done (03-12-2026): built, checked and journeys run on the slot; the lead's prep moves 0356 and 0357, makes the three Linux pictures and asks the owner for `checks-ok` |
+| Next step | review, then the lead's integration |
 
 ## Brief
 **The lead, 01-12-2026, point 12:** (a) the body change of `app.stock_move()` is accepted as a cost rule (as H2's reservation rule was), from `main`'s latest body at the build, carrying every line of it. (b) The e-way bill gate applies to a supplier return now: R2 records the vehicle and the e-way bill number on the return, and `send` refuses above the threshold without one, through D2's `app.dispatch_eway_threshold()` (goods returned to a supplier travel by road; the gate fails safe). (c) No short-close of an order line in R2: the order stays partly dispatched until it is wholly returned and cancelled, and the question goes to the client's list (STATUS).
@@ -153,5 +153,37 @@ Taken `main` in twice by merge commits (VC1, then J10 #369); R2's migrations are
 
 **Not yet built (after the lead's answer):** the four queries with `EXPLAIN (ANALYZE)`, the screens and menu entries, the suggestions on the picking screen, dispatch sheet and order page, the journeys, js-budget, SECURITY and API documents.
 
+### 03-12-2026, the lead's cloud VM: done
+The early check's decisions 1 to 8 stand as the lead accepted them, with one change to 7: a return on an invoiced or closed order is refused (`return_order_invoiced`: Accounts raises a credit note in Tally first), on create and on receive. Skills loaded: `add-table`, `add-command`, `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`, `writing-guidelines`.
+
+**Built (after the early check):**
+- Queries (`packages/domain/src/queries/inventory/returns.ts`): `listReturns` (keyset pages by stage and kind), `readReturnSheet`, `readReturnSource` (the dispatch or receipt a return starts from), `listSurplus`, `listSurplusSuggestions` (a draft dispatch's lines against the hub's available lots), `findDeliveredDispatch`; read contracts in `packages/contracts/src/inventory/returns.ts`. Values reach a DTO only with `finance.cost.read` (customer) or `procurement.rate.read` (supplier).
+- Server actions `apps/web/src/actions/returns.ts`; page helpers `apps/web/src/screens/returns.ts`.
+- Screens: `inventory/returns` (list), `returns/new` (from a dispatch number or a receipt), `returns/[id]` (the sheet with Receive, the decisions, Send with the vehicle and e-way bill, Cancel), `inventory/surplus` (leftover stock), `surplus/log` (log leftovers from a dispatch or an order); components in `apps/web/src/components/returns/`. Menu entries Returns and Leftover stock; the `/inventory` message scope gains `returns`.
+- D2's screens: the picking screen and dispatch sheet show the hub's leftover stock for the dispatch's items with Use leftover stock and Put back (`LeftoverStock`; D2's `FormDialog` exported for it; the picking screen remounts when a line's picked quantity changes); the dispatch sheet links Return and Log leftovers; the order page lists the order's returns (`OrderReturns`); the receipts screen links Return to supplier.
+- `en.json` (`returns` namespace, menu and home hints, errors, Activity log names), `tools/copy-lint` button keys, `js-budget.json` for the five pages.
+- Documents: DATABASE (catalogue and definer rows), SECURITY (R2's bullet), phase3 §9.1 Built (R2), the workshop pack's STOCK-2 and STOCK-3 lines. No runbook names the e-way bill gate's paths, so none changed.
+
+**Tests:** `packages/domain/tests/commands/returns.test.ts` now 17 (the reads under each grant, the invoiced refusal, the refusal coverage of every command); `packages/domain/tests/queries/reader-parity.test.ts` gains R2's five queries; `apps/web/src/screens/returns.test.ts` 5; `apps/web/e2e/returns.spec.ts` 7 journeys with axe (a customer return received and decided serial by serial, leftovers logged from a dispatch, a later dispatch taking and leaving with them, a supplier return from a receipt with its e-way bill, everything taken back and the order cancelled, the Store Manager's view with no value); `tests/spike/returns-explain.ts`.
+
+**Checks** (all through `bash tools/integration/heavy.sh`, on the default lock):
+- `pnpm typecheck` 0; `pnpm copy-lint` 0; `pnpm format:check` 0; `pnpm db:docs` and `machines:docs` regenerated.
+- Unit tests: contracts 29 files / 355; domain 143 / 3,765; db 16 / 200; web 201 / 1,487 (1 skipped).
+- `pnpm test:security` on the slot Postgres (54353), recreated fresh by `fresh-db.sh`: db 91 files / 2,854 passed; domain 150 / 2,235 passed once `reader-parity.test.ts` covered R2's five queries (that file then 8 passed); web 53 / 597 passed, 2 skipped. An earlier run on the database the journeys had seeded failed `alert-counts.test.ts` on an `agent_configs` row the concierge journey's seed left (not R2's); the fresh database passes it.
+- Journeys on a fresh slot database (`e2e:seed`, `next start` of this build): `returns.spec.ts` 40 passed across the Playwright projects, run with `--ignore-snapshots` since host pictures are not baselines. Three new pictures wait for the lead's Linux prep: `returns-sheet-received`, `returns-list`, `surplus-list`; no host picture is committed.
+- `pnpm lint` (whole repository, last, after the parity test) 0 problems; `pnpm build` passed; `pnpm --filter web js-budget` all within budget: the five new pages measured (returns 186.2 kB, the sheet 213.5, new 204.5, leftover stock 214.2, log 204.4) plus 5 %, the measure in each reason; the picking page measured 215.2 kB over its 215 and was raised to 216.
+
+**`EXPLAIN (ANALYZE)`** (`tests/spike/returns-explain.ts`, as the Inventory Manager of company 1 under row security, 60,000 returns and 60,000 lots across three companies): returns list, open 15.3 ms, the next page 12.1 ms, done and customer 6.1 ms (`stock_returns_entity_kind_state_idx`); the sheet's four reads 0.54, 0.14, 0.04 and 2.5 ms; leftover stock, available 0.47 ms, one hub and item 2.2 ms (`surplus_pool_hub_item_idx`); suggestions for a 20-line dispatch 4.5 ms.
+
+**Decisions the brief did not settle (screens):**
+13. Log leftovers takes a dispatch by its sheet's link or its number; leftovers from an order have their command (`inventory.surplus.log`) and no screen yet (Phase 4's field app logs them).
+14. A held lot is put back from the dispatch sheet or picking screen; a held serial is freed only by the dispatch's cancellation (decision 3).
+15. The sheet shows a supplier return's value at the receipt's rate before GST, only to a holder of `procurement.rate.read`; the e-way bill gate uses it with the line's GST (decision 6).
+16. Record a return opens only from a dispatch or receipt in the company of `?company=`, and only for a holder of that kind's grant there (`inventory.stock.adjust` or `procurement.grn.write`); anything else is the not-found screen.
+
+**Open points (the client's or the owner's):**
+1. **A return after invoicing.** Refused for now; how it works (a credit note first, then the return, or the return raising one) is the client's decision. TC3's credit note link could open it later.
+2. **Short-closing a purchase order** after a supplier return is not built (the lead, 03-12-2026, point 12): the order stays partly received until the goods come again or it is closed.
+3. **Checks files:** `apps/web/js-budget.json` and `tools/copy-lint/copy-lint.config.json` change, so the pull request needs the owner's `checks-ok`.
 
 ## Review
