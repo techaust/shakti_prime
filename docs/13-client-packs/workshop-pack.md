@@ -259,6 +259,11 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 - *Today:* the scheduling board reckons the time between two visits as the straight-line distance between the two sites × 1.4 for the roads, at 30 km/h, plus 15 minutes between visits, and offers visit times within 09:30 to 18:00 (`WORKSHOP_DEFAULTS.projects.schedule`); no map service is used for it. A site visit the WhatsApp assistant offers a customer is taken to last 2 hours (`WORKSHOP_DEFAULTS.projects.visitMinutes`).
 - *Needed:* the usual travel time to allow between two visits (for example 30 or 60 minutes, or by distance), how long a site visit usually takes, and the longest time an engineer works without mobile data. The app is designed to work 5 days offline.
 
+**PROJ-5 · Warranty start and the maintenance contract (CMC)** — Project manager
+- *Context:* at a project's handover the system dates the warranty of each product installed and, for a PM Surya Ghar installation, opens its maintenance contract (CMC), reminds the General Manager ahead of each year of the contract and of its end, and lists every contract by its state on Projects › CMC register. The owner decided that every PM Surya Ghar installation gets a CMC at its handover.
+- *Today:* each warranty starts on the handover day, not the delivery day (`WORKSHOP_DEFAULTS.projects.handover.warrantyStartsAt`); a contract runs 5 years from the handover (`WORKSHOP_DEFAULTS.projects.handover.cmc.termYears`); the General Manager is reminded 30 days before each year of the contract begins, and a contract is marked due for renewal 30 days before it ends (`WORKSHOP_DEFAULTS.projects.handover.cmc.reminderDaysBefore`). The handover kit names the contract's dates but lists no covered work.
+- *Needed:* whether a warranty starts at the handover or at delivery; how long a contract runs for each scheme and what it covers; and how many days ahead the General Manager should be told.
+
 ### B7. Finance and Tally (FIN) — the Tally visit is needed before the Tally test and Phase 5
 
 **FIN-1 · Tally set-up** — Accounts
@@ -402,6 +407,7 @@ Fill one row per question during the workshop. Items marked "bring" can be sent 
 | PROJ-2 | | | | |
 | PROJ-3 | | | | |
 | PROJ-4 | | | | |
+| PROJ-5 | | | | |
 | FIN-1 | | | | |
 | FIN-2 | | | | |
 | FIN-3 | | | | |

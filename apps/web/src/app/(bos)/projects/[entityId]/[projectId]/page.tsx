@@ -145,19 +145,30 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
     />
   ),
   // J11: the handover, its warranties and kit, its messages and the CMC.
-  // Preparing the kit again and renewing the CMC are for projects.write for the company.
+  // Preparing the kit again and renewing the CMC are for projects.write for the company; the kit
+  // opens for a reader of the customer (crm.account.read, any scope), as its file's row security
+  // decides.
   handover: ({ view, principal }) => {
     const manages = hasGrant(principal.permissions, 'projects.write', 'entity');
-    return <HandoverTab view={view} canPrepare={manages} canRenew={manages} />;
+    return (
+      <HandoverTab
+        view={view}
+        canOpenKit={hasGrant(principal.permissions, 'crm.account.read', 'own')}
+        canPrepare={manages}
+        canRenew={manages}
+      />
+    );
   },
 };
 
 async function HandoverTab({
   view,
+  canOpenKit,
   canPrepare,
   canRenew,
 }: {
   view: ProjectViewDto;
+  canOpenKit: boolean;
   canPrepare: boolean;
   canRenew: boolean;
 }) {
@@ -172,6 +183,7 @@ async function HandoverTab({
       key={handover.data.handover?.id ?? 'before'}
       initial={handover.data}
       projectNo={view.project.projectNo}
+      canOpenKit={canOpenKit}
       canPrepare={canPrepare}
       canRenew={canRenew}
     />

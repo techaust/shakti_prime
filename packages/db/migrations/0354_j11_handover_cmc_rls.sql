@@ -3,8 +3,9 @@
 -- file purpose and its print read.
 --
 -- A handover and a CMC term are read with their project: projects.read for the company, or at
--- `own` scope by the project's owner or a person on it (app.project_is_mine()). No request role
--- inserts, updates or deletes either; the definers below write them:
+-- `own` scope by the project's owner or a person on it (app.project_is_mine()); the handover's kit
+-- (its PDF, with the certificates) only by such a reader who is a person and reads the customer.
+-- No request role inserts, updates or deletes either; the definers below write them:
 -- * app.record_project_handover(): a person with projects.write for the company, at the handover
 --   (a standard project just completed, a PM Surya Ghar project just past its net meter
 --   approval); the row, projects.handed_over_at, the installed serials' warranty dates and, for
@@ -131,30 +132,27 @@ language sql immutable parallel safe set search_path = '' as $$
 $$;
 --> statement-breakpoint
 
--- 6. A handover kit is read only as the kit its handover names now, by whoever reads that
---    handover (its project's readers).
+-- 6. A handover kit is read only as the kit its handover names now, by a person who reads that
+--    handover (its project's readers) and the customer: the kit carries the customer's name, the
+--    site and the pages of the project's commissioning report and net meter certificate, so, as
+--    J10's DISCOM packs are, it is read only by a person (app.request_is_person(): never an agent,
+--    the platform or a voice session) who also holds crm.account.read (at any scope). A Field
+--    Engineer or another project reader without the customer read sees the handover, not its kit.
+--    The render worker still reads what it stores through files_read (files.process). The policy
+--    runs on app_reader too, which executes app.request_is_person() from here (an invoker
+--    function reading only principals, which app_reader selects).
+grant execute on function app.request_is_person() to app_reader;
+--> statement-breakpoint
 create policy files_handover_kit_read on files for select to app_user, app_reader using (
   purpose = 'handover_kit_pdf'
   and entity_id = any ((select app.entity_ids())::int[])
+  and (select app.request_is_person())
+  and (select app.has_perm('crm.account.read:own'))
   and exists (select 1 from project_handovers h
                where h.kit_file_id = files.id and h.entity_id = files.entity_id));
 --> statement-breakpoint
 
--- 7. Whether the request is a person's: neither an agent's nor the platform's (0264's test). Run
---    only inside the definers below, as their owner.
-create or replace function app.is_person_request() returns boolean
-  language sql stable set search_path = '' as $$
-  select app.user_id() is not null
-     and coalesce(pg_catalog.current_setting('app.role', true), '') not like 'agent:%'
-     and coalesce(pg_catalog.current_setting('app.role', true), '') not like 'system:%'
-     and not exists (select 1 from public.principals p
-                      where p.id = app.user_id() and p.kind in ('agent', 'system'))
-$$;
---> statement-breakpoint
-revoke execute on function app.is_person_request() from public, readonly_reporter, app_user, app_reader;
---> statement-breakpoint
-
--- 8. app.record_project_handover(project, basis, cmc years, at): the handover of a project of the
+-- 7. app.record_project_handover(project, basis, cmc years, at): the handover of a project of the
 --    request, once, by a person with projects.write for the company, at its handover: a standard
 --    project just completed, or a PM Surya Ghar project in progress whose flow has just passed
 --    its net meter approval (`dbt_tracking`). Writes the handover row (with `warranty_basis`, the
@@ -180,7 +178,7 @@ declare
   v_serials integer;
   v_cmc uuid;
 begin
-  if not app.is_person_request() or not app.has_perm('projects.write:entity') then
+  if not app.request_is_person() or not app.has_perm('projects.write:entity') then
     raise exception 'projects.write for the company is required, by a person'
       using errcode = '42501';
   end if;
@@ -267,7 +265,7 @@ revoke execute on function app.record_project_handover(uuid, text, integer, time
 grant execute on function app.record_project_handover(uuid, text, integer, timestamptz) to app_user;
 --> statement-breakpoint
 
--- 9. app.request_handover_kit(company, project, at): a person with projects.write for the company
+-- 8. app.request_handover_kit(company, project, at): a person with projects.write for the company
 --    asks for the project's kit to be printed again; `kit_requested_at` moves to `at`. Answers the
 --    handover's id, or refuses a project with no handover (`project_handover_missing`).
 create or replace function app.request_handover_kit(p_entity smallint, p_project uuid, p_at timestamptz)
@@ -276,7 +274,7 @@ create or replace function app.request_handover_kit(p_entity smallint, p_project
 declare
   v_handover uuid;
 begin
-  if not app.is_person_request() or not app.has_perm('projects.write:entity') then
+  if not app.request_is_person() or not app.has_perm('projects.write:entity') then
     raise exception 'projects.write for the company is required, by a person'
       using errcode = '42501';
   end if;
@@ -303,7 +301,7 @@ revoke execute on function app.request_handover_kit(smallint, uuid, timestamptz)
 grant execute on function app.request_handover_kit(smallint, uuid, timestamptz) to app_user;
 --> statement-breakpoint
 
--- 10. app.attach_handover_kit(company, handover, file): the kit's PDF the render worker recorded,
+-- 9. app.attach_handover_kit(company, handover, file): the kit's PDF the render worker recorded,
 --     on its handover: a ready handover_kit_pdf file of the handover's company. The same file
 --     again changes nothing; a file made later replaces the one named, and the earlier files
 --     stay; an earlier file delivered late changes nothing. Only the worker principal
@@ -356,7 +354,7 @@ revoke execute on function app.attach_handover_kit(smallint, uuid, uuid) from pu
 grant execute on function app.attach_handover_kit(smallint, uuid, uuid) to app_user;
 --> statement-breakpoint
 
--- 11. app.handover_kit_for_print(handover): what the render worker prints in a handover kit
+-- 10. app.handover_kit_for_print(handover): what the render worker prints in a handover kit
 --     (files.process), for a handover of the request's companies only: the project's and the
 --     order's numbers, the handover's time, the customer's name and the site's village, district,
 --     PIN and state; for PM Surya Ghar the first CMC term's dates; each installed serial (as the
@@ -456,7 +454,7 @@ revoke execute on function app.handover_kit_for_print(uuid) from public, readonl
 grant execute on function app.handover_kit_for_print(uuid) to app_user, app_reader;
 --> statement-breakpoint
 
--- 12. app.renew_cmc(cmc, years, today): a person with projects.write for the company renews a
+-- 11. app.renew_cmc(cmc, years, today): a person with projects.write for the company renews a
 --     term of the request's companies that is due or has expired, for 1 to 5 years: the term is
 --     marked renewed and the next opens, from the day after the old end when it was due, or from
 --     `today` (the command's day in India, never ahead of the database's next day) when it had
@@ -471,7 +469,7 @@ declare
   v_starts date;
   v_next uuid := app.uuid_v7();
 begin
-  if not app.is_person_request() or not app.has_perm('projects.write:entity') then
+  if not app.request_is_person() or not app.has_perm('projects.write:entity') then
     raise exception 'projects.write for the company is required, by a person'
       using errcode = '42501';
   end if;
@@ -509,7 +507,7 @@ revoke execute on function app.renew_cmc(uuid, integer, date) from public, reado
 grant execute on function app.renew_cmc(uuid, integer, date) to app_user;
 --> statement-breakpoint
 
--- 13. app.cmc_reminders_run(company, today, days, after, limit): the platform's daily run
+-- 12. app.cmc_reminders_run(company, today, days, after, limit): the platform's daily run
 --     (projects.reminders.process) over at most `limit` live terms of the company after `after`,
 --     in id order, each locked: the reminder of the latest anniversary of the term's start (years
 --     1 to its term, the last the day after its end) that is `days` or fewer days away, once per

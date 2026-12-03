@@ -14,7 +14,8 @@ import { HANDOVER_JOURNEY, PROJECT_JOURNEY } from './support/users';
 // (`e2e/setup/project-handover.ts`) gives each journey project, in company 1, a standard project
 // with every step done whose order delivered two pumps by serial, and a PM Surya Ghar project whose
 // maintenance contract is due. The Project Manager completes the first: the handover is recorded,
-// each pump's warranty starts that day, and the handover kit is printed and opens. The General
+// each pump's warranty starts that day, and the handover kit is printed and opens, and still opens
+// while it is prepared again. The General
 // Manager renews the second from Projects › CMC register. The Field Engineer, on another project,
 // cannot open either the handover or the register.
 // No name or figure here is client data.
@@ -100,6 +101,14 @@ test.describe('as the Project Manager, a project whose pumps were delivered', ()
     expect(pdf.headers()['content-type']).toBe('application/pdf');
     expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     await tab.close();
+
+    // Prepared again: the kit attached before still opens while the new one is made.
+    await kit.getByRole('button', { name: 'Prepare the kit again' }).click();
+    await expect(
+      page.getByText('The kit is being prepared again. The customer is not sent it again.'),
+    ).toBeVisible();
+    await expect(open).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 });
 

@@ -538,16 +538,16 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     // J11 handover, warranty and the CMC register
     handover: {
       /**
-       * Phase 4 design §10 and §9.1: an installed serial's warranty starts on the handover day, the
-       * workshop's choice between the handover and the delivery day.
+       * Phase 4 design §10 and §9.1 (PROJ-5): an installed serial's warranty starts on the
+       * handover day, the workshop's choice between the handover and the delivery day.
        */
       warrantyStartsAt: 'handover',
       cmc: {
-        /** Phase 4 design question 11 (a) and §12 question 8: five years from the handover. */
+        /** Phase 4 design question 11 (a) and §12 question 8 (PROJ-5): five years from the handover. */
         termYears: 5,
         /**
-         * Phase 4 design §9.1: the General Manager is reminded 30 days before each year of
-         * maintenance starts, and a term falls due 30 days before it ends.
+         * Phase 4 design §9.1 (PROJ-5): the General Manager is reminded 30 days before each year
+         * of maintenance starts, and a term falls due 30 days before it ends.
          */
         reminderDaysBefore: 30,
       },

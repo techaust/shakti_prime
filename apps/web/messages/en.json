@@ -9150,6 +9150,7 @@
         "title": "Handover kit",
         "ready": "The kit holds the warranty cards, the commissioning report and the certificates.",
         "preparing": "The kit is being prepared. This takes a minute.",
+        "preparingAgain": "A new kit is being prepared. You can open the earlier one until it is ready.",
         "slow": "The kit is taking longer than usual. Prepare it again, or come back later.",
         "open": "Open the kit",
         "prepareAgain": "Prepare the kit again",

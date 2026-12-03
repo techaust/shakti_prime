@@ -1,7 +1,9 @@
 // J11 Handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1, PRD
-// PRJ-06 and PRJ-07): a project's handover, its CMC terms and its kit are read with the project, on
-// both pools; no request role writes either table; and each definer holds its lines whatever the
-// caller sends: the handover once, by a person with projects.write for the company, at the
+// PRJ-06 and PRJ-07): a project's handover and its CMC terms are read with the project, on both
+// pools, and its kit only by a person among those readers who reads the customer (never an agent
+// or a voice session); no request role writes either table; and each definer holds its lines
+// whatever the caller sends: the handover once, by a person (never an agent, the platform or a
+// voice session) with projects.write for the company, at the
 // project's handover only, with each installed serial's warranty from the right day in India; the
 // kit only as a ready kit file of the handover's company; the print read only for the render
 // worker of the handover's company, with no price, phone number or identity digit; the CMC's
@@ -35,6 +37,8 @@ const MANAGER = id(0x0001);
 const ENGINEER = id(0x0002);
 /** A person on no project. */
 const STRANGER = id(0x0003);
+/** A voice session of the Project Manager (docs/07-security.md §3.4). */
+const VOICE = id(0x0005);
 
 /** Per company: a standard project just completed, and a PM Surya Ghar one past its net meter. */
 const stdOrder = (e: number): string => id(0x0100 | e);
@@ -103,6 +107,16 @@ const manager = (e = 1): Principal => actingAs('project_manager', e, MANAGER);
 const engineer = (e = 1): Principal => actingAs('field_engineer', e, ENGINEER);
 const workers = (e = 1): Principal =>
   principalFor('system:workers', [e], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+const voiceOf = (person: Principal): Principal => ({
+  ...person,
+  kind: 'voice_session',
+  voiceSessionId: VOICE,
+});
+/** A project reader without the customer read (a role an Admin made, or customised). */
+const withoutCustomer = (person: Principal): Principal => ({
+  ...person,
+  permissions: person.permissions.filter((g) => g.key !== 'crm.account.read'),
+});
 
 beforeAll(async () => {
   await removeFixture();
@@ -117,6 +131,8 @@ beforeAll(async () => {
       ] as const) {
         await tx`insert into principals (id, kind, display_name) values (${who}, 'user', ${name})`;
       }
+      await tx`insert into principals (id, kind, display_name, created_by)
+        values (${VOICE}, 'voice_session', 'handover suite voice session', ${MANAGER})`;
       await tx`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_stocked,
                  is_active, warranty_months)
         values (${itemPump}, 'HC-PUMP', 'Handover suite pump', 'pump', '8413', 'nos', true, true, true, 12),
@@ -281,6 +297,8 @@ const record = (project: string, basis: string, years: number, at: string): SQL 
              ${at}::timestamptz) as handover`;
 const attach = (e: number, handover: string, file: string): SQL =>
   sql`select app.attach_handover_kit(${e}::smallint, ${handover}::uuid, ${file}::uuid) as attached`;
+const askKit = (e: number, project: string, at: string): SQL =>
+  sql`select app.request_handover_kit(${e}::smallint, ${project}::uuid, ${at}::timestamptz)::text as handover`;
 const print = (handover: string): SQL =>
   sql`select app.handover_kit_for_print(${handover}::uuid) as kit`;
 const renew = (cmc: string, years: number, today: string): SQL =>
@@ -412,19 +430,21 @@ describe('writes', () => {
 describe('app.record_project_handover()', () => {
   const at = '2026-12-01T05:00:00Z';
 
-  it('refuses an agent, the platform, a person without projects.write for the company and another company', async () => {
+  it('refuses an agent, the platform, a voice session, a person without projects.write for the company and another company', async () => {
     const managerGrants = manager(1).permissions;
     for (const who of [
       principalFor('agent:orchestrator', [1], { permissions: managerGrants }),
       { ...workers(1), permissions: managerGrants },
+      voiceOf(manager(1)),
       engineer(1),
       actingAs('accounts', 1, STRANGER),
       manager(2),
     ]) {
       expect({
-        who: who.roleKey,
+        who: who.kind,
+        role: who.roleKey,
         code: codeOf(await trial(who, [record(std(1), 'handover', 5, at)])),
-      }).toEqual({ who: who.roleKey, code: '42501' });
+      }).toEqual({ who: who.kind, role: who.roleKey, code: '42501' });
     }
   });
 
@@ -504,6 +524,29 @@ describe('app.record_project_handover()', () => {
 });
 
 describe('the handover kit', () => {
+  it('is asked for again only by a person with projects.write for the company, of a handover', async () => {
+    const at = '2026-12-01T05:00:00Z';
+    const { id: handover } = await handoverOf(sg(1));
+    const managerGrants = manager(1).permissions;
+    for (const who of [
+      principalFor('agent:orchestrator', [1], { permissions: managerGrants }),
+      { ...workers(1), permissions: managerGrants },
+      voiceOf(manager(1)),
+      engineer(1),
+      manager(2),
+    ]) {
+      expect({
+        who: who.kind,
+        role: who.roleKey,
+        code: codeOf(await trial(who, [askKit(1, sg(1), at)])),
+      }).toEqual({ who: who.kind, role: who.roleKey, code: '42501' });
+    }
+    expect(constraintOf(await trial(manager(1), [askKit(1, early, at)]))).toBe(
+      'project_handover_missing',
+    );
+    expect(rowsOf(await trial(manager(1), [askKit(1, sg(1), at)]))).toEqual([{ handover }]);
+  });
+
   it('is attached only as a ready kit file of the handover’s company, by the render worker', async () => {
     const { id: handover } = await handoverOf(sg(1));
     const kit = await fileOf(1, 'handover_kit_pdf');
@@ -534,7 +577,7 @@ describe('the handover kit', () => {
     ]);
   });
 
-  it('is read only through its handover, by the project’s readers, on both pools', async () => {
+  it('is read only through its handover, by the project’s readers who are people and read the customer, on both pools', async () => {
     const [named] = await asMigrator(
       (m) => m<{ kit: string }[]>`select kit_file_id::text as kit from project_handovers
         where project_id = ${sg(1)}`,
@@ -561,9 +604,24 @@ describe('the handover kit', () => {
         actingAs('field_engineer', 1, STRANGER),
         actingAs('tele_caller_cc', 1, STRANGER),
         manager(2),
+        // The kit carries the customer's name, the site and the certificates' pages: never a
+        // project reader without the customer read (the engineer on the project, as an Admin may
+        // make the role), an agent (the orchestrator holds projects.read with no customer grant,
+        // the chief holds both) or a voice session of the project's own manager.
+        withoutCustomer(engineer(1)),
+        withoutCustomer(manager(1)),
+        principalFor('agent:orchestrator', [1]),
+        principalFor('agent:chief', [1]),
+        voiceOf(manager(1)),
       ]) {
-        expect(await sees(who, reader)).toEqual([]);
+        expect({ who: who.roleKey, kind: who.kind, seen: await sees(who, reader) }).toEqual({
+          who: who.roleKey,
+          kind: who.kind,
+          seen: [],
+        });
       }
+      // The handover itself stays the project's readers' (the tab shows it without the kit).
+      expect(await visible(withoutCustomer(engineer(1)), 'project_handovers', reader)).toBe(1);
     }
   });
 });
@@ -668,12 +726,14 @@ describe('the CMC definers', () => {
         engineer(1),
         { ...workers(1), permissions: managerGrants },
         principalFor('agent:orchestrator', [1], { permissions: managerGrants }),
+        voiceOf(manager(1)),
         manager(2),
       ]) {
         expect({
-          who: who.roleKey,
+          who: who.kind,
+          role: who.roleKey,
           code: codeOf(await trial(who, [renew(cmc, 2, '2026-12-01')])),
-        }).toEqual({ who: who.roleKey, code: '42501' });
+        }).toEqual({ who: who.kind, role: who.roleKey, code: '42501' });
       }
       // Due: the next term starts the day after the old end.
       const rows = rowsOf(

@@ -28,16 +28,20 @@ import { CmcRenewDialog } from './cmc-renew-dialog';
  * prepare it again), the two WhatsApp messages the customer is sent and, for PM Surya Ghar, the
  * CMC term with Renew. Before the handover it says when the handover comes. A kit being prepared
  * is asked for every two seconds for a minute and a half; after that the tab says it is taking
- * longer than usual and offers to prepare it again.
+ * longer than usual and offers to prepare it again. While a new kit is prepared, the kit attached
+ * before still opens beside its status. The kit opens only for a reader of the customer.
  */
 export function HandoverPanel({
   initial,
   projectNo,
+  canOpenKit,
   canPrepare,
   canRenew,
 }: {
   initial: ProjectHandoverDto;
   projectNo: string;
+  /** May open the kit: it names the customer and carries the certificates (`crm.account.read`). */
+  canOpenKit: boolean;
   /** May ask for the kit again (`projects.write` for the company). */
   canPrepare: boolean;
   /** May renew the CMC (`projects.write` for the company). */
@@ -118,7 +122,8 @@ export function HandoverPanel({
     });
   }
 
-  const kitFileId = kitReady(handover) ? handover.kitFileId : null;
+  // The kit attached last opens even while a new one is prepared (or taking long).
+  const kitFileId = canOpenKit ? handover.kitFileId : null;
   const sends = new Map(view.sends.map((s) => [s.milestone, s]));
   const kitShown = sendShown(sends.get('handover_kit'));
   const prepareButton = canPrepare ? (
@@ -213,22 +218,19 @@ export function HandoverPanel({
       </Section>
 
       <Section title={t('kit.title')}>
-        {kitFileId !== null ? (
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {!waiting ? (
             <p className="text-text-muted">{t('kit.ready')}</p>
-            {openButton}
-            {prepareButton}
-          </div>
-        ) : slow ? (
-          <div className="flex flex-wrap items-center gap-3">
+          ) : slow ? (
             <p role="status">{t('kit.slow')}</p>
-            {prepareButton}
-          </div>
-        ) : (
-          <p role="status" className="text-text-muted">
-            {t('kit.preparing')}
-          </p>
-        )}
+          ) : (
+            <p role="status" className="text-text-muted">
+              {kitFileId === null ? t('kit.preparing') : t('kit.preparingAgain')}
+            </p>
+          )}
+          {openButton}
+          {waiting && !slow ? null : prepareButton}
+        </div>
         <FailureMessage failure={kitOpen.failure ?? prepare.failure} />
       </Section>
 
