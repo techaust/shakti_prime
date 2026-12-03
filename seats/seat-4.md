@@ -290,3 +290,11 @@ run_file: docs/runs/phase3/h4-inventory-home.md
 wait_for: none
 done_when: review: h4-inventory-home done
 note: Tier A review of H4, the inventory home and reports (built in the lead's VM), with the slice-reviewer's checklist and the phase3 design's H4 section. Check above all: no value, cost or rate reaches a stock reader without finance.cost.read (the export leaves out the valuation, which RP1a's download covers); inventory.report.export is a command with reports.export at the company and the report's own grant, people only, audited with its filters and row count, no personal value in the audit row; every figure equals its list under the same viewer; the palette's widened search rule (canSearch() now admits stock readers): what each role can now find, that a stock reader reaches no lead, customer or price it could not read before, and the serial search's row security; the stock-health tile loaded after the page through executeQuery() under the viewer; the new index; EXPLAIN for every report and the recorded follow-ups. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: h4-inventory-home done.
+
+lane: 400
+role: review
+branch: feat/r2-returns-surplus
+run_file: docs/runs/phase3/r2-returns-surplus.md
+wait_for: none
+done_when: review: r2-returns-surplus done
+note: Tier A review of R2, customer returns, supplier returns and leftover stock (built in the lead's VM), with the slice-reviewer's checklist and the phase3 design's R2 section. Check above all: app.stock_move() (the zero-cost rule only), app.bins_guard() and D2's depart, cancel, deliver and availability definers each keep every line of main's latest body plus R2's change (diff each against main's latest migration defining it); the e-way bill gate on supplier returns (the value with GST, the bill entered at Send) holds on every path, the command and a direct definer call, as the dispatch gate does; the append-only stock ledger stays append-only; no cost or rate reaches a stock reader without finance.cost.read; held serials and lots; the refusal on an invoiced or closed order; the five queries in reader parity; EXPLAIN. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: r2-returns-surplus done.
