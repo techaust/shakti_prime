@@ -234,3 +234,11 @@ run_file: docs/runs/phase6/ag3-chief-of-staff.md
 wait_for: none
 done_when: report: ag3-chief-of-staff prepped after HR3, contrast fixed
 note: continue AG3's prep (blocked at desktop-dark, b9af96c86: the briefing card's check links fail colour contrast, 4.03:1 on dark). The lead's decision: briefing-card.tsx:90 uses `text-accent-text` as ask-screen.tsx and visit-offers.tsx do (a token, no hard-coded colour); check every other link or text on the card for the same, and the card's unit test if it names the class. Then rerun the web unit tests and lint on the folder, and the journeys: desktop-light again (the card's picture may change) and desktop-dark and phone, each on a fresh database, update then verify in full; nothing may change on verify. Report: ag3-chief-of-staff prepped after HR3, contrast fixed.
+
+lane: 415
+role: prep
+branch: feat/r2-returns-surplus
+run_file: docs/runs/phase3/r2-returns-surplus.md
+wait_for: none
+done_when: report: r2-returns-surplus prepped after J8
+note: R2's first prep (re-checked 02d9bb6f3: nothing blocks). Its second fix round already took main 42c7617c0 (J8) in, migrations 0360–0361. If main has moved, take it in by a merge commit and renumber after main's last. The lead confirms the widened R3 `return_supplier` registry row (a quarantined serial goes back to its supplier from where it is); record "the lead confirmed" in the run file. Every redefinition keeps every line of main's latest (stock_move, bins_guard, line_availability, dispatch_deliver, dispatch_cancel, dispatch_depart from J8's 0359, J8's dcr_pick_lines and dcr_dispatch_stamp): diff each on the merged tree. js-budget.json: R2's five pages and the picking page's raise with their measures (the menu slice has merged: drop the picking page's raise if it passes without it). Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify in full; D2's dispatch-sheet pictures change (Record a return and Log leftovers on a delivered delivery): remake them; known flakes rerun once. Report: r2-returns-surplus prepped after J8.
