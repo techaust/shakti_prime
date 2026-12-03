@@ -260,6 +260,14 @@ import {
   listIncentiveRules,
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
+// HR4 the monthly sheet for the CA
+import {
+  checkSalarySheetMonth,
+  listSalarySheets,
+  listSalarySheetVersions,
+  readSalarySheet,
+  readSalarySheetContent,
+} from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
   readStockValuationHistory,
@@ -690,6 +698,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       payeeId: ctx.principal.id,
     }),
   listIncentiveRules: (ctx) => listIncentiveRules(ctx, { entityId: 1 }),
+  // HR4: a company's months, a month checked now and its versions, and the matrix's version of a
+  // month no suite makes (2098-01, the entity matrix's own) a page at a time and in full.
+  listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
+  checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
+  listSalarySheetVersions: (ctx) =>
+    listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
+  readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
+  readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),

@@ -225,6 +225,10 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   incentive_rule_slabs: 'x.id::text',
   incentive_closes: 'x.id::text',
   incentive_accruals: 'x.id::text',
+  // HR4 the monthly sheet for the CA.
+  salary_sheets: 'x.id::text',
+  salary_sheet_lines: 'x.id::text',
+  salary_sheet_runs: 'x.id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -296,6 +300,16 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // HR4: a sheet's runs name FN5's run, its lines HR1's employee; none of them changes.
+      await tx`alter table salary_sheet_runs disable trigger salary_sheet_runs_append_only`;
+      await tx`alter table salary_sheet_lines disable trigger salary_sheet_lines_append_only`;
+      await tx`alter table salary_sheets disable trigger salary_sheets_guard`;
+      await tx`delete from salary_sheet_runs where id::text like ${like}`;
+      await tx`delete from salary_sheet_lines where id::text like ${like}`;
+      await tx`delete from salary_sheets where id::text like ${like}`;
+      await tx`alter table salary_sheet_runs enable trigger salary_sheet_runs_append_only`;
+      await tx`alter table salary_sheet_lines enable trigger salary_sheet_lines_append_only`;
+      await tx`alter table salary_sheets enable trigger salary_sheets_guard`;
       // HR3: the ledger names its rules, orders and people; nothing in it changes otherwise.
       await tx`alter table incentive_accruals disable trigger incentive_accruals_append_only`;
       await tx`alter table incentive_rule_slabs disable trigger incentive_rule_slabs_append_only`;
@@ -813,6 +827,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     incentive_rule_slabs: [],
     incentive_closes: [],
     incentive_accruals: [],
+    // HR4 the monthly sheet for the CA.
+    salary_sheets: [],
+    salary_sheet_lines: [],
+    salary_sheet_runs: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -980,6 +998,12 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['challan_pdf', per(e, 0xc9), 'application/pdf'],
           // J10: a DISCOM pack's PDF, read with its pack (the project's readers).
           ['discom_pack_pdf', per(e, 0xdc), 'application/pdf'],
+          // HR4: a month's salary sheet for the CA, read with hr.export alone.
+          [
+            'salary_sheet',
+            per(e, 0xfb),
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          ],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -1955,6 +1979,22 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           { key: released, entities: only, hr: 'own' },
           { key: others, entities: only, hr: 'managed' },
         );
+      }
+      // HR4: each company's sheet for FN5's month above, with the owner's own record's line (a
+      // person not employed in it, so no day figure) and FN5's run, which the sheet took.
+      for (const e of ALL_ENTITY_IDS) {
+        const only = [e];
+        const [sheet, line, taken] = [per(e, 0xf8), per(e, 0xf9), per(e, 0xfa)];
+        await tx`insert into salary_sheets (id, entity_id, month_end, version, people_count, created_by)
+          values (${sheet}, ${e}, '2098-01-31', 1, 1, ${ownerId})`;
+        await tx`insert into salary_sheet_lines (id, entity_id, sheet_id, employee_id, name, has_shift, employed,
+                   incentive_amount, claim_count, reimbursed_amount)
+          values (${line}, ${e}, ${sheet}, ${per(e, 0xb3)}, 'matrix own employee', true, false, 0, 0, 0)`;
+        await tx`insert into salary_sheet_runs (id, entity_id, month_end, reimbursement_id, sheet_id)
+          values (${taken}, ${e}, '2098-01-31', ${per(e, 0xd1)}, ${sheet})`;
+        rows.salary_sheets.push({ key: sheet, entities: only });
+        rows.salary_sheet_lines.push({ key: line, entities: only });
+        rows.salary_sheet_runs.push({ key: taken, entities: only });
       }
       // VC1: each company's proposal of a callback on its lead, filed by the owner's session there
       // (written as the owner, whose guard sets its times), and the other person's of the same.

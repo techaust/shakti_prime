@@ -1425,6 +1425,12 @@ const FIELD_KINDS = [
   ['accrualCount', 'number'],
   ['releasedCount', 'number'],
   ['slabCount', 'number'],
+  // HR4 the monthly sheet for the CA: the month, the version and why it replaces the one before,
+  // the people, runs and claims counted, never an amount or a name.
+  ['sheetReason', 'text'],
+  ['peopleCount', 'number'],
+  ['runCount', 'number'],
+  ['fileStored', 'yesNo'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],
