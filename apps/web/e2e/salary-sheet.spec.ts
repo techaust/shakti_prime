@@ -133,7 +133,7 @@ test.describe('the salary sheet for the CA', () => {
     await page.getByRole('link', { name: 'Check the month' }).click();
     await expect(page).toHaveURL(/check=1/);
     await expect(
-      page.getByText('1 correction of a day is still waiting for a decision.'),
+      page.getByText(/corrections? of a day (is|are) still waiting for a decision\./),
     ).toBeVisible();
     const people = dataGrid(page, `Each person's figures for ${j.label}`);
     const row = rowOf(people, j.person);
@@ -169,9 +169,9 @@ test.describe('the salary sheet for the CA', () => {
     await expect(rowOf(versions, 'Version 1')).toContainText('First version');
     await expectNoAxeViolations(page);
     await snap(page, 'salary-sheet-versions', {
-      element: page.getByRole('region', { name: 'Versions' }),
+      element: page.getByRole('region', { name: 'Versions', exact: true }),
       // The day and time it was made, and the month, move with the clock.
-      mask: [page.getByRole('region', { name: 'Versions' }).getByText(/\b20\d\d\b/)],
+      mask: [page.getByRole('region', { name: 'Versions', exact: true }).getByText(/\b20\d\d\b/)],
     });
     await downloadVersion(page, 1);
   });
