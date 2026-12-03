@@ -414,3 +414,8 @@ Ahead-prep (slice-integration §5, D4): the scratch branch `prep/j10-discom-pack
   - domain 3,659 passed (143 files);
   - web 1,482 passed, 1 skipped (200 files);
   - ui 107 passed (11 files); tokens 146 passed (3); copy-lint 17 passed (1); voice 51 passed (5); voice-agent 36 passed (6); tally-connector 68 passed, 1 skipped (11); field 68 passed (15 suites).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, rc=0, `Tasks: 4 successful, 4 total`:
+  - db 2,835 passed (91 files);
+  - domain 2,218 passed (149 files);
+  - web 597 passed, 2 skipped (53 files);
+  - `db:verify`: "every migration is applied as it is on disk".
