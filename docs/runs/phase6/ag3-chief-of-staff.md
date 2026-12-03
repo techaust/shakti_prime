@@ -539,3 +539,30 @@ Error: accessibility violations (WCAG 2.1 A and AA)
 The cause is the check links of `apps/web/src/components/home/briefing-card.tsx:90`, `className="text-accent font-medium underline-offset-2 hover:underline"`. The other links of this kind use `text-accent-text` (`ask-screen.tsx:403`, `visit-offers.tsx:123`). The card exists only on this branch, and `main` has changed no token or UI file since the merge base, so the merge did not cause it. I left it unfixed and discarded the run's dark pictures, which were not verified.
 
 The likely fix is `text-accent` changed to `text-accent-text`. It changes the link colour in light too, so after it the desktop-light pictures that show the card (`chief-briefing-card`, `home-executive` and `home-general-manager`) are remade and verified again. Then desktop-dark and phone are each updated and verified on a fresh database.
+
+### 03-12-2026, the lead's cloud VM (Postgres 54331): Integration prep done, contrast fixed
+**Fix** (`2280090f4`). The lead's decision is applied. The check links of `apps/web/src/components/home/briefing-card.tsx` now use `text-accent-text`, the link token `ask-screen.tsx` and `visit-offers.tsx` use. The card's other text uses `text-text-muted` or the default colour, which pass, and no unit test names the class. Checks after the fix:
+- Prettier: clean. The `apps/web/src/components/home` lint: clean.
+- `web` unit tests: 1,484 passed and 1 skipped, in 201 files.
+- `pnpm build`: run again (`web:build` cache miss), so the journeys served the fixed card.
+
+**Journeys and Linux baselines**, each project on a fresh database (`fresh-db.sh shakti-pg-ag3-chief-of-staff 54331`) for its update and again for its verify:
+
+| Project | Update | Pictures written | Verify | Written on verify |
+|---|---|---|---|---|
+| desktop-light | 341 passed, 1 skipped | 3 (remade; byte-identical to `08a4759cb`'s) | 341 passed, 1 skipped | 0 |
+| desktop-dark | 324 passed, 18 skipped | 6 | 324 passed, 18 skipped | 0 |
+| phone | 324 passed, 18 skipped | 6 | 324 passed, 18 skipped | 0 |
+
+For desktop-light, I deleted the three pictures that show the card (`chief-briefing-card`, `home-executive` and `home-general-manager`) before the update run, so the fix could not hide under the 1 % allowance. They came back byte-identical: the two tokens draw the same colour in the light theme. The baselines from `08a4759cb` therefore stand.
+
+desktop-dark (`5b1ce7760`) and phone (`aa0800fd3`) each change the same six pictures. I opened each one, and every change is the slice's own:
+- `chief-briefing-card`: new, the "This morning" card.
+- `admin-agents`: the "What Chief of Staff may do" section with "Write the morning briefing" in Shadow only (dark 3000 to 3178 px, phone 5436 to 5636 px).
+- `integration-health`: the upkeep row "Remove morning briefings after 90 days" (dark 2899 to 2940 px, phone 6886 to 7036 px).
+- `notification-settings`: the row "Your morning briefing is ready" (dark 1690 to 1728 px, phone 2999 to 3076 px).
+- `home-executive` and `home-general-manager`: the "This morning" card at the top (dark +200 px each; phone 9762 to 9990 px and 6196 to 6424 px).
+
+No other picture changed in any project.
+
+The merge (`7ca353578`, `main` `0e0856ac1`, migrations 0358 and 0359) and the four `integrate.sh` parts of the first entry still stand. Since them, the tree has changed only by the triage journey's locator, the card's link token and the pictures; the web unit tests and the build above ran again after the token.
