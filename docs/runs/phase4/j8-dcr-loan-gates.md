@@ -483,6 +483,26 @@ Opus 5.5 at high, a prep lane on the scratch branch `prep/j8-dcr-loan-gates`, fr
 
 **Final tree** after the pictures (`3d547765f`): `36bbfd848a8c0d4af7417c61eed9944135d5fee6`. The report commit after it changes only this file.
 
+### Integration ahead-prep on HR3, blocked on the list fix, 03-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031)
+Opus 5.5 at high, a prep lane on the scratch branch `prep/j8-dcr-loan-gates`, from `e7d2b3aee`. Nothing in the slice's code changed. The lane stopped at step 1: the fix the lead chose (J8's journey seed, so that D2's `dispatch-list.png` no longer sees J8's panel dispatch) cannot be made in the seed.
+
+**Why the seed cannot move the dispatch out of D2's picture**
+- The seed (`e2e/setup/dispatch-gates.ts`) writes no dispatch. It writes the orders, the stock, the project and the purchase order. Both of J8's dispatches are made by its spec (`dispatch-gates.spec.ts`, `dispatchOrder()`), from the order's Dispatch tab, as the Inventory Manager.
+- Company: the seed puts the orders in `GATES_JOURNEY.entityId`, which is company 1. J8's spec signs in as `inventoryManager`, `gm` and `projectManager`, and each of them is in company 1 only (`SIGNED_IN_ROLES` in `e2e/support/users.ts`). An order in another company would need other journey people in `users.ts`, which is shared, and a change to J8's spec. Giving these three people a second company would add the company buttons to D2's list, and so change D2's picture.
+- Hub: D2's picture is `/inventory/dispatch?company=1&view=ready`. `listDispatches()` filters on `d.entity_id` and `d.state` only (`packages/domain/src/queries/inventory/dispatch.ts`), so the godown makes no difference.
+- State: the panel journey must reach Ready, because the DCR refusal it proves is at Send off (`app.dispatch_gate()`). While it waits there, it is in D2's Ready view.
+- The loan dispatch is in Ready too, from J8's first test to its third. So any fix must cover both of J8's dispatches, not only the panel one.
+
+**Fixes for the lead to choose** (each needs a file or a decision beyond J8's seed)
+- D2's spec: take D2's own row alone, or mask the other rows of the Ready table. This is D2's file and pictures, which the lead ruled out for this lane.
+- J8's spec and `users.ts`: run J8's journeys in a company that no other picture's list reads. This needs an Inventory Manager and a Project Manager there; company 2 has only `journeyManager` (a General Manager). New journey people change the pictures that list the team. The Executive (companies 1 to 4) could do the panel steps instead, but then the journey no longer covers the Inventory Manager's path.
+- Order the two files, for example by a Playwright project dependency. That is a change to the checks, which needs the owner's `checks-ok`.
+
+**Taking `main`** (slice-integration §5, the ahead-prep paragraph)
+- `main` at `0e0856ac1` (HR3 #365), taken by the merge commit `66bf62034`. The only conflict was `en.json`, as text. `merge-json.py` could not read the merge base: there are two merge bases, and git's combined base holds conflict markers (line 3192). Our side holds every one of `main`'s 9,994 keys with the same value, plus J8's 48 keys (10,042 in total, none twice), so our side was kept.
+- The merged tree is `d0e77517d97f3ca785978c4a59c0ceb3e659c907`, the same as `e7d2b3aee`'s. `main` brought no migration, so J8's migrations stay at 0358 and 0359, and nothing was renumbered or regenerated.
+- Because the tree is unchanged, the previous entry's `integrate.sh` parts and journey counts still stand for this tree, including the known failure of `dispatch-list.png`. No part and no journey was run again in this lane.
+
 ## Review
 
 ### Tier A review, 02-12-2026, the lead's cloud VM (worktree on Postgres 54347), Opus 5.5 at high
