@@ -186,3 +186,11 @@ run_file: docs/runs/phase6/ag2-orchestrator.md
 wait_for: none
 done_when: review: ag2-orchestrator re-checked
 note: Re-check of AG2's fix round (your review; the fixes up to "report: ag2-orchestrator fixes", cbaaadf56, which also took main in at 7f7ab2a6). Above all the two high: 1, recordReversal() only when the visit was proposed before the cancel, the definer's confirmed_at clause gone, and the tests both ways, against main's #370 cancel; 2, the scan's cursor hands on the rest (body strict, deduplicationId of the IST day and the cursor, publishWorkerRun() when out of time), tested for a cut-short call and company 2. Then 3 (rejectedHoldDays 7, a named default) and 4 to 9. Note: AG2's migrations are 0356–0357 on the branch while main now has HR3's 0356–0357: an integration note, not a finding (the prep renumbers). Run the touched suites and the whole security suite on your slot's database (J9's visits race test is a known flake). Write a Re-check entry under the Review section, then review: ag2-orchestrator re-checked.
+
+lane: 399
+role: build
+branch: feat/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: none
+done_when: report: hr4-ca-export early check
+note: continue HR4's build, started in the lead's VM and stopped at 380574112 ("wip(hr): hr4 salary sheet tables, policies and definers") when the lead's account neared its 5-hour limit; main is already merged in (9697af7eb). Read the run file's brief and the branch's work so far, then go on from there: the pure functions, commands, queries, contracts. Migrations after main's last (0357, HR3's; renumber if main moved), journal times after main's; any function you redefine (app.platform_only_permissions(): HR3's 0357 is the latest; HR2's and HR3's objects) starts from main's latest body with every line kept; nothing invented that the client or the CA must give. Stop at the run file's early check: push report: hr4-ca-export early check; the lead answers in a lane of its own.
