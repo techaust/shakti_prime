@@ -1106,7 +1106,9 @@ describe('the rows the wave 2 slices name, and a delivery’s customer on a line
       });
       await posted(tx, [toSupplier(held, f.binA)]);
       expect(await serial(tx, f.pump, held)).toMatchObject({ state: 'with_supplier', bin: null });
-      expect(await post(tx, [toSupplier(held, f.binA)])).toEqual(refused('stock_serial_not_in_bin'));
+      expect(await post(tx, [toSupplier(held, f.binA)])).toEqual(
+        refused('stock_serial_not_in_bin'),
+      );
       await posted(tx, [toSupplier(inStock, f.quarantine)]);
       expect(await serial(tx, f.pump, inStock)).toMatchObject({
         state: 'with_supplier',

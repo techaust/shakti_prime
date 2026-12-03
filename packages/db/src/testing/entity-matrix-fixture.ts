@@ -1745,7 +1745,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${supplierReturnLine}, ${e}, ${supplierReturn}, 1, ${receiptLine}, ${item}, 1, ${bin},
                   ${ownerId})`;
         rows.stock_returns.push({ key: supplierReturn, entities: only, supplierReturn: true });
-        rows.stock_return_lines.push({ key: supplierReturnLine, entities: only, supplierReturn: true });
+        rows.stock_return_lines.push({
+          key: supplierReturnLine,
+          entities: only,
+          supplierReturn: true,
+        });
       }
 
       // HR1: a shift, a holiday and a leave type of the group and of each company; in each
