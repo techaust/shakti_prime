@@ -88,6 +88,8 @@ function isoWeekday(day: string): number {
 export function journeyDays(month: string): {
   first: string;
   last: string;
+  /** The next month's first day. */
+  next: string;
   late: string;
   paidLeave: string;
   unpaidLeave: string;
@@ -97,9 +99,11 @@ export function journeyDays(month: string): {
   const all = daysOf(month);
   const working = all.slice(1).filter((d) => isoWeekday(d) !== 7);
   const [late = '', paidLeave = '', unpaidLeave = '', holiday = '', corrected = ''] = working;
+  const [year = 0, mon = 1] = month.split('-').map(Number);
   return {
     first: all[0] ?? '',
     last: all.at(-1) ?? '',
+    next: new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10),
     late,
     paidLeave,
     unpaidLeave,

@@ -36,7 +36,10 @@ import {
   readSalarySheetContent,
 } from '../../src/queries/hr/salary-sheets';
 
-afterAll(closeDb);
+afterAll(async () => {
+  await removeRule();
+  await closeDb();
+});
 
 // HR4 the monthly sheet for the CA on real Postgres (docs/03-roadmap-appendix/phase5.md §9.1, §13,
 // PRD HR-04): each employee once, each claim and each incentive movement once across months,
@@ -64,7 +67,7 @@ let otherHr: Principal;
 let shift: string;
 let paidType: string;
 let unpaidType: string;
-let ruleId: string;
+const ruleId = newId();
 
 interface Staff {
   employeeId: string;
@@ -141,6 +144,21 @@ const worked = async (who: Staff, date: string, from: string, to: string) => {
   await checkIn(who, `${date}T${from}:00`, 'office_in');
   await checkIn(who, `${date}T${to}:00`, 'office_out');
 };
+
+/**
+ * Removes this file's incentive rule and every accrual under it, as the table owner with the
+ * append-only triggers set aside: HR3's daily close owes each month from a company's earliest rule,
+ * so a rule of this file's year left behind would owe company 3's months to HR3's suites.
+ */
+async function removeRule(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from incentive_accruals where entity_id = ${E} and rule_id = ${ruleId}`;
+      await tx`delete from incentive_rules where id = ${ruleId}`;
+    }),
+  );
+}
 
 /**
  * An earned accrual of `amount` for the month `accruedIn` (a person's month under the rule is one
@@ -246,7 +264,6 @@ beforeAll(async () => {
   lead = await holder('sales_team_lead', 'hr4 lead');
   otherHr = await holder('hr_admin', 'hr4 other hr', [OTHER]);
   [shift, paidType, unpaidType] = [newId(), newId(), newId()];
-  ruleId = newId();
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into shifts (id, entity_id, name, start_time, end_time, lunch_min, grace_min,

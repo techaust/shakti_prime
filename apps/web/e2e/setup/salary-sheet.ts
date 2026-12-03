@@ -30,6 +30,7 @@ function idsOf(project: ProjectName) {
     unpaidType: id(4),
     rule: id(5),
     run: id(6),
+    ruleStop: id(7),
   };
 }
 
@@ -67,13 +68,22 @@ export async function ensureSalarySheetJourneys(ids: { executive: string }): Pro
           (${fixed.unpaidType}, ${company}, ${`Salary sheet journeys unpaid ${project}`}, 12,
            false, false, now(), ${by})
           on conflict (id) do nothing`;
+        // The incentive's rule, in force in the journey's month alone (stopped from the next), so no
+        // other month's close finds it; both move with the month.
         await tx`insert into incentive_rules (id, entity_id, role_key, metric, version,
                                               effective_from, mode, release_on, published_by)
           select ${fixed.rule}, ${company}, 'tele_caller_lc', 'calls',
-                 coalesce(max(version), 0) + 1, '2020-01-01', 'flat', 'month_confirmed', ${by}
+                 coalesce(max(version), 0) + 1, ${days.first}, 'flat', 'month_confirmed', ${by}
             from incentive_rules where entity_id = ${company} and role_key = 'tele_caller_lc'
              and metric = 'calls'
-          on conflict (id) do nothing`;
+          on conflict (id) do update set effective_from = excluded.effective_from`;
+        await tx`insert into incentive_rules (id, entity_id, role_key, metric, version,
+                                              effective_from, archived, published_by)
+          select ${fixed.ruleStop}, ${company}, 'tele_caller_lc', 'calls', max(version) + 1,
+                 ${days.next}, true, ${by}
+            from incentive_rules where entity_id = ${company} and role_key = 'tele_caller_lc'
+             and metric = 'calls'
+          on conflict (id) do update set effective_from = excluded.effective_from`;
         const [found] = await tx<{ id: string }[]>`
           select id from employees where entity_id = ${company} and user_id = ${fixed.user}`;
         const employee = found?.id ?? newId();
