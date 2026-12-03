@@ -72,6 +72,7 @@ const REPLY: Reply = {
   firstSentence: 'Ji, stock mein hai.',
   totalMs: 600,
   usage: USAGE,
+  toolCalls: [],
 };
 
 function speaker(open: StreamingTextToSpeech['open']): StreamingTextToSpeech {
