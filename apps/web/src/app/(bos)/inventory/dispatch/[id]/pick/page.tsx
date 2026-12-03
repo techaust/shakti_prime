@@ -85,7 +85,13 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
           />
         </div>
       ) : null}
-      <PickingScreen entityId={dispatch.entityId} dispatchId={dispatch.id} lines={dispatch.lines} />
+      <PickingScreen
+        // R2: a fresh screen when leftover stock changes a line, so its quantity starts from what is left.
+        key={dispatch.lines.map((l) => l.qtyPicked).join(',')}
+        entityId={dispatch.entityId}
+        dispatchId={dispatch.id}
+        lines={dispatch.lines}
+      />
     </Page>
   );
 }

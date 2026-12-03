@@ -122,11 +122,7 @@ test.describe('returns and leftover stock', () => {
       await dialog.getByRole('button', { name: 'Use leftover stock' }).click();
       await expect(dialog).toBeHidden();
       await expect(leftovers.getByText('1 taken for this dispatch')).toBeVisible();
-      // The rest is picked from the godown as usual.
-      await page
-        .getByRole('button', { name: new RegExp(panel) })
-        .first()
-        .click();
+      // The rest is picked from the godown as usual: the line is the one open, chosen already.
       await page.getByRole('button', { name: 'Pick', exact: true }).click();
       await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
       await page.getByRole('link', { name: 'Back to the dispatch' }).click();
