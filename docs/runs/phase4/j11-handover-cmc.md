@@ -320,12 +320,15 @@ Skills loaded: `add-table`, `add-command`. `main` was taken in by a merge commit
 - `apps/web/tests/handover-kit-render.test.ts`, 2 cases: the worker prints, records, attaches and emits `kit_ready` once, and the repeat is a duplicate; another company's job prints nothing. `documents.test.ts` names the new type.
 
 **Checks**
-- `pnpm test:security`: SECURITY_LINE
+- `pnpm test:security` (third run, after the fixes below): `@shakti/db` 91 files, 2846 passed; `@shakti/domain` 149 files, 2218 passed; `web` 53 files, 596 passed, 2 skipped, 1 failed. The failure is `tests/sync.test.ts` "pages a round and carries on from each page, then sends only what changed", alone too: its manager's pull at 3 rows a page passes 100 pages because this slot's database holds 620 items left by today's suite runs (the pages are reference rows, and the cursor moves on each). It reads no J11 table; a fresh database should clear it, which I did not make (the lead's step).
+  - The first two runs found what the new definer and commands needed in the shared lists, now fixed: `app.handover_kit_for_print(uuid)` in `grants.test.ts`'s reader definers, `projects.handover.kit.prepare` and `projects.cmc.renew` in the agent sweep's people-only inputs, and `loadHandoverKitForPrint` in reader parity.
+- `pnpm typecheck` (whole repository): 12 of 12 tasks.
 - Unit tests: `@shakti/domain` 145 files, 3700 passed; `web` 199 files, 1468 passed, 1 skipped; `@shakti/contracts` 29 files, 355 passed.
-- Typecheck clean for `@shakti/db`, `@shakti/domain`, `@shakti/contracts` and `web`. ESLint `--max-warnings 0` clean on `packages/db/src`, `packages/db/tests/security`, `packages/domain`, `packages/contracts/src`, `apps/web/src/print`, `apps/web/src/screens/audit.ts`, `apps/web/src/components/activity` and the render test. `pnpm copy-lint` clean.
+- ESLint `--max-warnings 0` clean on `packages/db/src`, `packages/db/tests/security`, `packages/domain` (with its tests), `packages/contracts/src`, `apps/web/src/print`, `apps/web/src/screens/audit.ts`, `apps/web/src/components/activity` and the render test. `pnpm copy-lint` clean.
 - Not run at this stage: `pnpm build`, `js-budget`, the whole-repository `pnpm lint` and journeys (no screens yet). No list or search yet, so no `EXPLAIN` evidence.
 
 **Assumptions and decisions the brief did not settle**
+- The J4 credit command's comment now says the handover came at the net meter's approval.
 - `recordHandover()` lives in `packages/domain/src/projects/handover.ts`, not under `commands/`: `event-emitters.test.ts` reads a file in `commands/` as emitting for its own commands only, and the helper emits for J1's and J4's.
 - A third definer, `app.request_handover_kit()`, moves `kit_requested_at` when a person asks for the kit again (the brief named two).
 - The handover events are on the aggregate `project_handover` (its id), so J1's and J4's project event sequences stay as their suites read them; `projects.cmc.reminder_due` is on the project.
