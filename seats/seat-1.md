@@ -218,3 +218,11 @@ run_file: docs/runs/phase5/hr4-ca-export.md
 wait_for: none
 done_when: report: hr4-ca-export done
 note: continue. The lead read the early check (03-12): accepted, every decision as you made it (the brief's first choices where it asked the lead to confirm; the two extra definers and queries; salary_sheet_inputs_changed; the frozen lines; the two restrictive file policies). Go on to done: the screens and their actions through executeCommand()/executeQuery(), the file (its columns are the brief's; nothing the CA must give is invented: name any open column as a named default), en.json and copy-lint's button keys, the journeys with axe (run them; Linux pictures are the lead's prep), EXPLAIN for the reads, js-budget for new pages (measure plus 5 %, the measure in the reason), the documents, the whole security suite, the whole-repository lint and build last. Report: hr4-ca-export done.
+
+lane: 410
+role: prep
+branch: feat/ag3-chief-of-staff
+run_file: docs/runs/phase6/ag3-chief-of-staff.md
+wait_for: none
+done_when: report: ag3-chief-of-staff prepped after HR3
+note: continue AG3's prep (lane 406 blocked at the journeys: triage.spec.ts:28 counts every "Shadow only. There is no action for this yet" on Admin › Agents and expects 2; AG3's own shadow-only agents.briefing.compose adds a third). The lead's decision: the count is the Triage agent's own, so scope the locator in apps/web/e2e/triage.spec.ts to the Triage agent's section of the page (its heading's region), keeping the expected 2, with a comment saying why; nothing else changes. Then the journeys and the Linux baselines from where you stopped: each project on a fresh database, update then verify in full; nothing may change on verify; the merge and the four integrate.sh parts stand for the tree. Report: ag3-chief-of-staff prepped after HR3.
