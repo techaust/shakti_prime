@@ -1399,11 +1399,12 @@ export { attachHandoverKit, prepareHandoverKit } from './commands/projects/hando
 export { renewCmc } from './commands/projects/cmc-renew';
 export { CMC_REMIND_BATCH, remindCmc } from './commands/projects/cmc-remind';
 export { loadHandoverKitForPrint } from './queries/projects/handover-kit-print';
-export { cmcMachine } from './state-machines/machines/cmc';
 export {
-  addYears,
-  cmcAnniversary,
-  cmcEndsOn,
-  cmcRenewalStart,
-  cmcRunStep,
-} from './projects/cmc';
+  cmcNextReminderOn,
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+  listProjectMilestoneSends,
+} from './queries/projects/handover';
+export { cmcMachine } from './state-machines/machines/cmc';
+export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from './projects/cmc';

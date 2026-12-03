@@ -62,6 +62,10 @@ const Count = z.number().int().min(0);
  * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
  *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
  *   Inventory Managers, once a stage of each bill (D2, INV-05).
+ * - `cmc_year_due`, `cmc_ending`: a year of a PM Surya Ghar installation's maintenance contract
+ *   starts within the reminder days, so its visit is planned, or the contract ends then, so it is
+ *   renewed or let end; for the company's General Managers, else its Executives, once a year of
+ *   each contract (J11, PRJ-07).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -96,6 +100,9 @@ export const NOTICE_TYPES = [
   // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
   'eway_bill_lapsing',
   'eway_bill_lapsed',
+  // J11: a year of a CMC starts soon; a CMC ends soon.
+  'cmc_year_due',
+  'cmc_ending',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -347,6 +354,8 @@ export const NOTICE_EVENT_TYPES = [
   'agents.autonomy.demoted',
   // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
   'inventory.eway.alert',
+  // J11: a year of a CMC starts soon, or the CMC ends.
+  'projects.cmc.reminder_due',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -536,6 +545,18 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       subjectType: z.enum(['opportunity', 'account']),
       subjectId: IdSchema,
       assigneeId: IdSchema.nullable(),
+    })
+    .strict(),
+  // J11: a year of a CMC starts soon, or it ends (`last`): the company's General Managers, else
+  // its Executives, are told, once a year of each CMC.
+  z
+    .object({
+      event: z.literal('projects.cmc.reminder_due'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      cmcId: IdSchema,
+      year: z.number().int().min(1).max(10),
+      last: z.boolean(),
     })
     .strict(),
   // AU1: an action type went back from Automatic to Needs approval: every Executive is told.

@@ -113,6 +113,15 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         agent: AgentRoleKeySchema.parse(p.agent),
         actionType: String(p.actionType),
       };
+    // J11: a year of a CMC starts soon, or it ends.
+    case 'projects.cmc.reminder_due':
+      return {
+        ...base,
+        event: 'projects.cmc.reminder_due',
+        cmcId: String(p.cmcId),
+        year: Number(p.year),
+        last: p.last === true,
+      };
     case 'crm.loan.rejected':
       return {
         ...base,

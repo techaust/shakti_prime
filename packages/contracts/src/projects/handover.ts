@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { FileKeySchema } from '../commands/files/uploads';
 import { ProjectFlowSchema } from './enums';
+import { WhatsAppMessageStatusSchema, WHATSAPP_MILESTONE_RECORDS } from '../whatsapp';
 
 /*
  * J11 Handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1, PRD PRJ-06
@@ -200,10 +201,125 @@ export const HandoverKitForPrintSchema = z
     ),
     items: z.array(z.object({ name: z.string(), qty: z.string() }).strict()),
     certificates: z.array(
-      z
-        .object({ requirementKey: HandoverKitCertificateSchema, file: KitFile.nullable() })
-        .strict(),
+      z.object({ requirementKey: HandoverKitCertificateSchema, file: KitFile.nullable() }).strict(),
     ),
   })
   .strict();
 export type HandoverKitForPrint = z.infer<typeof HandoverKitForPrintSchema>;
+
+// --- The reads (point 9) -------------------------------------------------------------------------
+
+/** One installed serial's warranty as the Handover tab shows it; null dates are not recorded yet. */
+export const HandoverSerialDto = z
+  .object({
+    serialId: IdSchema,
+    itemName: z.string(),
+    serialNo: z.string(),
+    startsOn: Day.nullable(),
+    endsOn: Day.nullable(),
+  })
+  .strict();
+export type HandoverSerialDto = z.infer<typeof HandoverSerialDto>;
+
+/** The WhatsApp milestones of a handover, once per project. */
+export const HANDOVER_MILESTONES = ['installed', 'handover_kit'] as const;
+export const HandoverMilestoneSchema = z.enum(HANDOVER_MILESTONES);
+export type HandoverMilestone = z.infer<typeof HandoverMilestoneSchema>;
+
+/**
+ * What came of one of the project's milestones: queued on the customer's chat (with the message's
+ * status since) or held while its template waits for approval. A milestone never recorded (no
+ * template mapped, no chat, no consent, the number stopped messages) has no line.
+ */
+export const ProjectMilestoneSendDto = z
+  .object({
+    milestone: HandoverMilestoneSchema,
+    outcome: z.enum(WHATSAPP_MILESTONE_RECORDS),
+    messageStatus: WhatsAppMessageStatusSchema.nullable(),
+    recordedAt: z.iso.datetime(),
+  })
+  .strict();
+export type ProjectMilestoneSendDto = z.infer<typeof ProjectMilestoneSendDto>;
+
+/** The handover as recorded, with its kit's state. */
+export const HandoverRecordDto = z
+  .object({
+    id: IdSchema,
+    handedOverAt: z.iso.datetime(),
+    warrantyBasis: HandoverWarrantyBasisSchema,
+    serialsRegistered: z.number().int().min(0),
+    kitRequestedAt: z.iso.datetime(),
+    /** The kit's file once printed and ready; null while it is being prepared. */
+    kitFileId: IdSchema.nullable(),
+    kitReadyAt: z.iso.datetime().nullable(),
+  })
+  .strict();
+export type HandoverRecordDto = z.infer<typeof HandoverRecordDto>;
+
+/**
+ * `getProjectHandover`: a project's Handover tab. `handover` is null before the handover (a
+ * standard project's completion, a PM Surya Ghar project's net meter approval); the serials are the
+ * project's installed serials, the sends its two milestones' outcomes, `cmc` its PM Surya Ghar
+ * maintenance term (the live one, else the latest), null for a standard project.
+ */
+export const ProjectHandoverDto = z
+  .object({
+    projectId: IdSchema,
+    entityId: EntityIdSchema,
+    flow: ProjectFlowSchema,
+    handover: HandoverRecordDto.nullable(),
+    serials: z.array(HandoverSerialDto),
+    sends: z.array(ProjectMilestoneSendDto),
+    cmc: CmcDto.nullable(),
+  })
+  .strict();
+export type ProjectHandoverDto = z.infer<typeof ProjectHandoverDto>;
+
+/** The register's page size, and its largest. */
+export const CMC_REGISTER_PAGE = 50;
+
+/** `listCmcRegister`: a company's terms in one state, by end date, a page at a time. */
+export const ListCmcRegisterInput = z
+  .object({
+    entityId: EntityIdSchema,
+    state: CmcStateSchema,
+    cursor: z.string().max(200).optional(),
+    limit: z.number().int().min(1).max(CMC_REGISTER_PAGE).default(CMC_REGISTER_PAGE),
+  })
+  .strict();
+export type ListCmcRegisterInput = z.input<typeof ListCmcRegisterInput>;
+
+/** One line of the register. `nextReminderOn` is null when every year was reminded. */
+export const CmcRegisterLineDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    projectNo: z.string(),
+    customerName: z.string(),
+    village: z.string().nullable(),
+    startsOn: Day,
+    endsOn: Day,
+    termYears: z.number().int().min(1).max(10),
+    state: CmcStateSchema,
+    remindedYear: z.number().int().min(0).max(10),
+    nextReminderOn: Day.nullable(),
+  })
+  .strict();
+export type CmcRegisterLineDto = z.infer<typeof CmcRegisterLineDto>;
+
+export const CmcRegisterPageDto = z
+  .object({ items: z.array(CmcRegisterLineDto), nextCursor: z.string().nullable() })
+  .strict();
+export type CmcRegisterPageDto = z.infer<typeof CmcRegisterPageDto>;
+
+/** `cmcRegisterCounts`: a company's terms by state. */
+export const CmcRegisterCountsDto = z
+  .object({
+    active: z.number().int().min(0),
+    due: z.number().int().min(0),
+    expired: z.number().int().min(0),
+    renewed: z.number().int().min(0),
+  })
+  .strict();
+export type CmcRegisterCountsDto = z.infer<typeof CmcRegisterCountsDto>;

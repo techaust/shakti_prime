@@ -404,6 +404,9 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   visit_reminder: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
+  // J11 handover: the order's number and the installation's date; the order's number.
+  installed: 2,
+  handover_kit: 1,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
 
 /** How a quote is sent (`QUOTE_SEND_CHANNELS`). */

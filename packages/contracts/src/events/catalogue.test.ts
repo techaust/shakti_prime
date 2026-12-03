@@ -106,6 +106,12 @@ describe('the event catalogue', () => {
         'projects.project.order_cancelled',
         // J9: a visit confirmed, told to the customer (`visit_booked`).
         'projects.visit.booked',
+        // J11: an installation and a handover kit, told to the customer (`installed`,
+        // `handover_kit`); a CMC's yearly reminder, told to the General Managers.
+        'projects.project.milestone_completed',
+        'projects.subsidy.stage_moved',
+        'projects.handover.kit_ready',
+        'projects.cmc.reminder_due',
         // A sheet of QR labels (Q1).
         'print.labels.requested',
         // J1 and FN1: a cancelled order's project, and its proforma and waiting payments, are

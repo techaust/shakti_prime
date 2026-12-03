@@ -1217,7 +1217,7 @@ const eventCatalogue = {
   'projects.project.milestone_completed': {
     meaning: "A step of a project's checklist was done, in order.",
     emittedBy: ['projects.milestone.complete'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   'projects.project.held': {
@@ -1396,7 +1396,7 @@ const eventCatalogue = {
       // The approval of a gate moves the project past its stage by the stage's own command.
       'projects.subsidy.gate.approve',
     ],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({ accountId: IdSchema, fromStage: SubsidyStageSchema, stage: SubsidyStageSchema })
       .strict(),
@@ -1480,14 +1480,14 @@ const eventCatalogue = {
     meaning:
       "A project's handover kit was printed and attached to its handover; the customer is sent it on WhatsApp once.",
     emittedBy: ['projects.handover.kit.attach'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ projectId: IdSchema, fileId: IdSchema }).strict(),
   },
   'projects.cmc.reminder_due': {
     meaning:
       "A year of a PM Surya Ghar installation's maintenance contract starts within the reminder days, or the contract ends then (`last`); the company's General Managers are told.",
     emittedBy: ['projects.cmc.remind'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         cmcId: IdSchema,
