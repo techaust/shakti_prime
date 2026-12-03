@@ -157,8 +157,69 @@ async function main(): Promise<void> {
       listSurplusSuggestions(ctx, { entityId: 1, itemIds: items }),
     );
   }
+  await explainBound();
   await removePlanRows();
   await closeDb();
+}
+
+/**
+ * The statements of the one bound on what comes back from a customer (`app.customer_item_left()`,
+ * a definer, so run here as the table owner as it runs): a dispatch with 15,000 returns and its
+ * order, among 60,000 returns and 60,000 lots.
+ */
+async function explainBound(): Promise<void> {
+  await asMigrator(async (m) => {
+    const [d] = await m<{ id: string; order: string; item: string }[]>`
+      select d.id, coalesce(d.sales_order_id, app.uuid_v7()) as order, l.item_id as item
+        from dispatches d join dispatch_lines l on l.dispatch_id = d.id
+       where d.dispatch_no = ${BASE_NO + 1} and d.entity_id = 1`;
+    if (d === undefined) return;
+    const statements: [string, string][] = [
+      [
+        'the order: delivered',
+        `select sum(dl.qty_picked) from dispatches d join dispatch_lines dl on dl.dispatch_id = d.id
+          where d.sales_order_id = $1 and d.state = 'delivered' and dl.item_id = $3`,
+      ],
+      [
+        'the order: returns not cancelled',
+        `select sum(rl.qty) from dispatches d join stock_returns r on r.dispatch_id = d.id
+           join stock_return_lines rl on rl.return_id = r.id
+          where d.sales_order_id = $1 and r.state <> 'cancelled' and rl.item_id = $3`,
+      ],
+      [
+        'the order: leftovers logged',
+        `select sum(p.qty) from surplus_pool p
+          where p.item_id = $3
+            and ((p.source_kind = 'order' and p.source_id = $1)
+                 or (p.source_kind = 'dispatch'
+                     and p.source_id in (select d.id from dispatches d where d.sales_order_id = $1)))`,
+      ],
+      [
+        'the dispatch: delivered',
+        `select sum(dl.qty_picked) from dispatches d join dispatch_lines dl on dl.dispatch_id = d.id
+          where d.id = $2 and d.state = 'delivered' and dl.item_id = $3`,
+      ],
+      [
+        'the dispatch: returns not cancelled',
+        `select sum(rl.qty) from stock_returns r join stock_return_lines rl on rl.return_id = r.id
+          where r.dispatch_id = $2 and r.state <> 'cancelled' and rl.item_id = $3`,
+      ],
+      [
+        'the dispatch: leftovers logged',
+        `select sum(p.qty) from surplus_pool p
+          where p.source_kind = 'dispatch' and p.source_id = $2 and p.item_id = $3`,
+      ],
+    ];
+    for (const [label, query] of statements) {
+      const rows = await m.unsafe<Record<string, string>[]>(
+        `explain (analyze, buffers, costs off) ${query}`,
+        [d.order, d.id, d.item],
+      );
+      process.stdout.write(
+        `\n=== the one bound, ${label} ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
+      );
+    }
+  });
 }
 
 /** The plan's own returns, lots, dispatches and items. */
