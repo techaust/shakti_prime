@@ -2512,14 +2512,28 @@
       "idx": 358,
       "version": "7",
       "when": 1796218361184,
-      "tag": "0358_ag1_sizing_filter_reasons",
+      "tag": "0358_j8_dcr_certificate",
       "breakpoints": true
     },
     {
       "idx": 359,
       "version": "7",
       "when": 1796218362184,
-      "tag": "0359_ag1_sizing_reversal",
+      "tag": "0359_j8_dcr_loan_gates_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1796218363184,
+      "tag": "0360_ag1_sizing_filter_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1796218364184,
+      "tag": "0361_ag1_sizing_reversal",
       "breakpoints": true
     }
   ]

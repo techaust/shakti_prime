@@ -1,8 +1,10 @@
 import {
+  DISPATCH_GATE_REFUSALS,
   DISPATCH_REFUSALS,
   DispatchKindSchema,
   DispatchStateSchema,
   DomainError,
+  type DispatchGateRefusal,
   type DispatchKind,
   type DispatchRefusal,
   type DispatchState,
@@ -11,6 +13,7 @@ import {
 import type { RequestTx } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
+import type { DispatchGateFacts } from '../../queries/inventory/dispatch-gates';
 import type { DispatchRecord } from '../../state-machines/machines/dispatch';
 import { stockRefusal } from '../../stock/move';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -20,10 +23,11 @@ import { requireEntity } from '../crm/opportunity-shared';
  * the caller reads it, the machine's record of it, and the definers' refusals as domain errors.
  */
 
-const REFUSALS: ReadonlySet<string> = new Set(DISPATCH_REFUSALS);
+// J8: the loan and DCR refusals of app.dispatch_gate() are the definers' too.
+const REFUSALS: ReadonlySet<string> = new Set([...DISPATCH_REFUSALS, ...DISPATCH_GATE_REFUSALS]);
 
 /** Refusals a person acts on as the state of the dispatch, its order or its stock. */
-const CONFLICTS: ReadonlySet<DispatchRefusal> = new Set<DispatchRefusal>([
+const CONFLICTS: ReadonlySet<string> = new Set<DispatchRefusal | DispatchGateRefusal>([
   'dispatch_order_not_open',
   'dispatch_already_open',
   'dispatch_nothing_reserved',
@@ -40,6 +44,10 @@ const CONFLICTS: ReadonlySet<DispatchRefusal> = new Set<DispatchRefusal>([
   'vehicle_required',
   'payment_milestone_open',
   'stock_dispatch_only',
+  // J8: the order's loan and the DCR serials hold the dispatch.
+  'loan_gate_pending',
+  'loan_rejected',
+  'dcr_serials_unvalidated',
 ]);
 
 /** Refusals that mean the row is not there for the caller. */
@@ -52,6 +60,16 @@ const MISSING: ReadonlySet<DispatchRefusal> = new Set<DispatchRefusal>([
 /** The facts a refusal may carry to a screen: ids, codes and serial numbers, never a cost. */
 const FACTS = ['itemId', 'sku', 'serialNo'] as const;
 
+/** J8: a DCR refusal's problems, each its reason, item and serial number only. */
+function dcrProblemFacts(value: unknown): Record<string, string | null>[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.map((problem: unknown) => {
+    const p = (problem ?? {}) as Record<string, unknown>;
+    const text = (key: string) => (typeof p[key] === 'string' ? p[key] : null);
+    return { reason: text('reason'), itemId: text('itemId'), serialNo: text('serialNo') };
+  });
+}
+
 function facts(detail: unknown): Record<string, unknown> {
   if (typeof detail !== 'string') return {};
   try {
@@ -62,6 +80,8 @@ function facts(detail: unknown): Record<string, unknown> {
       const value = (parsed as Record<string, unknown>)[key];
       if (typeof value === 'string') out[key] = value;
     }
+    const problems = dcrProblemFacts((parsed as Record<string, unknown>).problems);
+    if (problems !== undefined) out.problems = problems;
     return out;
   } catch {
     return {};
@@ -81,8 +101,8 @@ export function dispatchRefusal(e: unknown): DomainError | undefined {
       typeof failure.constraint_name === 'string' &&
       REFUSALS.has(failure.constraint_name)
     ) {
-      const reason = failure.constraint_name as DispatchRefusal;
-      const code = MISSING.has(reason)
+      const reason = failure.constraint_name as DispatchRefusal | DispatchGateRefusal;
+      const code = MISSING.has(reason as DispatchRefusal)
         ? 'not_found'
         : CONFLICTS.has(reason)
           ? 'conflict'
@@ -223,12 +243,18 @@ export async function paymentGateOpen(
 
 /**
  * The dispatch machine's record of a dispatch. The vehicle counts only when the latest e-way bill
- * names the vehicle it leaves in. J8 builds the loan gate (CRM-08) and the DCR serial check
- * (PRJ-02); until then both pass as not required, and `app.order_loan_gate()` is not read.
+ * names the vehicle it leaves in. The loan gate (CRM-08) and the DCR serial check (PRJ-02) come
+ * from J8's `dispatchGateFacts()`; left out, both hold the dispatch, so a departure that forgot to
+ * read them is refused.
  */
 export function dispatchRecord(
   d: DispatchFacts,
-  options: { vehicleNo?: string | null; paymentGateOpen?: boolean; arrivalPhotoFileId?: string },
+  options: {
+    vehicleNo?: string | null;
+    paymentGateOpen?: boolean;
+    arrivalPhotoFileId?: string;
+    gates?: DispatchGateFacts;
+  },
 ): DispatchRecord {
   const vehicle = options.vehicleNo ?? d.vehicleNo;
   return {
@@ -240,11 +266,14 @@ export function dispatchRecord(
     ewayValidUntil: d.ewayValidUntil,
     vehicleNo: d.ewayVehicleNo !== null && d.ewayVehicleNo === vehicle ? vehicle : null,
     paymentGateOpen: options.paymentGateOpen ?? false,
-    // J8: the loan gate and the DCR serial check, passing until they are built.
-    loanGateRequired: false,
-    loanGateMet: true,
-    dcrSerialsRequired: false,
-    dcrSerialsValidated: true,
+    // J8: the loan gate and the DCR serial check, as dispatchGateFacts() read them; held when
+    // they were not read.
+    loanGateRequired: options.gates?.loanGateRequired ?? true,
+    loanGateMet: options.gates?.loanGateMet ?? false,
+    loanRejected: options.gates?.loanRejected ?? false,
+    dcrSerialsRequired: options.gates?.dcrSerialsRequired ?? true,
+    dcrSerialsValidated: options.gates?.dcrSerialsValidated ?? false,
+    dcrProblems: options.gates?.dcrProblems ?? [],
     arrivalPhotoFileId: options.arrivalPhotoFileId ?? d.arrivalPhotoFileId,
   };
 }
