@@ -368,6 +368,52 @@ Every changed picture opened beside `4e049dbf2`'s, and measured outside the mask
 
 **Merged commits and tree:** `origin/main` `19776343d` (merge `b0a735c53`) and VC1's `0f99737d0` (merge `4e049dbf2`). VC1's branch has since moved to `fba3bb18b`, which differs from `0f99737d0` only by VC1's own prep report in `docs/runs/phase6/vc1-voice-command.md`, so it was not taken in. The tree at `e3d17ec3e` (code and baselines) is `ffb00e5f11d72d4c65c5761104cc114d903154a9`; this report changes only this file, and the branch's final tree is the one at the tip of `prep/ag1-sizing-agent`.
 
+### 03-12-2026, Integration ahead-prep on J8's head (subagent of the lead's cloud session, worktree `ag1-sizing-agent`, Postgres 54357, app 3057)
+
+From the scratch branch `prep/ag1-sizing-agent` at **`c4fb9f18e`** (the premerge sha: the ahead-prep on VC1), [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice)'s ahead-prep. Skills: none loaded (none named for a prep lane).
+
+**The three merges.**
+1. `9a978b28b`: `origin/main` at **`0e0856ac1`** (VC1, the documents #367, the lint fix #368, J10 with 0353 to 0355, J5's cancel fix #370, HR3 with 0356 and 0357), by a merge commit. Conflicts: `copy-lint.config.json` through `merge-copylint.py` (413 keys of `main` plus AG1's `approveLines`, `openBuilder`, `backToInbox` and `startNewQuote`, 417, none twice); the four pictures of `admin-agents` and `price-master-read-only` (desktop-light and desktop-dark) taken from `main`, remade by the baseline runs; `docs/data/*` taken from `main`, then `pnpm db:docs` and `machines:docs`; the journal and snapshots by the renumbering. `en.json` merged on its own: every key and value of `main` kept, every key AG1 changed kept, none twice. `pnpm install --prefer-offline --frozen-lockfile` (nothing resolved); `node tools/integration/renumber-migrations.mjs origin/main c4fb9f18e`: 0353 → 0358, 0354 → 0359; `pnpm db:generate`: "No schema changes, nothing to migrate".
+2. `ef340e623`: J8's head `origin/prep/j8-dcr-loan-gates` at **`0c829d8f8`** (on `0e0856ac1`, D2's dispatch-list picture fix included; J8's migrations 0358 and 0359), by a second merge commit. Conflicts: `copy-lint.config.json` (a scratch copy of `merge-copylint.py` reading the marker `>>>>>>> 0c829d8f8…`; J8's 415 keys plus AG1's four, 419, none twice); `docs/data/data-dictionary.md` and `erd.md` from J8, then `pnpm db:docs` and `machines:docs`; the journal and snapshots by the renumbering. `en.json` merged on its own, checked as above. `node tools/integration/renumber-migrations.mjs 0c829d8f8 9a978b28b`: **`0358_ag1_sizing_filter_reasons` → `0360_ag1_sizing_filter_reasons`, `0359_ag1_sizing_reversal` → `0361_ag1_sizing_reversal`**, journal times 1796218363184 and 1796218364184, after J8's last (0359, 1796218362184); both SQL files byte for byte `c4fb9f18e`'s 0353 and 0354 (`cmp`). `pnpm db:generate`: "No schema changes, nothing to migrate". No document of the slice cites either number (`05-database.md` names `app.agent_note_reversal()`'s migration as AU1's), so nothing to correct.
+3. `4fe679531`: `origin/main` at **`42c7617c0`** (J8 #371 merged, after the journeys of desktop-light and the desktop-dark update run), by a third merge commit, at the lead's word. It changes only `docs/runs/phase4/j8-dcr-loan-gates.md` (J8's report `c2c174941`): `main` differs from `0c829d8f8` by that file alone, so no check below is affected; the desktop-dark verify and both phone runs ran on it.
+- AG1's own change over the new base is the same as over VC1's: `git diff 42c7617c0 HEAD --numstat` outside the pictures, migrations, `docs/data` and run files equals `git diff 0f99737d0 c4fb9f18e --numstat` line for line.
+- No checks file differs from J8's head or `main` (`git diff --name-only` names no `.github/`, `turbo.json`, vitest or Playwright config, `eslint.config.mjs`, `.gitleaksignore`, `pnpm-workspace.yaml`, `js-budget.json`, `lighthouserc.json` or `package.json`).
+
+**Every redefinition, against the latest on the merged tree.**
+- `app.agent_note_reversal()` (0361): the latest other definition is still AU1's 0321 (no migration of VC1, J10, HR3 or J8 names it). Diffed from the `create` to the file's end: 0361 is 0321's 87 lines, every one kept, plus the three lines of `when 'sales.quote.create'` (a quote of the company withdrawn); the signature, `security definer`, `search_path = ''`, the revoke and the grant to `app_user` are 0321's.
+- `agent_runs_filter_reason_check` (0360): the latest other definition is still 0212 (no migration of VC1, J10, HR3 or J8 names `filter_reason`). 0360's list is 0212's 20 reasons in order plus AG1's six, `NOT VALID` as before.
+- `app.platform_only_permissions()`: not touched by 0360 or 0361 (HR3's 0357 is now the latest).
+- 0360 and 0361 redefine no other function, check or foreign key.
+- Shared lists: `AGENT_MATRIX` (`packages/contracts/src/agent-principals.ts`) is `main`'s with AG1's two reads (`crm.lead.read`, `crm.account.read`) for `agent:sizing` only. The refusal sweep (`agent-refusals.test.ts`) is `main`'s file unchanged: VC1's `voice.command.propose`, `confirm` and `discard` and HR3's six `hr.incentive.*` inputs are kept.
+
+**`integrate.sh` parts** (each `heavy.sh bash tools/integration/integrate.sh`, in the background, fresh Postgres 54340, `urls_not_on_54340=0`), all on `ef340e623`'s tree:
+1. `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+2. `unit`: `=== INTEGRATION PARTIAL (unit)`. tokens 146, copy-lint 17, ui 107, voice 51, contracts 355, voice-agent 36, db 202, tally-connector 68 (1 skipped), field 68, domain 3,764, web 1,484 (1 skipped); all passed.
+3. `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 2,897 of 2,897 (93 files); domain 2,301 of 2,301 (152 files); web 604 passed, 2 skipped (54 files). `db:verify`: "every migration is applied as it is on disk". No flake needed a rerun.
+4. `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. Build with `.env` aside: rc=0. js-budget: "Every page is within its budget (112 pages)", `js-budget.json` unchanged. Gitleaks over the 58 commits after `main`: no leaks.
+
+**Journeys and Linux baselines**: for each project, `fresh-db.sh shakti-pg-ag1-sizing-agent 54357`, `pnpm db:migrate && pnpm db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`; then a fresh database again and the same without updating. The build is `ef340e623`'s code (`heavy.sh pnpm build`, a Turbo cache hit of part 4's build). AG1's `sizing-agent.spec.ts` (4 tests) and VC1's `voice-command.spec.ts` (2 tests) passed in every run.
+
+| Project | Update run | Pictures written | Verify run |
+|---|---|---|---|
+| desktop-light | 347 passed, 1 skipped | 3 changed | 347 passed, 1 skipped, nothing changed |
+| desktop-dark | 330 passed, 18 skipped | 3 changed | first: 326 passed, 1 failed, 1 flaky (below); again on a fresh database: 330 passed, 18 skipped, nothing changed |
+| phone | 330 passed, 18 skipped | 1 changed | 330 passed, 18 skipped, nothing changed |
+
+Every changed picture opened beside the one before it, and compared with AG1's own of `c4fb9f18e` outside the masked menu:
+- `agents.spec.ts/admin-agents` (light, dark): the merge took `main`'s; the new one is AG1's (with "What Sizing and Quote may do", 3,000 to 3,266 px tall). Against `c4fb9f18e`'s, only the menu's mask differs.
+- `price-master.spec.ts/price-master-read-only` (light, dark, phone): AG1's seeded "Sizing journey prices · Shakti Supreme · version 1 · Live" as on `c4fb9f18e`, with J8's two seeded items "Journey DCR panel" (`JRN-GATE-PNL`) and "Journey gated pump" (`JRN-GATE-PMP`) now in the list (the phone's 512 px taller by their two cards).
+- `sizing-agent.spec.ts/sizing-suggestion-builder` (light, dark): the menu's mask, and "Valid until 18-12-2026" becomes "19-12-2026" (193 and 86 pixels outside the menu).
+- Phone: only `price-master-read-only` changed (the menu is closed there).
+
+**The desktop-dark verify's one failure:** `subsidy.spec.ts/subsidy-return-dialog` (J4's journey, a serial group: its Project Manager step then failed on retry because the first try had already sent the approval). 14,567 pixels differed. The dialog's own text and controls were the same; only the masks of the page behind the dialog fell in other places, as J10's prep recorded for the same picture. The update run had matched the committed picture; the actual matched neither of the picture's two committed versions. A second full verify on a fresh database passed with nothing changed. **For the lead:** where the masks fall behind this dialog changes between runs. AG1 does not change this journey or page, and a prep lane changes no journey.
+
+**Still for the lead (from 02-12-2026):** the unmasked "Valid until" date in `sizing-suggestion-builder` moves each day (about 45 pixels a digit against the allowance of 300); mask it in a fix round.
+
+**Commits:** `9a978b28b`, `ef340e623` and `4fe679531` (the merges); `1a25fc600`, `7012a3228` and `bec3492e9` (desktop-light, desktop-dark and phone pictures, before their verify runs); this report. All pushed to `prep/ag1-sizing-agent` only.
+
+**Merged commits and tree:** `origin/main` `0e0856ac1`, J8's `0c829d8f8` and `main` `42c7617c0` (J8 #371). The tree at `bec3492e9` (code and baselines) is `8d3e89d888200cceecd15683fb101c1d1d26a945`. This report changes only this file, and the branch's final tree is the one at the tip of `prep/ag1-sizing-agent`.
+
 ## Review
 
 ### 02-12-2026, slice reviewer (cloud VM worktree `ag1-sizing-agent`, Postgres 54332), reviewed `24be52921`
