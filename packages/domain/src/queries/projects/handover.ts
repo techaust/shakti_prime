@@ -220,7 +220,7 @@ export async function listCmcRegister(
 }
 
 /** The register's rows of one state after the cursor, with each project's number. */
-export async function cmcRegisterRows(
+export function cmcRegisterRows(
   tx: RequestTx,
   entityId: number,
   state: CmcState,
