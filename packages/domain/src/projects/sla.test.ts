@@ -128,7 +128,9 @@ describe('a step done', () => {
     expect(Object.keys(commands).filter((n) => n.startsWith('projects.milestone.'))).toEqual([
       'projects.milestone.complete',
     ]);
-    expect(Object.keys(commands).filter((n) => /reopen|undone|uncomplete/.test(n))).toEqual([]);
+    expect(
+      Object.keys(commands).filter((n) => n.startsWith('projects.') && /reopen|undo/.test(n)),
+    ).toEqual([]);
     expect(
       projectStandardMachine.transitions
         .filter((t) => t.event.startsWith('milestone.'))

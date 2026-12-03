@@ -163,9 +163,9 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.orchestrator_open_steps(smallint, uuid[]) from public, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
+revoke execute on function app.orchestrator_open_steps(smallint, uuid[]) from public, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
-grant execute on function app.orchestrator_open_steps(smallint, uuid[]) to app_user, app_reader;
+grant execute on function app.orchestrator_open_steps(smallint, uuid[]) to app_user;
 --> statement-breakpoint
 
 -- 5. Who the notice of a late step is for, as the notify worker reads it (`notifications.send`):

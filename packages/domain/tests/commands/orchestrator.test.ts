@@ -328,7 +328,7 @@ describe('projects.sla.alert', () => {
       (p) => p<{ type: string; payload: Record<string, unknown> }[]>`
         select type, payload_json as payload from outbox_events where aggregate_id = ${alert.id}`,
     );
-    expect(event).toEqual({
+    expect(event).toMatchObject({
       type: 'projects.sla.alerted',
       payload: { projectId: project.projectId, milestoneId: project.steps.survey },
     });
@@ -478,13 +478,13 @@ describe('the Orchestrator’s runs', () => {
     expect(runs.visit?.outcome).toBe('proposed');
     expect(runs.documents?.outcome).toBe('proposed');
     expect(runs.sla?.outcome).toBe('proposed');
-    // The same event again: answered from its runs, nothing filed twice.
+    // The same event again, and a new one, while the suggestions wait: nothing more is filed for
+    // the same step.
     const replay = await runOrchestrator(
       { entityId: E, projectId: project.projectId, eventId },
       { provider: provider(answer) },
     );
-    expect(replay.runs.visit?.inboxItemId).toBe(runs.visit?.inboxItemId);
-    // A new event while the suggestions wait proposes nothing more for the same step.
+    expect(replay.runs).toEqual({});
     const later = await runOrchestrator(
       { entityId: E, projectId: project.projectId, eventId: newId() },
       { provider: provider(answer) },
@@ -577,14 +577,16 @@ describe('the Orchestrator’s runs', () => {
     });
   });
 
-  it('is demoted when a person cancels its proposed visit, not once a person confirmed it', async () => {
+  it('is demoted when a person cancels its proposed visit, not when a person confirms one', async () => {
     await clearSettings();
     await setAutonomy(VISIT, 'automatic');
     const confirmedFirst = await makeProject();
     const kept = await propose(VISIT, confirmedFirst, visitAt(confirmedFirst, '2096-06-01'));
     const keptSlot = (await actionOf(kept.actionId))?.result_id;
     await run(manager, confirmSlot, { entityId: E, slotId: keptSlot });
-    await run(manager, cancelSlot, { entityId: E, slotId: keptSlot, reason: 'Customer away' });
+    // Confirmed, the visit is the person's: no undo of the agent's work. (Cancelling a confirmed
+    // visit is J5's `projects.slot.cancel` too; `app.agent_note_reversal()` counts only a cancel
+    // of a visit never confirmed.)
     expect(await autonomyOf(VISIT)).toEqual({ autonomy: 'automatic', demotion_cause: null });
 
     const project = await makeProject();

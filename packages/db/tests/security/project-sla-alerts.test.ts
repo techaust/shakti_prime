@@ -224,7 +224,8 @@ describe('app.orchestrator_open_steps', () => {
         values (${runId}, ${E}, 'agent:orchestrator', ${agent}, 'project_orchestration', 'projects.sla.alert', 'proposed', 'suite')`;
       await m`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, created_by)
         values (${actionId}, ${E}, ${runId}, 'agent:orchestrator', 'projects.sla.alert',
-                ${JSON.stringify({ entityId: E, projectId: project.id, milestoneId: project.steps[0] })}::jsonb,
+                jsonb_build_object('entityId', ${E}::int, 'projectId', ${project.id}::text,
+                                   'milestoneId', ${project.steps[0]}::text),
                 'needs_approval', 'proposed', ${agent})`;
     });
     const open = (who: Principal, entityId = E) =>
