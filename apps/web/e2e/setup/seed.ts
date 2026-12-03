@@ -70,6 +70,8 @@ import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
 // H3 stock counts
 import { ensureStockCountJourneys } from './stock-counts';
+// H4 the Inventory home
+import { ensureInventoryHomeJourneys } from './inventory-home';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
 // HR1 people and leave
@@ -973,6 +975,10 @@ await ensureStockJourneys(ids.executive ?? '');
 // H3 stock counts
 progress('the stock count journeys');
 await ensureStockCountJourneys(ids.executive ?? '');
+
+// H4 the Inventory home
+progress('the Inventory home journeys');
+await ensureInventoryHomeJourneys(ids.executive ?? '');
 
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');

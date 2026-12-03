@@ -11536,6 +11536,6 @@
     "yes": "Yes",
     "download": "Download file",
     "fileName": "{report} {date}.csv",
-    "downloaded": "Your file is ready."
+    "downloaded": "The file is saved in your downloads."
   }
 }
