@@ -87,6 +87,8 @@ import { ensureReservationJourneys } from './reservations';
 import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
+// J10 DISCOM packs
+import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
@@ -1034,6 +1036,13 @@ await ensureSubsidyJourneys({
 // purchase order and dispatch journeys.
 progress('the dispatch gate journeys');
 await ensureDispatchGateJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
+// J10 DISCOM packs
+progress('the DISCOM pack journeys');
+await ensureDiscomPackJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',

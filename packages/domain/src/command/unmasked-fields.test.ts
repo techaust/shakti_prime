@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { uploadKey } from '../files/limits';
 import { maskInputIdentity, maskTypedIdentity } from '../privacy/input-masking';
-import { commands, getCommand } from './registry';
+import { commands } from './registry';
 
 /** A valid Aadhaar number (its Verhoeff check digit is 4). */
 const AADHAAR = '234567890124';
@@ -227,7 +227,29 @@ const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[
   { command: 'sales.target.set', path: 'startsOn', value: '2026-11-01' },
 ];
 
-const declared = Object.values(commands).flatMap((command) =>
+/**
+ * What this test reads of a command. The registry is read once, through this one narrow view: a
+ * value typed as the registry's union of every command's own type makes the type-aware lint walk
+ * every command's schema at each use, which outgrew the lint's heap.
+ */
+interface CommandView {
+  name: string;
+  input: z.ZodType;
+  unmaskedFields?: readonly string[];
+}
+
+const registry: ReadonlyMap<string, CommandView> = new Map(
+  Object.entries(commands as unknown as Record<string, CommandView>),
+);
+
+/** The registered command of a name; it throws when there is none, as `getCommand()` does. */
+function commandNamed(name: string): CommandView {
+  const command = registry.get(name);
+  if (command === undefined) throw new Error(`no command named ${name}`);
+  return command;
+}
+
+const declared = [...registry.values()].flatMap((command) =>
   (command.unmaskedFields ?? []).map((path) => ({ command, path })),
 );
 
@@ -237,14 +259,14 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
     for (const { command, path } of declared) {
       expect(fieldAt(command.input, path), `${command.name}: ${path}`).toBeDefined();
     }
-    for (const command of Object.values(commands)) {
+    for (const command of registry.values()) {
       const fields = command.unmaskedFields ?? [];
       expect(new Set(fields).size, command.name).toBe(fields.length);
     }
   });
 
   it('refuses a path the input does not have', () => {
-    const update = getCommand('org.entity.update');
+    const update = commandNamed('org.entity.update');
     expect(fieldAt(update.input, 'bankDetails.accountNumber')).toBeDefined();
     expect(fieldAt(update.input, 'bankDetails.accountNo')).toBeUndefined();
     expect(fieldAt(update.input, 'accountNumber')).toBeUndefined();
@@ -273,7 +295,7 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
   )(
     '$name leaves $path whole: the masker would change a valid value of it',
     ({ name, path, value }) => {
-      const command = getCommand(name);
+      const command = commandNamed(name);
       const field = fieldAt(command.input, path);
       expect(field, path).toBeDefined();
       // Arrays are passed through, so an example is one value: one cell of the import's rows.
@@ -302,14 +324,14 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
         );
       }
     }
-    const imports = getCommand('imports.job.create');
+    const imports = commandNamed('imports.job.create');
     expect(fieldAt(imports.input, 'rows')?.safeParse(FREE_TEXT).success).toBe(true);
   });
 
   it('would refuse an exemption of an object that holds a free-text field', () => {
     // `unmaskedFields: ['bankDetails']` would leave the branch, typed by a person, whole.
-    const bank = fieldAt(getCommand('org.entity.update').input, 'bankDetails');
-    const keys = fieldAt(getCommand('notifications.push.subscribe').input, 'keys');
+    const bank = fieldAt(commandNamed('org.entity.update').input, 'bankDetails');
+    const keys = fieldAt(commandNamed('notifications.push.subscribe').input, 'keys');
     if (bank === undefined || keys === undefined) throw new Error('the fields are missing');
     const free = leavesOf(bank, 'bankDetails')
       .filter((leaf) => leaf.schema.safeParse(FREE_TEXT).success)
@@ -322,7 +344,7 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
   it.each(MASKED_ON_PURPOSE)(
     '$command masks $path, a free-text field',
     ({ command: name, path }) => {
-      const command = getCommand(name);
+      const command = commandNamed(name);
       expect(command.unmaskedFields ?? []).not.toContain(path);
       expect(fieldAt(command.input, path)?.safeParse(FREE_TEXT).success).toBe(true);
     },
@@ -331,7 +353,7 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
   it.each(KEPT_EXAMPLES)(
     '$command keeps a valid $path through the masker: $value',
     ({ command: name, path, value }) => {
-      const command = getCommand(name);
+      const command = commandNamed(name);
       expect(command.unmaskedFields ?? []).not.toContain(path);
       const parsed = fieldAt(command.input, path)?.safeParse(value);
       expect(parsed?.success, `${name} ${path}`).toBe(true);
