@@ -323,6 +323,31 @@ Every new or changed picture opened, in each project:
 
 **Commits:** `33542155b` (the merge); `4d0055a97`, `774241977` and `15d158376` (the baselines of desktop-light, desktop-dark and phone); this report. All pushed.
 
+### 03-12-2026, integration prep: ahead-prepped on VC1 (subagent of the lead's cloud session, worktree `ag1-sizing-agent`, Postgres 54331, app 3031)
+
+From the scratch branch `prep/ag1-sizing-agent` at **`53607a581`** (the premerge sha: the slice's prep of 02-12-2026 on `e8073244f`), [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice)'s ahead-prep. Skills: none loaded (none named for a prep lane).
+
+**The two merges.**
+1. `b0a735c53`: `origin/main` at **`19776343d`** (HR2 #364, #363, #362 and the menu slice #352; last migration 0348, HR2's `0348_hr2_regularisation_decided_at`), by a merge commit. Conflicts: `copy-lint.config.json` through `merge-copylint.py` (404 keys of `main` plus AG1's `approveLines`, `openBuilder`, `backToInbox` and `startNewQuote`, 408, none twice); the four pictures of `admin-agents` and `price-master-read-only` (desktop-light and desktop-dark) taken from `main`, to be remade by the baseline runs; `docs/data/*` taken from `main`, then `pnpm db:docs`; the journal and snapshots by the renumbering. `pnpm install --prefer-offline --frozen-lockfile` (nothing resolved); `node tools/integration/renumber-migrations.mjs origin/main 53607a581`: `0345_ag1_sizing_filter_reasons` → 0349, `0346_ag1_sizing_reversal` → 0350; `pnpm db:generate`: "No schema changes, nothing to migrate".
+2. `4e049dbf2`: VC1's head `origin/feat/vc1-voice-command` at **`0f99737d0`** (on `19776343d`; VC1's migrations 0349 to 0352), by a second merge commit. Conflicts: `copy-lint.config.json` (its marker renamed to `>>>>>>> origin/main` for `merge-copylint.py`; VC1's 405 keys plus AG1's four, 409, none twice); `docs/data/*` from VC1, then `pnpm db:docs`; the journal and snapshots by the renumbering. `pnpm install --prefer-offline --frozen-lockfile` (nothing resolved); `node tools/integration/renumber-migrations.mjs 0f99737d0 b0a735c53` (the branch before this merge, so the script removes the 0349 and 0350 files of the first merge; the SQL it writes is the same as `53607a581`'s, compared byte for byte): **`0349_ag1_sizing_filter_reasons` → `0353_ag1_sizing_filter_reasons`, `0350_ag1_sizing_reversal` → `0354_ag1_sizing_reversal`**, journal times 1796215105589 and 1796215106589, after VC1's last (1796215104589). `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs`. No document of the slice cites either number (`05-database.md`'s 0345 to 0348 are HR2's), so nothing to correct.
+- Typecheck at once (`heavy.sh pnpm typecheck`): 12 of 12 tasks.
+- No checks file differs from VC1's head (`git diff 0f99737d0 --name-only` names no `.github/`, `turbo.json`, vitest or Playwright config, `eslint.config.mjs`, `.gitleaksignore`, `pnpm-workspace.yaml`, `js-budget.json`, `lighthouserc.json` or `package.json`).
+
+**Every redefinition, against the latest on the merged tree.**
+- `app.agent_note_reversal()` (0354): the latest other definition is still AU1's 0321 (neither HR2 nor VC1 names it). Diffed from the `create` to the file's end: 0354 is 0321's 87 lines, every one kept, plus the three lines of `when 'sales.quote.create'` (a quote of the company withdrawn); the signature, `security definer`, `search_path = ''`, the revoke and the grant to `app_user` are 0321's.
+- `agent_runs_filter_reason_check` (0353): the latest other definition is still 0212 (the Concierge's; no migration of HR2 or VC1 names `filter_reason`). 0353's list is 0212's 20 reasons in order plus AG1's six, `NOT VALID` as before.
+- `app.platform_only_permissions()`: not touched by 0353 or 0354 (J7's 0342 stays the latest).
+- 0353 and 0354 redefine no other function, check or foreign key.
+- Shared lists: `AGENT_MATRIX` (`packages/contracts/src/agent-principals.ts`) is VC1's with AG1's two reads for `agent:sizing` only. The refusal sweep (`agent-refusals.test.ts`) is VC1's file unchanged: VC1's `voice.command.propose`, `confirm` and `discard` inputs and the voice session's list with `voice.command.propose` are kept. `AGENT_FILTER_REASON_VALUES`, `AGENT_DEFAULTS`, the contracts and domain indexes, `reader-parity.test.ts`, the journey seed and users add AG1's entries once to VC1's. `en.json` parses with no key twice. Journey users: no `key` twice; AG1's phones `98765 46001` to `46012` appear nowhere else (`98765 40051` to `40053` are each used twice, as on `main` `19776343d`, not by this merge).
+
+**`integrate.sh` parts** (each `heavy.sh bash tools/integration/integrate.sh`, in the background, fresh Postgres 54340, `urls_not_on_54340=0`):
+1. `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0. No Prettier finding.
+2. `unit`: `=== INTEGRATION PARTIAL (unit)`. tokens 146, copy-lint 17, ui 107, voice 51, contracts 355, voice-agent 36, db 200, tally-connector 68 (1 skipped), field 68, domain 3,712, web 1,470 (1 skipped); all passed.
+3. `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 2,824 of 2,824 (90 files); domain 2,229 of 2,229 (149 files); web 595 passed, 2 skipped (52 files). `db:verify`: "every migration is applied as it is on disk".
+4. `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. Build with `.env` aside: rc=0. js-budget: "Every page is within its budget (110 pages)", `js-budget.json` unchanged. Gitleaks over the 54 commits after `main`: no leaks.
+
+JOURNEYS_PLACEHOLDER
+
 ## Review
 
 ### 02-12-2026, slice reviewer (cloud VM worktree `ag1-sizing-agent`, Postgres 54332), reviewed `24be52921`
