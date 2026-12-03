@@ -391,3 +391,6 @@ Reviewed `ae6d6ed1` against `origin/main` (`git diff origin/main...HEAD`, 88 fil
 - **Builds and checks:** I did not run the Linux baselines, `pnpm build`, `js-budget`, typecheck or lint again. The builder's results stand.
 - **Performance:** I did not run the `EXPLAIN (ANALYZE)` spike again. The builder's figures stand.
 - **The live model:** I made no call to it (G6's live eval).
+
+### 03-12-2026, the lead's cloud VM (Postgres 54331, recreated empty): re-check of the fixes (in progress)
+Re-checking `c97eb751..d20b6301` against the nine findings above. The security suite is running on the slot's database; the full entry follows when it ends.
