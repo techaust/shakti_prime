@@ -392,6 +392,50 @@ Opus 5.5 at high, lane 368, from `faba4c1c1` (the fix round, accepted by the lea
 - On phone, `dispatch-gates-panels.png` shows the line table's last column cut at "₹20,000." (D2's sheet table scrolls sideways on a narrow screen), and the serial's mask leaves a sliver of the label beside it.
 - On phone, `serial-dcr.png` keeps its movement card unmasked except the date. It shows only fixed seed data: serial `JDG-R-0103` and the seeded Inventory Manager.
 
+### Integration prep (ahead of VC1), 03-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031)
+Opus 5.5 at high, on the scratch branch `prep/j8-dcr-loan-gates` made from `feat/j8-dcr-loan-gates` (`a08d476ec`), which is not pushed to. The VM restarted at about 01:05 UTC part-way through; a second agent finished the journeys. Nothing in the slice's code changed; no Prettier finding.
+
+**Taking `main` and VC1's head** (slice-integration §5, the ahead-prep paragraph)
+- `main` at `19776343d` (HR2 #364, #363, the menu slice #352, #362), taken by the merge commit `80be4ccb3`.
+- VC1's head `0f99737d0` (`feat/vc1-voice-command`), taken by the merge commit `612adde50`. VC1's head then moved to `fba3bb18b`, which adds only VC1's prep report to its run file; it was taken by the merge commit `87ba9d04d`, which changes nothing else.
+- Conflicts in both merges: `en.json` (`merge-json.py`), `copy-lint.config.json` (`merge-copylint.py`), `docs/data/` (the other side's, then `pnpm db:docs`), the migration journal and snapshots (by the renumbering). The main merge also had the desktop catalogue pictures `catalogue-read-only.png` (binary; `main`'s taken, and J8's rows restored by the update run below). After the merges, every key of `main`, VC1 and J8 is in `en.json` (9,759 keys, no duplicate) and every name of the three sides is in the copy-lint button pattern (407 names, no duplicate); the command registry has 384 entries, none twice.
+- `renumber-migrations.mjs` against `origin/main` (premerge `a08d476ec`), then against `origin/feat/vc1-voice-command` (premerge `80be4ccb3`): `j8_dcr_certificate` is now **0353** and `j8_dcr_loan_gates_rls` is now **0354**, after VC1's 0352. Journal times are 1796215105589 and 1796215106589, after 0352's 1796215104589. The snapshots chain: 0353's `prevId` is 0352's `id`, and 0354's `prevId` is 0353's `id`.
+- `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` was run. DATABASE §4.1's J8 rows cite 0354; no other document cites J8's numbers.
+
+**Redefinitions checked** (each J8 body in 0354 diffed against the latest definition on `main` and VC1's head)
+- `app.dispatch_gate()`: the latest is still D2's 0316. Every line is kept; J8 adds 23 lines (the `v_loan` and `v_dcr` declarations, the loan gate and the DCR check).
+- `app.dispatch_depart()`: the latest is still 0306. Every line is kept; J8 adds two (`perform app.dcr_dispatch_stamp(v_d)` and its comment).
+- `app.subsidy_applications_guard()`: the latest is still J4's 0340. Every line is kept except the two-line comment J8 rewords; J8 adds the `app.dcr_project_check()` refusal.
+- `app.platform_only_permissions()`: not touched by J8 (J7's 0342 is the latest). None of 0347 to 0352 (HR2, VC1) touches `serials`, `dispatches`, `subsidy_applications` or any J8 function. J8 adds no foreign key; its one check, `serials_dcr_certificate_no_check`, is new.
+- `pnpm typecheck` right after the merges (through the lock): 12 tasks successful.
+
+**`integrate.sh` in four parts** (through `heavy.sh`, each in the background, at `612adde50`; the later merge `87ba9d04d` changes only VC1's run file, so they were not run again)
+- Part 1, "install lint format copylint generated typecheck": every step rc=0. `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Prettier: "All matched files use Prettier code style!".
+- Part 2, "unit": rc=0. `=== INTEGRATION PARTIAL (unit)`. Counts: tokens 146, copy-lint 17, ui 107, voice 51, voice-agent 36, contracts 355, db 200, tally-connector 68 (1 skipped), domain 3669 (144 files), web 1468 (1 skipped, 199 files).
+- Part 3, "security dbverify": both rc=0. `=== INTEGRATION PARTIAL (security dbverify)`. Counts: db 2839 (91 files), domain 2232 (149 files), web 595 (2 skipped, 52 files). `db:verify`: "every migration is applied as it is on disk".
+- Part 4, "audit build jsbudget gitleaks": every step rc=0. `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. `js-budget`: "Every page is within its budget (110 pages)", so `js-budget.json` is unchanged. Gitleaks: 60 commits scanned, no leaks.
+
+**Journeys and Linux baselines** (each run on a fresh slot database: `fresh-db.sh shakti-pg-j8-dcr-loan-gates 54331`, `db:migrate`, `db:seed`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`; every journey)
+
+| Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+|---|---|---|
+| desktop-light | 335 passed, 1 skipped; 4 changed | 335 passed, 1 skipped; nothing written (third run, below) |
+| desktop-dark | 319 passed, 17 skipped; 4 changed (a fifth put back, below) | 319 passed, 17 skipped; nothing written |
+| phone | 319 passed, 17 skipped; nothing changed | 319 passed, 17 skipped; nothing written |
+
+- Changed on both desktop projects, each opened and compared with its old picture:
+  - `dispatch-gates.spec.ts`: `dispatch-gates-loan.png`, `dispatch-gates-panels.png` and `serial-dcr.png`. Only the menu's masked box differs: it is 34 px taller, from the menu `main` and VC1 bring in.
+  - `catalogue.spec.ts/catalogue-read-only.png`: J8's two seed items, "Journey DCR panel" (`JRN-GATE-PNL`) and "Journey gated pump" (`JRN-GATE-PMP`), are back in their code order, with the rows below moved down; the merge had taken `main`'s picture without them. The dark picture also differs by anti-aliasing beside the filters, with nothing visible.
+- Commits: `34827e828` (desktop-light), `807d57102` (desktop-dark).
+
+**For the lead** (not caused by the merge; not fixed here)
+- D2's `dispatch.spec.ts/dispatch-list.png` caught J8's panel dispatch again, as the earlier prep warned: a second Ready row, "Journey panel rooftop … G011" (light) or "G012" (dark).
+  - desktop-light: the first two verify runs failed on it (18,574 pixels different; the retry then fails because the first attempt already made the dispatch); the second was cut off by the VM restart. The third verify passed.
+  - desktop-dark: the update run wrote the picture with the extra row; I put back the picture from before, and the verify passed.
+  - It depends on timing between `dispatch-gates.spec.ts` and `dispatch.spec.ts` on two workers, so CI can hit it. The fix is to scope that picture to D2's own row, or to mask the other rows, in D2's spec or J8's.
+
+**Final tree** after the pictures (`807d57102`): `3fd66c438516e20e9417af0703548b424653a13b`. The report commit after it changes only this file.
+
 ## Review
 
 ### Tier A review, 02-12-2026, the lead's cloud VM (worktree on Postgres 54347), Opus 5.5 at high
