@@ -86,4 +86,3 @@ export const SlaAlertDto = z
   })
   .strict();
 export type SlaAlertDto = z.infer<typeof SlaAlertDto>;
-

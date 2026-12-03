@@ -41,11 +41,7 @@ describe('stepClock', () => {
   });
 
   it('runs on through a skipped step, which records no time', () => {
-    const steps = [
-      step(1, 'done', '2031-03-02T12:00:00'),
-      step(2, 'skipped'),
-      step(3, 'open'),
-    ];
+    const steps = [step(1, 'done', '2031-03-02T12:00:00'), step(2, 'skipped'), step(3, 'open')];
     const clock = stepClock(project(), steps, [], ist('2031-03-10T12:00:00'), DAYS);
     expect(clock).toMatchObject({ stepId: 'step-3', daysWaited: 8, late: true });
   });
@@ -70,7 +66,13 @@ describe('stepClock', () => {
 
   it('is never late for a completed or cancelled project', () => {
     for (const state of ['completed', 'cancelled']) {
-      const clock = stepClock(project({ state }), [step(1, 'open')], [], ist('2032-01-01T10:00:00'), DAYS);
+      const clock = stepClock(
+        project({ state }),
+        [step(1, 'open')],
+        [],
+        ist('2032-01-01T10:00:00'),
+        DAYS,
+      );
       expect(clock?.late).toBe(false);
     }
   });
@@ -97,17 +99,17 @@ describe('stepClock', () => {
   });
 
   it('has no clock when no step is open', () => {
-    expect(stepClock(project(), [step(1, 'done', '2031-03-02T10:00:00')], [], new Date(), DAYS)).toBe(
-      undefined,
-    );
+    expect(
+      stepClock(project(), [step(1, 'done', '2031-03-02T10:00:00')], [], new Date(), DAYS),
+    ).toBe(undefined);
   });
 });
 
 describe('currentStep and istDaysBetween', () => {
   it('takes the first open step by position, whatever the order given', () => {
-    expect(currentStep([step(3, 'open'), step(1, 'done', '2031-03-02T10:00:00'), step(2, 'open')])?.id).toBe(
-      'step-2',
-    );
+    expect(
+      currentStep([step(3, 'open'), step(1, 'done', '2031-03-02T10:00:00'), step(2, 'open')])?.id,
+    ).toBe('step-2');
   });
 
   it('counts days at midnight in India, not in UTC', () => {

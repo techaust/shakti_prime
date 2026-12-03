@@ -323,9 +323,9 @@ export type AgentRunDto = z.infer<typeof AgentRunDto>;
 export const InboxSummaryDto = z
   .object({
     name: InboxFieldNameSchema,
-    kind: z.enum(['person', 'code', 'template']),
+    kind: z.enum(['person', 'code', 'template', 'crew']),
     value: z.string().max(64).nullable(),
-    /** A person's name when the caller reads it, or a WhatsApp template's label. */
+    /** A person's or crew's name when the caller reads it, or a WhatsApp template's label. */
     label: z.string().nullable(),
   })
   .strict();

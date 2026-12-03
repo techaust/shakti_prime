@@ -328,6 +328,22 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
       // AU1: an agent ran a proposal on its own: the person the work was for, else the lead's
       // owner now; once an action. A proposal about a customer has no lead to point at and is
       // never run on its own (`REVERSALS`), so it tells no one.
+      if (input.subjectType === 'project') {
+        // AG2: the Orchestrator's work on a project: its owner, else the company's writers of
+        // projects (`app.notice_project_people()`); once an action.
+        const people = (await ctx.tx.execute(
+          sql`select user_id, account_id
+                from app.notice_project_people(${input.entityId}::smallint, ${input.subjectId}::uuid)`,
+        )) as unknown as { user_id: string; account_id: string }[];
+        return people.map((p) => ({
+          userId: p.user_id,
+          type: 'agent_acted',
+          subjectType: 'project',
+          subjectId: input.subjectId,
+          payload: { accountId: p.account_id, projectId: input.subjectId },
+          dedupeKey: `agent_acted:${input.actionId}`,
+        }));
+      }
       if (input.subjectType !== 'opportunity') return [];
       const lead = await leadNow(ctx, input.entityId, input.subjectId);
       const userId = input.assigneeId ?? lead?.ownerId ?? null;
@@ -342,6 +358,22 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           dedupeKey: `agent_acted:${input.actionId}`,
         },
       ];
+    }
+    case 'projects.sla.alerted': {
+      // AG2: a step past its days: the person the alert was raised to (the project's owner then),
+      // else the company's General Managers, while it stands; once an alert.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id, project_id
+              from app.notice_sla_people(${input.entityId}::smallint, ${input.alertId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string; project_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'project_step_late',
+        subjectType: 'project_sla_alert',
+        subjectId: input.alertId,
+        payload: { accountId: p.account_id, projectId: p.project_id },
+        dedupeKey: `project_step_late:${input.alertId}`,
+      }));
     }
     case 'agents.autonomy.demoted': {
       // AU1: an action type went back to asking for approval: every Executive of the company,

@@ -12,6 +12,7 @@ import { schema } from '@shakti/db';
 import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
+import { recordReversal } from '../agents/demotion';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
   checkVisit,
@@ -242,6 +243,8 @@ export const cancelSlot = defineCommand({
       stateChangedAt: ctx.now,
       cancelReason: input.reason,
     });
+    // AG2: a person cancelling a visit the Orchestrator proposed on its own demotes it (AU1).
+    await recordReversal(ctx, 'projects.slot.propose', written.entityId, written.id);
     ctx.audit({
       aggregateType: 'schedule_slot',
       aggregateId: row.id,

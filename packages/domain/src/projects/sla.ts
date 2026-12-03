@@ -65,7 +65,11 @@ export function istDaysBetween(from: Date, to: Date): number {
 }
 
 /** When the current step became current. */
-export function stepSince(project: ClockProject, steps: readonly ClockStep[], step: ClockStep): Date {
+export function stepSince(
+  project: ClockProject,
+  steps: readonly ClockStep[],
+  step: ClockStep,
+): Date {
   let since = project.createdAt.getTime();
   for (const s of steps) {
     if (s.position < step.position && s.state === 'done' && s.doneAt !== null) {
@@ -92,9 +96,7 @@ export function stepClock(
   const since = stepSince(project, steps, step);
   const daysWaited = Math.max(0, istDaysBetween(since, now));
   const today = istDay(now);
-  const visitPending = visits.some(
-    (v) => v.milestoneId === step.id && istDay(v.startsAt) >= today,
-  );
+  const visitPending = visits.some((v) => v.milestoneId === step.id && istDay(v.startsAt) >= today);
   const late = project.state === 'active' && !visitPending && daysWaited > slaDays;
   return {
     stepId: step.id,

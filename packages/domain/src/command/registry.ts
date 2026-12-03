@@ -394,6 +394,8 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// AG2 the Project Orchestrator.
+import { alertLateStep, dismissLateStep } from '../commands/projects/sla-alerts';
 // J4 PM Surya Ghar and subsidy gates.
 import {
   approveSubsidyFeasibility,
@@ -843,6 +845,9 @@ export const commands = Object.freeze({
   [signOffPromotion.name]: signOffPromotion,
   [checkDemotions.name]: checkDemotions,
   [noteReversal.name]: noteReversal,
+  // AG2 the Project Orchestrator: a late step's alert and its dismissal.
+  [alertLateStep.name]: alertLateStep,
+  [dismissLateStep.name]: dismissLateStep,
 } as const satisfies Record<string, AnyCommand>);
 
 /**
