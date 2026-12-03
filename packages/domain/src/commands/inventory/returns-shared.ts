@@ -41,6 +41,7 @@ const CONFLICTS: ReadonlySet<ReturnRefusal> = new Set<ReturnRefusal>([
   'return_dispatch_invalid',
   'return_receipt_invalid',
   'return_order_state',
+  'return_order_invoiced',
   'return_order_closed',
   'return_serial_invalid',
   'return_exceeds_delivered',

@@ -1495,7 +1495,8 @@ revoke execute on function app.stock_return_set_lines(uuid, jsonb) from public, 
 
 --     app.stock_return_create(id, company, kind, source, reason, lines): a return in `draft`. A
 --     customer return from a delivered delivery or collection of the company whose order is partly
---     or wholly dispatched (return_dispatch_invalid, return_order_state); a supplier return from a
+--     or wholly dispatched (return_dispatch_invalid, return_order_state; an invoiced or closed order,
+--     return_order_invoiced, needs Tally's credit note first: the client's open point); a supplier return from a
 --     posted receipt of the company whose purchase order is not closed or cancelled (a fault found
 --     after the order is closed is R3's claim: return_receipt_invalid, return_order_closed). The
 --     hub is the dispatch's or the receipt's. Numbered in its company from 1 with no gaps, under
@@ -1531,6 +1532,9 @@ begin
     if not found or v_src.entity_id <> p_entity or v_src.kind not in ('delivery', 'collect')
        or v_src.state <> 'delivered' then
       perform app.stock_refuse('return_dispatch_invalid');
+    end if;
+    if v_src.order_state in ('invoiced', 'closed') then
+      perform app.stock_refuse('return_order_invoiced');
     end if;
     if v_src.order_state not in ('partially_dispatched', 'dispatched') then
       perform app.stock_refuse('return_order_state');
@@ -1647,6 +1651,9 @@ begin
   select so.id, so.state into v_order
     from public.dispatches d join public.sales_orders so on so.id = d.sales_order_id
    where d.id = v_r.dispatch_id;
+  if v_order.state in ('invoiced', 'closed') then
+    perform app.stock_refuse('return_order_invoiced');
+  end if;
   if v_order.state not in ('partially_dispatched', 'dispatched') then
     perform app.stock_refuse('return_order_state');
   end if;

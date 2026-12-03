@@ -13,6 +13,8 @@ import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
+import { listSurplusSuggestions } from '../../../../../actions/returns';
+import { OrderReturns } from '../../../../../components/returns/order-returns';
 import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
 import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
@@ -83,6 +85,17 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
         : undefined,
     ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
+  // R2: the leftover stock of the order's items, for a reader of stock on an order past its draft.
+  const orderItems = order.ok
+    ? order.data.lines.flatMap((l) => (l.itemId === null ? [] : [[l.itemId, l.description]]))
+    : [];
+  const leftovers =
+    readsStock && order.ok && !['draft', 'cancelled'].includes(order.data.state) && orderItems.length > 0
+      ? await listSurplusSuggestions({
+          entityId,
+          itemIds: [...new Set(orderItems.map(([id]) => id ?? ''))],
+        })
+      : undefined;
   const t = await getTranslations('orders');
   // J1: the order's project, or Start project for a manager when a confirmed order has none.
   let projectPart: ReactNode;
@@ -131,6 +144,15 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
           salesOrderId={orderId}
           data={dispatches.data}
           canDispatch={canDispatch}
+        />
+      ) : null}
+      {dispatches?.ok === true && order.data.state !== 'draft' ? (
+        <OrderReturns
+          entityId={entityId}
+          dispatches={dispatches.data.dispatches}
+          canReturn={canAdjust}
+          suggestions={leftovers?.ok === true ? leftovers.data : undefined}
+          itemNames={Object.fromEntries(orderItems)}
         />
       ) : null}
       {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}

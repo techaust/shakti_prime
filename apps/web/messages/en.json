@@ -924,7 +924,8 @@
     "surplus_dispatch_invalid": "Leftover stock can be added only to a delivery or collection still being picked.",
     "surplus_serial_on_dispatch": "A serial number taken from leftover stock stays on the dispatch. Cancel the dispatch to put it back.",
     "stock_surplus_bin": "A bin for leftover stock takes stock only as leftovers, a count or an adjustment. Choose another bin.",
-    "stock_surplus_only": "Leftover stock is logged and used only from its own screens. Open Leftover stock to do this."
+    "stock_surplus_only": "Leftover stock is logged and used only from its own screens. Open Leftover stock to do this.",
+    "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return."
   },
   "auth": {
     "signIn": {
@@ -1049,6 +1050,8 @@
     "inventoryWarranty": "Warranty claims",
     "financeAgeing": "Payments due by age",
     "inventoryDispatch": "Dispatch",
+    "inventoryReturns": "Returns",
+    "inventorySurplus": "Leftover stock",
     "inventoryCounts": "Stock counts",
     "stockValuationChecks": "Month-end stock check",
     "myExpenses": "My expenses",
@@ -1177,6 +1180,8 @@
       "inventoryWarranty": "See warranty claims by where they stand, and take each to its next step.",
       "financeAgeing": "What each customer still owes, by how long ago it fell due",
       "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
+      "inventoryReturns": "Take back goods from customers and send faulty goods back to suppliers.",
+      "inventorySurplus": "See leftover stock at each hub and use it on the next dispatch.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
       "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end.",
       "myExpenses": "Claim what you spent for work, with a receipt for each spend.",
@@ -8515,7 +8520,9 @@
       "reverseIntro": "Its goods leave stock and the order expects them again. Say why, for the record.",
       "reason": "Reason",
       "reverseConfirm": "Reverse receipt",
-      "reversedToast": "Receipt {number} reversed."
+      "reversedToast": "Receipt {number} reversed.",
+      "returnToSupplier": "Return to supplier",
+      "returnLabel": "Return goods of receipt {number} to the supplier"
     }
   },
   "inventory": {
@@ -11619,6 +11626,229 @@
       "waiting": "Waiting for approval",
       "notSent": "Not sent yet",
       "answerDays": "Usual days from sending to answer (median)"
+    }
+  },
+  "returns": {
+    "title": "Returns",
+    "intro": "Goods customers send back after delivery, and goods going back to suppliers. Record a customer return from a delivered dispatch, and a supplier return from a receipt.",
+    "companies": "Companies",
+    "sections": "Returns by stage",
+    "kindFilter": "Kind of return",
+    "views": {
+      "open": "Open",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "kindFilters": {
+      "all": "All",
+      "customer": "From customers",
+      "supplier": "To suppliers"
+    },
+    "empty": {
+      "open": "No return is open.",
+      "done": "No return is done yet.",
+      "cancelled": "No return was cancelled."
+    },
+    "columns": {
+      "return": "Return",
+      "from": "From",
+      "hub": "Hub",
+      "qty": "Quantity",
+      "state": "Status",
+      "made": "Made"
+    },
+    "number": "Return {number}",
+    "kinds": {
+      "customer": "From a customer",
+      "supplier": "To a supplier"
+    },
+    "fromDispatch": "Dispatch {number}",
+    "fromReceipt": "Receipt {number}",
+    "lineQty": "{qty} on {lines, plural, one {# line} other {# lines}}",
+    "states": {
+      "draft": "Being prepared",
+      "received": "Received",
+      "closed": "Closed",
+      "sent": "Sent to the supplier",
+      "cancelled": "Cancelled"
+    },
+    "recordReturn": "Record a return",
+    "sheet": {
+      "title": "Return",
+      "heading": "Return {number}",
+      "intro": "What came back or is going back, and what was decided of each line.",
+      "back": "Back to returns",
+      "kind": "Kind",
+      "from": "From",
+      "order": "Order",
+      "customer": "Customer",
+      "hidden": "Not shown to you",
+      "purchaseOrder": "Purchase order",
+      "vendor": "Vendor",
+      "hub": "Hub",
+      "reason": "Why",
+      "value": "Value at the receipt’s rate",
+      "vehicle": "Vehicle",
+      "ewayBill": "E-way bill",
+      "made": "Made",
+      "received": "Received",
+      "closed": "Closed",
+      "sent": "Sent",
+      "cancelReason": "Why it was cancelled",
+      "linesCaption": "Lines of the return",
+      "item": "Item",
+      "qty": "Quantity",
+      "bin": "Bin",
+      "decided": "Decided",
+      "serials": "Serials: {serials}",
+      "noBin": "Not yet in a bin",
+      "decisions": "To storage {storage}, to leftover stock {surplus}, written off {scrapped}"
+    },
+    "decisions": {
+      "storage": "Back to storage",
+      "surplus": "To leftover stock",
+      "scrapped": "Written off"
+    },
+    "actions": {
+      "receive": "Receive",
+      "send": "Send to supplier",
+      "decide": "Decide {item}",
+      "cancel": "Cancel return",
+      "receiveTitle": "Receive return {number}",
+      "receiveIntro": "The goods go into the hub’s quarantine bin until you decide each line. The order is owed these goods again.",
+      "receiveConfirm": "Receive",
+      "received": "Return {number} received.",
+      "sendTitle": "Send return {number}",
+      "sendIntro": "The goods leave for the supplier. Above the e-way bill limit, enter the e-way bill, its validity and the vehicle.",
+      "sendConfirm": "Send",
+      "sent": "Return {number} sent to the supplier.",
+      "vehicle": "Vehicle number",
+      "vehicleHelper": "As on the registration plate, for example MH15AB1234.",
+      "ewbNo": "E-way bill number",
+      "ewbNoHelper": "Twelve digits, from Tally or the e-way bill portal.",
+      "ewbValidUntil": "E-way bill valid until",
+      "cancelTitle": "Cancel return {number}",
+      "cancelIntro": "Nothing has moved yet. Say why the return is cancelled.",
+      "cancelConfirm": "Cancel return",
+      "cancelled": "Return {number} cancelled.",
+      "reason": "Why",
+      "decideTitle": "Decide {item}",
+      "decideIntro": "{left} still to decide. Send it back to storage, keep it as leftover stock at no value, or write it off.",
+      "decideConfirm": {
+        "storage": "Move to storage",
+        "surplus": "Keep as leftover",
+        "scrapped": "Write off"
+      },
+      "decided": "{item} decided.",
+      "decision": "What to do",
+      "serials": "Serial numbers",
+      "qty": "Quantity",
+      "bin": "Storage bin",
+      "writeOffReason": "Why it is written off"
+    },
+    "form": {
+      "title": "Record a return",
+      "customerHeading": "Return from dispatch {number}",
+      "supplierHeading": "Return to the supplier from receipt {number}",
+      "customerIntro": "Enter what the customer sends back. It comes into {hub}’s quarantine bin when you receive it.",
+      "supplierIntro": "Enter what goes back to the supplier from {hub}.",
+      "closed": {
+        "customer": "Goods can come back only from a delivery or collection that has been delivered.",
+        "supplier": "Goods can go back only from a receipt that still stands, on a purchase order not yet closed."
+      },
+      "available": "Up to {qty} can come back.",
+      "serials": "Serial numbers",
+      "serialsHelper": "Scan or type each serial number that comes back.",
+      "qty": "Quantity",
+      "qtyHelper": "Leave empty when none of it comes back.",
+      "bin": "From bin",
+      "reason": "Why it comes back",
+      "reasonHelper": "At least three characters.",
+      "nothing": "Enter a quantity or a serial number on at least one line.",
+      "createCustomer": "Record return",
+      "createSupplier": "Record return"
+    },
+    "surplus": {
+      "title": "Leftover stock",
+      "intro": "Material a job did not use, kept apart at no value. A later dispatch of the same item can take it.",
+      "logHeading": "Log leftovers",
+      "dispatchNo": "Dispatch number",
+      "dispatchNoHelper": "The delivered dispatch the leftovers came back from.",
+      "logLeftovers": "Log leftovers",
+      "sections": "Leftover stock by status",
+      "caption": "Leftover stock",
+      "columns": {
+        "item": "Item",
+        "hub": "Hub",
+        "qty": "Quantity",
+        "source": "From",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "empty": {
+        "available": "No leftover stock is available.",
+        "held": "No leftover stock is held for a dispatch.",
+        "reused": "No leftover stock has been used yet.",
+        "scrapped": "No leftover stock has been written off."
+      },
+      "writeOff": "Write off",
+      "writeOffLabel": "Write off leftover {item}",
+      "writeOffTitle": "Write off leftover {item}",
+      "writeOffIntro": "{qty} at {hub}. It leaves the leftover stock for good.",
+      "writeOffConfirm": "Write off",
+      "writtenOff": "Leftover {item} written off.",
+      "qty": "Quantity",
+      "reason": "Why it is written off"
+    },
+    "surplusStates": {
+      "available": "Available",
+      "held": "Held for a dispatch",
+      "reused": "Used on a dispatch",
+      "scrapped": "Written off"
+    },
+    "sources": {
+      "dispatch": "A dispatch",
+      "order": "An order",
+      "return": "A return",
+      "count": "A stock count",
+      "adjustment": "An adjustment"
+    },
+    "log": {
+      "title": "Log leftovers",
+      "heading": "Leftovers from dispatch {number}",
+      "intro": "Enter what came back unused. It goes into {hub}’s bin for leftover stock, at no value.",
+      "noDispatch": "No delivered dispatch has the number {number}. Check the number on the challan.",
+      "notDelivered": "Leftovers can be logged only from a delivery or collection that has been delivered.",
+      "serials": "Serial numbers",
+      "serialsHelper": "Scan or type each serial number that came back.",
+      "qty": "Quantity",
+      "qtyHelper": "Up to {qty}. Leave empty when none came back.",
+      "note": "Note",
+      "nothing": "Enter a quantity or a serial number for at least one item.",
+      "submit": "Log leftovers"
+    },
+    "leftovers": {
+      "heading": "Leftover stock",
+      "intro": "Leftover stock of these items, kept at no value. Use it on this dispatch in place of reserved stock.",
+      "atHub": "{qty} at {hub}",
+      "held": "{qty} taken for this dispatch",
+      "use": "Use leftover stock",
+      "useLabel": "Use leftover {item}",
+      "putBack": "Put back",
+      "putBackLabel": "Put back leftover {item}",
+      "putBackDone": "Leftover {item} put back.",
+      "putBackFailed": "We couldn’t put the leftover stock back. Refresh the page and try again.",
+      "useTitle": "Use leftover {item}",
+      "useIntro": "{open} still to pick on this line. The same quantity of its reserved stock is freed for other orders.",
+      "useConfirm": "Use leftover stock",
+      "used": "{qty} of leftover {item} taken for this dispatch.",
+      "lotQty": "Lot of {qty}"
+    },
+    "order": {
+      "heading": "Returns and leftover stock",
+      "returnFrom": "Return from dispatch {number}",
+      "leftoversIntro": "Leftover stock of this order’s items, which its next dispatch can take:",
+      "leftover": "{item}: {qty} at {hub}"
     }
   }
 }

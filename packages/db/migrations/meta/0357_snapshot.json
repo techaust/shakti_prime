@@ -1,6 +1,6 @@
 {
-  "id": "fb2cd8b9-2fcb-4e60-aa31-0bd339133fdb",
-  "prevId": "34fd28dc-6a2e-44a5-bfc6-66b1c4cec960",
+  "id": "d9161200-bfd1-40c0-861d-83aa02dde3f2",
+  "prevId": "2b5faaea-b316-4578-a72d-b7d6e00ae077",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -35101,6 +35101,39 @@
         }
       },
       "indexes": {
+        "surplus_pool_entity_state_idx": {
+          "name": "surplus_pool_entity_state_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
         "surplus_pool_hub_item_idx": {
           "name": "surplus_pool_hub_item_idx",
           "columns": [

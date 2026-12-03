@@ -306,6 +306,7 @@ export const surplusPool = pgTable(
       sql`${t.note} is null or char_length(${t.note}) between 1 and 300`,
     ),
     // Leftover stock by hub, item and state; the suggestions by company, item and state.
+    index('surplus_pool_entity_state_idx').on(t.entityId, t.state, t.createdAt, t.id),
     index('surplus_pool_hub_item_idx').on(
       t.entityId,
       t.warehouseId,

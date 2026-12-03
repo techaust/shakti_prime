@@ -6,14 +6,17 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { readDispatchSheet } from '../../../../../actions/dispatch';
+import { listSurplusSuggestions } from '../../../../../actions/returns';
 import type { ActionResult } from '../../../../../actions/result';
 import { DispatchActionsBar } from '../../../../../components/dispatch/dispatch-actions';
 import { DispatchSheet } from '../../../../../components/dispatch/dispatch-sheet';
+import { LeftoverStock } from '../../../../../components/returns/leftover-stock';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { dispatchActions } from '../../../../../screens/dispatch';
+import { customerReturnHref, logLeftoversHref } from '../../../../../screens/returns';
 import { dispatchCompanies } from '../companies';
 import { firstFailure } from '../../../../../screens/result';
 
@@ -61,6 +64,20 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
     eway: hasGrant(grants, 'inventory.eway.write', 'entity'),
   });
   const photo = UPLOAD_LIMITS.arrival_photo;
+  // R2: leftover stock of the lines' items, and a delivered dispatch's return and leftovers.
+  const returns = await getTranslations('returns');
+  const suggestions =
+    dispatch.kind !== 'transfer' && dispatch.state === 'draft' && dispatch.lines.length > 0
+      ? await listSurplusSuggestions({
+          entityId: dispatch.entityId,
+          itemIds: [...new Set(dispatch.lines.map((l) => l.itemId))],
+          dispatchId: dispatch.id,
+        })
+      : undefined;
+  const takesBack =
+    dispatch.kind !== 'transfer' &&
+    dispatch.state === 'delivered' &&
+    hasGrant(grants, 'inventory.stock.adjust', 'entity');
   return (
     <Page
       title={t('sheet.heading', { number: dispatch.dispatchNo })}
@@ -92,6 +109,34 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
           maxBytes: photo?.maxBytes ?? 0,
         }}
       />
+      {takesBack ? (
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="secondary">
+            <Link href={customerReturnHref(dispatch.entityId, dispatch.id)}>
+              {returns('recordReturn')}
+            </Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link href={logLeftoversHref(dispatch.entityId, dispatch.id)}>
+              {returns('surplus.logLeftovers')}
+            </Link>
+          </Button>
+        </div>
+      ) : null}
+      {suggestions?.ok === true ? (
+        <LeftoverStock
+          entityId={dispatch.entityId}
+          dispatchId={dispatch.id}
+          lines={dispatch.lines.map((l) => ({
+            id: l.id,
+            itemId: l.itemId,
+            itemName: l.itemName,
+            open: Number(l.qty) - Number(l.qtyPicked),
+          }))}
+          suggestions={suggestions.data}
+          canUse={allowed.pick}
+        />
+      ) : null}
       <DispatchSheet dispatch={dispatch} />
     </Page>
   );

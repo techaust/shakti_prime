@@ -329,6 +329,26 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // inventory.dispatch.write for the company; every dispatcher reads stock too.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
+  // R2: Inventory › Returns and Leftover stock, beside Dispatch (docs/03-roadmap-appendix/phase3.md
+  // §9.1). Icons the menu already ships, so the shell every page loads grows by none.
+  {
+    id: 'inventory-returns',
+    href: '/inventory/returns',
+    label: 'inventoryReturns',
+    icon: Boxes,
+    group: 'work',
+    // listReturns reads a company's returns with inventory.stock.read for the company.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
+  {
+    id: 'inventory-surplus',
+    href: '/inventory/surplus',
+    label: 'inventorySurplus',
+    icon: Boxes,
+    group: 'work',
+    // listSurplus reads a company's leftover stock with inventory.stock.read for the company.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
   {
     id: 'inventory-stock',

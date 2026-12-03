@@ -165,6 +165,7 @@ CREATE INDEX "stock_returns_entity_kind_state_idx" ON "stock_returns" USING btre
 CREATE INDEX "stock_returns_dispatch_idx" ON "stock_returns" USING btree ("dispatch_id");--> statement-breakpoint
 CREATE INDEX "stock_returns_receipt_idx" ON "stock_returns" USING btree ("goods_receipt_id");--> statement-breakpoint
 CREATE INDEX "stock_returns_warehouse_idx" ON "stock_returns" USING btree ("warehouse_id");--> statement-breakpoint
+CREATE INDEX "surplus_pool_entity_state_idx" ON "surplus_pool" USING btree ("entity_id","state","created_at","id");--> statement-breakpoint
 CREATE INDEX "surplus_pool_hub_item_idx" ON "surplus_pool" USING btree ("entity_id","warehouse_id","item_id","state","created_at","id");--> statement-breakpoint
 CREATE INDEX "surplus_pool_suggest_idx" ON "surplus_pool" USING btree ("entity_id","item_id","state");--> statement-breakpoint
 CREATE INDEX "surplus_pool_bin_item_idx" ON "surplus_pool" USING btree ("bin_id","item_id","created_at","id") WHERE "surplus_pool"."state" = 'available';--> statement-breakpoint

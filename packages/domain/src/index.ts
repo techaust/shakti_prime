@@ -314,6 +314,14 @@ export {
   unholdSurplus,
 } from './commands/inventory/surplus';
 export {
+  findDeliveredDispatch,
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from './queries/inventory/returns';
+export {
   previewLineAvailability,
   readLineAvailability,
   readsStockCounts,

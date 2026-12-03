@@ -5,6 +5,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  principalFor,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,6 +28,14 @@ import {
 } from '../../src/commands/inventory/surplus';
 import { closePurchaseOrder } from '../../src/commands/procurement/orders';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
+import {
+  findDeliveredDispatch,
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from '../../src/queries/inventory/returns';
 import { stockMove } from '../../src/stock/move';
 import { balanceOf, reservationFixture, reservationsOf } from '../stock/reservation-fixture';
 import {
@@ -821,5 +830,132 @@ describe('the commands’ guards', () => {
     for (const [command, input] of guardCases()) {
       await expect(run(managerOther, command, input)).rejects.toMatchObject({ code: 'forbidden' });
     }
+  });
+});
+
+describe('the returns and leftover stock reads (point 9)', () => {
+  it('lists, reads and sources returns, and lists and suggests leftover stock, with no cost and no customer for an agent', async () => {
+    const pump = await freshItem(w, true);
+    const panel = await freshItem(w);
+    const serials = [serialNo(), serialNo()];
+    const { dispatchId } = await deliveredOrder(w, [
+      { itemId: pump, qty: '2', unitCost: '500', serialNos: serials },
+      { itemId: panel, qty: '4', unitCost: '40' },
+    ]);
+    const read = <T>(who: Principal, fn: (ctx: Parameters<typeof listReturns>[0]) => Promise<T>) =>
+      asPrincipal(who, (ctx) => fn(ctx));
+
+    // What may come back: each line, its serials still with the customer.
+    const source = await read(w.manager, (c) =>
+      readReturnSource(c, { entityId: E, kind: 'customer', dispatchId }),
+    );
+    expect(source).toMatchObject({ kind: 'customer', open: true });
+    const pumpLine = source.lines.find((l) => l.itemId === pump);
+    const panelLine = source.lines.find((l) => l.itemId === panel);
+    expect(pumpLine).toMatchObject({ available: '2.000', serials: [...serials].sort() });
+    expect(panelLine).toMatchObject({ available: '4.000', serials: [] });
+
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'customer',
+      dispatchId,
+      reason: 'Customer sent back the extra',
+      lines: [
+        { sourceLineId: pumpLine?.sourceLineId, serialNos: [serials[0]] },
+        { sourceLineId: panelLine?.sourceLineId, qty: '1' },
+      ],
+    });
+    // The draft's serial and quantity are no longer offered to another return.
+    const after = await read(w.manager, (c) =>
+      readReturnSource(c, { entityId: E, kind: 'customer', dispatchId }),
+    );
+    expect(after.lines.find((l) => l.itemId === pump)?.serials).toEqual([serials[1]]);
+    expect(after.lines.find((l) => l.itemId === panel)?.available).toBe('3.000');
+
+    const open = await read(w.manager, (c) => listReturns(c, { entityId: E, view: 'open' }));
+    expect(open.items.find((r) => r.id === made.returnId)).toMatchObject({
+      kind: 'customer',
+      state: 'draft',
+      qty: '2.000',
+      lineCount: 2,
+    });
+    const supplierOnly = await read(w.manager, (c) =>
+      listReturns(c, { entityId: E, view: 'open', kind: 'supplier' }),
+    );
+    expect(supplierOnly.items.some((r) => r.id === made.returnId)).toBe(false);
+
+    const sheet = await read(w.manager, (c) =>
+      readReturnSheet(c, { entityId: E, returnId: made.returnId }),
+    );
+    expect(sheet).toMatchObject({ value: null, customerName: expect.any(String) as unknown });
+    expect(sheet.lines.map((l) => [l.itemId, l.qty])).toEqual([
+      [pump, '1.000'],
+      [panel, '1.000'],
+    ]);
+    // An agent that reads stock reads no customer's name or site (ADR 0020).
+    const agent = await read(principalFor('agent:sizing', [E]), (c) =>
+      readReturnSheet(c, { entityId: E, returnId: made.returnId }),
+    );
+    expect(agent).toMatchObject({ customerName: null, place: null, soNo: null });
+
+    // Leftover stock: listed by state, suggested by hub for the item.
+    await run(w.manager, logSurplus, {
+      entityId: E,
+      source: 'dispatch',
+      dispatchId,
+      lines: [{ itemId: panel, qty: '2' }],
+    });
+    const lots = await read(w.manager, (c) =>
+      listSurplus(c, { entityId: E, itemId: panel, state: 'available' }),
+    );
+    expect(lots.items.map((l) => [l.qty, l.sourceKind, l.binCode])).toEqual([
+      ['2.000', 'dispatch', 'S1'],
+    ]);
+    const suggested = await read(w.manager, (c) =>
+      listSurplusSuggestions(c, { entityId: E, itemIds: [panel, pump] }),
+    );
+    expect(suggested.items).toMatchObject([{ itemId: panel, hubId: w.s.hub, qty: '2.000' }]);
+    const [dispatch] = await asMigrator(
+      (m) => m<{ no: number }[]>`select dispatch_no as no from dispatches where id = ${dispatchId}`,
+    );
+    expect(
+      await read(w.manager, (c) => findDeliveredDispatch(c, { entityId: E, dispatchNo: dispatch?.no ?? 0 })),
+    ).toEqual({ dispatchId });
+  });
+
+  it('shows a supplier return’s value only with procurement.rate.read', async () => {
+    const cable = await freshItem(w);
+    const { receiptId, receiptLines } = await receivedOrder(w, [
+      { itemId: cable, qty: '10', rate: '50' },
+    ]);
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'supplier',
+      goodsReceiptId: receiptId,
+      reason: 'Wrong gauge supplied',
+      lines: [{ sourceLineId: receiptLines[cable], qty: '4' }],
+    });
+    const sheetOf = (who: Principal) =>
+      asPrincipal(who, (ctx) => readReturnSheet(ctx, { entityId: E, returnId: made.returnId }));
+    expect((await sheetOf(w.manager)).value).toBe('200.00');
+    expect((await sheetOf(store)).value).toBeNull();
+  });
+
+  it('refuses a return on an invoiced order: a credit note in Tally comes first', async () => {
+    const item = await freshItem(w);
+    const { orderId, dispatchId } = await deliveredOrder(w, [
+      { itemId: item, qty: '1', unitCost: '10' },
+    ]);
+    await asMigrator((m) => m`update sales_orders set state = 'invoiced' where id = ${orderId}`);
+    const [line] = await dispatchLinesOf(dispatchId);
+    await expect(
+      run(w.manager, createReturn, {
+        entityId: E,
+        kind: 'customer',
+        dispatchId,
+        reason: 'Customer sent it back',
+        lines: [{ sourceLineId: line?.id, qty: '1' }],
+      }),
+    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'return_order_invoiced' } });
   });
 });
