@@ -52,25 +52,24 @@ export function checkAge(
  * held order or a dispatch. Each over its owner's own predicate, so the names count what the
  * check counts.
  */
-const PEOPLE: Readonly<
-  Partial<Record<ChiefNarrativeCheck, (entityId: number, now: Date) => SQL>>
-> = {
-  quotes_expiring: (entityId, now) => sql`
+const PEOPLE: Readonly<Partial<Record<ChiefNarrativeCheck, (entityId: number, now: Date) => SQL>>> =
+  {
+    quotes_expiring: (entityId, now) => sql`
     select o.owner_id as person_id, count(*)::int as items
       from quotes q join opportunities o on o.id = q.opportunity_id
      where q.entity_id = ${entityId} and ${quoteLapsingWhere(now)} and o.owner_id is not null
      group by o.owner_id`,
-  orders_credit_held: (entityId) => sql`
+    orders_credit_held: (entityId) => sql`
     select so.created_by as person_id, count(*)::int as items
       from sales_orders so
      where so.entity_id = ${entityId} and ${HELD_FOR_CREDIT}
      group by so.created_by`,
-  eway_lapsing: (entityId, now) => sql`
+    eway_lapsing: (entityId, now) => sql`
     select d.created_by as person_id, count(*)::int as items
       from dispatches d
      where d.entity_id = ${entityId} and ${lapsingDispatchWhere(now)}
      group by d.created_by`,
-};
+  };
 
 async function peopleOf(
   ctx: Ctx,
@@ -138,8 +137,7 @@ export async function readChiefFacts(
 export function briefingFacts(facts: ChiefFactsDto): ChiefBriefingFacts {
   const out: ChiefBriefingFacts = {};
   for (const c of facts.checks) {
-    const hours =
-      c.age === null ? null : c.age.unit === 'hours' ? c.age.value : c.age.value * 24;
+    const hours = c.age === null ? null : c.age.unit === 'hours' ? c.age.value : c.age.value * 24;
     out[c.check] = { count: c.count, ageHours: hours, pastLimit: c.pastLimit };
   }
   return out;

@@ -106,7 +106,9 @@ describe('chief_briefings', () => {
       expect(await reads(teamLead, briefing, reader)).toBe(0);
       expect(await reads(caller, briefing, reader)).toBe(0);
       expect(await reads(otherGm, briefing, reader)).toBe(0);
-      expect(await reads(principalFor('executive', [2], { id: executive.id }), briefing, reader)).toBe(0);
+      expect(
+        await reads(principalFor('executive', [2], { id: executive.id }), briefing, reader),
+      ).toBe(0);
     }
     const [row] = await withoutContext<{ n: number }>(
       sql`select count(*)::int as n from chief_briefings`,
@@ -123,9 +125,9 @@ describe('chief_briefings', () => {
       principalFor('agent:copilot', [1], { id: AGENT_PRINCIPAL_IDS['agent:copilot'] }),
       workers(),
     ]) {
-      expect(
-        await failure(runAs(who, insertBriefing(newId(), run, someDay(), 1, who.id))),
-      ).toMatch(/row-level security|permission denied/);
+      expect(await failure(runAs(who, insertBriefing(newId(), run, someDay(), 1, who.id)))).toMatch(
+        /row-level security|permission denied/,
+      );
     }
     // Another agent's run, or one of another company, is refused even to the Chief.
     const triageRun = newId();
@@ -138,9 +140,9 @@ describe('chief_briefings', () => {
     expect(await failure(runAs(chief(), insertBriefing(newId(), triageRun, someDay())))).toMatch(
       /row-level security/,
     );
-    expect(
-      await failure(runAs(chief([2]), insertBriefing(newId(), run, someDay(), 2))),
-    ).toMatch(/row-level security|violates foreign key/);
+    expect(await failure(runAs(chief([2]), insertBriefing(newId(), run, someDay(), 2)))).toMatch(
+      /row-level security|violates foreign key/,
+    );
     // As itself only.
     expect(
       await failure(runAs(chief(), insertBriefing(newId(), run, someDay(), 1, executive.id))),
@@ -175,7 +177,9 @@ describe('chief_briefings', () => {
     // Even the owner cannot change one.
     expect(
       await failure(
-        asMigrator((m) => m`update chief_briefings set narrative = 'changed' where id = ${briefing}`),
+        asMigrator(
+          (m) => m`update chief_briefings set narrative = 'changed' where id = ${briefing}`,
+        ),
       ),
     ).toMatch(/append-only/);
     const [grants] = await withoutContext<Record<string, boolean>>(sql`

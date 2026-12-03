@@ -15,7 +15,10 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * absent; the cash figure comes only with `finance.read`. Served by
  * `chief_briefings_entity_date_unique`.
  */
-export async function readBriefingCard(ctx: Ctx, now: Date = new Date()): Promise<BriefingCardDto[]> {
+export async function readBriefingCard(
+  ctx: Ctx,
+  now: Date = new Date(),
+): Promise<BriefingCardDto[]> {
   if (!isPerson(ctx.principal)) {
     throw new DomainError('forbidden', 'the morning card is for people');
   }
@@ -32,9 +35,7 @@ export async function readBriefingCard(ctx: Ctx, now: Date = new Date()): Promis
       entityId,
       briefingDate: today,
       narrative:
-        row === undefined
-          ? null
-          : { text: row.narrative, writtenAt: row.createdAt.toISOString() },
+        row === undefined ? null : { text: row.narrative, writtenAt: row.createdAt.toISOString() },
       checks: checks.filter((c) => c.entityId === entityId),
     });
   });

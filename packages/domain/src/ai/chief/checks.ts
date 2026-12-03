@@ -178,7 +178,9 @@ export async function runChiefChecks(
     if (!only.includes(check) || !mayRunCheck(ctx.principal, check)) continue;
     if (check === 'cash_received') {
       const { from, to } = cashWindow(now);
-      const rows = (await ctx.tx.execute(receivedBetweenSql(ctx.entityIds, from, to))) as unknown as {
+      const rows = (await ctx.tx.execute(
+        receivedBetweenSql(ctx.entityIds, from, to),
+      )) as unknown as {
         entity_id: number;
         received: string;
         receipts: number;

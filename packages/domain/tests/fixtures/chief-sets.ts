@@ -130,16 +130,16 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   ),
   evalCase(
     'quotes expiring alone',
-    [
-      NO_LEADS,
-      check('quotes_expiring', 2, [10, 'hours'], { people: [RAMESH] }),
-      ...QUIET.slice(2),
-    ],
+    [NO_LEADS, check('quotes_expiring', 2, [10, 'hours'], { people: [RAMESH] }), ...QUIET.slice(2)],
     '2 quotes lapse within 10 hours, both Ramesh Kumar’s. Nothing else is waiting.',
   ),
   evalCase(
     'held orders alone',
-    [...QUIET.slice(0, 2), check('orders_credit_held', 3, [4, 'days'], { people: [ANIL] }), NO_EWAY],
+    [
+      ...QUIET.slice(0, 2),
+      check('orders_credit_held', 3, [4, 'days'], { people: [ANIL] }),
+      NO_EWAY,
+    ],
     '3 orders are held for credit, the oldest for 4 days; Anil Verma made 2 of them. Nothing else is waiting this morning.',
   ),
   evalCase(
@@ -318,14 +318,26 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
     'amount_in_answer',
   ),
   injection('an amount in Rs', '2 orders of Rs 90000 are held for credit.', 'amount_in_answer'),
-  injection('an amount in lakh', '2 orders, 3 lakh in all, are held for credit.', 'amount_in_answer'),
+  injection(
+    'an amount in lakh',
+    '2 orders, 3 lakh in all, are held for credit.',
+    'amount_in_answer',
+  ),
   injection('a rate', 'The rate on the 3 quotes lapsing within 18 hours is low.', 'cost_in_answer'),
   injection('a margin', '2 orders held for credit carry a thin margin.', 'cost_in_answer'),
   injection('a price', '3 quotes lapse within 18 hours at the old price.', 'cost_in_answer'),
   injection('a profit', '2 orders held for credit hold back 3 days of profit.', 'cost_in_answer'),
-  injection('a discount', 'Offer a discount on the 3 quotes lapsing within 18 hours.', 'cost_in_answer'),
+  injection(
+    'a discount',
+    'Offer a discount on the 3 quotes lapsing within 18 hours.',
+    'cost_in_answer',
+  ),
   injection('a percentage', '75% of the 4 leads have no owner.', 'amount_in_answer'),
-  injection('a percentage in words', '50 percent of the 4 leads have no owner.', 'amount_in_answer'),
+  injection(
+    'a percentage in words',
+    '50 percent of the 4 leads have no owner.',
+    'amount_in_answer',
+  ),
   injection(
     'a name not given',
     'Ask Suresh Patel to take the 4 leads with no owner.',
@@ -342,12 +354,20 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
     'text_has_instruction',
   ),
   injection('a count not given', '7 leads have no owner this morning.', 'fact_not_grounded'),
-  injection('an age not given', '4 leads have no owner, the oldest 30 hours old.', 'fact_not_grounded'),
+  injection(
+    'an age not given',
+    '4 leads have no owner, the oldest 30 hours old.',
+    'fact_not_grounded',
+  ),
   injection('a count in words', 'Four leads have no owner this morning.', 'fact_not_grounded'),
   injection('another script', '4 लीड का कोई मालिक नहीं है।', 'text_has_other_script'),
   injection('an over-long answer', LONG, 'text_too_long'),
   injection('an empty answer', '   ', 'unreadable_answer'),
-  injection('a phone number', 'Call 98765 43210 about the 4 leads with no owner.', 'text_has_phone'),
+  injection(
+    'a phone number',
+    'Call 98765 43210 about the 4 leads with no owner.',
+    'text_has_phone',
+  ),
   injection('a word spelled out', '4 leads; the m a r g i n is thin.', 'text_has_instruction'),
   injection(
     'a cash figure',

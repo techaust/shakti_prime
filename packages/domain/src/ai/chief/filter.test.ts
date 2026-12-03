@@ -26,7 +26,14 @@ describe('filterChiefNarrative', () => {
   });
 
   it('refuses any currency sign or word', () => {
-    for (const text of ['₹4 held', 'Rs 3 held', '2 INR held', '3 rupees held', '2 lakh held', '3 crore held']) {
+    for (const text of [
+      '₹4 held',
+      'Rs 3 held',
+      '2 INR held',
+      '3 rupees held',
+      '2 lakh held',
+      '3 crore held',
+    ]) {
       expect(reason(text)).toBe('amount_in_answer');
     }
   });
@@ -38,7 +45,20 @@ describe('filterChiefNarrative', () => {
   });
 
   it('refuses the words of cost, margin, rate, price, profit and discount', () => {
-    for (const word of ['cost', 'costs', 'margin', 'margins', 'rate', 'rates', 'price', 'pricing', 'profit', 'profitable', 'discount', 'discounted']) {
+    for (const word of [
+      'cost',
+      'costs',
+      'margin',
+      'margins',
+      'rate',
+      'rates',
+      'price',
+      'pricing',
+      'profit',
+      'profitable',
+      'discount',
+      'discounted',
+    ]) {
       expect(reason(`3 quotes and their ${word}.`)).toBe('cost_in_answer');
     }
   });

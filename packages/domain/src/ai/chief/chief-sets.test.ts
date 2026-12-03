@@ -15,7 +15,8 @@ import { factFigures, factNames } from './filter';
 // fail safely; every eval case passes and names only the facts' figures and people.
 
 /** Words of money, cost, margin or rate: never a key of the facts, never in what the model reads. */
-const MONEY_KEY = /amount|cost|margin|rate|price|profit|discount|rupee|paise|received|floor|cash|total|value/i;
+const MONEY_KEY =
+  /amount|cost|margin|rate|price|profit|discount|rupee|paise|received|floor|cash|total|value/i;
 
 function keysOf(schema: { shape?: Record<string, unknown> }): string[] {
   return Object.keys(schema.shape ?? {});

@@ -106,7 +106,11 @@ async function chiefRun(entityId = ENTITY): Promise<AgentRunDto> {
   });
 }
 
-const input = (agentRunId: string, briefingDate: string, narrative = 'The checks below say what waits.') => ({
+const input = (
+  agentRunId: string,
+  briefingDate: string,
+  narrative = 'The checks below say what waits.',
+) => ({
   entityId: ENTITY,
   briefingDate,
   narrative,
@@ -156,9 +160,9 @@ describe('agents.briefing.record', () => {
   it('is refused to a person, to another agent and in a company outside the request', async () => {
     const runRow = await chiefRun();
     const day = someDay();
-    expect(await refusal(run(exec, recordChiefBriefing, input(runRow.runId, day)))).toMatchObject(
-      { code: 'forbidden' },
-    );
+    expect(await refusal(run(exec, recordChiefBriefing, input(runRow.runId, day)))).toMatchObject({
+      code: 'forbidden',
+    });
     expect(
       await refusal(
         run(agentPrincipal('agent:copilot', ENTITY), recordChiefBriefing, input(runRow.runId, day)),
@@ -204,13 +208,17 @@ describe('agents.briefing.record', () => {
     );
     expect(audits).toHaveLength(1);
     expect(JSON.stringify(audits)).not.toContain('Ramesh');
-    expect(audits[0]?.after).toEqual({ briefingDate: day, checks: 1, narrativeLength: words.length });
+    expect(audits[0]?.after).toEqual({
+      briefingDate: day,
+      checks: 1,
+      narrativeLength: words.length,
+    });
 
     // One briefing a company a day.
     const again = await chiefRun();
-    expect(
-      await refusal(run(chief(), recordChiefBriefing, input(again.runId, day))),
-    ).toMatchObject({ code: 'conflict', reason: 'chief_briefing_recorded' });
+    expect(await refusal(run(chief(), recordChiefBriefing, input(again.runId, day)))).toMatchObject(
+      { code: 'conflict', reason: 'chief_briefing_recorded' },
+    );
     expect(await briefingsOn(day)).toHaveLength(1);
   });
 
@@ -228,7 +236,11 @@ describe('agents.briefing.record', () => {
   it('keeps an identity number in the narrative only masked', async () => {
     const runRow = await chiefRun();
     const day = someDay();
-    await run(chief(), recordChiefBriefing, input(runRow.runId, day, 'Number 2345 6789 0124 noted.'));
+    await run(
+      chief(),
+      recordChiefBriefing,
+      input(runRow.runId, day, 'Number 2345 6789 0124 noted.'),
+    );
     const [row] = await briefingsOn(day);
     expect(row?.narrative).not.toContain('2345 6789');
   });
@@ -249,7 +261,10 @@ describe('the 08:00 run of one company', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.narrative).toBe(QUIET_ANSWER);
     const traces = await asMigrator(
-      (m) => m<{ n: number }[]>`select count(*)::int as n from agent_run_traces where run_id = ${out.run.runId}`,
+      (m) =>
+        m<
+          { n: number }[]
+        >`select count(*)::int as n from agent_run_traces where run_id = ${out.run.runId}`,
     );
     expect(traces[0]?.n).toBe(1);
     const [runRow] = await asMigrator(
@@ -301,7 +316,10 @@ describe('the 08:00 run of one company', () => {
     expect(out.refused).toBe('amount_in_answer');
     expect(out.briefing).toBeUndefined();
     const [runRow] = await asMigrator(
-      (m) => m<{ filter_reason: string }[]>`select filter_reason from agent_runs where id = ${out.run.runId}`,
+      (m) =>
+        m<
+          { filter_reason: string }[]
+        >`select filter_reason from agent_runs where id = ${out.run.runId}`,
     );
     expect(runRow?.filter_reason).toBe('amount_in_answer');
     expect(await briefingsOn(day)).toHaveLength(0);
@@ -325,7 +343,11 @@ describe('the notice of a recorded briefing', () => {
     expect(people).not.toContain(teamLead.id);
     expect(new Set(people).size).toBe(people.length);
     for (const n of notices) {
-      expect(n).toMatchObject({ type: 'chief_briefing', subject_type: 'chief_briefing', payload: {} });
+      expect(n).toMatchObject({
+        type: 'chief_briefing',
+        subject_type: 'chief_briefing',
+        payload: {},
+      });
     }
   });
 });
@@ -334,9 +356,16 @@ describe('readBriefingCard', () => {
   it('shows today’s narrative to whoever reads it, with the viewer’s own checks', async () => {
     const today = istCalendarDate(new Date());
     // Today's briefing of the company, as the Chief records it; any earlier one of today goes first.
-    await asMigrator((m) => m`delete from chief_briefings where entity_id = ${ENTITY} and briefing_date = ${today}`);
+    await asMigrator(
+      (m) =>
+        m`delete from chief_briefings where entity_id = ${ENTITY} and briefing_date = ${today}`,
+    );
     const runRow = await chiefRun();
-    await run(chief(), recordChiefBriefing, input(runRow.runId, today, 'Nothing is waiting this morning.'));
+    await run(
+      chief(),
+      recordChiefBriefing,
+      input(runRow.runId, today, 'Nothing is waiting this morning.'),
+    );
     try {
       const [card] = await asPrincipal(exec, (c) => readBriefingCard(c));
       expect(card).toMatchObject({
@@ -358,11 +387,14 @@ describe('readBriefingCard', () => {
       const [tlCard] = await asPrincipal(teamLead, (c) => readBriefingCard(c));
       expect(tlCard).toMatchObject({ narrative: null, checks: [] });
       // An agent has no card.
-      expect(
-        await refusal(asPrincipal(chief(), (c) => readBriefingCard(c))),
-      ).toMatchObject({ code: 'forbidden' });
+      expect(await refusal(asPrincipal(chief(), (c) => readBriefingCard(c)))).toMatchObject({
+        code: 'forbidden',
+      });
     } finally {
-      await asMigrator((m) => m`delete from chief_briefings where entity_id = ${ENTITY} and briefing_date = ${today}`);
+      await asMigrator(
+        (m) =>
+          m`delete from chief_briefings where entity_id = ${ENTITY} and briefing_date = ${today}`,
+      );
     }
   });
 });
@@ -370,7 +402,10 @@ describe('readBriefingCard', () => {
 describe('the daily sweep of briefings', () => {
   it('keeps the briefings as long as the named default says', async () => {
     const [job] = await asMigrator(
-      (m) => m<{ command: string }[]>`select command from cron.job where jobname = 'chief-briefings-purge'`,
+      (m) =>
+        m<
+          { command: string }[]
+        >`select command from cron.job where jobname = 'chief-briefings-purge'`,
     );
     expect(job?.command).toContain(
       `app.purge_chief_briefings(${String(WORKSHOP_DEFAULTS.retention.chiefBriefingDays)})`,

@@ -86,7 +86,10 @@ export async function BriefingCard({
                       {href === undefined ? (
                         <span className="font-medium">{label}</span>
                       ) : (
-                        <Link href={href} className="text-accent font-medium underline-offset-2 hover:underline">
+                        <Link
+                          href={href}
+                          className="text-accent font-medium underline-offset-2 hover:underline"
+                        >
                           {label}
                         </Link>
                       )}

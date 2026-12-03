@@ -1,9 +1,4 @@
-import {
-  ChiefBriefingDto,
-  DomainError,
-  newId,
-  RecordChiefBriefingInput,
-} from '@shakti/contracts';
+import { ChiefBriefingDto, DomainError, newId, RecordChiefBriefingInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { copilotTextProblem } from '../../ai/copilot/filter';
 import { defineCommand } from '../../command/define-command';

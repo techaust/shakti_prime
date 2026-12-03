@@ -195,7 +195,12 @@ describe('runChiefChecks', () => {
       if (found === undefined) throw new Error(`no ${k} check`);
       return found;
     };
-    for (const k of ['leads_unassigned', 'quotes_expiring', 'orders_credit_held', 'eway_lapsing'] as const) {
+    for (const k of [
+      'leads_unassigned',
+      'quotes_expiring',
+      'orders_credit_held',
+      'eway_lapsing',
+    ] as const) {
       expect(of(k).count).toBeGreaterThanOrEqual(1);
       expect(of(k).at).not.toBeNull();
     }
