@@ -1,5 +1,5 @@
 {
-  "id": "fa19abc0-6b15-40d9-9177-bf4b79f69c0a",
+  "id": "83989e13-6a88-4593-9dc0-5a6036538634",
   "prevId": "d1f4a0d8-9b0c-489e-bdf0-f16ee02606f4",
   "version": "7",
   "dialect": "postgresql",
@@ -30851,27 +30851,6 @@
           ],
           "isUnique": false,
           "where": "\"serials\".\"bin_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "serials_serial_tail_idx": {
-          "name": "serials_serial_tail_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "reverse(lower(\"serial_no\")) text_pattern_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

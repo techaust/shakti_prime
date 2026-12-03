@@ -205,14 +205,15 @@ async function seedH4(createdBy: string, hubs: string[], bins: string[]): Promis
       await tx`
         insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state, source,
                                      drafted_by, approved_by, approved_at, sent_at, sent_via, expected_at,
-                                     place_of_supply_state_code, created_at, created_by)
+                                     cancel_reason, place_of_supply_state_code, created_at, created_by)
         select o.id, 1, 'STX/PO/' || o.g, o.vendor_id, ${hub}, o.state,
                case when o.g % 5 = 0 then 'reorder' else 'manual' end, ${createdBy},
                case when o.state in ('draft', 'cancelled') then null else ${createdBy}::uuid end,
                case when o.state in ('draft', 'cancelled') then null else o.at end,
                case when o.state in ('sent', 'partially_received', 'received', 'closed') then o.at end,
                case when o.state in ('sent', 'partially_received', 'received', 'closed') then 'by_hand' end,
-               (o.at + interval '20 days')::date, '08', o.at, ${createdBy}
+               (o.at + interval '20 days')::date,
+               case when o.state = 'cancelled' then 'Plan order cancelled' end, '08', o.at, ${createdBy}
           from plan_orders o`;
       await tx`
         insert into po_lines (id, po_id, entity_id, line_no, item_id, qty, purchase_unit, unit_factor, hsn,
@@ -250,7 +251,7 @@ async function seedH4(createdBy: string, hubs: string[], bins: string[]): Promis
       await tx`
         insert into reservation_needs (id, entity_id, sales_order_id, sales_order_line_id, item_id, qty_needed,
                                        qty_backordered, queued_at)
-        select app.uuid_v7(), 1, app.uuid_v7(), app.uuid_v7(), i.id, 5, 2, now() - make_interval(hours => i.n)
+        select app.uuid_v7(), 1, app.uuid_v7(), app.uuid_v7(), i.id, 5, 2, now() - make_interval(hours => i.n::int)
           from (select id, row_number() over (order by sku) - 1 as n from items where sku like ${`${PREFIX}%`}) i
          where i.n % 10 = 1`;
       // 5,000 dispatches of company 1 between the two hubs, by state.
@@ -277,8 +278,8 @@ async function seedH4(createdBy: string, hubs: string[], bins: string[]): Promis
         insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, rejected_reason,
                                      created_by)
         select app.uuid_v7(), 1, 'STX/WC/' || g, app.uuid_v7(), 'Plan fault',
-               (array['raised', 'serial_identified', 'rejected', 'closed'])[1 + g % 4],
-               case when g % 4 = 2 then 'Plan rejection' end, ${createdBy}
+               (array['raised', 'rejected'])[1 + g % 2],
+               case when g % 2 = 1 then 'Plan rejection' end, ${createdBy}
           from generate_series(1, 2000) g`;
     });
   });
@@ -313,8 +314,8 @@ async function liveCount(hub: string, bin: string, by: string): Promise<string> 
   const id = newId();
   await asMigrator(
     (m) => m`
-      insert into stock_counts (id, entity_id, warehouse_id, scope, scope_bin_ids, state, started_by, created_by)
-      values (${id}, 1, ${hub}, 'bins', ${[bin]}::uuid[], 'counting', ${by}, ${by})
+      insert into stock_counts (id, entity_id, warehouse_id, scope, scope_bin_ids, state, started_by)
+      values (${id}, 1, ${hub}, 'bins', ${[bin]}::uuid[], 'counting', ${by})
       on conflict do nothing`,
   );
   return id;
@@ -330,8 +331,51 @@ async function timed(label: string, runs: number, fn: () => Promise<unknown>): P
   process.stdout.write(`\n${label}: ${times.map((t) => t.toFixed(0)).join(', ')} ms\n`);
 }
 
+/**
+ * `--clean`: takes away every row this spike and H1's `stock-explain.ts` made, so the suites run
+ * on the slot's database again at their own volumes.
+ */
+async function clean(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from eway_bills where dispatch_id in
+                 (select id from dispatches where entity_id = 1 and dispatch_no > 900000)`;
+      await tx`delete from dispatches where entity_id = 1 and dispatch_no > 900000`;
+      await tx`delete from warranty_claims where claim_no like 'STX/WC/%'`;
+      await tx`delete from goods_receipt_line_rates where receipt_line_id in
+                 (select gl.id from goods_receipt_lines gl join goods_receipts g on g.id = gl.receipt_id
+                   where g.grn_no like 'STX/GRN/%')`;
+      await tx`delete from goods_receipt_lines where receipt_id in
+                 (select id from goods_receipts where grn_no like 'STX/GRN/%')`;
+      await tx`delete from goods_receipts where grn_no like 'STX/GRN/%'`;
+      await tx`delete from po_line_rates where po_line_id in
+                 (select l.id from po_lines l join purchase_orders p on p.id = l.po_id where p.po_no like 'STX/PO/%')`;
+      await tx`delete from po_lines where po_id in (select id from purchase_orders where po_no like 'STX/PO/%')`;
+      await tx`delete from purchase_orders where po_no like 'STX/PO/%'`;
+      await tx`delete from vendors where name like 'Plan vendor %'`;
+      const items = tx`select id from items where sku like ${`${PREFIX}%`}`;
+      await tx`delete from reorder_rules where item_id in (${items})`;
+      await tx`delete from reservation_needs where item_id in (${items})`;
+      await tx`delete from serials where serial_no like 'SNX%'`;
+      await tx`delete from stock_movement_costs where movement_id in
+                 (select id from stock_movements where ref_type in ('stock_plan', 'stock_plan_q'))`;
+      await tx`delete from stock_movements where ref_type in ('stock_plan', 'stock_plan_q')`;
+      await tx`delete from stock_balances where item_id in (${items})`;
+      await tx`delete from stock_counts where warehouse_id in
+                 (select id from warehouses where code like ${`${PREFIX}%`})`;
+    }),
+  );
+  await asMigrator((m) => m`vacuum analyze stock_movements, stock_balances, serials`);
+  await closeDb();
+}
+
 async function main(): Promise<void> {
   await prepareDatabase();
+  if (process.argv.includes('--clean')) {
+    await clean();
+    return;
+  }
   const exec = await createTestPrincipal('executive', [1]);
   const manager = await createTestPrincipal('inventory_manager', [1]);
   const store = principalFor('store_manager', [1]);

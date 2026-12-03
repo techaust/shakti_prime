@@ -178,11 +178,6 @@ export const serials = pgTable(
     index('serials_bin_idx')
       .on(t.binId)
       .where(sql`${t.binId} is not null`),
-    // H4: serials in ⌘K by their last characters, a prefix of the reversed, lower-cased number.
-    index('serials_serial_tail_idx').on(
-      t.entityId,
-      sql`reverse(lower(${t.serialNo})) text_pattern_ops`,
-    ),
   ],
 );
 

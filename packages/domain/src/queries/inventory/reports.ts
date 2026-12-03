@@ -109,10 +109,15 @@ export const belowReorder: SQL = sql`coalesce((
      where b.entity_id = rr.entity_id and b.item_id = rr.item_id
        and b.warehouse_id = rr.warehouse_id and bn.kind = 'storage'), 0) < rr.reorder_level`;
 
-/** An item the company holds some of, over `i` (items). */
+/**
+ * An item the company holds some of, over `i` (items). `offset 0` keeps it a probe per item that
+ * stops at its first balance on hand, so a counter's blind-count policy (H3) is weighed on that
+ * row rather than on every balance of the company (point 8's plans).
+ */
 export function heldItem(entityId: number): SQL {
   return sql`exists (select 1 from stock_balances b
-                      where b.entity_id = ${entityId} and b.item_id = i.id and b.qty_on_hand > 0)`;
+                      where b.entity_id = ${entityId} and b.item_id = i.id and b.qty_on_hand > 0
+                     offset 0)`;
 }
 
 /** The instant before which an item's last movement counts as none, on `now`. */
@@ -120,11 +125,28 @@ export function noMovementCutoff(now: Date): string {
   return new Date(now.getTime() - WORKSHOP_DEFAULTS.stock.noMovementDays * DAY_MS).toISOString();
 }
 
-/** An item with no movement in the company since the cutoff, over `i` (items). */
+/**
+ * An item's last movement in the company, as the viewer reads the ledger, over `i` (items), by the
+ * stock card's index (`stock_movements_card_idx`). Row security's list of companies keeps that
+ * index from giving the item's movements newest first, so each item's movements in the company
+ * are read and the newest kept (point 8's plans).
+ */
+export function lastMovement(entityId: number): SQL {
+  return sql`(select max(m.moved_at) from stock_movements m
+               where m.entity_id = ${entityId} and m.item_id = i.id)`;
+}
+
+/**
+ * An item with no movement in the company since the cutoff, over `i` (items). `offset 0` keeps
+ * it a probe per item that stops at the first movement at or after the cutoff, rather than a
+ * join over every movement of the window, so a counter's blind-count policy is weighed on that
+ * one row.
+ */
 export function noMovementSince(entityId: number, cutoff: string): SQL {
   return sql`not exists (select 1 from stock_movements m
                           where m.entity_id = ${entityId} and m.item_id = i.id
-                            and m.moved_at >= ${cutoff}::timestamptz)`;
+                            and m.moved_at >= ${cutoff}::timestamptz
+                         offset 0)`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -170,8 +192,14 @@ async function stockOnHandRows(
   const category =
     filters.category === undefined ? sql`` : sql`and i.category = ${filters.category}`;
   if (filters.belowReorder) {
-    // One row per reorder rule below its level, its quantities at its hub.
+    // One row per reorder rule below its level, its quantities at its hub: the rules below their
+    // level are found first (one sum of the hub's storage bins each), then their items.
     const rows = (await ctx.tx.execute(sql`
+      with rr as materialized (
+        select rr.* from reorder_rules rr
+         where rr.entity_id = ${entityId} and ${belowReorder}
+           ${filters.hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${filters.hubId}`}
+      )
       select i.id as "itemId", i.sku, i.name as "itemName", i.unit, i.category,
              w.id as "hubId", w.code as "hubCode", w.name as "hubName", q.*,
              rr.reorder_level::numeric(12, 3)::text as "reorderLevel",
@@ -180,7 +208,7 @@ async function stockOnHandRows(
                          where p.entity_id = rr.entity_id and l.item_id = rr.item_id
                            and p.deliver_to_warehouse_id = rr.warehouse_id
                            and p.state in (${inList(ORDER_OPEN_STATES)}) and l.qty_received < l.qty)`)} as "onOrder"
-        from reorder_rules rr
+        from rr
         join items i on i.id = rr.item_id
         join warehouses w on w.id = rr.warehouse_id
         cross join lateral (
@@ -188,8 +216,7 @@ async function stockOnHandRows(
             from stock_balances b join bins bn on bn.id = b.bin_id
            where b.entity_id = rr.entity_id and b.item_id = rr.item_id
              and b.warehouse_id = rr.warehouse_id) q
-       where rr.entity_id = ${entityId} and ${belowReorder} ${category}
-         ${filters.hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${filters.hubId}`}
+       where true ${category}
          ${
            after === undefined
              ? sql``
@@ -414,9 +441,7 @@ async function ageingRows(
         : sql`where a.last is not null and (a.last, a.id) > (${cursorTime(after[0])}, ${after[1]}::uuid)`;
   const page1 = (await ctx.tx.execute(sql`
     with a as materialized (
-      select i.id,
-             (select max(m.moved_at) from stock_movements m
-               where m.entity_id = ${entityId} and m.item_id = i.id) as last
+      select i.id, ${lastMovement(entityId)} as last
         from items i
        where ${heldItem(entityId)}
          ${filters.noMovement ? sql`and ${noMovementSince(entityId, cutoff)}` : sql``}

@@ -9,9 +9,10 @@ import { parseQueryInput } from '../parse-input';
  * number ends with the typed text, so a whole serial finds itself and its last four characters
  * find it too. For whoever opens a serial's page (`inventory.stock.read` for a company); row
  * security decides the rows, H3's blind count included, so a counter finds no serial a live
- * count hides from them. The match reads `serials_serial_tail_idx` (the reversed, lower-cased
- * number, `text_pattern_ops`): an exact match first, then by number. A hit carries the serial,
- * its item and its state, never its customer, site or cost.
+ * count hides from them. An exact match first, then by number. A hit carries the serial, its
+ * item and its state, never its customer, site or cost. No index serves the match: under row
+ * security only leakproof conditions reach an index, and `lower()` and `reverse()` are not, so
+ * the company's serials are read by `serials_entity_item_idx` and filtered (point 8's plans).
  */
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
