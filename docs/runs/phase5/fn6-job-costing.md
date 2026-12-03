@@ -595,3 +595,44 @@ Opus 5.5 at high. This continues the entry above, on the lead's decision: the jo
   - `costs-tab` (FN6's summary);
   - the `JRN-JOB-PUMP` item in the catalogue, tax rates and price master pictures;
   - `stock-hubs`, `warranty-list`, and the two homes (+110 px each, the Job costs card).
+
+### Integration prep ahead on VC1's head, against `main` `fbc80351c` and `feat/vc1-voice-command` `fba3bb18b`, 03-12-2026, prep lane (cloud VM, an agent of the lead session, scratch branch `prep/fn6-job-costing`, worktree `/home/user/shakti-wt/fn6-job-costing`, Postgres 54331, app 3031; `integrate.sh` on 54340): prepped
+Opus 5.5 at high. An ahead-prep ([slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice)) on the scratch branch, made from `feat/fn6-job-costing` at `1e66037a1`; the slice's own branch was not pushed to.
+
+**The two merges:**
+- `main` `fbc80351c` (HR2 #364, the menu slice #352, the list cursors #362 and #363, the documents #367) was taken in by the merge commit `a4276cc11`, from `1e66037a1` (saved in `../fn6-job-costing-premerge.sha`).
+  - Twenty pictures conflicted and took `main`'s side; they are made again below.
+  - `en.json` went through `merge-json.py`, with no key changed on both sides.
+  - `nav.ts` went through `merge-union.py`: FN6's `PiggyBank` import beside HR2's `CalendarCheck` and `MapPin`. The menu slice's sprite (`components/shell/menu-icons.ts`) builds its symbols from `NAV_ITEMS`, so Job costs needs nothing more.
+  - The testing lists (`entity-matrix-fixture.ts`, three hunks; `testing/index.ts`; `grants.test.ts`; `role-entity-matrix.test.ts`) went through `merge-union.py`, FN6's `job_budgets` before HR2's `regularisations` and `attendance_event_reviews` in each; I read every hunk.
+  - `docs/02-prd.md` by hand: HR2's HR-01 row and its HR-02 to HR-04 row, with FN6's RPT-01 row (R1, FN6, RP1a).
+  - `renumber-migrations.mjs origin/main 1e66037a1` moved FN6's to 0349 and 0350, after HR2's 0348.
+- VC1's head `fba3bb18b` was then taken in by the merge commit `982e5a0a8`, from `a4276cc11` (saved in `../fn6-job-costing-premerge-vc1.sha`).
+  - `apps/web/e2e/support/users.ts` went through `merge-union.py`: FN6's `JOB_COST_JOURNEY` and VC1's `VOICE_COMMAND_JOURNEY` with its seed type, a blank line between.
+  - `en.json` went through `merge-json.py`, with no key changed on both sides.
+  - The generated `docs/data` files and the migrations' journal and snapshots took VC1's side, then were written again.
+  - `renumber-migrations.mjs origin/feat/vc1-voice-command a4276cc11` moved them on.
+
+**The migrations' new numbers:** 0345_fn6_job_costing → **0353**, 0346_fn6_job_costing_rls → **0354**; their SQL is as the slice wrote it (compared with `1e66037a1`'s files). Their journal times are 1796215105589 and 1796215106589, after VC1's 0352 (1796215104589). `pnpm db:generate` reported "No schema changes, nothing to migrate" after each renumbering, and `pnpm db:docs` was run after DATABASE's last edit. DATABASE cites FN6's migrations three times (the two definer rows' 0354, `job_budgets`' "Built (0353, 0354)"), corrected.
+
+**Redefinitions and shared lists:**
+- FN6's migrations define eight functions (`app.job_cost_entry_add`, `job_cost_from_movement`, `job_cost_from_charge`, `warranty_claim_order`, `job_cost_from_warranty`, `job_budget_take`, `job_budget_on_confirm`, `job_costs_backfill`); none is defined in any migration of `main` or of VC1's head, so FN6 redefines no D2, R3, J6, TC3, FN5, HR2 or VC1 definer.
+- HR2's 0345 to 0348 and VC1's 0349 to 0352 name none of `stock_movement_costs`, `project_cost_lines`, `warranty_claim_costs`, `sales_orders`, `warranty_claims` or `job_cost_entries`, and none redefines `app.platform_only_permissions()` against FN6 (FN6 does not define it).
+- FN5's `job_cost_entries` checks keep every value: `type` in material, labour, expense, warranty, other; `num_nonnulls(project_id, so_id) = 1`; `ref_type`'s pattern; `(ref_type, ref_id)` unique. FN6 only adds `job_cost_entries_amount_check` (`amount <> 0`) and drops none. Its new keys are `job_budgets`' two foreign keys (to `entities`, and `(sales_order_id, entity_id)` to `sales_orders`), which no other slice defines.
+- The sheet's total order is kept: `getJobCostSheet` orders by `e.incurred_on, e.created_at, e.type, e.amount, e.id` (`queries/finance/job-costs.ts`).
+- `nav.ts`: 64 ids, no id or href repeated. `en.json` and `copy-lint.config.json` parse with no key repeated, and no list in the copy-lint configuration holds a value twice. The journey users' `key`s are unique. FN6's matrix rows reuse the dealer order `per(e, 0x32)` and take no new offset, so they clash with none of HR2's (0xb5, 0xcb to 0xce).
+- Typecheck right after each merge: 12 of 12.
+
+**`js-budget.json`** (a checks file): FN6's two raises of shared pages are dropped, since they pass without them now that the menu is drawn on the server: `/admin/activity` measures 236.1 kB under `main`'s 243, `/admin/integrations` 241.1 under 248. FN6's two pages are at their measure plus 5 %: `/finance/job-costs` 240 (227.7 kB), `/finance/job-costs/[orderId]` 237 (225.7 kB). Against `main` the branch now changes `js-budget.json` only by adding those two entries (`b1d30b70d`), so the pull request still needs the owner's `checks-ok`.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, on `b1d30b70d`):
+- **`install lint format copylint generated typecheck`**: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- **`unit`**: `=== INTEGRATION PARTIAL (unit)`.
+  - Counts: contracts 355; db 200; domain 3,671; web 1,473 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 51; voice-agent 36; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`**: `=== INTEGRATION PARTIAL (security dbverify)`.
+  - db 91 files, 2,910 tests; domain 149 files, 2,226; web 52 files, 595 (2 skipped).
+  - `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`**: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+  - The audit: "All found vulnerabilities were already reviewed" (5 moderate ignored).
+  - jsbudget: "Every page is within its budget (112 pages)"; no page within 1 kB of its limit.
+  - gitleaks: 62 commits, no leaks.
