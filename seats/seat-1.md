@@ -146,3 +146,11 @@ run_file: docs/runs/phase7/hp1-help.md
 wait_for: none
 done_when: report: hp1-help ahead-prepped on VC1
 note: ahead-prep on VC1's head (D4). Make the scratch branch prep/hp1-help from feat/hp1-help, push it, and take in by merge commits origin/main (the docs #367 merged, or later) and then VC1's head origin/feat/vc1-voice-command (fba3bb18b or later; migrations 0349–0352). Renumber this slice's migrations after VC1's 0352 with renumber-migrations.mjs against VC1's head, journal times after; db:generate no changes; DATABASE's numbers corrected. Redefinitions: every object HP1 and AU1 both define (DP1's review item 12), against main's latest; add help files for VC1's and HR2's screens if HP1's rule covers them, or list them as left out. js-budget.json: the menu slice has merged, so drop any raise this slice added to a shared page if it passes without it; its own pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Push every 10 minutes. Report: hp1-help ahead-prepped on VC1. AG1, J10 and J8 (also ahead-prepped on VC1 from 0353) merge first; the lead renumbers and re-checks after each.
+
+lane: 387
+role: ahead
+branch: feat/hp1-help
+run_file: docs/runs/phase7/hp1-help.md
+wait_for: none
+done_when: report: hp1-help ahead-prepped on VC1
+note: continue HP1's ahead-prep (lane 386 blocked at the lint, prep/hp1-help 775cf236f). The lead's fix is PR #368 (unmasked-fields.test.ts reads the registry through one narrow view: the file alone 1.57 GB, the packages/domain/src part 3.26 GB on main). Once #368 has merged into main, take origin/main into prep/hp1-help by a merge commit (no conflict expected; HP1's migrations stay 0353–0356 after VC1's 0352), then continue from part 1 (lint) through every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. If #368 has not merged when you start, wait: check `git log origin/main --oneline -5` for "#368" every few minutes. Report: hp1-help ahead-prepped on VC1.
