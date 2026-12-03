@@ -301,3 +301,36 @@ Read: the brief, design §8.2 and §13, PRD RPT-01 to RPT-03 and NFR-01, AGENTS 
 - **The security suite** (`pnpm test:security` through `heavy.sh`, on the slot's database, 54331, at `99a267c0`): db 90 files, 2,824 passed; domain 150 files, 2,225 passed (H4's `inventory-home`, `inventory-report-export`, `reader-parity` and `agent-refusals` among them); web 51 of 52 files, 594 passed, 2 skipped, **1 failed**: `apps/web/tests/sync.test.ts` › "pages a round and carries on from each page" ("the pull never finished"). That test pulls at 3 changes a page and gives up after 99 pages; the slot's database, aged by the build's and this review's runs, holds 363 active stocked items (the suites' fixtures make items each run; H4's archives its hubs and leaves its three items active), which the sync's reference collection sends to every phone, so a round needs more than 99 pages. It touches nothing H4 changed and passes on a fresh database (the builder's run, and CI); not a finding against this slice, but the next fresh database is the check.
 
 **Not checked:** the journeys (no sign-in in this session; I read `apps/web/e2e/inventory-home.spec.ts` and its seed and ran none of its five tests, nor the other specs beside the seed's live count of company 1's bin IH-01); the Linux baselines (none committed yet, so no picture to look at for layout); `pnpm build` and `js-budget` (the builder's measures stand); the spike's volumes (not re-run). The migration is `0353`, which `main` now also uses (`0353_j10_discom_packs`, to `0357`): the lead renumbers it at the merge. `js-budget.json` is a checks file, so the pull request needs the owner's `checks-ok`.
+
+## Integration
+
+### Integration prep after J8, 03-12-2026, cloud (the lead's VM, worktree `h4-inventory-home`, Postgres 54331; integrate.sh on 54340): prepped
+Took `main` `42c7617c0` (J10 #369, #370, HR3 #365, J8 #371) into the branch from `0351f884e` (saved in `../h4-inventory-home-premerge.sha`) with a merge commit, following slice-integration §5: merge commit `15dd1697e`, pushed.
+- **Install:** `pnpm install --offline --frozen-lockfile`: lockfile up to date; no `package.json` or lockfile changed.
+- **Migration:** `renumber-migrations.mjs origin/main 0351f884e` moved `0353_h4_inventory_reports` to `0360_h4_inventory_reports` (`main`'s last is `0359_j8_dcr_loan_gates_rls`); its SQL is as written (one `create index if not exists "stock_movements_entity_moved_idx" … ("entity_id","moved_at")`), its journal time `1796302349339` follows `main`'s last (`1796218362184`). `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` ran. No document or code cites the old number (only this file's history and the generated data documents, which now name `0360`).
+- **How the conflicts were settled:**
+  - `merge-union.py` (each hunk read, both sides kept, H4's block then J8's): `packages/contracts/src/index.ts`, `packages/domain/src/command/registry.ts` (the import and the entry), `packages/domain/src/index.ts`, `packages/domain/tests/queries/reader-parity.test.ts` (the imports and the queries).
+  - `en.json`: `merge-json.py`, "conflicting values (main kept): []".
+  - The migration journal and the `0353` snapshot: `main`'s, restored by the renumbering; the data documents: `main`'s, then regenerated.
+  - Merged without a marker and read: `nav.ts`, `screens/audit.ts`, `contract-values.ts` and its test, the e2e seed and users, `agent-refusals.test.ts`, `schema/stock.ts`, `js-budget.json`, the documents.
+- **What the merge broke:** nothing; no fix commit.
+- **Redefinitions checked against `main`'s latest:**
+  - H4's one migration redefines no function, check constraint, foreign key, policy, grant or permission; it adds one index. No migration on `main` makes an index on `stock_movements (entity_id, moved_at)` under another name (the table's others are H1's 0230: card, from bin, to bin, serial, ref, batch, opening, reverses).
+  - `packages/domain/src/queries/procurement/order-queries.ts`: #363's microsecond cursors were already in the branch's base; the merged file keeps them (`cursorTime`, `CursorTimeSchema`, `microsecondText`; the orders' and receipts' cursors), H4's figure fragments (`reorderAlert`, which `listPurchaseOrders`' alerts read; `awaitingApproval`; `purchaseOrderOverdueSql()`) and J8's `isDcr` on an order's lines and in the print loader.
+  - The palette's `canSearch()` (`apps/web/src/screens/menu-access.ts`): `main` has not changed the file since the branch's base, and `main`'s role grants add no `inventory.stock.read` (HR3 adds only `hr.incentive.read` and the platform's `hr.incentives.process`), so the widening still opens the search for the Inventory Manager alone, as SECURITY's H4 paragraph says.
+  - `js-budget.json`: against `main`, the branch adds only H4's three pages (`/inventory` 197, `/inventory/reports` 195, `/inventory/reports/[report]` 234); no shared page is raised.
+  - `.env` holds every key of the merged `.env.example`.
+- **Keys used twice:** none from the merge. Checked: `en.json`, `js-budget.json` and the copy-lint config (raw JSON, no repeated key); the audit field kinds and event map (its one repeated key, `catalogue.pump_curve.set`, is repeated on `main` too, with the same value); the menu's ids; the e2e users' keys; the registry's entries; `agent-refusals.test.ts`'s inputs (the keys repeated there are in its separate people and agent maps, as on `main`).
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `15dd1697e`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`. No Prettier finding.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, rc=0:
+  - contracts 355 (29 files); db 202 (16 files); domain 3,711 (145 files); web 1,495 passed, 1 skipped (202 files);
+  - ui 107 (11); tokens 146 (3); copy-lint 17 (1); voice 51 (5); voice-agent 36 (6); tally-connector 68 passed, 1 skipped (11).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0:
+  - db 2,897 passed (93 files); domain 2,298 passed (153 files); web 605 passed, 2 skipped (54 files);
+  - `db:verify` rc=0.
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0:
+  - audit: 5 moderate, already reviewed and ignored;
+  - build passed with `.env` aside (back in place after);
+  - jsbudget: "Every page is within its budget (115 pages)"; `/inventory` 187.5 of 197, `/inventory/reports` 185.6 of 195, `/inventory/reports/[report]` 223.0 of 234, `/home` 187.8 of 195;
+  - gitleaks: 23 commits scanned, no leaks found.
