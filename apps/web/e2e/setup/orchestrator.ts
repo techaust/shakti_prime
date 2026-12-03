@@ -68,6 +68,9 @@ export async function ensureOrchestratorJourneys(people: {
       await tx`delete from project_milestones where project_id::text like ${like}`;
       await tx`delete from projects where id::text like ${like}`;
       await tx`delete from sales_orders where id::text like ${like}`;
+      // A visit the journey confirmed was told to the customer on the chat.
+      await tx`delete from whatsapp_milestone_sends
+                where thread_id::text like ${like} or subject_id::text like ${like}`;
       await tx`alter table whatsapp_messages disable trigger whatsapp_messages_guard`;
       await tx`delete from whatsapp_messages where thread_id::text like ${like}`;
       await tx`alter table whatsapp_messages enable trigger whatsapp_messages_guard`;
