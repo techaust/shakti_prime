@@ -18,7 +18,8 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /** The typed text reversed, lower-cased and with `%`, `_` and `\` escaped, as a prefix pattern. */
 export function serialTailPattern(q: string): string {
-  const reversed = [...q.trim().toLowerCase()].reverse().join('');
+  // By code point, as Postgres's reverse() reads the number; a serial is plain letters and digits.
+  const reversed = Array.from(q.trim().toLowerCase()).reverse().join('');
   return `${reversed.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 

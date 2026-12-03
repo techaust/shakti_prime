@@ -650,12 +650,15 @@ describe('command and query actions answer a result, never a thrown error (revie
     // Quotes and orders are found by their number for whoever reads leads; nobody's number holds the tag.
     expect(forExecutive.quotes).toEqual([]);
     expect(forExecutive.orders).toEqual([]);
+    // H4: serials by their last characters, for whoever opens the serial page; none ends so.
+    expect(forExecutive.serials).toEqual([]);
 
     request.principal = await createTestPrincipal('hr_admin', [1]);
     expect(ok(await searchPalette({ q: tag }))).toEqual({
       leads: [],
       quotes: [],
       orders: [],
+      serials: [],
       people: [],
     });
   });

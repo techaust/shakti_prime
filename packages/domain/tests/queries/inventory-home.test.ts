@@ -168,7 +168,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (d !== undefined) await endInventoryHome(d, manager);
+  await endInventoryHome(d, manager);
   await closeDb();
 });
 
@@ -281,7 +281,7 @@ describe('the stock reports', () => {
           keysOf(answers).filter((k) => VALUE_KEYS.includes(k)),
           `${role} on ${pool}`,
         ).toEqual([]);
-        expect(answers.every((a) => !('withValues' in a) || a.withValues === false)).toBe(true);
+        expect(answers.every((a) => !('withValues' in a) || !a.withValues)).toBe(true);
         expect(keysOf(logger.entries).filter((k) => VALUE_KEYS.includes(k))).toEqual([]);
       }
       // The Inventory Manager reads supplier rates, never costs.

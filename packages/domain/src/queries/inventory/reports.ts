@@ -1,22 +1,22 @@
 import {
-  StockAgeingFilters,
+  type StockAgeingFilters,
   BackordersDto,
   BackordersInput,
   DomainError,
   hasGrant,
   INVENTORY_EXPORT_ROWS_MAX,
   MovementsDto,
-  MovementsFilters,
+  type MovementsFilters,
   MovementsInput,
   PurchaseOrderReportDto,
-  PurchaseOrderReportFilters,
+  type PurchaseOrderReportFilters,
   PurchaseOrderReportInput,
   StockAgeingDto,
   StockAgeingInput,
   StockOnHandDto,
-  StockOnHandFilters,
+  type StockOnHandFilters,
   StockOnHandInput,
-  ExportInventoryReportInput,
+  type ExportInventoryReportInput,
   type InventoryReportExportDto,
   type Principal,
 } from '@shakti/contracts';
@@ -340,10 +340,12 @@ async function movementRows(
     view: 'movements',
     reason: filters.reason,
     withValues: valued,
-    rows: shown.map(({ movedKey: _key, ...r }) => ({
-      ...r,
-      movedAt: new Date(r.movedAt).toISOString(),
-    })),
+    rows: shown.map((r) => {
+      // The cursor's key stays out of the row.
+      const row: Record<string, unknown> = { ...r, movedAt: new Date(r.movedAt).toISOString() };
+      delete row.movedKey;
+      return row;
+    }),
     nextCursor:
       rows.length > page.limit && last !== undefined
         ? encodeCursor([last.movedKey, last.id])
@@ -532,10 +534,12 @@ async function backorderRows(ctx: Ctx, entityId: number, page: Page): Promise<Ba
   return BackordersDto.parse({
     report: 'backorders',
     entityId,
-    rows: shown.map(({ queuedKey: _key, ...r }) => ({
-      ...r,
-      queuedAt: new Date(r.queuedAt).toISOString(),
-    })),
+    rows: shown.map((r) => {
+      // The cursor's key stays out of the row.
+      const row: Record<string, unknown> = { ...r, queuedAt: new Date(r.queuedAt).toISOString() };
+      delete row.queuedKey;
+      return row;
+    }),
     nextCursor:
       rows.length > page.limit && last !== undefined
         ? encodeCursor([last.queuedKey, last.id])

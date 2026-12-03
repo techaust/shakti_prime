@@ -107,7 +107,7 @@ export async function readInventoryHome(
   > & { hiddenByCount: boolean })[];
   return InventoryHomeDto.parse({
     entityId: input.entityId,
-    figures: Object.fromEntries(figures.map((f) => [f, Number(row?.[f] ?? 0)])),
+    figures: Object.fromEntries(figures.map((f) => [f, row?.[f] ?? 0])),
     hiddenByCount: row?.hiddenByCount === true,
   });
 }
