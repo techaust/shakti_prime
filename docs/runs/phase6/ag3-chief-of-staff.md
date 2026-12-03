@@ -322,6 +322,23 @@ Shared registration points take one line or one block each, kept together under 
 - G6: the live eval of `chief-1`.
 - At the merge: AG1 adds `amount_in_answer` and `cost_in_answer` too; keep one of each in the union.
 
+### 03-12-2026, the lead's cloud VM: fixes (the review's nine findings)
+1. The filter refuses money in any form (`moneyProblem()`): a currency name or sign (dollars, USD, $), a magnitude after a figure (4k, 4 k, 2 L, 3 cr, mn), words of money owed or worth (owes, outstanding, balance, dues, valued, value, worth, billing, amount, total, cash), and a figure said to be held, due or owed ("2 is held"; "2 orders are held for credit" still passes). Only a facts' count or age standing alone in digits may appear, so `4/6`, `1st` and `2-3` are refused. All nine examples join the injection set, with three more: 36 cases, each refused.
+2. The picture is the card element alone, with its counts, cash line and time masked.
+3. A sentence's opening word passes; a capitalised word inside a sentence must be a plain word or a given name. The prompt says to use only the names given. SECURITY records the lowercase limit and G6's refusal rate.
+4. The unknown-name case now fails on "Suresh Patel".
+5. The seed makes an open lead with no owner in company 1, and the journey asserts that the leads link opens `/leads`.
+6. A sweep test: a briefing written 91 days ago goes, one of 89 days stays, and 0 days is refused.
+7. `agents.briefing.record` re-checks money and cost words too.
+8. `app.notice_briefing_people()` tells only roles holding all five grants (tested with the General Manager's `projects.read` removed). The migration 0354 is edited, since it has not reached `main`.
+9. The card says "Lapsed at {when}" when its first item has lapsed (the check's lapsed count is above 0).
+
+The prompt stays `chief-1`, as it has never shipped.
+
+**Checks (lane b):**
+- `pnpm test:security` on a fresh database: db 2833 passed and web 601 passed (2 skipped). Domain: 2239 passed, 1 failed. The failure was `visits.test.ts` "two picks made at once" (J9's race test), which then passed twice run alone.
+- The chief unit and set tests: 75 passed. `pnpm build`: passed. The journey (desktop light and phone): 8 of 8 passed. Whole-repository `pnpm lint`, `format:check` and copy-lint: clean.
+
 ## Review
 
 ### 03-12-2026, the lead's cloud VM (worktree `ag3-chief-of-staff`, Postgres 54331): slice-reviewer, Tier A
