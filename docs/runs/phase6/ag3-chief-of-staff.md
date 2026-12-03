@@ -509,3 +509,33 @@ That run changed these pictures, which I looked at and then discarded unverified
 - A new `chief-briefing.spec.ts/chief-briefing-card.png`: the slice had no Linux baseline for it yet.
 
 The dark and phone projects and every verify run were not started. After the fix, the prep runs again from the journeys; the merge and the four `integrate.sh` parts stand for this tree.
+
+### 03-12-2026, the lead's cloud VM (Postgres 54331): Integration prep continued, blocked at desktop-dark
+The lead's decision is applied in `e78460b0e`. `triage.spec.ts` now counts the shadow-only notices only inside the Triage agent's section, `getByRole('region', { name: 'What Intake and Triage may do' })`, and still expects 2, with a comment saying why. Prettier, the `apps/web/e2e` lint and the `web` typecheck are clean.
+
+**desktop-light** (each run on a fresh database):
+- Update: 341 passed, 1 skipped; 6 pictures written. I looked at each one, and every change is the slice's own:
+  - `chief-briefing-card`: new, the "This morning" card.
+  - `admin-agents`: 3000 to 3178 px, the "What Chief of Staff may do" section with "Write the morning briefing" in Shadow only.
+  - `integration-health`: 2899 to 2940 px, the upkeep row "Remove morning briefings after 90 days".
+  - `notification-settings`: 1690 to 1728 px, the row "Your morning briefing is ready".
+  - `home-executive`: 3913 to 4113 px, and `home-general-manager`: 2553 to 2753 px; both now show the "This morning" card at the top.
+- Verify: 341 passed, 1 skipped, nothing written or changed.
+- Committed in `test(e2e): ag3-chief-of-staff's Linux baselines (desktop-light)`.
+
+**desktop-dark: blocked.** The update run had 318 passed, 18 skipped and 6 failed. Every failure is one accessibility finding on the briefing card:
+- `chief-briefing.spec.ts:28` and `:70`
+- `reports.spec.ts:184`
+- `targets.spec.ts:175` and `:223`
+- `uat.spec.ts:215`
+
+```
+Error: accessibility violations (WCAG 2.1 A and AA)
+  "rule": "color-contrast",
+  ".underline-offset-2.hover\\:underline[href$=\"leads\"]: Element has insufficient color contrast of 4.03 (foreground color: #5e6ad2, background color: #111014, font size: 10.5pt (14px), font weight: normal). Expected contrast ratio of 4.5:1"
+  (the same for href$="reconciliation", "quotes" and "orders")
+```
+
+The cause is the check links of `apps/web/src/components/home/briefing-card.tsx:90`, `className="text-accent font-medium underline-offset-2 hover:underline"`. The other links of this kind use `text-accent-text` (`ask-screen.tsx:403`, `visit-offers.tsx:123`). The card exists only on this branch, and `main` has changed no token or UI file since the merge base, so the merge did not cause it. I left it unfixed and discarded the run's dark pictures, which were not verified.
+
+The likely fix is `text-accent` changed to `text-accent-text`. It changes the link colour in light too, so after it the desktop-light pictures that show the card (`chief-briefing-card`, `home-executive` and `home-general-manager`) are remade and verified again. Then desktop-dark and phone are each updated and verified on a fresh database.
