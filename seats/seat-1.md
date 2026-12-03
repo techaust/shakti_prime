@@ -154,3 +154,11 @@ run_file: docs/runs/phase7/hp1-help.md
 wait_for: none
 done_when: report: hp1-help ahead-prepped on VC1
 note: continue HP1's ahead-prep (lane 386 blocked at the lint, prep/hp1-help 775cf236f). The lead's fix is PR #368 (unmasked-fields.test.ts reads the registry through one narrow view: the file alone 1.57 GB, the packages/domain/src part 3.26 GB on main). Once #368 has merged into main, take origin/main into prep/hp1-help by a merge commit (no conflict expected; HP1's migrations stay 0353–0356 after VC1's 0352), then continue from part 1 (lint) through every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. If #368 has not merged when you start, wait: check `git log origin/main --oneline -5` for "#368" every few minutes. Report: hp1-help ahead-prepped on VC1.
+
+lane: 391
+role: fix
+branch: fix/slot-cancel-confirmed
+run_file: none
+wait_for: none
+done_when: report: slot-cancel-confirmed done
+note: a defect on main found by AG2's builder: `projects.slot.cancel` (packages/domain/src/commands/projects/schedule-slots.ts, cancelSlot) moves a confirmed visit to cancelled but leaves confirmed_at and confirmed_by set, so schedule_slots_confirmed_check (0285: state in (confirmed, done) = (confirmed_at and confirmed_by not null)) refuses it with 23514; J5's tests only cancel proposed visits. The lead's decision: no migration; the cancel clears confirmed_at and confirmed_by (writeSlot with them null) when the visit was confirmed; who confirmed it stays in the audit row (add `confirmedBy` and `confirmedAt` to the audit's before when present, labelled in apps/web/src/screens/audit.ts if new keys). Check every other path that leaves confirmed or done (the reschedule or move of a confirmed visit, J9's visit offers and any definer writing schedule_slots) for the same flaw and fix the same way, or say there is none. Tests in packages/domain/tests/commands/schedule.test.ts: cancel a confirmed visit (passes, fields cleared, audit holds them), and the same for any other path found. Run the schedule tests, the domain unit tests, typecheck, eslint on packages/domain, and the security suite through heavy.sh. This branch is new from main; commit with clear subjects, push, then report: slot-cancel-confirmed done (the lead opens the pull request).
