@@ -83,8 +83,8 @@ CREATE TABLE "stock_returns" (
           and ("stock_returns"."state" = 'cancelled') = ("stock_returns"."cancelled_at" is not null)
           and ("stock_returns"."state" = 'cancelled') = ("stock_returns"."cancel_reason" is not null)
           and ("stock_returns"."cancel_reason" is null or char_length(btrim("stock_returns"."cancel_reason")) between 3 and 300)),
-	CONSTRAINT "stock_returns_eway_check" CHECK (("stock_returns"."kind" = 'supplier' or ("stock_returns"."vehicle_no" is null and "stock_returns"."ewb_no" is null))
-          and ("stock_returns"."vehicle_no" is null or "stock_returns"."vehicle_no" ~ '^[A-Z0-9]{4,12}$')
+	CONSTRAINT "stock_returns_eway_kind_check" CHECK ("stock_returns"."kind" = 'supplier' or ("stock_returns"."vehicle_no" is null and "stock_returns"."ewb_no" is null)),
+	CONSTRAINT "stock_returns_eway_check" CHECK (("stock_returns"."vehicle_no" is null or "stock_returns"."vehicle_no" ~ '^[A-Z0-9]{4,12}$')
           and ("stock_returns"."ewb_no" is null or "stock_returns"."ewb_no" ~ '^[0-9]{12}$')
           and ("stock_returns"."ewb_no" is null) = ("stock_returns"."ewb_valid_until" is null))
 );

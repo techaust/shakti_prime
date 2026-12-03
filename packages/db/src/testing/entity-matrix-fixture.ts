@@ -195,6 +195,11 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   delivery_challans: 'x.id::text',
   eway_bills: 'x.id::text',
   dispatch_costs: 'x.dispatch_id::text',
+  // R2 returns and the surplus pool.
+  stock_returns: 'x.id::text',
+  stock_return_lines: 'x.id::text',
+  stock_return_serials: 'x.id::text',
+  surplus_pool: 'x.id::text',
   // J1 projects
   projects: 'x.id::text',
   project_assignments: 'x.id::text',
@@ -406,6 +411,11 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       ]) {
         await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
       }
+      // R2: a return names the matrix dispatch, its line and serial; a lot the group's bin.
+      await tx`delete from surplus_pool where id::text like ${like}`;
+      await tx`delete from stock_return_serials where id::text like ${like}`;
+      await tx`delete from stock_return_lines where id::text like ${like}`;
+      await tx`delete from stock_returns where id::text like ${like}`;
       await tx`delete from dispatch_costs where dispatch_id::text like ${like}`;
       await tx`delete from eway_bills where id::text like ${like}`;
       await tx`delete from delivery_challans where id::text like ${like}`;
@@ -759,6 +769,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     delivery_challans: [],
     eway_bills: [],
     dispatch_costs: [],
+    // R2 returns and the surplus pool.
+    stock_returns: [],
+    stock_return_lines: [],
+    stock_return_serials: [],
+    surplus_pool: [],
     // J1 projects
     projects: [],
     project_assignments: [],
@@ -1292,6 +1307,28 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
           values (${dispatch}, ${e}, 1.00)`;
         rows.dispatch_costs.push({ key: dispatch, entities: only });
+        // R2: a customer return of the dispatch's line and serial, and a lot of leftover stock in
+        // the group's bin; each read with the stock (the matrix's rows are written by the owner).
+        const stockReturn = per(e, 0xf0);
+        const returnLine = per(e, 0xf1);
+        const returnSerial = per(e, 0xf2);
+        const lot = per(e, 0xf3);
+        await tx`insert into stock_returns (id, entity_id, return_no, kind, dispatch_id, warehouse_id, state,
+                   reason, created_by)
+          values (${stockReturn}, ${e}, 9001, 'customer', ${dispatch}, ${hub}, 'draft', 'matrix return',
+                  ${ownerId})`;
+        await tx`insert into stock_return_lines (id, entity_id, return_id, position, dispatch_line_id, item_id, qty,
+                   created_by)
+          values (${returnLine}, ${e}, ${stockReturn}, 1, ${dispatchLine}, ${item}, 1, ${ownerId})`;
+        await tx`insert into stock_return_serials (id, entity_id, return_id, return_line_id, serial_id, created_by)
+          values (${returnSerial}, ${e}, ${stockReturn}, ${returnLine}, ${per(e, 0x80)}, ${ownerId})`;
+        await tx`insert into surplus_pool (id, entity_id, item_id, warehouse_id, bin_id, qty, source_kind,
+                   source_id, state, created_by)
+          values (${lot}, ${e}, ${item}, ${hub}, ${bin}, 1, 'dispatch', ${dispatch}, 'available', ${ownerId})`;
+        rows.stock_returns.push({ key: stockReturn, entities: only });
+        rows.stock_return_lines.push({ key: returnLine, entities: only });
+        rows.stock_return_serials.push({ key: returnSerial, entities: only });
+        rows.surplus_pool.push({ key: lot, entities: only });
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${terms}, ${e}, ${account}, 1.00, 1, ${ownerId})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)

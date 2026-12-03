@@ -105,10 +105,14 @@ export const stockReturns = pgTable(
           and (${t.state} = 'cancelled') = (${t.cancelReason} is not null)
           and (${t.cancelReason} is null or char_length(btrim(${t.cancelReason})) between 3 and 300)`,
     ),
+    // Only a supplier return travels with a vehicle and an e-way bill.
+    check(
+      'stock_returns_eway_kind_check',
+      sql`${t.kind} = 'supplier' or (${t.vehicleNo} is null and ${t.ewbNo} is null)`,
+    ),
     check(
       'stock_returns_eway_check',
-      sql`(${t.kind} = 'supplier' or (${t.vehicleNo} is null and ${t.ewbNo} is null))
-          and (${t.vehicleNo} is null or ${t.vehicleNo} ~ '^[A-Z0-9]{4,12}$')
+      sql`(${t.vehicleNo} is null or ${t.vehicleNo} ~ '^[A-Z0-9]{4,12}$')
           and (${t.ewbNo} is null or ${t.ewbNo} ~ '^[0-9]{12}$')
           and (${t.ewbNo} is null) = (${t.ewbValidUntil} is null)`,
     ),

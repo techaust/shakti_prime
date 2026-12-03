@@ -1,5 +1,5 @@
 {
-  "id": "c71fbcc9-ef4e-4587-bef5-7a8d60cc6441",
+  "id": "62be743b-7534-400e-9b7a-bb53da7338dc",
   "prevId": "d1f4a0d8-9b0c-489e-bdf0-f16ee02606f4",
   "version": "7",
   "dialect": "postgresql",
@@ -33848,9 +33848,13 @@
           "name": "stock_returns_stamps_check",
           "value": "(\"stock_returns\".\"state\" in ('received', 'closed')) = (\"stock_returns\".\"received_at\" is not null)\n          and (\"stock_returns\".\"state\" = 'closed') = (\"stock_returns\".\"closed_at\" is not null)\n          and (\"stock_returns\".\"state\" = 'sent') = (\"stock_returns\".\"sent_at\" is not null)\n          and (\"stock_returns\".\"state\" = 'cancelled') = (\"stock_returns\".\"cancelled_at\" is not null)\n          and (\"stock_returns\".\"state\" = 'cancelled') = (\"stock_returns\".\"cancel_reason\" is not null)\n          and (\"stock_returns\".\"cancel_reason\" is null or char_length(btrim(\"stock_returns\".\"cancel_reason\")) between 3 and 300)"
         },
+        "stock_returns_eway_kind_check": {
+          "name": "stock_returns_eway_kind_check",
+          "value": "\"stock_returns\".\"kind\" = 'supplier' or (\"stock_returns\".\"vehicle_no\" is null and \"stock_returns\".\"ewb_no\" is null)"
+        },
         "stock_returns_eway_check": {
           "name": "stock_returns_eway_check",
-          "value": "(\"stock_returns\".\"kind\" = 'supplier' or (\"stock_returns\".\"vehicle_no\" is null and \"stock_returns\".\"ewb_no\" is null))\n          and (\"stock_returns\".\"vehicle_no\" is null or \"stock_returns\".\"vehicle_no\" ~ '^[A-Z0-9]{4,12}$')\n          and (\"stock_returns\".\"ewb_no\" is null or \"stock_returns\".\"ewb_no\" ~ '^[0-9]{12}$')\n          and (\"stock_returns\".\"ewb_no\" is null) = (\"stock_returns\".\"ewb_valid_until\" is null)"
+          "value": "(\"stock_returns\".\"vehicle_no\" is null or \"stock_returns\".\"vehicle_no\" ~ '^[A-Z0-9]{4,12}$')\n          and (\"stock_returns\".\"ewb_no\" is null or \"stock_returns\".\"ewb_no\" ~ '^[0-9]{12}$')\n          and (\"stock_returns\".\"ewb_no\" is null) = (\"stock_returns\".\"ewb_valid_until\" is null)"
         }
       },
       "isRLSEnabled": false

@@ -1,0 +1,728 @@
+import { newId, type Principal, type ReturnChangedDto } from '@shakti/contracts';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+} from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AnyCommand } from '../../src/command/define-command';
+import { cancelDispatch, pickDispatch } from '../../src/commands/inventory/dispatch';
+import { updateBin } from '../../src/commands/inventory/hubs';
+import {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from '../../src/commands/inventory/returns';
+import {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from '../../src/commands/inventory/surplus';
+import { closePurchaseOrder } from '../../src/commands/procurement/orders';
+import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
+import { stockMove } from '../../src/stock/move';
+import { balanceOf, reservationFixture, reservationsOf } from '../stock/reservation-fixture';
+import {
+  averageOf,
+  completeDispatch,
+  confirmedOrder,
+  costsOf,
+  deliveredOrder,
+  dispatchLinesOf,
+  draftDispatch,
+  freshItem,
+  gain,
+  ledgerMismatches,
+  lotsOf,
+  poolMismatches,
+  receivedOrder,
+  run,
+  serialOf,
+  type ReturnsWorld,
+} from '../stock/returns-fixture';
+import { stockFixture } from '../stock/stock-fixture';
+
+afterAll(closeDb);
+
+/**
+ * R2 (docs/03-roadmap-appendix/phase3.md §9.1, docs/runs/phase3/r2-returns-surplus.md): leftover
+ * stock stays at zero value by every path and never moves the moving average; a customer return
+ * enters quarantine at the cost it left with, the order's delivered quantity falls and the order
+ * moves back, each decision keeps the ledger equal to its movements; an order is cancelled after
+ * dispatch only once everything delivered is back, with no reservation restored; a supplier return
+ * lowers the purchase order's received quantity; leftovers held for a dispatch leave with it at
+ * zero cost and a cancelled dispatch puts them back; the pool equals the surplus bins throughout.
+ */
+
+const E = 2;
+let w: ReturnsWorld;
+let gm: Principal;
+let managerOther: Principal;
+let store: Principal;
+
+/** The order's need of an item: needed and backordered. */
+async function needOf(orderId: string, itemId: string): Promise<{ needed: string; back: string }> {
+  const [row] = await asMigrator(
+    (m) => m<{ needed: string; back: string }[]>`
+      select qty_needed::text as needed, qty_backordered::text as back from reservation_needs
+       where sales_order_id = ${orderId} and item_id = ${itemId}`,
+  );
+  if (!row) throw new Error('no need');
+  return row;
+}
+
+async function orderState(orderId: string): Promise<string | undefined> {
+  const [row] = await asMigrator(
+    (m) => m<{ state: string }[]>`select state from sales_orders where id = ${orderId}`,
+  );
+  return row?.state;
+}
+
+async function poState(poId: string): Promise<{ state: string; received: string[] }> {
+  const rows = await asMigrator(
+    (m) => m<{ state: string; received: string }[]>`
+      select p.state, l.qty_received::text as received
+        from purchase_orders p join po_lines l on l.po_id = p.id
+       where p.id = ${poId} order by l.line_no`,
+  );
+  return { state: rows[0]?.state ?? '', received: rows.map((r) => r.received) };
+}
+
+async function returnLines(
+  returnId: string,
+): Promise<{ id: string; itemId: string; qty: string; storage: string; surplus: string; scrapped: string }[]> {
+  return asMigrator(
+    (m) => m<
+      { id: string; itemId: string; qty: string; storage: string; surplus: string; scrapped: string }[]
+    >`
+      select id, item_id as "itemId", qty::text as qty, qty_to_storage::text as storage,
+             qty_to_surplus::text as surplus, qty_scrapped::text as scrapped
+        from stock_return_lines where return_id = ${returnId} order by position`,
+  );
+}
+
+function eventsOf(aggregateId: string) {
+  return asOutboxPublisher(
+    (m) => m<{ type: string; payload_json: Record<string, unknown> }[]>`
+      select type, payload_json from outbox_events where aggregate_id = ${aggregateId}
+       order by created_at, id`,
+  );
+}
+
+function stock(principal: Principal, lines: Parameters<typeof stockMove>[1]): Promise<string[]> {
+  return asPrincipal(principal, ({ tx }) => stockMove(tx, lines));
+}
+
+let serialSeq = 0;
+function serialNo(): string {
+  serialSeq += 1;
+  return `RS-${w.f.tag}-${String(serialSeq)}`;
+}
+
+// The run's own items leave the catalogue once it is done.
+afterAll(async () => {
+  await asMigrator(
+    (m) => m`update items set archived_at = now()
+              where archived_at is null and sku like ${`RT-${w.f.tag}-%`}`,
+  );
+});
+
+beforeAll(async () => {
+  const exec = await createTestPrincipal('executive');
+  const manager = await createTestPrincipal('inventory_manager', [E]);
+  const checker = await createTestPrincipal('inventory_manager', [E]);
+  const lc = await createTestPrincipal('tele_caller_lc', [E]);
+  gm = await createTestPrincipal('general_manager', [E]);
+  store = await createTestPrincipal('store_manager', [E]);
+  managerOther = await createTestPrincipal('inventory_manager', [3]);
+  const s = await stockFixture(exec.id);
+  const f = await reservationFixture(E, lc.id, '302044');
+  const quarantine = newId();
+  const surplus = newId();
+  const vendor = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into bins (id, warehouse_id, code, kind, created_by) values
+        (${quarantine}, ${s.hub}, 'Q1', 'quarantine', ${exec.id}),
+        (${surplus}, ${s.hub}, 'S1', 'surplus', ${exec.id})`;
+      await tx`insert into vendors (id, name, state_code, created_by)
+        values (${vendor}, ${`Return vendor ${f.tag}`}, '08', ${exec.id})`;
+    }),
+  );
+  w = { E, s, f, quarantine, surplus, manager, lc, exec, checker, vendor };
+});
+
+describe('leftover stock at zero value (point 2)', () => {
+  it('a leftover, a count gain and loss, an adjustment and a write-off leave the averages, and a later receipt averages the costed stock only', async () => {
+    const item = await freshItem(w);
+    const { dispatchId } = await deliveredOrder(w, [{ itemId: item, qty: '4', unitCost: '100' }]);
+    await gain(w, w.s.binA, item, '6', '100');
+    const before = await averageOf(E, item);
+    expect(before).toEqual({ avg: '100.0000', last: '100.0000' });
+
+    // Leftovers back from the dispatch, into the hub's surplus bin at zero.
+    const logged = await run<{ qty: string; movementCount: number }>(w.manager, logSurplus, {
+      entityId: E,
+      source: 'dispatch',
+      dispatchId,
+      lines: [{ itemId: item, qty: '3' }],
+    });
+    expect(logged).toMatchObject({ qty: '3.000', movementCount: 1 });
+    const surplusIn = (await costsOf('dispatch', dispatchId)).filter((c) => c.reason === 'surplus_in');
+    expect(surplusIn.map((c) => c.cost)).toEqual(['0.0000']);
+    expect(await averageOf(E, item)).toEqual(before);
+
+    // A count's gain and loss, an adjustment gain at a cost given, all at zero in the surplus bin.
+    await stock(w.manager, [
+      { reason: 'count', entityId: E, itemId: item, toBinId: w.surplus, qty: '2' },
+    ]);
+    await stock(w.manager, [
+      { reason: 'count', entityId: E, itemId: item, fromBinId: w.surplus, qty: '1' },
+    ]);
+    const [adjusted] = await stock(w.manager, [
+      { reason: 'adjust_gain', entityId: E, itemId: item, toBinId: w.surplus, qty: '1', unitCost: '999.0000' },
+    ]);
+    expect(await averageOf(E, item)).toEqual(before);
+    const [adjustCost] = await asMigrator(
+      (m) => m<{ c: string }[]>`select unit_cost::text as c from stock_movement_costs
+                                 where movement_id = ${adjusted ?? ''}`,
+    );
+    expect(adjustCost?.c).toBe('0.0000');
+
+    // A write-off of part of the logged lot: the lot keeps the rest, the part is its own row.
+    const lots = await lotsOf(item);
+    const fromDispatch = lots.find((l) => l.sourceKind === 'dispatch');
+    expect(fromDispatch).toMatchObject({ qty: '3.000', state: 'available' });
+    expect(lots.map((l) => l.sourceKind).sort()).toEqual(['adjustment', 'count', 'dispatch']);
+    await run(w.manager, scrapSurplus, {
+      entityId: E,
+      lotId: fromDispatch?.id,
+      qty: '1',
+      reason: 'Cracked in the yard',
+    });
+    const after = await lotsOf(item);
+    expect(after.find((l) => l.id === fromDispatch?.id)).toMatchObject({ qty: '2.000', state: 'available' });
+    expect(after.find((l) => l.parentId === fromDispatch?.id)).toMatchObject({
+      qty: '1.000',
+      state: 'scrapped',
+    });
+    expect(await averageOf(E, item)).toEqual(before);
+
+    // A later receipt: 6 costed units at ₹100 and 6 more at ₹130 average ₹115, whatever the
+    // surplus bin holds (3 + 2 - 1 + 1 - 1 = 4 units at zero).
+    expect((await balanceOf(E, w.surplus, item)).onHand).toBe('4.000');
+    await gain(w, w.s.binA, item, '6', '130');
+    expect(await averageOf(E, item)).toEqual({ avg: '115.0000', last: '115.0000' });
+    expect(await ledgerMismatches(E, item)).toEqual([]);
+    expect(await poolMismatches()).toEqual([]);
+  });
+
+  it('refuses a move between a surplus bin and a costed one, a reversal touching one, leftovers posted outside their screens, and a bin holding stock changing to or from surplus', async () => {
+    const item = await freshItem(w);
+    await gain(w, w.s.binA, item, '5', '100');
+    const [inSurplus] = await stock(w.manager, [
+      { reason: 'adjust_gain', entityId: E, itemId: item, toBinId: w.surplus, qty: '2' },
+    ]);
+    const refused = (lines: Parameters<typeof stockMove>[1]) =>
+      expect(stock(w.exec, lines)).rejects.toMatchObject({
+        details: { reason: 'stock_surplus_bin' },
+      });
+    await refused([
+      { reason: 'transfer', entityId: E, itemId: item, fromBinId: w.s.binA, toBinId: w.surplus, qty: '1' },
+    ]);
+    await refused([
+      { reason: 'transfer', entityId: E, itemId: item, fromBinId: w.surplus, toBinId: w.s.binA, qty: '1' },
+    ]);
+    await refused([{ reason: 'surplus_in', entityId: E, itemId: item, toBinId: w.s.binA, qty: '1' }]);
+    await refused([
+      { reason: 'surplus_out', entityId: E, itemId: item, fromBinId: w.s.binA, qty: '1' },
+    ]);
+    await refused([{ reason: 'reversal', reversesId: inSurplus ?? '' }]);
+    await expect(
+      stock(w.exec, [{ reason: 'surplus_in', entityId: E, itemId: item, toBinId: w.surplus, qty: '1' }]),
+    ).rejects.toMatchObject({ details: { reason: 'stock_surplus_only' } });
+    // A surplus bin holding stock keeps its kind; a storage bin holding stock never becomes one.
+    await expect(
+      run(w.exec, updateBin, { binId: w.surplus, code: 'S1', kind: 'storage' }),
+    ).rejects.toMatchObject({ details: { reason: 'bin_holds_stock' } });
+    await expect(
+      run(w.exec, updateBin, { binId: w.s.binA, code: 'A1', kind: 'surplus' }),
+    ).rejects.toMatchObject({ details: { reason: 'bin_holds_stock' } });
+    expect(await poolMismatches()).toEqual([]);
+  });
+
+  it('refuses a loss that would take leftovers held for a dispatch', async () => {
+    const item = await freshItem(w);
+    const { dispatchId } = await deliveredOrder(w, [{ itemId: item, qty: '2', unitCost: '50' }]);
+    await run(w.manager, logSurplus, {
+      entityId: E,
+      source: 'dispatch',
+      dispatchId,
+      lines: [{ itemId: item, qty: '2' }],
+    });
+    await gain(w, w.s.binA, item, '2', '50');
+    const { orderId } = await confirmedOrder(w, [{ itemId: item, qty: '2', total: '100.00' }]);
+    const draft = await draftDispatch(w, orderId);
+    const [line] = await dispatchLinesOf(draft);
+    const [lot] = await lotsOf(item);
+    await run(w.manager, reuseSurplus, {
+      entityId: E,
+      dispatchId: draft,
+      lineId: line?.id,
+      lots: [{ lotId: lot?.id, qty: '2' }],
+    });
+    await expect(
+      stock(w.manager, [
+        { reason: 'adjust_loss', entityId: E, itemId: item, fromBinId: w.surplus, qty: '1' },
+      ]),
+    ).rejects.toMatchObject({ details: { reason: 'surplus_lot_held' } });
+    expect(await poolMismatches()).toEqual([]);
+  });
+});
+
+describe('customer returns (point 4)', () => {
+  let pump: string;
+  let panel: string;
+  let serials: string[];
+  let orderId: string;
+  let dispatchId: string;
+  let returnId: string;
+
+  it('enters quarantine at the cost its issue left with; the order’s delivered quantity falls, it moves back and the quantity is back on order', async () => {
+    pump = await freshItem(w, true);
+    panel = await freshItem(w);
+    serials = [serialNo(), serialNo()];
+    ({ orderId, dispatchId } = await deliveredOrder(w, [
+      { itemId: pump, qty: '2', unitCost: '500', serialNos: serials },
+      { itemId: panel, qty: '5', unitCost: '40' },
+    ]));
+    expect(await orderState(orderId)).toBe('dispatched');
+    const lines = await dispatchLinesOf(dispatchId);
+    const pumpLine = lines.find((l) => l.itemId === pump);
+    const panelLine = lines.find((l) => l.itemId === panel);
+
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'customer',
+      dispatchId,
+      reason: 'Customer sent back the extra',
+      lines: [
+        { sourceLineId: pumpLine?.id, serialNos: [serials[0]] },
+        { sourceLineId: panelLine?.id, qty: '3' },
+      ],
+    });
+    expect(made).toMatchObject({ kind: 'customer', state: 'draft', orderState: null });
+    returnId = made.returnId;
+
+    const received = await run<ReturnChangedDto>(w.manager, receiveReturn, {
+      entityId: E,
+      returnId,
+    });
+    expect(received).toMatchObject({ state: 'received', orderState: 'partially_dispatched' });
+    expect(await orderState(orderId)).toBe('partially_dispatched');
+
+    // At the cost each issue left with: the serial's own, the panels' at ₹40.
+    expect(
+      (await costsOf('stock_return', returnId)).map((c) => [c.reason, c.qty, c.cost]),
+    ).toEqual([
+      ['return_customer', '1.000', '500.0000'],
+      ['return_customer', '3.000', '40.0000'],
+    ]);
+    // The cost is read only with finance.cost.read: the Inventory Manager reads none of it.
+    const seen = await asPrincipal(w.manager, async ({ tx }) =>
+      tx.execute(sql`select c.unit_cost from stock_movement_costs c
+                       join stock_movements m on m.id = c.movement_id
+                      where m.ref_type = 'stock_return' and m.ref_id = ${returnId}`),
+    );
+    expect(seen).toHaveLength(0);
+    expect(await serialOf(pump, serials[0] ?? '')).toMatchObject({
+      state: 'faulty',
+      binId: w.quarantine,
+    });
+
+    // Back on order, and the order's dispatched quantity is delivered less returned.
+    expect(await needOf(orderId, pump)).toEqual({ needed: '2.000', back: '1.000' });
+    expect(await needOf(orderId, panel)).toEqual({ needed: '5.000', back: '3.000' });
+    const availability = (await asPrincipal(w.manager, ({ tx }) =>
+      tx.execute(sql`select qty_dispatched::text as d from app.line_availability('order', ${orderId}::uuid)
+                      order by line_position`),
+    )) as unknown as { d: string }[];
+    expect(availability.map((a) => Number(a.d))).toEqual([1, 2]);
+    expect(await ledgerMismatches(E, pump)).toEqual([]);
+    expect(await ledgerMismatches(E, panel)).toEqual([]);
+    const events = (await eventsOf(returnId)).map((e) => e.type);
+    expect(events).toContain('inventory.return.received');
+    const payload = (await eventsOf(returnId)).find((e) => e.type === 'inventory.return.received');
+    expect(payload?.payload_json).toEqual({
+      returnId,
+      dispatchId,
+      salesOrderId: orderId,
+      qty: '4.000',
+    });
+  });
+
+  it('decides each line: a serial to storage, part to leftover stock, the rest written off, then closes', async () => {
+    const lines = await returnLines(returnId);
+    const pumpLine = lines.find((l) => l.itemId === pump);
+    const panelLine = lines.find((l) => l.itemId === panel);
+    const dispose = (input: Record<string, unknown>) =>
+      run<ReturnChangedDto>(w.manager, disposeReturn, { entityId: E, returnId, ...input });
+
+    await dispose({ lineId: pumpLine?.id, decision: 'storage', serialNos: [serials[0]], binId: w.s.binB });
+    expect(await serialOf(pump, serials[0] ?? '')).toMatchObject({
+      state: 'in_stock',
+      binId: w.s.binB,
+      accountId: null,
+    });
+    await expect(
+      dispose({ lineId: panelLine?.id, decision: 'surplus', qty: '4' }),
+    ).rejects.toMatchObject({ details: { reason: 'return_dispose_exceeds' } });
+    const before = await averageOf(E, panel);
+    await dispose({ lineId: panelLine?.id, decision: 'surplus', qty: '1' });
+    expect(await averageOf(E, panel)).toEqual(before);
+    const lots = await lotsOf(panel);
+    expect(lots).toMatchObject([{ qty: '1.000', state: 'available', sourceKind: 'return' }]);
+    const closed = await dispose({
+      lineId: panelLine?.id,
+      decision: 'scrapped',
+      qty: '2',
+      note: 'Cracked frames',
+    });
+    expect(closed.state).toBe('closed');
+    expect((await returnLines(returnId)).map((l) => [l.storage, l.surplus, l.scrapped])).toEqual([
+      ['1.000', '0.000', '0.000'],
+      ['0.000', '1.000', '2.000'],
+    ]);
+    const types = (await eventsOf(returnId)).map((e) => e.type);
+    expect(types).toContain('inventory.return.closed');
+    expect(types).toContain('inventory.surplus.logged');
+    expect(await ledgerMismatches(E, pump)).toEqual([]);
+    expect(await ledgerMismatches(E, panel)).toEqual([]);
+    expect(await poolMismatches()).toEqual([]);
+  });
+
+  it('refuses more than the customer holds, a serial of another dispatch, a dispatch not delivered and a missing quarantine bin', async () => {
+    const lines = await dispatchLinesOf(dispatchId);
+    const panelLine = lines.find((l) => l.itemId === panel);
+    const pumpLine = lines.find((l) => l.itemId === pump);
+    const create = (extra: Record<string, unknown>) =>
+      run(w.manager, createReturn, {
+        entityId: E,
+        kind: 'customer',
+        dispatchId,
+        reason: 'Customer sent back the extra',
+        ...extra,
+      });
+    // 5 delivered, 3 back: 2 left with the customer.
+    await expect(create({ lines: [{ sourceLineId: panelLine?.id, qty: '3' }] })).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'return_exceeds_delivered' },
+    });
+    // The serial already back, and one never on this dispatch.
+    await expect(
+      create({ lines: [{ sourceLineId: pumpLine?.id, serialNos: [serials[0]] }] }),
+    ).rejects.toMatchObject({ details: { reason: 'return_serial_invalid' } });
+    await expect(
+      create({ lines: [{ sourceLineId: pumpLine?.id, serialNos: ['NOT-ON-IT'] }] }),
+    ).rejects.toMatchObject({ details: { reason: 'return_serial_invalid' } });
+    // A dispatch not yet delivered.
+    const item = await freshItem(w);
+    await gain(w, w.s.binA, item, '1', '10');
+    const { orderId: open } = await confirmedOrder(w, [{ itemId: item, qty: '1', total: '10.00' }]);
+    const draft = await draftDispatch(w, open);
+    await expect(
+      run(w.manager, createReturn, {
+        entityId: E,
+        kind: 'customer',
+        dispatchId: draft,
+        reason: 'Customer sent back the extra',
+        lines: [{ sourceLineId: (await dispatchLinesOf(draft))[0]?.id, qty: '1' }],
+      }),
+    ).rejects.toMatchObject({ details: { reason: 'return_dispatch_invalid' } });
+  });
+});
+
+describe('cancellation after dispatch (BLUEPRINT §16)', () => {
+  it('is refused while anything delivered stays with the customer, then allowed, with the needs released and no reservation restored', async () => {
+    const item = await freshItem(w);
+    const { orderId, dispatchId } = await deliveredOrder(w, [
+      { itemId: item, qty: '2', unitCost: '70' },
+    ]);
+    const cancel = () =>
+      run(gm, cancelSalesOrder, { entityId: E, orderId, reason: 'Customer withdrew the order' });
+    await expect(cancel()).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'order_already_dispatched' },
+    });
+    const [line] = await dispatchLinesOf(dispatchId);
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'customer',
+      dispatchId,
+      reason: 'Customer withdrew the order',
+      lines: [{ sourceLineId: line?.id, qty: '2' }],
+    });
+    const received = await run<ReturnChangedDto>(w.manager, receiveReturn, {
+      entityId: E,
+      returnId: made.returnId,
+    });
+    expect(received.orderState).toBe('confirmed');
+    expect(await orderState(orderId)).toBe('confirmed');
+    expect(await needOf(orderId, item)).toEqual({ needed: '2.000', back: '2.000' });
+
+    await cancel();
+    expect(await orderState(orderId)).toBe('cancelled');
+    expect(await needOf(orderId, item)).toMatchObject({ back: '0.000' });
+    expect((await reservationsOf(orderId)).filter((r) => r.state === 'active')).toEqual([]);
+    // The goods stay in quarantine until the Inventory Manager decides; the ledger holds.
+    expect((await balanceOf(E, w.quarantine, item)).onHand).toBe('2.000');
+    expect(await ledgerMismatches(E, item)).toEqual([]);
+  });
+});
+
+describe('supplier returns (point 5)', () => {
+  it('sets each serial aside and sends it, sends an untracked line from its bin, lowers the received quantity and leaves the average', async () => {
+    const pump = await freshItem(w, true);
+    const cable = await freshItem(w);
+    const serials = [serialNo(), serialNo()];
+    const { poId, receiptId, receiptLines } = await receivedOrder(w, [
+      { itemId: pump, qty: '2', rate: '1000', serialNos: serials },
+      { itemId: cable, qty: '10', rate: '50' },
+    ]);
+    expect(await poState(poId)).toEqual({ state: 'received', received: ['2.000', '10.000'] });
+    const pumpAvg = await averageOf(E, pump);
+    const cableAvg = await averageOf(E, cable);
+
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'supplier',
+      goodsReceiptId: receiptId,
+      reason: 'Wrong rating supplied',
+      lines: [
+        { sourceLineId: receiptLines[pump], serialNos: [serials[0]] },
+        { sourceLineId: receiptLines[cable], qty: '4' },
+      ],
+    });
+    const sent = await run<ReturnChangedDto>(w.manager, sendReturn, {
+      entityId: E,
+      returnId: made.returnId,
+    });
+    expect(sent.state).toBe('sent');
+    expect((await costsOf('stock_return', made.returnId)).map((c) => c.reason)).toEqual([
+      'return_supplier',
+      'return_supplier',
+      'return_supplier',
+    ]);
+    expect(await serialOf(pump, serials[0] ?? '')).toMatchObject({
+      state: 'with_supplier',
+      binId: null,
+    });
+    expect(await poState(poId)).toEqual({ state: 'partially_received', received: ['1.000', '6.000'] });
+    expect(await averageOf(E, pump)).toEqual(pumpAvg);
+    expect(await averageOf(E, cable)).toEqual(cableAvg);
+    expect(await ledgerMismatches(E, pump)).toEqual([]);
+    expect(await ledgerMismatches(E, cable)).toEqual([]);
+    expect((await eventsOf(made.returnId)).map((e) => e.type)).toContain('inventory.return.sent');
+  });
+
+  it('is refused beyond what the receipt brought in, for reserved stock, and against a closed order', async () => {
+    const cable = await freshItem(w);
+    const { poId, receiptId, receiptLines } = await receivedOrder(w, [
+      { itemId: cable, qty: '5', rate: '50' },
+    ]);
+    const create = (qty: string) =>
+      run<ReturnChangedDto>(w.manager, createReturn, {
+        entityId: E,
+        kind: 'supplier',
+        goodsReceiptId: receiptId,
+        reason: 'Wrong rating supplied',
+        lines: [{ sourceLineId: receiptLines[cable], qty }],
+      });
+    await expect(create('6')).rejects.toMatchObject({
+      details: { reason: 'return_exceeds_received' },
+    });
+    // Every unit reserved for an order: the return is refused when it would leave.
+    await confirmedOrder(w, [{ itemId: cable, qty: '5', total: '250.00' }]);
+    const made = await create('1');
+    await expect(
+      run(w.manager, sendReturn, { entityId: E, returnId: made.returnId }),
+    ).rejects.toMatchObject({ details: { reason: 'stock_reserved_insufficient' } });
+    await run(w.manager, cancelReturn, {
+      entityId: E,
+      returnId: made.returnId,
+      kind: 'supplier',
+      reason: 'Kept for the order',
+    });
+    await run(w.manager, closePurchaseOrder, { purchaseOrderId: poId, reason: 'Short-closed' });
+    await expect(create('1')).rejects.toMatchObject({ details: { reason: 'return_order_closed' } });
+  });
+
+  it('passes the e-way bill gate above the threshold only with the bill and the vehicle', async () => {
+    const pump = await freshItem(w, true);
+    const serials = [serialNo()];
+    const { receiptId, receiptLines } = await receivedOrder(w, [
+      { itemId: pump, qty: '1', rate: '60000', serialNos: serials },
+    ]);
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'supplier',
+      goodsReceiptId: receiptId,
+      reason: 'Dead on arrival',
+      lines: [{ sourceLineId: receiptLines[pump], serialNos: serials }],
+    });
+    const send = (extra: Record<string, unknown>) =>
+      run(w.manager, sendReturn, { entityId: E, returnId: made.returnId, ...extra });
+    const until = new Date(Date.now() + 24 * 3_600_000).toISOString();
+    await expect(send({})).rejects.toMatchObject({ details: { reason: 'eway_bill_required' } });
+    await expect(send({ ewbNo: '281234567891', ewbValidUntil: until })).rejects.toMatchObject({
+      details: { reason: 'vehicle_required' },
+    });
+    await expect(
+      send({ ewbNo: '281234567891', ewbValidUntil: until, vehicleNo: 'RJ14AB1234' }),
+    ).resolves.toMatchObject({ state: 'sent' });
+  });
+});
+
+describe('reuse through the dispatch (point 7)', () => {
+  /** An item with 2 leftovers logged from a delivered dispatch and 6 in storage. */
+  async function withLeftovers(): Promise<{ item: string; lotId: string }> {
+    const item = await freshItem(w);
+    const { dispatchId } = await deliveredOrder(w, [{ itemId: item, qty: '3', unitCost: '100' }]);
+    await run(w.manager, logSurplus, {
+      entityId: E,
+      source: 'dispatch',
+      dispatchId,
+      lines: [{ itemId: item, qty: '2' }],
+    });
+    await gain(w, w.s.binA, item, '6', '100');
+    const [lot] = await lotsOf(item);
+    if (!lot) throw new Error('no lot');
+    return { item, lotId: lot.id };
+  }
+
+  it('holds the lots for the line, frees as much of its reservation, keeps its need whole and issues them at zero on departure', async () => {
+    const { item, lotId } = await withLeftovers();
+    const { orderId } = await confirmedOrder(w, [{ itemId: item, qty: '4', total: '400.00' }]);
+    expect((await balanceOf(E, w.s.binA, item)).reserved).toBe('4.000');
+    const draft = await draftDispatch(w, orderId);
+    const [line] = await dispatchLinesOf(draft);
+    const reused = await run<{ qty: string }>(w.manager, reuseSurplus, {
+      entityId: E,
+      dispatchId: draft,
+      lineId: line?.id,
+      lots: [{ lotId, qty: '2' }],
+    });
+    expect(reused.qty).toBe('2.000');
+    expect((await dispatchLinesOf(draft))[0]).toMatchObject({ qty: '4.000', qtyPicked: '2.000' });
+    expect((await balanceOf(E, w.s.binA, item)).reserved).toBe('2.000');
+    expect(await needOf(orderId, item)).toEqual({ needed: '4.000', back: '0.000' });
+    expect((await lotsOf(item))[0]).toMatchObject({ state: 'held' });
+    expect(await poolMismatches()).toEqual([]);
+
+    const avg = await averageOf(E, item);
+    await completeDispatch(w, draft);
+    const out = (await costsOf('dispatch', draft)).filter((c) => c.reason === 'surplus_out');
+    expect(out.map((c) => [c.qty, c.cost])).toEqual([['2.000', '0.0000']]);
+    expect((await lotsOf(item))[0]).toMatchObject({ state: 'reused' });
+    expect(await averageOf(E, item)).toEqual(avg);
+    expect(await orderState(orderId)).toBe('dispatched');
+    expect(await ledgerMismatches(E, item)).toEqual([]);
+    expect(await poolMismatches()).toEqual([]);
+    expect((await eventsOf(draft)).map((e) => e.type)).toContain('inventory.surplus.reused');
+  });
+
+  it('puts held lots back and the need they covered back on order when the dispatch is cancelled, or the lots are released', async () => {
+    const { item, lotId } = await withLeftovers();
+    const { orderId } = await confirmedOrder(w, [{ itemId: item, qty: '3', total: '300.00' }]);
+    const draft = await draftDispatch(w, orderId);
+    const [line] = await dispatchLinesOf(draft);
+    await run(w.manager, reuseSurplus, {
+      entityId: E,
+      dispatchId: draft,
+      lineId: line?.id,
+      lots: [{ lotId, qty: '1' }],
+    });
+    // A lot taken in part keeps the rest available; the part held is its own row.
+    expect((await lotsOf(item)).map((l) => [l.qty, l.state])).toEqual([
+      ['1.000', 'available'],
+      ['1.000', 'held'],
+    ]);
+    const released = await run<{ qty: string }>(w.manager, unholdSurplus, {
+      entityId: E,
+      dispatchId: draft,
+      lineId: line?.id,
+    });
+    expect(released.qty).toBe('1.000');
+    expect((await dispatchLinesOf(draft))[0]).toMatchObject({ qtyPicked: '0.000' });
+    expect(await needOf(orderId, item)).toEqual({ needed: '3.000', back: '1.000' });
+
+    const [heldAgain] = (await lotsOf(item)).filter((l) => l.state === 'available');
+    await run(w.manager, reuseSurplus, {
+      entityId: E,
+      dispatchId: draft,
+      lineId: line?.id,
+      lots: [{ lotId: heldAgain?.id, qty: '1' }],
+    });
+    await run(w.manager, pickDispatch, { entityId: E, dispatchId: draft, lineId: line?.id, qty: '1.000' });
+    await run(w.manager, cancelDispatch, { entityId: E, dispatchId: draft, reason: 'Truck not available' });
+    expect((await lotsOf(item)).every((l) => l.state === 'available')).toBe(true);
+    expect(await needOf(orderId, item)).toEqual({ needed: '3.000', back: '2.000' });
+    expect(await ledgerMismatches(E, item)).toEqual([]);
+    expect(await poolMismatches()).toEqual([]);
+  });
+});
+
+describe('the commands’ guards', () => {
+  const someone = () => newId();
+  const inputs: [AnyCommand, Record<string, unknown>][] = [
+    [
+      createReturn,
+      {
+        entityId: E,
+        kind: 'customer',
+        dispatchId: someone(),
+        reason: 'Customer sent it back',
+        lines: [{ sourceLineId: someone(), qty: '1' }],
+      },
+    ],
+    [updateReturn, { entityId: E, returnId: someone(), kind: 'customer', reason: 'Changed reason' }],
+    [receiveReturn, { entityId: E, returnId: someone() }],
+    [
+      disposeReturn,
+      { entityId: E, returnId: someone(), lineId: someone(), decision: 'surplus', qty: '1' },
+    ],
+    [sendReturn, { entityId: E, returnId: someone() }],
+    [cancelReturn, { entityId: E, returnId: someone(), kind: 'supplier', reason: 'Not needed' }],
+    [
+      logSurplus,
+      { entityId: E, source: 'dispatch', dispatchId: someone(), lines: [{ itemId: someone(), qty: '1' }] },
+    ],
+    [
+      reuseSurplus,
+      { entityId: E, dispatchId: someone(), lineId: someone(), lots: [{ lotId: someone(), qty: '1' }] },
+    ],
+    [unholdSurplus, { entityId: E, dispatchId: someone() }],
+    [scrapSurplus, { entityId: E, lotId: someone(), qty: '1', reason: 'Broken in the yard' }],
+  ];
+
+  it('refuses every R2 command to a role without its grant', async () => {
+    for (const [command, input] of inputs) {
+      for (const who of [store, w.lc]) {
+        await expect(run(who, command, input)).rejects.toMatchObject({ code: 'forbidden' });
+      }
+    }
+  });
+
+  it('refuses every R2 command for a company outside the caller’s', async () => {
+    for (const [command, input] of inputs) {
+      await expect(run(managerOther, command, input)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+  });
+});

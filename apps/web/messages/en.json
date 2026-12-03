@@ -893,7 +893,35 @@
     "check_in_not_for_review": "One of these check-ins does not need a review. Refresh the page to see the ones that do.",
     "check_in_reviewed": "One of these check-ins was already decided. Refresh the page to see the ones still waiting.",
     "check_in_own_review": "You cannot decide your own check-ins. Someone else must review them.",
-    "check_in_outside_scope": "You can review check-ins only for the people you manage."
+    "check_in_outside_scope": "You can review check-ins only for the people you manage.",
+    "stock_return_transition_not_allowed": "This return can't do that in its current status. Refresh the page to see where it stands.",
+    "return_missing": "We couldn't find this return. It may belong to another company. Refresh the page and try again.",
+    "return_dispatch_invalid": "Goods can come back only from a delivery or collection that has been delivered. Check the dispatch and try again.",
+    "return_receipt_invalid": "Goods can go back only from a goods receipt that still stands. Check the receipt and try again.",
+    "return_order_state": "This order is not partly or fully dispatched, so nothing can come back on it. Check the order's status.",
+    "return_order_closed": "This purchase order is closed. Raise a warranty claim with the supplier instead.",
+    "return_line_invalid": "A line of this return isn't right. Check each item, its quantity or its serial numbers and try again.",
+    "return_serial_invalid": "This serial number can't be returned here. Check that it belongs to this delivery or receipt and is not on another return.",
+    "return_exceeds_delivered": "That is more than the customer still holds from this delivery. Enter a smaller quantity.",
+    "return_exceeds_received": "That is more than this receipt brought in and has not gone back already. Enter a smaller quantity.",
+    "return_bin_invalid": "Choose a bin of this hub that is in use for this.",
+    "return_quarantine_bin_missing": "This hub has no quarantine bin. Add one in Hubs and bins, then try again.",
+    "return_dispose_exceeds": "That is more than is still to be decided on this line. Enter a smaller quantity.",
+    "return_note_required": "Say why it is being written off, in at least three characters.",
+    "surplus_bin_missing": "This hub has no bin for leftover stock. Add one in Hubs and bins, then try again.",
+    "surplus_source_invalid": "Leftovers can be logged only from a delivered dispatch, or from a confirmed order into a hub in use.",
+    "surplus_line_invalid": "A line of these leftovers isn't right. Check each item, its quantity or its serial numbers and try again.",
+    "surplus_serial_invalid": "This serial number can't be logged as a leftover here. Check that it went to this customer on a delivered dispatch.",
+    "surplus_exceeds_delivered": "That is more than was delivered and not yet brought back. Enter a smaller quantity.",
+    "surplus_lot_missing": "We couldn't find this leftover stock. Refresh the page and try again.",
+    "surplus_lot_not_available": "This leftover stock is no longer available. Refresh the page to see what is left.",
+    "surplus_lot_held": "Some of this leftover stock is held for a dispatch. Release it from the dispatch first.",
+    "surplus_exceeds_lot": "That is more than this leftover stock holds. Enter a smaller quantity.",
+    "surplus_reuse_exceeds": "That is more than this line still needs. Enter a smaller quantity.",
+    "surplus_dispatch_invalid": "Leftover stock can be added only to a delivery or collection still being picked.",
+    "surplus_serial_on_dispatch": "A serial number taken from leftover stock stays on the dispatch. Cancel the dispatch to put it back.",
+    "stock_surplus_bin": "A bin for leftover stock takes stock only as leftovers, a count or an adjustment. Choose another bin.",
+    "stock_surplus_only": "Leftover stock is logged and used only from its own screens. Open Leftover stock to do this."
   },
   "auth": {
     "signIn": {
@@ -3283,7 +3311,14 @@
       "checkOutAt": "Check-out time",
       "askReason": "Reason given",
       "decision": "Decision",
-      "reviewNote": "Note on the review"
+      "reviewNote": "Note on the review",
+      "returnState": "Return status",
+      "returnKind": "Kind of return",
+      "returnNo": "Return number",
+      "returnReason": "Why it came back",
+      "returnDecision": "What was decided",
+      "surplusState": "Leftover stock",
+      "scrapReason": "Why it was written off"
     },
     "values": {
       "percent": "{value}%",
@@ -3711,6 +3746,28 @@
       "checkInReview": {
         "accepted": "Accepted",
         "rejected": "Rejected"
+      },
+      "returnState": {
+        "draft": "Being prepared",
+        "received": "Received",
+        "closed": "Closed",
+        "sent": "Sent to the supplier",
+        "cancelled": "Cancelled"
+      },
+      "returnKind": {
+        "customer": "From a customer",
+        "supplier": "To a supplier"
+      },
+      "returnDecision": {
+        "storage": "Back to storage",
+        "surplus": "To leftover stock",
+        "scrapped": "Written off"
+      },
+      "surplusState": {
+        "available": "Available",
+        "held": "Held for a dispatch",
+        "reused": "Used on a dispatch",
+        "scrapped": "Written off"
       }
     }
   },

@@ -216,6 +216,54 @@ const D2_MOVES: (MoveRow & { reverses_reason: string })[] = [
   },
 ];
 
+/**
+ * R2's rows (r2-returns-surplus): leftovers into a surplus bin from a customer or written off, and
+ * out of it with a dispatch; a returned serial from quarantine to storage or written off; a serial
+ * in stock set aside into quarantine for its supplier, from where R3's `out` row sends it.
+ */
+const R2_MOVES: (MoveRow & { reverses_reason: string })[] = [
+  {
+    reason: 'return_customer',
+    direction: 'out',
+    reverses_reason: '',
+    from_states: ['faulty'],
+    creates: false,
+    to_state: 'scrapped',
+  },
+  {
+    reason: 'return_customer',
+    direction: 'transfer',
+    reverses_reason: '',
+    from_states: ['faulty'],
+    creates: false,
+    to_state: 'in_stock',
+  },
+  {
+    reason: 'return_supplier',
+    direction: 'transfer',
+    reverses_reason: '',
+    from_states: ['in_stock'],
+    creates: false,
+    to_state: 'faulty',
+  },
+  {
+    reason: 'surplus_in',
+    direction: 'in',
+    reverses_reason: '',
+    from_states: ['with_customer', 'scrapped'],
+    creates: false,
+    to_state: 'in_stock',
+  },
+  {
+    reason: 'surplus_out',
+    direction: 'out',
+    reverses_reason: '',
+    from_states: ['in_stock'],
+    creates: false,
+    to_state: 'in_transit',
+  },
+];
+
 const LONG_AGO = '2020-01-01T00:00:00Z';
 
 /** A list of states as a Postgres array literal (states hold no comma, quote or brace). */
@@ -462,6 +510,18 @@ describe('app.stock_reason_moves, the directions and serial rules', () => {
         to_state: r.to_state,
       }));
     expect(d2).toEqual(D2_MOVES);
+    // R2's, as its migration wrote them.
+    const r2 = rows
+      .filter((r) => r.opened_by === 'r2-returns-surplus')
+      .map((r) => ({
+        reason: r.reason,
+        direction: r.direction,
+        reverses_reason: r.reverses_reason,
+        from_states: r.from_states,
+        creates: r.creates,
+        to_state: r.to_state,
+      }));
+    expect(r2).toEqual(R2_MOVES);
   });
 
   it('refuses a row the ledger could never post', async () => {
@@ -797,9 +857,9 @@ describe('every line takes only a direction its reason has a row for', () => {
         { reason: 'receipt', entity_id: 1, item_id: f.cable, qty: '4', ...binsFor(f, 'in') },
       ]);
       await refusedEveryWay(tx, f, 'receipt', inStock, ['out', 'transfer']);
-      // A reason opened with its grant alone takes no direction at all.
-      await tx`insert into app.stock_reason_grants (reason, permission, opened_by)
-        values ('surplus_in', 'inventory.stock.adjust:entity', 'x4-stock-reasons')`;
+      // A reason opened with its grant alone takes no direction at all (R2's rows of surplus_in
+      // taken away in this rolled-back case).
+      await tx`delete from app.stock_reason_moves where reason = 'surplus_in'`;
       await refusedEveryWay(tx, f, 'surplus_in', inStock);
     });
   });
@@ -1118,6 +1178,101 @@ describe('the rows the wave 2 slices name, and a delivery’s customer on a line
         site: null,
         delivered: null,
       });
+    });
+  });
+});
+
+describe('R2’s rows move a serial as the returns and leftover stock need', () => {
+  /** Posts through R2's leftover hold (`app.surplus_post()`), as R2's definers do. */
+  async function postSurplus(tx: Tx, lines: Line[]): Promise<Posted> {
+    await tx`select set_config('app.user_id', ${exec.id}, true),
+                    set_config('app.entity_ids', '{1,2}', true),
+                    set_config('app.role', ${exec.roleKey}, true),
+                    set_config('app.permissions', ${serializeGrants(exec.permissions)}, true)`;
+    try {
+      const rows = await tx.savepoint(
+        (sp) => sp<{ ids: string[] }[]>`
+          select app.surplus_post(${JSON.stringify(lines)}::text::jsonb) as ids`,
+      );
+      return { ids: rows[0]?.ids ?? [] };
+    } catch (e) {
+      const failure = e as { code?: unknown; constraint_name?: unknown };
+      return {
+        ...(typeof failure.code === 'string' ? { code: failure.code } : {}),
+        ...(typeof failure.constraint_name === 'string' ? { refusal: failure.constraint_name } : {}),
+      };
+    }
+  }
+
+  const line = (f: Fixture, serialNo: string, reason: string, from?: string, to?: string): Line => ({
+    reason,
+    entity_id: 1,
+    item_id: f.pump,
+    qty: '1',
+    serial_no: serialNo,
+    ...(from === undefined ? {} : { from_bin_id: from }),
+    ...(to === undefined ? {} : { to_bin_id: to }),
+  });
+
+  it('a returned serial goes from quarantine to storage or is written off; one in stock is set aside for its supplier and sent', async () => {
+    await rolledBack(async (tx) => {
+      const f = await fixture(tx);
+      const { inStock } = await serials(tx, f);
+      const other = `OT-${f.tag}`;
+      await posted(tx, [gain(f, other)]);
+      // Both to a customer and back as faults, into quarantine (R3's rows).
+      for (const s of [inStock, other]) {
+        await posted(tx, [
+          { ...line(f, s, 'warranty_replacement', f.binA), account_id: f.account },
+        ]);
+        await posted(tx, [line(f, s, 'return_customer', undefined, f.quarantine)]);
+      }
+      // Found sound: quarantine to storage, in stock again.
+      await posted(tx, [line(f, inStock, 'return_customer', f.quarantine, f.binB)]);
+      expect(await serial(tx, f.pump, inStock)).toMatchObject({ state: 'in_stock', bin: f.binB });
+      // Written off from quarantine.
+      await posted(tx, [line(f, other, 'return_customer', f.quarantine)]);
+      expect(await serial(tx, f.pump, other)).toMatchObject({ state: 'scrapped', bin: null });
+      // Only a faulty serial leaves quarantine by a customer return.
+      expect(await post(tx, [line(f, inStock, 'return_customer', f.binB, f.binA)])).toEqual(
+        refused('stock_serial_state'),
+      );
+      // Set aside for its supplier, then sent: one batch, in the order given.
+      await posted(tx, [
+        line(f, inStock, 'return_supplier', f.binB, f.quarantine),
+        line(f, inStock, 'return_supplier', f.quarantine),
+      ]);
+      expect(await serial(tx, f.pump, inStock)).toMatchObject({ state: 'with_supplier', bin: null });
+    });
+  });
+
+  it('leftovers enter a surplus bin and leave it with a dispatch only through R2’s hold', async () => {
+    await rolledBack(async (tx) => {
+      const f = await fixture(tx);
+      const { inStock, scrapped } = await serials(tx, f);
+      const surplus = newId();
+      await tx`insert into bins (id, warehouse_id, code, kind, created_by)
+        select ${surplus}, b.warehouse_id, 'S1', 'surplus', ${exec.id} from bins b where b.id = ${f.binA}`;
+      // A scrapped serial kept as a leftover; posted outside the hold, it is refused.
+      expect(await post(tx, [line(f, scrapped, 'surplus_in', undefined, surplus)])).toEqual(
+        refused('stock_surplus_only'),
+      );
+      expect(await postSurplus(tx, [line(f, scrapped, 'surplus_in', undefined, surplus)])).toEqual({
+        ids: [expect.any(String) as unknown],
+      });
+      expect(await serial(tx, f.pump, scrapped)).toMatchObject({ state: 'in_stock', bin: surplus });
+      // A serial in stock is never a leftover; one into a costed bin is refused.
+      expect(await postSurplus(tx, [line(f, inStock, 'surplus_in', undefined, surplus)])).toEqual(
+        refused('stock_serial_exists'),
+      );
+      expect(await postSurplus(tx, [line(f, scrapped, 'surplus_out', f.binA)])).toEqual(
+        refused('stock_surplus_bin'),
+      );
+      // Out with a dispatch, in transit.
+      expect(await postSurplus(tx, [line(f, scrapped, 'surplus_out', surplus)])).toEqual({
+        ids: [expect.any(String) as unknown],
+      });
+      expect(await serial(tx, f.pump, scrapped)).toMatchObject({ state: 'in_transit', bin: null });
     });
   });
 });

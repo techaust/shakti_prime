@@ -291,6 +291,12 @@ describe('app_user role (docs/05-database.md §3)', () => {
     delivery_challans: { i: false, u: false },
     eway_bills: { i: false, u: false },
     dispatch_costs: { i: false, u: false },
+    // R2: returns and leftover stock are written by the return and leftover definers alone
+    // (returns.test.ts).
+    stock_returns: { i: false, u: false },
+    stock_return_lines: { i: false, u: false },
+    stock_return_serials: { i: false, u: false },
+    surplus_pool: { i: false, u: false },
     // J1: a project and its steps are made only by app.create_project() and change only in their
     // state columns (column grants); the people on a project are added and removed as a set; a
     // published checklist never changes (projects.test.ts).

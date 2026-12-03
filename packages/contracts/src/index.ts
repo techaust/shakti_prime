@@ -37,6 +37,8 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// R2 returns and the surplus pool
+export * from './inventory/returns';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';

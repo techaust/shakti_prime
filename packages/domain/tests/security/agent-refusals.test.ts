@@ -560,6 +560,56 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // R2 returns and leftover stock: making, receiving, deciding, sending and cancelling a return,
+  // and logging, using, putting back and writing off leftovers, are people's work at the hub.
+  'inventory.return.create': {
+    entityId: 1,
+    kind: 'customer',
+    dispatchId: newId(),
+    reason: 'Refused return',
+    lines: [{ sourceLineId: newId(), qty: '1' }],
+  },
+  'inventory.return.update': {
+    entityId: 1,
+    returnId: newId(),
+    kind: 'supplier',
+    reason: 'Refused return',
+  },
+  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.dispose': {
+    entityId: 1,
+    returnId: newId(),
+    lineId: newId(),
+    decision: 'scrapped',
+    qty: '1',
+    note: 'Refused write-off',
+  },
+  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.cancel': {
+    entityId: 1,
+    returnId: newId(),
+    kind: 'customer',
+    reason: 'Refused cancel',
+  },
+  'inventory.surplus.log': {
+    entityId: 1,
+    source: 'dispatch',
+    dispatchId: newId(),
+    lines: [{ itemId: newId(), qty: '1' }],
+  },
+  'inventory.surplus.reuse': {
+    entityId: 1,
+    dispatchId: newId(),
+    lineId: newId(),
+    lots: [{ lotId: newId(), qty: '1' }],
+  },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.scrap': {
+    entityId: 1,
+    lotId: newId(),
+    qty: '1',
+    reason: 'Refused write-off',
+  },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {

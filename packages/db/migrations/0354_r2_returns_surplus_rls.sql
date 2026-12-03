@@ -1579,7 +1579,7 @@ declare
 begin
   v_r := app.stock_return_for_change(p_id);
   if v_r.state <> 'draft' then
-    perform app.stock_refuse('return_transition_not_allowed');
+    perform app.stock_refuse('stock_return_transition_not_allowed');
   end if;
   update public.stock_returns
      set reason = coalesce(pg_catalog.btrim(p_reason), reason), updated_by = app.user_id()
@@ -1603,7 +1603,7 @@ declare
 begin
   v_r := app.stock_return_for_change(p_id);
   if v_r.state <> 'draft' then
-    perform app.stock_refuse('return_transition_not_allowed');
+    perform app.stock_refuse('stock_return_transition_not_allowed');
   end if;
   update public.stock_returns
      set state = 'cancelled', state_changed_at = pg_catalog.now(), cancelled_at = pg_catalog.now(),
@@ -1642,7 +1642,7 @@ declare
 begin
   v_r := app.stock_return_for_change(p_id);
   if v_r.kind <> 'customer' or v_r.state <> 'draft' then
-    perform app.stock_refuse('return_transition_not_allowed');
+    perform app.stock_refuse('stock_return_transition_not_allowed');
   end if;
   select so.id, so.state into v_order
     from public.dispatches d join public.sales_orders so on so.id = d.sales_order_id
@@ -1758,7 +1758,7 @@ begin
   end if;
   v_r := app.stock_return_for_change(p_id);
   if v_r.kind <> 'customer' or v_r.state <> 'received' then
-    perform app.stock_refuse('return_transition_not_allowed');
+    perform app.stock_refuse('stock_return_transition_not_allowed');
   end if;
   select rl.id, rl.item_id, rl.bin_id, rl.qty - rl.qty_to_storage - rl.qty_to_surplus - rl.qty_scrapped as open,
          i.is_serial_tracked as tracked, i.sku
@@ -1904,7 +1904,7 @@ declare
 begin
   v_r := app.stock_return_for_change(p_id);
   if v_r.kind <> 'supplier' or v_r.state <> 'draft' then
-    perform app.stock_refuse('return_transition_not_allowed');
+    perform app.stock_refuse('stock_return_transition_not_allowed');
   end if;
   select g.id, g.state, po.id as po_id, po.state as po_state into v_receipt
     from public.goods_receipts g join public.purchase_orders po on po.id = g.po_id

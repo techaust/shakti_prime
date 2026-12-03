@@ -155,6 +155,24 @@ describe('app.stock_reason_grants, the registry', () => {
     ]);
   });
 
+  it('holds R2’s surplus_in (inventory.stock.adjust) and surplus_out (inventory.dispatch.write), neither reversible', () => {
+    // Only R2's definers post them (the pool's mirror refuses any other: returns.test.ts).
+    expect(grants.filter((g) => g.opened_by === 'r2-returns-surplus')).toEqual([
+      {
+        reason: 'surplus_in',
+        permission: 'inventory.stock.adjust:entity',
+        reversible: false,
+        opened_by: 'r2-returns-surplus',
+      },
+      {
+        reason: 'surplus_out',
+        permission: 'inventory.dispatch.write:entity',
+        reversible: false,
+        opened_by: 'r2-returns-surplus',
+      },
+    ]);
+  });
+
   it('opens exactly the reasons the contracts open, each with a catalogue key and one of its scopes', () => {
     expect(
       Object.fromEntries(grants.map((g) => [g.reason, splitPermission(g.permission).key])),
@@ -249,13 +267,18 @@ describe('app.stock_move() reads the registry', () => {
   it('one insert opens a reason, with the permission its row names and no other', async () => {
     const sentinel = new Error('roll the probe back');
     const seen: { code?: string; message: string }[] = [];
-    // In one transaction rolled back at its end, so no other test ever sees the row.
+    // In one transaction rolled back at its end, so no other test ever sees the row. R2 opened the
+    // last closed reason, so the probe closes surplus_in first, inside the same transaction.
     const outcome = await failure(
       asMigrator((m) =>
         m.begin(async (tx) => {
+          await tx`delete from app.stock_reason_moves where reason = 'surplus_in'`;
+          await tx`delete from app.stock_reason_grants where reason = 'surplus_in'`;
           await tx`insert into app.stock_reason_grants (reason, permission, opened_by)
             values ('surplus_in', 'inventory.stock.move:entity', 'x4-stock-reasons')
             on conflict (reason) do nothing`;
+          await tx`insert into app.stock_reason_moves (reason, direction, from_states, creates, to_state, opened_by)
+            values ('surplus_in', 'in', '{with_customer,scrapped}', false, 'in_stock', 'x4-stock-reasons')`;
           const asCaller = async (permissions: string) => {
             await tx`select set_config('app.user_id', ${newId()}, true),
                             set_config('app.entity_ids', '{1}', true),
@@ -282,8 +305,8 @@ describe('app.stock_move() reads the registry', () => {
       },
       SHAPE_REFUSED,
     ]);
-    // Never committed: the reason is as closed as before.
-    expect(await failure(post(principalFor('executive', [1]), 'surplus_in'))).toEqual(NOT_OPEN);
+    // Never committed: the reason keeps R2's row, which an Executive passes to the shape check.
+    expect(await failure(post(principalFor('executive', [1]), 'surplus_in'))).toEqual(SHAPE_REFUSED);
   });
 });
 

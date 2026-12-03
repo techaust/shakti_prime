@@ -387,6 +387,13 @@ const RULES: Record<MatrixTable, TableRule> = {
   eway_bills: { read: DISPATCH_READ, leak: otherCompany },
   // A transfer's value is a cost: finance.cost.read only, never through the order or the stock.
   dispatch_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
+  // R2: a company's customer return with inventory.stock.read for the company, its lines and
+  // serials with it; leftover stock with inventory.stock.read (docs/03-roadmap-appendix/phase3.md
+  // §9.1).
+  stock_returns: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  stock_return_lines: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  stock_return_serials: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  surplus_pool: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },
