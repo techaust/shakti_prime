@@ -234,6 +234,7 @@ sequenceDiagram
   | `quote-expire` | 18:35 UTC (00:05 IST) | `/workers/quotes/expire` |
   | `reservation-scan` | 18:50 UTC (00:20 IST) | `/workers/reservations/scan` |
   | `payment-reminders` | 04:00 UTC (09:30 IST) | `/workers/finance/reminders` |
+  | `agent-demotion` | 22:15 UTC (03:45 IST) | `/workers/agents/demotion` |
   | `lead-anonymise` | 22:30 UTC (04:00 IST) | `/workers/crm/anonymise` |
   | `webhook-sweep` | every minute | `/workers/webhooks/sweep` |
 

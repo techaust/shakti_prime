@@ -1,0 +1,250 @@
+import {
+  DISPATCH_REFUSALS,
+  DispatchKindSchema,
+  DispatchStateSchema,
+  DomainError,
+  type DispatchKind,
+  type DispatchRefusal,
+  type DispatchState,
+  type Money,
+} from '@shakti/contracts';
+import type { RequestTx } from '@shakti/db';
+import { sql, type SQL } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
+import type { DispatchRecord } from '../../state-machines/machines/dispatch';
+import { stockRefusal } from '../../stock/move';
+import { requireEntity } from '../crm/opportunity-shared';
+
+/**
+ * What the dispatch commands share (D2, docs/03-roadmap-appendix/phase3.md §8.1): the dispatch as
+ * the caller reads it, the machine's record of it, and the definers' refusals as domain errors.
+ */
+
+const REFUSALS: ReadonlySet<string> = new Set(DISPATCH_REFUSALS);
+
+/** Refusals a person acts on as the state of the dispatch, its order or its stock. */
+const CONFLICTS: ReadonlySet<DispatchRefusal> = new Set<DispatchRefusal>([
+  'dispatch_order_not_open',
+  'dispatch_already_open',
+  'dispatch_nothing_reserved',
+  'dispatch_pick_unreserved',
+  'dispatch_serial_not_reserved',
+  'dispatch_serial_not_in_hub',
+  'dispatch_nothing_picked',
+  'dispatch_transition_not_allowed',
+  'eway_bill_required',
+  'eway_bill_not_yet_valid',
+  'eway_bill_expired',
+  'eway_bill_taken',
+  'dispatch_transfer_uncosted',
+  'vehicle_required',
+  'payment_milestone_open',
+  'stock_dispatch_only',
+]);
+
+/** Refusals that mean the row is not there for the caller. */
+const MISSING: ReadonlySet<DispatchRefusal> = new Set<DispatchRefusal>([
+  'dispatch_missing',
+  'dispatch_order_missing',
+  'dispatch_line_missing',
+]);
+
+/** The facts a refusal may carry to a screen: ids, codes and serial numbers, never a cost. */
+const FACTS = ['itemId', 'sku', 'serialNo'] as const;
+
+function facts(detail: unknown): Record<string, unknown> {
+  if (typeof detail !== 'string') return {};
+  try {
+    const parsed: unknown = JSON.parse(detail);
+    if (parsed === null || typeof parsed !== 'object') return {};
+    const out: Record<string, unknown> = {};
+    for (const key of FACTS) {
+      const value = (parsed as Record<string, unknown>)[key];
+      if (typeof value === 'string') out[key] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * A dispatch definer's refusal as a domain error with its catalogue reason, or the ledger's (the
+ * definers post through `app.stock_move()`), or undefined for any other failure.
+ */
+export function dispatchRefusal(e: unknown): DomainError | undefined {
+  const cause = e instanceof Error && e.cause instanceof Error ? e.cause : e;
+  if (cause instanceof Error) {
+    const failure = cause as { code?: unknown; constraint_name?: unknown; detail?: unknown };
+    if (
+      failure.code === '23514' &&
+      typeof failure.constraint_name === 'string' &&
+      REFUSALS.has(failure.constraint_name)
+    ) {
+      const reason = failure.constraint_name as DispatchRefusal;
+      const code = MISSING.has(reason)
+        ? 'not_found'
+        : CONFLICTS.has(reason)
+          ? 'conflict'
+          : 'validation_failed';
+      return new DomainError(
+        code,
+        `dispatch refused: ${reason}`,
+        { ...facts(failure.detail), reason },
+        { cause: e },
+      );
+    }
+  }
+  return stockRefusal(e);
+}
+
+/** Runs a dispatch definer in the caller's transaction, a refusal thrown with its reason. */
+export async function dispatchCall<T>(tx: RequestTx, query: SQL): Promise<T[]> {
+  try {
+    return (await tx.execute(query)) as unknown as T[];
+  } catch (e) {
+    throw dispatchRefusal(e) ?? e;
+  }
+}
+
+/** A dispatch as its commands read it: never a line's value or a cost. */
+export interface DispatchFacts {
+  id: string;
+  entityId: number;
+  dispatchNo: number;
+  kind: DispatchKind;
+  state: DispatchState;
+  salesOrderId: string | null;
+  fromHubId: string;
+  toHubId: string | null;
+  vehicleNo: string | null;
+  /** A sale's value, null until `ready`; a transfer's is a cost and never read here. */
+  consignmentValue: Money | null;
+  /** Above the e-way bill threshold (`app.dispatch_needs_eway()`), null until `ready`. */
+  ewayRequired: boolean | null;
+  arrivalPhotoFileId: string | null;
+  challanNo: string | null;
+  /** The latest e-way bill. */
+  ewayBillNo: string | null;
+  ewayValidFrom: Date | null;
+  ewayValidUntil: Date | null;
+  ewayVehicleNo: string | null;
+}
+
+interface DispatchRow {
+  id: string;
+  entityId: number;
+  dispatchNo: number;
+  kind: string;
+  state: string;
+  salesOrderId: string | null;
+  fromHubId: string;
+  toHubId: string | null;
+  vehicleNo: string | null;
+  consignmentValue: string | null;
+  ewayRequired: boolean | null;
+  arrivalPhotoFileId: string | null;
+  challanNo: string | null;
+  ewayBillNo: string | null;
+  ewayValidFrom: Date | string | null;
+  ewayValidUntil: Date | string | null;
+  ewayVehicleNo: string | null;
+}
+
+/**
+ * The dispatch as the caller reads it in the request's company (row security decides), with its
+ * challan and latest e-way bill; `dispatch_missing` when it is not there for the caller.
+ */
+export async function readDispatch(
+  ctx: CommandContext,
+  entityId: number,
+  dispatchId: string,
+): Promise<DispatchFacts> {
+  requireEntity(ctx, entityId);
+  const [row] = (await ctx.tx.execute(sql`
+    select d.id, d.entity_id as "entityId", d.dispatch_no as "dispatchNo", d.kind, d.state,
+           d.sales_order_id as "salesOrderId", d.from_warehouse_id as "fromHubId",
+           d.to_warehouse_id as "toHubId", d.vehicle_no as "vehicleNo",
+           d.consignment_value::text as "consignmentValue",
+           app.dispatch_needs_eway(d.id) as "ewayRequired",
+           d.arrival_photo_file_id as "arrivalPhotoFileId",
+           c.challan_no as "challanNo",
+           b.ewb_no as "ewayBillNo", b.valid_from as "ewayValidFrom",
+           b.valid_until as "ewayValidUntil",
+           b.vehicle_no as "ewayVehicleNo"
+      from dispatches d
+      left join delivery_challans c on c.dispatch_id = d.id
+      left join lateral (
+        select e.ewb_no, e.valid_from, e.valid_until, e.vehicle_no from eway_bills e
+         where e.dispatch_id = d.id
+         order by e.recorded_at desc, e.id desc
+         limit 1) b on true
+     where d.id = ${dispatchId}`)) as unknown as DispatchRow[];
+  if (row?.entityId !== entityId) {
+    throw new DomainError('not_found', `dispatch ${dispatchId} is not visible`, {
+      reason: 'dispatch_missing',
+    });
+  }
+  return {
+    id: row.id,
+    entityId: row.entityId,
+    dispatchNo: row.dispatchNo,
+    kind: DispatchKindSchema.parse(row.kind),
+    state: DispatchStateSchema.parse(row.state),
+    salesOrderId: row.salesOrderId,
+    fromHubId: row.fromHubId,
+    toHubId: row.toHubId,
+    vehicleNo: row.vehicleNo,
+    consignmentValue: row.consignmentValue,
+    ewayRequired: row.ewayRequired,
+    arrivalPhotoFileId: row.arrivalPhotoFileId,
+    challanNo: row.challanNo,
+    ewayBillNo: row.ewayBillNo,
+    ewayValidFrom: row.ewayValidFrom === null ? null : new Date(row.ewayValidFrom),
+    ewayValidUntil: row.ewayValidUntil === null ? null : new Date(row.ewayValidUntil),
+    ewayVehicleNo: row.ewayVehicleNo,
+  };
+}
+
+/**
+ * Whether FN1's payment gate holds the order's dispatch (`app.order_dispatch_payment_gate()`):
+ * a payment due before dispatch is not in. A transfer has no order and no gate.
+ */
+export async function paymentGateOpen(
+  tx: RequestTx,
+  salesOrderId: string | null,
+): Promise<boolean> {
+  if (salesOrderId === null) return false;
+  const [row] = (await tx.execute(
+    sql`select app.order_dispatch_payment_gate(${salesOrderId}::uuid) as gate`,
+  )) as unknown as { gate: string | null }[];
+  return row?.gate === 'open';
+}
+
+/**
+ * The dispatch machine's record of a dispatch. The vehicle counts only when the latest e-way bill
+ * names the vehicle it leaves in. J8 builds the loan gate (CRM-08) and the DCR serial check
+ * (PRJ-02); until then both pass as not required, and `app.order_loan_gate()` is not read.
+ */
+export function dispatchRecord(
+  d: DispatchFacts,
+  options: { vehicleNo?: string | null; paymentGateOpen?: boolean; arrivalPhotoFileId?: string },
+): DispatchRecord {
+  const vehicle = options.vehicleNo ?? d.vehicleNo;
+  return {
+    state: d.state,
+    consignmentValue: d.consignmentValue ?? '0.00',
+    ewayRequired: d.ewayRequired,
+    ewayBillNo: d.ewayBillNo,
+    ewayValidFrom: d.ewayValidFrom,
+    ewayValidUntil: d.ewayValidUntil,
+    vehicleNo: d.ewayVehicleNo !== null && d.ewayVehicleNo === vehicle ? vehicle : null,
+    paymentGateOpen: options.paymentGateOpen ?? false,
+    // J8: the loan gate and the DCR serial check, passing until they are built.
+    loanGateRequired: false,
+    loanGateMet: true,
+    dcrSerialsRequired: false,
+    dcrSerialsValidated: true,
+    arrivalPhotoFileId: options.arrivalPhotoFileId ?? d.arrivalPhotoFileId,
+  };
+}
