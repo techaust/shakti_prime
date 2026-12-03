@@ -178,3 +178,11 @@ run_file: docs/runs/phase6/ag2-orchestrator.md
 wait_for: none
 done_when: review: ag2-orchestrator done
 note: Tier A review of AG2, the Project Orchestrator (built in the lead's VM), with the slice-reviewer's checklist, the phase6 design §2 point 3 and §5 AG2. Check above all: agent:orchestrator keeps its declared grants only (no finance.cost.read, procurement.rate.read, documents.sensitive.read, or any write beyond its three action types), acts only through commands with AU1's autonomy (Shadow first), and customer messages go only through approved templates and the WhatsApp rules; customer WhatsApp content is untrusted (the injection set fails safe); the SLA clock and its named defaults; app.agent_note_reversal() keeps every line of main's latest body (AU1's 0321 or a later one) plus AG2's branches; project_sla_alerts' row security and its definers; the filter's refusals and the five reason codes; the Inbox cards read under the viewer; the 07:30 IST schedule in schedules.ts and qstash-schedules.ts; NOTICE_EVENT_TYPES carries projects.sla.alerted. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: ag2-orchestrator done.
+
+lane: 398
+role: review
+branch: feat/ag2-orchestrator
+run_file: docs/runs/phase6/ag2-orchestrator.md
+wait_for: none
+done_when: review: ag2-orchestrator re-checked
+note: Re-check of AG2's fix round (your review; the fixes up to "report: ag2-orchestrator fixes", cbaaadf56, which also took main in at 7f7ab2a6). Above all the two high: 1, recordReversal() only when the visit was proposed before the cancel, the definer's confirmed_at clause gone, and the tests both ways, against main's #370 cancel; 2, the scan's cursor hands on the rest (body strict, deduplicationId of the IST day and the cursor, publishWorkerRun() when out of time), tested for a cut-short call and company 2. Then 3 (rejectedHoldDays 7, a named default) and 4 to 9. Note: AG2's migrations are 0356–0357 on the branch while main now has HR3's 0356–0357: an integration note, not a finding (the prep renumbers). Run the touched suites and the whole security suite on your slot's database (J9's visits race test is a known flake). Write a Re-check entry under the Review section, then review: ag2-orchestrator re-checked.
