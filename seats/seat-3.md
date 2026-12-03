@@ -253,7 +253,7 @@ note: F3's first prep against main (re-checked on seat 2, f838b363c: nothing blo
 
 lane: 380
 role: ahead
-branch: feat/ag1-sizing-agent
+branch: prep/ag1-sizing-agent
 run_file: docs/runs/phase6/ag1-sizing-agent.md
 wait_for: none
 done_when: report: ag1-sizing-agent ahead-prepped on VC1
@@ -261,7 +261,7 @@ note: ahead-prep on VC1's head (D4): VC1 changes no checks file and merges tonig
 
 lane: 383
 role: ahead
-branch: feat/fn6-job-costing
+branch: prep/fn6-job-costing
 run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing ahead-prepped on VC1

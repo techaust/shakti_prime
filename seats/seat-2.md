@@ -229,7 +229,7 @@ note: ahead-prep on VC1's head (D4): VC1 changes no checks file and merges tonig
 
 lane: 384
 role: ahead
-branch: feat/f3-field-jobs
+branch: prep/f3-field-jobs
 run_file: docs/runs/phase4/f3-field-jobs.md
 wait_for: none
 done_when: report: f3-field-jobs ahead-prepped on VC1

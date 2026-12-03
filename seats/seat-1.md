@@ -133,7 +133,7 @@ note: SR1 part two's re-take against today's main (PR #348, label hold, the lead
 
 lane: 382
 role: ahead
-branch: feat/j8-dcr-loan-gates
+branch: prep/j8-dcr-loan-gates
 run_file: docs/runs/phase4/j8-dcr-loan-gates.md
 wait_for: none
 done_when: report: j8-dcr-loan-gates ahead-prepped on VC1
@@ -141,7 +141,7 @@ note: ahead-prep on VC1's head (D4): VC1 changes no checks file and merges tonig
 
 lane: 386
 role: ahead
-branch: feat/hp1-help
+branch: prep/hp1-help
 run_file: docs/runs/phase7/hp1-help.md
 wait_for: none
 done_when: report: hp1-help ahead-prepped on VC1
@@ -149,7 +149,7 @@ note: ahead-prep on VC1's head (D4). Make the scratch branch prep/hp1-help from 
 
 lane: 387
 role: ahead
-branch: feat/hp1-help
+branch: prep/hp1-help
 run_file: docs/runs/phase7/hp1-help.md
 wait_for: none
 done_when: report: hp1-help ahead-prepped on VC1

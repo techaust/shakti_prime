@@ -253,7 +253,7 @@ note: main moved after lane 378 started: #363 (list cursors to the microsecond) 
 
 lane: 385
 role: ahead
-branch: feat/dp1-privacy-rights
+branch: prep/dp1-privacy-rights
 run_file: docs/runs/phase7/dp1-privacy-rights.md
 wait_for: none
 done_when: report: dp1-privacy-rights ahead-prepped on VC1
@@ -261,7 +261,7 @@ note: ahead-prep on VC1's head (D4). Make the scratch branch prep/dp1-privacy-ri
 
 lane: 389
 role: ahead
-branch: feat/tc4-connector-updates
+branch: prep/tc4-connector-updates
 run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: none
 done_when: report: tc4-connector-updates ahead-prepped on J10
