@@ -7,7 +7,13 @@
 // phone number and no identity digit reach it. Light theme, 15 mm side margins, Inter embedded.
 // Only the render worker prints it (ADR 0009).
 import type { HandoverKitForPrint } from '@shakti/contracts';
-import { companyBlock, companyCss, imageSource, letterheadStrip, type CompanyPrint } from './company';
+import {
+  companyBlock,
+  companyCss,
+  imageSource,
+  letterheadStrip,
+  type CompanyPrint,
+} from './company';
 import type { PrintImage } from './company';
 import { printCopy } from './copy';
 import { formatDate } from './format';
@@ -80,10 +86,15 @@ export function renderHandoverKit(
   const site =
     kit.site === null
       ? []
-      : [kit.site.village, [kit.site.district, kit.site.pin].filter(Boolean).join(' '), state(kit.site.stateCode)]
-          .filter((line): line is string => line !== null && line !== '');
+      : [
+          kit.site.village,
+          [kit.site.district, kit.site.pin].filter(Boolean).join(' '),
+          state(kit.site.stateCode),
+        ].filter((line): line is string => line !== null && line !== '');
   const day = (value: string | null) =>
-    value === null ? html`<span class="missing">${t('handoverKit.notRecorded')}</span>` : formatDate(value);
+    value === null
+      ? html`<span class="missing">${t('handoverKit.notRecorded')}</span>`
+      : formatDate(value);
   const certificateName = (key: HandoverKitCertificate['requirementKey']) =>
     t(`handoverKit.certificates.${key}`);
   const page = html`<!doctype html>
@@ -193,7 +204,10 @@ export function renderHandoverKit(
                   ? html`<p class="missing">${t('handoverKit.notRecorded')}</p>`
                   : c.pages.map(
                       (image) =>
-                        html`<img src="${imageSource(image)}" alt="${certificateName(c.requirementKey)}" />`,
+                        html`<img
+                          src="${imageSource(image)}"
+                          alt="${certificateName(c.requirementKey)}"
+                        />`,
                     )
               }
             </section>`,
