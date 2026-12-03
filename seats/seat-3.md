@@ -306,3 +306,11 @@ run_file: docs/runs/phase4/j11-handover-cmc.md
 wait_for: none
 done_when: report: j11-handover-cmc prepped after HR3
 note: continue J11's prep (blocked at the phone baselines, 91becd9ac: five project tabs run past a 400 px screen). The lead's decision: the project page's tab bar wraps (`flex-wrap`, as schedule-screen.tsx's tab bar does), keeping the tabs whole and the border under the last row; no other layout change. Check the dialog cut on its left and the two element pictures taken off target return to normal with it. Rerun the web unit tests and lint on the folder; then phone's update and verify, each on a fresh database; desktop-light and desktop-dark again only if a desktop picture changes (it should not: five tabs fit). Report: j11-handover-cmc prepped after HR3.
+
+lane: 414
+role: prep
+branch: feat/h4-inventory-home
+run_file: docs/runs/phase3/h4-inventory-home.md
+wait_for: none
+done_when: report: h4-inventory-home prepped after J8
+note: H4's first prep against today's main (42c7617c0: J8 #371, HR3, #370, J10, VC1; or later). H4 was built in the lead's VM, reviewed on seat 4 and its fixes accepted (0351f884e; no re-check). Take origin/main by a merge commit (slice-integration §5); renumber H4's one migration (the stock_movements (entity_id, moved_at) index) after main's last, journal time after main's. Watch above all the procurement order queries (packages/domain/src/queries/procurement/order-queries.ts): #363 changed their cursors to the microsecond and H4's fix round changed them too: keep both (#363's cursor-time helper and H4's figure fragments). Check the palette's widened canSearch() against main's menu-access.ts. js-budget.json: H4's three pages at measure plus 5 % with the measure; no shared page raised. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify in full (known flakes: fail-closed's pin_codes, J9's visits race: rerun once). Report: h4-inventory-home prepped after J8.
