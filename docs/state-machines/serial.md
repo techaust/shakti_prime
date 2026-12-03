@@ -43,6 +43,7 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `repair` *(proposed)* | `faulty` → `in_stock` | `inventory.stock.adjust` at entity scope or wider | – | – |
 | `rma_raise` *(proposed)* | `faulty` → `with_supplier` | `procurement.po.write` at entity scope or wider | – | – |
 | `supplier_return` *(proposed)* | `in_stock` → `faulty` | `procurement.po.write` at entity scope or wider | – | – |
+| `supplier_return_held` *(proposed)* | `in_stock` → `with_supplier` | `procurement.po.write` at entity scope or wider | – | – |
 | `settle` *(proposed)* | `with_supplier` → `scrapped` | `procurement.grn.write` at entity scope or wider | – | – |
 | `leftover` *(proposed)* | `with_customer`, `scrapped` → `in_stock` | `inventory.stock.adjust` at entity scope or wider | – | – |
 | `reuse` *(proposed)* | `in_stock` → `in_transit` | `inventory.dispatch.write` at entity scope or wider | – | – |
@@ -69,6 +70,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 - `repair`: R3 and R2: found sound and moved back to storage (`return_customer` transfer out of quarantine; it loses its customer).
 - `rma_raise`: R3: sent to the supplier under their warranty.
 - `supplier_return`: R2: returned to the supplier against its receipt: set aside into the hub's quarantine bin (`return_supplier` transfer), then sent by R3's `return_supplier` out row (`rma_raise`'s path) in the same batch.
+- `supplier_return_held`: R2: received into a quarantine bin of the hub (dead on arrival) and returned to the supplier against its receipt from where it is, by R3's `return_supplier` out row, which R2 opens to `in_stock` too.
 - `settle`: R3: the supplier's credit or replacement settles it; a replacement is a new serial.
 - `leftover`: R2: a delivered serial back as a leftover, or a returned one written off and kept, into the hub's surplus bin at zero value (`surplus_in`); it loses its customer.
 - `reuse`: R2: a leftover held for a dispatch leaves with it at zero value, straight out of the surplus bin (`surplus_out`).
@@ -97,6 +99,7 @@ stateDiagram-v2
   faulty --> in_stock : repair
   faulty --> with_supplier : rma_raise
   in_stock --> faulty : supplier_return
+  in_stock --> with_supplier : supplier_return_held
   with_supplier --> scrapped : settle
   with_customer --> in_stock : leftover
   scrapped --> in_stock : leftover

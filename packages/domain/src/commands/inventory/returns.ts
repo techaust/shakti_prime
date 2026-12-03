@@ -178,6 +178,30 @@ function returnOrder(
   return result.to === 'confirmed' ? 'confirmed' : 'partially_dispatched';
 }
 
+interface Totals {
+  toStorage: string;
+  toSurplus: string;
+  scrapped: string;
+}
+
+/** What a closed return's lines were decided to, for `inventory.return.closed`. */
+async function closedTotals(
+  ctx: CommandContext,
+  r: ReturnFacts,
+): Promise<{ returnId: string; qtyToStorage: string; qtyToSurplus: string; qtyScrapped: string }> {
+  const [totals] = (await ctx.tx.execute(sql`
+    select sum(qty_to_storage)::numeric(12, 3)::text as "toStorage",
+           sum(qty_to_surplus)::numeric(12, 3)::text as "toSurplus",
+           sum(qty_scrapped)::numeric(12, 3)::text as scrapped
+      from stock_return_lines where return_id = ${r.id}`)) as unknown as Totals[];
+  return {
+    returnId: r.id,
+    qtyToStorage: totals?.toStorage ?? '0.000',
+    qtyToSurplus: totals?.toSurplus ?? '0.000',
+    qtyScrapped: totals?.scrapped ?? '0.000',
+  };
+}
+
 /**
  * `inventory.return.receive`: a customer's goods back, each part at the cost rule it left under:
  * what left at a cost into the hub's quarantine bin at the cost its issue left with, what left as
@@ -263,7 +287,15 @@ export const receiveReturn = defineCommand({
         payload: { source: 'return', sourceId: r.id, qty: result.leftoverQty },
       });
     }
-    if (result.closed) await emitClosed(ctx, r);
+    if (result.closed) {
+      ctx.emit({
+        type: 'inventory.return.closed',
+        entityId: r.entityId,
+        aggregateType: 'stock_return',
+        aggregateId: r.id,
+        payload: await closedTotals(ctx, r),
+      });
+    }
     await emitDispatchMoves(ctx, r.entityId, result.movementIds);
     return changed(ctx, r, orderState);
   },
@@ -272,33 +304,6 @@ export const receiveReturn = defineCommand({
 interface LineFacts {
   open: string;
   totalOpen: string;
-}
-
-interface Totals {
-  toStorage: string;
-  toSurplus: string;
-  scrapped: string;
-}
-
-/** `inventory.return.closed`, with what the return's lines were decided to. */
-async function emitClosed(ctx: CommandContext, r: ReturnFacts): Promise<void> {
-  const [totals] = (await ctx.tx.execute(sql`
-    select sum(qty_to_storage)::numeric(12, 3)::text as "toStorage",
-           sum(qty_to_surplus)::numeric(12, 3)::text as "toSurplus",
-           sum(qty_scrapped)::numeric(12, 3)::text as scrapped
-      from stock_return_lines where return_id = ${r.id}`)) as unknown as Totals[];
-  ctx.emit({
-    type: 'inventory.return.closed',
-    entityId: r.entityId,
-    aggregateType: 'stock_return',
-    aggregateId: r.id,
-    payload: {
-      returnId: r.id,
-      qtyToStorage: totals?.toStorage ?? '0.000',
-      qtyToSurplus: totals?.toSurplus ?? '0.000',
-      qtyScrapped: totals?.scrapped ?? '0.000',
-    },
-  });
 }
 
 /**
@@ -369,7 +374,15 @@ export const disposeReturn = defineCommand({
         payload: { source: 'return', sourceId: r.id, qty: moved?.qty ?? '0.000' },
       });
     }
-    if (result.closed) await emitClosed(ctx, r);
+    if (result.closed) {
+      ctx.emit({
+        type: 'inventory.return.closed',
+        entityId: r.entityId,
+        aggregateType: 'stock_return',
+        aggregateId: r.id,
+        payload: await closedTotals(ctx, r),
+      });
+    }
     await emitDispatchMoves(ctx, r.entityId, result.movementIds);
     return changed(ctx, r);
   },

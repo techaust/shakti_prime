@@ -27,7 +27,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
-| Serial | **yes** | 8 | 21 | 17 | [serial.md](serial.md) |
+| Serial | **yes** | 8 | 22 | 18 | [serial.md](serial.md) |
 | QC inspection | **yes** | 3 | 3 | 6 | [qc-inspection.md](qc-inspection.md) |
 | Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
 | Scheduled visit | **yes** | 4 | 6 | 4 | [schedule-slot.md](schedule-slot.md) |

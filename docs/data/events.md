@@ -122,10 +122,10 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.eway.alert`](#inventoryewayalert) | A dispatch on the road has an e-way bill lapsing within the warning hours, or lapsed: the dispatch's maker and the company's Inventory Managers are told, once a stage of each bill (INV-05). | `inventory.eway.watch` | `POST /api/v1/workers/outbox/inventory.eway.alert` (QStash URL group `evt-inventory.eway.alert`) |
 | [`inventory.dispatch.cancelled`](#inventorydispatchcancelled) | A dispatch not yet gone was cancelled; its picked stock went back to its bins. | `inventory.dispatch.cancel` | none |
 | [`inventory.return.received`](#inventoryreturnreceived) | A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell and the quantity is back on order. | `inventory.return.receive` | none |
-| [`inventory.return.closed`](#inventoryreturnclosed) | Every line of a customer return is decided: to storage, to leftover stock or written off. | `inventory.return.dispose` | none |
+| [`inventory.return.closed`](#inventoryreturnclosed) | Every line of a customer return is decided: to storage, to leftover stock or written off. | `inventory.return.dispose`, `inventory.return.receive` | none |
 | [`inventory.return.sent`](#inventoryreturnsent) | Goods went back to the supplier from a receipt; the purchase order's received quantity fell. | `inventory.return.send` | none |
 | [`inventory.return.cancelled`](#inventoryreturncancelled) | A draft return was cancelled; nothing had moved. | `inventory.return.cancel` | none |
-| [`inventory.surplus.logged`](#inventorysurpluslogged) | Leftover stock entered a hub's surplus bin at zero value, from a dispatch, an order or a return. | `inventory.surplus.log`, `inventory.return.dispose` | none |
+| [`inventory.surplus.logged`](#inventorysurpluslogged) | Leftover stock entered a hub's surplus bin at zero value, from a dispatch, an order or a return. | `inventory.surplus.log`, `inventory.return.dispose`, `inventory.return.receive` | none |
 | [`inventory.surplus.reused`](#inventorysurplusreused) | A draft dispatch's line took leftover stock; the same quantity of its reservation was freed. | `inventory.surplus.reuse` | none |
 | [`inventory.surplus.scrapped`](#inventorysurplusscrapped) | Leftover stock was written off out of its surplus bin. | `inventory.surplus.scrap` | none |
 | [`inventory.warranty.raised`](#inventorywarrantyraised) | A warranty claim was raised on a customer, or on the serial they reported. | `inventory.warranty.raise` | none |

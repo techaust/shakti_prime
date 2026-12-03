@@ -24,7 +24,7 @@ Items marked *proposed* are not named in the governing documents; they were chos
 |---|---|---|---|---|---|
 | `create` *(proposed)* | (new) → `draft` | the permission of `inventory.stock.adjust` for a customer return, `procurement.grn.write` for a supplier return, named by the input | – | – | – |
 | `update` *(proposed)* | `draft` → `draft` | the permission of `inventory.stock.adjust` for a customer return, `procurement.grn.write` for a supplier return, named by the input | – | – | – |
-| `receive` *(proposed)* | `draft` → `received` | `inventory.stock.adjust` at entity scope or wider | a customer return | `quarantine`: `return_customer` into the hub's quarantine bin at the unit cost the dispatch's departure left with (serials `faulty`); the ledger also asks `inventory.warranty.write`; `order_return`: the order's delivered quantity falls; the quantity is back on order, queued now; the sales order's `return` or `return_all` fires | `inventory.return.received` |
+| `receive` *(proposed)* | `draft` → `received` | `inventory.stock.adjust` at entity scope or wider | a customer return | `quarantine`: what left at a cost by `return_customer` into the hub's quarantine bin at the unit cost its issue left with (serials `faulty`; the ledger also asks `inventory.warranty.write`); what left as leftover stock by `surplus_in` at zero into the hub's surplus bin, decided to leftover stock at once; `order_return`: the order's delivered quantity falls; the quantity is back on order, queued now; the sales order's `return` or `return_all` fires | `inventory.return.received` |
 | `dispose` *(proposed)* | `received` → `received` | `inventory.stock.adjust` at entity scope or wider | part of a line is still undecided after this decision | `decide`: part of a line to a storage bin (`return_customer` transfer), to leftover stock (a write-off and `surplus_in` at zero) or written off with a reason (`return_customer` out) | – |
 | `close` *(proposed)* | `received` → `closed` | `inventory.stock.adjust` at entity scope or wider | every line is decided with this decision | – | `inventory.return.closed` |
 | `send` *(proposed)* | `draft` → `sent` | `procurement.grn.write` at entity scope or wider | a supplier return | `issue_supplier`: serials set aside into the hub's quarantine bin and sent (`return_supplier`), untracked stock straight out of its bin, at the moving average; the ledger also asks `procurement.po.write`; `unreceive`: each purchase order line's received quantity falls by what went back; the purchase order's `return_goods` fires | `inventory.return.sent` |
@@ -36,7 +36,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 
 - `create`: A customer return from a delivered delivery or collection of a partly or wholly dispatched order, up to what each line left with the customer; a supplier return from a posted receipt whose purchase order is not closed, up to what each line brought in. Numbered per company from 1 with no gaps.
 - `update`: The reason and the lines of a draft.
-- `close`: Fired by the decision that leaves nothing undecided.
+- `close`: Fired by the decision that leaves nothing undecided, or by a receipt that brings everything back as leftover stock.
 - `send`: Above the e-way bill threshold, the e-way bill, the vehicle and a validity not passed (the lead, 01-12-2026, point 12 (b)).
 
 ## Diagram
