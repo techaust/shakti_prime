@@ -219,6 +219,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // the platform's definers.
     document_requests: { i: true, u: false },
     document_intakes: { i: false, u: false },
+    // AG2: a late step's alert is raised only by its definer and changes only to be dismissed
+    // (column grants).
+    project_sla_alerts: { i: false, u: false },
     // R3: a claim changes only its step columns (column grants); its costs are written only by
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },

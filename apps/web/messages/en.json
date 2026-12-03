@@ -893,7 +893,14 @@
     "check_in_not_for_review": "One of these check-ins does not need a review. Refresh the page to see the ones that do.",
     "check_in_reviewed": "One of these check-ins was already decided. Refresh the page to see the ones still waiting.",
     "check_in_own_review": "You cannot decide your own check-ins. Someone else must review them.",
-    "check_in_outside_scope": "You can review check-ins only for the people you manage."
+    "check_in_outside_scope": "You can review check-ins only for the people you manage.",
+    "sla_project_not_active": "Only a project in progress can have a late step. Resume the project first.",
+    "sla_step_not_current": "Only the step the project is on now can be marked late. Refresh the project to see its steps.",
+    "sla_step_not_late": "This step has not run past its days yet, so there is nothing to tell its manager.",
+    "sla_alerted_recently": "The project manager was told about this late step a short while ago. They will be told again if it is still late in a few days.",
+    "sla_alert_missing": "We couldn't find this late step notice. It may belong to another company.",
+    "sla_alert_dismissed": "This late step notice was already marked Not needed.",
+    "sla_dismiss_not_allowed": "Only the person told about this late step, or a manager of the company’s projects, can mark it Not needed."
   },
   "auth": {
     "signIn": {
@@ -2617,7 +2624,9 @@
       "regularisationApprove": "Correction of a day approved",
       "regularisationReject": "Correction of a day turned down",
       "regularisationCancel": "Correction of a day taken back",
-      "checkInReview": "Check-ins reviewed"
+      "checkInReview": "Check-ins reviewed",
+      "slaAlert": "Late step raised",
+      "slaDismiss": "Late step marked not needed"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2741,7 +2750,8 @@
       "subsidyGateRejected": "Subsidy approval returned",
       "qcSubmitted": "Quality check submitted",
       "qcSignedOff": "Quality check signed off",
-      "qcRejected": "Quality check sent back"
+      "qcRejected": "Quality check sent back",
+      "slaAlerted": "Project manager told about a late step"
     },
     "sheet": {
       "title": "{action}",
@@ -3283,7 +3293,10 @@
       "checkOutAt": "Check-out time",
       "askReason": "Reason given",
       "decision": "Decision",
-      "reviewNote": "Note on the review"
+      "reviewNote": "Note on the review",
+      "daysLate": "Days late",
+      "recipientId": "Person told",
+      "dismissReason": "Why it was not needed"
     },
     "values": {
       "percent": "{value}%",
@@ -3711,6 +3724,10 @@
       "checkInReview": {
         "accepted": "Accepted",
         "rejected": "Rejected"
+      },
+      "slaDismissReason": {
+        "not_late": "The step is not late",
+        "in_hand": "It is in hand"
       }
     }
   },
@@ -6150,12 +6167,17 @@
       "scoreAdjust": "Adjust the score of a new lead",
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
-      "templateRequest": "Send a WhatsApp follow-up"
+      "templateRequest": "Send a WhatsApp follow-up",
+      "slotPropose": "Propose a site visit for a project step",
+      "documentsRequest": "Ask the customer for missing documents",
+      "slaAlert": "Tell a project manager a step is late"
     },
     "fields": {
       "dueAt": "Due",
       "title": "Note on the task",
-      "body": "Reply"
+      "body": "Reply",
+      "startsAt": "Starts",
+      "endsAt": "Ends"
     },
     "autonomy": {
       "shadow": "Shadow",
@@ -6194,7 +6216,10 @@
         "kind": "Kind of task",
         "ownerId": "Lead for",
         "templateName": "WhatsApp message",
-        "occasion": "Sent for"
+        "occasion": "Sent for",
+        "engineerId": "Engineer",
+        "crewId": "Crew",
+        "stepKey": "Step"
       },
       "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
@@ -6335,7 +6360,8 @@
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
       "template_not_allowed": "It chose a WhatsApp message this customer may not be sent",
-      "unknown_outcome": "It named a call outcome that was not offered"
+      "unknown_outcome": "It named a call outcome that was not offered",
+      "unknown_slot": "It chose a visit time that was not offered"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
@@ -6705,7 +6731,8 @@
       "eway_bill_lapsing": "An e-way bill on the road lapses soon",
       "eway_bill_lapsed": "An e-way bill on the road has lapsed",
       "agent_acted": "An agent did something on its own for your lead",
-      "agent_demoted": "An agent went back to asking for approval"
+      "agent_demoted": "An agent went back to asking for approval",
+      "project_step_late": "A step of your project is late"
     },
     "settings": {
       "title": "Notification settings",
@@ -6943,6 +6970,10 @@
     "agent_demoted": {
       "title": "An agent needs approval again",
       "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
+    },
+    "project_step_late": {
+      "title": "A project step is late",
+      "body": "A step of a project has run past its days. Tap to see the project, or mark it Not needed."
     }
   },
   "orders": {

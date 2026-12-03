@@ -673,7 +673,9 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'paymentMilestoneState':
       case 'reconMethod':
       case 'reconRef':
-      case 'reconUndo': {
+      case 'reconUndo':
+      // AG2: why a late step was marked not needed.
+      case 'slaDismissReason': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }

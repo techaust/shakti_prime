@@ -479,6 +479,9 @@ const ACTIONS = {
   'projects.qc.reject': 'qcReject',
   'projects.cost.add': 'costAdd',
   'projects.cost.reverse': 'costReverse',
+  // AG2 the Project Orchestrator: a late step raised and marked not needed.
+  'projects.sla.alert': 'slaAlert',
+  'projects.sla.dismiss': 'slaDismiss',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -631,6 +634,8 @@ const EVENT_NAMES = {
   'projects.qc.rejected': 'qcRejected',
   // J9 visit booking
   'projects.visit.booked': 'visitBooked',
+  // AG2 the Project Orchestrator
+  'projects.sla.alerted': 'slaAlerted',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
@@ -853,6 +858,8 @@ const CODE_GROUPS = [
   'subsidyStage',
   'subsidyGate',
   'subsidyGateState',
+  // AG2 the Project Orchestrator
+  'slaDismissReason',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -1471,6 +1478,10 @@ const FIELD_KINDS = [
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
+  // AG2 the Project Orchestrator: a late step's days past, who was told, and why it was not needed.
+  ['daysLate', 'number'],
+  ['recipientId', 'recorded'],
+  ['dismissReason', 'slaDismissReason'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];

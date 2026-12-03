@@ -1024,7 +1024,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     engineerId: newId(),
     startsAt: '2097-03-10T04:30:00.000Z',
     endsAt: '2097-03-10T05:30:00.000Z',
-  },
+  }, // AG2: a late step's alert is marked Not needed by a person, never by the agent that raised it.
+  'projects.sla.dismiss': { entityId: 1, alertId: newId(), reason: 'in_hand' },
 };
 
 describe('commands for people only', () => {
@@ -1750,6 +1751,67 @@ describe('the Concierge’s visit tool', () => {
     ] as const) {
       expect(held).not.toContain(key);
     }
+  });
+});
+
+/**
+ * The Project Orchestrator (AG2, docs/03-roadmap-appendix/phase6.md §5, the run file's point 10):
+ * it proposes visits and raises late steps through commands it may run, and nothing later. A
+ * visit's confirmation, move, cancellation and record of being done, a step's completion, a
+ * document's filing or rejection, J9's visit tool, booking and reminders, a request for documents
+ * and the dismissal of an alert are each refused it at the guard, whatever its grants.
+ */
+describe('the Project Orchestrator', () => {
+  const byName = commands as Record<string, AnyCommand>;
+  const REFUSED: Record<string, unknown> = {
+    'projects.slot.confirm': PEOPLE_ONLY_INPUTS['projects.slot.confirm'],
+    'projects.slot.move': PEOPLE_ONLY_INPUTS['projects.slot.move'],
+    'projects.slot.cancel': PEOPLE_ONLY_INPUTS['projects.slot.cancel'],
+    'projects.slot.done': PEOPLE_ONLY_INPUTS['projects.slot.done'],
+    'projects.milestone.complete': PEOPLE_ONLY_INPUTS['projects.milestone.complete'],
+    'documents.intake.file': PEOPLE_ONLY_INPUTS['documents.intake.file'],
+    'documents.intake.reject': PEOPLE_ONLY_INPUTS['documents.intake.reject'],
+    'documents.request.create': PEOPLE_ONLY_INPUTS['documents.request.create'],
+    'projects.visit.book': PEOPLE_ONLY_INPUTS['projects.visit.book'],
+    'projects.visit.offer': { entityId: 1, threadId: newId(), projectId: newId() },
+    'projects.visit.propose': { entityId: 1, threadId: newId(), offerId: newId() },
+    'projects.visit.bind': { entityId: 1, threadId: newId(), batchId: newId(), actionId: newId() },
+    'projects.visit.remind': { entityId: 1 },
+    'projects.sla.dismiss': PEOPLE_ONLY_INPUTS['projects.sla.dismiss'],
+  };
+
+  it('has a valid input for each, and each is registered', () => {
+    for (const [name, input] of Object.entries(REFUSED)) {
+      expect({ name, valid: byName[name]?.input.safeParse(input).success }).toEqual({
+        name,
+        valid: true,
+      });
+    }
+  });
+
+  it('is refused each of them at the guard, run as itself', async () => {
+    const principal = principalFor('agent:orchestrator', [1]);
+    for (const [name, input] of Object.entries(REFUSED)) {
+      const command = byName[name];
+      if (command === undefined) throw new Error(`${name} is not registered`);
+      const error: unknown = await asPrincipal(principal, (context) =>
+        runCommand(command, { context, audit, outbox }, input),
+      ).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect({ name, error }).toMatchObject({ name, error: { code: 'forbidden' } });
+      expect({ name, stage: failureOf(error)?.stage }).toEqual({ name, stage: 'guard' });
+    }
+  });
+
+  it('holds its declared grants only: no cost, rate, sensitive document, messaging or price grant', () => {
+    expect(AGENT_MATRIX['agent:orchestrator'].map((g) => `${g.key}:${g.scope}`).sort()).toEqual([
+      'documents.write:entity',
+      'projects.read:entity',
+      'projects.schedule.write:entity',
+      'projects.write:entity',
+    ]);
   });
 });
 
