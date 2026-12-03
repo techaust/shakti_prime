@@ -3,7 +3,7 @@
 // Chief of Staff itself, for a run it records first, with no model call. A seed run that finds
 // today's briefing already there leaves it; the event it raised is delivered with the seed's
 // backlog, so the notice reaches the company's Executives and General Managers.
-import { CHIEF_COMPOSE_ACTION_TYPE, type AgentRunDto } from '@shakti/contracts';
+import { CHIEF_COMPOSE_ACTION_TYPE } from '@shakti/contracts';
 import { asMigrator } from '@shakti/db/testing';
 import {
   agentPrincipal,
@@ -24,7 +24,7 @@ export async function ensureChiefBriefingJourney(): Promise<void> {
   );
   if (held !== undefined) return;
   const chief = agentPrincipal('agent:chief', E);
-  const run = (await executeCommand(chief, { entityIds: [E] }, recordAgentRun, {
+  const run = await executeCommand(chief, { entityIds: [E] }, recordAgentRun, {
     entityId: E,
     agent: 'agent:chief',
     purpose: 'chief_briefing',
@@ -35,7 +35,7 @@ export async function ensureChiefBriefingJourney(): Promise<void> {
     costPaise: 0,
     durationMs: 0,
     ended: 'completed',
-  })) as AgentRunDto;
+  });
   await executeCommand(chief, { entityIds: [E] }, recordChiefBriefing, {
     entityId: E,
     briefingDate: today,
