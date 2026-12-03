@@ -90,11 +90,20 @@ export default async function SurplusPage({
               </Button>
             }
           >
-            <Input name="dispatchNo" inputMode="numeric" maxLength={9} required autoComplete="off" />
+            <Input
+              name="dispatchNo"
+              inputMode="numeric"
+              maxLength={9}
+              required
+              autoComplete="off"
+            />
           </Field>
         </form>
       ) : null}
-      <nav aria-label={t('surplus.sections')} className="border-border flex flex-wrap gap-1 border-b">
+      <nav
+        aria-label={t('surplus.sections')}
+        className="border-border flex flex-wrap gap-1 border-b"
+      >
         {SURPLUS_VIEWS.map((v) => (
           <Link
             key={v}

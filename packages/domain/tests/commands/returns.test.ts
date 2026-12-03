@@ -385,12 +385,13 @@ describe('customer returns (point 4)', () => {
     expect(await orderState(orderId)).toBe('partially_dispatched');
 
     // At the cost each issue left with: the serial's own, the panels' at ₹40.
-    expect((await costsOf('stock_return', returnId)).map((c) => [c.reason, c.qty, c.cost])).toEqual(
-      [
-        ['return_customer', '1.000', '500.0000'],
-        ['return_customer', '3.000', '40.0000'],
-      ],
-    );
+    // One batch's movements share a millisecond, so their ids do not order them: sorted here.
+    expect(
+      (await costsOf('stock_return', returnId)).map((c) => [c.reason, c.qty, c.cost]).sort(),
+    ).toEqual([
+      ['return_customer', '1.000', '500.0000'],
+      ['return_customer', '3.000', '40.0000'],
+    ]);
     // The cost is read only with finance.cost.read: the Inventory Manager reads none of it.
     const seen = await asPrincipal(w.manager, async ({ tx }) =>
       tx.execute(sql`select c.unit_cost from stock_movement_costs c
@@ -919,7 +920,9 @@ describe('the returns and leftover stock reads (point 9)', () => {
       (m) => m<{ no: number }[]>`select dispatch_no as no from dispatches where id = ${dispatchId}`,
     );
     expect(
-      await read(w.manager, (c) => findDeliveredDispatch(c, { entityId: E, dispatchNo: dispatch?.no ?? 0 })),
+      await read(w.manager, (c) =>
+        findDeliveredDispatch(c, { entityId: E, dispatchNo: dispatch?.no ?? 0 }),
+      ),
     ).toEqual({ dispatchId });
   });
 

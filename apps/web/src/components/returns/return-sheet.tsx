@@ -43,7 +43,9 @@ export async function ReturnSheet({ ret }: { ret: ReturnSheetDto }) {
     ...(ret.value === null
       ? []
       : ([[t('sheet.value'), formatRupees(ret.value)]] as [string, ReactNode][])),
-    ...(ret.vehicleNo === null ? [] : ([[t('sheet.vehicle'), ret.vehicleNo]] as [string, ReactNode][])),
+    ...(ret.vehicleNo === null
+      ? []
+      : ([[t('sheet.vehicle'), ret.vehicleNo]] as [string, ReactNode][])),
     ...(ret.ewbNo === null ? [] : ([[t('sheet.ewayBill'), ret.ewbNo]] as [string, ReactNode][])),
     [t('sheet.made'), <Time key="made" value={ret.createdAt} />],
     ...at(t('sheet.received'), ret.receivedAt),

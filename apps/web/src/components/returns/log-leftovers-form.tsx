@@ -43,14 +43,16 @@ export function LogLeftoversForm({ source }: { source: ReturnSourceDto }) {
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const lines = items.flatMap((l) => {
-      if (l.tracked) {
-        const serialNos = codes[l.itemId] ?? [];
-        return serialNos.length === 0 ? [] : [{ itemId: l.itemId, serialNos }];
-      }
-      const qty = typedQty(formText(data, `qty-${l.itemId}`));
-      return qty === undefined ? [] : [{ itemId: l.itemId, qty }];
-    });
+    const lines = items.flatMap(
+      (l): ({ itemId: string; serialNos: string[] } | { itemId: string; qty: string })[] => {
+        if (l.tracked) {
+          const serialNos = codes[l.itemId] ?? [];
+          return serialNos.length === 0 ? [] : [{ itemId: l.itemId, serialNos }];
+        }
+        const qty = typedQty(formText(data, `qty-${l.itemId}`));
+        return qty === undefined ? [] : [{ itemId: l.itemId, qty }];
+      },
+    );
     setMissing(lines.length === 0);
     if (lines.length === 0) return;
     const note = formText(data, 'note');
@@ -71,7 +73,10 @@ export function LogLeftoversForm({ source }: { source: ReturnSourceDto }) {
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5" noValidate>
       {items.map((l) => (
-        <fieldset key={l.itemId} className="border-border flex flex-col gap-3 rounded-lg border p-4">
+        <fieldset
+          key={l.itemId}
+          className="border-border flex flex-col gap-3 rounded-lg border p-4"
+        >
           <legend className="px-1 font-medium">
             {l.itemName} <span className="text-text-muted text-sm">{l.sku}</span>
           </legend>

@@ -66,7 +66,10 @@ export function LeftoverStock({
           const held = suggestions.held.find((h) => h.lineId === l.id);
           const atHub = here(l.itemId);
           return (
-            <li key={l.id} className="border-border flex flex-col gap-1 rounded-md border p-3 text-sm">
+            <li
+              key={l.id}
+              className="border-border flex flex-col gap-1 rounded-md border p-3 text-sm"
+            >
               <span className="font-medium">{l.itemName}</span>
               {suggestions.items
                 .filter((s) => s.itemId === l.itemId)
@@ -75,9 +78,7 @@ export function LeftoverStock({
                     {t('atHub', { qty: plainQty(s.qty), hub: s.hubName })}
                   </span>
                 ))}
-              {held === undefined ? null : (
-                <span>{t('held', { qty: plainQty(held.qty) })}</span>
-              )}
+              {held === undefined ? null : <span>{t('held', { qty: plainQty(held.qty) })}</span>}
               {canUse ? (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {atHub !== undefined && l.open > 0 ? (
@@ -159,7 +160,11 @@ export function LeftoverStock({
                 </Field>
               ) : (
                 <label key={lot.lotId} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name={`lot-${lot.lotId}`} className="accent-accent size-4" />
+                  <input
+                    type="checkbox"
+                    name={`lot-${lot.lotId}`}
+                    className="accent-accent size-4"
+                  />
                   {lot.serialNo}
                 </label>
               ),

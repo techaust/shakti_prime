@@ -45,6 +45,26 @@
       "maxKb": 238,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the review queue's two grids, the company choice and the find-the-order dialog (TC3). Measured 226.1 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
+    "/inventory/returns": {
+      "maxKb": 196,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and one company's returns by stage and kind, rendered on the server with no screen script of its own (R2). Measured 186.2 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/inventory/returns/[id]": {
+      "maxKb": 225,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the return sheet's moves and their dialogs: Receive, Send to supplier with the e-way bill, Decide each line and Cancel (R2). Measured 213.5 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/inventory/returns/new": {
+      "maxKb": 215,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the new return's lines with U2's scan field for serials, its camera reader loaded when first opened (R2). Measured 204.5 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/inventory/surplus": {
+      "maxKb": 225,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and one company's leftover stock by state with its Write off dialog and Load more (R2). Measured 214.2 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/inventory/surplus/log": {
+      "maxKb": 215,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the leftovers of a delivered dispatch by item, with U2's scan field for serials, its camera reader loaded when first opened (R2). Measured 204.4 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
     "/projects": {
       "maxKb": 239,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the projects grid with its filters (J1). Measured 226.7 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
@@ -434,8 +454,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the dispatch sheet's moves and their dialogs: Mark ready, Record e-way bill, Send off, Record arrival with the photo's uploader, and Cancel (D2). Measured 211.1 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
     "/inventory/dispatch/[id]/pick": {
-      "maxKb": 215,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the picking screen for a phone held in one hand, with U2's scan field and its camera reader loaded when first opened (D2). Measured 204.7 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+      "maxKb": 216,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the picking screen for a phone held in one hand, with U2's scan field and its camera reader loaded when first opened (D2). Measured 204.7 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %. Raised by 1 kB on 03-12-2026 for the leftover stock section and its Use leftover stock dialog above the lines (R2): measured 215.2 kB."
     },
     "/expenses": {
       "maxKb": 243,

@@ -336,9 +336,7 @@ export const ReturnListDto = z
   .strict();
 export type ReturnListDto = z.infer<typeof ReturnListDto>;
 
-export const ReadReturnInput = z
-  .object({ entityId: EntityIdSchema, returnId: IdSchema })
-  .strict();
+export const ReadReturnInput = z.object({ entityId: EntityIdSchema, returnId: IdSchema }).strict();
 export type ReadReturnInput = z.input<typeof ReadReturnInput>;
 
 /** A line of a return as its sheet shows it. */
@@ -393,7 +391,9 @@ export type ReturnSheetDto = z.infer<typeof ReturnSheetDto>;
 
 /** What a new return may take back: a delivered dispatch's lines or a posted receipt's. */
 export const ReadReturnSourceInput = z.discriminatedUnion('kind', [
-  z.object({ entityId: EntityIdSchema, kind: z.literal('customer'), dispatchId: IdSchema }).strict(),
+  z
+    .object({ entityId: EntityIdSchema, kind: z.literal('customer'), dispatchId: IdSchema })
+    .strict(),
   z
     .object({ entityId: EntityIdSchema, kind: z.literal('supplier'), goodsReceiptId: IdSchema })
     .strict(),

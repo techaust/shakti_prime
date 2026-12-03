@@ -55,7 +55,8 @@ export default async function NewReturnPage({
   }
   const t = await getTranslations('returns');
   if (!result.ok) {
-    if (result.error === 'dispatch_missing' || result.error === 'return_receipt_invalid') notFound();
+    if (result.error === 'dispatch_missing' || result.error === 'return_receipt_invalid')
+      notFound();
     return (
       <Page title={t('form.title')}>
         <FailureMessage failure={firstFailure(result)} />

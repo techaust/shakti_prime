@@ -11723,7 +11723,7 @@
       "sendConfirm": "Send",
       "sent": "Return {number} sent to the supplier.",
       "vehicle": "Vehicle number",
-      "vehicleHelper": "As on the registration plate, for example MH15AB1234.",
+      "vehicleHelper": "As on the number plate, such as MH15AB1234.",
       "ewbNo": "E-way bill number",
       "ewbNoHelper": "Twelve digits, from Tally or the e-way bill portal.",
       "ewbValidUntil": "E-way bill valid until",

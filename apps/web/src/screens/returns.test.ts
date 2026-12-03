@@ -25,7 +25,9 @@ describe('returnActions', () => {
       cancel: true,
     });
     for (const state of ['closed', 'sent', 'cancelled'] as const) {
-      expect(Object.values(returnActions({ kind: 'customer', state }, MANAGER))).not.toContain(true);
+      expect(Object.values(returnActions({ kind: 'customer', state }, MANAGER))).not.toContain(
+        true,
+      );
     }
   });
 
@@ -44,7 +46,12 @@ describe('the returns screens’ helpers', () => {
 
   it('works out what is left to decide on a line', () => {
     expect(
-      undecided({ qty: '5.000', qtyToStorage: '1.000', qtyToSurplus: '1.500', qtyScrapped: '0.000' }),
+      undecided({
+        qty: '5.000',
+        qtyToStorage: '1.000',
+        qtyToSurplus: '1.500',
+        qtyScrapped: '0.000',
+      }),
     ).toBe(2.5);
   });
 

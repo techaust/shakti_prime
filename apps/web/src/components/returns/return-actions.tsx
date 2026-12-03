@@ -5,12 +5,7 @@ import { Button, Field, Input, Select, Textarea, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import {
-  cancelReturn,
-  disposeReturn,
-  receiveReturn,
-  sendReturn,
-} from '../../actions/returns';
+import { cancelReturn, disposeReturn, receiveReturn, sendReturn } from '../../actions/returns';
 import { dueFromLocal } from '../../screens/customers';
 import { plainQty } from '../../screens/dispatch';
 import { typedQty, undecided, type ReturnActions } from '../../screens/returns';
@@ -49,7 +44,8 @@ export function ReturnActionsBar({ ret, allowed }: { ret: ReturnFacts; allowed: 
     router.refresh();
   };
   const openLines = ret.lines.filter((l) => undecided(l) > 0);
-  const deciding = typeof open === 'object' ? ret.lines.find((l) => l.id === open.decide) : undefined;
+  const deciding =
+    typeof open === 'object' ? ret.lines.find((l) => l.id === open.decide) : undefined;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
@@ -213,12 +209,7 @@ function CancelDialog({ ret, onClose, onDone }: DialogProps) {
 const DECISIONS = ['storage', 'surplus', 'scrapped'] as const;
 type Decision = (typeof DECISIONS)[number];
 
-function DecideDialog({
-  ret,
-  line,
-  onClose,
-  onDone,
-}: DialogProps & { line: ReturnLineDto }) {
+function DecideDialog({ ret, line, onClose, onDone }: DialogProps & { line: ReturnLineDto }) {
   const t = useTranslations('returns.actions');
   const decisions = useTranslations('returns.decisions');
   const dispose = useCommand(disposeReturn);

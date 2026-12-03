@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReturnSourceDto } from '@shakti/contracts';
+import type { ReturnLineInput, ReturnSourceDto } from '@shakti/contracts';
 import { Button, Field, Input, Select, Textarea } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -38,7 +38,7 @@ export function ReturnForm({ source }: { source: ReturnSourceDto }) {
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const lines = source.lines.flatMap((l) => {
+    const lines = source.lines.flatMap((l): ReturnLineInput[] => {
       if (l.tracked) {
         const serialNos = codes[l.sourceLineId] ?? [];
         return serialNos.length === 0 ? [] : [{ sourceLineId: l.sourceLineId, serialNos }];
@@ -53,7 +53,13 @@ export function ReturnForm({ source }: { source: ReturnSourceDto }) {
     const reason = formText(data, 'reason');
     const input =
       source.kind === 'customer'
-        ? { entityId: source.entityId, kind: 'customer', dispatchId: source.sourceId, reason, lines }
+        ? {
+            entityId: source.entityId,
+            kind: 'customer',
+            dispatchId: source.sourceId,
+            reason,
+            lines,
+          }
         : {
             entityId: source.entityId,
             kind: 'supplier',
@@ -69,7 +75,10 @@ export function ReturnForm({ source }: { source: ReturnSourceDto }) {
   return (
     <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5" noValidate>
       {source.lines.map((l) => (
-        <fieldset key={l.sourceLineId} className="border-border flex flex-col gap-3 rounded-lg border p-4">
+        <fieldset
+          key={l.sourceLineId}
+          className="border-border flex flex-col gap-3 rounded-lg border p-4"
+        >
           <legend className="px-1 font-medium">
             {l.itemName} <span className="text-text-muted text-sm">{l.sku}</span>
           </legend>

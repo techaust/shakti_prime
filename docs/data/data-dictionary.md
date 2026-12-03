@@ -7177,6 +7177,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `surplus_pool_bin_item_idx` (btree): `bin_id, item_id, created_at, id` where `"surplus_pool"."state" = 'available'`
 - `surplus_pool_dispatch_line_idx` (btree): `dispatch_line_id`
+- `surplus_pool_entity_state_idx` (btree): `entity_id, state, created_at, id`
 - `surplus_pool_hub_item_idx` (btree): `entity_id, warehouse_id, item_id, state, created_at, id`
 - `surplus_pool_movement_idx` (btree): `movement_id`
 - `surplus_pool_out_movement_idx` (btree): `out_movement_id`

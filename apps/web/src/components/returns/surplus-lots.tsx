@@ -95,7 +95,9 @@ export function SurplusLots({
                   </span>
                 </td>
                 <td className="px-3 py-2">
-                  <StatusBadge tone={SURPLUS_STATE_TONE[lot.state]}>{states(lot.state)}</StatusBadge>
+                  <StatusBadge tone={SURPLUS_STATE_TONE[lot.state]}>
+                    {states(lot.state)}
+                  </StatusBadge>
                 </td>
                 {offered ? (
                   <td className="px-3 py-2">

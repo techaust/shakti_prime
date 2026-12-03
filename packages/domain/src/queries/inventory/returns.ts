@@ -72,7 +72,19 @@ const ROW_JOINS = sql`
   left join goods_receipts g on g.id = r.goods_receipt_id`;
 
 function rowOf(r: RowFacts): ReturnRowDto {
-  return { ...r, createdAt: new Date(r.createdAt).toISOString() };
+  return {
+    id: r.id,
+    entityId: r.entityId,
+    returnNo: r.returnNo,
+    kind: r.kind,
+    state: r.state,
+    sourceNo: r.sourceNo,
+    sourceId: r.sourceId,
+    hubName: r.hubName,
+    qty: r.qty,
+    lineCount: r.lineCount,
+    createdAt: new Date(r.createdAt).toISOString(),
+  };
 }
 
 /**
@@ -180,7 +192,10 @@ export async function readReturnSheet(ctx: Ctx, rawInput: unknown): Promise<Retu
      where b.warehouse_id = ${row.warehouseId} and b.kind = 'storage' and b.archived_at is null
      order by lower(b.code), b.id`)) as unknown as { id: string; code: string }[];
   let value: string | null = null;
-  if (row.kind === 'supplier' && hasGrant(ctx.principal.permissions, 'procurement.rate.read', 'entity')) {
+  if (
+    row.kind === 'supplier' &&
+    hasGrant(ctx.principal.permissions, 'procurement.rate.read', 'entity')
+  ) {
     const [v] = (await ctx.tx.execute(sql`
       select round(sum(l.qty / pl.unit_factor * rr.unit_rate), 2)::text as value
         from stock_return_lines l
@@ -190,7 +205,9 @@ export async function readReturnSheet(ctx: Ctx, rawInput: unknown): Promise<Retu
        where l.return_id = ${row.id}`)) as unknown as { value: string | null }[];
     value = v?.value ?? null;
   }
-  let facts: { so_no: string; customer_name: string; village: string | null; district: string | null } | undefined;
+  let facts:
+    | { so_no: string; customer_name: string; village: string | null; district: string | null }
+    | undefined;
   if (row.dispatchId !== null && readsCustomers(ctx)) {
     [facts] = (await ctx.tx.execute(
       sql`select so_no, customer_name, village, district
@@ -412,11 +429,7 @@ export async function listSurplusSuggestions(
   ctx: Ctx,
   rawInput: unknown,
 ): Promise<SurplusSuggestionsDto> {
-  const input = parseQueryInput(
-    ListSurplusSuggestionsInput,
-    rawInput,
-    'inventory.surplus.suggest',
-  );
+  const input = parseQueryInput(ListSurplusSuggestionsInput, rawInput, 'inventory.surplus.suggest');
   requireCompany(ctx, input.entityId);
   const items = (await ctx.tx.execute(sql`
     select x.item_id as "itemId", x.warehouse_id as "hubId", w.name as "hubName",

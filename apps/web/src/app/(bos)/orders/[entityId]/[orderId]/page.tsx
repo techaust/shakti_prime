@@ -86,14 +86,19 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
   // R2: the leftover stock of the order's items, for a reader of stock on an order past its draft.
-  const orderItems = order.ok
-    ? order.data.lines.flatMap((l) => (l.itemId === null ? [] : [[l.itemId, l.description]]))
+  const orderItems: [string, string][] = order.ok
+    ? order.data.lines.flatMap((l): [string, string][] =>
+        l.itemId === null ? [] : [[l.itemId, l.description]],
+      )
     : [];
   const leftovers =
-    readsStock && order.ok && !['draft', 'cancelled'].includes(order.data.state) && orderItems.length > 0
+    readsStock &&
+    order.ok &&
+    !['draft', 'cancelled'].includes(order.data.state) &&
+    orderItems.length > 0
       ? await listSurplusSuggestions({
           entityId,
-          itemIds: [...new Set(orderItems.map(([id]) => id ?? ''))],
+          itemIds: [...new Set(orderItems.map(([itemId]) => itemId))],
         })
       : undefined;
   const t = await getTranslations('orders');
