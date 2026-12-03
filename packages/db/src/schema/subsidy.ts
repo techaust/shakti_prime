@@ -157,6 +157,8 @@ export const subsidyGates = pgTable(
     }),
     unique('subsidy_gates_gate_unique').on(t.applicationId, t.gate),
     unique('subsidy_gates_id_entity_unique').on(t.id, t.entityId),
+    // J10 DISCOM packs: the key a pack points at, so it stays with the gate's project and company.
+    unique('subsidy_gates_id_project_entity_unique').on(t.id, t.projectId, t.entityId),
     // A project's gates, read with it.
     index('subsidy_gates_project_idx').on(t.projectId),
     // `/projects/subsidy`: the gates waiting for a decision, per company.

@@ -44,6 +44,9 @@ export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
 /** AG3: where the morning schedule calls the Chief of Staff's briefing. */
 export const CHIEF_BRIEFING_PATH = '/api/v1/workers/agents/briefing';
 
+/** HR3: where the daily schedule calls the incentive close (docs/03-roadmap-appendix/phase5.md §8.3). */
+export const INCENTIVE_CLOSE_PATH = '/api/v1/workers/hr/incentives/close';
+
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
 
