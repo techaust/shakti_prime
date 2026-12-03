@@ -126,7 +126,10 @@ test.describe('as the Lead Converter who owns the leads', () => {
     await page.getByRole('button', { name: 'Work out the quote' }).click();
     await expect(page.getByRole('heading', { name: 'The quote as it will be made' })).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'sizing-suggestion-builder');
+    // The quote's valid-until date moves with the day the journey runs.
+    await snap(page, 'sizing-suggestion-builder', {
+      mask: [page.getByText(/^Valid until \d{2}-\d{2}-\d{4}$/)],
+    });
     await page.getByRole('button', { name: 'Approve these lines' }).click();
     await expect(page.getByText('Suggestion approved. The draft quote is made.')).toBeVisible();
     await expect(page).toHaveURL(/\/inbox$/);
