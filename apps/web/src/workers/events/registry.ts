@@ -325,6 +325,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.loan.rejected': { ordering: 'every', handle: notify },
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },
+  // AG2: the person a late step's alert was raised to, or the General Managers, are told.
+  'projects.sla.alerted': { ordering: 'every', handle: notify },
   'agents.autonomy.demoted': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },

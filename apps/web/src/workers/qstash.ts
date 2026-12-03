@@ -125,6 +125,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
+  // AG2: a late step's notice.
+  'projects.sla.alerted': { path: NOTIFY_PATH, body: (event) => event },
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
 };
 
