@@ -221,6 +221,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   subsidy_applications: 'x.id::text',
   subsidy_gates: 'x.id::text',
   subsidy_gate_events: 'x.id::text',
+  // J10 DISCOM packs.
+  discom_packs: 'x.id::text',
   // J9 visit booking.
   visit_offers: 'x.id::text',
 };
@@ -337,6 +339,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // J10: a pack names its gate and its file, and is kept.
+      await tx`alter table discom_packs disable trigger discom_packs_guard`;
+      await tx`delete from discom_packs where id::text like ${like}`;
+      await tx`alter table discom_packs enable trigger discom_packs_guard`;
       // J4: a subsidy flow names its project; its history is append-only.
       await tx`alter table subsidy_gate_events disable trigger subsidy_gate_events_append_only`;
       await tx`delete from subsidy_gate_events where id::text like ${like}`;
@@ -795,6 +801,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     subsidy_applications: [],
     subsidy_gates: [],
     subsidy_gate_events: [],
+    // J10 DISCOM packs.
+    discom_packs: [],
     // J9 visit booking.
     visit_offers: [],
   };
@@ -962,6 +970,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           // D2: an arrival photo and a challan's PDF, read with inventory.stock.read.
           ['arrival_photo', per(e, 0xc8), 'image/jpeg'],
           ['challan_pdf', per(e, 0xc9), 'application/pdf'],
+          // J10: a DISCOM pack's PDF, read with its pack (the project's readers).
+          ['discom_pack_pdf', per(e, 0xdc), 'application/pdf'],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -1907,6 +1917,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.subsidy_applications.push({ key: application, entities: [e] });
         rows.subsidy_gates.push({ key: gate, entities: [e] });
         rows.subsidy_gate_events.push({ key: event, entities: [e] });
+        // J10: the gate's DISCOM pack, ready with its PDF.
+        const pack = per(e, 0xdd);
+        await tx`insert into discom_packs (id, entity_id, project_id, gate_id, gate, reason, state, file_id,
+                   requested_by, ready_at)
+          values (${pack}, ${e}, ${project}, ${gate}, 'portal_registration', 'submitted', 'ready',
+                  ${per(e, 0xdc)}, ${ownerId}, now())`;
+        rows.discom_packs.push({ key: pack, entities: [e] });
       }
       // J9: each company's offer of a time for a visit to the owner's project's step, on its
       // customer's chat, far ahead.

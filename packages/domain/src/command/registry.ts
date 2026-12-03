@@ -432,6 +432,8 @@ import {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from '../commands/projects/subsidy-gates';
+// J10 DISCOM packs.
+import { attachDiscomPack, prepareDiscomPack } from '../commands/projects/discom-packs';
 // RP1a the report library.
 import { exportReport } from '../commands/reports/export-report';
 // J9 visit booking.
@@ -857,6 +859,9 @@ export const commands = Object.freeze({
   [resubmitSubsidyGate.name]: resubmitSubsidyGate,
   [approveSubsidyGate.name]: approveSubsidyGate,
   [rejectSubsidyGate.name]: rejectSubsidyGate,
+  // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+  [prepareDiscomPack.name]: prepareDiscomPack,
+  [attachDiscomPack.name]: attachDiscomPack,
   // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
   [exportReport.name]: exportReport,
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
