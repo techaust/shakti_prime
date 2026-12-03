@@ -266,3 +266,11 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing ahead-prepped on VC1
 note: ahead-prep on VC1's head (D4). Make the scratch branch prep/fn6-job-costing from feat/fn6-job-costing, push it, and take in by merge commits origin/main (the docs #367 merged, or later) and then VC1's head origin/feat/vc1-voice-command (fba3bb18b or later; migrations 0349–0352). Renumber this slice's migrations after VC1's 0352 with renumber-migrations.mjs against VC1's head, journal times after; db:generate no changes; DATABASE's numbers corrected. Redefinitions: none of main's objects expected (FN6 redefines no D2, R3, J6, TC3 or FN5 definer); confirm FN5's job_cost_entries checks keep every value, and the sheet's total order (lane 369) is kept. js-budget.json: the menu slice has merged, so drop any raise this slice added to a shared page if it passes without it; its own pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify. Push every 10 minutes. Report: fn6-job-costing ahead-prepped on VC1. AG1, J10 and J8 (also ahead-prepped on VC1 from 0353) merge first; the lead renumbers and re-checks after each.
+
+lane: 388
+role: build
+branch: feat/j11-handover-cmc
+run_file: docs/runs/phase4/j11-handover-cmc.md
+wait_for: none
+done_when: report: j11-handover-cmc early check
+note: build J11 from its brief (the lead confirmed it; the owner's word of 03-12: full pace, the built-and-unmerged cap does not hold back builds whose dependencies have merged). Take origin/main in by a merge commit first; migrations after main's last (0352 or later), journal times after main's; any function, check or key you redefine starts from main's latest body (J4's subsidy guard, D2's dispatch definers, app.platform_only_permissions(): J7's 0342). Stop at the run file's early check: push report: j11-handover-cmc early check, then the lead answers in a lane of its own.
