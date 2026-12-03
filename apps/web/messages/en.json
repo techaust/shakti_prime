@@ -11715,7 +11715,7 @@
       "decide": "Decide {item}",
       "cancel": "Cancel return",
       "receiveTitle": "Receive return {number}",
-      "receiveIntro": "The goods go into the hub’s quarantine bin until you decide each line. The order is owed these goods again.",
+      "receiveIntro": "The goods go into the hub’s quarantine bin until you decide each line, and anything that went out as leftover stock goes back to leftover stock. The order is owed these goods again.",
       "receiveConfirm": "Receive",
       "received": "Return {number} received.",
       "sendTitle": "Send return {number}",
@@ -11750,7 +11750,7 @@
       "title": "Record a return",
       "customerHeading": "Return from dispatch {number}",
       "supplierHeading": "Return to the supplier from receipt {number}",
-      "customerIntro": "Enter what the customer sends back. It comes into {hub}’s quarantine bin when you receive it.",
+      "customerIntro": "Enter what the customer sends back. When you receive it, it comes into {hub}’s quarantine bin, and anything that went out as leftover stock goes back to leftover stock.",
       "supplierIntro": "Enter what goes back to the supplier from {hub}.",
       "closed": {
         "customer": "Goods can come back only from a delivery or collection that has been delivered.",

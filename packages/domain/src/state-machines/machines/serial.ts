@@ -21,6 +21,7 @@ export type SerialEvent =
   | 'repair'
   | 'rma_raise'
   | 'supplier_return'
+  | 'supplier_return_held'
   | 'settle'
   | 'leftover'
   | 'reuse';
@@ -256,6 +257,18 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       note: later(
         'R2',
         "returned to the supplier against its receipt: set aside into the hub's quarantine bin (`return_supplier` transfer), then sent by R3's `return_supplier` out row (`rma_raise`'s path) in the same batch",
+      ),
+    },
+    {
+      from: ['in_stock'],
+      event: 'supplier_return_held',
+      to: 'with_supplier',
+      permission: 'procurement.po.write',
+      scope: 'entity',
+      proposed: true,
+      note: later(
+        'R2',
+        "received into a quarantine bin of the hub (dead on arrival) and returned to the supplier against its receipt from where it is, by R3's `return_supplier` out row, which R2 opens to `in_stock` too",
       ),
     },
     {

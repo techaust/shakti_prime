@@ -495,7 +495,7 @@ const eventCatalogue = {
   'inventory.return.closed': {
     meaning:
       'Every line of a customer return is decided: to storage, to leftover stock or written off.',
-    emittedBy: ['inventory.return.dispose'],
+    emittedBy: ['inventory.return.dispose', 'inventory.return.receive'],
     subscribed: false,
     payload: z
       .object({
@@ -529,7 +529,7 @@ const eventCatalogue = {
   'inventory.surplus.logged': {
     meaning:
       "Leftover stock entered a hub's surplus bin at zero value, from a dispatch, an order or a return.",
-    emittedBy: ['inventory.surplus.log', 'inventory.return.dispose'],
+    emittedBy: ['inventory.surplus.log', 'inventory.return.dispose', 'inventory.return.receive'],
     subscribed: false,
     payload: z
       .object({

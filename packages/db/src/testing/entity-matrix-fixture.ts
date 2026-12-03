@@ -273,6 +273,11 @@ export interface MatrixRow {
    * own, someone the actor manages, or someone nobody in the fixture manages.
    */
   hr?: 'own' | 'managed' | 'unmanaged';
+  /**
+   * R2: a supplier return, or its line: read with the stock, or by whoever sends it back
+   * (`procurement.grn.write`), in its company (the table's `readRow`).
+   */
+  supplierReturn?: true;
 }
 
 export interface EntityMatrixFixture {
@@ -1728,6 +1733,19 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.goods_receipts.push({ key: receipt, entities: only });
         rows.goods_receipt_lines.push({ key: receiptLine, entities: only });
         rows.goods_receipt_line_rates.push({ key: receiptLine, entities: only });
+        // R2: a supplier return of the receipt's line, read with the stock or by its sender.
+        const supplierReturn = per(e, 0xf4);
+        const supplierReturnLine = per(e, 0xf5);
+        await tx`insert into stock_returns (id, entity_id, return_no, kind, goods_receipt_id, warehouse_id, state,
+                   reason, created_by)
+          values (${supplierReturn}, ${e}, 9002, 'supplier', ${receipt}, ${hub}, 'draft', 'matrix return',
+                  ${ownerId})`;
+        await tx`insert into stock_return_lines (id, entity_id, return_id, position, goods_receipt_line_id, item_id,
+                   qty, bin_id, created_by)
+          values (${supplierReturnLine}, ${e}, ${supplierReturn}, 1, ${receiptLine}, ${item}, 1, ${bin},
+                  ${ownerId})`;
+        rows.stock_returns.push({ key: supplierReturn, entities: only, supplierReturn: true });
+        rows.stock_return_lines.push({ key: supplierReturnLine, entities: only, supplierReturn: true });
       }
 
       // HR1: a shift, a holiday and a leave type of the group and of each company; in each

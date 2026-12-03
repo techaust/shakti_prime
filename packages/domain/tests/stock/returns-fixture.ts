@@ -225,10 +225,19 @@ export async function deliveredOrder(
   return { orderId, lineIds, dispatchId };
 }
 
-/** A purchase order of the lines given to the fixture vendor, approved, sent and received whole. */
+/**
+ * A purchase order of the lines given to the fixture vendor, approved, sent and received whole,
+ * each line into the bin given (the hub's first storage bin by default).
+ */
 export async function receivedOrder(
   w: ReturnsWorld,
-  lines: readonly { itemId: string; qty: string; rate: string; serialNos?: readonly string[] }[],
+  lines: readonly {
+    itemId: string;
+    qty: string;
+    rate: string;
+    serialNos?: readonly string[];
+    binId?: string;
+  }[],
 ): Promise<{ poId: string; receiptId: string; receiptLines: Record<string, string> }> {
   const po = await run<{ id: string }>(w.manager, createPurchaseOrder, {
     entityId: w.E,
@@ -248,7 +257,7 @@ export async function receivedOrder(
     lines: lines.map((l) => ({
       poLineId: lineOf[l.itemId],
       qty: l.qty,
-      binId: w.s.binA,
+      binId: l.binId ?? w.s.binA,
       ...(l.serialNos === undefined ? {} : { serialNos: l.serialNos }),
     })),
   });

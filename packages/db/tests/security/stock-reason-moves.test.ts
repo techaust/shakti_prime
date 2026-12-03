@@ -1094,7 +1094,8 @@ describe('the rows the wave 2 slices name, and a delivery’s customer on a line
         refused('stock_serial_state'),
       );
 
-      // To the supplier: out of every bin; only from faulty.
+      // To the supplier: out of every bin, from faulty, or in stock since R2 opened it so (a
+      // serial received into quarantine goes back from there).
       const toSupplier = (serialNo: string, bin: string): Line => ({
         reason: 'return_supplier',
         entity_id: 1,
@@ -1103,7 +1104,9 @@ describe('the rows the wave 2 slices name, and a delivery’s customer on a line
         qty: '1',
         serial_no: serialNo,
       });
-      expect(await post(tx, [toSupplier(held, f.binA)])).toEqual(refused('stock_serial_state'));
+      await posted(tx, [toSupplier(held, f.binA)]);
+      expect(await serial(tx, f.pump, held)).toMatchObject({ state: 'with_supplier', bin: null });
+      expect(await post(tx, [toSupplier(held, f.binA)])).toEqual(refused('stock_serial_not_in_bin'));
       await posted(tx, [toSupplier(inStock, f.quarantine)]);
       expect(await serial(tx, f.pump, inStock)).toMatchObject({
         state: 'with_supplier',

@@ -114,7 +114,7 @@ export const stockReturnMachine = defineMachine<
         {
           key: 'quarantine',
           description:
-            "`return_customer` into the hub's quarantine bin at the unit cost the dispatch's departure left with (serials `faulty`); the ledger also asks `inventory.warranty.write`",
+            "what left at a cost by `return_customer` into the hub's quarantine bin at the unit cost its issue left with (serials `faulty`; the ledger also asks `inventory.warranty.write`); what left as leftover stock by `surplus_in` at zero into the hub's surplus bin, decided to leftover stock at once",
         },
         {
           key: 'order_return',
@@ -148,7 +148,7 @@ export const stockReturnMachine = defineMachine<
       scope: 'entity',
       guard: allDecided,
       emits: 'inventory.return.closed',
-      note: 'Fired by the decision that leaves nothing undecided.',
+      note: 'Fired by the decision that leaves nothing undecided, or by a receipt that brings everything back as leftover stock.',
       proposed: true,
     },
     {

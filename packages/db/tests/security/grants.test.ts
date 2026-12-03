@@ -655,6 +655,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).
       'app.copilot_brief_started_at(smallint,uuid,timestamp with time zone,interval)',
+      // R2: what of an item stays with a customer of an order or dispatch, the one bound of a
+      // return and a leftover, read by the return source's screen.
+      'app.customer_item_left(uuid,uuid,uuid)',
       'app.customer_search_ids(text,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',

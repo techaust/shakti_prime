@@ -244,10 +244,12 @@ export async function readReturnSheet(ctx: Ctx, rawInput: unknown): Promise<Retu
 /**
  * `inventory.return.source`: what a new return may take back. A customer return: a delivered
  * delivery or collection's lines, each with what is still with the customer (its picked quantity
- * less other returns, never above what the dispatch left of the item) and its serials still with
- * a customer, off any draft return (the definer checks the order's state and customer, which a
- * dispatcher who reads no order cannot read here). A supplier return: a posted receipt's lines, each with
- * its stock quantity less other returns, its serials still in stock in a bin of the hub, and the
+ * less other returns, never above what stays with the customer of the dispatch and its order,
+ * returns and leftovers logged counted: `app.customer_item_left()`, the definers' one bound) and
+ * its serials still with a customer, off any draft return (the definer checks the order's state
+ * and customer, which a dispatcher who reads no order cannot read here). A supplier return: a
+ * posted receipt's lines, each with its stock quantity less other returns, its serials still in
+ * stock in a bin of the hub (a quarantine bin's too: Send takes them from where they are), and the
  * hub's bins an untracked line may leave from. The definers check all of it again.
  */
 export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<ReturnSourceDto> {
@@ -277,15 +279,7 @@ export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<Ret
                l.qty_picked - coalesce((select sum(rl.qty) from stock_return_lines rl
                                           join stock_returns r on r.id = rl.return_id
                                          where rl.dispatch_line_id = l.id and r.state <> 'cancelled'), 0),
-               (select sum(x.qty_picked) from dispatch_lines x
-                 where x.dispatch_id = l.dispatch_id and x.item_id = l.item_id)
-               - coalesce((select sum(rl.qty) from stock_returns r
-                             join stock_return_lines rl on rl.return_id = r.id
-                            where r.dispatch_id = l.dispatch_id and r.state <> 'cancelled'
-                              and rl.item_id = l.item_id), 0)
-               - coalesce((select sum(p.qty) from surplus_pool p
-                            where p.source_kind = 'dispatch' and p.source_id = l.dispatch_id
-                              and p.item_id = l.item_id), 0)
+               app.customer_item_left(null, l.dispatch_id, l.item_id)
              ))::numeric(12, 3)::text as available,
              coalesce((select array_agg(s.serial_no order by s.serial_no)
                          from dispatch_serials ds join serials s on s.id = ds.serial_id

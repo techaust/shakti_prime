@@ -179,8 +179,10 @@ function returnOrder(
 }
 
 /**
- * `inventory.return.receive`: a customer's goods back into the hub's quarantine bin at the cost
- * their issue left with; the order's delivered quantity falls, the quantity is back on order and
+ * `inventory.return.receive`: a customer's goods back, each part at the cost rule it left under:
+ * what left at a cost into the hub's quarantine bin at the cost its issue left with, what left as
+ * leftover stock back into the hub's surplus bin at zero (decided at once, so a return that is all
+ * leftover stock closes); the order's delivered quantity falls, the quantity is back on order and
  * the order moves back. `inventory.stock.adjust`, and `inventory.warranty.write` for the ledger's
  * `return_customer`.
  */
@@ -204,6 +206,8 @@ export const receiveReturn = defineCommand({
     const [row] = await returnCall<{
       result: {
         movementIds: string[];
+        leftoverQty: string;
+        closed: boolean;
         orderId: string;
         orderEvent: 'return' | 'return_all';
         orderFrom: string;
@@ -213,6 +217,15 @@ export const receiveReturn = defineCommand({
     if (!result || r.dispatchId === null) {
       throw new DomainError('internal', 'the return answered nothing');
     }
+    // Wholly back as leftover stock: nothing is left to decide, so the return closes too.
+    const state: ReturnState = result.closed
+      ? transition(
+          stockReturnMachine,
+          { state: received.to, kind: r.kind, undecidedAfter: 0 },
+          'close',
+          { actor: personOf(ctx), now: ctx.now, params: {} },
+        ).to
+      : received.to;
     const orderState = returnOrder(result.orderFrom, result.orderEvent, ctx.now);
     await auditMoves(ctx, r.entityId, result.movementIds);
     ctx.audit({
@@ -227,7 +240,7 @@ export const receiveReturn = defineCommand({
       aggregateId: r.id,
       entityId: r.entityId,
       before: { returnState: r.state },
-      after: { returnState: received.to },
+      after: { returnState: state },
     });
     ctx.emit({
       type: 'inventory.return.received',
@@ -241,6 +254,16 @@ export const receiveReturn = defineCommand({
         qty: await returnQty(ctx.tx, r.id),
       },
     });
+    if (Number(result.leftoverQty) > 0) {
+      ctx.emit({
+        type: 'inventory.surplus.logged',
+        entityId: r.entityId,
+        aggregateType: 'stock_return',
+        aggregateId: r.id,
+        payload: { source: 'return', sourceId: r.id, qty: result.leftoverQty },
+      });
+    }
+    if (result.closed) await emitClosed(ctx, r);
     await emitDispatchMoves(ctx, r.entityId, result.movementIds);
     return changed(ctx, r, orderState);
   },
@@ -255,6 +278,27 @@ interface Totals {
   toStorage: string;
   toSurplus: string;
   scrapped: string;
+}
+
+/** `inventory.return.closed`, with what the return's lines were decided to. */
+async function emitClosed(ctx: CommandContext, r: ReturnFacts): Promise<void> {
+  const [totals] = (await ctx.tx.execute(sql`
+    select sum(qty_to_storage)::numeric(12, 3)::text as "toStorage",
+           sum(qty_to_surplus)::numeric(12, 3)::text as "toSurplus",
+           sum(qty_scrapped)::numeric(12, 3)::text as scrapped
+      from stock_return_lines where return_id = ${r.id}`)) as unknown as Totals[];
+  ctx.emit({
+    type: 'inventory.return.closed',
+    entityId: r.entityId,
+    aggregateType: 'stock_return',
+    aggregateId: r.id,
+    payload: {
+      returnId: r.id,
+      qtyToStorage: totals?.toStorage ?? '0.000',
+      qtyToSurplus: totals?.toSurplus ?? '0.000',
+      qtyScrapped: totals?.scrapped ?? '0.000',
+    },
+  });
 }
 
 /**
@@ -325,25 +369,7 @@ export const disposeReturn = defineCommand({
         payload: { source: 'return', sourceId: r.id, qty: moved?.qty ?? '0.000' },
       });
     }
-    if (result.closed) {
-      const [totals] = (await ctx.tx.execute(sql`
-        select sum(qty_to_storage)::numeric(12, 3)::text as "toStorage",
-               sum(qty_to_surplus)::numeric(12, 3)::text as "toSurplus",
-               sum(qty_scrapped)::numeric(12, 3)::text as scrapped
-          from stock_return_lines where return_id = ${r.id}`)) as unknown as Totals[];
-      ctx.emit({
-        type: 'inventory.return.closed',
-        entityId: r.entityId,
-        aggregateType: 'stock_return',
-        aggregateId: r.id,
-        payload: {
-          returnId: r.id,
-          qtyToStorage: totals?.toStorage ?? '0.000',
-          qtyToSurplus: totals?.toSurplus ?? '0.000',
-          qtyScrapped: totals?.scrapped ?? '0.000',
-        },
-      });
-    }
+    if (result.closed) await emitClosed(ctx, r);
     await emitDispatchMoves(ctx, r.entityId, result.movementIds);
     return changed(ctx, r);
   },

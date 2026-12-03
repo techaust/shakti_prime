@@ -323,7 +323,9 @@ export async function readStockValuation(ctx: Ctx, rawInput: unknown): Promise<S
   // One pass over the company's movements up to the date, each counted in the bin it entered
   // (plus) and the bin it left (minus), summed per hub and item before the hubs and items join.
   // R2: leftover stock in the surplus bins is at zero value and counts apart, so no surplus
-  // quantity is counted and the average is the costed stock's.
+  // quantity is counted and the average is the costed stock's. A bin's kind is read as it is now
+  // (accepted at R2's review): a bin changes kind only while it holds nothing (app.bins_guard()),
+  // so only a date before such a change would count that bin's leftovers of the time, at zero.
   const rows = (await ctx.tx.execute(sql`
     with x as materialized (
       select bn.warehouse_id as hub, m.item_id, sum(v.sign * m.qty) as q,

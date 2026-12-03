@@ -91,6 +91,14 @@ insert into app.stock_reason_moves (reason, direction, from_states, creates, to_
   ('return_supplier', 'transfer', '{in_stock}', false, 'faulty', 'r2-returns-surplus')
 on conflict (reason, direction, reverses_reason) do nothing;
 --> statement-breakpoint
+--    R3's `return_supplier` `out` row also takes a serial `in_stock`, so a serial received into a
+--    quarantine bin of the hub (goods dead on arrival) goes back to its supplier from where it is:
+--    no transfer can set it aside into the bin it is already in. The one change to another slice's
+--    row, the lead's call on R2's review (fix 3, 03-12-2026); app.stock_return_send() still sets
+--    aside every serial outside a quarantine bin first, and R3's warranty paths send only `faulty`.
+update app.stock_reason_moves set from_states = '{faulty,in_stock}'
+ where reason = 'return_supplier' and direction = 'out' and reverses_reason = '';
+--> statement-breakpoint
 
 -- 4. A batch line also says whether it touches a surplus bin.
 alter type app.stock_line add attribute surplus boolean;
@@ -897,23 +905,77 @@ revoke execute on function app.order_dispatch_active(uuid) from public, readonly
 grant execute on function app.order_dispatch_active(uuid) to app_user, app_reader;
 --> statement-breakpoint
 
---    app.dispatch_item_left(dispatch, item): what of an item a delivered dispatch left with the
---    customer that no return (not cancelled) took back and no leftover was logged from: the bound
---    of a customer return and of a leftover logged from the dispatch. Called by definers only.
-create or replace function app.dispatch_item_left(p_dispatch uuid, p_item uuid) returns numeric
-  language sql stable security definer set search_path = '' as $$
-  select coalesce((select sum(dl.qty_picked) from public.dispatch_lines dl
-                    where dl.dispatch_id = p_dispatch and dl.item_id = p_item), 0)
-       - coalesce((select sum(rl.qty) from public.stock_returns r
-                     join public.stock_return_lines rl on rl.return_id = r.id
-                    where r.dispatch_id = p_dispatch and r.state <> 'cancelled'
-                      and rl.item_id = p_item), 0)
-       - coalesce((select sum(p.qty) from public.surplus_pool p
-                    where p.source_kind = 'dispatch' and p.source_id = p_dispatch
-                      and p.item_id = p_item), 0)
+--    app.customer_item_left(order, dispatch, item): what of an item stays with the customer, the
+--    one bound of everything that comes back from a customer (a return and a leftover logged alike,
+--    so neither can take back what the other did). For the order: what its delivered dispatches
+--    carried, less every customer return of them not cancelled (drafts included) and every leftover
+--    logged from the order or one of its dispatches. Given a dispatch (its order is then the
+--    dispatch's), the least of that and the same for the dispatch alone (its returns and the
+--    leftovers logged from it). A return's own lines count once they are written, so its caller
+--    refuses below zero; a leftover's caller refuses above it. Leftover lots whose source is a
+--    return, a count or an adjustment are not counted: they are a return's goods or the hub's own.
+--    Quantities only; for a person or definer of the document's company holding
+--    inventory.stock.read or inventory.stock.adjust (the return source's screen reads it too).
+create or replace function app.customer_item_left(p_order uuid, p_dispatch uuid, p_item uuid)
+  returns numeric
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_order uuid := p_order;
+  v_entity smallint;
+  v_order_left numeric;
+  v_dispatch_left numeric;
+begin
+  if p_dispatch is not null then
+    select d.sales_order_id, d.entity_id into v_order, v_entity
+      from public.dispatches d where d.id = p_dispatch;
+  else
+    select so.entity_id into v_entity from public.sales_orders so where so.id = p_order;
+  end if;
+  if app.user_id() is null or v_entity is null
+     or not (v_entity = any (coalesce(app.entity_ids(), '{}'::int[])))
+     or not (app.has_perm('inventory.stock.read:entity') or app.has_perm('inventory.stock.adjust:entity')) then
+    raise exception 'the document is not readable here' using errcode = '42501';
+  end if;
+  if p_dispatch is not null and p_order is not null and p_order is distinct from v_order then
+    raise exception 'customer_item_left: the dispatch is not of the order' using errcode = '22023';
+  end if;
+  v_order_left :=
+      coalesce((select sum(dl.qty_picked) from public.dispatches d
+                  join public.dispatch_lines dl on dl.dispatch_id = d.id
+                 where d.sales_order_id = v_order and d.state = 'delivered'
+                   and dl.item_id = p_item), 0)
+    - coalesce((select sum(rl.qty) from public.dispatches d
+                  join public.stock_returns r on r.dispatch_id = d.id
+                  join public.stock_return_lines rl on rl.return_id = r.id
+                 where d.sales_order_id = v_order and r.state <> 'cancelled'
+                   and rl.item_id = p_item), 0)
+    - coalesce((select sum(p.qty) from public.surplus_pool p
+                 where p.item_id = p_item
+                   and ((p.source_kind = 'order' and p.source_id = v_order)
+                        or (p.source_kind = 'dispatch'
+                            and p.source_id in (select d.id from public.dispatches d
+                                                 where d.sales_order_id = v_order)))), 0);
+  if p_dispatch is null then
+    return v_order_left;
+  end if;
+  v_dispatch_left :=
+      coalesce((select sum(dl.qty_picked) from public.dispatches d
+                  join public.dispatch_lines dl on dl.dispatch_id = d.id
+                 where d.id = p_dispatch and d.state = 'delivered' and dl.item_id = p_item), 0)
+    - coalesce((select sum(rl.qty) from public.stock_returns r
+                  join public.stock_return_lines rl on rl.return_id = r.id
+                 where r.dispatch_id = p_dispatch and r.state <> 'cancelled'
+                   and rl.item_id = p_item), 0)
+    - coalesce((select sum(p.qty) from public.surplus_pool p
+                 where p.source_kind = 'dispatch' and p.source_id = p_dispatch
+                   and p.item_id = p_item), 0);
+  return least(v_order_left, v_dispatch_left);
+end
 $$;
 --> statement-breakpoint
-revoke execute on function app.dispatch_item_left(uuid, uuid) from public, readonly_reporter, app_user, app_reader;
+revoke execute on function app.customer_item_left(uuid, uuid, uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.customer_item_left(uuid, uuid, uuid) to app_user, app_reader;
 --> statement-breakpoint
 
 -- 9. The readers and dispatch definers that read the order's delivered quantity or carry leftover
@@ -1334,9 +1396,9 @@ revoke execute on function app.stock_return_for_change(uuid) from public, readon
 --     app.stock_return_set_lines(return, lines): a draft return's lines and serials, replaced by
 --     those given ({source_line_id, qty, serial_nos, bin_id}, at most 200, one per source line). A
 --     customer line takes a line of the return's dispatch, for up to its delivered quantity less
---     what other returns (not cancelled) took, and the dispatch's item, for up to what it left with
---     the customer (app.dispatch_item_left()); its serials only the dispatch line's, still with the
---     order's customer. A supplier line takes a line of the return's receipt, for up to its stock
+--     what other returns (not cancelled) took, and the dispatch's item, for up to what stays with
+--     the customer of the dispatch and its order (app.customer_item_left(), leftovers logged
+--     included); its serials only the dispatch line's, still with the order's customer. A supplier line takes a line of the return's receipt, for up to its stock
 --     quantity less what other supplier returns (not cancelled) took; its serials only the receipt
 --     line's, in stock in a bin of the hub; an untracked line's bin is the one given or the receipt
 --     line's, a storage, receiving or quarantine bin of the hub in use. A serial on another draft
@@ -1478,10 +1540,11 @@ begin
     end if;
   end loop;
 
-  -- A customer return takes back no more of an item than the dispatch left with the customer.
+  -- A customer return takes back no more of an item than stays with the customer, of the dispatch
+  -- and of its order, once every return not cancelled and every leftover logged is counted.
   if v_r.kind = 'customer' then
     for v_item in select distinct rl.item_id from public.stock_return_lines rl where rl.return_id = p_return loop
-      if app.dispatch_item_left(v_r.dispatch_id, v_item) < 0 then
+      if app.customer_item_left(null, v_r.dispatch_id, v_item) < 0 then
         perform app.stock_refuse('return_exceeds_delivered',
           pg_catalog.jsonb_build_object('itemId', v_item));
       end if;
@@ -1621,27 +1684,48 @@ revoke execute on function app.stock_return_cancel(uuid, text) from public, read
 grant execute on function app.stock_return_cancel(uuid, text) to app_user;
 --> statement-breakpoint
 
--- 11. app.stock_return_receive(return): a draft customer return comes back into the hub's
---     quarantine bin (return_quarantine_bin_missing when it has none) on R3's `return_customer`
---     `in` row, so each serial is `faulty` there until it is decided. Each line enters at the unit
---     cost its dispatch's departure left with: a serial at its own movement's cost, an untracked
---     item at the quantity-weighted cost of the dispatch's movements of it (an issue at the moving
---     average, a reused leftover at zero), read here and never answered. The order's delivered
---     quantity falls by what came back (app.order_line_delivered()); each returned quantity is back
---     on order, queued now (H2's requeued_at), and the order moves to `partially_dispatched`, or to
---     `confirmed` when nothing delivered stays with the customer. No reservation is restored.
---     Answers the movements' ids, the order's event (`return` or `return_all`) and its state before.
+-- 11. app.stock_return_receive(return): a draft customer return comes back, each part at the cost
+--     rule it left the hub under, read here and never answered:
+--     - what left at a cost (the dispatch's `issue`) comes into the hub's quarantine bin
+--       (return_quarantine_bin_missing when it has none) on R3's `return_customer` `in` row, so each
+--       serial is `faulty` there until it is decided: a serial at its own issue's cost, an untracked
+--       item at the quantity-weighted cost of the dispatch's issues of it;
+--     - what left as leftover stock (the dispatch's `surplus_out`, at zero) comes back as leftover
+--       stock, by `surplus_in` at zero into the hub's surplus bin (surplus_bin_missing), a lot whose
+--       source is the return, decided to leftover stock at once; never into costed stock at zero.
+--     A serial is known by its own departure; an untracked item's returns take back the costed
+--     part first (what the dispatch issued at a cost less what earlier returns of it brought back
+--     at a cost), the rest leftover stock. The order's delivered quantity falls by what came back
+--     (app.order_line_delivered()); each returned quantity is back on order, queued now (H2's
+--     requeued_at), and the order moves to `partially_dispatched`, or to `confirmed` when nothing
+--     delivered stays with the customer. No reservation is restored. A return that came back
+--     wholly as leftover stock has nothing to decide and closes. Answers the movements' ids, the
+--     quantity back as leftover stock, whether the return closed, the order's event (`return` or
+--     `return_all`) and its state before.
 create or replace function app.stock_return_receive(p_id uuid) returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_actor uuid := app.user_id();
   v_r public.stock_returns;
   v_order record;
-  v_bin uuid;
-  v_moves jsonb;
+  v_quarantine uuid;
+  v_surplus uuid;
+  v_line record;
+  v_serial record;
+  v_issued numeric(12, 3);
+  v_back numeric(12, 3);
+  v_cost numeric(14, 4);
+  v_costed numeric(12, 3);
+  v_spare numeric(12, 3);
+  v_taken jsonb := '{}'::jsonb;
+  v_leftover jsonb := '{}'::jsonb;
+  v_leftover_serials uuid[] := '{}';
+  v_costed_lines uuid[] := '{}';
+  v_moves jsonb := '[]'::jsonb;
   v_ids uuid[];
   v_lines uuid[];
   v_kept boolean;
+  v_closed boolean;
   v_to text;
 begin
   v_r := app.stock_return_for_change(p_id);
@@ -1657,39 +1741,122 @@ begin
   if v_order.state not in ('partially_dispatched', 'dispatched') then
     perform app.stock_refuse('return_order_state');
   end if;
-  v_bin := app.return_quarantine_bin(v_r.warehouse_id);
 
-  select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-           'reason', 'return_customer', 'entity_id', v_r.entity_id, 'item_id', x.item_id,
-           'serial_id', x.serial_id, 'to_bin_id', v_bin, 'qty', x.qty,
-           'unit_cost', x.unit_cost, 'ref_type', 'stock_return', 'ref_id', p_id)
-           order by x.position, x.serial_id)
-    into v_moves
-    from (select rl.position, rl.item_id, rs.serial_id,
-                 case when rs.serial_id is null then rl.qty else 1 end as qty,
-                 case when rs.serial_id is not null then
-                        coalesce((select c.unit_cost from public.stock_movements m
-                                    join public.stock_movement_costs c on c.movement_id = m.id
-                                   where m.ref_type = 'dispatch' and m.ref_id = v_r.dispatch_id
-                                     and m.serial_id = rs.serial_id
-                                     and m.reason in ('issue', 'surplus_out')
-                                   order by m.id desc limit 1), 0)
-                      else
-                        coalesce((select pg_catalog.round(sum(m.qty * c.unit_cost) / nullif(sum(m.qty), 0), 4)
-                                    from public.stock_movements m
-                                    join public.stock_movement_costs c on c.movement_id = m.id
-                                   where m.ref_type = 'dispatch' and m.ref_id = v_r.dispatch_id
-                                     and m.item_id = rl.item_id
-                                     and m.reason in ('issue', 'surplus_out')), 0)
-                 end as unit_cost
-            from public.stock_return_lines rl
-            left join public.stock_return_serials rs on rs.return_line_id = rl.id
-           where rl.return_id = p_id) x;
-  v_ids := app.stock_move(v_moves);
-  update public.stock_return_lines set bin_id = v_bin, updated_by = v_actor where return_id = p_id;
-  update public.stock_return_serials set bin_id = v_bin, updated_by = v_actor where return_id = p_id;
+  for v_line in
+    select rl.id, rl.item_id, rl.qty, i.is_serial_tracked as tracked
+      from public.stock_return_lines rl join public.items i on i.id = rl.item_id
+     where rl.return_id = p_id
+     order by rl.position
+  loop
+    if v_line.tracked then
+      for v_serial in
+        select rs.serial_id,
+               (select pg_catalog.jsonb_build_object('reason', m.reason, 'cost', c.unit_cost)
+                  from public.stock_movements m
+                  left join public.stock_movement_costs c on c.movement_id = m.id
+                 where m.ref_type = 'dispatch' and m.ref_id = v_r.dispatch_id
+                   and m.serial_id = rs.serial_id and m.reason in ('issue', 'surplus_out')
+                 order by m.id desc limit 1) as left_by
+          from public.stock_return_serials rs
+         where rs.return_line_id = v_line.id
+         order by rs.serial_id
+      loop
+        if v_serial.left_by ->> 'reason' = 'surplus_out' then
+          v_surplus := coalesce(v_surplus, app.surplus_bin(v_r.warehouse_id));
+          v_leftover_serials := v_leftover_serials || v_serial.serial_id;
+          v_leftover := v_leftover || pg_catalog.jsonb_build_object(v_line.id::text,
+            coalesce((v_leftover ->> v_line.id::text)::numeric, 0) + 1);
+          v_moves := v_moves || pg_catalog.jsonb_build_object(
+            'reason', 'surplus_in', 'entity_id', v_r.entity_id, 'item_id', v_line.item_id,
+            'serial_id', v_serial.serial_id, 'to_bin_id', v_surplus, 'qty', 1,
+            'ref_type', 'stock_return', 'ref_id', p_id);
+        else
+          v_quarantine := coalesce(v_quarantine, app.return_quarantine_bin(v_r.warehouse_id));
+          v_costed_lines := v_costed_lines || v_line.id;
+          v_moves := v_moves || pg_catalog.jsonb_build_object(
+            'reason', 'return_customer', 'entity_id', v_r.entity_id, 'item_id', v_line.item_id,
+            'serial_id', v_serial.serial_id, 'to_bin_id', v_quarantine, 'qty', 1,
+            'unit_cost', coalesce((v_serial.left_by ->> 'cost')::numeric, 0),
+            'ref_type', 'stock_return', 'ref_id', p_id);
+        end if;
+      end loop;
+    else
+      -- What the dispatch issued at a cost, at what cost, and what earlier returns of it (and this
+      -- one's earlier lines) brought back at a cost: the costed part comes back first.
+      select coalesce(sum(m.qty), 0),
+             pg_catalog.round(sum(m.qty * c.unit_cost) / nullif(sum(m.qty), 0), 4)
+        into v_issued, v_cost
+        from public.stock_movements m
+        join public.stock_movement_costs c on c.movement_id = m.id
+       where m.ref_type = 'dispatch' and m.ref_id = v_r.dispatch_id and m.item_id = v_line.item_id
+         and m.reason = 'issue';
+      select coalesce(sum(m.qty), 0) into v_back
+        from public.stock_movements m
+       where m.ref_type = 'stock_return' and m.reason = 'return_customer' and m.from_bin_id is null
+         and m.item_id = v_line.item_id
+         and m.ref_id in (select r.id from public.stock_returns r
+                           where r.dispatch_id = v_r.dispatch_id and r.id <> p_id);
+      v_back := v_back + coalesce((v_taken ->> v_line.item_id::text)::numeric, 0);
+      v_costed := least(v_line.qty, greatest(v_issued - v_back, 0));
+      v_spare := v_line.qty - v_costed;
+      v_taken := v_taken || pg_catalog.jsonb_build_object(v_line.item_id::text,
+        coalesce((v_taken ->> v_line.item_id::text)::numeric, 0) + v_costed);
+      if v_costed > 0 then
+        v_quarantine := coalesce(v_quarantine, app.return_quarantine_bin(v_r.warehouse_id));
+        v_costed_lines := v_costed_lines || v_line.id;
+        v_moves := v_moves || pg_catalog.jsonb_build_object(
+          'reason', 'return_customer', 'entity_id', v_r.entity_id, 'item_id', v_line.item_id,
+          'to_bin_id', v_quarantine, 'qty', v_costed, 'unit_cost', coalesce(v_cost, 0),
+          'ref_type', 'stock_return', 'ref_id', p_id);
+      end if;
+      if v_spare > 0 then
+        v_surplus := coalesce(v_surplus, app.surplus_bin(v_r.warehouse_id));
+        v_leftover := v_leftover || pg_catalog.jsonb_build_object(v_line.id::text, v_spare);
+        v_moves := v_moves || pg_catalog.jsonb_build_object(
+          'reason', 'surplus_in', 'entity_id', v_r.entity_id, 'item_id', v_line.item_id,
+          'to_bin_id', v_surplus, 'qty', v_spare, 'ref_type', 'stock_return', 'ref_id', p_id);
+      end if;
+    end if;
+  end loop;
+
+  if v_surplus is null then
+    v_ids := app.stock_move(v_moves);
+  else
+    v_ids := app.surplus_post(v_moves);
+    insert into public.surplus_pool (id, entity_id, item_id, serial_id, warehouse_id, bin_id, qty,
+                                     source_kind, source_id, state, movement_id, created_by)
+    select app.uuid_v7(), v_r.entity_id, m.item_id, m.serial_id, v_r.warehouse_id, m.to_bin_id,
+           m.qty, 'return', p_id, 'available', m.id, v_actor
+      from public.stock_movements m
+     where m.id = any (v_ids) and m.reason = 'surplus_in'
+     order by m.id;
+  end if;
+  update public.stock_return_lines rl
+     set bin_id = case when rl.id = any (v_costed_lines) then v_quarantine else v_surplus end,
+         qty_to_surplus = coalesce((v_leftover ->> rl.id::text)::numeric, 0),
+         updated_by = v_actor
+   where rl.return_id = p_id;
+  update public.stock_return_serials rs
+     set bin_id = case when rs.serial_id = any (v_leftover_serials) then v_surplus else v_quarantine end,
+         decision = case when rs.serial_id = any (v_leftover_serials) then 'surplus' end,
+         decided_at = case when rs.serial_id = any (v_leftover_serials) then pg_catalog.now() end,
+         updated_by = v_actor
+   where rs.return_id = p_id;
+  -- A serial back as leftover stock loses its customer, site and warranty dates, as a leftover
+  -- logged does (the movements and the return keep them).
+  if pg_catalog.cardinality(v_leftover_serials) > 0 then
+    update public.serials
+       set account_id = null, site_id = null, delivered_at = null, warranty_until = null,
+           updated_by = v_actor
+     where id = any (v_leftover_serials);
+  end if;
+  v_closed := not exists (select 1 from public.stock_return_lines rl
+                           where rl.return_id = p_id
+                             and rl.qty_to_storage + rl.qty_to_surplus + rl.qty_scrapped < rl.qty);
   update public.stock_returns
-     set state = 'received', state_changed_at = pg_catalog.now(), received_at = pg_catalog.now(),
+     set state = case when v_closed then 'closed' else 'received' end,
+         state_changed_at = pg_catalog.now(), received_at = pg_catalog.now(),
+         closed_at = case when v_closed then pg_catalog.now() end,
          updated_by = v_actor
    where id = p_id;
 
@@ -1721,10 +1888,14 @@ begin
          state_changed_at = case when state = v_to then state_changed_at else pg_catalog.now() end,
          updated_by = v_actor
    where id = v_order.id;
-  return pg_catalog.jsonb_build_object('movementIds', pg_catalog.to_jsonb(v_ids),
-                                       'orderId', v_order.id,
-                                       'orderEvent', case when v_kept then 'return' else 'return_all' end,
-                                       'orderFrom', v_order.state);
+  return pg_catalog.jsonb_build_object(
+    'movementIds', pg_catalog.to_jsonb(v_ids),
+    'leftoverQty', (select coalesce(sum(rl.qty_to_surplus), 0)::numeric(12, 3)::text
+                      from public.stock_return_lines rl where rl.return_id = p_id),
+    'closed', v_closed,
+    'orderId', v_order.id,
+    'orderEvent', case when v_kept then 'return' else 'return_all' end,
+    'orderFrom', v_order.state);
 end
 $$;
 --> statement-breakpoint
@@ -1889,7 +2060,8 @@ grant execute on function app.stock_return_dispose(uuid, uuid, text, numeric, te
 --     the vehicle (vehicle_required) and a validity not passed (eway_bill_expired); goods returned
 --     to a supplier travel by road (the lead, 01-12-2026, point 12 (b)). One batch: each serial set
 --     aside into the hub's quarantine bin and sent from there (`return_supplier`, transfer then
---     out, `with_supplier`), an untracked line straight out of its bin, at the moving average,
+--     out, `with_supplier`), a serial already in a quarantine bin of the hub (received there as
+--     faulty) sent from where it is, an untracked line straight out of its bin, at the moving average,
 --     which the return leaves as it was; H2's reserved stock and the serials' bins are the
 --     ledger's to refuse. Each purchase order line's received quantity falls by what went back in
 --     purchase units (the stock quantity divided by the line's unit_factor), never below zero
@@ -1941,24 +2113,33 @@ begin
       perform app.stock_refuse('eway_bill_expired');
     end if;
   end if;
-  if exists (select 1 from public.stock_return_serials rs where rs.return_id = p_id) then
-    v_bin := app.return_quarantine_bin(v_r.warehouse_id);
-  end if;
   update public.stock_return_serials rs
      set bin_id = s.bin_id, updated_by = v_actor
     from public.serials s
    where rs.return_id = p_id and s.id = rs.serial_id;
+  -- A serial outside the hub's quarantine bins is set aside into its quarantine bin first.
+  if exists (select 1 from public.stock_return_serials rs
+               left join public.bins b on b.id = rs.bin_id
+              where rs.return_id = p_id
+                and not (b.kind is not distinct from 'quarantine' and b.warehouse_id = v_r.warehouse_id)) then
+    v_bin := app.return_quarantine_bin(v_r.warehouse_id);
+  end if;
   for v_x in
-    select rl.position, rl.item_id, rl.qty, rl.bin_id, rs.serial_id, rs.bin_id as serial_bin
+    select rl.position, rl.item_id, rl.qty, rl.bin_id, rs.serial_id, rs.bin_id as serial_bin,
+           coalesce(sb.kind = 'quarantine' and sb.warehouse_id = v_r.warehouse_id, false) as set_aside
       from public.stock_return_lines rl
       left join public.stock_return_serials rs on rs.return_line_id = rl.id
+      left join public.bins sb on sb.id = rs.bin_id
      where rl.return_id = p_id
      order by rl.position, rs.serial_id
   loop
-    if v_x.serial_id is not null then
-      if v_x.serial_bin is not distinct from v_bin then
-        perform app.stock_refuse('return_serial_invalid');
-      end if;
+    if v_x.serial_id is not null and v_x.set_aside then
+      -- Already in a quarantine bin of the hub (received there as faulty): sent from where it is.
+      v_moves := v_moves || pg_catalog.jsonb_build_object(
+        'reason', 'return_supplier', 'entity_id', v_r.entity_id, 'item_id', v_x.item_id,
+        'serial_id', v_x.serial_id, 'from_bin_id', v_x.serial_bin,
+        'qty', 1, 'ref_type', 'stock_return', 'ref_id', p_id);
+    elsif v_x.serial_id is not null then
       v_moves := v_moves
         || pg_catalog.jsonb_build_object(
              'reason', 'return_supplier', 'entity_id', v_r.entity_id, 'item_id', v_x.item_id,
@@ -2015,11 +2196,12 @@ grant execute on function app.stock_return_send(uuid, text, text, timestamptz) t
 
 -- 14. Leftover stock (question 11 (a)).
 --     app.surplus_log(company, kind, source, hub, lines, note): leftovers back from a delivered
---     delivery or collection of the company (its items, up to what it left with the customer:
---     app.dispatch_item_left(); its serials still with the order's customer), or from an order of
---     the company past its draft and not cancelled (the items its delivered dispatches carried, up
---     to what stays delivered less the leftovers already logged from the order or its dispatches;
---     serials with the order's customer from one of them), into the hub's surplus bin
+--     delivery or collection of the company (its items; its serials still with the order's
+--     customer), or from an order of the company past its draft and not cancelled (the items its
+--     delivered dispatches carried; serials with the order's customer from one of them), each for
+--     up to what stays with the customer of the source (app.customer_item_left(): what was
+--     delivered less every return not cancelled, drafts included, and every leftover logged from
+--     the order or its dispatches; for a dispatch also its own), into the hub's surplus bin
 --     (surplus_bin_missing) by `surplus_in` at zero; an order's leftovers name the hub they are
 --     brought to. The order's delivered quantity does not change: a leftover is material the job
 --     did not use, not a return. A serial logged loses its customer, site and warranty dates.
@@ -2109,19 +2291,9 @@ begin
       perform app.stock_refuse('surplus_line_invalid',
         pg_catalog.jsonb_build_object('itemId', v_item.id, 'sku', v_item.sku));
     end if;
-    -- What the source left with the customer that is not yet back.
-    if p_kind = 'dispatch' then
-      v_left := app.dispatch_item_left(p_source, v_item.id);
-    else
-      v_left := coalesce((select sum(x.qty_delivered - x.qty_returned)
-                            from app.order_line_delivered(p_source) x where x.item_id = v_item.id), 0)
-              - coalesce((select sum(p.qty) from public.surplus_pool p
-                           where p.item_id = v_item.id
-                             and ((p.source_kind = 'order' and p.source_id = p_source)
-                                  or (p.source_kind = 'dispatch'
-                                      and p.source_id in (select d.id from public.dispatches d
-                                                           where d.sales_order_id = p_source)))), 0);
-    end if;
+    -- What stays with the customer of the source, returns and leftovers already counted.
+    v_left := case p_kind when 'dispatch' then app.customer_item_left(null, p_source, v_item.id)
+                          else app.customer_item_left(p_source, null, v_item.id) end;
     if v_qty > v_left then
       perform app.stock_refuse('surplus_exceeds_delivered',
         pg_catalog.jsonb_build_object('itemId', v_item.id, 'sku', v_item.sku));
