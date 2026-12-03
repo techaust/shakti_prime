@@ -501,7 +501,15 @@ export const PurchaseOrderReportDto = z.union([
   z
     .object({
       ...OrdersAnswer,
-      view: z.enum(['reorder_alerts', 'awaiting_approval']),
+      view: z.literal('reorder_alerts'),
+      withValues: z.literal(false),
+      rows: z.array(DraftOrderRowDto),
+    })
+    .strict(),
+  z
+    .object({
+      ...OrdersAnswer,
+      view: z.literal('awaiting_approval'),
       withValues: z.literal(false),
       rows: z.array(DraftOrderRowDto),
     })

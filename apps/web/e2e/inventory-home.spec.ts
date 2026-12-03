@@ -78,25 +78,38 @@ async function downloaded(page: Page): Promise<{ name: string; text: string }> {
 const PAGE_ROWS = 50;
 const REPORT_EMPTY = 'Nothing matches these filters.';
 
+/** The heading, the table caption and the empty sentence of the lists the figures open. */
+const ORDERS = [
+  'Purchase orders and receipts',
+  'Purchase orders and receipts',
+  REPORT_EMPTY,
+] as const;
+const COUNTS = ['Stock counts', 'Stock counts, newest first', 'No stock counts match.'] as const;
+const CLAIMS = [
+  'Warranty claims',
+  'Warranty claims, newest first',
+  'No warranty claims here.',
+] as const;
+
 /**
- * Each figure on the home, the heading and table caption of the list it opens, and that list's
- * empty sentence (undefined for the lapsing e-way bills, drawn only when there are some).
+ * Each figure on the home, then the heading and table caption of the list it opens and that
+ * list's empty sentence (undefined for the lapsing e-way bills, drawn only when there are some).
  */
 const FIGURE_LISTS: readonly [RegExp, string, string, string | undefined][] = [
   [/Dispatches to pick$/, 'Dispatch', 'To pick', 'Nothing waits to be picked.'],
   [/Ready to leave$/, 'Dispatch', 'Ready', 'Nothing is ready to leave.'],
   [/E-way bills running out$/, 'Dispatch', 'Dispatches whose e-way bill lapses soon', undefined],
-  [/Reorder alerts$/, 'Purchase orders and receipts', 'Purchase orders and receipts', REPORT_EMPTY],
-  [/Orders waiting for approval$/, 'Purchase orders and receipts', 'Purchase orders and receipts', REPORT_EMPTY],
-  [/Purchase orders overdue$/, 'Purchase orders and receipts', 'Purchase orders and receipts', REPORT_EMPTY],
-  [/Goods received today$/, 'Purchase orders and receipts', 'Purchase orders and receipts', REPORT_EMPTY],
-  [/Stock counts not started$/, 'Stock counts', 'Stock counts, newest first', 'No stock counts match.'],
-  [/Stock counts being counted$/, 'Stock counts', 'Stock counts, newest first', 'No stock counts match.'],
-  [/Stock counts in review$/, 'Stock counts', 'Stock counts, newest first', 'No stock counts match.'],
-  [/Claims raised$/, 'Warranty claims', 'Warranty claims, newest first', 'No warranty claims here.'],
-  [/Claims with the serial identified$/, 'Warranty claims', 'Warranty claims, newest first', 'No warranty claims here.'],
-  [/Claims with a replacement given$/, 'Warranty claims', 'Warranty claims, newest first', 'No warranty claims here.'],
-  [/Claims with the supplier$/, 'Warranty claims', 'Warranty claims, newest first', 'No warranty claims here.'],
+  [/Reorder alerts$/, ...ORDERS],
+  [/Orders waiting for approval$/, ...ORDERS],
+  [/Purchase orders overdue$/, ...ORDERS],
+  [/Goods received today$/, ...ORDERS],
+  [/Stock counts not started$/, ...COUNTS],
+  [/Stock counts being counted$/, ...COUNTS],
+  [/Stock counts in review$/, ...COUNTS],
+  [/Claims raised$/, ...CLAIMS],
+  [/Claims with the serial identified$/, ...CLAIMS],
+  [/Claims with a replacement given$/, ...CLAIMS],
+  [/Claims with the supplier$/, ...CLAIMS],
   [/Below reorder level$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
   [/No movement in \d+ days$/, 'Stock ageing', 'Stock ageing', REPORT_EMPTY],
   [/Held in quarantine$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
@@ -140,9 +153,7 @@ test.describe('the Inventory home', () => {
       const below = dataGrid(page, 'Stock on hand');
       const cable = rowOf(below, journey().cable.name);
       await expect(cable).toBeVisible();
-      await expect(await cellOf(below, cable, 'Reorder level')).toHaveText(
-        String(J.reorderLevel),
-      );
+      await expect(await cellOf(below, cable, 'Reorder level')).toHaveText(String(J.reorderLevel));
       await expect(await cellOf(below, cable, 'Free')).toHaveText(
         String(J.cableQty.counted + J.cableQty.open),
       );
@@ -235,7 +246,10 @@ test.describe('the Inventory home', () => {
       await page.getByRole('link', { name: /^Stock ageing/ }).click();
       await expect(page.getByRole('heading', { name: 'Stock ageing', level: 1 })).toBeVisible();
       await expect(
-        page.getByRole('columnheader', { name: 'Value' }).or(page.locator('dt:text-is("Value")')).first(),
+        page
+          .getByRole('columnheader', { name: 'Value' })
+          .or(page.locator('dt:text-is("Value")'))
+          .first(),
       ).toBeVisible();
       await expect(page.getByRole('main')).toContainText('₹');
       await expectNoAxeViolations(page);
@@ -247,7 +261,9 @@ test.describe('the Inventory home', () => {
       );
       const cableLine = lines.find((l) => l.startsWith(`${cable.sku},`));
       expect(cableLine).toMatch(
-        new RegExp(`^${cable.sku},"${cable.name}",Cable,Metre,33,.*,(?:"₹[\\d,]+\\.\\d{2}"|₹\\d+\\.\\d{2})$`),
+        new RegExp(
+          `^${cable.sku},"${cable.name}",Cable,Metre,33,.*,(?:"₹[\\d,]+\\.\\d{2}"|₹\\d+\\.\\d{2})$`,
+        ),
       );
       await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();
 

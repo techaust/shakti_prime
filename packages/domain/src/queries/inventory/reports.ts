@@ -603,16 +603,24 @@ export function receivedToday(now: Date): SQL {
   return sql`r.received_at >= ${`${istCalendarDate(now)}T00:00:00+05:30`}::timestamptz`;
 }
 
-/** The rows and the next page's cursor of a list read newest first, `limit + 1` rows asked for. */
-function newestPage<R extends { id: string; key: string; at: Date | string }>(
-  rows: R[],
+/**
+ * The rows and the next page's cursor of a list read newest first, `limit + 1` rows asked for:
+ * each row without its cursor key, its time (`at`) as ISO text under the row's own name.
+ */
+function newestPage(
+  rows: (Record<string, unknown> & { id: string; key: string; at: Date | string })[],
   limit: number,
-): { rows: (Omit<R, 'key' | 'at'> & { at: string })[]; nextCursor: string | null } {
+  timeName: string,
+): { rows: Record<string, unknown>[]; nextCursor: string | null } {
   const shown = rows.slice(0, limit);
   const last = shown.at(-1);
   return {
-    // The cursor's key stays out of the row; its time is sent as ISO text.
-    rows: shown.map(({ key: _key, at, ...row }) => ({ ...row, at: new Date(at).toISOString() })),
+    rows: shown.map((r) => {
+      const row: Record<string, unknown> = { ...r, [timeName]: new Date(r.at).toISOString() };
+      delete row.key;
+      delete row.at;
+      return row;
+    }),
     nextCursor:
       rows.length > limit && last !== undefined ? encodeCursor([last.key, last.id]) : null,
   };
@@ -647,14 +655,12 @@ async function draftOrderRows(
     key: string;
     at: Date | string;
   })[];
-  const { rows: shown, nextCursor } = newestPage(rows, page.limit);
   return PurchaseOrderReportDto.parse({
     report: 'purchase_orders',
     entityId,
     view,
     withValues: false,
-    rows: shown.map(({ at, ...r }) => ({ ...r, createdAt: at })),
-    nextCursor,
+    ...newestPage(rows, page.limit, 'createdAt'),
   });
 }
 
@@ -686,14 +692,12 @@ async function receivedTodayRows(
     key: string;
     at: Date | string;
   })[];
-  const { rows: shown, nextCursor } = newestPage(rows, page.limit);
   return PurchaseOrderReportDto.parse({
     report: 'purchase_orders',
     entityId,
     view: 'received_today',
     withValues: false,
-    rows: shown.map(({ at, ...r }) => ({ ...r, receivedAt: at })),
-    nextCursor,
+    ...newestPage(rows, page.limit, 'receivedAt'),
   });
 }
 

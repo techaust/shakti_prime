@@ -442,7 +442,6 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
           })),
         };
       }
-      if (report.view !== 'vendors') return assertNever(report);
       return {
         columns: columns([
           'vendor',
@@ -471,10 +470,6 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
         })),
       };
   }
-}
-
-function assertNever(value: never): never {
-  throw new Error(`a report this page does not draw: ${JSON.stringify(value)}`);
 }
 
 /** A table as a CSV file's text: its headings, then its rows. */

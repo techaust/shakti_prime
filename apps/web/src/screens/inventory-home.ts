@@ -23,7 +23,12 @@ export const FIGURE_GROUPS = [
   { id: 'counts', figures: ['countsOpen', 'countsCounting', 'countsInReview'] },
   {
     id: 'claims',
-    figures: ['claimsRaised', 'claimsSerialIdentified', 'claimsReplacementIssued', 'supplierClaims'],
+    figures: [
+      'claimsRaised',
+      'claimsSerialIdentified',
+      'claimsReplacementIssued',
+      'supplierClaims',
+    ],
   },
   { id: 'health', figures: ['belowReorder', 'noMovement', 'inQuarantine'] },
 ] as const satisfies readonly { id: string; figures: readonly InventoryHomeFigure[] }[];
@@ -65,9 +70,7 @@ const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
 /** The figures a person sees in a company, from their grants there: those whose list opens. */
 export function visibleFigures(grants: readonly PermissionGrant[]): InventoryHomeFigure[] {
   const open = new Set(visibleNav(grants).map((item) => item.id));
-  return FIGURE_GROUPS.flatMap((g) => g.figures).filter((figure) =>
-    open.has(LIST_SCREEN[figure]),
-  );
+  return FIGURE_GROUPS.flatMap((g) => g.figures).filter((figure) => open.has(LIST_SCREEN[figure]));
 }
 
 /** Whether a person has the Inventory home in a company: `inventory.stock.read` for it. */

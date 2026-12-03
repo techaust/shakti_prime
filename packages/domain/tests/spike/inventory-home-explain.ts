@@ -491,6 +491,16 @@ async function main(): Promise<void> {
     }),
   );
 
+  // The lists the home's purchasing figures open, each with its next page.
+  for (const view of ['reorder_alerts', 'awaiting_approval', 'received_today'] as const) {
+    const first = await explained(`report 5, ${view}, first page`, manager, (c) =>
+      readPurchaseOrderReport(c, { entityId: 1, view }),
+    );
+    await explained(`report 5, ${view}, next page`, manager, (c) =>
+      readPurchaseOrderReport(c, { entityId: 1, view, cursor: first.nextCursor ?? undefined }),
+    );
+  }
+
   // A download at its limit: every row of a report of up to 10,000.
   await timed('download of report 1, quarantine (1,000 rows)', 3, () =>
     asPrincipal(manager, (c) =>
