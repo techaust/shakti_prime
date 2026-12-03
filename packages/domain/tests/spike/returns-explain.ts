@@ -210,10 +210,14 @@ async function explainBound(): Promise<void> {
           where p.source_kind = 'dispatch' and p.source_id = $2 and p.item_id = $3`,
       ],
     ];
+    // The ids are the database's own uuids, written in as literals (each statement uses some).
+    const literal = (text: string): string => `'${text.replace(/[^0-9a-f-]/g, '')}'::uuid`;
     for (const [label, query] of statements) {
       const rows = await m.unsafe<Record<string, string>[]>(
-        `explain (analyze, buffers, costs off) ${query}`,
-        [d.order, d.id, d.item],
+        `explain (analyze, buffers, costs off) ${query
+          .replaceAll('$1', literal(d.order))
+          .replaceAll('$2', literal(d.id))
+          .replaceAll('$3', literal(d.item))}`,
       );
       process.stdout.write(
         `\n=== the one bound, ${label} ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`,
