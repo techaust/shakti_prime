@@ -31,6 +31,66 @@ export class ReferenceModel extends SyncedRecord {
   static override table = SYNC_TABLES.reference;
 }
 
+// F4 attendance and expense capture.
+export class AttendanceSiteModel extends SyncedRecord {
+  static override table = SYNC_TABLES.attendanceSites;
+}
+
+export class ExpenseClaimModel extends SyncedRecord {
+  static override table = SYNC_TABLES.expenseClaims;
+}
+
+/** A photo taken on the phone, kept with its place and time until the office has it. */
+export class PhotoModel extends Model {
+  static override table = SYNC_TABLES.photos;
+
+  get owner(): string {
+    return String(this._getRaw('owner'));
+  }
+  get purpose(): 'attendance_selfie' | 'expense_receipt' {
+    return this._getRaw('purpose') as 'attendance_selfie' | 'expense_receipt';
+  }
+  get entityId(): number {
+    return Number(this._getRaw('entity_id'));
+  }
+  get uri(): string {
+    return String(this._getRaw('uri'));
+  }
+  get name(): string {
+    return String(this._getRaw('name'));
+  }
+  get contentType(): string {
+    return String(this._getRaw('content_type'));
+  }
+  get size(): number {
+    return Number(this._getRaw('size'));
+  }
+  get sha256(): string {
+    return String(this._getRaw('sha256'));
+  }
+  get takenAt(): string {
+    return String(this._getRaw('taken_at'));
+  }
+  /** The office's file id as `/files/presign` answered it, before the upload is complete. */
+  get uploadFileId(): string | null {
+    const value = this._getRaw('upload_file_id');
+    return typeof value === 'string' && value !== '' ? value : null;
+  }
+  /** The bytes reached the store under `uploadFileId`; they are never sent again. */
+  get sent(): boolean {
+    return this._getRaw('sent') === true;
+  }
+  /** The photo's own key for `/files/:id/complete`. */
+  get completeKey(): string {
+    return String(this._getRaw('complete_key'));
+  }
+  /** The office's file id once uploaded, or null while it waits. */
+  get fileId(): string | null {
+    const value = this._getRaw('file_id');
+    return typeof value === 'string' && value !== '' ? value : null;
+  }
+}
+
 export type OutboxStatus = 'pending' | 'conflict' | 'rejected';
 
 /** A command made offline, waiting to be sent or for the person's choice. */
@@ -87,6 +147,22 @@ export class OutboxModel extends Model {
   get attempts(): number {
     return Number(this._getRaw('attempts'));
   }
+  /** The local ids of the photos the command names, which it waits for (F4). */
+  get photos(): string[] {
+    const value = this._getRaw('photos');
+    if (typeof value !== 'string' || value === '') return [];
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : [];
+  }
 }
 
-export const MODEL_CLASSES = [ProjectModel, MilestoneModel, SiteModel, ReferenceModel, OutboxModel];
+export const MODEL_CLASSES = [
+  ProjectModel,
+  MilestoneModel,
+  SiteModel,
+  ReferenceModel,
+  OutboxModel,
+  AttendanceSiteModel,
+  ExpenseClaimModel,
+  PhotoModel,
+];

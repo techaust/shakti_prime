@@ -1,7 +1,12 @@
 import type { AgentAutonomy, AgentRoleKey, AgentSettingSource } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
-import { AUTOMATIC_AVAILABLE, isShadowOnly, startingAutonomy } from './action-types';
+import {
+  AGENT_ACTION_TYPES,
+  automaticAvailable,
+  isShadowOnly,
+  startingAutonomy,
+} from './action-types';
 import type { SpendCap } from './provider';
 
 // How the settings of `agent_configs` apply to one agent, action type and company (docs/03-roadmap-appendix/
@@ -42,16 +47,30 @@ export function sourceOf(row: Pick<AgentConfigRow, 'actionType' | 'entityId'>): 
 export interface AppliedAutonomy {
   autonomy: AgentAutonomy;
   source: AgentSettingSource;
-  /** A stored Automatic that works as Needs approval while Automatic is not available. */
+  /** A stored Automatic that works as Needs approval, since it cannot apply there. */
   automaticHeld: boolean;
+}
+
+/**
+ * Whether a stored Automatic applies (AU1): only on the row of one action type in one company,
+ * which only the Executive's sign-off writes, and only for an action type that may run on its own
+ * (`automaticAvailable()`).
+ */
+function automaticApplies(row: AgentConfigRow): boolean {
+  if (row.actionType === null || row.entityId === null) return false;
+  const type = Object.hasOwn(AGENT_ACTION_TYPES, row.actionType)
+    ? AGENT_ACTION_TYPES[row.actionType]
+    : undefined;
+  return type !== undefined && automaticAvailable(type);
 }
 
 /**
  * The autonomy that applies, from the most specific row of the agent's own that sets one, else
  * where the agent starts (`startingAutonomy()`: Shadow for the Triage agent and the Concierge,
  * Suggest otherwise).
- * While Automatic is not available (`AUTOMATIC_AVAILABLE`), a stored Automatic applies as Needs
- * approval, and says so. A shadow-only action type is Shadow whatever is set.
+ * A stored Automatic applies only where the sign-off can set it (`automaticApplies()`); anywhere
+ * else it applies as Needs approval, and says so. A shadow-only action type is Shadow whatever is
+ * set.
  */
 export function appliedAutonomy(
   rows: readonly AgentConfigRow[],
@@ -78,7 +97,7 @@ export function appliedAutonomy(
   if (found === undefined) {
     return { autonomy: startingAutonomy(agent), source: 'default', automaticHeld: false };
   }
-  const held = found.autonomy === 'automatic' && !AUTOMATIC_AVAILABLE;
+  const held = found.autonomy === 'automatic' && !automaticApplies(found);
   return {
     autonomy: held ? 'needs_approval' : (found.autonomy as AgentAutonomy),
     source: sourceOf(found),
