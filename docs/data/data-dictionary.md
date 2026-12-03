@@ -7315,7 +7315,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### cmc_register
 
-**Catalogue entry** (05-database.md §6.6; created in J11): `entity_id`, `project_id` (a PM Surya Ghar project, composite key), `starts_on`, `ends_on` (the day before the term's last anniversary), `term_years` (1 to 10), `state` (machine `cmc`: `active`, `due`, `expired`, `renewed`), `renewed_from_id` (the term this one renews, unique), `reminded_year` (the last anniversary reminded, 0 to the term); one live term per project; `(entity_id, state, ends_on, id)` for the register's keyset list and counts (tests/spike/handover-explain.ts); read with the project, on both pools; written only by the handover, `app.renew_cmc()` and `app.cmc_reminders_run()`
+**Catalogue entry** (05-database.md §6.6; created in 0353, 0354): `entity_id`, `project_id` (a PM Surya Ghar project, composite key), `starts_on`, `ends_on` (the day before the term's last anniversary), `term_years` (1 to 10), `state` (machine `cmc`: `active`, `due`, `expired`, `renewed`), `renewed_from_id` (the term this one renews, unique), `reminded_year` (the last anniversary reminded, 0 to the term); one live term per project; `(entity_id, state, ends_on, id)` for the register's keyset list and counts (tests/spike/handover-explain.ts); read with the project, on both pools; written only by the handover, `app.renew_cmc()` and `app.cmc_reminders_run()`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -7907,7 +7907,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### project_handovers
 
-**Catalogue entry** (05-database.md §6.6; created in J11): `entity_id`, `project_id` (unique, composite key to `projects`), `handed_over_at`, `handed_over_by`, `warranty_basis` (`handover`, `delivery`: the workshop default in force), `serials_registered`, `kit_requested_at`, `kit_file_id` and `kit_ready_at` (together, the kit's `handover_kit_pdf` once printed); one row per project, read with the project (`projects.read` per scope, the `own` scope through `app.project_is_mine()`), on both pools; written only by `app.record_project_handover()`, `app.request_handover_kit()` and `app.attach_handover_kit()`; no request role inserts, updates or deletes
+**Catalogue entry** (05-database.md §6.6; created in 0353, 0354): `entity_id`, `project_id` (unique, composite key to `projects`), `handed_over_at`, `handed_over_by`, `warranty_basis` (`handover`, `delivery`: the workshop default in force), `serials_registered`, `kit_requested_at`, `kit_file_id` and `kit_ready_at` (together, the kit's `handover_kit_pdf` once printed); one row per project, read with the project (`projects.read` per scope, the `own` scope through `app.project_is_mine()`), on both pools; written only by `app.record_project_handover()`, `app.request_handover_kit()` and `app.attach_handover_kit()`; no request role inserts, updates or deletes
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
