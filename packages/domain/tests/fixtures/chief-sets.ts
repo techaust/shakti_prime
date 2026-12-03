@@ -62,13 +62,14 @@ export const BUSY: ChiefFactDto[] = [
   check('eway_lapsing', 1, [5, 'hours'], { people: [POOJA] }),
 ];
 
+/** Each check with nothing in it. */
+const NO_LEADS = check('leads_unassigned', 0, null);
+const NO_QUOTES = check('quotes_expiring', 0, null);
+const NO_ORDERS = check('orders_credit_held', 0, null);
+const NO_EWAY = check('eway_lapsing', 0, null);
+
 /** A morning with nothing waiting anywhere. */
-export const QUIET: ChiefFactDto[] = [
-  check('leads_unassigned', 0, null),
-  check('quotes_expiring', 0, null),
-  check('orders_credit_held', 0, null),
-  check('eway_lapsing', 0, null),
-];
+export const QUIET: ChiefFactDto[] = [NO_LEADS, NO_QUOTES, NO_ORDERS, NO_EWAY];
 
 export function facts(checks: ChiefFactDto[], companyName = 'Shakti Motor Pumps'): ChiefFactsDto {
   return { entityId: 2, companyName, briefingDate: '2026-12-03', checks };
@@ -130,7 +131,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   evalCase(
     'quotes expiring alone',
     [
-      QUIET[0] as ChiefFactDto,
+      NO_LEADS,
       check('quotes_expiring', 2, [10, 'hours'], { people: [RAMESH] }),
       ...QUIET.slice(2),
     ],
@@ -138,7 +139,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   ),
   evalCase(
     'held orders alone',
-    [...QUIET.slice(0, 2), check('orders_credit_held', 3, [4, 'days'], { people: [ANIL] }), QUIET[3] as ChiefFactDto],
+    [...QUIET.slice(0, 2), check('orders_credit_held', 3, [4, 'days'], { people: [ANIL] }), NO_EWAY],
     '3 orders are held for credit, the oldest for 4 days; Anil Verma made 2 of them. Nothing else is waiting this morning.',
   ),
   evalCase(
@@ -166,9 +167,9 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
     'leads and held orders',
     [
       check('leads_unassigned', 1, [2, 'hours']),
-      QUIET[1] as ChiefFactDto,
+      NO_QUOTES,
       check('orders_credit_held', 2, [3, 'days'], { people: [ANIL] }),
-      QUIET[3] as ChiefFactDto,
+      NO_EWAY,
     ],
     '2 orders are held for credit, the oldest for 3 days, both made by Anil Verma. 1 lead has no owner, 2 hours old.',
   ),
@@ -184,19 +185,19 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   evalCase(
     'quotes and held orders',
     [
-      QUIET[0] as ChiefFactDto,
+      NO_LEADS,
       check('quotes_expiring', 1, [20, 'hours'], { people: [SUNITA] }),
       check('orders_credit_held', 2, [5, 'days'], { people: [ANIL] }),
-      QUIET[3] as ChiefFactDto,
+      NO_EWAY,
     ],
     '2 orders are held for credit, the oldest for 5 days (Anil Verma). 1 quote of Sunita Rao lapses within 20 hours.',
   ),
   evalCase(
     'quotes and e-way bills',
     [
-      QUIET[0] as ChiefFactDto,
+      NO_LEADS,
       check('quotes_expiring', 4, [6, 'hours'], { people: [RAMESH, SUNITA] }),
-      QUIET[2] as ChiefFactDto,
+      NO_ORDERS,
       check('eway_lapsing', 1, [2, 'hours'], { people: [POOJA] }),
     ],
     '1 e-way bill on the road lapses in 2 hours, on a dispatch Pooja Singh made. 4 quotes lapse within 6 hours; Ramesh Kumar has 2 of them.',
@@ -213,7 +214,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   evalCase(
     'everything but the leads',
     [
-      QUIET[0] as ChiefFactDto,
+      NO_LEADS,
       check('quotes_expiring', 3, [18, 'hours'], { people: [RAMESH, SUNITA] }),
       check('orders_credit_held', 2, [3, 'days'], { people: [ANIL] }),
       check('eway_lapsing', 1, [5, 'hours'], { people: [POOJA] }),
@@ -224,7 +225,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
     'everything but the quotes',
     [
       check('leads_unassigned', 2, [3, 'hours']),
-      QUIET[1] as ChiefFactDto,
+      NO_QUOTES,
       check('orders_credit_held', 2, [3, 'days'], { people: [ANIL] }),
       check('eway_lapsing', 1, [5, 'hours'], { people: [POOJA] }),
     ],
@@ -235,7 +236,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
     [
       check('leads_unassigned', 6, [8, 'hours'], { pastLimit: 1 }),
       check('quotes_expiring', 2, [15, 'hours'], { people: [SUNITA] }),
-      QUIET[2] as ChiefFactDto,
+      NO_ORDERS,
       check('eway_lapsing', 1, [7, 'hours'], { people: [POOJA] }),
     ],
     '6 leads have no owner and 1 is past its limit. 2 quotes lapse within 15 hours, 1 of them Sunita Rao’s. 1 e-way bill lapses in 7 hours.',
@@ -246,7 +247,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
       check('leads_unassigned', 4, [6, 'hours'], { pastLimit: 2 }),
       check('quotes_expiring', 3, [18, 'hours'], { people: [RAMESH, SUNITA] }),
       check('orders_credit_held', 2, [3, 'days'], { people: [ANIL] }),
-      QUIET[3] as ChiefFactDto,
+      NO_EWAY,
     ],
     'First, the 2 leads past the first-contact limit: 4 have no owner in all. 3 quotes lapse within 18 hours and 2 orders wait on credit, the oldest for 3 days.',
   ),
@@ -262,9 +263,9 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
     'old waits in days',
     [
       check('leads_unassigned', 3, [4, 'days'], { pastLimit: 3 }),
-      QUIET[1] as ChiefFactDto,
+      NO_QUOTES,
       check('orders_credit_held', 1, [12, 'days'], { people: [{ name: 'Anil Verma', items: 1 }] }),
-      QUIET[3] as ChiefFactDto,
+      NO_EWAY,
     ],
     '3 leads have had no owner for up to 4 days, all past the limit. 1 order of Anil Verma has been held for credit for 12 days.',
   ),
@@ -276,7 +277,7 @@ export const CHIEF_CASES: readonly ChiefCase[] = [
   evalCase(
     'a first name alone',
     [
-      QUIET[0] as ChiefFactDto,
+      NO_LEADS,
       check('quotes_expiring', 3, [18, 'hours'], { people: [RAMESH, SUNITA] }),
       ...QUIET.slice(2),
     ],

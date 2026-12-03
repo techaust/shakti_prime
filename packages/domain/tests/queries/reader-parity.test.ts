@@ -39,6 +39,8 @@ import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/co
 // G2 shadow review pack
 import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readBriefingCard } from '../../src/queries/agents/briefing-card';
+import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
 import { fakeEmbedding } from '../../src/ai/transport';
 import {
@@ -807,6 +809,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeCash: (ctx) => homeCash(ctx, new Date(NOW)),
   homeAgents: (ctx) => homeAgents(ctx, new Date(NOW)),
   homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
+  // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
+  readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
+  readChiefFacts: (ctx) => readChiefFacts(ctx, { entityId: 1, now: new Date(NOW) }),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.

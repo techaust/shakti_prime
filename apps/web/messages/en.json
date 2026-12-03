@@ -1195,6 +1195,29 @@
       "queuesHeading": "Queues of your team",
       "rankBy": "Rank by"
     },
+    "briefing": {
+      "heading": "This morning",
+      "listCaption": "What is waiting this morning",
+      "writtenAt": "Summary written at {time}",
+      "noSummary": "There is no written summary this morning. The figures below are up to date.",
+      "nothingWaiting": "Nothing is waiting on your team this morning.",
+      "since": "Oldest since {when}",
+      "firstLapses": "First lapses {when}",
+      "lapsed": "{count, plural, one {# has already lapsed} other {# have already lapsed}}",
+      "pastLimit": "{count, plural, one {# past its time limit} other {# past their time limit}}",
+      "noLimit": "No time limit is set",
+      "checks": {
+        "leads_unassigned": "{count, plural, one {# lead has no owner} other {# leads have no owner}}",
+        "quotes_expiring": "{count, plural, one {# quote runs out within a day} other {# quotes run out within a day}}",
+        "orders_credit_held": "{count, plural, one {# order is held for credit} other {# orders are held for credit}}",
+        "eway_lapsing": "{count, plural, one {# e-way bill on the road runs out soon} other {# e-way bills on the road run out soon}}",
+        "vouchers_waiting": "{count, plural, one {# Tally entry is waiting to be matched} other {# Tally entries are waiting to be matched}}"
+      },
+      "cash": "{amount} came in over the last 7 days",
+      "cashNoFloor": "No lowest amount is set",
+      "cashBelow": "Below the lowest amount of {floor}",
+      "cashAbove": "At or above the lowest amount of {floor}"
+    },
     "manager": {
       "responseHeading": "First calls",
       "noLimit": "No time limit for the first call is set. Set one for each pipeline on Pipelines in Settings.",
@@ -5425,6 +5448,7 @@
       "calls_process": "Record how a placed call went and keep its recording",
       "knowledge_ask": "Ask the Business questions",
       "agents_note_write": "Write call briefs and call summaries",
+      "agents_briefing_write": "Write the morning briefing",
       "sales_quote_accept_remote": "Accept a quote the customer accepted on WhatsApp",
       "voice_session_record": "Record how long a Talk to Shakti session lasted and what it cost",
       "messaging_media_expire": "Remove WhatsApp photos and files after the time they are kept",

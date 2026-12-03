@@ -489,6 +489,18 @@ export const AUTONOMY = {
 } as const;
 
 /**
+ * AG3: the Chief of Staff's morning briefing of the journeys' first company, recorded by the seed
+ * for today in India through `agents.briefing.record` as the Chief, with no model call
+ * (setup/chief-briefing.ts). Its words are the narrative the card shows; the notice goes to the
+ * company's Executives and General Managers.
+ */
+export const CHIEF_BRIEFING = {
+  company: { entityId: 1, name: 'Shakti Supreme' },
+  narrative:
+    'The leads with no owner and the orders held for credit come first this morning. The figures below show what else is waiting.',
+} as const;
+
+/**
  * The referral partner the seed makes once in company 1 and gives a code: the walk-in journey
  * credits a customer to it, and Settings › Pipelines lists it. No journey changes its code.
  */

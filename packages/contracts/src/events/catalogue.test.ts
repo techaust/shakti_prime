@@ -56,6 +56,8 @@ describe('the event catalogue', () => {
         // asking for approval, told to every Executive.
         'agents.action.executed',
         'agents.autonomy.demoted',
+        // AG3: the morning briefing is ready, told to the company's Executives and General Managers.
+        'agents.briefing.recorded',
         // The Caller Co-pilot's brief on demand and the summary of an ended dial (A2).
         'agents.brief.requested',
         'calls.dial.completed',

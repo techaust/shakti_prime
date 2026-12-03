@@ -99,6 +99,8 @@ import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
 // AU1 the sign-off journey.
 import { ensureAutonomyJourney } from './autonomy';
+// AG3 the morning briefing journey.
+import { ensureChiefBriefingJourney } from './chief-briefing';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -1279,6 +1281,9 @@ progress('the Triage agent in shadow');
 await ensureTriageJourney(ids.executive ?? '', ids.snapshotCaller ?? '');
 // AU1: the promotion record, the sign-off and the last demotion of Admin › Agents.
 await ensureAutonomyJourney(ids.executive ?? '');
+// AG3: today's morning briefing of the journeys' first company, recorded as the Chief of Staff.
+progress('the morning briefing');
+await ensureChiefBriefingJourney();
 
 progress('the UAT journeys');
 const uat = await ensureUatJourneys(ids.executive ?? '');

@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { listTeamQueues } from '../../../actions/calling';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
   homeAgents,
+  homeBriefing,
   homeCaller,
   homeCash,
   homeCredit,
@@ -28,6 +29,7 @@ import {
   SalesBySegmentBlock,
   ServiceBlock,
 } from '../../../components/home/report-sections';
+import { BriefingCard } from '../../../components/home/briefing-card';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import type { RoleNameKey } from '../../../i18n/types';
@@ -119,6 +121,33 @@ async function ManagerPart({ companies }: { companies: Companies }) {
   );
 }
 
+/**
+ * AG3: the Chief of Staff's morning card, at the top of the Executive's and the General Manager's
+ * sections; each check links to its list where the person's menu opens it.
+ */
+async function BriefingPart({
+  companies,
+  links,
+}: {
+  companies: Companies;
+  links: React.ComponentProps<typeof BriefingCard>['links'];
+}) {
+  const cards = await homeBriefing();
+  if (!cards.ok) return <FailureMessage failure={firstFailure(cards)} />;
+  return cards.data.length === 0 ? null : (
+    <BriefingCard cards={cards.data} companies={companies} links={links} />
+  );
+}
+
+/** Each check's list, by its menu entry (`nav.ts`). */
+const CHECK_LISTS = {
+  leads_unassigned: 'leads',
+  quotes_expiring: 'quotes',
+  orders_credit_held: 'orders',
+  eway_lapsing: 'inventory-dispatch',
+  vouchers_waiting: 'reconciliation',
+} as const;
+
 /** Accounts' dealer credit. */
 async function AccountsPart({ companies }: { companies: Companies }) {
   const credit = await homeCredit();
@@ -195,6 +224,13 @@ export default async function HomePage({
   const period = periodParam(query.period);
   const metricParam = typeof query.metric === 'string' ? query.metric : undefined;
   const metric = TARGET_METRICS.find((m) => m === metricParam) ?? 'calls';
+  // AG3: the morning card shows once, before the first of the Executive's and the Manager's parts.
+  const briefingAt = held.find((s) => s === 'executive' || s === 'manager');
+  const links: Partial<Record<keyof typeof CHECK_LISTS, Route>> = {};
+  for (const [check, id] of Object.entries(CHECK_LISTS) as [keyof typeof CHECK_LISTS, string][]) {
+    const item = shortcuts.find((s) => s.id === id);
+    if (item !== undefined) links[check] = item.href;
+  }
   const part: Record<HomeSection, React.ReactNode> = {
     caller: <CallerPart companies={companies} />,
     lead: (
@@ -229,6 +265,7 @@ export default async function HomePage({
     >
       {held.map((section) => (
         <div key={section} className="flex flex-col gap-6">
+          {section === briefingAt ? <BriefingPart companies={companies} links={links} /> : null}
           {part[section]}
         </div>
       ))}

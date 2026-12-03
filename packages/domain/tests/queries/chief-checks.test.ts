@@ -114,7 +114,8 @@ beforeAll(async () => {
       // A lead nobody owns, a quote lapsing within the notice's window, an order held for credit
       // and a dispatch on the road whose e-way bill lapses within the warning hours.
       await tx`update opportunities set owner_id = null, state = 'open' where id = ${unownedLead}`;
-      await tx`update quotes set state = 'sent', valid_until = ${new Date(NOW.getTime() + 3_600_000)}
+      await tx`update quotes set state = 'sent', accepted_via = null, signed_file_id = null,
+                       valid_until = ${new Date(NOW.getTime() + 3_600_000)}
                 where id = ${quote}`;
       await tx`update sales_orders set state = 'draft', credit_held_at = ${new Date(NOW.getTime() - 86_400_000)}
                 where id = ${order}`;
@@ -173,7 +174,11 @@ describe('runChiefChecks', () => {
 
   it('finds what this file made, for the Executive', async () => {
     const checks = await as(data.people.executive, (c) => runChiefChecks(c, NOW));
-    const of = (k: ChiefCheckKey) => checks.find((x) => x.check === k) as ChiefCheckDto;
+    const of = (k: ChiefCheckKey): ChiefCheckDto => {
+      const found = checks.find((x) => x.check === k);
+      if (found === undefined) throw new Error(`no ${k} check`);
+      return found;
+    };
     for (const k of ['leads_unassigned', 'quotes_expiring', 'orders_credit_held', 'eway_lapsing'] as const) {
       expect(of(k).count).toBeGreaterThanOrEqual(1);
       expect(of(k).at).not.toBeNull();
