@@ -532,3 +532,63 @@ The lead's answer to the block above: fix the three findings and finish the prep
   - `main` must come in again before the pull request (first point above). After it, run the journeys and baselines again: `nav.ts`'s new entry may change desktop pictures outside VC1's.
   - The `shrink-0` on VC1's choice radio (`voice-commands.tsx:187`) from the last entry is still open.
   - The branch changes no checks file.
+
+### Integration prep after HR2, against `main` `19776343d`, 02 to 03-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/vc1-voice-command`, Postgres 54331, app 3031; `integrate.sh` on 54340): prepped
+`main` was still `19776343d` at the end of this lane (HR3 has not merged).
+- **Merged:** `0f99737d0` merges `origin/main` `19776343d` (#363, the list cursors; HR2 #364) into the branch tip `b8ca8710a` (saved in `../vc1-voice-command-premerge.sha`) with a merge commit. `pnpm install --offline --frozen-lockfile` reported "Lockfile is up to date"; the lockfile is unchanged.
+- **Conflicts:**
+  - `en.json`: resolved with `merge-json.py`; no key changed on both sides.
+  - The copy-lint config: resolved with `merge-copylint.py`; 405 button names, none twice.
+  - `screens/audit.ts` (`STATE_GROUP_OF`) and the machine registry (`MACHINES`, `MACHINES_IN_USE`): resolved with `merge-union.py`, VC1's `voice_command` first, then HR2's `regularisation`. Each printed hunk was read; no marker is left.
+  - The journal, the four `0345` to `0348` snapshots, `erd.md`, `data-dictionary.md` and `docs/state-machines/readme.md` were taken from `main`, then renumbered and generated again.
+- **Migrations:** `renumber-migrations.mjs origin/main b8ca8710a` moved them after HR2's 0348:
+
+  | Was | Now |
+  |---|---|
+  | `0345_vc1_voice_command` | `0349_vc1_voice_command` |
+  | `0346_vc1_voice_command_rls` | `0350_vc1_voice_command_rls` |
+  | `0347_vc1_voice_command_one_confirmed` | `0351_vc1_voice_command_one_confirmed` |
+  | `0348_vc1_voice_command_group_lock` | `0352_vc1_voice_command_group_lock` |
+
+  - Each moved SQL file is byte for byte the slice's own, and no stale `034x_vc1_*` file is left.
+  - Journal times come after 0348's `1796209709731` (0349 at `1796209710731`). The journal rises in time with no repeated tag.
+  - The snapshots chain from 0344 to 0352, and 0344 to 0348's are `main`'s. 0352's snapshot holds `voice_commands` and HR2's tables.
+  - `pnpm db:generate`: "No schema changes, nothing to migrate".
+  - DATABASE §6's `voice_commands` row now says "Built (0349)". `pnpm db:docs` (the data dictionary says "created in 0349") and `machines:docs` (31 files) ran after it. No other document cites VC1's numbers; the earlier reports' numbers are left as written.
+- **Redefinitions checked against `main`'s latest** (HR2's 0345 to 0348 redefine none of VC1's objects):
+  - No HR2 migration names `voice_sessions`, `voice_command`, `lead_anonymise_scope` or `platform_only_permissions`. HR2's 0345 names `entities` and `principals` only as targets of its own foreign keys, and changes neither table.
+  - `voice_sessions_mode_check` (0349): `main`'s only definition is still V2's 0189, `('teach', 'ask')`; 0349 keeps both values and adds `command`.
+  - The anonymisation scope: still 0142's table, with AU1's `lead_anonymise_scope_drop_traces` (0323) and VC1's `lead_anonymise_scope_drop_voice_commands`. VC1's functions `app.drop_anonymised_voice_commands()`, `app.voice_command_confirm_minutes()`, `app.voice_command_session_ok()`, `app.voice_commands_guard()` and `app.voice_command_group_lock()` appear nowhere on `main`.
+  - `VOICE_SESSION_MODES` is `main`'s `['teach', 'ask']` plus `'command'`. The agent refusal sweep keeps every entry of `main` plus VC1's, and repeats the same 14 keys as `main` does, none new.
+  - HR3 (0349, 0350) has not merged. When it does, VC1 moves again, and its migrations redefine none of VC1's objects.
+- **Keys used twice:** none.
+  - `en.json`, read raw for keys repeated in one object, has none.
+  - In `audit.ts`, no field has two kinds and no pair is repeated.
+  - `testing/index.ts` and `grants.test.ts` have no repeats. `enum-sync.test.ts` repeats the same values as `main` (`closed`, `rejected`, `rma_raised`).
+  - Matrix fixture offsets: HR2 adds `0xb5`, `0xcb` to `0xce`, `0xd8` and `0xdb`, and VC1 uses `0xa9` and `0xaa`, so none collide.
+- **Typecheck right after the merge** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`. Lint took 7m19s. Prettier found nothing.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`:
+  - contracts 355 (29 files); db 200 (16 files); domain 3659 (143 files); web 1468 passed and 1 skipped (199 files);
+  - ui 107; tokens 146; copy-lint 17; voice 51; voice-agent 36; tally-connector 68 passed and 1 skipped; field 68.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)` on the first run; `fail-closed`'s `pin_codes` case passed, so no cache was moved:
+  - db 2824 passed (90 files); domain 2210 passed (148 files); web 595 passed and 2 skipped (52 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`:
+  - audit rc=0 (5 moderate, already reviewed and ignored); build `Tasks: 2 successful, 2 total` (0 cached).
+  - jsbudget: "Every page is within its budget (110 pages)", with no budget changed. `/voice` measures 192.4 kB against 201, `/inventory/serials/[id]` 226.9 against 239.
+  - gitleaks: rc=0 (31 commits scanned, no leaks found); `.env` back in place.
+- **Journeys and Linux baselines:** each project ran in full, which covers the home and menu pictures HR2 changed. Each run used a fresh database (`fresh-db.sh shakti-pg-vc1-voice-command 54331`) with `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`, then a second fresh database without updating:
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 329 passed, 1 skipped (10.5m); no picture changed | 329 passed, 1 skipped (10.4m), nothing changed |
+  | desktop-dark | 313 passed, 17 skipped (9.6m); no picture changed | 313 passed, 17 skipped (9.4m), nothing changed |
+  | phone | 313 passed, 17 skipped (8.6m); no picture changed | 313 passed, 17 skipped (8.3m), nothing changed |
+
+  `voice-command.spec.ts` (both cases), `voice.spec.ts`, HR2's `attendance.spec.ts` and the home pictures' `targets.spec.ts` passed in every run, with no retry and no flaky case.
+- **The pictures:** none is new or changed. HR2's menu entry and home pictures came in with `main`, and VC1 changes neither the menu nor the home screens; its voice pictures mask the side menu. The picture commit was not made, since it would have been empty.
+- **For the lead:**
+  - The branch changes no checks file.
+  - The `shrink-0` on VC1's choice radio (`voice-commands.tsx:187`) is still open, as before.
+  - The `fail-closed` `pin_codes` order dependence recorded in the entry above remains a follow-up.
