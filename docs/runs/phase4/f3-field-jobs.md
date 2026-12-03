@@ -486,3 +486,26 @@ On the scratch branch `prep/f3-field-jobs`, made from `feat/f3-field-jobs` at `3
 - `unit`: `=== INTEGRATION PARTIAL (unit)`; 12 of 12 tasks, 0 cached: domain 3,696 (143 files), web 1,468 and 1 skipped (199 files), contracts 355, db 201, tokens 146, ui 107, tally-connector 68 and 1 skipped, voice 51, voice-agent 36, copy-lint 17; the field app's jest 91 in 19 suites.
 - `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`. db 2,836 passed (90 files); domain 2,227 passed (149 files); web 601 passed and 2 skipped (53 files); `db:verify`: "every migration is applied as it is on disk". No rerun needed.
 - `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: only the five moderate advisories already reviewed. Build passed. `js-budget`: "Every page is within its budget (110 pages)", `/admin/activity` 236.2 kB against 243 without F3's raise, the project page 224.1 kB against 235; F3 has no page of its own in the budget. Gitleaks: no leaks in the branch's 74 commits.
+
+**Journeys and Linux baselines** (`e2e:snap`, the Linux image, each run on a fresh slot database by `fresh-db.sh shakti-pg-f3-field-jobs 54331`, the e2e seed migrating and seeding it; the whole set of journeys per project; every journey passed in every run, among them `dispatch.spec.ts`, `inventory.spec.ts`, `stock-counts.spec.ts`, `stock-valuation.spec.ts` and `field-jobs.spec.ts`, 18 cases per project, with F3's three seeded deliveries in company 1):
+
+| Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+|---|---|---|
+| desktop-light | 332 passed, 1 skipped; 7 changed, none new | 332 passed, 1 skipped, nothing changed |
+| desktop-dark | 316 passed, 17 skipped; 7 changed, none new | 316 passed, 17 skipped, nothing changed |
+| phone | 316 passed, 17 skipped; 1 changed, none new | 316 passed, 17 skipped, nothing changed |
+
+The skips are the journeys that run in one project only, and `documents.spec.ts`'s upload, which needs the OCR model this server lacks.
+
+**Every changed picture, opened and compared with its committed version** (a difference box per picture, and the region side by side). Each is one the merge took from `main`, or one of F3's own whose menu moved; F3's other pictures (`project-page`, `costs-tab`, `qc-waiting`, `field-signature`, `schedule-visit-clash`, `visit-book-from-free-times`, and every phone picture but `roles`) stand as F3 made them, since neither `main` nor VC1 changed them, and the comparison's 300-pixel allowance would have caught any change.
+- The Survey tab beside Documents in the project tab bar (`main`'s pictures lacked it): `project-page-engineer`, `qc-engineer` and `subsidy-tab`, light and dark; nothing else moves.
+- `roles` (light, dark and phone): the counts of the roles granted F3's `inventory.dispatch.arrive` go up by one over `main`'s (which HR2 had already moved), for example 85 to 86, 48 to 49, 23 to 24, 26 to 27, 12 to 13.
+- `projects-engineer` (light and dark): Ravi Meena's list shows F3's three seeded journey projects (JRN/PRJ/2098-99/0161 to 0163, "Journey field survey customer") above the three `main`'s picture shows, as at the prep of 02-12-2026.
+- `field-survey` and `field-arrival` (light and dark), F3's own: only the menu's mask runs 34 px further down (the Project Manager's and the Inventory Manager's menus are longer on `main`, with the menu slice and HR2's entry); the Survey tab, the photos and the arrival line are as reviewed.
+
+**For the lead:**
+- The prep's commits on `prep/f3-field-jobs`: `d39ec4949` (merge of `main` `fbc80351c`), `f82238cb2` (merge of VC1's head `fba3bb18b`, the migrations at 0353 and 0354), `e7f4b7b9b` (the Activity log's raise dropped), `83778d5b3` (the lint fix), `874756796` (the baselines), and this entry. The tree at the baselines commit is `deaed65b4fc3896a109e03bb07d5c481373539a8`; the tree at this entry's commit is given in the lane's report.
+- 0343 and 0344 stay folded into 0342 (now 0354), as the lead decided at the prep of 02-12-2026; nothing was folded again.
+- When AG1, J10 and J8 merge first (each from 0353), F3's two migrations move again after the last of theirs; the renumbering then runs against `main` with `3633861c8` as the premerge commit, and DATABASE's eight F3 citations (0353 for the tables and `files.captured_*`, 0354 for the definers) move with them. Re-check `app.documents_missing()`, `app.file_purpose_grant()` and `app.dispatch_deliver()` against whatever those three slices add.
+- The lint fix is in a test file only; a later slice that iterates `Object.values(commands)` under the type-aware rules in the domain package can meet the same heap limit (`apps/web`'s `errors-catalogue.test.ts` and `audit.test.ts` do it today and fit).
+- `pnpm install --offline --frozen-lockfile` ran in this VM this time.
