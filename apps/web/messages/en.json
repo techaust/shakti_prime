@@ -1021,6 +1021,7 @@
     "settingsDocumentRequirements": "Document requirements",
     "inventoryCounts": "Stock counts",
     "stockValuationChecks": "Month-end stock check",
+    "inventoryHome": "Inventory overview",
     "inventoryDispatch": "Dispatch",
     "reconciliation": "Reconciliation",
     "projectsDocuments": "Documents to check",
@@ -1150,6 +1151,7 @@
       "settingsDocumentRequirements": "Choose the documents each step of a project needs, and which must be filed.",
       "inventoryCounts": "Count the stock in a hub, review what differs and post the count.",
       "stockValuationChecks": "Set Tally's closing stock value beside the stock value in Shakti Prime at each month end.",
+      "inventoryHome": "What waits on the stores today, figure by figure",
       "inventoryDispatch": "Pick, pack and send orders, record e-way bills and confirm arrival.",
       "reconciliation": "Link the Tally records that could not be matched to their orders.",
       "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
@@ -11400,5 +11402,140 @@
       "notSent": "Not sent yet",
       "answerDays": "Usual days from sending to answer (median)"
     }
+  },
+  "inventoryHome": {
+    "title": "Inventory overview",
+    "intro": "What waits on the stores today, for each company. Open a figure to see its list.",
+    "groups": {
+      "dispatch": "Dispatch",
+      "purchasing": "Purchasing",
+      "counts": "Counts and warranty",
+      "health": "Stock health"
+    },
+    "figures": {
+      "toPick": "Dispatches to pick",
+      "ready": "Ready to leave",
+      "ewayLapsing": "E-way bills running out",
+      "reorderAlerts": "Reorder alerts",
+      "awaitingApproval": "Orders waiting for approval",
+      "overdueOrders": "Purchase orders overdue",
+      "receiptsToday": "Goods received today",
+      "openCounts": "Stock counts open",
+      "openClaims": "Warranty claims open",
+      "supplierClaims": "Claims with the supplier",
+      "belowReorder": "Below reorder level",
+      "noMovement": "No movement in {days} days",
+      "inQuarantine": "Held in quarantine"
+    },
+    "hiddenByCount": "Some shelves are being counted. Their stock is left out until the count ends.",
+    "loading": "Reading stock health",
+    "reportsLink": "Stock reports",
+    "views": "Home views",
+    "ownView": "Overview",
+    "inventoryView": "Inventory"
+  },
+  "inventoryReports": {
+    "title": "Stock reports",
+    "intro": "Stock, movements, ageing, backorders and purchase orders, one company at a time.",
+    "library": "Reports",
+    "entries": {
+      "stock_on_hand": {
+        "title": "Stock on hand",
+        "line": "What each hub holds of each item, by category, with what is free and in quarantine."
+      },
+      "movements": {
+        "title": "Stock movements",
+        "line": "How much moved for each reason in a period, and each movement of one reason."
+      },
+      "ageing": {
+        "title": "Stock ageing",
+        "line": "Each item held, with its last movement and the days since, oldest first."
+      },
+      "backorders": {
+        "title": "Backorders",
+        "line": "What confirmed orders still wait for, oldest first, with the date stock is expected."
+      },
+      "purchase_orders": {
+        "title": "Purchase orders and receipts",
+        "line": "Orders made in a period against what was received, for each vendor."
+      },
+      "valuation": {
+        "title": "Stock value",
+        "line": "What the stock was worth at the end of a day, at its own costs."
+      }
+    },
+    "filters": "Filters",
+    "company": "Company",
+    "hub": "Hub",
+    "allHubs": "All hubs",
+    "category": "Category",
+    "allCategories": "All categories",
+    "binKind": "Kind of bin",
+    "allBinKinds": "All kinds of bin",
+    "which": "Items",
+    "allItems": "All items",
+    "belowReorderOnly": "Below reorder level only",
+    "noMovementOnly": "No movement in {days} days only",
+    "from": "From",
+    "to": "To",
+    "reason": "Kind of movement",
+    "allReasons": "Each kind, counted",
+    "view": "Show",
+    "views": {
+      "vendors": "Each vendor",
+      "overdue": "Overdue orders"
+    },
+    "apply": "Show report",
+    "columns": {
+      "code": "Code",
+      "item": "Item",
+      "category": "Category",
+      "hub": "Hub",
+      "unit": "Unit",
+      "onHand": "On hand",
+      "reserved": "Reserved",
+      "free": "Free",
+      "inQuarantine": "In quarantine",
+      "reorderLevel": "Reorder level",
+      "onOrder": "On order",
+      "reason": "Kind of movement",
+      "movements": "Movements",
+      "items": "Items",
+      "valueIn": "Value in",
+      "valueOut": "Value out",
+      "movedAt": "Date",
+      "qty": "Quantity",
+      "serial": "Serial",
+      "from": "From",
+      "to": "To",
+      "value": "Value",
+      "hubs": "Hubs",
+      "lastMoved": "Last movement",
+      "daysSince": "Days since",
+      "noMovement": "No movement",
+      "waiting": "Waiting",
+      "since": "Waiting since",
+      "order": "Order",
+      "expected": "Expected",
+      "vendor": "Vendor",
+      "orders": "Orders",
+      "lines": "Lines",
+      "linesReceived": "Received in full",
+      "linesPart": "Part received",
+      "linesOpen": "Nothing received",
+      "overdue": "Overdue",
+      "ordered": "Value ordered",
+      "received": "Value received",
+      "status": "Status"
+    },
+    "period": "From {from} to {to}",
+    "empty": "Nothing matches these filters.",
+    "firstPage": "First page",
+    "nextPage": "Next page",
+    "pages": "Pages of the report",
+    "yes": "Yes",
+    "download": "Download file",
+    "fileName": "{report} {date}.csv",
+    "downloaded": "Your file is ready."
   }
 }

@@ -35,11 +35,16 @@ import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { TARGET_METRICS } from '../../../screens/contract-values';
 import {
+  hasInventoryTab,
   homeSections,
   periodParam,
   sectionEntities,
   type HomeSection,
 } from '../../../screens/home';
+// H4: the Inventory home's figures, as a section and as a view.
+import { InventoryHome } from '../../../components/inventory/home';
+import { HomeTabs } from '../../../components/inventory/home-tabs';
+import { homeCompanies, homeView } from '../../../screens/inventory-home';
 import { visibleNav } from '../../../screens/menu-access';
 import { firstFailure } from '../../../screens/result';
 
@@ -183,6 +188,7 @@ export default async function HomePage({
   const auth = await getTranslations('auth.home');
   const nav = await getTranslations('nav');
   const roles = await getTranslations('roles');
+  const inventoryWords = await getTranslations('inventoryHome');
   const active =
     principal.entityIds.length === 1
       ? access.entities.find((e) => e.entityId === principal.entityIds[0])
@@ -195,6 +201,17 @@ export default async function HomePage({
   const period = periodParam(query.period);
   const metricParam = typeof query.metric === 'string' ? query.metric : undefined;
   const metric = TARGET_METRICS.find((m) => m === metricParam) ?? 'calls';
+  // H4: the companies where the person reads stock, for the Inventory section and view.
+  const stockCompanies = homeCompanies(principal.entityIds, access.entities);
+  const inventoryHome = (entityIds: readonly number[]) => (
+    <InventoryHome
+      companies={stockCompanies.filter((c) => entityIds.includes(c.entityId))}
+      noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}
+      headingLevel={3}
+    />
+  );
+  const tabs = hasInventoryTab(held, stockCompanies.length);
+  const view = tabs ? homeView(query.view) : 'own';
   const part: Record<HomeSection, React.ReactNode> = {
     caller: <CallerPart companies={companies} />,
     lead: (
@@ -208,6 +225,14 @@ export default async function HomePage({
     manager: <ManagerPart companies={companies} />,
     accounts: <AccountsPart companies={companies} />,
     executive: <ExecutivePart companies={companies} />,
+    inventory: (
+      <section aria-labelledby="home-inventory" className="flex flex-col gap-3">
+        <h2 id="home-inventory" className="text-h3">
+          {nav('inventoryHome')}
+        </h2>
+        {inventoryHome(entitiesOf('inventory'))}
+      </section>
+    ),
   };
   return (
     <Page
@@ -227,11 +252,22 @@ export default async function HomePage({
         </>
       }
     >
-      {held.map((section) => (
-        <div key={section} className="flex flex-col gap-6">
-          {part[section]}
-        </div>
-      ))}
+      {tabs ? (
+        <HomeTabs
+          current={view}
+          label={inventoryWords('views')}
+          own={inventoryWords('ownView')}
+          inventory={inventoryWords('inventoryView')}
+        />
+      ) : null}
+      {/* H4: the Inventory view reads only its own figures, in place of the person's sections. */}
+      {view === 'inventory'
+        ? inventoryHome(stockCompanies.map((c) => c.entityId))
+        : held.map((section) => (
+            <div key={section} className="flex flex-col gap-6">
+              {part[section]}
+            </div>
+          ))}
       <section aria-labelledby="home-shortcuts" className="flex flex-col gap-3">
         <h2 id="home-shortcuts" className="text-h3">
           {t('shortcutsTitle')}
