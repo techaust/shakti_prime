@@ -139,7 +139,7 @@ export const alertLateStep = defineCommand({
       ctx.now,
       d.stepSlaDays,
     );
-    if (clock === undefined || !clock.late) {
+    if (!clock?.late) {
       throw new DomainError('conflict', 'the step has not run past its days', {
         reason: 'sla_step_not_late',
       });

@@ -170,4 +170,31 @@ Shared registration points take one line or one block each, kept together under 
 
 ## Report
 
+### 03-12-2026, the lead's cloud VM (early check)
+Opus 5.5 at high. `main` taken in by a merge commit (`48ea8bbf`, main at `d9fc9b04`, last migration 0352); migrations 0353 (generated) and 0354 (custom), journal times after main's.
+
+**Built:**
+- Contracts: `packages/contracts/src/projects/orchestrator.ts` (`ORCHESTRATOR_ACTION_TYPES`, `OrchestratorVisitProposalInput` = J5's input without `overrideReason`, `SlaAlertInput`, `SlaDismissInput`, `SlaAlertDto`); `project` in `INBOX_SUBJECT_TYPES`, `unknown_slot` in `AGENT_FILTER_REASONS`, a `crew` summary kind; event `projects.sla.alerted`; notice `project_step_late` (subject `project_sla_alert`, payload `projectId`); `projects.sla.alerted` in `NotifyEventInput`; `project` in the executed event's subject.
+- Table `project_sla_alerts` (0353) with RLS, guard and definers (0354): `app.project_sla_alert_record()`, `app.orchestrator_open_steps()`, `app.notice_sla_people()`, and `app.agent_note_reversal()` from 0321's body with every line kept and the two AG2 branches. Widened (NOT VALID): `inbox_items_subject_type_check`, `agent_run_traces_subject_type_check`, `agent_runs_filter_reason_check`, `notifications_type_check`, `notifications_subject_type_check`, `notification_preferences_type_check`. Partial index `agent_actions_project_open_idx`.
+- Commands `projects.sla.alert` and `projects.sla.dismiss` (`commands/projects/sla-alerts.ts`); the `recordReversal()` line in J5's `projects.slot.cancel`; the `REVERSALS` entries; the three action types; the project subject in `agents.run.record`; the notify branches (`projects.sla.alerted`; `agent_acted` for a project through `app.notice_project_people()`).
+- `projects/sla.ts` (the clock); `ai/orchestrator/` candidates, facts, prompt, filter, evaluate and run; `AGENT_DEFAULTS.orchestrator` and the Shadow start; `scripts/eval-orchestrator.ts` (no `package.json` line: G6).
+- Registration: the testing list, the matrix fixture and rule, `NARROWER`, `enum-sync`, the refusal sweep (`projects.sla.dismiss` among the people-only inputs; a case refusing the Orchestrator J5's confirm, move, cancel and done, J1's step completion, J7's file, reject and request, and J9's `projects.visit.*`), the audit labels, the web names, the notify route, the `en.json` words, DATABASE §6.6 and `pnpm db:docs`.
+
+**Tests added:** `projects/sla.test.ts` 11; `ai/orchestrator/candidates.test.ts` 6, `filter.test.ts` 7, `orchestrator-sets.test.ts` 30 (14 eval, 14 injection; every injection case ends filtered or with nothing); `action-types.test.ts` +1; `tests/commands/orchestrator.test.ts` 12; `db/tests/security/project-sla-alerts.test.ts` 6; the sweep +3.
+
+**Checks:** domain, db and web typecheck clean; the orchestrator unit tests 72 passed; the db security files `project-sla-alerts`, `role-entity-matrix`, `grants` and `enum-sync` 480 passed; the domain files `orchestrator`, `agent-refusals`, `agent-autonomy` and `schedule` 134 passed (after the fixes, the re-run files 378 + 12 passed); copy-lint clean; `format:check` clean; eslint on each touched folder (two findings fixed and re-run). The whole `test:security` has not run yet (the VM's lock); it runs before `done`.
+
+**Decisions the brief did not settle:**
+1. The SLA days are one named default, `AGENT_DEFAULTS.orchestrator.stepSlaDays = 7` (the lead's note on question 1 (a)), not a keyed `WORKSHOP_DEFAULTS.projects.stepSlaDays`; workshop item PROJ-5 for the owner. `slaRepeatDays` 3 and `documentChaseDays` 3 sit beside it.
+2. An alert with no owner keeps `recipient_id` null; the notify worker then tells the General Managers, and also when the owner can no longer receive the company's notices.
+3. The dismissal is a once-only stamp held by the guard (as J7's close), with no state machine.
+4. `unknown_slot` widens `agent_runs_filter_reason_check` too (one more object for the merge's check).
+5. "Still open" is an Orchestrator action in state `proposed`; shadowed ones do not hold the next run (a new event or day records Shadow again).
+6. J5's slot finder offers engineers only, so `C1…` crew labels and crew names reach the prompt only in the sets.
+7. The model's reason is one of five codes (`shortest_trip`, `earliest_day`, `only_time`, `no_visit_needed`, `no_time_fits`); `none` must carry one of the last two.
+8. `agent_acted` for a project goes through `app.notice_project_people()` (the owner, else the company's project writers), for an executed alert as well.
+9. A run with no candidate records nothing.
+
+**Found outside the slice:** J5's `schedule_slots_confirmed_check` requires `confirmed_at` to be null on a cancelled visit, so `projects.slot.cancel` of a confirmed visit fails with 23514 although the machine allows it. The reversal branch counts a cancel only while `confirmed_at` is null, so J5's fix should keep `confirmed_at` on cancel (the check as an implication); until then "a cancel after confirmation does not demote" cannot be tested end to end (the test checks a confirmation does not demote).
+
 ## Review
