@@ -1282,3 +1282,46 @@ export interface VoiceCommandJourneySeed {
   /** The customer of each project's callback lead, whose page lists the task once confirmed. */
   callbackAccounts: Record<ProjectName, string>;
 }
+
+/**
+ * J11's handover journeys (project-handover.spec.ts), written by the seed
+ * (`e2e/setup/project-handover.ts`) afresh each run, in company 1: per journey project, a standard
+ * project of a customer of its own with every step done, whose order delivered two of the dispatch
+ * journeys' pumps, which the Project Manager completes; and a PM Surya Ghar project handed over
+ * five years ago whose maintenance contract is due, which the General Manager renews. One more
+ * PM Surya Ghar project, whose contract has ended, is only ever shown. Every name and number here
+ * is a test value for these journeys alone.
+ */
+export const HANDOVER_JOURNEY = {
+  entityId: 1,
+  completed: {
+    'desktop-light': 'JRN/PRJ/2098-99/0161',
+    'desktop-dark': 'JRN/PRJ/2098-99/0162',
+    phone: 'JRN/PRJ/2098-99/0163',
+  },
+  completedIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2eb0100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2eb0101',
+    phone: '01990000-0000-7000-8000-0000e2eb0102',
+  },
+  /** The two pumps' serials of each completed project: the tag, then 1 and 2. */
+  serialPrefix: {
+    'desktop-light': 'JHS-DL-',
+    'desktop-dark': 'JHS-DD-',
+    phone: 'JHS-PH-',
+  },
+  due: {
+    'desktop-light': 'JRN/PRJ/2098-99/0171',
+    'desktop-dark': 'JRN/PRJ/2098-99/0172',
+    phone: 'JRN/PRJ/2098-99/0173',
+  },
+  ended: 'JRN/PRJ/2098-99/0180',
+  customer: 'Journey handover customer',
+  rooftop: {
+    'desktop-light': 'Journey rooftop, light',
+    'desktop-dark': 'Journey rooftop, dark',
+    phone: 'Journey rooftop, phone',
+  },
+  endedCustomer: 'Journey rooftop, ended',
+  village: 'Journey village',
+} as const;

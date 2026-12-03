@@ -86,6 +86,8 @@ import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
 import { ensureQcJourneys } from './qc-costs';
+// J11 handover, warranty and the CMC register
+import { ensureHandoverJourneys } from './project-handover';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
@@ -1031,6 +1033,12 @@ await ensureSubsidyJourneys({
 // J6 QC checklists and cost lines
 progress('the quality check and cost journeys');
 await ensureQcJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+});
+// J11 handover, warranty and the CMC register, after the stock and dispatch journeys.
+progress('the handover journeys');
+await ensureHandoverJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
 });

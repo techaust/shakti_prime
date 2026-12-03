@@ -166,8 +166,10 @@ async function HandoverTab({
     projectId: view.project.id,
   });
   if (!handover.ok) return <FailureMessage failure={firstFailure(handover)} />;
+  // Drawn afresh once the handover is recorded (the project completed on this screen).
   return (
     <HandoverPanel
+      key={handover.data.handover?.id ?? 'before'}
       initial={handover.data}
       projectNo={view.project.projectNo}
       canPrepare={canPrepare}

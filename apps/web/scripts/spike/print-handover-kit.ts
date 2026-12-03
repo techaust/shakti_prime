@@ -51,6 +51,8 @@ async function phonePhoto(sharpness: 'smooth' | 'noise'): Promise<Buffer> {
       width: 4000,
       height: 3000,
       channels: 3,
+      // The noise covers the whole picture; the background is never seen.
+      background: { r: 255, g: 255, b: 255 },
       noise: { type: 'gaussian', mean: 200, sigma: 40 },
     },
   });

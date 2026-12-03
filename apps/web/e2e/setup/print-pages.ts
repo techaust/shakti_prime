@@ -9,11 +9,13 @@ import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
   spikeBinLabels,
   spikeCompany,
+  spikeHandoverKit,
   spikeLabels,
   spikePackageLabels,
   spikeProforma,
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
+import { renderHandoverKit } from '../../src/print/handover-kit-template';
 import { renderLabelsHtml } from '../../src/print/label-template';
 import { renderLetterheadProof } from '../../src/print/letterhead-proof-template';
 import { renderProforma } from '../../src/print/proforma-template';
@@ -29,6 +31,7 @@ export const PRINT_PAGES = [
   'label-bin',
   'label-package',
   'proforma',
+  'handover-kit',
 ] as const;
 
 const picture = (width: number, height: number, colour: [number, number, number]): PrintImage => ({
@@ -56,6 +59,12 @@ export async function writePrintPages(): Promise<void> {
     ),
     // FN1: the proforma, on the same letterhead.
     proforma: renderProforma({ ...spikeProforma(), company }).html,
+    // J11: the handover kit, with six warranty cards and its commissioning report as a photo.
+    'handover-kit': renderHandoverKit(
+      spikeHandoverKit(6, picture(1200, 1600, [232, 236, 240])),
+      company,
+      '2026-12-03',
+    ).html,
   };
   mkdirSync(PRINT_PAGES_DIR, { recursive: true });
   for (const name of PRINT_PAGES) writeFileSync(join(PRINT_PAGES_DIR, `${name}.html`), pages[name]);

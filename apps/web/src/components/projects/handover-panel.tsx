@@ -4,7 +4,7 @@ import type { HandoverMilestone, ProjectHandoverDto } from '@shakti/contracts';
 import { Button, CardList, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { getProjectHandover, prepareHandoverKit } from '../../actions/project-handover';
 import { formatDate } from '../../screens/format';
 import {
@@ -323,9 +323,12 @@ function DateOrNot({ day }: { day: string | null }) {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id} className="text-lg font-semibold">
+        {title}
+      </h2>
       {children}
     </section>
   );
