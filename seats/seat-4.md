@@ -322,3 +322,11 @@ run_file: docs/runs/phase6/ag2-orchestrator.md
 wait_for: none
 done_when: report: ag2-orchestrator prepped after HR3
 note: first prep against today's main (0e0856ac1: HR3 #365, #370, J10, VC1 merged; or later). Take origin/main by a merge commit (slice-integration §5); renumber this slice's migrations after main's last (0357) with renumber-migrations.mjs, journal times after main's; db:generate no changes; DATABASE's numbers corrected. Redefinitions against main's latest, every line kept: app.agent_note_reversal() (AU1's 0321 or later) plus AG2's branches, app.platform_only_permissions() (HR3's 0357), the notice checks, J5's and J9's schedule objects, #370's cancelSlot. js-budget.json: the menu slice has merged; drop any raise of a shared page that passes without it; new pages at measure plus 5 % with the measure. Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify (J9's visits race test and fail-closed's pin_codes case are known: rerun once, clearing db's vitest results cache for the latter). Report: ag2-orchestrator prepped after HR3. J8 (0358–0359) and AG1 merge before it: the lead renumbers at its pull request.
+
+lane: 413
+role: prep
+branch: feat/ag2-orchestrator
+run_file: docs/runs/phase6/ag2-orchestrator.md
+wait_for: none
+done_when: report: ag2-orchestrator prepped after HR3, the seed fixed
+note: continue AG2's prep (blocked on the phone journeys: AG2's seed puts nine projects in J5's waiting-for-a-visit queue and J5's schedule.spec.ts:30 times out behind them). The lead's decision: AG2's journey seed (ensureOrchestratorJourneys) keeps its projects out of every other journey's queues and lists: seed them in a company J5's and J9's journeys do not view (the Executive, who holds every company, can drive AG2's journey there; add no journey person to users.ts), or, if AG2's journey needs a company-1 Project Manager, seed only as many projects as its own cases need (not nine) with no step waiting on the queue's days; say which you did. Then remake the pictures that change (visit-book-from-free-times on each project, any of AG2's own), and run the journeys again: each project on a fresh database, update then verify in full; J5's schedule.spec.ts must pass on phone in the full run. Report: ag2-orchestrator prepped after HR3, the seed fixed.
