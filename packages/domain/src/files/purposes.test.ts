@@ -35,6 +35,8 @@ describe('file purposes', () => {
         'expense_receipt',
         'arrival_photo',
         'challan_pdf',
+        // J10: a gate's DISCOM pack, stored by the render worker.
+        'discom_pack_pdf',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({

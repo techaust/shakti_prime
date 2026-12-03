@@ -148,7 +148,17 @@ export const serials = pgTable(
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     warrantyUntil: date('warranty_until'),
     supplierWarrantyUntil: date('supplier_warranty_until'),
+    /**
+     * When a DCR-required dispatch last took the serial out through its gate (J8, stamped by
+     * `app.dispatch_depart()`).
+     */
     dcrValidatedAt: timestamp('dcr_validated_at', { withTimezone: true }),
+    /**
+     * The DCR certificate number of a DCR item's serial (J8), typed or scanned at receipt
+     * (`app.serial_dcr_receipt()`) or corrected (`app.serial_dcr_set()`); never cleared once set.
+     * Not unique: a manufacturer's certificate usually covers a batch of modules.
+     */
+    dcrCertificateNo: text('dcr_certificate_no'),
     ...timestamps,
     ...actorsRequired,
   },
@@ -158,6 +168,10 @@ export const serials = pgTable(
     check(
       'serials_state_check',
       sql`${t.state} in ('in_stock', 'reserved', 'picked', 'in_transit', 'with_customer', 'faulty', 'with_supplier', 'scrapped')`,
+    ),
+    check(
+      'serials_dcr_certificate_no_check',
+      sql`${t.dcrCertificateNo} is null or (${t.dcrCertificateNo} = btrim(${t.dcrCertificateNo}) and char_length(${t.dcrCertificateNo}) between 1 and 80 and ${t.dcrCertificateNo} !~ '[[:cntrl:]]')`,
     ),
     check(
       'serials_serial_no_check',

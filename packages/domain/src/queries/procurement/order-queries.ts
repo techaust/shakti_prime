@@ -227,6 +227,8 @@ interface LineRow extends Record<string, unknown> {
   itemName: string;
   isSerialTracked: boolean;
   serialPattern: string | null;
+  // J8: the receive screen offers the DCR certificate number for a DCR item's line.
+  isDcr: boolean;
   qty: string;
   purchaseUnit: string;
   stockUnit: string;
@@ -278,7 +280,7 @@ async function readOrder(
   const lines = (await ctx.tx.execute(sql`
     select l.id, l.line_no as "lineNo", l.item_id as "itemId", i.sku, i.name as "itemName",
            i.is_serial_tracked as "isSerialTracked", i.serial_pattern as "serialPattern",
-           l.qty::text as qty, l.purchase_unit as "purchaseUnit", i.unit as "stockUnit",
+           i.is_dcr as "isDcr", l.qty::text as qty, l.purchase_unit as "purchaseUnit", i.unit as "stockUnit",
            l.unit_factor::text as "unitFactor", l.qty_received::text as "qtyReceived", l.hsn,
            l.tax_rate_id as "taxRateId", l.tax_rate_pct::text as "taxRatePct"
       from po_lines l join items i on i.id = l.item_id
@@ -611,7 +613,9 @@ export async function purchaseOrderForPrint(
   if (!print || !company || !vendor || !ctx.entityIds.includes(print.order.entityId)) {
     return undefined;
   }
-  const order = withRates(orderDtoOf(print.order, print.lines, now), print.lines, print.rates);
+  // J8: the print loader does not read the DCR flag, which the PDF never prints.
+  const lines = print.lines.map((l) => ({ ...l, isDcr: Boolean(l.isDcr as unknown) }));
+  const order = withRates(orderDtoOf(print.order, lines, now), lines, print.rates);
   return { ...printDataOf(order, company, vendor), order };
 }
 

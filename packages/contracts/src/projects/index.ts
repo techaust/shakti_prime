@@ -10,3 +10,5 @@ export * from './schedule';
 export * from './subsidy';
 // J9 visit booking
 export * from './visits';
+// J10 DISCOM packs
+export * from './discom-packs';
