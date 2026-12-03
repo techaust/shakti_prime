@@ -1,13 +1,16 @@
 // AG2's journey fixtures (`e2e/orchestrator.spec.ts`, docs/03-roadmap-appendix/phase6.md §5),
 // written by the seed on the host, afresh each run, after the WhatsApp document journeys (whose
 // approved `documents_requested` template of company 1 the documents request needs). In company 1,
-// per journey project, three projects of the Project Manager's with the five standard steps open:
-// one waiting for a visit, one whose customer writes on WhatsApp and agreed to messages there, with
-// the survey's papers missing, and one whose survey has waited twenty days. The Project
-// Orchestrator's three action types are set to Needs approval in the company, and its suggestion
-// about each project is recorded through `agents.run.record` as the agent, with no model. Fixed ids,
-// so a run replaces the last; a suggestion an earlier run left open is closed first. Every name
-// here is a test value for these journeys alone.
+// per journey project, one project of the Project Manager's with the five standard steps open,
+// made twenty days ago, whose customer writes on WhatsApp and agreed to messages there. Its survey
+// already has a visit proposed (on the journey's day, in the afternoon), so the project is in no
+// visit queue: J5's and J9's journeys read company 1's queue, and a project waiting there changed
+// their screens (the phone's visit form, 03-12-2026). A proposed visit does not stop the step's
+// clock, which counts only confirmed ones. The Project Orchestrator's three action types are set to
+// Needs approval in the company, and its three suggestions about the project (the installation's
+// visit, the survey's papers, the late survey's alert) are recorded through `agents.run.record` as
+// the agent, with no model. Fixed ids, so a run replaces the last; a suggestion an earlier run left
+// open is closed first. Every name here is a test value for these journeys alone.
 import { ORCHESTRATOR_ACTION_TYPES } from '@shakti/contracts';
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { agentPrincipal, executeCommand, recordAgentRun } from '@shakti/domain';
@@ -18,9 +21,10 @@ const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
 const E = ORCHESTRATOR_JOURNEY.entityId;
 const STEPS = ['survey', 'dispatch', 'install', 'commission', 'handover'];
 const AGENT = 'agent:orchestrator';
-
-type Kind = 'visit' | 'documents' | 'late';
-const KINDS: readonly Kind[] = ['visit', 'documents', 'late'];
+/** The journey project's ids: its project, and its survey (position 1) and installation (3). */
+const projectOf = (p: number): string => id(0x0100 * (p + 1) + 0x0011);
+const surveyOf = (p: number): string => id(0x0100 * (p + 1) + 0x0012);
+const installOf = (p: number): string => id(0x0100 * (p + 1) + 0x0014);
 
 /** Records the agent's suggestion of `actionType` about the project, as the agent. */
 async function suggest(
@@ -115,41 +119,42 @@ export async function ensureOrchestratorJourneys(people: {
                    contact_phone_id, last_inbound_at, created_by)
           values (${thread}, ${E}, ${channel.id}, ${customer.phone.slice(1)}, ${account}, ${phone},
                   now() - interval '1 hour', ${people.projectManager})`;
-        for (const [k, kind] of KINDS.entries()) {
-          const n = base + 0x0010 + k * 0x0010;
-          const order = id(n);
-          const projectId = id(n + 1);
-          const projectNo = ORCHESTRATOR_JOURNEY[kind][project];
-          const made = kind === 'late' ? '20 days' : '1 day';
-          await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type,
-                     tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
-                     tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-            values (${order}, ${E}, ${projectNo.replace('/PRJ/', '/SO/')}, '2098-99', ${account},
-                    'farm', ${tierId('retail')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
-                    now(), ${people.executive}, ${people.executive})`;
-          await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id,
-                     segment, scheme, flow, owner_id, created_at, state_changed_at, created_by)
-            values (${projectId}, ${E}, ${projectNo}, '2098-99', ${order}, ${account},
-                    'farmer_pumps', 'none', 'standard', ${people.projectManager},
-                    now() - ${made}::interval, now() - ${made}::interval, ${people.projectManager})`;
-          for (const [position, key] of STEPS.entries()) {
-            await tx`insert into project_milestones (id, entity_id, project_id, position, key)
-              values (${id(n + 2 + position)}, ${E}, ${projectId}, ${position + 1}, ${key})`;
-          }
+        const order = id(base + 0x0010);
+        const projectId = projectOf(p);
+        const projectNo = ORCHESTRATOR_JOURNEY.project[project];
+        const day = ORCHESTRATOR_JOURNEY.day[project];
+        await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type,
+                   tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+                   tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+          values (${order}, ${E}, ${projectNo.replace('/PRJ/', '/SO/')}, '2098-99', ${account},
+                  'farm', ${tierId('retail')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
+                  now(), ${people.executive}, ${people.executive})`;
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id,
+                   segment, scheme, flow, owner_id, created_at, state_changed_at, created_by)
+          values (${projectId}, ${E}, ${projectNo}, '2098-99', ${order}, ${account},
+                  'farmer_pumps', 'none', 'standard', ${people.projectManager},
+                  now() - interval '20 days', now() - interval '20 days', ${people.projectManager})`;
+        for (const [position, key] of STEPS.entries()) {
+          await tx`insert into project_milestones (id, entity_id, project_id, position, key)
+            values (${id(base + 0x0012 + position)}, ${E}, ${projectId}, ${position + 1}, ${key})`;
         }
+        // The survey's visit, proposed by the Project Manager and not confirmed.
+        await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id,
+                   starts_at, ends_at, state, proposed_by, created_by)
+          values (${id(base + 0x0020)}, ${E}, ${projectId}, ${surveyOf(p)},
+                  ${people.fieldEngineer}, ${`${day}T14:00:00+05:30`}, ${`${day}T15:00:00+05:30`},
+                  'proposed', ${people.projectManager}, ${people.projectManager})`;
       }
     }),
   );
   for (const [p, project] of PROJECTS.entries()) {
-    const base = 0x0100 * (p + 1);
-    const projectOf = (k: number) => id(base + 0x0010 + k * 0x0010 + 1);
-    const surveyOf = (k: number) => id(base + 0x0010 + k * 0x0010 + 2);
+    const projectId = projectOf(p);
     const day = ORCHESTRATOR_JOURNEY.day[project];
     await suggest(
       ORCHESTRATOR_ACTION_TYPES.visit,
-      projectOf(0),
+      projectId,
       {
-        milestoneId: surveyOf(0),
+        milestoneId: installOf(p),
         engineerId: people.fieldEngineer,
         crewId: null,
         startsAt: new Date(`${day}T10:00:00+05:30`).toISOString(),
@@ -159,14 +164,14 @@ export async function ensureOrchestratorJourneys(people: {
     );
     await suggest(
       ORCHESTRATOR_ACTION_TYPES.documents,
-      projectOf(1),
+      projectId,
       { stepKey: 'survey' },
       people.projectManager,
     );
     await suggest(
       ORCHESTRATOR_ACTION_TYPES.sla,
-      projectOf(2),
-      { milestoneId: surveyOf(2) },
+      projectId,
+      { milestoneId: surveyOf(p) },
       undefined,
     );
   }

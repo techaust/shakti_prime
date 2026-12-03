@@ -1269,30 +1269,21 @@ export interface VisitJourneySeed {
 // --- AG2 the Project Orchestrator -------------------------------------------------------------
 
 /**
- * AG2's journeys (orchestrator.spec.ts, setup/orchestrator.ts): per project, in company 1, three
- * projects the Project Manager runs, each with a suggestion of the Project Orchestrator waiting
- * for a decision under Needs approval, recorded through `agents.run.record` as the agent (no model):
- * a visit to the survey by the Field Engineer on the journey's day from 10:00 to 12:00 IST, a
- * request for the survey's missing documents to a customer who writes on WhatsApp and agreed to
- * messages there, and the alert of a survey step twenty days old. No name or number is client
- * data.
+ * AG2's journeys (orchestrator.spec.ts, setup/orchestrator.ts): per project, in company 1, one
+ * project the Project Manager runs, its survey twenty days old with a visit already proposed for
+ * it (so the project waits in no visit queue another journey reads), and three suggestions of the
+ * Project Orchestrator about it waiting for a decision under Needs approval, recorded through
+ * `agents.run.record` as the agent (no model): a visit to the installation by the Field Engineer on
+ * the journey's day from 10:00 to 12:00 IST, a request for the survey's missing documents to a
+ * customer who writes on WhatsApp and agreed to messages there, and the alert of the late survey.
+ * No name or number is client data.
  */
 export const ORCHESTRATOR_JOURNEY = {
   entityId: 1,
-  visit: {
+  project: {
     'desktop-light': 'JRN/PRJ/2098-99/0081',
     'desktop-dark': 'JRN/PRJ/2098-99/0082',
     phone: 'JRN/PRJ/2098-99/0083',
-  },
-  documents: {
-    'desktop-light': 'JRN/PRJ/2098-99/0084',
-    'desktop-dark': 'JRN/PRJ/2098-99/0085',
-    phone: 'JRN/PRJ/2098-99/0086',
-  },
-  late: {
-    'desktop-light': 'JRN/PRJ/2098-99/0087',
-    'desktop-dark': 'JRN/PRJ/2098-99/0088',
-    phone: 'JRN/PRJ/2098-99/0089',
   },
   /** The visit's day in IST, `YYYY-MM-DD`. */
   day: {

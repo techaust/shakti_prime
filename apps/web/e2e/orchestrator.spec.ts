@@ -11,26 +11,35 @@ import {
 import { ORCHESTRATOR_JOURNEY } from './support/users';
 
 // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5, PRD PRJ-04). The seed
-// (`e2e/setup/orchestrator.ts`) gives each journey project, in company 1, three projects of the
-// Project Manager's with a suggestion of the Orchestrator waiting under Needs approval, recorded
-// through `agents.run.record` with no model. The Project Manager approves the visit, sees it
-// proposed on the board and confirms it there; approves the request for the survey's papers,
-// which J7 queues on the customer's chat; a General Manager approves the alert of a late step,
-// and the Project Manager finds its notice and marks it Not needed. No name or number here is
-// client data.
+// (`e2e/setup/orchestrator.ts`) gives each journey project, in company 1, one project of the
+// Project Manager's with three suggestions of the Orchestrator about it waiting under Needs
+// approval, recorded through `agents.run.record` with no model. The Project Manager approves the
+// installation's visit, sees it proposed on the board and confirms it there; approves the request
+// for the survey's papers, which J7 queues on the customer's chat; a General Manager approves the
+// alert of the late survey, and the Project Manager finds its notice and marks it Not needed. No
+// name or number here is client data.
 
 test.describe.configure({ mode: 'serial' });
 
-/** The Agent Inbox's card of the Orchestrator's suggestion about one project. */
-async function cardOf(page: Page, projectNo: string) {
-  await page.goto('/inbox');
-  const card = page
+/** The Agent Inbox's card of one kind of the Orchestrator's suggestions about the project. */
+function cardIn(page: Page, heading: string) {
+  return page
     .getByRole('list', { name: /Suggestions waiting for a decision/ })
     .getByRole('listitem')
-    .filter({ hasText: `For project ${projectNo}` });
+    .filter({ hasText: `For project ${ORCHESTRATOR_JOURNEY.project[projectName()]}` })
+    .filter({ has: page.getByRole('heading', { name: heading }) });
+}
+
+async function cardOf(page: Page, heading: string) {
+  await page.goto('/inbox');
+  const card = cardIn(page, heading);
   await expect(card).toBeVisible();
   return card;
 }
+
+const VISIT = 'Propose a site visit for a project step';
+const DOCUMENTS = 'Ask the customer for missing documents';
+const LATE = 'Tell a project manager a step is late';
 
 function boardOf(day: string) {
   const company = String(ORCHESTRATOR_JOURNEY.entityId);
@@ -42,13 +51,10 @@ test.describe('as the Project Manager', () => {
 
   test('approves a visit, sees it proposed on the board and confirms it', async ({ page }) => {
     const project = projectName();
-    const projectNo = ORCHESTRATOR_JOURNEY.visit[project];
+    const projectNo = ORCHESTRATOR_JOURNEY.project[project];
     const day = ORCHESTRATOR_JOURNEY.day[project];
-    const card = await cardOf(page, projectNo);
-    await expect(
-      card.getByRole('heading', { name: 'Propose a site visit for a project step' }),
-    ).toBeVisible();
-    await expect(card).toContainText('Survey');
+    const card = await cardOf(page, VISIT);
+    await expect(card).toContainText('Installation');
     await expect(card).toContainText('Ravi Meena');
     await expect(card.getByRole('link', { name: 'Open project' })).toBeVisible();
     await expectNoAxeViolations(page);
@@ -75,17 +81,13 @@ test.describe('as the Project Manager', () => {
   });
 
   test('approves a request for the survey’s missing papers', async ({ page }) => {
-    const projectNo = ORCHESTRATOR_JOURNEY.documents[projectName()];
-    const card = await cardOf(page, projectNo);
-    await expect(
-      card.getByRole('heading', { name: 'Ask the customer for missing documents' }),
-    ).toBeVisible();
+    const card = await cardOf(page, DOCUMENTS);
     await expect(card).toContainText('Papers still needed');
     await expectNoAxeViolations(page);
     await snap(page, 'orchestrator-documents-card', { element: card });
     await (await hydrated(card.getByRole('button', { name: 'Approve' }))).click();
     await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
-    await expect(page.getByText(`For project ${projectNo}`)).toHaveCount(0);
+    await expect(cardIn(page, DOCUMENTS)).toHaveCount(0);
   });
 });
 
@@ -93,11 +95,7 @@ test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
 
   test('approves the alert of a late step', async ({ page }) => {
-    const projectNo = ORCHESTRATOR_JOURNEY.late[projectName()];
-    const card = await cardOf(page, projectNo);
-    await expect(
-      card.getByRole('heading', { name: 'Tell a project manager a step is late' }),
-    ).toBeVisible();
+    const card = await cardOf(page, LATE);
     await expect(card).toContainText('Late by');
     await expect(card).toContainText('Deepak Bhardwaj');
     await expectNoAxeViolations(page);
@@ -111,7 +109,7 @@ test.describe('as the Project Manager told', () => {
   test.use(signedInAs('projectManager'));
 
   test('finds the late step’s notice and marks it Not needed', async ({ page }) => {
-    const projectNo = ORCHESTRATOR_JOURNEY.late[projectName()];
+    const projectNo = ORCHESTRATOR_JOURNEY.project[projectName()];
     // The notice is written by the notify worker after the alert's commit.
     const bell = page.getByRole('button', { name: /^Notifications, (\d+|more than 99) unread$/ });
     await page.goto('/home');
