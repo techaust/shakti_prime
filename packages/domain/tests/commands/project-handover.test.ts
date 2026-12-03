@@ -265,7 +265,11 @@ describe('the handover is recorded with the move that reaches it', () => {
     expect(await eventsOf(handover.id)).toEqual([
       {
         type: 'projects.project.handed_over',
-        payload: expect.objectContaining({ projectId: project, serialsRegistered: 0, cmcId: null }),
+        payload: expect.objectContaining({
+          projectId: project,
+          serialsRegistered: 0,
+          cmcId: null,
+        }) as unknown,
       },
       {
         type: 'print.document.requested',
@@ -356,7 +360,7 @@ describe('the kit', () => {
     ]);
   });
 
-  it('is attached by the render worker alone, once per file, and a later file replaces it', async () => {
+  it('is attached by the render worker of its own company alone, never another company, once per file', async () => {
     const first = await kitFile();
     const input = (fileId: string) => ({ entityId: E, handoverId, fileId });
     expect(await failure(manager, attachHandoverKit, input(first))).toMatchObject({
@@ -439,7 +443,7 @@ describe('the CMC register', () => {
     return after;
   };
 
-  it('the daily run is the platform’s alone, for a company of its request', async () => {
+  it('the daily run is the platform’s alone, never for another company', async () => {
     expect(await failure(manager, remindCmc, { entityId: E, after: null })).toMatchObject({
       code: 'forbidden',
       stage: 'guard',
@@ -491,7 +495,7 @@ describe('the CMC register', () => {
     expect(await reminders()).toHaveLength(2);
   });
 
-  it('a manager of the company renews a term due or expired, which opens the next', async () => {
+  it('a manager of the company renews a term due or expired, never another company, and opens the next', async () => {
     const term = { startsOn: '2020-01-15', endsOn: '2025-01-14', remindedYear: 5 };
     await setTerm(cmc, { ...term, state: 'active' });
     expect(await failure(manager, renewCmc, { entityId: E, cmcId: cmc, years: 2 })).toMatchObject({
