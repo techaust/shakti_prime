@@ -407,3 +407,10 @@ Ahead-prep (slice-integration §5, D4): the scratch branch `prep/j10-discom-pack
   - Keys: `subsidy_gates_id_project_entity_unique` (0353) on J4's table, which neither HR2 nor VC1 touches; J10's foreign keys are on its own `discom_packs`.
 - **Keys used twice:** none in the copy-lint buttons, `en.json`, the registry (179 entries), the testing lists, `enum-sync` or `grants`. The matrix fixture's J10 offsets `0xdc` and `0xdd` are used by neither HR2 (`0xcb` to `0xce`, `0xd8`, `0xdb`) nor VC1.
 - **Typecheck right after the merges** (`turbo run typecheck`, through `heavy.sh`): `Tasks: 12 successful, 12 total`.
+- **Nothing broke in the merges** so far; no fix and no Prettier commit were needed.
+- **Part 1** (`install lint format copylint generated typecheck`): `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`; Prettier "All matched files use Prettier code style".
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, rc=0, `Tasks: 12 successful, 12 total`:
+  - contracts 355 passed (29 files); db 200 passed (16 files);
+  - domain 3,659 passed (143 files);
+  - web 1,482 passed, 1 skipped (200 files);
+  - ui 107 passed (11 files); tokens 146 passed (3); copy-lint 17 passed (1); voice 51 passed (5); voice-agent 36 passed (6); tally-connector 68 passed, 1 skipped (11); field 68 passed (15 suites).
