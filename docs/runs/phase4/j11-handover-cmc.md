@@ -608,4 +608,4 @@ Took `main` `0e0856ac1` (HR3 #365, #370, J10 and VC1) into the branch from `915a
   - As on desktop: `notifications` `notification-settings` (the two notice kinds), the three `targets` home pages (the CMC register card), `whatsapp-quotes` `whatsapp-templates` (Installed and Handover documents). A phone has no menu mask band, so the menu entry changes no other picture.
   - New: `project-handover.spec.ts` `project-handover`, `project-handover-before` and `cmc-register` (the register as cards on a phone).
   - Committed in `65ba3c7fc` "test(e2e): j11-handover-cmc's Linux baselines (phone)", pushed.
-- **desktop-light and desktop-dark not run again:** at 1,280 pixels the five tabs take about 520 of the content's 990 pixels, so the bar never reaches a second row and `flex-wrap` draws nothing differently. Their verified runs above stand.
+- **desktop-light and desktop-dark not run again:** at 1,280 pixels the five tabs take about 460 of the content's 990 pixels (from x 264 to 720 in `subsidy-tab`), so the bar never reaches a second row and `flex-wrap` draws nothing differently. Their verified runs above stand.
