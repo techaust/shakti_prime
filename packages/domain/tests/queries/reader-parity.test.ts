@@ -270,6 +270,14 @@ import {
   resolveDispatchScan,
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+// R2 returns and leftover stock
+import {
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from '../../src/queries/inventory/returns';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
@@ -588,6 +596,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readDispatchSheet: (ctx) => readDispatchSheet(ctx, { entityId: 1, dispatchId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
+  // R2: the returns list and sheet, a return's dispatch or receipt, leftover stock and the
+  // leftovers suggested for a dispatch's items.
+  listReturns: (ctx) => listReturns(ctx, { entityId: 1, view: 'open', limit: 20 }),
+  readReturnSheet: (ctx) => readReturnSheet(ctx, { entityId: 1, returnId: newId() }),
+  readReturnSource: (ctx) =>
+    readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
+  listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
+  listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
   readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
