@@ -226,3 +226,11 @@ run_file: docs/runs/phase6/ag3-chief-of-staff.md
 wait_for: none
 done_when: report: ag3-chief-of-staff prepped after HR3
 note: continue AG3's prep (lane 406 blocked at the journeys: triage.spec.ts:28 counts every "Shadow only. There is no action for this yet" on Admin › Agents and expects 2; AG3's own shadow-only agents.briefing.compose adds a third). The lead's decision: the count is the Triage agent's own, so scope the locator in apps/web/e2e/triage.spec.ts to the Triage agent's section of the page (its heading's region), keeping the expected 2, with a comment saying why; nothing else changes. Then the journeys and the Linux baselines from where you stopped: each project on a fresh database, update then verify in full; nothing may change on verify; the merge and the four integrate.sh parts stand for the tree. Report: ag3-chief-of-staff prepped after HR3.
+
+lane: 411
+role: prep
+branch: feat/ag3-chief-of-staff
+run_file: docs/runs/phase6/ag3-chief-of-staff.md
+wait_for: none
+done_when: report: ag3-chief-of-staff prepped after HR3, contrast fixed
+note: continue AG3's prep (blocked at desktop-dark, b9af96c86: the briefing card's check links fail colour contrast, 4.03:1 on dark). The lead's decision: briefing-card.tsx:90 uses `text-accent-text` as ask-screen.tsx and visit-offers.tsx do (a token, no hard-coded colour); check every other link or text on the card for the same, and the card's unit test if it names the class. Then rerun the web unit tests and lint on the folder, and the journeys: desktop-light again (the card's picture may change) and desktop-dark and phone, each on a fresh database, update then verify in full; nothing may change on verify. Report: ag3-chief-of-staff prepped after HR3, contrast fixed.
