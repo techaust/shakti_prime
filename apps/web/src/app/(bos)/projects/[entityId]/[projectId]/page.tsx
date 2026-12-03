@@ -407,7 +407,7 @@ export default async function ProjectPage({
           </Link>
         </p>
       ) : null}
-      <nav aria-label={t('tabs.label')} className="border-border flex gap-1 border-b">
+      <nav aria-label={t('tabs.label')} className="border-border flex flex-wrap gap-1 border-b">
         {tabs.map((key) => (
           <Link
             key={key}
