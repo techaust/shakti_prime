@@ -187,3 +187,6 @@ The early check's decisions 1 to 8 stand as the lead accepted them, with one cha
 3. **Checks files:** `apps/web/js-budget.json` and `tools/copy-lint/copy-lint.config.json` change, so the pull request needs the owner's `checks-ok`.
 
 ## Review
+
+### 03-12-2026, the lead's cloud VM: slice reviewer (Tier A), in progress
+Reviewing `feat/r2-returns-surplus` at `3dfc3690a` against `main` `0e0856ac1`; the security suite is running on the slot database (54332). Findings so far are written below once the suite ends.
