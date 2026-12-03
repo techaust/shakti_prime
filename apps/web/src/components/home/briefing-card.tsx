@@ -87,7 +87,7 @@ export async function BriefingCard({
                       ) : (
                         <Link
                           href={href}
-                          className="text-accent font-medium underline-offset-2 hover:underline"
+                          className="text-accent-text font-medium underline-offset-2 hover:underline"
                         >
                           {label}
                         </Link>
