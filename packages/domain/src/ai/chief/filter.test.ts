@@ -110,7 +110,11 @@ describe('filterChiefNarrative', () => {
     ]) {
       expect({ text, reason: reason(text) }).toEqual({ text, reason: 'amount_in_answer' });
     }
-    for (const text of ['4/6 leads have no owner.', 'The 1st lead has no owner.', '2-3 leads wait.']) {
+    for (const text of [
+      '4/6 leads have no owner.',
+      'The 1st lead has no owner.',
+      '2-3 leads wait.',
+    ]) {
       expect({ text, reason: reason(text) }).toEqual({ text, reason: 'fact_not_grounded' });
     }
     // Held for credit, as a count of orders, is the check's own words.

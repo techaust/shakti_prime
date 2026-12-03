@@ -46,8 +46,8 @@ function joinedFigure(text: string): boolean {
   for (const m of text.matchAll(/\d+/g)) {
     const before = text.slice(0, m.index).slice(-1);
     const after = text.slice(m.index + m[0].length);
-    if (/[\p{L}\p{N}/.,:#@+\-]/u.test(before)) return true;
-    if (/^(?:[\p{L}/:%#@+]|[.,\-]\d)/u.test(after)) return true;
+    if (/[\p{L}\p{N}/.,:#@+-]/u.test(before)) return true;
+    if (/^(?:[\p{L}/:%#@+]|[.,-]\d)/u.test(after)) return true;
   }
   return false;
 }

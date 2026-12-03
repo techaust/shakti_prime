@@ -17,13 +17,13 @@ type CountedCheck = Exclude<ChiefCheckKey, 'cash_received'>;
 function details(
   t: Awaited<ReturnType<typeof getTranslations<'home.briefing'>>>,
   check: ChiefCheckDto,
-  now: number,
 ): string[] {
   const out: string[] = [];
   if (check.at !== null) {
     const when = formatDateTime(check.at);
-    // A lapsing item whose time has already passed (an e-way bill on the road) says so.
-    const lapsed = check.time === 'until' && Date.parse(check.at) <= now;
+    // The first item of a lapsing check is the earliest; when any has lapsed (an e-way bill on the
+    // road past its time), that first one has, and its time is past.
+    const lapsed = check.time === 'until' && (check.pastLimit ?? 0) > 0;
     out.push(
       check.time === 'since'
         ? t('since', { when })
@@ -54,8 +54,6 @@ export async function BriefingCard({
   links: Partial<Record<CountedCheck, Route>>;
 }) {
   const t = await getTranslations('home.briefing');
-  // The moment the card renders, against which a lapsing item's time reads as past or to come.
-  const renderedAt = Date.now();
   return (
     <HomeBlock id="home-briefing" title={t('heading')}>
       {cards.map((card) => {
@@ -105,7 +103,7 @@ export async function BriefingCard({
                         </Link>
                       )}
                       <span className="text-text-muted text-sm">
-                        {details(t, check, renderedAt).join(' · ')}
+                        {details(t, check).join(' · ')}
                       </span>
                     </li>
                   );
