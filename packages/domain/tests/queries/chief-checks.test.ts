@@ -14,6 +14,7 @@ import { readChiefFacts } from '../../src/ai/chief/facts';
 import { offerableName } from '../../src/ai/chief/filter';
 import { agentPrincipal } from '../../src/ai/runtime';
 import { listLeads } from '../../src/queries/crm/list-leads';
+import { receivedBetweenSql } from '../../src/queries/home/home';
 import { listReconQueue } from '../../src/queries/finance/reconciliation';
 import { listLapsingDispatches } from '../../src/queries/inventory/dispatch';
 import { listQuotes } from '../../src/queries/sales/list-quotes';
@@ -37,6 +38,7 @@ const E = 4;
 const NOW = new Date();
 let data: ReportData;
 const madeDispatches: string[] = [];
+const madePayments: string[] = [];
 let unownedLead = '';
 
 type Ctx = Parameters<typeof runChiefChecks>[0];
@@ -132,6 +134,13 @@ beforeAll(async () => {
         values (${dispatch}, ${E},
                 (select coalesce(max(x.dispatch_no), 0) + 1 from dispatches x where x.entity_id = ${E}),
                 'delivery', ${order}, ${data.hub.id}, 'in_transit', ${NOW}, 1000, ${NOW}, ${by}, ${by})`;
+      // A receipt three days ago in India, inside the cash check's seven days.
+      const payment = newId();
+      madePayments.push(payment);
+      await tx`insert into payments (id, entity_id, account_id, sales_order_id, payment_milestone_id, tally_voucher_id,
+                                     reconciliation_link_id, source, amount, paid_on, created_by)
+        values (${payment}, ${E}, ${first.accountId}, ${order}, ${newId()}, ${newId()}, ${newId()},
+                'tally_receipt', 700, ${cashWindow(NOW).from}::date + 4, ${by})`;
       await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until,
                                        vehicle_no, linked_ref_type, linked_ref, recorded_by)
         values (${newId()}, ${E}, ${dispatch}, ${'2'.repeat(12)}, ${new Date(NOW.getTime() - 86_400_000)},
@@ -144,6 +153,7 @@ afterAll(async () => {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      await tx`delete from payments where id = any(${madePayments}::uuid[])`;
       await tx`delete from eway_bills where dispatch_id = any(${madeDispatches}::uuid[])`;
       await tx`delete from dispatches where id = any(${madeDispatches}::uuid[])`;
     }),
@@ -217,6 +227,26 @@ describe('runChiefChecks', () => {
     // Just before midnight in India it is still the same day.
     expect(cashWindow(new Date('2026-12-03T18:29:00Z')).to).toBe('2026-12-03');
     expect(cashWindow(new Date('2026-12-03T18:31:00Z')).to).toBe('2026-12-04');
+  });
+});
+
+describe('the cash figure', () => {
+  it('is read under the viewer as the card renders, never by the Chief', async () => {
+    // The Executive, who holds finance.read, has the figure, this file's receipt in it.
+    const [exec] = await as(data.people.executive, (c) =>
+      runChiefChecks(c, NOW, ['cash_received']),
+    );
+    expect(exec?.check).toBe('cash_received');
+    expect(Number(exec?.received ?? '0')).toBeGreaterThanOrEqual(700);
+    // The Chief holds no finance.read: the check is absent, and the payments behind it are not
+    // even readable to it under the policies.
+    const chief = agentPrincipal('agent:chief', E);
+    expect(await as(chief, (c) => runChiefChecks(c, NOW, ['cash_received']))).toEqual([]);
+    const seen = await as(chief, async ({ tx }) => {
+      const { from, to } = cashWindow(NOW);
+      return (await tx.execute(receivedBetweenSql([E], from, to))) as unknown as unknown[];
+    });
+    expect(seen).toEqual([]);
   });
 });
 
