@@ -266,3 +266,11 @@ run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: none
 done_when: report: tc4-connector-updates ahead-prepped on J10
 note: TC4's prep on today's main. Make the scratch branch prep/tc4-connector-updates from feat/tc4-connector-updates (prepped after RP1a), push it, and take origin/main (J10 #369 merged: migrations through 0355; or later) in by a merge commit; renumber TC4's migrations after main's last with renumber-migrations.mjs, journal times after; db:generate no changes; DATABASE's numbers corrected. Redefinitions against main's latest: TC3's tally tables and definers (0324–0326), app.platform_only_permissions() (J7's 0342) if touched. js-budget.json: the menu slice has merged, so drop any raise TC4 added to a shared page if it passes without it. Its release workflow stays as built (a checks file; the owner's checks-ok). Every integrate.sh part, the Tally connector's own tests, the journeys and the Linux baselines, each project on a fresh database, update then verify. Report: tc4-connector-updates ahead-prepped on J10.
+
+lane: 392
+role: review
+branch: feat/ag3-chief-of-staff
+run_file: docs/runs/phase6/ag3-chief-of-staff.md
+wait_for: none
+done_when: review: ag3-chief-of-staff done
+note: Tier A review of AG3, the Chief of Staff (built in the lead's VM), with the slice-reviewer's checklist, the phase6 design §2 point 4 and §5 AG3. Check above all: agent:chief holds read grants only plus reports.read and agents.briefing.write, never finance.read, finance.cost.read or procurement.rate.read (the refusal sweep and the exact-grants test); the cash check and every finance figure are read under the viewer when the card renders, never by agent:chief at 08:00; the stored narrative carries counts and names only, never an amount, cost, margin or rate, and the filter refuses numbers in words, unknown capitalised names, links, phone numbers and instructions; the six checks are deterministic and each figure equals its list under the viewer; role_may_hold is J9's 0328 body with every line kept; the briefing table's row security and the purge; the 08:00 IST schedule (and the purge's) in schedules.ts and qstash-schedules.ts; injection sets fail safe. Run the whole security suite on your slot's database. Write the findings into the run file's Review section, then review: ag3-chief-of-staff done.
