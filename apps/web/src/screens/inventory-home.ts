@@ -2,9 +2,9 @@
 // are grouped, which list each opens, and which a person sees. Hiding a figure is a courtesy: the
 // read checks the grant again, and row security decides what each counts.
 
-import { hasGrant, type InventoryHomeFigure, type PermissionGrant } from '@shakti/contracts';
+import type { InventoryHomeFigure, PermissionGrant } from '@shakti/contracts';
 import type { Route } from 'next';
-import { NAV_ITEMS } from '../nav';
+import { visibleNav } from './menu-access';
 import type { InventoryReport } from './inventory-reports';
 import { reportHref } from './inventory-reports';
 
@@ -45,33 +45,23 @@ const LIST_SCREEN: Record<InventoryHomeFigure, string> = {
   inQuarantine: 'inventory-home',
 };
 
-/** Whether these grants, a person's in one company, open a menu screen. */
-function opens(grants: readonly PermissionGrant[], id: string): boolean {
-  const item = NAV_ITEMS.find((i) => i.id === id);
-  if (item === undefined) return false;
-  return (
-    item.requires.every((g) => hasGrant(grants, g.key, g.scope)) &&
-    (item.anyOf === undefined || item.anyOf.some((g) => hasGrant(grants, g.key, g.scope)))
-  );
-}
-
 /**
  * The figures a person sees in a company, from their grants there: those whose list opens for
- * them (the orders and receipts also need a company's orders, U2's `orderCompanies`).
+ * them. The orders and receipts also need a company's orders (U2's `orderCompanies`), which every
+ * reader of its stock reads.
  */
 export function visibleFigures(grants: readonly PermissionGrant[]): InventoryHomeFigure[] {
-  const readsOrders =
-    hasGrant(grants, 'inventory.stock.read', 'entity') ||
-    hasGrant(grants, 'procurement.po.write', 'entity');
+  const open = new Set(visibleNav(grants).map((item) => item.id));
   return FIGURE_GROUPS.flatMap((g) => g.figures).filter(
     (figure) =>
-      opens(grants, LIST_SCREEN[figure]) && (LIST_SCREEN[figure] !== 'procurement' || readsOrders),
+      open.has(LIST_SCREEN[figure]) &&
+      (LIST_SCREEN[figure] !== 'procurement' || open.has('inventory-home')),
   );
 }
 
 /** Whether a person has the Inventory home in a company: `inventory.stock.read` for it. */
 export function hasInventoryHome(grants: readonly PermissionGrant[]): boolean {
-  return hasGrant(grants, 'inventory.stock.read', 'entity');
+  return visibleNav(grants).some((item) => item.id === 'inventory-home');
 }
 
 const report = (entityId: number, key: InventoryReport, query: Record<string, string>) =>

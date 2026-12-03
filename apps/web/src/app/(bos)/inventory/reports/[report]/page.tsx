@@ -5,7 +5,7 @@ import {
 } from '@shakti/contracts';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { Button, DateInput, Field, Select } from '@shakti/ui';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -120,7 +120,7 @@ export default async function InventoryReportPage({
     company: String(entityId),
     ...Object.fromEntries(
       Object.entries(chosen.filters).flatMap(([name, value]) =>
-        typeof value === 'string' ? [[name, value]] : value === true ? [[name, '1']] : [],
+        typeof value === 'string' ? [[name, value]] : value ? [[name, '1']] : [],
       ),
     ),
   };
@@ -278,7 +278,7 @@ export default async function InventoryReportPage({
           )}
           {nextCursor === null ? null : (
             <Button asChild variant="secondary">
-              <Link href={reportHref(key, { ...filterQuery, cursor: nextCursor }) as Route}>
+              <Link href={reportHref(key, { ...filterQuery, cursor: nextCursor })}>
                 {t('nextPage')}
               </Link>
             </Button>
