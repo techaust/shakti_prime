@@ -5,7 +5,7 @@
 | Branch | `feat/hr4-ca-export` on GitHub, from `main` `31e56c06` (the brief only); the build starts once HR2, HR3 and FN5 have all merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
-| Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high) |
+| Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
 | Next step | the build lane opens once HR2, HR3 and FN5 have merged and the cap allows; the builder takes main in by a merge commit first |
 
@@ -190,5 +190,41 @@ Shared registration points take one line or one block each, kept together under 
 - `turbo.json` and `.env.example`.
 
 ## Report
+
+### 03-12-2026, lead's session (cloud VM, build lanes), early check
+Built on `main` `0e0856ac` (HR2, HR3 and FN5 merged; taken in by the merge commit 9697af7eb; `main` has not moved since). Migrations 0358 to 0361 follow HR3's 0357, journal times after `main`'s.
+
+**What is built** (the early check's whole list):
+- **Schema and migrations:** `packages/db/src/schema/salary-sheets.ts`; `0358_hr4_salary_sheets.sql` (the three tables, their checks, composite foreign keys and indexes; `files_purpose_check` widened `NOT VALID` from J10's latest list with `salary_sheet`); `0359_hr4_salary_sheets_rls.sql` (append-only triggers, `file_id` set once by `app.salary_sheets_guard()`, forced row security on both pools with `hr.export` for the company, `app.file_purpose_grant()` from J10's 0354 body with one line added, a restrictive policy so only `hr.export` reads a `salary_sheet` file, and the definers); `0360_hr4_salary_sheet_claims.sql` (`app.salary_sheet_claims(sheet)` for the claims worksheet; a restrictive policy so no request role inserts a `salary_sheet` file); `0361_hr4_salary_sheet_months.sql` (`app.salary_sheet_first_month(company)`). `app.platform_only_permissions()` is not redefined (HR4 adds no permission).
+- **Definers** (each `search_path = ''`, checking `hr.export` for the company in its body through `app.salary_sheet_caller()`, revoked from `public` and `readonly_reporter`): `app.salary_sheet_people`, `app.salary_sheet_attendance`, `app.salary_sheet_money`, `app.salary_sheet_issue` (refuses a month not over, a stale version and a payee not on staff; checks in SQL that the lines name exactly the month's people once each and that each line's incentive and reimbursement money equal the ledgers'), `app.salary_sheet_attach_file`, and the two above (`salary_sheet_claims`, `salary_sheet_first_month`). The month's people, runs, claims and incentives are worked out once in internal functions (`app.salary_sheet_month_*`) no request role runs, so the read definers and the issue definer count the same way.
+- **File purpose `salary_sheet`:** `FILE_PURPOSES`, `FILE_PURPOSE_RULES` (`write: null`, `read: 'hr.export'`), the SQL grant, the check, `contract-values.ts` and the purpose's label in `en.json`.
+- **Pure functions:** `packages/domain/src/hr/salary-sheet.ts` (shift length, scheduled working days, time beyond the shift per day, the line's day figures from HR2's day results with the leave split, the totals, and the check's difference against a version); `salary-sheet-file.ts` (`salarySheetWorkbook()` with `exceljs`). No day is classified outside HR2's `classifyAttendanceDay()`; HR2's `attendanceMonthTotals()` is a query under the viewer's permissions, so HR4 calls the classifier per day and sums in its own file (point 9's exception).
+- **Contracts:** `packages/contracts/src/hr/salary-sheets.ts`.
+- **Commands** (`packages/domain/src/commands/hr/salary-sheets.ts`, people only, `hr.export`, in the registry and the agent refusal sweep): `hr.salary_sheet.issue`, `hr.salary_sheet.file.record`, `hr.salary_sheet.download`. Audited with the month, the version, the version's reason and the counts; never an amount or a name.
+- **Queries** (`packages/domain/src/queries/hr/salary-sheets.ts`, in the reader-parity sweep): `checkSalarySheetMonth`, `listSalarySheets`, `listSalarySheetVersions`, `readSalarySheet` (50 a page by name, keyset), `readSalarySheetContent` (a version's lines and claims in full, for the file).
+- **Registration lists:** `ENTITY_TABLES`, the role × company fixture rows and matrix rule, `grants.test.ts` (no insert or update by `app_user`; the reader definers), `files.test.ts`, `unmasked-fields.test.ts`, the audit labels (`screens/audit.ts`, `en.json`), the error sentences (`errors.salary_sheet_*`), DATABASE §6.8's three rows and `pnpm db:docs` (docs/data regenerated). The data-docs test used `salary_sheets` as its example of a planned table; it now uses `business_calendar`.
+
+**Tests added** (case counts as written; the db suite's loops run each role and pool):
+- `packages/db/tests/security/salary-sheets.test.ts`: 17 cases (who reads what on both pools, the reporting role, every definer refused without `hr.export` for the company and on the read-only pool, append-only even to the owner, `file_id` once, only `hr.export` reads the file and not the file checks, the SQL checks of people and money, a stale version, a month not over, a payee not on staff, nothing private in a definer's answer or a line, each person once with the leaver paid after leaving).
+- `packages/domain/tests/commands/salary-sheets.test.ts`: 22 cases (denied, agent and wrong company for each command; each employee once, two companies; the audit row; payee not on staff; each incentive once with a release and its withdrawal in their own months and partners on no sheet; each claim once across two months, version 2 keeping version 1's runs, two makers at once, a stale view; the days equal HR2's totals as the HR Admin reads them; changed since a version and version 2; file record once and download audited for HR, Accounts and the Executive; the month list; no phone, position, selfie or request reason in any DTO).
+- `packages/domain/src/hr/salary-sheet.test.ts`: 18 cases; `salary-sheet-file.test.ts`: 5 cases (read back with `exceljs`: rows in order, totals, the claims sheet once each, `=` kept as text, rupee format).
+
+**Checks run** (this lane, after the restart; the slot database migrated and seeded first):
+- `pnpm typecheck`: Tasks 12 successful, 12 total.
+- `pnpm exec eslint --max-warnings 0` on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src/screens`: clean.
+- Unit tests: `@shakti/domain` 146 files, 3725 passed; `@shakti/contracts` 29 files, 355 passed; `@shakti/db` 16 files, 202 passed; `web` 200 files, 1482 passed, 1 skipped.
+- `pnpm test:security`: db 92 of 93 files passed, 2910 of 2911 cases; the one failure was `fail-closed.test.ts` "pin_codes returns zero rows when the context has an empty entity scope" (it needs a PIN code row another file's fixture writes; the restarted database had none), which passed alone (360 of 360). domain 150 of 151 files (2281 of 2282): `reader-parity` "covers every query the domain exports" failed because `checkSalarySheetMonth` is not a `list…`/`read…` name; moved to `OTHER_READS` as J5's `checkScheduleVisit` is, then 8 of 8 passed. web 54 files, 604 passed, 2 skipped. HR4's own files again after the last test: domain `salary-sheets.test.ts` 22 of 22; db `salary-sheets`, `files`, `grants`, `role-entity-matrix` 543 of 543.
+- `pnpm copy-lint`: passed. `pnpm format:check`: passed.
+
+**Not yet done** (the build after the early check): the screens, the action that stores the workbook, the download route, the menu entry, the journeys and their setup, `EXPLAIN (ANALYZE)` at volume (point 11) and the timing of `hr.salary_sheet.issue`, the remaining documents (DATABASE §4.1, §4.4, §5; SECURITY §4 and §8; PRD HR-04; phase5 §9.1's Built note), `pnpm build` and `js-budget`.
+
+**Decisions the brief did not settle:**
+- Points marked "lead to confirm" are built as the brief's first choice: `hr.export` alone makes and reads; any month may get a new version; a payee with released incentive money and no staff record refuses the sheet; partners are not on it; no retention rule.
+- Two definers beyond the brief's five: `app.salary_sheet_claims(sheet)` (a version's claims for the "Reimbursed claims" worksheet and "Make the file again", read from the frozen runs) and `app.salary_sheet_first_month(company)` (the earliest `joined_on`, where the month list begins). Both check `hr.export` for the company and answer nothing else.
+- Two queries beyond the brief's three: `listSalarySheetVersions` (a month's versions for its page) and `readSalarySheetContent` (a version's lines and claims in full, to build its file).
+- A refusal beyond the brief's: `salary_sheet_inputs_changed` ("The month's figures changed while the sheet was being made. Check the month again."), the sentence for `app.salary_sheet_issue()`'s SQL checks (people or money differing from the ledgers) and for a run another month's sheet took meanwhile (`salary_sheet_runs_reimbursement_unique`), through `constraintReasons`: from the command, either means something moved between its read and the write.
+- `salary_sheet_lines` freezes the person's name, office, joined and left days and whether a shift is set, and an `employed` flag (a person paid after leaving has no day figures, held by a check), so a version and its file never change when the staff record does.
+- The audit row carries the version's reason (`sheetReason`), as the brief allows; nothing else of text.
+- A `salary_sheet` file is closed by two restrictive policies: only `hr.export` for the company reads one (not the file checks, `files.process`), and no request role inserts one.
 
 ## Review
