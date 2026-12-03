@@ -344,4 +344,130 @@ Skills loaded: `add-table`, `add-command`. `main` was taken in by a merge commit
 - Manuals: no record holds a product's manual, so the kit carries none. A question for the client: each product's manual as a PDF.
 - The done stage: the milestones (`installed`, `handover_kit`) and `app.whatsapp_queue_milestone()`, the notices for `reminder_due`, the reads with their `EXPLAIN`, the screens and nav, the journeys, the print budget run and the documents.
 
+### 03-12-2026, done (the lead's cloud VM; worktree `j11-handover-cmc`, Postgres 54331)
+Skills loaded: `add-table` and `add-command` (at the early check); the brief names no screen skill. The branch follows `d7d0c6301` without another merge from `main`. The slot's database was recreated empty on 03-12, then migrated and seeded. `docker` was not run on this seat.
+
+**Built**
+- **J1's machine:** `project-standard.ts` marks the `complete` effects `handover_kit` and `register_warranty` built; `machines:docs` was re-run.
+- **H1's serial sheet:** `SerialDto.warrantyStartsOn`, the stock query and `serial-screen.tsx` show the customer's warranty start.
+- **Milestones** (`0356_j11_handover_milestones.sql`, custom):
+  - `installed` (order number and installation day) and `handover_kit` (order number, with a document header) are live milestones about a project, in `packages/contracts/src/whatsapp.ts` and `contract-values.ts`.
+  - `app.whatsapp_milestone_subject()` is recreated from 0331's body. It allows a project subject with no visit for these two, and returns the done `install` step's id (`install_step`).
+  - `app.whatsapp_queue_milestone()` is recreated from 0331's body and granted to `app_user` only:
+    - `installed` is due for a project that is not cancelled, once a standard project's install step is done or a PM Surya Ghar flow has reached `qc` or later;
+    - `handover_kit` is due only once the kit's file is ready, and its message carries that file.
+  - Workers (`apps/web/src/workers/messaging/milestones.ts`):
+    - `projects.project.milestone_completed` (when the step is the install step) and `projects.subsidy.stage_moved` (installation to `qc`) queue `installed`, dated by the event's own time;
+    - `projects.handover.kit_ready` queues `handover_kit`;
+    - `send.ts` sends the kit as the header document (`handover-kit.pdf`), through a helper the quote shares.
+  - The four events are subscribed in the catalogue and the registry.
+- **Reminder notices:**
+  - The notice types `cmc_year_due` and `cmc_ending` (the generated `0355_j11_handover_notices.sql` adds both checks NOT VALID; 0356 validates them).
+  - `app.notice_cmc_people()` names the company's active General Managers, else its Executives.
+  - `notifyEvent` takes a `projects.cmc.reminder_due` case, deduplicated per contract and year, and the event goes to the notify route.
+  - The copy, the push text and the notice link (to the project).
+- **The daily run:** `runProjectReminders()` runs `projects.cmc.remind` per company after the visit reminders, logs what moved and what was reminded, and leaves the response contract unchanged.
+- **Reads** (`0357_j11_handover_reads.sql`; `packages/domain/src/queries/projects/handover.ts`; contracts in `projects/handover.ts`):
+  - The queries `getProjectHandover`, `listProjectMilestoneSends`, `listCmcRegister` (keyset on `(ends_on, id)`, customers from `app.project_customers()`) and `cmcRegisterCounts`.
+  - The definers `app.project_milestone_sends()` and `app.project_handover_serials()` (500 at most), for project readers on both pools.
+- **Screens:**
+  - Server actions in `apps/web/src/actions/project-handover.ts`.
+  - The project page's Handover tab, `components/projects/handover-panel.tsx`. It shows:
+    - the handover day and basis, and each serial's warranty (cards on a phone, a table from `md` up);
+    - the kit: being prepared (polled every 2 s for up to 90 s), Open the kit, or Prepare the kit again, with the slow message after the wait;
+    - the two messages with their status, and a hint when the kit did not go;
+    - the CMC facts, with Renew.
+
+    The panel is keyed by the handover, so completing on the tab draws it afresh. Its sections are regions named by their headings.
+  - Projects › CMC register (`/projects/cmc`, `cmc-register.tsx`, `cmc-renew-dialog.tsx`): counts by state, the list of one state with Show more, a project link to its Handover tab, and the Renew dialog (1 to 5 years).
+  - The menu entry `projects-cmc` (`projects.read`, company scope), its copy, and the copy-lint button keys.
+- **Print budget:** `apps/web/scripts/spike/print-handover-kit.ts` (run by hand) and `docs/04-architecture-appendix/results/print-handover-kit.json`, with a new section in `print.md`. Linux VM, 25 warranty cards, median of 3 warm runs:
+  - no certificate: 7 pages, 42 KB, 0.19 s;
+  - a 3-page PDF report and a smooth 12 MP photo: 9 pages, 1.4 MB, 0.60 s;
+  - two 12 MP photos of pure noise: 7 pages, 12.4 MB, 1.95 s.
+
+  Every kit is far inside the route's 60 s, and the 15 MB limit is above the heaviest two-photo kit.
+- **Documents:**
+  - DATABASE: six §4.1 definer rows; both tables in §6.6 with "Built (0353, 0354)" (the data-docs test needs the creating migration's number); `serials.warranty_starts_on`; the two notice types; and §7's indexes.
+  - API: the reminders route runs the CMC reminders.
+  - SECURITY: a J11 paragraph (no new permission).
+  - `pnpm db:docs` and `machines:docs` were re-run.
+- **JavaScript budget:** `apps/web/js-budget.json` gains `/projects/cmc` (219 kB; measured 208.5 kB). This file changes the checks, so the pull request needs the owner's `checks-ok`.
+
+**Tests added (done stage)**
+- `apps/web/tests/handover-milestones.test.ts`, 6 cases:
+  - `installed` is queued once per project from the install step or the move to `qc`, and never for another step;
+  - it is held while the template is not approved;
+  - `handover_kit` is not due before the kit is ready, then goes once with the kit as the header document;
+  - the CMC reminder end to end: two daily runs give one event, and two deliveries give one notice, to the General Manager only.
+- `packages/domain/tests/commands/project-handover.test.ts`, +3 read cases (10 in all):
+  - the tab before and after the handover;
+  - refused in another company;
+  - the register paged one at a time, sorted, each row once, with the suite's own terms all listed and counted.
+- `apps/web/src/screens/handover.test.ts` (5): the send status, tones, renewable states, the register's state and address.
+- `apps/web/src/print/templates.test.ts`, +4 kit cases (78 print tests pass).
+- Lists and entries in other tests:
+  - `reader-parity.test.ts`: `getProjectHandover`, `listProjectMilestoneSends` and `listCmcRegister` in QUERIES, and `cmcRegisterCounts` in OTHER_READS;
+  - `grants.test.ts`: the reader's two new definers;
+  - `catalogue.test.ts`: the four subscribed types;
+  - `contract-values.test.ts`: the renew years;
+  - `project-qc.test.ts`: the tab list.
+- Journeys:
+  - `apps/web/e2e/project-handover.spec.ts`, 4 tests in each project, with its seed `e2e/setup/project-handover.ts`:
+    - the Project Manager completes a project with two delivered pumps; the warranties start today, and the kit is printed and opens as a PDF;
+    - the General Manager renews a due contract, which then runs, and its project's Handover tab shows it;
+    - the register's Ended list (the snapshot, seed rows only);
+    - the Field Engineer cannot open another project's handover or the register, sees no CMC register in the menu, and sees the before-handover text on their own project.
+  - `print.spec.ts` adds the kit's page from the fixture (light only).
+  - New constants `HANDOVER_JOURNEY` in `support/users.ts`. The seed uses prefix `…0000e2eb`, project numbers 0161–0163, 0171–0173 and 0180, and reuses the dispatch journeys' pump (a new item would change the catalogue snapshot).
+
+**Checks**
+- `pnpm build`: 2 of 2 tasks successful.
+- `pnpm --filter web js-budget`: "Every page is within its budget (111 pages)", with `/projects/cmc` at 208.5 kB against 219; the project page is at 225.1 kB against 235.
+- Journeys (native Chromium on the VM, after `e2e:seed`):
+  - `project-handover.spec.ts`: 31 passed (42.9 s), counting the sign-in setup.
+  - In the earlier run of `print.spec.ts`, the kit test met only its missing baseline. The quotation, proforma, proof page and label tests and the phone proof dialog differ in pixels from their Linux-image baselines on this native run. This happens on every native run and has nothing to do with J11.
+  - I deleted the new screenshots this run wrote. The integration prep makes the Linux baselines: `project-handover`, `cmc-register` and `project-handover-before` per project, and `print-handover-kit` on desktop-light.
+- Whole security suite, with `turbo run test:security --continue`:
+  - `@shakti/db`: 91 files, 2846 passed.
+  - `@shakti/domain`: 149 files, 2221 passed.
+  - `web`: 54 files, 602 passed, 2 skipped, 1 failed. The failure is `tests/sync.test.ts` "pages a round…". It failed at the early check for the same cause: the database aged by the day's runs. It reads no J11 table.
+  - What the earlier runs found, all fixed:
+    - the reader's two new definers were missing from `grants.test.ts`;
+    - the web milestone suite left its `handover_kit` mapping behind, which then collided with the entity matrix's own row. It now removes its mappings, and I removed its two leftover rows on this database;
+    - its reminder check read an event from an earlier run;
+    - the register paging case raced J4's suite, which opens terms in the same company.
+  - On one run, `alert-counts.test.ts` collided with an `agent_configs` row that the journey seed had written on this database. The next run passed.
+- Unit tests: `web` 200 files, 1477 passed, 1 skipped; `@shakti/domain` 145 files, 3700 passed; `@shakti/contracts` 29 files, 355 passed; `@shakti/db` 16 files, 200 passed.
+- `pnpm typecheck`: 12 of 12. Whole-repository `pnpm lint`: exit 0. `pnpm copy-lint`: clean.
+- `pnpm format:check` found 4 early-check files unformatted (`handover.ts` schema, `cmc-renew.ts`, `cmc.ts`, `project-surya-ghar.ts`). They are formatted now, and the check is clean.
+- `EXPLAIN (ANALYZE)` (`packages/domain/tests/spike/handover-explain.ts`; 5,000 terms in company 1 and 1,000 in company 2, under the policies), times for the Project Manager / General Manager:
+  - register, first page of Due: Index Scan `cmc_register_entity_state_ends_idx` (51 rows) plus `projects_pkey`, 0.289 / 0.163 ms;
+  - page after a cursor: the same index with `ROW(ends_on, id) > ROW(…)`, 0.236 / 0.169 ms;
+  - counts: Bitmap Index Scan on the same index, 2.035 / 1.739 ms;
+  - handover row: Index Scan `project_handovers_project_unique`, 0.060 / 0.070 ms;
+  - milestones definer: 2.579 / 0.584 ms;
+  - serials definer: 3.429 / 1.455 ms;
+  - register, counts and tab together: 27, 18 and 27 ms over three runs.
+
+**Decisions the brief did not settle**
+- The installation day in the `installed` message is the event's own time (its UUIDv7). A standard project's `installed` goes only for the completion of its `install` step; a PM Surya Ghar project's goes on the move from installation to `qc`. A kit-ready event before the kit is ready answers not due.
+- A CMC reminder goes to the company's General Managers, else its Executives, once per contract and year. It is `cmc_ending` for the term's last year and `cmc_year_due` otherwise.
+- The daily run's response is unchanged; the CMC counts are only logged.
+- A message never recorded shows "Not sent", without its reason (`no_chat`, `not_mapped` and the others are not stored).
+- "Prepare the kit again" and Renew show for `projects.write` at company scope, the commands' `minScope`.
+- The register opens on Due. Its customer comes from `app.project_customers()`, and Next reminder reads "None" once every year is reminded.
+- The actions file is `apps/web/src/actions/project-handover.ts` (the brief's `handover.ts` is the CRM lead handover's), as the test file name was at the early check.
+- The print budget's heavy case is two photos of noise at 4,000 × 3,000, the largest a stored photo gets. Photos are kept at 4,096 px on the long side at most.
+
+**Unfinished, uncertain, and for the lead**
+- **Taking `main` in:** `main` has J10 (`0353_j10_discom_packs`, `0354_j10_discom_packs_rls`, `0355_j10_review_fixes`). J10 widens `files_purpose_check` with `discom_pack_pdf` and redefines `app.file_purpose_grant()`. This branch's 0353 and 0354 redefine both from the bodies before J10. When they are renumbered after J10's, both must carry `discom_pack_pdf` too: in `packages/db/src/schema/files.ts`, the regenerated check and 0354's function. The other redefined functions (`app.whatsapp_queue_milestone()`, `app.whatsapp_milestone_subject()`, `app.projects_guard()`) and the notification checks are not touched by `main`'s new migrations.
+- The kit's 15 MB limit bounds uploads only; the worker records a printed kit at its own size. A scanned PDF certificate of many pages could pass 15 MB (not measured).
+- The journeys ran in native Chromium, not the Linux image, so their baselines are still to make.
+- `projects.reminders.process` keeps J9's description (site visits); the CMC run uses it too.
+
+**Open points**
+- For the client pack: each product's manual as a PDF. No record holds a manual, so the kit carries none.
+- Follow-ups from the brief: J8's DCR number on the warranty card and F3's signature on the kit, once those slices are built.
+
 ## Review
