@@ -2449,28 +2449,56 @@
       "idx": 349,
       "version": "7",
       "when": 1796209710731,
-      "tag": "0349_hp1_help_feedback",
+      "tag": "0349_vc1_voice_command",
       "breakpoints": true
     },
     {
       "idx": 350,
       "version": "7",
       "when": 1796209711731,
-      "tag": "0350_hp1_help_feedback_rls",
+      "tag": "0350_vc1_voice_command_rls",
       "breakpoints": true
     },
     {
       "idx": 351,
       "version": "7",
-      "when": 1796209712731,
-      "tag": "0351_hp1_role_guide_files",
+      "when": 1796215094535,
+      "tag": "0351_vc1_voice_command_one_confirmed",
       "breakpoints": true
     },
     {
       "idx": 352,
       "version": "7",
-      "when": 1796209713731,
-      "tag": "0352_hp1_role_guide_files_rls",
+      "when": 1796215104589,
+      "tag": "0352_vc1_voice_command_group_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1796215105589,
+      "tag": "0353_hp1_help_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796215106589,
+      "tag": "0354_hp1_help_feedback_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1796215107589,
+      "tag": "0355_hp1_role_guide_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1796215108589,
+      "tag": "0356_hp1_role_guide_files_rls",
       "breakpoints": true
     }
   ]
