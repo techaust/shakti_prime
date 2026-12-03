@@ -223,6 +223,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 ### B5. Stock and dispatch (STOCK) — needed before Phase 3
 
 **STOCK-1 · Stock in Tally and valuation practice** — Accounts, CA
+- *Today:* stock reports flag an item held with no movement for 180 days, and the Inventory overview counts such items; the number can be changed.
 - *Needed:* whether stock is kept in Tally for each company, how it is valued today, and who does the month-end count.
 
 **STOCK-2 · Negative average cost** — Accounts, CA
