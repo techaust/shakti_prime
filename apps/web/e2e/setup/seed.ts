@@ -53,6 +53,8 @@ import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+// HR3 incentives
+import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
@@ -964,6 +966,13 @@ const collections = await ensureCollectionsJourneys(
   ids.converter ?? '',
   ids.accounts ?? '',
 );
+// HR3: the incentive journeys' closed months, one order waiting and one released.
+progress('the incentive journeys');
+const incentives = await ensureIncentiveJourneys(
+  ids.executive ?? '',
+  ids.converter ?? '',
+  ids.accounts ?? '',
+);
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -1320,6 +1329,7 @@ const seeded: SeededUsers = {
   orders,
   finance,
   reconciliation,
+  incentives,
   collections,
   uat,
   reservations,

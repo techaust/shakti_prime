@@ -253,6 +253,13 @@ import {
   listLinkedVouchers,
   listReconQueue,
 } from '../../src/queries/finance/reconciliation';
+// HR3 incentives
+import {
+  listIncentiveMonth,
+  listIncentiveMonths,
+  listIncentiveRules,
+  readIncentiveStatement,
+} from '../../src/queries/hr/incentives';
 import {
   listStockValuationChecks,
   readStockValuationHistory,
@@ -672,6 +679,17 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
   // TC3: company 1's review queue, waiting and linked, with the candidates of each.
   listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
+  // HR3: a company's closed months, a month's payees, a statement and the rules.
+  listIncentiveMonths: (ctx) => listIncentiveMonths(ctx, { entityId: 1 }),
+  listIncentiveMonth: (ctx) => listIncentiveMonth(ctx, { entityId: 1, month: '2090-01' }),
+  readIncentiveStatement: (ctx) =>
+    readIncentiveStatement(ctx, {
+      entityId: 1,
+      month: '2090-01',
+      payeeKind: 'person',
+      payeeId: ctx.principal.id,
+    }),
+  listIncentiveRules: (ctx) => listIncentiveRules(ctx, { entityId: 1 }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),

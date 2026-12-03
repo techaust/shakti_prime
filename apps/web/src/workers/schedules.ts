@@ -38,6 +38,9 @@ export const JOB_SCHEDULES = {
   // D2: a quarter past each hour, away from the sweep and the check, for the e-way bills on the
   // road.
   'eway-watch': '15 * * * *',
+  // HR3: 19:00 UTC, half past midnight in India, so the month that has just ended is closed on its
+  // next day; a missed day catches up (docs/03-roadmap-appendix/phase5.md §8.3).
+  'incentive-close': '0 19 * * *',
 } as const;
 
 export type ScheduledRoute = keyof typeof JOB_SCHEDULES;
