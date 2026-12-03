@@ -306,3 +306,11 @@ run_file: docs/runs/phase3/r2-returns-surplus.md
 wait_for: none
 done_when: report: r2-returns-surplus fixes
 note: R2's fix round from your own review (the builder was the lead's VM, whose account is near its limit, so the round is yours; a re-check on another seat follows for the high). Fix 1 (high: what comes back from a customer is bounded once, the dispatch's delivered quantity less every return and every leftover logged against it, in one definer both paths call, with a test that a return and a leftover together cannot exceed what was delivered, by the command and by a direct definer call), 2 (a returned leftover enters quarantine at the leftover's own cost rule, not a zero that then reads as costed stock: decide with the brief's point 12 and test it), 3 (a serial already in the hub's quarantine bin can go back to its supplier: Send takes it from where it is), 5 to 8 as your review proposes. 4 (D2's dispatch-sheet pictures) is the lead's prep, not a fix: mark it so. Do not merge main. Run the touched suites and the whole security suite through heavy.sh, then report: r2-returns-surplus fixes.
+
+lane: 404
+role: fix
+branch: feat/h4-inventory-home
+run_file: docs/runs/phase3/h4-inventory-home.md
+wait_for: none
+done_when: report: h4-inventory-home fixes
+note: H4's fix round from your own review (no high; the builder was the lead's VM, whose account is near its limit). Fix all eight as your review proposes: 1, a snap() of each new screen (the home's Inventory section, /inventory, the reports list and a report page) with only volatile values masked, so light, dark and the 400 px phone have real pictures (Linux baselines are the lead's prep); 2, each figure opens a list that shows exactly what it counts (filter the list or point at the list that does), with a test that the count equals the opened list's rows; 3 to 8 as proposed (the PRD trace rows, canSearch() for every holder of inventory.stock.read at company scope with SECURITY's paragraph, the accepted report timings in the Built record, exact assertions, no silently skipped assertion, one fragment per figure where the brief asked). Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: h4-inventory-home fixes. The lead reads the diff.
