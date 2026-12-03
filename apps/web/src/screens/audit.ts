@@ -1451,6 +1451,7 @@ const FIELD_KINDS = [
   ['travelMin', 'number'],
   ['overrideReason', 'text'],
   ['conflicts', 'listCount'],
+  ['confirmedAt', 'time'],
   ['doneNote', 'text'],
   ['crewName', 'text'],
   ['memberIds', 'listCount'],
