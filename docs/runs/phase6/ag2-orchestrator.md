@@ -290,7 +290,7 @@ Opus 5.5 at high. Reviewed `feat/ag2-orchestrator` at `a672eb45` against `origin
 - **EXPLAIN:** in the builder's report (not re-run here).
 
 **Run here:**
-- `bash tools/integration/heavy.sh pnpm test:security` on this slot's database (54331): db 2,834 passed (91 files); domain and web: see the next entry.
+- `bash tools/integration/heavy.sh pnpm test:security` on this slot's database (54331): db 2,834 passed (91 files), domain 2,225 passed (149 files), web 601 passed and 2 skipped (53 files); exit 0. The suite runs this branch alone, so it does not test findings 1 and 2: finding 1 shows only once `main` (#370) is merged in, and finding 2 is behaviour on a hosted schedule.
 
 **Not run or not checked:**
 - The journeys (no sign-in in this session): `apps/web/e2e/orchestrator.spec.ts`'s four tests (a visit approved, then confirmed on the board; the documents approved; the GM approving the alert; the owner marking the notice Not needed) on desktop-light, desktop-dark and phone, and its setup. I read their specs and the seed only.
