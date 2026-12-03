@@ -251,9 +251,10 @@ The re-check of the first fix round found R2 clashing with J8 (#371, migrations 
 - `pnpm exec eslint --max-warnings 0 packages/domain/tests/commands packages/domain/src/commands/inventory packages/contracts/src/inventory`: 0 problems; `pnpm copy-lint` clean; `pnpm format:check` clean.
 - Unit tests: contracts 29 files / 355 passed; domain 145 / 3,828 passed; db 16 / 202 passed; web 201 / 1,487 passed, 1 skipped.
 - `returns.test.ts` on the slot: 23 passed.
-SECURITY_SUITE_LINE
+- `pnpm test:security` (the whole suite, migrating and seeding first): db 93 files / 2,916 passed; domain 152 / 2,305 passed; web 54 / 604 passed, 2 skipped; exit 0 (no flake met, so nothing rerun).
+- `pnpm lint` (the whole repository, last): exit 0.
 
-**Not run in this round:** `pnpm build`, `js-budget`, the journeys and the Linux pictures (no page, component or action changed; one sentence of copy added, which no journey reads); the whole-repository `pnpm lint` (left to the lead's integration run with the build); the `EXPLAIN (ANALYZE)` spike (the leftover branch of `app.dcr_pick_lines()` reads `surplus_pool_dispatch_line_idx` through the dispatch's lines, a handful of rows per dispatch).
+**Not run in this round:** `pnpm build`, `js-budget`, the journeys and the Linux pictures (no page, component or action changed; one sentence of copy added, which no journey reads); the `EXPLAIN (ANALYZE)` spike (the leftover branch of `app.dcr_pick_lines()` reads `surplus_pool_dispatch_line_idx` through the dispatch's lines, a handful of rows per dispatch).
 
 **Decisions the re-check did not settle:**
 1. The DCR rule reads the reuse rows (`surplus_pool` `held` or `reused` on the dispatch's lines) inside J8's own helper, so every caller of the check meets them, rather than a `dispatch_pick` for a leftover.
