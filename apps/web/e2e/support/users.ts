@@ -665,6 +665,15 @@ export interface ReconciliationJourneySeed {
     { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
   >;
 }
+/**
+ * HR3: per project, a closed month of company 1 with two orders the Lead Converter confirmed: one
+ * waiting for its payment, one paid in full and its part released (`e2e/setup/incentives.ts`).
+ */
+export interface IncentiveJourneySeed {
+  entityId: number;
+  converterId: string;
+  months: Record<ProjectName, { month: string; waitingSoNo: string; paidSoNo: string }>;
+}
 // FN3 collections
 /**
  * FN3: per project, a customer of company 1 with a WhatsApp chat on the company's number and a
@@ -762,6 +771,8 @@ export interface SeededUsers {
   finance: FinanceJourneySeed;
   /** TC3: the reconciliation journeys' receipts and orders. */
   reconciliation: ReconciliationJourneySeed;
+  /** HR3: the incentive journeys' closed months. */
+  incentives: IncentiveJourneySeed;
   /** FN3: the collections journeys' orders and reminder runs. */
   collections: CollectionsJourneySeed;
   /** The UAT journeys' fixtures. */
