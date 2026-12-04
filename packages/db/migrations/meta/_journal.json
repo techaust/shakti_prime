@@ -2549,6 +2549,20 @@
       "when": 1796218366184,
       "tag": "0363_fn6_job_costing_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1796218367184,
+      "tag": "0364_f3_field_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1796218368184,
+      "tag": "0365_f3_field_jobs_rls",
+      "breakpoints": true
     }
   ]
 }

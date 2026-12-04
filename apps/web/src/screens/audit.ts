@@ -171,6 +171,8 @@ const ACTIONS = {
   'inventory.dispatch.eway_record': 'ewayBillRecord',
   'inventory.dispatch.depart': 'dispatchDepart',
   'inventory.dispatch.deliver': 'dispatchDeliver',
+  // F3: the engineer's arrival from the field app.
+  'inventory.dispatch.arrive': 'dispatchArrive',
   'inventory.dispatch.cancel': 'dispatchCancel',
   'inventory.eway.watch': 'ewayWatch',
   'inventory.challan.pdf.attach': 'challanPdfAttach',
@@ -430,6 +432,12 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // F3 field jobs in the app
+  'projects.survey.save': 'surveySave',
+  'projects.survey.submit': 'surveySubmit',
+  'projects.survey.photo.add': 'surveyPhotoAdd',
+  'projects.survey.photo.remove': 'surveyPhotoRemove',
+  'projects.handover.sign': 'handoverSign',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.open': 'subsidyOpen',
   'projects.subsidy.application.update': 'subsidyApplicationUpdate',
@@ -863,6 +871,8 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // F3 site surveys
+  'surveyState',
   // J7 document collection on WhatsApp
   'documentIntakeState',
   'documentReviewReason',
@@ -1493,6 +1503,11 @@ const FIELD_KINDS = [
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
+  // F3 site surveys: the survey's status, the fields a save changed (counted, never their
+  // answers) and the requirement a photo meets.
+  ['surveyState', 'surveyState'],
+  ['surveyFields', 'listCount'],
+  ['requirementCode', 'documentRequirement'],
   // J8 DCR gates: a panel serial's DCR certificate number.
   ['dcrCertificateNo', 'text'],
 ] as const;

@@ -92,6 +92,8 @@ import { ensureSubsidyJourneys } from './subsidy';
 // J10 DISCOM packs
 import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
+// F3 field jobs in the app
+import { ensureFieldJobJourneys } from './field-jobs';
 // FN6 job costing
 import { ensureJobCostJourneys } from './job-costs';
 // J5 scheduling board
@@ -1069,6 +1071,13 @@ progress('the quality check and cost journeys');
 await ensureQcJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+});
+// F3 field jobs in the app
+progress('the field job journeys');
+await ensureFieldJobJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
 });
 // FN6: one job of company 1 with every kind of cost, its budget, revenue and a visit.
 progress('the job cost journeys');

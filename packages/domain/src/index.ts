@@ -1340,6 +1340,19 @@ export {
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+// F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
+export { saveSurvey, submitSurvey } from './commands/projects/survey';
+export { addSurveyPhoto, removeSurveyPhoto } from './commands/projects/survey-photos';
+export { signHandover } from './commands/projects/handover-sign';
+export { arriveDispatch } from './commands/inventory/dispatch-arrive';
+export { readJobDispatches } from './queries/inventory/job-dispatches';
+export {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from './queries/projects/field-records';
+export { surveyMachine } from './state-machines/machines/survey';
 export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
 export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
 export { listContractors, getProjectCosts } from './queries/projects/cost-queries';

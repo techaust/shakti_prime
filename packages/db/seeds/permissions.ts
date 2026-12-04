@@ -30,6 +30,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'inventory.stock.adjust': 'Adjust stock with a reason',
   'inventory.count.record': 'Count stock',
   'inventory.dispatch.write': 'Create and update dispatches',
+  'inventory.dispatch.arrive': 'Record the arrival of material at the site of a job',
   'inventory.eway.write': 'Enter e-way bill details',
   'inventory.warranty.write': 'Handle warranty claims',
   'procurement.po.write': 'Create purchase orders',

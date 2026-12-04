@@ -13,7 +13,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Duplicate candidate | **yes** | 3 | 3 | 0 | [duplicate-candidate.md](duplicate-candidate.md) |
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
 | Sales order | **yes** | 7 | 11 | 3 | [sales-order.md](sales-order.md) |
-| Dispatch | **yes** | 5 | 7 | 5 | [dispatch.md](dispatch.md) |
+| Dispatch | **yes** | 5 | 8 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
 | Project, PM Surya Ghar flow | **yes** | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
 | Subsidy gate | **yes** | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
@@ -36,6 +36,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
+| Site survey | **yes** | 2 | 5 | 0 | [survey.md](survey.md) |
 | Incentive accrual | **yes** | 4 | 4 | 0 | [incentive-accrual.md](incentive-accrual.md) |
 | Voice command | **yes** | 3 | 3 | 0 | [voice-command.md](voice-command.md) |
 | Attendance correction | **yes** | 4 | 4 | 0 | [regularisation.md](regularisation.md) |
@@ -147,6 +148,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `field.syncPageLimit` | 500 |
 | `field.syncCursorDays` | 30 |
 | `field.finishedProjectDays` | 7 |
+| `field.visitDaysAhead` | 14 |
 | `attendance.geofenceMetres` | 200 |
 | `attendance.selfieDays` | 90 |
 | `expenses.categoryLimits.travel` | null |

@@ -197,6 +197,11 @@ export interface WorkshopDefaults {
     readonly syncCursorDays: number;
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
+    /**
+     * F3: days ahead a booked visit reaches the engineer's phone, so the days they may work
+     * offline are covered (PROJ-4).
+     */
+    readonly visitDaysAhead: number;
   };
   // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
   readonly attendance: {
@@ -842,6 +847,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncPageLimit: 500,
     syncCursorDays: 30,
     finishedProjectDays: 7,
+    // F3: two weeks of booked visits, more than the 5 days offline (PROJ-4).
+    visitDaysAhead: 14,
   },
   // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
   // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.

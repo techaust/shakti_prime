@@ -1045,6 +1045,33 @@ export const QC_JOURNEY = {
 } as const;
 
 /**
+ * F3: per journey project, a farmer-pumps job of company 1 run by the Project Manager, whose survey
+ * the Field Engineer filled and submitted on the field app with a site photo, and whose customer
+ * signed at handover (`e2e/setup/field-jobs.ts`, field-jobs.spec.ts).
+ */
+export const FIELD_JOBS_JOURNEY = {
+  entityId: 1,
+  projects: {
+    'desktop-light': 'JRN/PRJ/2098-99/0161',
+    'desktop-dark': 'JRN/PRJ/2098-99/0162',
+    phone: 'JRN/PRJ/2098-99/0163',
+  },
+  ids: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f30200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f30201',
+    phone: '01990000-0000-7000-8000-0000e2f30202',
+  },
+  customer: 'Journey field survey customer',
+  signer: 'Journey signer',
+  /** The delivery of each project's order, its arrival recorded in the field app. */
+  dispatchIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f30d00',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f30d01',
+    phone: '01990000-0000-7000-8000-0000e2f30d02',
+  },
+} as const;
+
+/**
  * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of

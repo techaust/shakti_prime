@@ -429,6 +429,11 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// F3 field jobs in the app.
+import { arriveDispatch } from '../commands/inventory/dispatch-arrive';
+import { signHandover } from '../commands/projects/handover-sign';
+import { saveSurvey, submitSurvey } from '../commands/projects/survey';
+import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
@@ -862,6 +867,13 @@ export const commands = Object.freeze({
   [signOffPromotion.name]: signOffPromotion,
   [checkDemotions.name]: checkDemotions,
   [noteReversal.name]: noteReversal,
+  // F3 field jobs in the app.
+  [saveSurvey.name]: saveSurvey,
+  [submitSurvey.name]: submitSurvey,
+  [addSurveyPhoto.name]: addSurveyPhoto,
+  [removeSurveyPhoto.name]: removeSurveyPhoto,
+  [signHandover.name]: signHandover,
+  [arriveDispatch.name]: arriveDispatch,
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
   [publishIncentiveRule.name]: publishIncentiveRule,
   [archiveIncentiveRule.name]: archiveIncentiveRule,

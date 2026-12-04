@@ -1,4 +1,7 @@
 import type {
+  // F3 field jobs in the app
+  SurveyKind,
+  SurveyState,
   // HR2 attendance review and regularisation
   AttendanceDayMark,
   AttendanceDayStatus,
@@ -1638,6 +1641,24 @@ export const INCENTIVE_ROLE_KEYS = [
 export const INCENTIVE_SLABS_MAX = 12;
 export const INCENTIVE_SLAB_PCT_MAX = 1000;
 export const INCENTIVE_REASON_MAX = 500;
+
+// F3 field jobs in the app: the fields a survey of each kind answers, in the order the Survey tab
+// shows them, and a survey's states.
+export const SURVEY_FIELDS_WEB = {
+  pump: [
+    'pumpType',
+    'drive',
+    'pipeMaterial',
+    'staticLevelM',
+    'drawdownM',
+    'deliveryHeightM',
+    'pipeLengthM',
+    'pipeInnerDiameterMm',
+    'flowLph',
+  ],
+  rooftop: ['monthlyUnitsKwh', 'roofAreaSqm', 'sanctionedLoadKw'],
+} as const satisfies Record<SurveyKind, readonly string[]>;
+export const SURVEY_STATES_WEB = ['open', 'submitted'] as const satisfies readonly SurveyState[];
 
 // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
 /** The library's reports, in the order the library lists them (`REPORT_KEYS`). */

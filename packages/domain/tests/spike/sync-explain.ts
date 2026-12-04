@@ -3,7 +3,8 @@
 // Fills the local database with 20,000 made-up projects of company 1 and 5,000 of each other
 // company (numbers under `SYX/`), each on an order of its own with one of 2,000 sites and five
 // steps, 200 made-up people on 40,000 assignments, one Field Engineer on 12 projects of company 1
-// and one Project Manager running 200 of them, and 3,000 items; then prints `EXPLAIN (ANALYZE, BUFFERS)` of each
+// and one Project Manager running 200 of them, and 3,000 items, with F3's visit and survey of each
+// project; then prints `EXPLAIN (ANALYZE, BUFFERS)` of each
 // collection's membership hash and of its changes, from the start and since an hour ago, under
 // the policies as each person. Removes what it made at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI.
@@ -110,6 +111,29 @@ async function seed(engineer: string, manager: string): Promise<void> {
          where p.entity_id = 1 and p.project_no like ${`${PREFIX}%`} and p.state = 'active'
          order by p.id
          limit 12`;
+      // F3: a confirmed visit of each project's first step, a month either side of today, by one
+      // of the people on it, and a survey of each project. The made-up people hold no role, so
+      // J5's guard is set aside for the plan's own rows.
+      await tx`set local session_replication_role = replica`;
+      await tx`
+        insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at,
+                                    ends_at, state, proposed_by, confirmed_at, confirmed_by, created_by)
+        select app.uuid_v7(), p.entity_id, p.id, m.id, a.person_id,
+               now() + make_interval(days => (abs(hashtext(p.id::text)) % 60)::int - 30),
+               now() + make_interval(days => (abs(hashtext(p.id::text)) % 60)::int - 30, hours => 2),
+               'confirmed', ${manager}, now(), ${manager}, ${manager}
+          from projects p
+          join project_milestones m on m.project_id = p.id and m.position = 1
+          join lateral (select x.person_id from project_assignments x where x.project_id = p.id
+                         order by x.person_id limit 1) a on true
+         where p.project_no like ${`${PREFIX}%`}`;
+      await tx`
+        insert into surveys (id, entity_id, project_id, kind, engineer_id, answers_json, created_by)
+        select app.uuid_v7(), p.entity_id, p.id, 'pump', ${manager}, '{"drive": "grid"}'::jsonb,
+               ${manager}
+          from projects p
+         where p.project_no like ${`${PREFIX}%`}`;
+      await tx`set local session_replication_role = origin`;
     }),
   );
   await asMigrator(async (m) => {
@@ -120,6 +144,9 @@ async function seed(engineer: string, manager: string): Promise<void> {
       'sales_orders',
       'customer_sites',
       'items',
+      // F3
+      'schedule_slots',
+      'surveys',
     ]) {
       await m.unsafe(`analyze ${table}`);
     }
@@ -130,6 +157,9 @@ async function remove(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       const projects = tx`select id from projects where project_no like ${`${PREFIX}%`}`;
+      // F3's visits and surveys of the plan's projects.
+      await tx`delete from schedule_slots where project_id in (${projects})`;
+      await tx`delete from surveys where project_id in (${projects})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
       await tx`delete from projects where project_no like ${`${PREFIX}%`}`;

@@ -34,6 +34,9 @@ export const PERMISSION_KEYS = [
   // H3: counting stock blind, item by item in each bin, without moving it (owner, 28-11-2026).
   'inventory.count.record',
   'inventory.dispatch.write',
+  // F3: recording the arrival of the material of the engineer's own job (docs/03-roadmap-appendix/
+  // phase4.md §4).
+  'inventory.dispatch.arrive',
   'inventory.eway.write',
   'inventory.warranty.write',
   'procurement.po.write',
@@ -468,6 +471,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'inventory.stock.adjust': ['entity', 'all'],
   'inventory.count.record': ['own', 'entity', 'all'],
   'inventory.dispatch.write': ['entity', 'all'],
+  'inventory.dispatch.arrive': ['own', 'entity', 'all'],
   'inventory.eway.write': ['entity', 'all'],
   'inventory.warranty.write': ['entity', 'all'],
   'procurement.po.write': ['entity', 'all'],

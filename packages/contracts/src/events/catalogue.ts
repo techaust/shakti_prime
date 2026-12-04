@@ -441,7 +441,8 @@ const eventCatalogue = {
   'inventory.dispatch.delivered': {
     meaning:
       "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched.",
-    emittedBy: ['inventory.dispatch.deliver'],
+    // F3: the engineer's arrival from the app, the same event.
+    emittedBy: ['inventory.dispatch.deliver', 'inventory.dispatch.arrive'],
     subscribed: false,
     payload: z
       .object({
