@@ -184,7 +184,7 @@ role: ahead
 branch: prep/j11-handover-cmc
 run_file: docs/runs/phase4/j11-handover-cmc.md
 wait_for: none
-done_when: report: j11-handover-cmc ahead-prepped
+done_when: report: j11-handover-cmc prep blocked
 note: Ahead-prep of J11 on HP1's head. The branch to take after main is feat/hp1-help (HP1, PR #376, head 014069794, itself ahead-prepped on DP1 #375, which is merging now; HP1's migrations end at 0376). Renumber J11's migrations after feat/hp1-help's last. Check every function and check J11 redefines against feat/hp1-help's latest body (files_purpose_check: HP1's 0375 with 29 values; app.file_purpose_grant(): HP1's 0376 with 50 lines; the notification checks: HP1's lists; platform_only_permissions: HR3's 0357). J11's five tabs wrap on phone (flex-wrap) as fixed. js-budget: measure; any raise is a checks change for the owner. Usage reading is stale (last 03-12 09:00): at most 2 agents on this seat.
 
 
