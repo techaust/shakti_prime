@@ -17,7 +17,8 @@ export const CLIENT_SCOPES = {
   /** Sign-in, passwords and the code screen; their errors are cut to `PUBLIC_ERROR_KEYS`. */
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
-  bos: ['auth', 'errors', 'fields', 'nav', 'notifications', 'shell', 'theme'],
+  // HP1: Help in the top bar, its panel and feedback form.
+  bos: ['auth', 'errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -40,6 +41,8 @@ export const CLIENT_SCOPES = {
     'pipelineSettings',
     'playbook',
     'priceMaster',
+    // DP1 privacy rights
+    'privacy',
     'qualification',
     'quotes',
     'roles',

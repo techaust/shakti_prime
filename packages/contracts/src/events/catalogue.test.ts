@@ -82,6 +82,8 @@ describe('the event catalogue', () => {
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',
+        // HP1: feedback from the help panel, told to the Executives.
+        'help.feedback.submitted',
         // D2: a delivery that left sends its milestone; an e-way bill lapsing or lapsed is told.
         'inventory.dispatch.departed',
         'inventory.eway.alert',
@@ -100,6 +102,9 @@ describe('the event catalogue', () => {
         'messaging.message.received',
         'platform.probe.requested',
         'print.document.requested',
+        // DP1: the export of a person's records, built by the worker.
+        'privacy.export.requested',
+        'privacy.files.erased',
         // U2: a reorder draft, told to the company's order writers.
         'procurement.po.drafted',
         // U2: the purchase order mailer.

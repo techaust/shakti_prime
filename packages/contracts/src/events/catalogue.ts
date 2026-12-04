@@ -16,6 +16,7 @@ import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
+import { HelpScreenSchema } from '../help';
 import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 // J4 PM Surya Ghar and subsidy gates
@@ -642,6 +643,8 @@ const eventCatalogue = {
       'projects.subsidy.net_meter.install',
       'projects.subsidy.gate.approve',
       'projects.handover.kit.prepare',
+      // HP1: a role's one-page guide.
+      'help.guide.request',
       // J10: a gate's DISCOM pack, when the gate is sent or sent again, and by hand.
       'projects.subsidy.gate.submit',
       'projects.subsidy.gate.resubmit',
@@ -1332,6 +1335,41 @@ const eventCatalogue = {
         state: z.enum(['sanctioned', 'disbursed', 'rejected']),
         // True: the event is raised only when the dispatch was released.
         dispatch: z.boolean(),
+      })
+      .strict(),
+  },
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  'help.feedback.submitted': {
+    meaning:
+      'A person sent feedback about a screen from its help panel; the people of the company who read feedback are told.',
+    emittedBy: ['help.feedback.submit'],
+    // The notify worker tells the Executives (`feedback_received`).
+    subscribed: true,
+    payload: z.object({ screen: HelpScreenSchema, authorId: IdSchema }).strict(),
+  },
+  // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
+  'privacy.export.requested': {
+    meaning:
+      "An Executive asked for the export of a person's records, to answer their access request.",
+    emittedBy: ['privacy.request.export'],
+    // The worker builds the export and records it on the request (`privacy.export.record`).
+    subscribed: true,
+    payload: z.object({ fileId: IdSchema }).strict(),
+  },
+  'privacy.files.erased': {
+    meaning:
+      "A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes.",
+    emittedBy: ['privacy.request.erase'],
+    // The worker deletes each file's bytes from the store in the file's own company, which may be
+    // another than the case's (`apps/web/src/workers/privacy`); the hourly files sweep takes any
+    // the store refused.
+    subscribed: true,
+    payload: z
+      .object({
+        files: z
+          .array(z.object({ id: IdSchema, entityId: EntityIdSchema }).strict())
+          .min(1)
+          .max(200),
       })
       .strict(),
   },

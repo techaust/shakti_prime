@@ -91,6 +91,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'audit.read': 'See the audit trail',
   'imports.write': 'Import leads, customers and items from files',
   'profile.write': 'Change their own screen settings, such as light or dark',
+  // HP1 help feedback.
+  'help.feedback.read': 'Read the feedback people send from the help panel',
   'admin.users.write': 'Manage users',
   'admin.roles.write': 'Manage roles',
   'admin.entities.write': 'Manage entities',
@@ -131,6 +133,11 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // DP1 privacy rights.
+  'privacy.read': "See people's privacy cases and the privacy incidents",
+  'privacy.write':
+    "Answer people's privacy cases, erase their records, and record privacy incidents",
+  'privacy.export.build': "Prepare the copy of a person's records they asked to see",
   // J7 document collection on WhatsApp.
   'documents.classify': 'File a document a customer sends on WhatsApp, or keep it for a person',
   // J9 visit booking.

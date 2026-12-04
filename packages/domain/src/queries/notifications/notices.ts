@@ -31,6 +31,9 @@ interface NoticeRow extends Record<string, unknown> {
   customer_name: string | null;
   quote_no: string | null;
   order_no: string | null;
+  feedback_screen: string | null;
+  feedback_text: string | null;
+  feedback_from: string | null;
   company_name: string | null;
 }
 
@@ -56,6 +59,7 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
            (select so.so_no from sales_orders so
              where p.subject_type = 'sales_order' and so.id = p.subject_id
                and so.entity_id = p.entity_id) as order_no,
+           fb.screen as feedback_screen, fb.body as feedback_text, fb.display_name as feedback_from,
            -- AU1: an agent notice names the company it is about.
            (select e.brand_name from entities e
              where p.type = 'agent_demoted' and e.id = p.entity_id) as company_name
@@ -67,6 +71,13 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
                and ${keyset}
              order by n.created_at desc, n.id desc
              limit ${limit}) p
+      -- HP1: feedback, read only by a holder of help.feedback.read in its company (its policy).
+      left join lateral (
+        select f.screen, f.body, pr.display_name
+          from help_feedback f
+          left join principals pr on pr.id = f.author_id
+         where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
+      ) fb on true
      order by p.created_at desc, p.id desc`;
 }
 
@@ -75,8 +86,9 @@ const toIso = (v: Date | string): string => (v instanceof Date ? v : new Date(v)
 /**
  * The caller's notices in the request's companies that show in the centre, newest first, keyset
  * on `(created_at, id)` (docs/03-roadmap-appendix/phase1.md §8.1). The customer's name and the quote's number
- * and the order's number are read only where the caller may read them (RLS), so a notice about a
- * record the caller no longer reads still shows, without them.
+ * and the order's number, and a feedback's screen, words and sender (HP1), are read only where the
+ * caller may read them (RLS), so a notice about a record the caller no longer reads still shows,
+ * without them.
  */
 export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePageDto> {
   const input = parseQueryInput(ListNoticesInput, rawInput, 'notifications.list');
@@ -104,6 +116,10 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
         customerName: r.customer_name,
         quoteNo: r.quote_no,
         orderNo: r.order_no,
+        feedback:
+          r.feedback_screen === null || r.feedback_text === null
+            ? null
+            : { screen: r.feedback_screen, text: r.feedback_text, from: r.feedback_from },
         agent: payload.agent ?? null,
         actionType: payload.actionType ?? null,
         companyName: r.company_name,

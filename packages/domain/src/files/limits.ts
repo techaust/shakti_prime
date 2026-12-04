@@ -65,6 +65,8 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   purchase_order_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // FN1: a proforma's PDF, as the render worker prints it.
   proforma_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // HP1: a role's one-page guide.
+  role_guide: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // F4: a check-in's selfie is a photo; a receipt a photo or a PDF the shop sent. The app takes
   // them as the camera gives them until F5 compresses them on the phone.
   attendance_selfie: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },

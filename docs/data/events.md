@@ -29,6 +29,8 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [projects](#projects)
+  - [help](#help)
+  - [privacy](#privacy)
   - [documents](#documents)
   - [tally](#tally)
 - [Payloads](#payloads)
@@ -56,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-126 types, 54 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+129 types, 57 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -175,7 +177,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `finance.order.settle_cancelled`, `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve`, `projects.handover.kit.prepare`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
+| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `finance.order.settle_cancelled`, `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve`, `projects.handover.kit.prepare`, `help.guide.request`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
 | [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
 
 ### knowledge
@@ -279,6 +281,19 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.handed_over`](#projectsprojecthanded_over) | A project was handed over: a standard project at its completion, a PM Surya Ghar project at its net meter's approval; its installed serials' warranties are dated and, for PM Surya Ghar, its CMC opened. | `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve` | none |
 | [`projects.handover.kit_ready`](#projectshandoverkit_ready) | A project's handover kit was printed and attached to its handover; the customer is sent it on WhatsApp once. | `projects.handover.kit.attach` | `POST /api/v1/workers/outbox/projects.handover.kit_ready` (QStash URL group `evt-projects.handover.kit_ready`) |
 | [`projects.cmc.reminder_due`](#projectscmcreminder_due) | A year of a PM Surya Ghar installation's maintenance contract starts within the reminder days, or the contract ends then (`last`); the company's General Managers are told. | `projects.cmc.remind` | `POST /api/v1/workers/outbox/projects.cmc.reminder_due` (QStash URL group `evt-projects.cmc.reminder_due`) |
+
+### help
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`help.feedback.submitted`](#helpfeedbacksubmitted) | A person sent feedback about a screen from its help panel; the people of the company who read feedback are told. | `help.feedback.submit` | `POST /api/v1/workers/outbox/help.feedback.submitted` (QStash URL group `evt-help.feedback.submitted`) |
+
+### privacy
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`privacy.export.requested`](#privacyexportrequested) | An Executive asked for the export of a person's records, to answer their access request. | `privacy.request.export` | `POST /api/v1/workers/outbox/privacy.export.requested` (QStash URL group `evt-privacy.export.requested`) |
+| [`privacy.files.erased`](#privacyfileserased) | A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes. | `privacy.request.erase` | `POST /api/v1/workers/outbox/privacy.files.erased` (QStash URL group `evt-privacy.files.erased`) |
 
 ### documents
 
@@ -640,14 +655,14 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested
 
 | Field | Type |
 |---|---|
-| `documentType` | one of `quote`, `proforma`, `delivery_challan`, `handover_kit`, `company_letterhead_proof`, `purchase_order`, `discom_pack` |
+| `documentType` | one of `quote`, `proforma`, `delivery_challan`, `handover_kit`, `company_letterhead_proof`, `purchase_order`, `role_guide`, `discom_pack` |
 | `documentId` | id |
 | `version` | whole number from 1 |
 
@@ -1088,6 +1103,25 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### help.feedback.submitted
+
+| Field | Type |
+|---|---|
+| `screen` | text matching `^[a-z][a-z0-9-]{0,59}$` |
+| `authorId` | id |
+
+### privacy.export.requested
+
+| Field | Type |
+|---|---|
+| `fileId` | id |
+
+### privacy.files.erased
+
+| Field | Type |
+|---|---|
+| `files` | list of object with `id`, `entityId`, at least 1 |
 
 ### documents.request.created
 

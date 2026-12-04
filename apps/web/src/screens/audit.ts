@@ -479,6 +479,24 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // HP1 in-app help and feedback
+  'help.feedback.submit': 'feedbackSubmit',
+  'help.guide.request': 'guideRequest',
+  // DP1 privacy rights
+  'privacy.request.log': 'privacyRequestLog',
+  'privacy.request.start': 'privacyRequestStart',
+  'privacy.request.answer': 'privacyRequestAnswer',
+  'privacy.request.refuse': 'privacyRequestRefuse',
+  'privacy.request.export': 'privacyRequestExport',
+  'privacy.request.erase': 'privacyRequestErase',
+  'privacy.export.record': 'privacyExportRecord',
+  'privacy.export.expire': 'privacyExportExpire',
+  'privacy.files.purge': 'privacyFilesPurge',
+  'privacy.incident.record': 'privacyIncidentRecord',
+  'privacy.incident.notify': 'privacyIncidentNotify',
+  'privacy.incident.note': 'privacyIncidentNote',
+  'privacy.incident.close': 'privacyIncidentClose',
+  'privacy.contact.set': 'privacyContactSet',
   // HR3 incentives
   'hr.incentive.rule.publish': 'incentiveRulePublish',
   'hr.incentive.rule.archive': 'incentiveRuleArchive',
@@ -649,6 +667,11 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // HP1 in-app help and feedback
+  'help.feedback.submitted': 'feedbackSubmitted',
+  // DP1 privacy rights
+  'privacy.export.requested': 'privacyExportRequested',
+  'privacy.files.erased': 'privacyFilesErased',
   // J7 document collection on WhatsApp
   'documents.request.created': 'documentRequestCreated',
   'messaging.media.checked': 'whatsappMediaChecked',
@@ -880,6 +903,12 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // HP1: the screen feedback is about, a menu item's id.
+  'helpScreen',
+  // DP1 privacy rights
+  'privacyRequestKind',
+  'privacySubjectKind',
+  'privacyRequestState',
   // F3 site surveys
   'surveyState',
   // J7 document collection on WhatsApp
@@ -1496,6 +1525,32 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // HP1 feedback: its screen, and how long it was (its words are not audited).
+  ['helpScreen', 'helpScreen'],
+  ['characters', 'number'],
+  // DP1 privacy rights: what was asked for and done, never what the person asked, what they were
+  // told or a reason in their words, and an export's counts, never a value.
+  ['requestKind', 'privacyRequestKind'],
+  ['subjectKind', 'privacySubjectKind'],
+  ['receivedOn', 'date'],
+  ['requestState', 'privacyRequestState'],
+  ['exportRequestedAt', 'time'],
+  ['exportRows', 'number'],
+  ['exportParts', 'number'],
+  ['exportExpiresAt', 'time'],
+  ['exportAttached', 'yesNo'],
+  ['detectedAt', 'time'],
+  ['recordsAffected', 'number'],
+  ['boardDueAt', 'time'],
+  ['peopleDueAt', 'time'],
+  ['boardNotifiedAt', 'time'],
+  ['peopleNotifiedAt', 'time'],
+  ['incidentClosed', 'yesNo'],
+  ['stepsRecorded', 'number'],
+  ['bytesPending', 'yesNo'],
+  ['contactName', 'text'],
+  ['erasedRows', 'number'],
+  ['keptRecords', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],

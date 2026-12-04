@@ -84,7 +84,7 @@ $$;
 revoke execute on function app.projects_guard() from public, readonly_reporter;
 --> statement-breakpoint
 
--- 5. The file purposes (F3's), with the handover kit: stored by the render worker, read with no
+-- 5. The file purposes (HP1's), with the handover kit: stored by the render worker, read with no
 --    generic grant (its handover's policy below reads it).
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
@@ -111,6 +111,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'discom_pack_pdf' then 'files.process:entity'
       when 'survey_photo' then 'projects.write:own'
       when 'signature' then 'projects.write:own'
+      when 'role_guide' then 'files.process:entity'
       when 'handover_kit_pdf' then 'files.process:entity'
     end
     when 'read' then case p_purpose
@@ -132,6 +133,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'qc_photo' then 'projects.read'
       when 'survey_photo' then 'projects.read'
       when 'signature' then 'projects.read'
+      when 'role_guide' then 'company'
     end
   end
 $$;

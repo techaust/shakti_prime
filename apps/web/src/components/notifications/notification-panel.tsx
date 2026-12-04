@@ -20,6 +20,7 @@ import {
   markNoticesRead,
   type NoticeView,
 } from '../../actions/notifications';
+import { helpNavItem } from '../../help/registry';
 
 /** A page of notices as the centre reads it. */
 interface NoticePage {
@@ -200,9 +201,17 @@ function NoticeRow({
   onRead: () => void;
 }) {
   const t = useTranslations('notifications');
+  const nav = useTranslations('nav');
   const mark = useCommand(markNoticesRead);
   const unread = notice.readAt === null;
   const href = noticeHref(notice);
+  // HP1: who sent the feedback, about which screen.
+  const feedbackItem = notice.feedback === null ? undefined : helpNavItem(notice.feedback.screen);
+  const feedbackScreen = feedbackItem === undefined ? t('otherScreens') : nav(feedbackItem.label);
+  const feedbackLine =
+    notice.feedback?.from == null
+      ? t('feedbackAbout', { screen: feedbackScreen })
+      : t('feedbackFrom', { name: notice.feedback.from, screen: feedbackScreen });
   const detail =
     notice.agentLine ??
     (notice.orderNo !== null
@@ -235,6 +244,13 @@ function NoticeRow({
         {t(`types.${notice.type}`)}
       </Link>
       {detail === null ? null : <p className="text-text text-sm">{detail}</p>}
+      {notice.feedback === null ? null : (
+        // HP1: what the person wrote, and who wrote it about which screen.
+        <>
+          <p className="text-text text-sm whitespace-pre-line">{notice.feedback.text}</p>
+          <p className="text-text-muted text-xs">{feedbackLine}</p>
+        </>
+      )}
       <p className="text-text-muted flex flex-wrap items-center gap-x-2 text-xs">
         <DateTime value={notice.createdAt} />
         {unread ? <span>{t('unread')}</span> : null}

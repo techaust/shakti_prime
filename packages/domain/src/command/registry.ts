@@ -177,6 +177,24 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// DP1 privacy rights requests, incidents and the grievance contact
+import {
+  answerPrivacyRequest,
+  erasePrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from '../commands/privacy/requests';
+import { purgeErasedFiles } from '../commands/privacy/erased-files';
+import { expirePrivacyExports, recordPrivacyExport } from '../commands/privacy/export';
+import {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from '../commands/privacy/incidents';
+import { setPrivacyContact } from '../commands/privacy/contact';
 // H3 stock counts
 import {
   cancelStockCount,
@@ -396,6 +414,9 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// HP1 in-app help and feedback.
+import { requestGuide } from '../commands/help/request-guide';
+import { submitFeedback } from '../commands/help/submit-feedback';
 // J4 PM Surya Ghar and subsidy gates.
 import {
   approveSubsidyFeasibility,
@@ -837,6 +858,24 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // HP1 in-app help and feedback.
+  [submitFeedback.name]: submitFeedback,
+  [requestGuide.name]: requestGuide,
+  // DP1 privacy rights requests, incidents and the grievance contact
+  [logPrivacyRequest.name]: logPrivacyRequest,
+  [startPrivacyRequest.name]: startPrivacyRequest,
+  [answerPrivacyRequest.name]: answerPrivacyRequest,
+  [refusePrivacyRequest.name]: refusePrivacyRequest,
+  [exportPrivacyRequest.name]: exportPrivacyRequest,
+  [erasePrivacyRequest.name]: erasePrivacyRequest,
+  [recordPrivacyExport.name]: recordPrivacyExport,
+  [expirePrivacyExports.name]: expirePrivacyExports,
+  [purgeErasedFiles.name]: purgeErasedFiles,
+  [recordPrivacyIncident.name]: recordPrivacyIncident,
+  [notifyPrivacyIncident.name]: notifyPrivacyIncident,
+  [notePrivacyIncident.name]: notePrivacyIncident,
+  [closePrivacyIncident.name]: closePrivacyIncident,
+  [setPrivacyContact.name]: setPrivacyContact,
   // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
   [openSubsidy.name]: openSubsidy,
   [updateSubsidyApplication.name]: updateSubsidyApplication,

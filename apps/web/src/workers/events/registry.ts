@@ -349,6 +349,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'projects.cmc.reminder_due': { ordering: 'every', handle: notify },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
+  // HP1: feedback from the help panel, told to the company's Executives.
+  'help.feedback.submitted': { ordering: 'every', handle: notify },
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },
   'agents.autonomy.demoted': { ordering: 'every', handle: notify },
@@ -356,6 +358,11 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
   'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  // DP1: the export of a person's records for their access request. The file's id makes a repeat
+  // harmless: a file already recorded is not built again.
+  'privacy.export.requested': { ordering: 'every', handle: privacyExport },
+  // DP1: the bytes of the files an erasure marked deleted; a repeat deletes nothing more.
+  'privacy.files.erased': { ordering: 'every', handle: privacyErasedFiles },
   // J7: a project's ask for documents sent on WhatsApp once; a customer's checked WhatsApp file
   // taken in, classified and filed or left for a person; a rejected document's copy deleted.
   'documents.request.created': { ordering: 'every', handle: documentsEvent('requested') },
@@ -370,6 +377,25 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'finance.order.unpaid': { ordering: 'every', handle: incentives('unpaid') },
   'sales.commission.accrued': { ordering: 'every', handle: incentives('commission') },
 };
+
+/** DP1: an erasure's files lose their bytes. */
+async function privacyErasedFiles(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { deleteErasedFiles } = await import('../privacy/erased-files-event');
+  await deleteErasedFiles(event, { requestId: ctx.requestId, store: requireFileStore() });
+}
+
+/** DP1: a person's export, built and recorded by the worker principal of the request's company. */
+async function privacyExport(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  // Loaded on first use, so the export's catalogue stays out of every other worker's start.
+  const { buildPrivacyExportJob } = await import('../privacy/export-event');
+  await buildPrivacyExportJob(event, {
+    principal: ctx.principal,
+    requestId: ctx.requestId,
+    // No store on a hosted runtime without S3: `integration_unavailable`, delivered again.
+    store: requireFileStore(),
+    hosted: hostedRuntime(),
+  });
+}
 
 /** HR3: the incentive worker of an order's payment, its undoing, or a partner's commission. */
 function incentives(kind: 'paid' | 'unpaid' | 'commission'): EventHandler {

@@ -179,6 +179,14 @@ export interface WorkshopDefaults {
   readonly calling: CallingDefaults;
   readonly whatsapp: WhatsAppDefaults;
   readonly sizing: SizingDefaults;
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  readonly help: {
+    /**
+     * How many messages of feedback one person may send a day (in India), so a stuck form or a
+     * habit cannot fill the Executives' notifications.
+     */
+    readonly feedbackPerDay: number;
+  };
   // J3 customer documents and requirements
   readonly documents: {
     /**
@@ -307,6 +315,20 @@ export interface WorkshopDefaults {
      */
     readonly agentTraceDays: number;
   };
+  /**
+   * DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): every period here is a named
+   * default pending legal advice, never presented as the law's number.
+   */
+  readonly privacy: {
+    /** Days after it was received by which a person's rights request is due to be answered. */
+    readonly requestDueDays: number;
+    /** Days an access request's export can be opened after it was built; then it expires. */
+    readonly exportExpiryDays: number;
+    /** Hours after an incident was found by which the Data Protection Board is to be told. */
+    readonly incidentBoardHours: number;
+    /** Hours after an incident was found by which the people affected are to be told. */
+    readonly incidentPeopleHours: number;
+  };
 }
 
 /** WhatsApp messaging (docs/03-roadmap-appendix/phase2.md §6.1, §11). */
@@ -428,6 +450,8 @@ export interface SizingDefaults {
  * calls them configurable.
  */
 export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
+  /** HP1: ten a day, the lead's figure of 30-11-2026 (the review's finding 6). For the owner to confirm. */
+  help: { feedbackPerDay: 10 },
   tax: {
     /** Design §11 q1 (CA): site state, else the state in the account's GSTIN, else the entity's. */
     placeOfSupplyOrder: ['site', 'account_gstin', 'entity'],
@@ -933,5 +957,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
      */
     agentTraceDays: 30,
+  },
+  // DP1 privacy rights: named defaults pending legal advice (the brief, point 1), for the owner and
+  // the client's legal adviser to confirm; none is the law's number.
+  privacy: {
+    requestDueDays: 30,
+    exportExpiryDays: 7,
+    incidentBoardHours: 72,
+    incidentPeopleHours: 72,
   },
 };

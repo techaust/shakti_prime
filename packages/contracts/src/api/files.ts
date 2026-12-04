@@ -50,6 +50,11 @@ export const FILE_PURPOSES = [
   // FN1: a proforma's PDF, rendered by the platform and read with the proforma
   // (docs/03-roadmap-appendix/phase5.md §6.1).
   'proforma_pdf',
+  // HP1: a role's one-page guide the render worker printed, read by anyone of the company.
+  'role_guide',
+  // DP1: the export of a person's records for their access request, a ZIP the worker builds; read
+  // only with privacy.read, through its request, until it expires.
+  'privacy_export',
   // F4: a check-in's selfie, kept 90 days and read by the person and HR alone; an expense line's
   // receipt, read by the person who claims (docs/03-roadmap-appendix/phase4.md §8.5).
   'attendance_selfie',
