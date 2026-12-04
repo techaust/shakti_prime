@@ -518,3 +518,58 @@ The scratch test was removed. No file of the branch was changed apart from this 
 
 ### 04-12-2026, the lead's check of finding 9's fix (`a5855fe5d`, `e4f05337e`)
 Read `fateCovers()` as changed: an `erase: 'rows'` side covers a column only with `allRows` (one entry, contacts' phones, whose SQL deletes every row); `erasedWhole` and `byPurpose` cover no column unless named; an own rule covers only its `empties` when it lists them. Stricter only, so a wrong `allRows` is the one way through, and it is set once. The reviewer's four probes and high 2's two are rolled-back cases the guard names. On a fresh database (54390): contracts `src/privacy` 13 passed; db `privacy-coverage.test.ts` with `privacy.test.ts` 37 passed. Finding 9 is fixed; DP1b is ready for integration.
+
+## Integration
+
+### Integration prep (ahead), 04-12-2026, prep lane (cloud VM, an agent of the lead session on a seat, worktree `/home/user/shakti-wt/dp1b-ahead`, branch `prep/dp1b-privacy-coverage`, Postgres 54331, app 3031; `integrate.sh` on 54340): blocked on js-budget
+Ahead-prep on F5's prep head (the chain HP1 #376 and J11 #379 merged → AG2 #380 → RP1b #381 → F5 #382 → DP1b), from the slice's reviewed head `180dbcc31` (saved in `../dp1b-ahead-premerge.sha`), following slice-integration §5 and §10. Part 4 stopped at js-budget, so the journeys and the Linux baselines were not run.
+- **Merged commits:**
+  - `main` `a458689c1` (AG2 #380, on J11 #379, HP1 #376 and #378): merge commit `44522f82b`;
+  - `origin/prep/f5-uploads-push` `bf0319b22` (F5's prep head, holding AG2, RP1b and F5): merge commit `905373757`. This commit also holds the register's new entries below, which the guard demanded once F5's head was in.
+- **Install:** `pnpm install --offline --frozen-lockfile` after each merge: the lockfile unchanged. `.env` gained `.env.example`'s three empty `FCM_*` lines (F5).
+- **Migrations:** DP1b's one migration moves from `0373_dp1b_privacy_coverage` to **`0386_dp1b_privacy_coverage`**: `renumber-migrations.mjs origin/main 180dbcc31` moved it to 0384 (after AG2's 0383), then `renumber-migrations.mjs origin/prep/f5-uploads-push 44522f82b` moved it to 0386 (after F5's `0385_f5_uploads_push_rls`), journal time `1796377812981`, after F5's `1796373464899`. The second run takes the first merge's sha: the script moves the journal entries of its second argument that the base lacks, and deletes their files by those tags, so with `44522f82b` it moved only `0384_dp1b_privacy_coverage` and deleted that file. With the premerge sha the tag would have been `0373_dp1b_privacy_coverage`, and the first run's 0384 file would have stayed on disk. The SQL is the same either way, since the script copies it verbatim. No stale file is left: 387 SQL files, 387 journal entries, 387 snapshots. `pnpm db:generate`: "No schema changes, nothing to migrate" after each merge; `pnpm db:docs` after each and after the last edit of `05-database.md`. The edits to the migration came after the last renumbering. `05-database.md`'s six rows citing 0373 for DP1b now cite 0386.
+- **How the conflicts were settled:** after `main`, the three generated `docs/data` files (`main`'s, then `db:docs`), the migration meta (renumbering), and `05-database.md`'s `files` row. That row keeps DP1b's `discom_pack_pdf` and HP1's `role_guide`. J11's `handover_kit_pdf` is missing from it on `main` as well, and is not added here. After F5: only the `docs/data` files and the migration meta. `en.json` and `copy-lint.config.json` merged without a conflict hunk both times, so `merge-json.py` and `merge-copylint.py` were not needed.
+- **Redefinitions, each diffed against the tip (F5's prep head):**
+  - `app.erase_privacy_subject()`: DP1's 0372 holds the latest body. `app.privacy_export_records()`: DP1's 0370 holds the latest body. No migration from 0373 to 0385 (HP1, J11, AG2, F5; RP1b has none) redefines either, and 0366 to 0372 are byte-identical to the slice's base (`git diff 180dbcc31 HEAD` is empty for them). DP1b's restatements, diffed by its builder against those bodies, stand.
+  - `app.erase_privacy_projects()`, `_logistics()`, `_finance()` and `_people()`: new in DP1b, with no other definition anywhere.
+  - `files_purpose_check` (HP1's 0375, J11's 0377), `app.file_purpose_grant()` (HP1's 0376, J11's 0378), `app.platform_only_permissions()`, the notice type checks: DP1b redefines none of them. The guard reads `files_purpose_check` as it stands.
+  - `app.audit_blank()`, `app.require_privacy_export_build()`, `app.has_perm()`: called, not redefined. J11's handover commands audit only ids (`auditFields: []`; the kit's file id), so the audit blanking list needs no new aggregate type.
+- **The coverage taken in** (the guard named `cmc_register`, `help_feedback`, `project_handovers`, `project_sla_alerts`, `role_guide` and `handover_kit_pdf`; each now has an entry as point 5's table proposed, with a fixture row, the helper's count and the copy's columns):
+  - J11's `project_handovers` and `cmc_register`: customer side kept, under a new kept record `handover`, for `handover_proof` (catalogue: "The handover of the work and its maintenance contract"). `app.erase_privacy_projects()` counts both tables' rows of the subject's projects on one line. They are copied into a new customer part, `handover` ("Handover and maintenance.csv"): the handover's day, the warranty basis and the kit's ready day, never the PDF, and each maintenance term's start, end, years and state.
+  - J11's `handover_kit_pdf` purpose: kept with the handover (`handover_proof`), left out of the copy, never the PDF. J11's `serials.warranty_starts_on` is a date on an already kept serial with no person's data, so `serials`' entry is unchanged.
+  - HP1's `help_feedback`: staff side kept with the staff record (`staffRecord`). `body` is named under `keeps`. A staff member's copy gains a new `feedback` part ("Feedback on help pages.csv": the page, their words through `redactText()`, the day), and only their own rows are listed, by `author_id`.
+  - HP1's `role_guide` purpose: holds no person's data (a role's guide).
+  - AG2's `project_sla_alerts`: no side. It holds a step's lateness alert to staff (ids, days late, a dismissal code), with `project_id` named under `checked`.
+  - F5's `mobile_devices.push_token`: named under `keeps`, cleared at sign-out by F5's `clear_push_token` trigger. The staff side stays the staff record.
+  - RP1b adds no table, purpose or column.
+  - Where: `coverage.ts`, `privacy/index.ts` (`handover` in the parts and kept records, `feedback` in the parts), `contract-values.ts`, `export.ts` (`PRIVACY_EXPORT_COLUMNS`), `en.json` (`privacyExport.files.*`, `privacyExport.headers.handover.*` and `.feedback.*`, `privacy.kept.handover`, `privacy.parts.handover` and `.feedback`), `privacy-subjects.ts` (a handover with its kit file, a maintenance term, and each employee's feedback), and in 0386 the projects helper's kept line and the copy's two parts. The test fix `d0ee5f843` adds `feedback` to DP1's `privacy.test.ts` list of a staff copy's parts.
+  - Checked on the slot database before the parts: `privacy-coverage.test.ts` 8 passed (db), `privacy-coverage.test.ts` 8 passed (domain), `privacy.test.ts` 29 passed. To get there, 0386 was re-applied (all of it `create or replace` and grants) and its recorded hash updated. The parts below ran on fresh databases.
+- **Keys used twice:** none. Checked: `en.json` and `copy-lint.config.json` (no key twice in any object), the event workers' `registry.ts` and the event catalogue test's lists, the journey users' keys. DP1b's journey numbers its project and order from a UUID's last eight hex digits, so it cannot clash with the fixed journey numbers. DP1b adds no menu item, so HP1's help test needs no file.
+- **Typecheck right after the merges** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `905373757`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`. No Prettier finding.
+- **Part 2** (`unit`), on `905373757`: `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`, 0 cached:
+  - contracts 369 (30 files); db 207 (16); domain 3967 (158); web 1551 passed, 1 skipped (212);
+  - ui 107 (11); tokens 146 (3); copy-lint 20 (1); voice 51 (5); voice-agent 36 (6); tally-connector 68 passed, 1 skipped (11); field 148 (24 suites).
+- **Part 3** (`security dbverify`), five runs:
+  - On `905373757`: db `privacy.test.ts` "answers a staff member's record and leave" failed: `expected [ 'attendance', 'employee', …(4) ] to deeply equal [ 'attendance', 'employee', …(3) ]`. The new `feedback` part was missing from the test's list; the merge caused it, and `d0ee5f843` fixes it.
+  - On `d0ee5f843`, three runs: each failed only `fail-closed.test.ts` "pin_codes returns zero rows when the context has an empty entity scope" (`expected 0 to be greater than 0`), the known flake. The suite holds pin codes only while a file using the CRM fixture is running. Once the file failed, vitest's results cache (`packages/db/node_modules/.vite/vitest/…/results.json`, `failed: true`) ran it first in every later run, before any pin code existed. Deleting that local cache, and changing no test, ended it.
+  - The fifth run, on `d0ee5f843`: `=== INTEGRATION PARTIAL (security dbverify)`. db 3097 passed (100 files); domain 2453 passed (163 files); web 643 passed, 2 skipped (60 files). `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`), on `d0ee5f843`: `=== INTEGRATION FAILED`. `jsbudget rc=1`; audit, build and gitleaks rc=0. Audit: 5 moderate, already reviewed and ignored. Build: `2 successful`, 0 cached. Gitleaks: 83 commits, no leaks.
+- **Blocked, js-budget** (the lead raises budgets; `js-budget.json` not edited):
+  ```
+  - /admin/integrations loads 252.1 kB of JavaScript (gzip), over its budget of 252 kB
+  - /admin/users loads 246.1 kB of JavaScript (gzip), over its budget of 246 kB
+  - /projects/cmc loads 219.0 kB of JavaScript (gzip), over its budget of 219 kB
+  ```
+
+  | Page | Chunks | Raw kB | Gzip kB | Budget kB | On F5's prep head (gzip) |
+  |---|---|---|---|---|---|
+  | `/admin/integrations` | 20 | 814.9 | 252.1 | 252 | 251.9 |
+  | `/admin/users` | 20 | 787.0 | 246.1 | 246 | 246.0 |
+  | `/projects/cmc` | 19 | 702.8 | 219.0 | 219 | 218.9 |
+
+  - Within budget but close: `/projects/[entityId]/[projectId]` 237.7 of 238, `/admin/privacy/[id]` 217.3 of 218, `/settings/notifications` 198.4 of 199, `/home` 195.5 of 196, `/projects/subsidy` and `/reports` 194.9 of 195, `/admin/privacy` 249.5 of 252.
+  - The rise of 0.1 to 0.2 kB on pages DP1b never touched comes from DP1b's growth of the shared privacy values (`contract-values.ts`, with this prep's `handover` and `feedback`) on top of the chain's pages, which were already at their budgets.
+  - The journeys and the Linux baselines for desktop-light, desktop-dark and phone wait for the budgets. Nothing in `apps/web/e2e` changed in this prep.
+- **Commits** (all pushed to `prep/dp1b-privacy-coverage`): `44522f82b` and `905373757` (the two merges, the second with the register's new entries), `d0ee5f843` (DP1's test list).
+- **Final tree** before this entry (`d0ee5f843`): `04b03a5037fe199fffcbab1748624670eb898782`.
