@@ -198,6 +198,11 @@ import {
   // D2 dispatch
   DispatchKindSchema,
   DispatchStateSchema,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX,
+  DCR_CERTIFICATE_PATTERN,
+  DCR_PROJECT_REASONS,
+  DCR_SERIALS_MAX,
   WarehouseKindSchema,
   // U2 purchase orders
   GoodsReceiptStateSchema,
@@ -433,6 +438,11 @@ import {
   // D2 dispatch
   DISPATCH_KINDS as DISPATCH_KINDS_WEB,
   DISPATCH_STATES as DISPATCH_STATES_WEB,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX as DCR_CERTIFICATE_NO_MAX_WEB,
+  DCR_CERTIFICATE_PATTERN as DCR_CERTIFICATE_PATTERN_WEB,
+  DCR_PROJECT_REASONS as DCR_PROJECT_REASONS_WEB,
+  DCR_SERIALS_MAX as DCR_SERIALS_MAX_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -675,6 +685,11 @@ describe('the contract values copied for the browser', () => {
     // D2 dispatch
     expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);
     expect(DISPATCH_STATES_WEB).toEqual(DispatchStateSchema.options);
+    // J8 DCR gates
+    expect(DCR_PROJECT_REASONS_WEB).toEqual(DCR_PROJECT_REASONS);
+    expect(DCR_CERTIFICATE_PATTERN_WEB).toBe(DCR_CERTIFICATE_PATTERN);
+    expect(DCR_CERTIFICATE_NO_MAX_WEB).toBe(DCR_CERTIFICATE_NO_MAX);
+    expect(DCR_SERIALS_MAX_WEB).toBe(DCR_SERIALS_MAX);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);

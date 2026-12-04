@@ -669,6 +669,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dial_facts(uuid,uuid)',
       // J10: a pack for the electricity company, the render worker's print loader.
       'app.discom_pack_for_print(uuid)',
+      // J8: a dispatch's DCR serial check for its sheet, for its stock readers and dispatchers.
+      'app.dispatch_dcr_problems(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
@@ -733,6 +735,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
       'app.project_customers(uuid[])',
+      // J8: a project's DCR serial check for `material.delivered`, for the project's readers.
+      'app.project_dcr_problems(uuid)',
       'app.project_is_mine(uuid)',
       'app.project_missing_documents(uuid,text)',
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
