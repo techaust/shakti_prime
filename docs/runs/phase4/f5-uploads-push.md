@@ -276,4 +276,149 @@ Shared registration points take one line or one block each, kept together under 
 
 ## Report
 
+### 04-12-2026, built (cloud, the lead's VM: worktree `f5-uploads-push`, Postgres 54380, port 3080), Opus 5.5 at high
+Built in full in one lane: the lead asked for the built report, not the early check. `main` was taken in first by a merge commit (`6b351c756`). The migrations follow `main`'s last, with later journal times.
+
+**What was built**
+- **Database:**
+  - `0366_f5_uploads_push.sql`:
+    - both notice type checks gain the four new kinds, keeping every kind of `main`'s latest (`NOT VALID`);
+    - the index `mobile_devices_push_token_idx`.
+  - `0367_f5_uploads_push_rls.sql`:
+    - the trigger `app.mobile_devices_clear_push_token()`: a revoked phone holds no token, on insert or update, and the phones already signed out were cleared once;
+    - the definers `app.notice_phone_targets()`, `app.forget_phone_push_tokens()`, `app.notice_visit_people()`, `app.notice_qc_submitter()` and `app.notice_dispatch_project_people()`. Each is `security definer` with an empty search path, calls `app.require_notice_sender()` first, and is executable by `app_user` alone.
+- **Contracts:**
+  - the kinds `visit_assigned`, `visit_cancelled`, `qc_rejected` and `material_dispatched`, and `PHONE_NOTICE_TYPES`;
+  - the `PushTargetDto` union (browser or phone) and `RecordPushInput.goneTokens`;
+  - `MobilePushTokenRequest` and `MobilePushTokenResponse`, the endpoint row and its fixture;
+  - the event `projects.visit.cancelled`; `projects.qc.rejected` subscribed; the meanings of `inventory.dispatch.departed` and `projects.visit.booked` name who is told.
+- **Domain:**
+  - `notify.ts`: each new kind's people, once per person and reason. `recordPush` forgets gone tokens and audits counts only.
+  - `write-notices.ts` (`pushTargetsOf()`, phones only for the four kinds) and `push-plan.ts` (phones counted with browsers).
+  - `projects.slot.cancel` emits `projects.visit.cancelled` for a confirmed visit only.
+- **Web:**
+  - `notifications/fcm.ts`, the FCM sender:
+    - FCM's HTTP v1 API, signed with a `jose` RS256 assertion; the access token is kept until 5 minutes before its end;
+    - `fetch` reaches only the two hosts, with `redirect: 'error'` and a 5-second limit;
+    - each send answers `ok`, `gone` or `failed`; the sender is off without all three `FCM_*`.
+  - `workers/notify/deliver-notices.ts`: the phone sender beside the browser's. `phoneMessageOf()` carries the catalogue's words and ids only.
+  - The worker wiring: `notify-event.ts`, `workers/events/registry.ts` and `workers/qstash.ts`.
+  - The push-token route: `auth/mobile-devices.ts` (`setPushToken`, which moves a token off any other phone), `auth/mobile-push-token.ts` and `app/api/v1/auth/mobile/push-token/route.ts`.
+  - `auth/deps.ts`: production refuses to start without both `MOBILE_JWT_*`; `fcmConfigProblems()`.
+  - The notice links and audit labels, the Settings › Notifications sentence, `en.json`, and `scripts/measures/safety.ts` (`FCM_*` kept from the measuring server).
+- **The app (`apps/field`):**
+  - **The store's version 4:** each photo's `upload_key`, `expires_at`, `tries`, `next_try_at`, `last_reason` and `began_at`.
+  - **Compression** (`uploads/compress.ts`): the longest edge at most 1,600 pixels, JPEG at 0.7.
+  - **The uploader** (`uploads/uploader.ts`), with its context, each photo's state line and the Settings panel. F4's three steps moved there from the engine's push round. The bytes go through `File#createUploadTask`, binary, with exactly the signed headers.
+  - **The update gate:**
+    - the minimum and the latest version are kept on the phone (`auth/session.ts`, `auth/token-store.ts`);
+    - while the gate is on, `enqueue()` and `addPhoto()` refuse and the uploader stops;
+    - the gate counts what waits on the phone (`screens/update-screen.tsx`);
+    - Settings names a newer version.
+  - **Alerts** (`push/*`): the Work alerts channel, the permission, the token and the taps.
+  - **Directions** (`navigation/maps.ts`) on the job screen.
+  - **Each photo's state line** on the survey, checklist, material, signature and expense screens.
+  - The wiring and the copy: `app/_layout.tsx`, `app.json` (the `expo-notifications` plugin) and `messages/en.json`.
+- **Journey:** `apps/web/e2e/field-notices.spec.ts`, with its seed `e2e/setup/field-notices.ts`, `FIELD_NOTICES_JOURNEY` in `e2e/support/users.ts` and its line in `e2e/setup/seed.ts`.
+- **Spike:** `packages/domain/tests/spike/f5-notices-explain.ts`.
+- **Copy-lint:** the app's five button keys in `tools/copy-lint/copy-lint.config.json`.
+- **Documents:**
+  - API §3.1, the route's row;
+  - SECURITY §2 (alerts on the phone) and §5 (what FCM receives);
+  - DEPLOY §1 steps 11 and 12 (`MOBILE_JWT_*`, `FCM_*`);
+  - `.env.example` (`FCM_*` empty, with a note);
+  - "Built (F5)" in phase4 §9.2;
+  - `docs/data/`, regenerated.
+
+**Tests added (counts as run)**
+- **`@shakti/field` jest:** 139 in 23 files, all passing. New or rewritten:
+  - `uploads/uploader.test.ts` (15):
+    - a kill during the PUT, an expired address, a 403 from the store, a lost `complete` answer;
+    - a file the sweep refused, and one the checks refused;
+    - a photo gone from the phone;
+    - one completed file per photo, and no command before its photo completes;
+    - the local copy deleted only after `complete`, and the PUT carrying only the signed headers;
+    - the back-off, the gate, the owner, the status and the loop.
+  - `uploads/compress.test.ts` (4), `navigation/maps.test.ts` (6) and `push/alerts.test.ts` (9).
+  - `jobs/store.test.ts`: a version-3 store with a waiting command and photo opened at version 4 on LokiJS, then sent.
+  - `auth/session.test.ts`: seven gate cases.
+  - `auth/api.test.ts`: the upload task and the push-token call.
+  - `sync/engine.test.ts`: refusals while the gate is on.
+  - `screens/screens.test.tsx`: the gate's counts.
+- **`@shakti/domain` security suite:**
+  - `tests/commands/field-notices.test.ts` (11): the four kinds, to the right people, once each; the other company; the definers refused to a person; phone targets and the trigger; quiet hours and the switch; a gone token forgotten and not audited.
+  - `schedule.test.ts`: the cancel's emit.
+  - Together, 39 passing.
+- **`@shakti/db` security suite:** `tests/security/field-notices.test.ts`, 10 tests:
+  - the five definers' grants and settings;
+  - the notify-sender check before any read;
+  - `push_token` read by neither request pool;
+  - the trigger;
+  - both checks equal to `NOTICE_TYPES`.
+- **`web` security suite:** `tests/field-push.test.ts` (9):
+  - the route's refusal order, the cap, and a token moved between phones;
+  - every sign-out leaving no token;
+  - delivery to live phones and browsers, a gone token forgotten, FCM off recorded `none`;
+  - the message carrying keys only.
+- **`web` unit:**
+  - `notifications/fcm.test.ts`: the assertion's claims, the two hosts, the token's caching and renewal, a 401, gone and failed, and nothing secret in a log;
+  - `auth/deps.test.ts`: three production cases for the field app.
+
+CHECKS_PLACEHOLDER
+
+**EXPLAIN (ANALYZE, BUFFERS)** (`f5-notices-explain.ts`, 20,000 made-up phones, a quarter live with a token):
+- `app.notice_phone_targets()`, five people: Bitmap And of `mobile_devices_user_device_unique`, `mobile_devices_live_device_idx` and `mobile_devices_push_token_idx`; 9.0 ms.
+- `app.forget_phone_push_tokens()`, three tokens: Index Scan on `mobile_devices_push_token_idx`; 0.2 ms.
+- The other three definers each read one row by its key (`qc_inspections_pkey`, `dispatches_entity_state_idx` on the id, and the visit's id). On the near-empty local tables the planner chose sequential scans for `schedule_slots`, `projects` and `project_assignments`, each 0.1 ms or less. No list or search is added.
+
+**Skills loaded:** none. `add-command` and `add-table` did not apply: no new command or table. `supabase-postgres-best-practices` exists only on the PC.
+
+**Deviations from the brief, and decisions it did not settle**
+1. **`turbo.json` is unchanged.** Point 6 asks for `FCM_*` in `web`'s lists, but `turbo.json` is a checks file and the lead asked to avoid one. Nothing reads `FCM_*` at build or test time: the adapter reads them at run time, and its tests pass values in. When the final phase sets them, the three names go into `turbo.json` in a pull request with the owner's `checks-ok`. No checks file changed; `js-budget.json` is untouched.
+2. **Telling a file the sweep refused from one the checks refused.** F4's `/files/:id/complete` answers a settled file as it stands: `rejected` both for an upload the sweep abandoned and for one the checks refused.
+   - The uploader begins a new file on `rejected` only when the phone began that file 12 hours ago or more, or does not know when (a photo from before the update).
+   - Otherwise the photo keeps its file, and its command is refused to To check by F4's rule. A photo the checks refuse is therefore never sent again and again.
+   - The column `began_at` keeps the file's first presign.
+3. **A failing photo never holds the queue.** It backs off by its own tries, or by the server's `Retry-After` when that is longer, and the next photo is tried. No signal ends the run.
+4. **A retry within an address's life presigns the same key:** the same file, at a fresh address. Past its end, or after the store's 403, it gets a new key and a new file.
+5. **The maps search** is village, tehsil, district, PIN and "India". The phone keeps a site's state only as its GST code, which no maps app reads.
+6. **The gate's kept minimum:**
+   - a refusal that names no minimum keeps at least the next patch above this app, shown without a version number;
+   - a refusal only raises a known minimum; only `/me` lowers it;
+   - the minimum and the latest version survive a sign-out; the person's id and the sent alert token do not.
+7. **Alerts:**
+   - Android's own prompt, asked once after the first unlock. The reason for alerts is in Settings › Alerts, with no screen before the prompt.
+   - Turn on alerts asks again while Android allows it, then opens Android's settings.
+   - A tap opens a job only for the person signed in (their id is kept from the sign-in answer).
+8. **One trigger clears the token on every revocation,** instead of an edit to each sign-out path.
+9. **The camera keeps quality 0.6** before the compression to 0.7.
+10. **A visit moved to another engineer tells only the new one.** The brief's follow-up stands.
+11. **Earlier tests changed to the new design:**
+    - F1's gate test now expects the kept minimum;
+    - an F3 offline-day test needs a second Send now for a photo whose presign failed once;
+    - F4's `sendPhoto` tests use the upload task.
+12. **One offline install, no lockfile change:** `pnpm install --frozen-lockfile --offline` ran once to link the lead's `expo-file-system` into `apps/field`.
+
+**For the owner**
+- **Before approving the first production release that carries F5:**
+  1. Make the field app's key pair with `pnpm --filter web exec tsx scripts/mobile-keys.ts`.
+  2. Set `MOBILE_JWT_PRIVATE_KEY` and `MOBILE_JWT_PUBLIC_KEY` in production's Vercel project, marked Sensitive.
+
+  Production refuses to start without them.
+- **In the final phase, with the Firebase project:**
+  - `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY` on each environment;
+  - the app's `google-services.json`;
+  - the three names in `turbo.json`.
+
+  No key is in any file.
+- **The phone check** (CI's debug APK on a PC day, or the first EAS build):
+  - Take photos in airplane mode and see their size.
+  - Close the app from recent apps, then reopen it online. Each photo shows waiting, sending, then sent, and the web shows each record once with its photo.
+  - Start a batch of photos sending, press Home, and see them finish.
+  - Directions opens a site with a map point, and a site without one.
+  - The gate: run with `FIELD_MIN_APP_VERSION` above the app's version, open the app offline then online, and see what waits on the phone counted.
+  - The alerts prompt, and "not set up yet" in Settings.
+
+UNFINISHED_PLACEHOLDER
+
 ## Review
