@@ -289,6 +289,20 @@ export interface WorkshopDefaults {
      */
     readonly agentTraceDays: number;
   };
+  /**
+   * DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): every period here is a named
+   * default pending legal advice, never presented as the law's number.
+   */
+  readonly privacy: {
+    /** Days after it was received by which a person's rights request is due to be answered. */
+    readonly requestDueDays: number;
+    /** Days an access request's export can be opened after it was built; then it expires. */
+    readonly exportExpiryDays: number;
+    /** Hours after an incident was found by which the Data Protection Board is to be told. */
+    readonly incidentBoardHours: number;
+    /** Hours after an incident was found by which the people affected are to be told. */
+    readonly incidentPeopleHours: number;
+  };
 }
 
 /** WhatsApp messaging (docs/03-roadmap-appendix/phase2.md §6.1, §11). */
@@ -898,5 +912,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
      */
     agentTraceDays: 30,
+  },
+  // DP1 privacy rights: named defaults pending legal advice (the brief, point 1), for the owner and
+  // the client's legal adviser to confirm; none is the law's number.
+  privacy: {
+    requestDueDays: 30,
+    exportExpiryDays: 7,
+    incidentBoardHours: 72,
+    incidentPeopleHours: 72,
   },
 };

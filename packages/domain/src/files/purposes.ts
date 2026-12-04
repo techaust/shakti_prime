@@ -19,11 +19,22 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * `document` reads it with the customer document that names it, under the documents' rule (a
  * sensitive one only with `documents.sensitive.read`), and its uploader until it is filed
  * (`files_customer_document_read`); `pack` reads it with the DISCOM pack that names it, under the
- * pack's rule, the project's (`files_discom_pack_read`, J10); null hides it from every request.
+ * pack's rule, the project's (`files_discom_pack_read`, J10); `privacy_request` reads it with
+ * `privacy.read` for the company while the request it answers keeps it and it has not expired
+ * (`files_privacy_export_read`); null hides it from every request.
  */
 export interface FilePurposeRule {
   write: Requirement | null;
-  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | 'pack' | null;
+  read:
+    | PermissionKey
+    | 'company'
+    | 'vault'
+    | 'thread'
+    | 'call'
+    | 'document'
+    | 'pack'
+    | 'privacy_request'
+    | null;
 }
 
 const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
@@ -93,6 +104,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // read with finance.read (a holder for the company reads every one; a narrower holder reads it
   // with the proforma, `files_proforma_pdf_read`).
   proforma_pdf: { write: needs('files.process', 'entity'), read: 'finance.read' },
+  // DP1: a person's export is stored by the worker alone (as `files.process`, recording it with
+  // `privacy.export.record`), never uploaded, and read with its request until it expires.
+  privacy_export: { write: null, read: 'privacy_request' },
   // F4: a check-in's selfie, uploaded and read by the person who took it (nobody holds the grant
   // wider than their own), and by HR through `files_attendance_selfie_hr_read`; kept 90 days.
   attendance_selfie: {
@@ -128,7 +142,8 @@ export function filePurposeGrant(purpose: FilePurpose, access: 'write' | 'read')
       rule.read === 'thread' ||
       rule.read === 'call' ||
       rule.read === 'document' ||
-      rule.read === 'pack'
+      rule.read === 'pack' ||
+      rule.read === 'privacy_request'
       ? null
       : rule.read;
   }
