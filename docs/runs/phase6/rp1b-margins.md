@@ -261,3 +261,39 @@ No critical or high finding: nothing blocks the merge. Two medium findings and f
 - **The layout (check 7).** No Linux baseline is committed. `home-executive` changes and `job-cost-variance` is new, so both pictures need looking at once they are made, at desktop light, desktop dark and phone width.
 - **The build, the budget, lint, typecheck and format.** None was run again here; the builder's report lists them green. The `EXPLAIN` timings are the builder's (`margins-explain.ts`), and I did not run that spike.
 - **Merging with `main`.** `main` has moved (F3 #374, DP1 #375). Merging it into this branch gives conflicts in `en.json`, `js-budget.json`, `contract-values.ts` and its test, `docs/07-security.md`, `packages/domain/src/index.ts`, `reader-parity.test.ts` and `copy-lint.config.json`, so the lead takes `main` in at integration. HP1's help for `/reports/job-cost-variance` follows if HP1 merges first.
+
+### 04-12-2026, re-check of the fixes (a `slice-reviewer` subagent in the lead's cloud VM, worktree `rp1b-margins`, Postgres 54331 fresh), at `123a00291`
+I read `git diff 313a61e66..123a00291`: `a198ab6cf`, `a16e82c1e` and `db4bef2aa`, and the fix report. All six findings are fixed or settled. No critical, high or medium finding is new; one low one is.
+
+| # | Finding | Status | Evidence |
+|---|---|---|---|
+| 1 | The pay grant was not in the download's guard | Fixed | See "The runner change" below. |
+| 2 | A negative amount was written as text in the CSV file | Fixed | `csvField` lets `^-\d+(\.\d+)?$` through. JavaScript's `$` matches only at the end of the string, so `-1\n` and `-1\r` are still guarded. I probed the new rule: `-1+1`, `-cmd`, `=1`, `+1`, `@x`, a tab, a CR, `-1e5` and `-.5` all get the `'`; `-4000.00` and `-0` stay numbers. `csv.test.ts` covers all of these except the CR, whose rule is unchanged. `margins.test.ts` checks the file holds `,-4000.00,` and no `'-4000.00`. |
+| 3 | `screens/margins.ts` had no tests | Fixed | `apps/web/src/screens/margins.test.ts`, 11 cases. Each view's columns, cells and totals line are equal in count, and each figure sits under its own heading. `statementsTable` has no totals line and no phone column. `varianceFilters` and `varianceHref` are covered. |
+| 4 | SECURITY's RP1a line | Fixed | `docs/07-security.md` 484 now names the variance. The RP1b line says the pay grant is checked at the guard too. |
+| 5 | Project budgets showed ₹0.00 tiles with no jobs | Fixed | `margins.tsx`: with no job, a company shows the margins' empty sentence (and its name when there are several), with no tiles and no "See each job". |
+| 6 | No picture of the variance's grid and totals | Settled, open for the baselines | No baseline changed. The totals section now has `data-testid="variance-totals"` (and its region name), so the lead can picture it with the figures masked. Whether to do so is the lead's call at integration. |
+
+**The runner change** (`define-command.ts`, `run-command.ts` `checkAnyRequirement`)
+- **The only user.** `grep` finds `alsoRequiresByInput` only on `reports.report.export`, and `AnyOfRequirement` is returned only for `incentive_statements`.
+- **Existing guards are unchanged.** An entry without `anyOf` goes to the same `checkRequirement`: permission, scope, then `checkPerson` when the requirement is `peopleOnly`. `alsoRequires`, the permission by input, the command's own `peopleOnly`, the agent check and their order are untouched. The company check (`requireEntity`, `storedAnswer`) is untouched too. A refusal is still tagged `guard` by the same `try`/`catch`, so it carries the same reason, stage and refusal row.
+- **Replays meet the same guard.** `checkedInput()` still runs before `claim()`. The Redis front (`fronted()` in `execute.ts`) calls the same `checkedInput()`, so a replay from the table or the front passes the any-of first.
+- **The any-of semantics.** It passes when one option holds at its own scope. Otherwise it throws the first option's refusal (`hr.incentive.read`); the tuple type rules out an empty list.
+- **Tested end to end.** In `reports-margins-export.test.ts`:
+  - Accounts holds `hr.incentive.read` at `own` only. It is refused at the guard with `hr.incentive.read`, and no key is stored.
+  - A manage-only HR Admin passes.
+  - HR's own key and input are refused once both grants are withdrawn.
+- **The query agrees with the guard.** `readsEveryStatement()` now reads the same `REPORT_ANY_GRANT`.
+- **The agent refusal sweep.** `reports.report.export` was already in the sweep through `finance.cost.read` in its `keys`; `keys` now also lists both pay grants. Every agent is refused by `peopleOnly` before the any-of is reached. The sweep's export input is the stock valuation's; RP1b's own suite sends the statements' input as every agent and as `agent:chief` with `reports.read` and `reports.export`, and gets `forbidden` at the guard.
+
+**New finding**
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| 7 | Low | `packages/domain/src/command/run-command.test.ts` | The runner's new any-of branch has no unit test of its own; it is proven only through `reports.report.export`. In particular, an option that holds the permission but is `peopleOnly` (an agent must then fall through to the next option or be refused) is never exercised. | A later edit to `checkAnyRequirement` (returning on the first permission check, before `checkPerson`) lets an agent through an any-of `peopleOnly` option of a future command. No test fails, since the only user today is people-only as a whole. | Add a `run-command.test.ts` case for each path: an any-of passing on its second option; refused with the first option's reason; an agent refused by a `peopleOnly` option, and passing when a later option allows it. | confirmed (read) |
+
+**Tests run here** (fresh database, 54331, each through the lock)
+- The runner's unit tests (`packages/domain/src/command`): 16 files, 237 passed.
+- On the security config: `agent-refusals.test.ts`, RP1a's `reports-export.test.ts`, RP1b's `reports-margins-export.test.ts` and `margins.test.ts`, `idempotency.test.ts`, `idempotency-front.test.ts`, `lead-guard.test.ts` and `reports.test.ts`: 8 files, 168 passed.
+- Web: `csv.test.ts`, `margins.test.ts`, `reports.test.ts` and `contract-values.test.ts`: 4 files, 31 passed.
+- Not re-run here: the whole security suite, typecheck, lint, build and the journeys. The fix report lists the first three green; the journeys still need a sign-in, and the lead runs them.
