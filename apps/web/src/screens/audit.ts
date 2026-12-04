@@ -466,6 +466,11 @@ const ACTIONS = {
   'projects.visit.offer': 'visitOffer',
   'projects.visit.propose': 'visitPropose',
   'projects.visit.remind': 'visitRemind',
+  // J11 handover, warranty and the CMC register
+  'projects.handover.kit.prepare': 'handoverKitPrepare',
+  'projects.handover.kit.attach': 'handoverKitAttach',
+  'projects.cmc.renew': 'cmcRenew',
+  'projects.cmc.remind': 'cmcRemind',
   // J2 customer loans
   'crm.loan.create': 'loanCreate',
   'crm.loan.sanction': 'loanSanction',
@@ -675,6 +680,10 @@ const EVENT_NAMES = {
   'projects.qc.submitted': 'qcSubmitted',
   'projects.qc.signed_off': 'qcSignedOff',
   'projects.qc.rejected': 'qcRejected',
+  // J11 handover, warranty and the CMC register
+  'projects.project.handed_over': 'projectHandedOver',
+  'projects.handover.kit_ready': 'handoverKitReady',
+  'projects.cmc.reminder_due': 'cmcReminderDue',
   // J9 visit booking
   'projects.visit.booked': 'visitBooked',
   // TC3 reconciliation
@@ -909,6 +918,8 @@ const CODE_GROUPS = [
   'subsidyStage',
   'subsidyGate',
   'subsidyGateState',
+  // J11 the CMC register
+  'cmcState',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -1558,6 +1569,12 @@ const FIELD_KINDS = [
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
+  // J11 the CMC register: a term's status, its years and dates, and the year last reminded.
+  ['cmcState', 'cmcState'],
+  ['cmcYears', 'number'],
+  ['cmcStartsOn', 'date'],
+  ['cmcEndsOn', 'date'],
+  ['cmcRemindedYear', 'number'],
   // F3 site surveys: the survey's status, the fields a save changed (counted, never their
   // answers) and the requirement a photo meets.
   ['surveyState', 'surveyState'],

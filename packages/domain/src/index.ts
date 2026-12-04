@@ -1510,6 +1510,20 @@ export {
   visitOfferLine,
   visitTimeWords,
 } from './projects/visits';
+// J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+export { attachHandoverKit, prepareHandoverKit } from './commands/projects/handover-kit';
+export { renewCmc } from './commands/projects/cmc-renew';
+export { CMC_REMIND_BATCH, remindCmc } from './commands/projects/cmc-remind';
+export { loadHandoverKitForPrint } from './queries/projects/handover-kit-print';
+export {
+  cmcNextReminderOn,
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+  listProjectMilestoneSends,
+} from './queries/projects/handover';
+export { cmcMachine } from './state-machines/machines/cmc';
+export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from './projects/cmc';
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
 export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
 export { requestDiscomPack } from './projects/discom-packs';

@@ -7,6 +7,7 @@ import {
   type DispositionNextAction,
   type DocType,
   type LabelKind,
+  type HandoverWarrantyBasis,
   type LabelSize,
   type PriceTierCode,
   type PipeMaterial,
@@ -112,6 +113,23 @@ export interface WorkshopDefaults {
     // J9 visit booking
     /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
     readonly visitMinutes: number;
+    // J11 handover, warranty and the CMC register
+    readonly handover: {
+      /**
+       * What an installed serial's warranty starts from: the handover day, or the delivery day D2
+       * recorded (`HandoverWarrantyBasis`).
+       */
+      readonly warrantyStartsAt: HandoverWarrantyBasis;
+      readonly cmc: {
+        /** Years a PM Surya Ghar installation's CMC runs from its handover. At least 1. */
+        readonly termYears: number;
+        /**
+         * Days before each anniversary that the General Manager is reminded, and before the end
+         * that a term falls due. At least 1.
+         */
+        readonly reminderDaysBefore: number;
+      };
+    };
   };
   // U2 purchase orders
   readonly procurement: {
@@ -552,6 +570,23 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * on the board chooses the length themselves.
      */
     visitMinutes: 120,
+    // J11 handover, warranty and the CMC register
+    handover: {
+      /**
+       * Phase 4 design §10 and §9.1 (PROJ-5): an installed serial's warranty starts on the
+       * handover day, the workshop's choice between the handover and the delivery day.
+       */
+      warrantyStartsAt: 'handover',
+      cmc: {
+        /** Phase 4 design question 11 (a) and §12 question 8 (PROJ-5): five years from the handover. */
+        termYears: 5,
+        /**
+         * Phase 4 design §9.1 (PROJ-5): the General Manager is reminded 30 days before each year
+         * of maintenance starts, and a term falls due 30 days before it ends.
+         */
+        reminderDaysBefore: 30,
+      },
+    },
   },
   // U2 purchase orders
   procurement: {

@@ -424,7 +424,14 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   visit_reminder: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
+  // J11 handover: the order's number and the installation's date; the order's number.
+  installed: 2,
+  handover_kit: 1,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
+
+/** J11: the years a CMC is renewed for (`CMC_RENEW_YEARS_MIN`, `CMC_RENEW_YEARS_MAX`). */
+export const CMC_RENEW_YEARS_MIN = 1;
+export const CMC_RENEW_YEARS_MAX = 5;
 
 /** How a quote is sent (`QUOTE_SEND_CHANNELS`). */
 export const QUOTE_SEND_CHANNELS = [
@@ -1050,6 +1057,8 @@ export const FILE_PURPOSES = [
   // D2: a dispatch's arrival photo and its challan's PDF.
   'arrival_photo',
   'challan_pdf',
+  // J11: a project's handover kit.
+  'handover_kit_pdf',
   // J10: a gate's DISCOM pack.
   'discom_pack_pdf',
 ] as const satisfies readonly FilePurpose[];

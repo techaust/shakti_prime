@@ -131,6 +131,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
+  // J11: a year of a CMC starts soon, or it ends.
+  'projects.cmc.reminder_due': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

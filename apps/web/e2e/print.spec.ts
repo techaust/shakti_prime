@@ -68,6 +68,14 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await snap(tab, 'print-proforma');
   });
 
+  // J11: the handover kit's pages, one after another as the template lays them out.
+  test('the handover kit, with its warranty cards and a certificate', async ({ page: tab }) => {
+    await show(tab, printPage('handover-kit'), A4);
+    await expect(tab.getByRole('heading', { name: 'Handover kit' })).toBeVisible();
+    await expect(tab.getByText('ASH-MOD-240100')).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Net meter certificate' })).toBeVisible();
+    await snap(tab, 'print-handover-kit');
+  });
   test('the net meter’s pack for the electricity company, its four parts (J10)', async ({
     page: tab,
   }) => {

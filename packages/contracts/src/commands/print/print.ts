@@ -23,6 +23,8 @@ export const RENDERED_FILE_PURPOSES = [
   'role_guide',
   // D2: a dispatch's delivery challan.
   'challan_pdf',
+  // J11: a project's handover kit.
+  'handover_kit_pdf',
   // J10: a PM Surya Ghar gate's DISCOM pack.
   'discom_pack_pdf',
 ] as const;

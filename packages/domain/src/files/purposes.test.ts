@@ -37,6 +37,8 @@ describe('file purposes', () => {
         'expense_receipt',
         'arrival_photo',
         'challan_pdf',
+        // J11: a project's handover kit.
+        'handover_kit_pdf',
         // F3: a survey's photo and the customer's signature at handover.
         'survey_photo',
         'signature',

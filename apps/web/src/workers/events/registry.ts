@@ -333,6 +333,20 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleVisitBooked(event, ctx);
     },
   },
+  // J11: a project's installation (its standard `install` step done, or its PM Surya Ghar stage
+  // moved from installation to QC) and its handover kit, once printed, go to the customer as the
+  // `installed` and `handover_kit` milestones, once per project however often delivered; a year
+  // of a CMC starting soon, or its end, is told to the company's General Managers.
+  'projects.project.milestone_completed': { ordering: 'every', handle: projectInstalled },
+  'projects.subsidy.stage_moved': { ordering: 'every', handle: projectInstalled },
+  'projects.handover.kit_ready': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleHandoverKitReady } = await import('../messaging/milestones');
+      await handleHandoverKitReady(event, ctx);
+    },
+  },
+  'projects.cmc.reminder_due': { ordering: 'every', handle: notify },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
   // HP1: feedback from the help panel, told to the company's Executives.
@@ -401,6 +415,12 @@ function documentsEvent(kind: 'requested' | 'media' | 'rejected'): EventHandler 
     else if (kind === 'media') await handlers.handleWhatsAppMediaChecked(event, ctx);
     else await handlers.handleDocumentIntakeRejected(event, ctx);
   };
+}
+
+/** J11: a project's installation, as the `installed` milestone. */
+async function projectInstalled(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { handleProjectInstalled } = await import('../messaging/milestones');
+  await handleProjectInstalled(event, ctx);
 }
 
 /** TC3: Tally vouchers matched to their orders, or their effects undone. */

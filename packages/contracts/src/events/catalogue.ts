@@ -638,6 +638,11 @@ const eventCatalogue = {
       // D2: a dispatch's delivery challan, numbered when it is ready to leave.
       'inventory.dispatch.ready',
       'finance.order.settle_cancelled',
+      // J11: a project's handover kit, at the handover and when a person prepares it again.
+      'projects.project.complete',
+      'projects.subsidy.net_meter.install',
+      'projects.subsidy.gate.approve',
+      'projects.handover.kit.prepare',
       // HP1: a role's one-page guide.
       'help.guide.request',
       // J10: a gate's DISCOM pack, when the gate is sent or sent again, and by hand.
@@ -1222,7 +1227,7 @@ const eventCatalogue = {
   'projects.project.milestone_completed': {
     meaning: "A step of a project's checklist was done, in order.",
     emittedBy: ['projects.milestone.complete'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   'projects.project.held': {
@@ -1436,7 +1441,7 @@ const eventCatalogue = {
       // The approval of a gate moves the project past its stage by the stage's own command.
       'projects.subsidy.gate.approve',
     ],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({ accountId: IdSchema, fromStage: SubsidyStageSchema, stage: SubsidyStageSchema })
       .strict(),
@@ -1494,6 +1499,47 @@ const eventCatalogue = {
     emittedBy: ['projects.qc.reject'],
     subscribed: false,
     payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1): ids
+  // and counts only. The handover's events are of the handover (aggregate `project_handover`),
+  // a CMC reminder of its project.
+  'projects.project.handed_over': {
+    meaning:
+      "A project was handed over: a standard project at its completion, a PM Surya Ghar project at its net meter's approval; its installed serials' warranties are dated and, for PM Surya Ghar, its CMC opened.",
+    emittedBy: [
+      'projects.project.complete',
+      'projects.subsidy.net_meter.install',
+      'projects.subsidy.gate.approve',
+    ],
+    subscribed: false,
+    payload: z
+      .object({
+        accountId: IdSchema,
+        projectId: IdSchema,
+        serialsRegistered: z.number().int().min(0),
+        cmcId: IdSchema.nullable(),
+      })
+      .strict(),
+  },
+  'projects.handover.kit_ready': {
+    meaning:
+      "A project's handover kit was printed and attached to its handover; the customer is sent it on WhatsApp once.",
+    emittedBy: ['projects.handover.kit.attach'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, fileId: IdSchema }).strict(),
+  },
+  'projects.cmc.reminder_due': {
+    meaning:
+      "A year of a PM Surya Ghar installation's maintenance contract starts within the reminder days, or the contract ends then (`last`); the company's General Managers are told.",
+    emittedBy: ['projects.cmc.remind'],
+    subscribed: true,
+    payload: z
+      .object({
+        cmcId: IdSchema,
+        year: z.number().int().min(1).max(10),
+        last: z.boolean(),
+      })
+      .strict(),
   },
   // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §7.1).
   'tally.batch.ingested': {

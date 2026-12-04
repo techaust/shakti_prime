@@ -21,7 +21,8 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * (`files_customer_document_read`); `pack` reads it with the DISCOM pack that names it, under the
  * pack's rule, the project's (`files_discom_pack_read`, J10); `privacy_request` reads it with
  * `privacy.read` for the company while the request it answers keeps it and it has not expired
- * (`files_privacy_export_read`); null hides it from every request.
+ * (`files_privacy_export_read`); `handover` reads it with the project handover that names it as its
+ * kit, under the handover's rule (`files_handover_kit_read`, J11); null hides it from every request.
  */
 export interface FilePurposeRule {
   write: Requirement | null;
@@ -34,6 +35,7 @@ export interface FilePurposeRule {
     | 'document'
     | 'pack'
     | 'privacy_request'
+    | 'handover'
     | null;
 }
 
@@ -135,6 +137,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // J10: a PM Surya Ghar gate's DISCOM pack, stored by the render worker alone and read with its
   // pack, by the project's readers (docs/03-roadmap-appendix/phase4.md §8.3).
   discom_pack_pdf: { write: needs('files.process', 'entity'), read: 'pack' },
+  // J11: a project's handover kit, stored by the render worker and read only with its handover, by
+  // whoever reads the project (docs/03-roadmap-appendix/phase4.md §9.1).
+  handover_kit_pdf: { write: needs('files.process', 'entity'), read: 'handover' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */
@@ -146,7 +151,8 @@ export function filePurposeGrant(purpose: FilePurpose, access: 'write' | 'read')
       rule.read === 'call' ||
       rule.read === 'document' ||
       rule.read === 'pack' ||
-      rule.read === 'privacy_request'
+      rule.read === 'privacy_request' ||
+      rule.read === 'handover'
       ? null
       : rule.read;
   }

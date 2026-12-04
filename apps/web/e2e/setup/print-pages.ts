@@ -9,11 +9,13 @@ import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
   spikeBinLabels,
   spikeCompany,
+  spikeHandoverKit,
   spikeLabels,
   spikePackageLabels,
   spikeProforma,
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
+import { renderHandoverKit } from '../../src/print/handover-kit-template';
 import { parseHelp } from '../../src/help/markdown';
 import { GUIDES } from '@shakti/contracts';
 import { isHelpRoute } from '../../src/help/registry';
@@ -35,6 +37,7 @@ export const PRINT_PAGES = [
   'label-bin',
   'label-package',
   'proforma',
+  'handover-kit',
   // J10: the pack for the electricity company.
   'discom-pack',
 ] as const;
@@ -73,6 +76,12 @@ export async function writePrintPages(): Promise<void> {
     ),
     // FN1: the proforma, on the same letterhead.
     proforma: renderProforma({ ...spikeProforma(), company }).html,
+    // J11: the handover kit, with six warranty cards and its commissioning report as a photo.
+    'handover-kit': renderHandoverKit(
+      spikeHandoverKit(6, picture(1200, 1600, [232, 236, 240])),
+      company,
+      '2026-12-03',
+    ).html,
     // J10: the pack's four parts, on the same letterhead.
     'discom-pack': renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
   };

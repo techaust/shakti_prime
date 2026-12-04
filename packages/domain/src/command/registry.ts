@@ -450,6 +450,10 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// J11 handover, warranty and the CMC register.
+import { attachHandoverKit, prepareHandoverKit } from '../commands/projects/handover-kit';
+import { renewCmc } from '../commands/projects/cmc-renew';
+import { remindCmc } from '../commands/projects/cmc-remind';
 // F3 field jobs in the app.
 import { arriveDispatch } from '../commands/inventory/dispatch-arrive';
 import { signHandover } from '../commands/projects/handover-sign';
@@ -906,6 +910,11 @@ export const commands = Object.freeze({
   [signOffPromotion.name]: signOffPromotion,
   [checkDemotions.name]: checkDemotions,
   [noteReversal.name]: noteReversal,
+  // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+  [prepareHandoverKit.name]: prepareHandoverKit,
+  [attachHandoverKit.name]: attachHandoverKit,
+  [renewCmc.name]: renewCmc,
+  [remindCmc.name]: remindCmc,
   // F3 field jobs in the app.
   [saveSurvey.name]: saveSurvey,
   [submitSurvey.name]: submitSurvey,

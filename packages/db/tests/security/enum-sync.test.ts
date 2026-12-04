@@ -114,6 +114,9 @@ import {
   SubsidyGateKeySchema,
   SubsidyGateStateSchema,
   SubsidyStageSchema,
+  // J11 handover and the CMC register
+  CmcStateSchema,
+  HandoverWarrantyBasisSchema,
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
@@ -651,6 +654,8 @@ const PAIRS: Record<string, readonly string[]> = {
   subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
   subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
   subsidy_gate_events_reason_check: ['reject'],
+  project_handovers_warranty_basis_check: HandoverWarrantyBasisSchema.options,
+  cmc_register_state_check: CmcStateSchema.options,
   // F3 field jobs in the app: surveys, their photos and a field photo's place and time.
   surveys_kind_check: SURVEY_KINDS,
   surveys_state_check: SURVEY_STATES,

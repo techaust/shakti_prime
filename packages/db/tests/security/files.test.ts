@@ -60,6 +60,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   // F3: whoever records an arrival, the Field Engineer for their own jobs.
   arrival_photo: { key: 'inventory.dispatch.arrive', scope: 'own' },
   challan_pdf: { key: 'files.process', scope: 'entity' },
+  // J11: a project's handover kit, by the worker.
+  handover_kit_pdf: { key: 'files.process', scope: 'entity' },
   // F3: a survey's photo and the customer's signature, by whoever writes the project.
   survey_photo: { key: 'projects.write', scope: 'own' },
   signature: { key: 'projects.write', scope: 'own' },

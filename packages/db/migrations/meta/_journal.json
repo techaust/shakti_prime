@@ -2640,6 +2640,41 @@
       "when": 1796218379184,
       "tag": "0376_hp1_role_guide_files_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1796286897252,
+      "tag": "0377_j11_handover_cmc",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1796286984519,
+      "tag": "0378_j11_handover_cmc_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1796292915343,
+      "tag": "0379_j11_handover_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1796292924745,
+      "tag": "0380_j11_handover_milestones",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1796293522196,
+      "tag": "0381_j11_handover_reads",
+      "breakpoints": true
     }
   ]
 }

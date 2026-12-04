@@ -41,6 +41,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Incentive accrual | **yes** | 4 | 4 | 0 | [incentive-accrual.md](incentive-accrual.md) |
 | Voice command | **yes** | 3 | 3 | 0 | [voice-command.md](voice-command.md) |
 | Attendance correction | **yes** | 4 | 4 | 0 | [regularisation.md](regularisation.md) |
+| CMC term | **yes** | 4 | 4 | 7 | [cmc.md](cmc.md) |
 
 ## Workshop defaults
 
@@ -88,6 +89,9 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `projects.schedule.workingDay.startMin` | 570 |
 | `projects.schedule.workingDay.endMin` | 1080 |
 | `projects.visitMinutes` | 120 |
+| `projects.handover.warrantyStartsAt` | handover |
+| `projects.handover.cmc.termYears` | 5 |
+| `projects.handover.cmc.reminderDaysBefore` | 30 |
 | `procurement.poApprovalFromRupees` | 200000 |
 | `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |

@@ -174,6 +174,8 @@ export { documentRequests, documentIntakes, documentSettings } from './document-
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+export { projectHandovers, cmcRegister } from './handover';
 // F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
 export { surveys, surveyPhotos, projectSignatures } from './field-jobs';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).

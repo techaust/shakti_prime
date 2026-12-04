@@ -359,6 +359,23 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         },
       ];
     }
+    case 'projects.cmc.reminder_due': {
+      // J11: the CMC's company's General Managers, else its Executives
+      // (`app.notice_cmc_people()`); once a year of each CMC, the last year as its ending.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id, project_id
+              from app.notice_cmc_people(${input.entityId}::smallint, ${input.cmcId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string; project_id: string }[];
+      const type = input.last ? 'cmc_ending' : 'cmc_year_due';
+      return people.map((p) => ({
+        userId: p.user_id,
+        type,
+        subjectType: 'project',
+        subjectId: p.project_id,
+        payload: { accountId: p.account_id },
+        dedupeKey: `${type}:${input.cmcId}:${String(input.year)}`,
+      }));
+    }
     case 'agents.autonomy.demoted': {
       // AU1: an action type went back to asking for approval: every Executive of the company,
       // once a demotion.

@@ -946,6 +946,9 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     segment: 'farmer_pumps',
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
+  // J11: a handover kit is asked for again, and a CMC renewed, by people only.
+  'projects.handover.kit.prepare': { entityId: 1, projectId: newId() },
+  'projects.cmc.renew': { entityId: 1, cmcId: newId(), years: 1 },
   // FN4: the monthly stock valuation check is Accounts'.
   ...FN4_INPUTS,
   // J2: lenders and customer loans are kept by people only.

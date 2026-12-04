@@ -48,7 +48,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'reorder_drafted':
     case 'po_mail_not_sent':
       return `/procurement/orders/${notice.subjectId}` as Route;
+    // J11: also the project whose maintenance contract has a year starting, or ends.
     case 'project_order_cancelled':
+    case 'cmc_year_due':
+    case 'cmc_ending':
       return projectHref(notice.entityId, notice.subjectId);
     // AU1: where the Executive sees the agent's figures and signs off again.
     case 'agent_demoted':
