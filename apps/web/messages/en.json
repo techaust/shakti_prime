@@ -1308,7 +1308,7 @@
       "margin": "Margin",
       "share": "Margin share",
       "notes": "Notes",
-      "noRevenueJobs": "{count, plural, one {# job not invoiced yet} other {# jobs not invoiced yet}}",
+      "noRevenueJobs": "{count, plural, one {# job with no revenue yet} other {# jobs with no revenue yet}}",
       "budgetIncompleteJobs": "{count, plural, one {# job with an incomplete budget} other {# jobs with an incomplete budget}}",
       "empty": "No order has been confirmed this financial year.",
       "projectsHeading": "Project budgets this financial year",
@@ -11859,7 +11859,7 @@
       "noSegment": "No business line",
       "noEngineer": "No engineer visited",
       "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs.",
-      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the totals.",
+      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
       "caption": {
         "job": "Jobs confirmed in the period, newest first",
         "segment": "Jobs added up by business line",
@@ -11886,11 +11886,11 @@
         "margin": "Margin",
         "share": "Margin share",
         "notes": "Notes",
-        "noRevenueJobs": "Not invoiced yet",
+        "noRevenueJobs": "No revenue yet",
         "budgetIncompleteJobs": "Budget incomplete"
       },
       "flags": {
-        "noRevenue": "Not invoiced yet",
+        "noRevenue": "No revenue yet",
         "budgetIncomplete": "Budget incomplete"
       }
     },
