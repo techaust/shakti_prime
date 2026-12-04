@@ -111,3 +111,15 @@ Review checklist: each fix removes its cause, not the symptom (no added retry, t
 - **The journeys were not run.** Sign-in is not reachable in this session. All five click-to-dial tests (:107, the brief's :92, T3 re-check 12; the profile refusal; :163, the brief's :140, C with the recording; the clock running fast; and outside calling hours) were read, not run, as were the builder's load reproductions (`E2E_CPU_THROTTLE=4` and the delayed server actions, which were not committed). For the lead on the PC: `pnpm --filter web e2e -- click-to-dial --repeat-each 5`, one project at a time on a fresh database. The pictures are unchanged: `call-bar-ended` is taken before the first new wait.
 - **The CI runs of #310 and #326** were not opened, because this lane has no network beyond the push. The builder's statement that #310 failed in the second `switchTo` (back to the dialled lead, after a save) is taken from the report. The first `switchTo` comes before any save, and nothing on the screen moves focus before it.
 - `pnpm build`, the whole-repository `pnpm lint` and `pnpm test:security` were not rerun. Only test files changed, and the one domain file was run here.
+
+## Integration
+
+### 04-12-2026, the lead (cloud VM, worktree `/home/user/shakti-wt/test-flakes`; `integrate.sh` on 54340)
+- **Merge:** `main` `9b5416f72` (HP1, J11, AG2, RP1b and F5) by `dd6d559f7`, with no conflict. No migration, no copy, no screen and no checks file changed, so nothing was renumbered and no redefinition applies.
+- **`integrate.sh`, in parts through the lock:**
+  - `install lint format copylint generated typecheck`: every step rc=0, `=== INTEGRATION PARTIAL`.
+  - `unit`: rc=0, `=== INTEGRATION PARTIAL`.
+  - `security dbverify`: rc=0, `=== INTEGRATION PARTIAL`: db 99 files, domain 162 files (the duplicates file among them), web 60 files, every file passed; `db:verify` clean. The first run of this part stopped before any test because the worktree had no `.env`; it ran again with the main checkout's `.env` on port 54340.
+  - `audit build jsbudget gitleaks`: every step rc=0, `=== INTEGRATION PARTIAL`: every page within its budget (121 pages); no leaks.
+- **Journeys and baselines:** no screen changed, so no picture is made. The click-to-dial journeys run in CI on the pull request; the builder ran them five times each on all three projects (Report).
+- **Follow-ups from the review:** L1 and L3 (the journey), L2 (`call-bar.tsx`'s `ready` dependency) and the brief's vitest command, which needs `--config vitest.security.config.ts`.
