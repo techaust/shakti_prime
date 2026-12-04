@@ -207,6 +207,79 @@ describe('the Claude stream', () => {
   });
 });
 
+/** A reply that speaks a sentence and then calls a tool, as the Messages API streams it. */
+const TOOL_STREAM = [
+  'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":120,"output_tokens":1}}}\n\n',
+  'event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n',
+  'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Ji, callback rakh rahi hoon."}}\n\n',
+  'event: content_block_start\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"create_task","input":{}}}\n\n',
+  'event: content_block_delta\ndata: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\\"lead\\": \\"Ram"}}\n\n',
+  'event: content_block_delta\ndata: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"esh\\", \\"time\\": \\"10:00\\"}"}}\n\n',
+  'event: content_block_stop\ndata: {"type":"content_block_stop","index":1}\n\n',
+  'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":40}}\n\n',
+];
+
+describe('the Claude stream with tools (VC1)', () => {
+  const TOOL = {
+    name: 'create_task',
+    description: 'A callback on a lead.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  };
+
+  it('offers strict tools with an automatic choice, and answers the calls with their input', async () => {
+    const config = claudeConfig({ ANTHROPIC_API_KEY: 'anthropic-test-key' });
+    if (config === undefined) throw new Error('config expected');
+    const fetchImpl = stubFetch(() => new Response(stream(TOOL_STREAM)));
+    const model = claudeReplyModel(config, { fetch: fetchImpl, timeoutMs: 1_000 });
+    const sentences: string[] = [];
+    const started: string[] = [];
+    const reply = await model.reply('system', 'kal das baje callback', {
+      tools: [TOOL],
+      maxTokens: 600,
+      onSentence: (sentence) => sentences.push(sentence),
+      onToolStart: (name) => started.push(name),
+    });
+    expect(reply.text).toBe('Ji, callback rakh rahi hoon.');
+    expect(sentences).toEqual(['Ji, callback rakh rahi hoon.']);
+    expect(started).toEqual(['create_task']);
+    expect(reply.toolCalls).toEqual([
+      { name: 'create_task', input: { lead: 'Ramesh', time: '10:00' } },
+    ]);
+    const body = JSON.parse(bodyOf(fetchImpl.mock.calls[0]?.[1])) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      max_tokens: 600,
+      tools: [
+        {
+          name: 'create_task',
+          description: 'A callback on a lead.',
+          input_schema: TOOL.inputSchema,
+          strict: true,
+        },
+      ],
+      tool_choice: { type: 'auto' },
+    });
+  });
+
+  it('takes a reply that is a tool call alone, and answers unreadable input as undefined', async () => {
+    const config = claudeConfig({ ANTHROPIC_API_KEY: 'anthropic-test-key' });
+    if (config === undefined) throw new Error('config expected');
+    const only = [TOOL_STREAM[0] ?? '', ...TOOL_STREAM.slice(3, 5), ...TOOL_STREAM.slice(6)];
+    const model = claudeReplyModel(config, {
+      fetch: () => Promise.resolve(new Response(stream(only))),
+      timeoutMs: 1_000,
+    });
+    const reply = await model.reply('system', 'u', { tools: [TOOL] });
+    expect(reply.text).toBe('');
+    expect(reply.toolCalls).toEqual([{ name: 'create_task', input: undefined }]);
+    // Without tools the request names none.
+    const plain = stubFetch(() => new Response(stream(CLAUDE_STREAM)));
+    await claudeReplyModel(config, { fetch: plain, timeoutMs: 1_000 }).reply('s', 'u');
+    const body = JSON.parse(bodyOf(plain.mock.calls[0]?.[1])) as Record<string, unknown>;
+    expect(body.tools).toBeUndefined();
+    expect(body.tool_choice).toBeUndefined();
+  });
+});
+
 describe('Sarvam', () => {
   const config = sarvamConfig({ SARVAM_API_KEY: 'sarvam-test-key' });
   if (config === undefined) throw new Error('config expected');
@@ -304,6 +377,7 @@ describe('one spoken turn', () => {
           text: 'Ji haan. Kal aayega.',
           firstTokenMs: 250,
           firstSentenceMs: 400,
+          toolCalls: [],
           firstSentence: 'Ji haan.',
           totalMs: 700,
           usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },

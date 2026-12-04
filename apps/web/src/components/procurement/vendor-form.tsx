@@ -11,12 +11,14 @@ import {
   DialogTitle,
   Field,
   Input,
+  Select,
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { createVendor, updateVendor } from '../../actions/procurement';
+import { VENDOR_KINDS } from '../../screens/contract-values';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -97,6 +99,9 @@ export function VendorFormDialog({
       paymentTermsDays: terms ?? null,
       leadTimeDays: lead ?? null,
       notes: text('notes') ?? null,
+      // J6: a supplier of goods, or a contractor whose charges are project costs.
+      kind:
+        formText(data, 'kind') === 'contractor' ? ('contractor' as const) : ('supplier' as const),
     };
     const done = (saved: VendorDto) => {
       toast.success(
@@ -237,6 +242,15 @@ export function VendorFormDialog({
               />
             </Field>
           </div>
+          <Field id="vendor-kind" label={t('kind')} helper={t('kindHelper')}>
+            <Select name="kind" defaultValue={vendor?.kind ?? 'supplier'}>
+              {VENDOR_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t(`kinds.${kind}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field id="vendor-notes" label={t('notes')} error={fieldError('notes')}>
             <Input
               name="notes"

@@ -45,6 +45,8 @@ export const PERMISSION_KEYS = [
   'projects.write',
   'projects.gate.approve',
   'projects.qc.signoff',
+  // J6: adding and reversing a project's cost lines (the owner's answer to question 1, (a)).
+  'projects.cost.write',
   'projects.schedule.write',
   'documents.read',
   'documents.write',
@@ -63,11 +65,19 @@ export const PERMISSION_KEYS = [
   'finance.expense.verify',
   'hr.employee.write',
   'hr.attendance.manage',
+  // HR2: a team's or a company's attendance (docs/03-roadmap-appendix/phase5.md §4, §7.4).
+  'hr.attendance.read',
+  // F4: a person records their own check-in and check-out (docs/03-roadmap-appendix/phase4.md
+  // §8.5), as every staff role asks for its own leave.
+  'hr.attendance.record',
   'hr.leave.approve',
   // HR1: a person asks for their own leave (docs/03-roadmap-appendix/phase5.md §5), as every staff
   // role submits its own expense claims.
   'hr.leave.request',
   'hr.incentive.manage',
+  // HR3: a person reads their own incentive statement; HR and the Executive every person's and
+  // partner's of the company (docs/03-roadmap-appendix/phase5.md §8.3).
+  'hr.incentive.read',
   'hr.export',
   'knowledge.vault.read.staff',
   'knowledge.vault.read.management',
@@ -87,6 +97,8 @@ export const PERMISSION_KEYS = [
   'agents.autonomy.write',
   'agents.killswitch',
   'voice.use',
+  // RP1a: the report library (docs/03-roadmap-appendix/phase6.md §5, RPT-01, RPT-02).
+  'reports.read',
   'reports.export',
   'audit.read',
   'imports.write',
@@ -186,6 +198,10 @@ export const PERMISSION_KEYS = [
   // the reminder before (docs/03-roadmap-appendix/phase3.md §4, §7.1): held only by the platform's
   // worker principal, which reserves, lapses and reminds through narrow definers, nothing more.
   'inventory.reservations.process',
+  // D2: the hourly e-way bill watch (docs/03-roadmap-appendix/phase3.md §4, §8.1): held only by the
+  // platform's worker principal, which finds dispatches in transit whose e-way bill lapses within
+  // the warning hours or has lapsed through one narrow definer, nothing more.
+  'inventory.eway.watch',
   // J1: drafting a project from a confirmed order of an install segment
   // (docs/03-roadmap-appendix/phase4.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and makes the project with its copied checklist through two narrow
@@ -195,10 +211,40 @@ export const PERMISSION_KEYS = [
   // (docs/03-roadmap-appendix/phase5.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and records its milestones through two narrow definers, nothing more.
   'finance.milestones.process',
+  // J7: a customer's document from WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): held only by
+  // the platform's worker principal, which takes in a file sent on a chat with an open request,
+  // keeps its masked copy, and files it or queues it for a person through narrow definers, nothing
+  // more.
+  'documents.classify',
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §4, §8.2): the WhatsApp Concierge's one
+  // narrow tool, held only by the Concierge's own principal for the one chat its run is bound to,
+  // which offers the chat's customer free times for a visit to their own project and records the
+  // time they pick as a proposed visit a person confirms; nothing more.
+  'projects.visit.propose',
+  // J9: the visit reminder the day before (and, with J11, the yearly CMC reminder and the document
+  // nudges): held only by the platform's worker principal, which finds the visits due a reminder
+  // through one narrow definer and queues the company's template, nothing more.
+  'projects.reminders.process',
+  // TC3: reconciling Tally vouchers (docs/03-roadmap-appendix/phase5.md §7.1, question 5 (a)): held
+  // only by the platform's worker principal, which links a voucher to its order on a unique match,
+  // applies receipts and credit notes to the order's payments and undoes what a changed or removed
+  // voucher did, through narrow definers, nothing more.
+  'finance.recon.match',
+  // AU1: the Executive's recorded sign-off that moves one action type of one agent to Automatic
+  // in one company once its promotion report meets the rule (docs/03-roadmap-appendix/phase6.md
+  // §5); and the nightly demotion check, held only by the platform's worker principal, which reads
+  // each Automatic action type's last seven days and demotes it through one narrow definer.
+  'agents.promotion.signoff',
+  'agents.autonomy.demote',
   // FN3: the daily payment reminders on WhatsApp (docs/03-roadmap-appendix/phase5.md §7.2): held
   // only by the platform's worker principal, which reads the due milestones and queues each
   // reminder through narrow definers, nothing more.
   'finance.reminders.process',
+  // HR3: each month's incentives worked out at its close, and each accrual released, withdrawn,
+  // cancelled or copied as its confirming event arrives (docs/03-roadmap-appendix/phase5.md §8.3):
+  // held only by the platform's worker principal, which reads R1's figures and writes the ledger
+  // through narrow definers, nothing more.
+  'hr.incentives.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -236,6 +282,8 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'agents.inbox.act',
   'agents.autonomy.write',
   'agents.killswitch',
+  // AU1: the sign-off that lets an agent act on its own is a person's (phase6 §5).
+  'agents.promotion.signoff',
   // Drafting and approving Playbook directives are people's (docs/03-roadmap-appendix/phase2.md §4).
   'knowledge.playbook.draft',
   'knowledge.playbook.approve',
@@ -258,6 +306,8 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'crm.sources.write',
   // U2: approving a purchase order commits the company's money (phase3 question 5 (a)).
   'procurement.po.approve',
+  // J6: a project's cost lines are a person's charges (phase4 §7.3, question 1 (a)).
+  'projects.cost.write',
 ] as const satisfies readonly PermissionKey[];
 
 /**
@@ -295,12 +345,24 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'procurement.po.print',
   // H2 reservations.
   'inventory.reservations.process',
+  // D2 the e-way bill watch.
+  'inventory.eway.watch',
   // J1 projects.
   'projects.draft',
   // FN1 payment milestones.
   'finance.milestones.process',
+  // J7 document collection on WhatsApp.
+  'documents.classify',
+  // J9 visit reminders.
+  'projects.reminders.process',
+  // TC3 reconciliation.
+  'finance.recon.match',
+  // AU1 the nightly demotion check.
+  'agents.autonomy.demote',
   // FN3 collections.
   'finance.reminders.process',
+  // HR3 incentives.
+  'hr.incentives.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -336,6 +398,8 @@ export const EXECUTIVE_ONLY_PERMISSIONS = [
   'admin.integrations.write',
   'admin.flags.write',
   'integrations.dlq.replay',
+  // AU1: the sign-off that moves an action type to Automatic (phase6 §5, the brief's point 2).
+  'agents.promotion.signoff',
 ] as const satisfies readonly PermissionKey[];
 
 /**
@@ -344,6 +408,8 @@ export const EXECUTIVE_ONLY_PERMISSIONS = [
  */
 export const AGENT_ONLY_PERMISSIONS = [
   'agents.note.write',
+  // J9: the Concierge's visit tool.
+  'projects.visit.propose',
 ] as const satisfies readonly PermissionKey[];
 
 export function isAgentOnlyPermission(key: string): boolean {
@@ -412,6 +478,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.write': ['own', 'entity', 'all'],
   'projects.gate.approve': ['entity', 'all'],
   'projects.qc.signoff': ['entity', 'all'],
+  'projects.cost.write': ['entity', 'all'],
   'projects.schedule.write': ['entity', 'all'],
   'documents.read': ['own', 'entity', 'all'],
   'documents.write': ['own', 'entity', 'all'],
@@ -428,10 +495,16 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'finance.expense.verify': ['entity', 'all'],
   'hr.employee.write': ['all'],
   'hr.attendance.manage': ['all'],
+  // HR2 attendance review.
+  'hr.attendance.read': ['team', 'entity', 'all'],
+  // F4 attendance and expense capture.
+  'hr.attendance.record': ['own'],
   'hr.leave.approve': ['team', 'entity', 'all'],
   // HR1 people and leave.
   'hr.leave.request': ['own'],
   'hr.incentive.manage': ['all'],
+  // HR3 incentives.
+  'hr.incentive.read': ['own', 'all'],
   'hr.export': ['all'],
   'knowledge.vault.read.staff': ['all'],
   'knowledge.vault.read.management': ['all'],
@@ -446,7 +519,11 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'agents.inbox.act': ['own', 'team', 'entity', 'all'],
   'agents.autonomy.write': ['all'],
   'agents.killswitch': ['all'],
+  // AU1: the sign-off, for every company, as the other agent controls.
+  'agents.promotion.signoff': ['all'],
   'voice.use': ['all'],
+  // RP1a: the report library.
+  'reports.read': ['team', 'entity', 'all'],
   'reports.export': ['team', 'entity', 'all'],
   'audit.read': ['entity', 'all'],
   'imports.write': ['entity', 'all'],
@@ -487,12 +564,26 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'procurement.po.print': ['all'],
   // H2 reservations.
   'inventory.reservations.process': ['all'],
+  // D2 the e-way bill watch.
+  'inventory.eway.watch': ['all'],
   // J1 projects.
   'projects.draft': ['all'],
   // FN1 payment milestones.
   'finance.milestones.process': ['all'],
+  // J7 document collection on WhatsApp.
+  'documents.classify': ['all'],
+  // J9: the Concierge's visit tool, for the one chat its run is bound to.
+  'projects.visit.propose': ['own'],
+  // J9 visit reminders.
+  'projects.reminders.process': ['all'],
+  // TC3 reconciliation.
+  'finance.recon.match': ['all'],
+  // AU1 the nightly demotion check.
+  'agents.autonomy.demote': ['all'],
   // FN3 collections.
   'finance.reminders.process': ['all'],
+  // HR3 incentives.
+  'hr.incentives.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

@@ -11,10 +11,11 @@ import {
 } from '@shakti/contracts';
 import type { ClientMeta, ExecuteOptions, KeyValue } from '@shakti/domain';
 import { apiFailure } from '../api-failure';
+import { withBearerOrSession } from '../auth/bearer-or-session';
 import { clientMeta } from '../auth/client-address';
+import type { MobileRouteDeps } from '../auth/mobile-routes';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
-import { bosIssuer } from '../realtime/token';
 import { readTextWithin } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import type { UploadCall } from './uploads';
@@ -39,6 +40,11 @@ const DOMAIN_ANSWERS: readonly ErrorCode[] = [
 export interface FileRouteDeps {
   /** The signed-in caller; undefined without a session. May throw `unauthorized`. */
   principal: () => Promise<Principal | undefined>;
+  /**
+   * F4: the field app's bearer front (F1's), so the app uploads a selfie or a receipt with its
+   * bearer; without it a bearer call is refused.
+   */
+  mobile?: MobileRouteDeps;
   keyValue: KeyValue;
   presign: (
     principal: Principal,
@@ -61,36 +67,42 @@ type Prepared =
   | { ok: false; response: Response };
 
 /**
- * What both routes check before any work (docs/06-api.md §3.2): the BOS's own origin (the session
- * cookie is the credential until the field app's bearer tokens exist), a small body, a signed-in
- * person, the per-person cap, a well-formed `Idempotency-Key` when one is sent, and JSON.
+ * The caller of both routes (docs/06-api.md §3.2a): the field app with F1's bearer (the version,
+ * the token, the phone still signed in, the caps), or a person signed in on the BOS's own pages
+ * (the session cookie, from the BOS's own origin).
+ */
+function withFileCaller(
+  request: Request,
+  deps: FileRouteDeps,
+  event: string,
+  run: (principal: Principal, requestId: string) => Promise<Response>,
+): Promise<Response> {
+  return withBearerOrSession(
+    request,
+    {
+      ...(deps.mobile === undefined ? {} : { mobile: deps.mobile }),
+      session: deps.principal,
+      ...(deps.env === undefined ? {} : { env: deps.env }),
+    },
+    event,
+    run,
+  );
+}
+
+/**
+ * What both routes check before any work, once the caller is known: the per-person cap, a
+ * well-formed `Idempotency-Key` when one is sent, and a small JSON body.
  */
 async function prepare(
   request: Request,
   deps: FileRouteDeps,
   requestId: string,
+  principal: Principal,
 ): Promise<Prepared> {
   const fail = (code: ErrorCode, reason?: string, headers?: Record<string, string>) => ({
     ok: false as const,
     response: apiFailure(code, requestId, reason === undefined ? undefined : { reason }, headers),
   });
-  const issuer = bosIssuer(deps.env ?? process.env);
-  if (issuer === undefined || request.headers.get('origin') !== issuer) return fail('forbidden');
-
-  let principal: Principal | undefined;
-  try {
-    principal = await deps.principal();
-  } catch (error) {
-    if (isDomainError(error) && error.code === 'unauthorized') {
-      const reason = error.details?.reason;
-      return fail('unauthorized', typeof reason === 'string' ? reason : undefined);
-    }
-    logger.log('error', 'files.principal_failed', { requestId, error });
-    return fail('internal');
-  }
-  if (principal === undefined) return fail('unauthorized');
-  if (principal.kind !== 'user' || principal.entityIds.length === 0) return fail('forbidden');
-
   try {
     const counted = await countRequest(deps.keyValue, `files:${principal.id}`, FILE_ROUTE_CAP);
     if (!counted.allowed) {
@@ -141,41 +153,45 @@ function ok(body: unknown, requestId: string): Response {
 }
 
 /** `POST /api/v1/files/presign`: records the upload and answers its signed address. */
-export async function presignRoute(request: Request, deps: FileRouteDeps): Promise<Response> {
-  const requestId = incomingRequestId(request.headers);
-  const prepared = await prepare(request, deps, requestId);
-  if (!prepared.ok) return prepared.response;
-  const input = FilePresignRequest.safeParse(prepared.body);
-  if (!input.success) return apiFailure('validation_failed', requestId);
-  try {
-    return ok(await deps.presign(prepared.principal, input.data, prepared.call), requestId);
-  } catch (error) {
-    return domainFailure(error, requestId, 'files.presign_failed');
-  }
+export function presignRoute(request: Request, deps: FileRouteDeps): Promise<Response> {
+  return withFileCaller(request, deps, 'files.presign_failed', async (principal, requestId) => {
+    const prepared = await prepare(request, deps, requestId, principal);
+    if (!prepared.ok) return prepared.response;
+    const input = FilePresignRequest.safeParse(prepared.body);
+    if (!input.success) return apiFailure('validation_failed', requestId);
+    try {
+      return ok(await deps.presign(prepared.principal, input.data, prepared.call), requestId);
+    } catch (error) {
+      return domainFailure(error, requestId, 'files.presign_failed');
+    }
+  });
 }
 
 /** `POST /api/v1/files/:id/complete`: the bytes landed; the checks start. */
-export async function completeRoute(
+export function completeRoute(
   request: Request,
   params: unknown,
   deps: FileRouteDeps,
 ): Promise<Response> {
-  const requestId = incomingRequestId(request.headers);
   const parsedParams = FileCompleteParams.safeParse(params);
-  if (!parsedParams.success) return apiFailure('not_found', requestId);
-  const prepared = await prepare(request, deps, requestId);
-  if (!prepared.ok) return prepared.response;
-  const input = FileCompleteRequest.safeParse(prepared.body);
-  if (!input.success) return apiFailure('validation_failed', requestId);
-  try {
-    const file = await deps.complete(
-      prepared.principal,
-      parsedParams.data.id,
-      input.data,
-      prepared.call,
-    );
-    return ok(FileCompleteResponse.parse({ fileId: file.id, status: file.status }), requestId);
-  } catch (error) {
-    return domainFailure(error, requestId, 'files.complete_failed');
+  if (!parsedParams.success) {
+    return Promise.resolve(apiFailure('not_found', incomingRequestId(request.headers)));
   }
+  return withFileCaller(request, deps, 'files.complete_failed', async (principal, requestId) => {
+    const prepared = await prepare(request, deps, requestId, principal);
+    if (!prepared.ok) return prepared.response;
+    const input = FileCompleteRequest.safeParse(prepared.body);
+    if (!input.success) return apiFailure('validation_failed', requestId);
+    try {
+      const file = await deps.complete(
+        prepared.principal,
+        parsedParams.data.id,
+        input.data,
+        prepared.call,
+      );
+      return ok(FileCompleteResponse.parse({ fileId: file.id, status: file.status }), requestId);
+    } catch (error) {
+      return domainFailure(error, requestId, 'files.complete_failed');
+    }
+  });
 }

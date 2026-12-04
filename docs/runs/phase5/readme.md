@@ -4,7 +4,7 @@ One file per slice, `docs/runs/phase5/<slug>.md`, kept as [the Phase 3 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `tc3-reconciliation`: wave 2; `tc4-connector-updates`: wave 4 (STATUS has each one's state).
+- `tc4-connector-updates`: wave 4 (STATUS has each one's state).
 
 ## Merged
 - [TC1 The Tally connector](tc1-tally-connector.md) (#303).
@@ -13,3 +13,6 @@ Each run file is on its slice's branch until the slice merges.
 - [TC2 Tally ingest on the BOS](tc2-tally-ingest.md) (#314).
 - [FN3 Collections](fn3-collections.md) (#335).
 - [FN4 Stock valuation reconciliation](fn4-stock-valuation.md) (#337).
+- [TC3 Reconciliation of Tally vouchers](tc3-reconciliation.md) (#353).
+- [FN5 Expense approval and reimbursement](fn5-expense-approval.md) (#355).
+- [HR2 Attendance review and regularisation](hr2-attendance-review.md) (#364).

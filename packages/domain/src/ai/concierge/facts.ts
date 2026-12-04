@@ -50,6 +50,24 @@ export interface ConciergeRunFacts {
   messages: readonly ConciergeMessageLine[];
   /** The company's own numbers, in E.164: the only phone numbers a reply may name. */
   companyNumbers: readonly string[];
+  /**
+   * J9: the chat's customer's projects whose current step waits for a visit, by the label the
+   * prompt gives each (`P1`, …): the only projects a site visit may be offered for.
+   */
+  visitProjects: readonly ConciergeVisitProject[];
+  /**
+   * J9: the times of the chat's open offer, by their place (1 to 3), which the customer picks
+   * from; empty when none is open. The prompt gives only the places, never the times.
+   */
+  openOffer: readonly { offerId: string; position: number }[];
+}
+
+/** A project of the chat's customer a site visit may be offered for, as the prompt names it. */
+export interface ConciergeVisitProject {
+  label: string;
+  projectId: string;
+  /** The step waiting for the visit, by its key (`survey`). */
+  stepKey: string;
 }
 
 /** A time in India as the prompt and the ground facts write it: `2026-11-19 11:00`. */
@@ -99,5 +117,7 @@ export function conciergeFilterFacts(facts: ConciergeRunFacts): ConciergeFilterF
     companyNumbers: facts.companyNumbers,
     customerName: facts.customerName,
     now: facts.now,
+    visitProjects: facts.visitProjects.map((p) => ({ label: p.label, projectId: p.projectId })),
+    openOffer: facts.openOffer,
   };
 }

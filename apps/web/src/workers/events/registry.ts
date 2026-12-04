@@ -16,6 +16,7 @@ import { handleProjectDraft } from '../projects/draft-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
+import { handleSizingEvent } from '../sizing/sizing-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
 import { handleConciergeEvent } from '../concierge/concierge-event';
 import { labelsJobOf, purchaseOrderSentJobOf, renderJobOf } from '../pdf/job';
@@ -168,6 +169,14 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleTriageEvent(event, ctx);
     },
   },
+  // AG1: the Sizing & Quote agent on each sizing a person records: at Suggest it files the draft
+  // quote it proposes in the lead owner's inbox. A repeat records nothing twice.
+  'crm.sizing.recorded': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleSizingEvent(event, ctx);
+    },
+  },
   // A queued WhatsApp message (docs/06-api.md §6). Hosted, the publisher sends this type to the
   // messaging route as a `MessagingSendJob` (`EVENT_JOB_ROUTES`); without a queue it is checked and
   // sent here. A message is taken once, so a repeat never sends it twice.
@@ -201,6 +210,15 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleQuoteSent(event, ctx);
     },
   },
+  // D2: a delivery that left its hub goes to the customer as the `dispatched` milestone, once per
+  // dispatch however often delivered.
+  'inventory.dispatch.departed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleDispatchDeparted } = await import('../messaging/milestones');
+      await handleDispatchDeparted(event, ctx);
+    },
+  },
   // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
   // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.
   'sales.order.confirmed': {
@@ -227,6 +245,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       const project = await Promise.allSettled([handleOrderCancelled(event, ctx)]);
       await handleOrderCancelledFinance(event, ctx);
       if (project[0].status === 'rejected') throw project[0].reason;
+      // HR3: the order's incentives not released are cancelled; safe to repeat.
+      const { handleOrderCancelledIncentives } = await import('../hr/incentives');
+      await handleOrderCancelledIncentives(event, ctx);
     },
   },
   // A quote's Accept or Talk to us pressed on WhatsApp (§7.1): checked and answered by the
@@ -268,6 +289,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.lead.attached': { ordering: 'every', handle: notify },
   // U2: a reorder draft tells the company's order writers.
   'procurement.po.drafted': { ordering: 'every', handle: notify },
+  // D2: an e-way bill on the road lapsing or lapsed, told to the dispatch's maker and the company's
+  // Inventory Managers.
+  'inventory.eway.alert': { ordering: 'every', handle: notify },
   // U2: a purchase order sent (review R2). Hosted, the publisher sends this type to the render
   // route (`EVENT_JOB_ROUTES`); without a queue it is printed here. Its PDF as approved is printed
   // or found stored and, sent by email, mailed to the vendor's person, or its sender is told to
@@ -300,13 +324,64 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'inventory.reservation.expiring': { ordering: 'every', handle: notify },
   // J1: a project kept for its cancelled order, told to its owner or the Project Managers.
   'projects.project.order_cancelled': { ordering: 'every', handle: notify },
+  // J9: a visit confirmed (or moved once confirmed) goes to the customer as `visit_booked`
+  // (docs/03-roadmap-appendix/phase4.md §8.2), once per visit and time however often delivered.
+  'projects.visit.booked': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleVisitBooked } = await import('../messaging/milestones');
+      await handleVisitBooked(event, ctx);
+    },
+  },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
+  // AU1: an agent acted on its own; an agent went back to asking for approval.
+  'agents.action.executed': { ordering: 'every', handle: notify },
+  'agents.autonomy.demoted': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
   'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  // J7: a project's ask for documents sent on WhatsApp once; a customer's checked WhatsApp file
+  // taken in, classified and filed or left for a person; a rejected document's copy deleted.
+  'documents.request.created': { ordering: 'every', handle: documentsEvent('requested') },
+  'messaging.media.checked': { ordering: 'every', handle: documentsEvent('media') },
+  'documents.intake.rejected': { ordering: 'every', handle: documentsEvent('rejected') },
+  // TC3: the company's waiting Tally vouchers reconciled after a batch or a snapshot.
+  'tally.batch.ingested': { ordering: 'every', handle: tallyVouchers },
+  'tally.vouchers.tombstoned': { ordering: 'every', handle: tallyVouchers },
+  // HR3: an order's incentives released on its payment and withdrawn when it owes again, and a
+  // partner's commission copied into the incentive ledger; each reads the order as it stands.
+  'finance.order.paid': { ordering: 'every', handle: incentives('paid') },
+  'finance.order.unpaid': { ordering: 'every', handle: incentives('unpaid') },
+  'sales.commission.accrued': { ordering: 'every', handle: incentives('commission') },
 };
+
+/** HR3: the incentive worker of an order's payment, its undoing, or a partner's commission. */
+function incentives(kind: 'paid' | 'unpaid' | 'commission'): EventHandler {
+  return async (event, ctx) => {
+    const worker = await import('../hr/incentives');
+    if (kind === 'paid') await worker.handleOrderPaidIncentives(event, ctx);
+    else if (kind === 'unpaid') await worker.handleOrderUnpaidIncentives(event, ctx);
+    else await worker.handleCommissionAccrued(event, ctx);
+  };
+}
+
+/** J7's handlers, loaded on first use so the PDF drawing stays out of every other worker's start. */
+function documentsEvent(kind: 'requested' | 'media' | 'rejected'): EventHandler {
+  return async (event, ctx) => {
+    const handlers = await import('../documents/documents-event');
+    if (kind === 'requested') await handlers.handleDocumentRequestCreated(event, ctx);
+    else if (kind === 'media') await handlers.handleWhatsAppMediaChecked(event, ctx);
+    else await handlers.handleDocumentIntakeRejected(event, ctx);
+  };
+}
+
+/** TC3: Tally vouchers matched to their orders, or their effects undone. */
+async function tallyVouchers(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { handleTallyVouchers } = await import('../finance/reconcile');
+  await handleTallyVouchers(event, ctx);
+}
 
 /** A customer loan's move: the order's payments its loan no longer holds fall due (FN1). */
 async function loanMoved(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {

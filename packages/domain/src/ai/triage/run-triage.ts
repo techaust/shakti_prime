@@ -141,6 +141,7 @@ export async function runTriage(lead: TriageLead, deps: TriageDeps): Promise<Tri
         eventId: lead.eventId,
         purpose: TRIAGE_PURPOSE,
         actionType: TRIAGE_ACTION_TYPES[kind],
+        subject: { type: 'opportunity', id: lead.opportunityId },
         decide: async (model) => (await verdictsOf(model))[kind],
       },
       deps,

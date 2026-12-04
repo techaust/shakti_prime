@@ -10,7 +10,16 @@ export const PAYMENT_MILESTONE_MACHINE_STATES = [
   'cancelled',
 ] as const;
 export type PaymentMilestoneMachineState = (typeof PAYMENT_MILESTONE_MACHINE_STATES)[number];
-export type PaymentMilestoneEvent = 'plan' | 'fall_due' | 'pay_part' | 'pay' | 'waive' | 'cancel';
+export type PaymentMilestoneEvent =
+  | 'plan'
+  | 'fall_due'
+  | 'pay_part'
+  | 'pay'
+  | 'unpay_part'
+  | 'unpay'
+  | 'unpay_pending'
+  | 'waive'
+  | 'cancel';
 
 /** What the milestone commands preload for the guards. */
 export interface PaymentMilestoneRecord {
@@ -19,6 +28,8 @@ export interface PaymentMilestoneRecord {
   ruleMet: boolean;
   /** Whether the order's loan holds it back (`milestoneLoanAnswer()`). */
   loanGate: LoanGateAnswer;
+  /** It fell due before it was paid (`due_on` is set); read when a payment is undone (TC3). */
+  fellDue?: boolean;
 }
 
 export interface PaymentMilestoneParams {
@@ -34,10 +45,23 @@ const fallsDue: Guard<PaymentMilestoneRecord, PaymentMilestoneParams> = {
       : { code: 'conflict', reason: 'milestone_not_due' },
 };
 
+const hadFallenDue: Guard<PaymentMilestoneRecord, PaymentMilestoneParams> = {
+  description: 'it fell due before it was paid (`due_on` is set)',
+  check: (record) =>
+    record.fellDue === true ? undefined : { code: 'conflict', reason: 'milestone_not_due' },
+};
+
+const neverFellDue: Guard<PaymentMilestoneRecord, PaymentMilestoneParams> = {
+  description: 'it was paid before it fell due (`due_on` is not set)',
+  check: (record) =>
+    record.fellDue === true ? { code: 'conflict', reason: 'milestone_fell_due' } : undefined,
+};
+
 /**
  * A payment milestone of an order (docs/03-roadmap-appendix/phase5.md §5, §6.1, question 6 (a)):
  * planned from the company's terms when the order is confirmed, due by its rule, paid from Tally
- * receipts (TC3) or waived by the Executive.
+ * receipts (TC3) or waived by the Executive. A receipt or credit note undone (TC3: Accounts unlink it,
+ * or Tally changed or removed it) takes back what it paid.
  */
 export const paymentMilestoneMachine = defineMachine<
   PaymentMilestoneMachineState,
@@ -56,7 +80,7 @@ export const paymentMilestoneMachine = defineMachine<
   ],
   states: PAYMENT_MILESTONE_MACHINE_STATES,
   initial: 'pending',
-  terminal: ['paid', 'waived', 'cancelled'],
+  terminal: ['waived', 'cancelled'],
   stateNotes: {
     pending: 'Waits for its due rule, or for a customer loan that holds it back.',
     part_paid: 'Tally receipts paid part of it (TC3).',
@@ -107,6 +131,35 @@ export const paymentMilestoneMachine = defineMachine<
       permission: null,
       system: true,
       note: 'Tally receipts applied to it reach its amount (TC3).',
+    },
+    {
+      from: ['paid'],
+      event: 'unpay_part',
+      to: 'part_paid',
+      permission: null,
+      system: true,
+      note: 'A receipt or credit note applied to it was undone and others still pay part of it (TC3).',
+      proposed: true,
+    },
+    {
+      from: ['part_paid', 'paid'],
+      event: 'unpay',
+      to: 'due',
+      permission: null,
+      system: true,
+      guard: hadFallenDue,
+      note: 'Every receipt or credit note applied to it was undone; it is due again (TC3).',
+      proposed: true,
+    },
+    {
+      from: ['part_paid', 'paid'],
+      event: 'unpay_pending',
+      to: 'pending',
+      permission: null,
+      system: true,
+      guard: neverFellDue,
+      note: 'Every receipt or credit note applied to it was undone before it fell due; it waits again (TC3).',
+      proposed: true,
     },
     {
       from: ['pending', 'due', 'part_paid'],
