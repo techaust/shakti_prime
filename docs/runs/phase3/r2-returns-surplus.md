@@ -261,6 +261,37 @@ The re-check of the first fix round found R2 clashing with J8 (#371, migrations 
 2. A reused lot keeps counting for its order's project check after a customer return brings it back, as a returned pick does in J8's check (neither subtracts returns).
 3. Only a draft return holds its serials against a leftover log; a received return's serials are no longer with the customer, so the existing state check refuses them.
 
+### Integration prep after J8, 04-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031; integrate.sh on 54340)
+Opus 5.5 at high, from `02d9bb6f3` (the re-check: nothing blocks). The VM restarted at about 00:45 UTC during the first agent's desktop-light update run; a second agent of the seat resumed from the same tree, dropped the cut-off run's unverified pictures and made every project again. Nothing in the slice's code changed; no Prettier finding.
+
+**Taking `main`** (slice-integration §5)
+- `main` is still at `42c7617c0` (J8 #371), which the branch already holds through the fix round's merge `35f24b744`, so no merge commit was needed. R2's migrations stay at **0360** (`0360_r2_returns_surplus`, journal time 1796300514322) and **0361** (`0361_r2_returns_surplus_rls`, 1796300521453), after J8's 0359 (1796218362184).
+- `pnpm db:generate` (the `generated` step below): "No schema changes, nothing to migrate".
+
+**Redefinitions checked** (the last definition of each function on `origin/main` extracted and diffed against 0361 on this tree; each header, `security definer` and `search_path = ''` unchanged)
+- `app.stock_move()` (`main`'s 0261, H2): no line of `main`'s lost. Three lines change in place: the on-hand weight gains `and not exists (… k.kind = 'surplus')`; `if v_line.from_bin is null` becomes the `elsif` after R2's `if v_line.surplus then v_cost := 0`; `if v_new_avg is distinct from v_avg` becomes the `elsif` after R2's surplus `null`. R2 adds the two flags, the `stock_surplus_bin` refusal and their comments.
+- `app.bins_guard()` (0231, H1): additions only (the kind rule).
+- `app.line_availability()` (0304, H3): `main`'s `then 0::numeric end` becomes `then coalesce(k.kept, 0) end`; the `dv` CTE and the kit-aware `k` lateral are added.
+- `app.dispatch_deliver()` (0308, D2): D2's lateral sum of delivered dispatch lines is replaced by `app.order_line_delivered()`, and the completeness test reads delivered less returned; nothing else changes.
+- `app.dispatch_cancel()` (0306, D2): additions only (the held lots back, their need back on order).
+- `app.dispatch_depart()` (0359, J8): every line kept, J8's `perform app.dcr_dispatch_stamp(v_d);` included. The one moved line is `return app.dispatch_post(p_id, v_moves);`, now the branch for a dispatch with no held lots, before R2's `surplus_out` batch.
+- `app.dcr_pick_lines()` (0359, J8): J8's `from public.dispatch_picks p … where p.dispatch_id = any (p_dispatches) and p.put_back_movement_id is null` becomes a subselect: the same picks with the same filter, `union all` the `surplus_pool` lots `held` or `reused` on the dispatches' lines.
+- `app.dcr_dispatch_stamp()` (0359, J8): additions only (the leftover serials' update after J8's).
+- `app.dispatch_gate()` (J8's 0359) is not redefined. 0359 is `main`'s last migration, so nothing after it redefines any of the eight. R2's other 22 functions do not exist on `main`.
+- Checks and keys: 0360 creates four tables only, with their own checks and foreign keys; it alters no existing table. `git diff origin/main` touches no existing schema file. The bins' `surplus` kind is already in `main`'s check.
+- The reason registry: R2's grants (`surplus_in`, `surplus_out`) and moves (`surplus_in` in, `surplus_out` out, `return_customer` transfer and out, `return_supplier` transfer) are keys no migration on `main` holds (`main` has R3's `return_customer` in and `return_supplier` out only). The one update is R3's `return_supplier` `out` row's states, from `{faulty}` to `{faulty,in_stock}` (review finding 3): **the lead confirmed** this widened registry row (a quarantined serial goes back to its supplier from where it is). No migration on `main` after R3's 0291 touches that row.
+- Shared lists: no duplicate key in `en.json` or `copy-lint.config.json`, no command registered twice, no command name used twice; the testing lists' two repeated names (`user`, `voice_session`) are `main`'s own. The matrix fixture's offsets 0xf0 to 0xf5 are used by R2 (returns, lines, serials, lots) and HR3 (incentive rules to accruals), in different tables, as the fixture reuses offsets throughout; the security suite's matrix passes.
+- Typecheck: no merge, so part 1's `typecheck` on this tree stands (12 tasks).
+
+**`integrate.sh` in four parts** (through `heavy.sh`, on 54340, on this tree, run by the first agent before the restart; logs `r2-int-1.log` to `r2-int-4.log`)
+- Part 1, "install lint format copylint generated typecheck": every step rc=0. `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Prettier: "All matched files use Prettier code style!".
+- Part 2, "unit": rc=0. `=== INTEGRATION PARTIAL (unit)`. Counts: tokens 146, copy-lint 17, ui 107, voice 51, voice-agent 36, contracts 355, db 202, tally-connector 68 (1 skipped), domain 3,828 (145 files), web 1,487 (1 skipped, 201 files).
+- Part 3, "security dbverify": both rc=0. `=== INTEGRATION PARTIAL (security dbverify)`. Counts: db 2,916 (93 files), domain 2,305 (152 files), web 604 (2 skipped, 54 files). `db:verify`: "every migration is applied as it is on disk".
+- Part 4, "audit build jsbudget gitleaks": every step rc=0. `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. Gitleaks: 26 commits scanned, no leaks. `js-budget`: "Every page is within its budget (117 pages)".
+- `js-budget.json` kept as the branch has it. The measures: `/inventory/returns` 186.1 kB (budget 196), `/inventory/returns/[id]` 213.6 (225), `/inventory/returns/new` 204.5 (215), `/inventory/surplus` 213.6 (225), `/inventory/surplus/log` 204.4 (215). The picking page `/inventory/dispatch/[id]/pick` measures 215.4 kB, over `main`'s 215, so R2's raise to 216 stays (it would fail without it, even with the menu slice merged).
+
+**Journeys and Linux baselines**: pending.
+
 ## Review
 
 ### 03-12-2026, the lead's cloud VM: slice reviewer (Tier A)
