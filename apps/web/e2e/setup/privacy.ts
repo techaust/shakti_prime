@@ -2,9 +2,10 @@
 // table owner: per project, a customer of company 1 with one person and a phone, whose cases the
 // Executive logs; and a customer whose person the Executive erases, made again once a run has
 // erased them (an erased person's name is empty, so the new one is the only one found). Every
-// name and number is a test value.
+// name and number is a test value. DP1b: that customer has a rooftop project under PM Surya Ghar
+// with its subsidy application, which the erasure keeps and names with its reason.
 import { newId } from '@shakti/contracts';
-import { asMigrator } from '@shakti/db/testing';
+import { asMigrator, tierId } from '@shakti/db/testing';
 import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf } from '../support/users';
 
 type Sql = Parameters<Parameters<typeof asMigrator>[0]>[0];
