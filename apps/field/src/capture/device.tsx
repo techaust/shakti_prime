@@ -27,7 +27,6 @@ export interface Capture {
   now: () => Date;
 }
 
-
 function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);

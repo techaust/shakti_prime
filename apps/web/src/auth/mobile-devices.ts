@@ -231,12 +231,7 @@ export const authDeviceStore: DeviceStore = {
         await tx
           .update(d)
           .set({ pushToken: null })
-          .where(
-            and(
-              eq(d.pushToken, token),
-              or(ne(d.userId, userId), ne(d.deviceId, deviceId)),
-            ),
-          );
+          .where(and(eq(d.pushToken, token), or(ne(d.userId, userId), ne(d.deviceId, deviceId))));
       }
       const rows = await tx
         .update(d)

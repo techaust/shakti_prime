@@ -4,7 +4,10 @@ import { t } from '../i18n';
 import { useMaybeUploads, useUploadStatus } from './upload-context';
 
 /** How long ago, in plain words: minutes under two hours, then hours under two days, then days. */
-export function ageOf(fromIso: string, now: number): { key: 'minutes' | 'hours' | 'days'; count: number } {
+export function ageOf(
+  fromIso: string,
+  now: number,
+): { key: 'minutes' | 'hours' | 'days'; count: number } {
   const minutes = Math.max(0, Math.floor((now - Date.parse(fromIso)) / 60_000));
   if (minutes < 120) return { key: 'minutes', count: minutes };
   const hours = Math.floor(minutes / 60);

@@ -126,7 +126,9 @@ describe('the store’s version 4 (F5)', () => {
     expect(kept?.uploadKey).toBe(kept?.id);
     expect(kept?.tries).toBe(0);
     expect(kept?.lastReason).toBeNull();
-    expect(await database.get(SYNC_TABLES.outbox).query(Q.where('status', 'pending')).fetchCount()).toBe(1);
+    expect(
+      await database.get(SYNC_TABLES.outbox).query(Q.where('status', 'pending')).fetchCount(),
+    ).toBe(1);
 
     office.setOnline(true);
     const transport = office.transport(PERSON);

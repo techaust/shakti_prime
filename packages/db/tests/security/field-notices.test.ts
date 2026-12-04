@@ -36,8 +36,10 @@ afterAll(async () => {
 });
 
 describe('the F5 notice definers', () => {
-  it.each(DEFINERS)('%s runs as its owner with no search path, for the request role only', async (fn) => {
-    const [row] = await withoutContext<Record<string, unknown>>(sql`
+  it.each(DEFINERS)(
+    '%s runs as its owner with no search path, for the request role only',
+    async (fn) => {
+      const [row] = await withoutContext(sql`
       select p.prosecdef as definer,
              p.proconfig as config,
              has_function_privilege('app_user', ${fn}, 'execute') as app,
@@ -47,17 +49,18 @@ describe('the F5 notice definers', () => {
              has_function_privilege('readonly_reporter', ${fn}, 'execute') as reporter,
              has_function_privilege('public', ${fn}, 'execute') as pub
         from pg_proc p where p.oid = ${fn}::regprocedure`);
-    expect(row).toEqual({
-      definer: true,
-      config: ['search_path=""'],
-      app: true,
-      reader: false,
-      auth: false,
-      outbox: false,
-      reporter: false,
-      pub: false,
-    });
-  });
+      expect(row).toEqual({
+        definer: true,
+        config: ['search_path=""'],
+        app: true,
+        reader: false,
+        auth: false,
+        outbox: false,
+        reporter: false,
+        pub: false,
+      });
+    },
+  );
 
   it('each checks the notify sender before it reads anything', async () => {
     const bodies = await withoutContext<{ name: string; body: string }>(sql`
@@ -94,8 +97,10 @@ describe("a phone's alert token", () => {
                        now() + interval '30 days', now(), 'token-of-the-phone')`,
     );
     const token = () =>
-      asMigrator((m) => m<{ push_token: string | null }[]>`
-        select push_token from mobile_devices where id = ${id}`);
+      asMigrator(
+        (m) => m<{ push_token: string | null }[]>`
+        select push_token from mobile_devices where id = ${id}`,
+      );
     expect((await token())[0]?.push_token).toBe('token-of-the-phone');
     await asMigrator(
       (m) => m`update mobile_devices set revoked_at = now(), revoked_reason = 'signed_out'

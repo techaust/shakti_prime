@@ -186,7 +186,7 @@ export function ChecklistScreen({
                   <Body muted>{t('checklist.photos', { count })}</Body>
                   {/* F5: where each photo stands. */}
                   {Array.isArray(taken)
-                    ? taken.map((id) => <PhotoState key={String(id)} photoId={String(id)} />)
+                    ? taken.map((id) => <PhotoState key={id} photoId={id} />)
                     : null}
                   {count < PHOTOS_PER_ITEM ? (
                     <Button

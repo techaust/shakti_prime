@@ -7,7 +7,9 @@ import { t } from '../i18n';
 import { SYNC_TABLES } from '../sync/schema';
 
 /** F5: the changes and photos kept on this phone, whoever's they are, sent after the update. */
-export async function keptOnPhone(database: Database): Promise<{ changes: number; photos: number }> {
+export async function keptOnPhone(
+  database: Database,
+): Promise<{ changes: number; photos: number }> {
   const [changes, photos] = await Promise.all([
     database.get(SYNC_TABLES.outbox).query().fetchCount(),
     database.get(SYNC_TABLES.photos).query(Q.where('file_id', null)).fetchCount(),

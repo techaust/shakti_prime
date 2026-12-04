@@ -1,11 +1,16 @@
 // Function types the mocks below use, named here: jest's hoisting refuses a parameter name inside an
 // inline function type in a mock's factory.
 type MockProgress = (progress: { bytesSent: number; totalBytes: number }) => void;
-type MockPushToken = { type: string; data: string };
+interface MockPushToken {
+  type: string;
+  data: string;
+}
 type MockListener<T> = (value: T) => void;
 interface MockManipulation {
   resize: (size: unknown) => MockManipulation;
-  renderAsync: () => Promise<{ saveAsync: () => Promise<{ uri: string; width: number; height: number }> }>;
+  renderAsync: () => Promise<{
+    saveAsync: () => Promise<{ uri: string; width: number; height: number }>;
+  }>;
 }
 
 // The native modules the screens and stores use, mocked for jest-expo: the secure store as an
@@ -71,7 +76,9 @@ jest.mock('expo-file-system', () => {
   class File {
     uri: string;
     constructor(...parts: unknown[]) {
-      this.uri = parts.map((p) => (typeof p === 'string' ? p : String((p as { uri?: string }).uri))).join('/');
+      this.uri = parts
+        .map((p) => (typeof p === 'string' ? p : String((p as { uri?: string }).uri)))
+        .join('/');
     }
     get exists() {
       return files.has(this.uri);
@@ -105,7 +112,11 @@ jest.mock('expo-file-system', () => {
   }
   return {
     Paths: { document: 'file:///documents', cache: 'file:///cache' },
-    Directory: jest.fn(() => ({ exists: true, create: jest.fn(), uri: 'file:///documents/photos' })),
+    Directory: jest.fn(() => ({
+      exists: true,
+      create: jest.fn(),
+      uri: 'file:///documents/photos',
+    })),
     File,
     UploadType: { BINARY_CONTENT: 0, MULTIPART: 1 },
     __files: files,

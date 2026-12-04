@@ -95,10 +95,7 @@ interface Phone {
 }
 
 /** A person signed in on a phone (a new installation unless one is given), and their bearer. */
-async function phone(
-  userId?: string,
-  deviceId: string = crypto.randomUUID(),
-): Promise<Phone> {
+async function phone(userId?: string, deviceId: string = crypto.randomUUID()): Promise<Phone> {
   const id =
     userId ??
     (await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], { name: 'push suite' })).id;
@@ -177,7 +174,9 @@ async function removeRows(): Promise<void> {
  * event `projects.qc.rejected` names it. Written with the migrator connection (J6's commands are
  * its own suite's).
  */
-async function rejectedCheckOf(userId: string): Promise<{ projectId: string; event: DeliveredEvent }> {
+async function rejectedCheckOf(
+  userId: string,
+): Promise<{ projectId: string; event: DeliveredEvent }> {
   const account = nextId();
   const order = nextId();
   const projectId = nextId();
@@ -300,8 +299,9 @@ describe('POST /api/v1/auth/mobile/push-token', () => {
       code: 'forbidden',
       reason: 'app_update_required',
     });
-    expect(await reasonOf(await register(mine, 'push-suite-x', { bearer: 'not-a-bearer' })))
-      .toMatchObject({ status: 401, code: 'unauthorized' });
+    expect(
+      await reasonOf(await register(mine, 'push-suite-x', { bearer: 'not-a-bearer' })),
+    ).toMatchObject({ status: 401, code: 'unauthorized' });
     for (const bad of ['', 'x'.repeat(4097)]) {
       expect(await reasonOf(await register(mine, bad))).toMatchObject({
         status: 400,
@@ -327,10 +327,12 @@ describe('POST /api/v1/auth/mobile/push-token', () => {
     for (let i = 0; i < PUSH_TOKEN_CAP.max; i += 1) {
       expect((await register(mine, `push-suite-${String(i)}`, { deps: capped })).status).toBe(200);
     }
-    expect(await reasonOf(await register(mine, 'push-suite-over', { deps: capped }))).toMatchObject({
-      status: 429,
-      code: 'rate_limited',
-    });
+    expect(await reasonOf(await register(mine, 'push-suite-over', { deps: capped }))).toMatchObject(
+      {
+        status: 429,
+        code: 'rate_limited',
+      },
+    );
   });
 });
 

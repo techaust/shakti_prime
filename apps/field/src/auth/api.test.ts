@@ -63,8 +63,9 @@ describe('the API client', () => {
     expect(calls[0]?.[0]).toBe('https://bos.test/api/v1/auth/mobile/push-token');
     expect(calls[0]?.[1]).toMatchObject({ method: 'POST' });
     expect(calls[0]?.[1].headers).toMatchObject({ authorization: 'Bearer t' });
-    expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({ pushToken: 'fcm-token-of-this-phone' });
-    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ pushToken: null });
+    const body = (n: number) => JSON.parse(calls[n]?.[1].body as string) as unknown;
+    expect(body(0)).toEqual({ pushToken: 'fcm-token-of-this-phone' });
+    expect(body(1)).toEqual({ pushToken: null });
   });
 
   describe('a photo’s upload (F4, sent from the file in F5)', () => {

@@ -29,7 +29,10 @@ export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>)
  * F4's three upload steps through the person's session, for F5's uploader: the presign and the
  * `complete` with the bearer kept fresh, the PUT with the presign's headers only.
  */
-export function sessionPhotoTransport(api: Api, session: Pick<Session, 'withBearer'>): PhotoTransport {
+export function sessionPhotoTransport(
+  api: Api,
+  session: Pick<Session, 'withBearer'>,
+): PhotoTransport {
   const signedOut = { ok: false as const, reason: 'unauthorized' };
   return {
     presign: async (photo) =>

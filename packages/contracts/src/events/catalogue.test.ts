@@ -106,8 +106,13 @@ describe('the event catalogue', () => {
         'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
         'projects.project.order_cancelled',
-        // J9: a visit confirmed, told to the customer (`visit_booked`).
+        // F5: a quality check turned down, told to the person who submitted it.
+        'projects.qc.rejected',
+        // J9: a visit confirmed, told to the customer (`visit_booked`); F5: and to its engineer
+        // or crew (`visit_assigned`).
         'projects.visit.booked',
+        // F5: a confirmed visit cancelled, told to its engineer or crew.
+        'projects.visit.cancelled',
         // A sheet of QR labels (Q1).
         'print.labels.requested',
         // J1 and FN1: a cancelled order's project, and its proforma and waiting payments, are

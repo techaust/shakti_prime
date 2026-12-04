@@ -52,7 +52,7 @@ function standIn(send: () => Response, token: () => Response = granted) {
     calls.push({ url, init: init ?? {} });
     return Promise.resolve(url === FCM_TOKEN_URL ? token() : send());
   };
-  return { calls, fetch: fetch as typeof globalThis.fetch };
+  return { calls, fetch };
 }
 
 function granted(): Response {
@@ -78,7 +78,7 @@ describe('fcmSender', () => {
       expect(call.init.signal).toBeInstanceOf(AbortSignal);
     }
 
-    const form = new URLSearchParams(String(stand.calls[0]?.init.body));
+    const form = new URLSearchParams(stand.calls[0]?.init.body as string);
     expect(form.get('grant_type')).toBe('urn:ietf:params:oauth:grant-type:jwt-bearer');
     const assertion = form.get('assertion') ?? '';
     expect(decodeProtectedHeader(assertion)).toEqual({ alg: 'RS256', typ: 'JWT' });
@@ -92,7 +92,7 @@ describe('fcmSender', () => {
 
     const send = stand.calls[1];
     expect(new Headers(send?.init.headers).get('authorization')).toBe(`Bearer ${ACCESS}`);
-    expect(JSON.parse(String(send?.init.body))).toEqual({
+    expect(JSON.parse(send?.init.body as string)).toEqual({
       message: {
         token: PHONE_TOKEN,
         notification: { title: MESSAGE.title, body: MESSAGE.body },

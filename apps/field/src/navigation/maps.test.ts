@@ -68,6 +68,8 @@ describe('openDirections', () => {
     };
     await expect(openDirections(site(), noApp)).resolves.toBe(true);
     expect(opened[1]).toMatch(/^https:\/\/www\.google\.com\/maps/);
-    await expect(openDirections(site(), () => Promise.reject(new Error('none')))).resolves.toBe(false);
+    await expect(openDirections(site(), () => Promise.reject(new Error('none')))).resolves.toBe(
+      false,
+    );
   });
 });

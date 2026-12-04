@@ -8,7 +8,8 @@ import { useMaybeSyncEngine } from '../sync/sync-context';
 import { useUploadStatus } from './upload-context';
 
 /** Where one photo stands: still on the phone, on its way, or with the office. */
-export type PhotoStage = { kind: 'waiting' } | { kind: 'sending'; percent: number } | { kind: 'sent' };
+export type PhotoStage =
+  { kind: 'waiting' } | { kind: 'sending'; percent: number } | { kind: 'sent' };
 
 /**
  * F5: one line beside a photo saying where it stands, in words (docs/runs/phase4/

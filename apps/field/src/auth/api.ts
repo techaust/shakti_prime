@@ -221,7 +221,11 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
           headers: { ...signed.headers },
           ...(onProgress === undefined
             ? {}
-            : { onProgress: (p) => onProgress(p.bytesSent, p.totalBytes) }),
+            : {
+                onProgress: (p) => {
+                  onProgress(p.bytesSent, p.totalBytes);
+                },
+              }),
         });
         const put = await task.uploadAsync();
         return put.status >= 200 && put.status < 300

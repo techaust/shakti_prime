@@ -45,8 +45,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'reorder_drafted':
     case 'po_mail_not_sent':
       return `/procurement/orders/${notice.subjectId}` as Route;
+    // J1's cancelled order; F5: the project of a visit, a turned-down quality check or dispatched
+    // material.
     case 'project_order_cancelled':
-    // F5: the project of a visit, a turned-down quality check or dispatched material.
     case 'visit_assigned':
     case 'visit_cancelled':
     case 'qc_rejected':

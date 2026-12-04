@@ -326,7 +326,10 @@ export function startUploadLoop(
 ): { kick: (force?: boolean) => void; stop: () => void } {
   const setTimer = deps.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer =
-    deps.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+    deps.clearTimer ??
+    ((handle) => {
+      clearTimeout(handle as ReturnType<typeof setTimeout>);
+    });
   let stopped = false;
   let timer: unknown;
   let again = false;

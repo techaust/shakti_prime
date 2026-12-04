@@ -132,7 +132,7 @@ export interface AlertData {
 
 export function alertDataOf(response: Notifications.NotificationResponse | null): AlertData | null {
   if (response === null) return null;
-  const data = response.notification.request.content.data as Record<string, unknown> | undefined;
+  const data: Record<string, unknown> | undefined = response.notification.request.content.data;
   if (data === undefined) return null;
   const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined);
   const noticeId = text(data.noticeId);

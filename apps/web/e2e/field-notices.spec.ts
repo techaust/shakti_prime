@@ -45,7 +45,9 @@ test.describe('a visit confirmed for a Field Engineer', () => {
     const context = await browser.newContext({ storageState: storageStatePath('fieldEngineer') });
     const engineer = await context.newPage();
     await engineer.goto('/home');
-    const bell = engineer.getByRole('button', { name: /^Notifications, (\d+|more than 99) unread$/ });
+    const bell = engineer.getByRole('button', {
+      name: /^Notifications, (\d+|more than 99) unread$/,
+    });
     const link = engineer.locator(
       `[role="dialog"] a[href="/projects/${String(FIELD_NOTICES_JOURNEY.entityId)}/${projectId}"]`,
     );

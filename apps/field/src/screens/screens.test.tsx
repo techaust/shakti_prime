@@ -167,9 +167,7 @@ describe('the update gate', () => {
     });
     expect(await keptOnPhone(engine.database)).toEqual({ changes: 1, photos: 1 });
     await render(<UpdateScreen minimum="1.2.0" database={engine.database} />);
-    expect(
-      await screen.findByText(t('update.kept', { changes: 1, photos: 1 })),
-    ).toBeTruthy();
+    expect(await screen.findByText(t('update.kept', { changes: 1, photos: 1 }))).toBeTruthy();
   });
 
   it('says nothing is kept when nothing waits', async () => {

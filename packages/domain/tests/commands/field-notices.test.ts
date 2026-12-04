@@ -157,7 +157,9 @@ async function makeSlot(
   const crewId = 'crewId' in who ? who.crewId : null;
   const confirmed = state === 'confirmed';
   await asMigrator(
-    (m) => m`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, crew_id,
+    (
+      m,
+    ) => m`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, crew_id,
                starts_at, ends_at, state, proposed_by, confirmed_at, confirmed_by, cancel_reason, created_by)
       values (${id}, ${E}, ${project.id}, ${project.stepId}, ${engineerId}, ${crewId}, ${startsAt},
               ${new Date(new Date(startsAt).getTime() + 3_600_000).toISOString()}, ${state}, ${pm.id},
@@ -369,9 +371,9 @@ describe('qc_rejected: a turned-down check, told to the person who sent it', () 
     expect((await notify({ ...event, eventId: newId() })).notices).toEqual([]);
     const offProject = await makeProject([eng]);
     const byStranger = await makeInspection(offProject, stranger, 'rejected');
-    expect((await notify({ ...event, eventId: newId(), inspectionId: byStranger })).notices).toEqual(
-      [],
-    );
+    expect(
+      (await notify({ ...event, eventId: newId(), inspectionId: byStranger })).notices,
+    ).toEqual([]);
     const waiting = await makeInspection(offProject, eng, 'submitted');
     expect((await notify({ ...event, eventId: newId(), inspectionId: waiting })).notices).toEqual(
       [],
@@ -458,10 +460,12 @@ describe("the phones' push tokens", () => {
     // Signed out, the phone keeps no token, whoever signed it out.
     expect(await tokenOf(revoked)).toBeNull();
     const targets = await asPrincipal(workers(), (ctx) =>
-      pushTargetsOf(ctx as unknown as CommandContext, E, [person.id], [
-        'visit_assigned',
-        'lead_assigned',
-      ]),
+      pushTargetsOf(
+        ctx as unknown as CommandContext,
+        E,
+        [person.id],
+        ['visit_assigned', 'lead_assigned'],
+      ),
     );
     expect(targets.for(person.id, 'visit_assigned')).toEqual([{ phoneToken: live }]);
     expect(targets.for(person.id, 'lead_assigned')).toEqual([]);
@@ -547,14 +551,18 @@ describe("the phones' push tokens", () => {
     expect(notice?.targets).toEqual([{ phoneToken: token }]);
     const requestId = newId();
     const recorded = await withRequestContext(workers(), { requestId }, (context) =>
-      runCommand(recordPush, { context, audit, outbox }, {
-        entityId: E,
-        outcomes: [{ noticeId: notice?.id ?? '', push: 'failed' }],
-        gone: [],
-        delivered: [],
-        // The other company's person's token is not this company's to forget.
-        goneTokens: [token, otherToken],
-      }),
+      runCommand(
+        recordPush,
+        { context, audit, outbox },
+        {
+          entityId: E,
+          outcomes: [{ noticeId: notice?.id ?? '', push: 'failed' }],
+          gone: [],
+          delivered: [],
+          // The other company's person's token is not this company's to forget.
+          goneTokens: [token, otherToken],
+        },
+      ),
     );
     expect(recorded).toEqual({ recorded: 1, removed: 1 });
     expect(await tokenOf(device)).toBeNull();

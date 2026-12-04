@@ -39,7 +39,10 @@ interface Phone {
   photos: PhotoTransport;
   dropped: string[];
   files: PhotoFiles;
-  uploader: (photos?: PhotoTransport, more?: Partial<UploaderOptions>) => ReturnType<typeof createUploader>;
+  uploader: (
+    photos?: PhotoTransport,
+    more?: Partial<UploaderOptions>,
+  ) => ReturnType<typeof createUploader>;
 }
 
 function phone(): Phone {
@@ -78,8 +81,7 @@ async function checkIn(p: Phone, name = 'selfie'): Promise<string> {
   });
 }
 
-const rows = (p: Phone) =>
-  p.engine.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+const rows = (p: Phone) => p.engine.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
 
 /** The office's files that completed (left `pending`), and those still pending. */
 const completed = (office: FakeOffice) =>
@@ -302,7 +304,12 @@ describe('the uploader', () => {
 
   it('doubles its back-off from 30 seconds to at most 5 minutes', () => {
     expect([1, 2, 3, 4, 5, 9].map(backoffMs)).toEqual([
-      30_000, 60_000, 120_000, 240_000, UPLOAD_RETRY_MAX_MS, UPLOAD_RETRY_MAX_MS,
+      30_000,
+      60_000,
+      120_000,
+      240_000,
+      UPLOAD_RETRY_MAX_MS,
+      UPLOAD_RETRY_MAX_MS,
     ]);
   });
 

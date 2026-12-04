@@ -118,9 +118,7 @@ function tokenGone(status: number, body: FcmError): boolean {
   const details = body.error?.details ?? [];
   if (status === 404 || details.some((d) => d.errorCode === 'UNREGISTERED')) return true;
   if (body.error?.status !== 'INVALID_ARGUMENT') return false;
-  return details.some((d) =>
-    (d.fieldViolations ?? []).some((v) => v.field === 'message.token'),
-  );
+  return details.some((d) => (d.fieldViolations ?? []).some((v) => v.field === 'message.token'));
 }
 
 /**
@@ -208,7 +206,9 @@ export function phoneSender(
 }
 
 /** A stand-in for tests: records what it would send, answering each token as told. */
-export function fakePhoneSender(answers: Readonly<Record<string, PhoneOutcome>> = {}): PhoneSender & {
+export function fakePhoneSender(
+  answers: Readonly<Record<string, PhoneOutcome>> = {},
+): PhoneSender & {
   sent: { token: string; message: PhoneMessage }[];
 } {
   const sent: { token: string; message: PhoneMessage }[] = [];

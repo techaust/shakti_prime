@@ -44,7 +44,8 @@ export async function ensureFieldNoticeJourneys(people: {
         const n = 0x0101 + i * 0x10;
         const order = id(n);
         const projectId = FIELD_NOTICES_JOURNEY.projectId[project];
-        if (projectId !== id(n + 0x0100)) throw new Error(`the journey's project id moved: ${project}`);
+        if (projectId !== id(n + 0x0100))
+          throw new Error(`the journey's project id moved: ${project}`);
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
                    tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
                    tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
