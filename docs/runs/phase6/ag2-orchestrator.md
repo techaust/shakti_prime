@@ -449,3 +449,28 @@ Took `main` `0e0856ac1` (HR3 #365, #370, J10, VC1) into the branch from `e065da9
   - The seed fix above: seed AG2's journey projects where only its own journeys read them (for instance with no step waiting for a visit on the queue's days, or in a company J5's and J9's queues do not show), then remake the three projects' `visit-book-from-free-times` pictures and run the phone project again, update then verify.
   - `orchestrator-documents-card` shows "Step Survey" twice: the input's `stepKey` summary row and `ProjectFacts`' own step row (`apps/web/src/components/agents/inbox-screen.tsx`, the summary map and `ProjectFacts()`); the baselines record it as it is.
 - **Tree** before this entry (`4062a283f`): `6560f45aa10574f1cbbc3105789a2f953e9c8e68`.
+
+### Integration prep continued, 04-12-2026, the seed fixed (same lane and worktree, Postgres 54333, app 3033): prepped
+`main` was not merged again; the branch is still on `0e0856ac1`, migrations 0358 and 0359.
+- **The seed change** (`4f703c909`; the lead's second option, since AG2's journey needs company 1's Project Manager, Field Engineer and approved `documents_requested` template). J5's queue is not by day: it lists every project of the company in progress whose current step has no live visit (`scheduleQueueQuery()`), so a project kept out of it needs a visit on its current step. `e2e/setup/orchestrator.ts` now seeds **one project per journey project (three, not nine)**, `JRN/PRJ/2098-99/0081` to `0083`, made twenty days ago, whose survey already has a visit **proposed** by the Project Manager (the journey's day, 14:00 to 15:00, the Field Engineer). That keeps it out of every visit queue, and it leaves the step's clock running, because the clock counts only confirmed visits (`confirmedVisits()`). The Orchestrator's three suggestions are about that one project: the **installation's** visit (10:00 to 12:00 on the journey's day; any open step may take a visit, `requireOpenStep()`), the survey's papers, and the late survey's alert. `ORCHESTRATOR_JOURNEY` in `e2e/support/users.ts` has one `project` list in place of three; no journey person was added. `orchestrator.spec.ts` finds each card by the project and its heading, the visit card shows "Installation", and the documents case ends with that card gone. Checks: `heavy.sh pnpm --filter web typecheck` exit 0; `heavy.sh pnpm exec eslint apps/web/e2e --max-warnings 0` exit 0; Prettier on the three files. Only e2e files changed, so no `integrate.sh` part was rerun.
+- **Journeys and Linux baselines.** In each project, on fresh databases (`fresh-db.sh shakti-pg-ag2-orchestrator 54333` before every run), the steps were:
+  - `orchestrator.spec.ts` alone with `--update-snapshots=all`, since a changed project number or step word stays under the 300-pixel allowance of `changed`;
+  - then the full project with `--update-snapshots=changed`;
+  - then the full project without updating.
+
+  Desktop-light ran the full update first and its four AG2 pictures afterwards, also on a fresh database.
+
+  | Project | AG2's spec, `all` | Update (`changed`) | Verify |
+  |---|---|---|---|
+  | desktop-light | 23 passed: `orchestrator-late-notice` remade (the other three already remade) | 341 passed, 1 skipped (12.7m): 3 AG2 pictures and `visit-book-from-free-times` | 341 passed, 1 skipped (13.4m), nothing changed |
+  | desktop-dark | 23 passed: the four AG2 pictures remade | 324 passed, 18 skipped (12.1m): `visit-book-from-free-times` only (taken back to `main`'s, below) | 324 passed, 18 skipped (12.3m), nothing changed |
+  | phone | 23 passed: the four AG2 pictures remade | 324 passed, 18 skipped (10.9m): nothing | 324 passed, 18 skipped (10.0m), nothing changed |
+
+  **J5's `schedule.spec.ts:30` passes on phone** in the full update (10.2s) and the full verify (9.9s); no journey failed in any run.
+- **The pictures, against `main`, in each project** (each opened):
+  - `admin-agents` and `notification-settings`: changed as the first entry says (AG2's agent section with the agent in Shadow; the notice kind "A project step is late").
+  - `orchestrator.spec.ts`'s four pictures, new: the visit card (step "Installation", project `0081`/`0082`/`0083`), the documents card and the late card (now the same project's number), and the late notice (the same number).
+  - `visit-book-from-free-times`: **`main`'s picture again** in all three. With no AG2 project in the queue, desktop-light's new capture is identical to `main`'s. Desktop-dark's differs from `main`'s by 121 pixels of text smoothing in the form's boxes, and phone's stays within the allowance, so `main`'s files were taken back, and both verifies passed against them.
+- **Seen, not changed:** a second run of `orchestrator.spec.ts` on a database the first had used finds two late notices for the same project, since the seed does not remove an earlier run's notices; every run here and in CI is on a fresh database. The documents card's doubled "Step Survey" row (the first entry) is unchanged.
+- **Commits:** the seed fix `4f703c909`; the pictures in `537d93345`, `7e925a21f` and `a3dc53593`, named by `0efb5152a` ("test(e2e): ag2-orchestrator's Linux baselines").
+- **Final tree** before this entry (`0efb5152a`): `1bc28cb10aeb6145a8b95e55af60cc1deeacb1f8`.
