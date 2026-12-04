@@ -261,7 +261,7 @@ The re-check of the first fix round found R2 clashing with J8 (#371, migrations 
 2. A reused lot keeps counting for its order's project check after a customer return brings it back, as a returned pick does in J8's check (neither subtracts returns).
 3. Only a draft return holds its serials against a leftover log; a received return's serials are no longer with the customer, so the existing state check refuses them.
 
-### Integration prep after J8, 04-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031; integrate.sh on 54340)
+### Integration prep after J8, blocked at the journeys, 04-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031; integrate.sh on 54340)
 Opus 5.5 at high, from `02d9bb6f3` (the re-check: nothing blocks). The VM restarted at about 00:45 UTC during the first agent's desktop-light update run; a second agent of the seat resumed from the same tree, dropped the cut-off run's unverified pictures and made every project again. Nothing in the slice's code changed; no Prettier finding.
 
 **Taking `main`** (slice-integration §5)
@@ -290,7 +290,26 @@ Opus 5.5 at high, from `02d9bb6f3` (the re-check: nothing blocks). The VM restar
 - Part 4, "audit build jsbudget gitleaks": every step rc=0. `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. Gitleaks: 26 commits scanned, no leaks. `js-budget`: "Every page is within its budget (117 pages)".
 - `js-budget.json` kept as the branch has it. The measures: `/inventory/returns` 186.1 kB (budget 196), `/inventory/returns/[id]` 213.6 (225), `/inventory/returns/new` 204.5 (215), `/inventory/surplus` 213.6 (225), `/inventory/surplus/log` 204.4 (215). The picking page `/inventory/dispatch/[id]/pick` measures 215.4 kB, over `main`'s 215, so R2's raise to 216 stays (it would fail without it, even with the menu slice merged).
 
-**Journeys and Linux baselines**: pending.
+**Journeys and Linux baselines: blocked at the first project.** `fresh-db.sh shakti-pg-r2-returns-surplus 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed` (log `r2-snap-desktop-light-update.log`): **348 passed, 1 skipped, 2 failed** (12.3 min). Each failure also failed on its retry and does not depend on timing. Neither comes from the merge, since none was made: both come from R2's own changes, which no seat could run (journeys cannot sign in on a seat). Under the prep's rule, I fixed neither, ran neither again, and did not start desktop-dark or phone.
+- `e2e/labels.spec.ts:43` "prints the bin labels of a hub":
+  ```
+  Expected substring: "5 labels, one for each bin of this hub."
+  Received string:    "Bin labels for Journey godown6 labels, one for each bin of this hub. …"
+  ```
+  R2's journey seed (`e2e/setup/returns.ts`, `ensureReturnsJourneys()`) adds the surplus bin `JS-01` (`RETURNS_JOURNEY.surplusBin`) to the stock journeys' godown. Its quarantine bin `JQ-01` is the warranty journeys' bin, already counted. The fix is the one R3's blocked prep had (`404824341`): count 6 in `labels.spec.ts` line 61, and name R2's leftover bin in the comment above it.
+- `e2e/leads.spec.ts:66` "the leads list sends only the words its screen uses, within its weight (WEB-1)":
+  ```
+  Received: "/leads sends 51.4 kB of HTML (gzip), over its document budget of 51 kB"
+  ```
+  Every staff page carries R2's error sentences and the shell's two new menu entries (Returns, Leftover stock). The fix follows the same pattern as each slice since J5: raise `documents["/leads"].maxKb` in `js-budget.json` to 52, with a line "Raised by 1 kB on 04-12-2026 for R2's sentences and the shell's Returns and Leftover stock entries: measured 51.4 kB". `js-budget.json` is a checks file, so this needs `checks-ok`, which the lead already asks the owner for.
+- The update run's pictures were discarded, not committed, since they were not verified. There were 3 new: `returns.spec.ts/returns-list.png`, `returns-sheet-received.png` and `surplus-list.png`. There were 25 changed, each compared with `main`'s. Every change was expected:
+  - In 16, only the masked menu block changed: it is taller by R2's two entries. These are `design`, `admin-agents`, `dispatch-gates-loan`, `dispatch-gates-panels`, `serial-dcr`, `dispatch-list`, `documents-to-check`, `finance-order-payments-accounts`, `imports-job`, `imports-identity-left-out`, `integration-health`, `settings-pipelines`, `procurement-vendors`, `count-to-count`, `subsidy-tab` and `warranty-list`.
+  - `dispatch-sheet` is 60 px taller: the delivered sheet's Record a return and Log leftovers (review finding 4).
+  - `dispatch-picking`: the lines sit 24 px lower, below R2's leftover stock section.
+  - `stock-hubs` is 40 px taller: the godown's new bin.
+  - `tax-rates` and `tax-rates-one-company` are 169 px taller, and `price-master-executive` has rows moved: R2's journey items and their GST rates.
+  - `home-accounts`, `home-general-manager` and `home-executive` are 40 px, 128 px and 128 px taller: the home's menu-driven sections.
+- After the lead's two fixes, the prep runs again from desktop-light: `integrate.sh` part 1 (format and lint on the spec) and part 4 (`js-budget`), then the three projects, update then verify.
 
 ## Review
 
