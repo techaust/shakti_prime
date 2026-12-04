@@ -2563,6 +2563,55 @@
       "when": 1796218368184,
       "tag": "0365_f3_field_jobs_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1796218369184,
+      "tag": "0366_dp1_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796218370184,
+      "tag": "0367_dp1_privacy_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1796218371184,
+      "tag": "0368_dp1_privacy_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796218372184,
+      "tag": "0369_dp1_privacy_export_sweep",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1796218373184,
+      "tag": "0370_dp1_privacy_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1796218374184,
+      "tag": "0371_dp1_erased_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1796218375184,
+      "tag": "0372_dp1_erased_files_rls",
+      "breakpoints": true
     }
   ]
 }

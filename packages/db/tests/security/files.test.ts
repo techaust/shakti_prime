@@ -96,6 +96,8 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   // F3: a survey's photo and the customer's signature, read with the project.
   survey_photo: 'projects.read',
   signature: 'projects.read',
+  // DP1: a person's export is read only through its request until it expires
+  // (files_privacy_export_read; privacy.test.ts): these files answer no request.
 };
 
 /** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people; F3). */

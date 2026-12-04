@@ -16,6 +16,7 @@ import { leaveRequestMachine } from './machines/leave-request';
 import { regularisationMachine } from './machines/regularisation';
 import { opportunityMachine } from './machines/opportunity';
 import { playbookDirectiveMachine } from './machines/playbook-directive';
+import { privacyRequestMachine } from './machines/privacy-request';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { PO_APPROVAL_LIMIT_PAISE, purchaseOrderMachine } from './machines/purchase-order';
@@ -68,6 +69,15 @@ const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
+  // DP1: an access request with its export built (and erased, for an erasure); a step says why.
+  {
+    machine: privacyRequestMachine,
+    record: { kind: 'access', exportRecorded: true, erased: true },
+    params: {
+      answer: 'Here is the copy of your records',
+      reason: 'We could not confirm who asked',
+    },
+  },
   // H1: a serial moves from the bin it is in.
   { machine: serialMachine, record: { binId: SERIAL_BIN }, params: { fromBinId: SERIAL_BIN } },
   // H3: every item in every bin counted, no recount open.
@@ -1126,6 +1136,39 @@ const GUARDS: GuardCase[] = [
     params: { amount: '0.00' },
     code: 'validation_failed',
     reason: 'loan_amount_missing',
+  },
+  // Privacy request
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    params: { answer: ' ' },
+    code: 'validation_failed',
+    reason: 'privacy_answer_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    record: { exportRecorded: false },
+    code: 'conflict',
+    reason: 'privacy_export_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    record: { kind: 'erasure', erased: false },
+    code: 'conflict',
+    reason: 'privacy_erasure_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'received',
+    event: 'refuse',
+    params: { reason: '' },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
   },
   // Warranty claim
   {
