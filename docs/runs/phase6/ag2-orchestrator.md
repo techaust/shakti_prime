@@ -474,3 +474,63 @@ Took `main` `0e0856ac1` (HR3 #365, #370, J10, VC1) into the branch from `e065da9
 - **Seen, not changed:** a second run of `orchestrator.spec.ts` on a database the first had used finds two late notices for the same project, since the seed does not remove an earlier run's notices; every run here and in CI is on a fresh database. The documents card's doubled "Step Survey" row (the first entry) is unchanged.
 - **Commits:** the seed fix `4f703c909`; the pictures in `537d93345`, `7e925a21f` and `a3dc53593`, named by `0efb5152a` ("test(e2e): ag2-orchestrator's Linux baselines").
 - **Final tree** before this entry (`0efb5152a`): `1bc28cb10aeb6145a8b95e55af60cc1deeacb1f8`.
+
+### Integration prep (ahead), 04-12-2026, prep lane on a seat (cloud VM, worktree `/home/user/shakti-wt/ag2-ahead`, branch `prep/ag2-orchestrator`, Postgres 54331, app 3031; `integrate.sh` on 54340): blocked on js-budget
+Ahead-prep on J11's head and #378 (the chain HP1 → J11 → #378 → AG2), from the slice's head `46ec48a92` (saved in `../ag2-ahead-premerge.sha`), following slice-integration §5. The journeys and baselines were not run: the prep stops at the budget, as the lane's note says.
+- **Merged commits:**
+  - `main` `a00bdfd26` (J8, AG1, FN6, F3, DP1 #375): merge commit `80eb86055`;
+  - `origin/feat/j11-handover-cmc` `564cac306` (J11 #379 on HP1's prep head): merge commit `11072dc98`;
+  - `origin/fix/quote-link-names` `ec92b7463` (#378, no conflict, no migration): merge commit `8c460337c`.
+- **Install:** `pnpm install --offline --frozen-lockfile` after each merge: "Lockfile is up to date".
+- **Migrations:** renumbered after `main` (`0358`/`0359` to `0373`/`0374`), then after J11's last with `renumber-migrations.mjs origin/feat/j11-handover-cmc 46ec48a92`: `0358_ag2_orchestrator` to **`0382_ag2_orchestrator`** and `0359_ag2_orchestrator_rls` to **`0383_ag2_orchestrator_rls`**, journal times `1796316423204` and `1796316429166`, after J11's 0381 (`1796293522196`). The first renumbering's `0373_ag2_*` and `0374_ag2_*` files were left behind and removed. `pnpm db:generate`: "No schema changes, nothing to migrate". `05-database.md`'s AG2 rows cite 0382 and 0383; `pnpm db:docs` ran after the last edit.
+- **How the conflicts were settled:**
+  - `main`:
+    - `merge-union.py`, each hunk read: `users.ts`, `screens/audit.ts`, `contract-values.ts`, the events registry, the command registry, `contracts/projects/index.ts`, `contracts/agents.ts`, `ai/action-types.ts`, `ai/reversals.ts`, `inbox-screen.tsx`.
+    - `merge-json.py` on `en.json` (no key changed on both sides) and `merge-copylint.py`.
+    - By hand: `activity-details.tsx` (DP1's three privacy groups and AG2's `slaDismissReason`), `client-namespaces.ts` (`/inbox` takes AG1's `holds` and `quotes` and AG2's `documents`), `screens/agents.ts` (AG1's and AG2's action types, fields and summary names), the `agent_runs` filter-reason check in the schema (AG1's six reasons, then `unknown_slot`, the same order in `AGENT_FILTER_REASONS` and `contract-values.ts`), `05-database.md` (`app.agent_note_reversal()`'s row names AG1's quote withdrawn beside AG2's two cases), `07-security.md` (`main`'s `agent:sizing` row, AG2's `agent:orchestrator` row).
+    - Taken from `main`: the three `admin-agents` pictures, the journal and snapshots, and the data documents (all remade later).
+  - J11:
+    - `merge-union.py`: `audit.ts`, `notices.ts`, `notify-event.ts`, `contracts/notifications.ts`, `contracts/projects/index.ts`, the command registry, `notify.ts`.
+    - `merge-json.py` on `en.json` (no key changed on both sides). For the copy-lint config, a scratch copy of `merge-copylint.py` with the J11 marker; the tool is unchanged.
+    - By hand: the schema's notice types (J11's list, then `project_step_late`) and subjects (HP1's `feedback`, then `project_sla_alert`); `05-database.md` (AG2's `project_sla_alerts` row beside J11's `project_handovers` and built `cmc_register` rows).
+    - The workshop pack: J11's item keeps **PROJ-5**, and AG2's "How long a project step may wait" becomes **PROJ-6**, with its answer-table row. `exit-gate-actions.md` names PROJ-6, and `agent-defaults.ts`' comment says PROJ-6.
+    - J11's three `notification-settings` pictures and its journal and snapshots were taken (all remade later).
+- **Redefinitions, each against the latest body on J11's head:**
+  - `app.agent_note_reversal()`: the latest was AG1's 0361 (AU1's 0321 plus `sales.quote.create`, a quote withdrawn). AG2's 0383 lacked AG1's case and now has it. `diff` against 0361 shows only AG2's two cases added (`projects.slot.propose`, `projects.sla.alert`). The grants stand (`create or replace`; 0361's revoke and grant are unchanged).
+  - `app.notice_sla_people()`, `app.project_sla_alert_record()`, `app.project_sla_alerts_guard()`, `app.orchestrator_open_steps()`: defined only in 0383; J11's, HP1's, DP1's and `main`'s migrations have no namesake. 0383 is unchanged apart from the reversal case.
+  - The checks 0382 drops and adds, rewritten from the merged schema's snapshot (0383), each a superset of the latest definition before it:
+    - `agent_runs_filter_reason_check`: AG1's 0360, plus `unknown_slot` (AG1's six were missing);
+    - `notifications_type_check` and `notification_preferences_type_check`: J11's 0379, plus `project_step_late` (HP1's `feedback_received` and J11's `cmc_year_due` and `cmc_ending` were missing);
+    - `notifications_subject_type_check`: HP1's 0373, plus `project_sla_alert` (HP1's `feedback` was missing);
+    - `inbox_items_subject_type_check` (0107) and `agent_run_traces_subject_type_check` (0322): each plus `project`, unchanged.
+  - Foreign keys: only `project_sla_alerts`' own; AG2 redefines no other key. `app.platform_only_permissions()` is not redefined, and AG2 adds no permission key.
+- **Keys used twice, no conflict marker:**
+  - The events registry had `projects.project.milestone_completed` twice (AG2's Orchestrator and J11's `projectInstalled`), so only J11's would have run. Now one entry runs both, J11's first through `Promise.allSettled`, then the Orchestrator, then rethrows J11's failure; both are safe to repeat. This is the pattern of `sales.order.confirmed`.
+  - `catalogue.test.ts`'s subscribed list had the same type twice; found by part 2, and one entry is kept (`b5b40869d`).
+  - No duplicates in the command registry (424), the reversals (7), `audit.ts`'s field kinds (577), the event catalogue (130), the journey users (18), the testing lists (`ENTITY_TABLES` 158 and the rest) or the journey project numbers. AG2's `JRN/PRJ/2098-99/0081` to `0083` clash with none: J11 uses 0191 to 0193, F3 0161 to 0163, D1 0181 to 0183. AG2 adds no menu item, so HP1's help test needs no help file.
+- **Typecheck right after the merges** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `fbdd2ec46`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Every step rc=0, `urls_not_on_54340=0`. Prettier: "All matched files use Prettier code style!"; copy-lint clean; generated "No schema changes"; typecheck `12 successful`, 0 cached. No Prettier finding.
+- **Part 2** (`unit`):
+  - The first run, `=== INTEGRATION FAILED`, was the duplicate in `catalogue.test.ts` above; field stopped with it.
+  - After `b5b40869d`: `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`, 0 cached:
+    - contracts 355 (29 files); db 207 (16); domain 3960 (158); web 1525 passed, 1 skipped (209);
+    - ui 107; tokens 146; copy-lint 20; voice 51; voice-agent 36; tally-connector 68 passed, 1 skipped; field 91 (19 suites).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, `Tasks: 4 successful, 4 total`:
+  - db 3079 passed (98 files); domain 2411 passed (159 files); web 634 passed, 2 skipped (59 files);
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION FAILED`, only because of jsbudget:
+  - audit rc=0 (5 moderate, already reviewed and ignored); build rc=0 (`2 successful`, 0 cached); gitleaks rc=0 (122 commits scanned, no leaks found);
+  - jsbudget rc=1, 120 pages, two over:
+    ```
+    - /catalogue loads 256.1 kB of JavaScript (gzip), over its budget of 256 kB
+    - /inbox loads 206.8 kB of JavaScript (gzip), over its budget of 206 kB
+    ```
+    | Page | Chunks | Raw kB | Gzip kB | Budget (J11's head) | J11's prep measure |
+    |---|---|---|---|---|---|
+    | `/inbox` | 18 | 668.6 | 206.8 | 206 | 206.0 |
+    | `/catalogue` | 21 | 821.2 | 256.1 | 256 | 256.0 |
+
+    `/inbox` is the only page that grew by 0.3 kB or more over J11's prep (+0.8 kB). That is AG2's own inbox cards: the visit, documents and late-step panels, with the `documents` namespace. `/catalogue` is +0.1 kB on a page AG2 does not touch. Within 0.3 kB of their budgets but passing: `/duplicates` 203.0 of 203, `/admin/integrations` 251.9 of 252, `/admin/users` 245.9 of 246, `/projects/cmc` 218.9 of 219, and five others at 0.1 to 0.2 kB under.
+- **Blocked:** `js-budget.json` is not raised here (the lead raises it). The journeys and the Linux baselines (`fresh-db.sh shakti-pg-ag2-ahead 54331`, then `e2e:snap` per project) were not started.
+- **Commits:** `80eb86055`, `11072dc98` and `8c460337c` (the three merges), `fbdd2ec46` (the redefinitions and the shared worker), `b5b40869d` (the catalogue test), all pushed to `prep/ag2-orchestrator`.
+- **Final tree** before this entry (`b5b40869d`): `940ed390fad84e487972e69183fb0df9537e03c0`.
