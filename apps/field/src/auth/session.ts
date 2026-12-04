@@ -228,6 +228,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     }
     const person = { name: me.principal.name, email: me.principal.email ?? '' };
     await store.savePerson(person);
+    // F5: an alert's tap compares its person with this one; a phone signed in before F5 lacks it.
+    await store.saveUserId(me.principal.id);
     setState({ status: 'ready', person, offline: false, ...(await newer()) });
   }
 
@@ -344,6 +346,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       backgroundSince = undefined;
       if (since === undefined || now() - since < LOCK_AFTER_BACKGROUND_MS) return;
       if (state.status !== 'ready') return;
+      // F5: the access token is dropped with the lock; the unlock's `/me` fetches a new one.
+      access = undefined;
       setState({ status: 'locked', hasPin: await store.hasPin() });
     },
   };

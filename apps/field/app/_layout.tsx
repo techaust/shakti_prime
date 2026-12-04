@@ -22,6 +22,7 @@ import {
 } from '../src/sync/sync-context';
 import { listenForAlertTaps } from '../src/push/alert-taps';
 import { AlertsProvider, sessionAlertsDeps } from '../src/push/alerts-context';
+import { appUploader } from '../src/uploads/app-uploader';
 import { UploadProvider } from '../src/uploads/upload-context';
 import { createUploader } from '../src/uploads/uploader';
 import { ThemeRoot } from '../src/theme';
@@ -71,7 +72,8 @@ function Gate() {
 /**
  * The app once open: the tabs, with the sync engine on the phone's own store (F2), and (F5) the
  * uploader beside it and the alerts. The store belongs to the person signed in; another person's
- * is emptied before the first sync.
+ * is emptied before the first sync. The uploader is the app's one for the person (`appUploader`),
+ * kept across a lock, and sends nothing while the app is not open.
  */
 function ReadyApp({ owner }: { owner: string | undefined }) {
   const session = useSession();
@@ -89,18 +91,24 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
         kick();
       },
     });
-    // F5: the photos go beside the engine; one landing nudges the sync so its command goes.
-    const uploader = createUploader(phoneDatabase(), sessionPhotoTransport(api, session), {
-      owner: owner ?? '',
-      files: devicePhotoFiles,
-      blocked,
-      endsSession,
-      onLanded: () => {
+    // F5: the photos go beside the engine; one landing nudges this opening's sync so its command
+    // goes. A lock or a sign-out stops a run going at its next step.
+    const uploader = appUploader(
+      owner ?? '',
+      () => {
         void engine.syncOnce().then((outcome) => {
           if (outcome.kind === 'refused') void session.refused(outcome.reason);
         });
       },
-    });
+      (onLanded) =>
+        createUploader(phoneDatabase(), sessionPhotoTransport(api, session), {
+          owner: owner ?? '',
+          files: devicePhotoFiles,
+          blocked: () => session.getState().status !== 'ready',
+          endsSession,
+          onLanded,
+        }),
+    );
     return {
       engine,
       uploader,

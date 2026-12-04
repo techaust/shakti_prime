@@ -7,10 +7,12 @@ import type { PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { ENTITY, fakeOffice, PERSON, type FakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
+import { appUploader, forgetAppUploader } from './app-uploader';
 import {
   backoffMs,
   createUploader,
   startUploadLoop,
+  UPLOAD_REFUSED_CAP,
   UPLOAD_RETRY_FIRST_MS,
   UPLOAD_RETRY_MAX_MS,
   UPLOAD_TICK_MS,
@@ -112,6 +114,56 @@ function failOnce(
         : photos.complete(fileId, purpose, completeKey),
   };
 }
+
+/**
+ * A transport that holds each PUT until `release()`, and counts the steps going at once and the
+ * steps taken while `locked()` says the app is locked.
+ */
+function heldSends(photos: PhotoTransport, locked: () => boolean) {
+  let going = 0;
+  const seen = { most: 0, whileLocked: 0, presign: 0, send: 0, complete: 0 };
+  let release: () => void = () => undefined;
+  const begin = (name: 'presign' | 'send' | 'complete') => {
+    seen[name] += 1;
+    if (locked()) seen.whileLocked += 1;
+    going += 1;
+    seen.most = Math.max(seen.most, going);
+  };
+  const end = <T>(answer: T): T => {
+    going -= 1;
+    return answer;
+  };
+  const transport: PhotoTransport = {
+    presign: async (photo) => {
+      begin('presign');
+      return end(await photos.presign(photo));
+    },
+    send: async (signed, photo, onProgress) => {
+      begin('send');
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return end(await photos.send(signed, photo, onProgress));
+    },
+    complete: async (fileId, purpose, completeKey) => {
+      begin('complete');
+      return end(await photos.complete(fileId, purpose, completeKey));
+    },
+  };
+  return { transport, seen, release: () => release() };
+}
+
+/** Lets the stores and the held promises settle. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+/** A loop with no timers and no foreground, for runs started by hand. */
+const quietLoop = (uploader: ReturnType<typeof createUploader>, runs: string[] = []) =>
+  startUploadLoop(uploader, {
+    onForeground: () => () => undefined,
+    setTimer: () => 0,
+    clearTimer: () => undefined,
+    onRun: (run) => runs.push(run.kind),
+  });
 
 describe('the uploader', () => {
   it('sends a command only once each of its photos completed, never naming a file that did not', async () => {
@@ -331,6 +383,29 @@ describe('the uploader', () => {
     expect((await rows(p))[0]?.tries).toBe(0);
   });
 
+  it('waits for Send now after the store refused the photo three times in a row', async () => {
+    const p = phone();
+    await checkIn(p);
+    const uploader = p.uploader();
+    for (let i = 0; i < UPLOAD_REFUSED_CAP; i += 1) {
+      p.office.advance(UPLOAD_RETRY_MAX_MS);
+      p.office.refuseNextSend();
+      expect(await uploader.runOnce()).toEqual({ kind: 'done', landed: 0, failed: 1 });
+    }
+    expect((await rows(p))[0]).toMatchObject({
+      tries: UPLOAD_REFUSED_CAP,
+      lastReason: 'upload_refused',
+    });
+    // Past its back-off it is still not tried, nor does the loop look again for it.
+    p.office.advance(UPLOAD_RETRY_MAX_MS);
+    expect(await uploader.runOnce()).toEqual({ kind: 'done', landed: 0, failed: 0 });
+    expect(await uploader.nextDueAt()).toBeNull();
+    expect(p.office.uploads.size).toBe(UPLOAD_REFUSED_CAP);
+    // Send now tries it.
+    expect(await uploader.runOnce(true)).toEqual({ kind: 'done', landed: 1, failed: 0 });
+    expect(completed(p.office)).toHaveLength(1);
+  });
+
   it('sends only the signed-in person’s photos, and says how many wait and since when', async () => {
     const p = phone();
     await checkIn(p);
@@ -352,6 +427,100 @@ describe('the uploader', () => {
   });
 });
 
+describe('a lock during a PUT (one uploader for the app)', () => {
+  beforeEach(() => {
+    forgetAppUploader();
+  });
+
+  it('takes no step while locked, and after the unlock one runner completes the photo', async () => {
+    const p = phone();
+    await checkIn(p);
+    let locked = false;
+    const held = heldSends(p.photos, () => locked);
+    const make = () =>
+      appUploader('', () => undefined, (onLanded) =>
+        p.uploader(held.transport, { blocked: () => locked, onLanded }),
+      );
+    const uploader = make();
+    const before = quietLoop(uploader);
+    await settle();
+    expect(held.seen).toMatchObject({ presign: 1, send: 1, complete: 0 });
+
+    // The lock takes the screens (and their loop) away while the PUT is going.
+    locked = true;
+    before.stop();
+    held.release();
+    await uploader.idle();
+    expect(held.seen).toMatchObject({ send: 1, complete: 0, whileLocked: 0 });
+    expect((await rows(p))[0]).toMatchObject({ sent: true, fileId: null });
+    // While locked a run does nothing.
+    expect(await uploader.runOnce(true)).toEqual({ kind: 'blocked' });
+
+    // The unlock opens the screens again: the same uploader, one run, `complete` only.
+    locked = false;
+    const again = make();
+    expect(again).toBe(uploader);
+    const runs: string[] = [];
+    const after = quietLoop(again, runs);
+    await settle();
+    after.stop();
+    expect(runs).toEqual(['done']);
+    expect(held.seen).toEqual({ most: 1, whileLocked: 0, presign: 1, send: 1, complete: 1 });
+    expect(completed(p.office)).toHaveLength(1);
+  });
+
+  it('opened again before the PUT ended, waits for that run instead of starting a second', async () => {
+    const p = phone();
+    await checkIn(p);
+    let locked = false;
+    const held = heldSends(p.photos, () => locked);
+    const make = () =>
+      appUploader('', () => undefined, (onLanded) =>
+        p.uploader(held.transport, { blocked: () => locked, onLanded }),
+      );
+    const before = quietLoop(make());
+    await settle();
+    locked = true;
+    before.stop();
+    locked = false;
+    const runs: string[] = [];
+    const after = quietLoop(make(), runs);
+    await settle();
+    // The new loop's run found the old one going, and waits for it.
+    expect(runs).toEqual([]);
+    expect(held.seen).toMatchObject({ presign: 1, send: 1 });
+
+    held.release();
+    await settle();
+    after.stop();
+    expect(runs).toEqual(['done']);
+    expect(held.seen).toEqual({ most: 1, whileLocked: 0, presign: 1, send: 1, complete: 1 });
+    expect(p.office.uploads.size).toBe(1);
+    expect(completed(p.office)).toHaveLength(1);
+  });
+
+  it('gives another person an uploader of their own, and stops the one before for good', async () => {
+    const p = phone();
+    await checkIn(p);
+    const first = appUploader('', () => undefined, (onLanded) => p.uploader(undefined, { onLanded }));
+    const landed: string[] = [];
+    // A later opening's `onLanded` is the one called.
+    expect(
+      appUploader('', () => landed.push('second opening'), () => {
+        throw new Error('made again');
+      }),
+    ).toBe(first);
+    expect(await first.runOnce()).toEqual({ kind: 'done', landed: 1, failed: 0 });
+    expect(landed).toEqual(['second opening']);
+
+    const other = appUploader('someone.else@shaktisupreme.in', () => undefined, (onLanded) =>
+      p.uploader(undefined, { owner: 'someone.else@shaktisupreme.in', onLanded }),
+    );
+    expect(other).not.toBe(first);
+    expect(await first.runOnce(true)).toEqual({ kind: 'blocked' });
+  });
+});
+
 describe('the upload loop', () => {
   it('runs at once, on coming back to the screen, on a kick, and every 30 seconds while photos wait', async () => {
     const p = phone();
@@ -360,7 +529,6 @@ describe('the upload loop', () => {
     const runs: string[] = [];
     const timers: { fn: () => void; ms: number }[] = [];
     let foreground: () => void = () => undefined;
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
     const loop = startUploadLoop(uploader, {
       onForeground: (listener) => {
         foreground = listener;

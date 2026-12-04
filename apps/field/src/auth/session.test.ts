@@ -309,4 +309,32 @@ describe('the session', () => {
     expect(await s.unlockWithPin('2468')).toBeUndefined();
     expect(s.getState()).toMatchObject({ status: 'ready' });
   });
+
+  it('drops the access token with the lock, so the unlock fetches a new one (F5)', async () => {
+    const clock = phoneClock();
+    const api = fakeApi();
+    const s = session(api, { now: clock.now });
+    await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await s.choosePin('2468');
+    expect(api.refresh).not.toHaveBeenCalled();
+    s.wentToBackground();
+    clock.pass(LOCK_AFTER_BACKGROUND_MS);
+    await s.cameToForeground();
+    expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+    // Five minutes away leaves the token ten minutes, yet it is not used after the lock.
+    expect(await s.unlockWithPin('2468')).toBeUndefined();
+    expect(api.refresh).toHaveBeenCalledTimes(1);
+    expect(api.me).toHaveBeenLastCalledWith(tokenPair(2).accessToken);
+  });
+
+  it('keeps the person’s id from `/me`, for a phone signed in before alerts (F5)', async () => {
+    await session(fakeApi()).signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await tokenStore.savePin('2468');
+    values.delete('shakti.user_id'); // as a phone signed in before F5 kept it
+    expect(await tokenStore.userId()).toBeNull();
+    const restarted = session(fakeApi());
+    await restarted.start();
+    expect(await restarted.unlockWithPin('2468')).toBeUndefined();
+    expect(await tokenStore.userId()).toBe(me().principal.id);
+  });
 });

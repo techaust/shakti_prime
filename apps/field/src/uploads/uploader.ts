@@ -44,12 +44,20 @@ export const UPLOAD_TICK_MS = 30_000;
  * takes uploads still pending after a day): half the sweep's day, for a phone clock that is off.
  */
 export const UPLOAD_MAY_BE_SWEPT_MS = 12 * 60 * 60_000;
+/**
+ * After this many refusals by the store in a row a photo waits for Send now: the store refusing
+ * fresh addresses again and again is not mended by trying every five minutes.
+ */
+export const UPLOAD_REFUSED_CAP = 3;
+const UPLOAD_REFUSED = 'upload_refused';
 
 /** What became of one photo's try. */
 type Step =
   | { kind: 'landed'; fileId: string }
   | { kind: 'offline' }
   | { kind: 'missing' }
+  /** The app was locked or signed out between two steps: the photo stays as its last step left it. */
+  | { kind: 'halted' }
   | { kind: 'failed'; reason: string; retryAfterMs?: number | undefined };
 
 /** What one run did: photos sent, stopped for want of a signal, or nothing to do now. */
@@ -88,7 +96,10 @@ export interface UploaderOptions {
   files?: PhotoFiles;
   /** A photo landed: the engine's sync is nudged so its waiting command goes. */
   onLanded?: () => void;
-  /** True while the update gate is on: nothing is sent. */
+  /**
+   * True while nothing may be sent: the update gate, the app locked or signed out. A run already
+   * going stops at its next step.
+   */
   blocked?: () => boolean;
   /** Whether a refusal ends the session (`endsSession` of `auth/session.ts`): the run stops. */
   endsSession?: (reason: string) => boolean;
@@ -111,7 +122,10 @@ export function createUploader(
     Q.where('file_id', null),
     Q.where('last_reason', Q.notEq(PHOTO_MISSING)),
   ];
-  let running = false;
+  let running: Promise<UploadRun> | undefined;
+  /** Set for good when another person's uploader takes this one's place. */
+  let retired = false;
+  const halted = () => retired || options.blocked?.() === true;
   let status: UploadStatus = { waiting: 0, oldestTakenAt: null, sending: null, landed: new Set() };
   const listeners = new Set<() => void>();
 
@@ -188,6 +202,7 @@ export function createUploader(
       const upload = uploadOf(photo);
       const signed = await transport.presign(upload);
       if (!signed.ok) return stopped(signed);
+      if (halted()) return { kind: 'halted' };
       const first = photo.uploadFileId === null;
       fileId = signed.data.fileId;
       const ends = Date.parse(signed.data.expiresAt);
@@ -206,11 +221,12 @@ export function createUploader(
         // The store refused the address (it ended on the way): a new file next time.
         if (sent.status === 403) {
           await restart(photo);
-          return { kind: 'failed', reason: 'upload_refused' };
+          return { kind: 'failed', reason: UPLOAD_REFUSED };
         }
         return stopped(sent);
       }
       await keep(photo, { sent: true });
+      if (halted()) return { kind: 'halted' };
     }
     const completed = await transport.complete(fileId, photo.purpose, photo.completeKey);
     if (!completed.ok) {
@@ -240,19 +256,32 @@ export function createUploader(
    * waits its back-off unless `force` (Send now); one that fails now backs off and the next is
    * tried, so one photo the office refuses never holds the rest; no signal ends the run.
    */
-  async function runOnce(force = false): Promise<UploadRun> {
-    if (options.blocked?.() === true) return { kind: 'blocked' };
-    if (running) return { kind: 'busy' };
-    running = true;
+  function runOnce(force = false): Promise<UploadRun> {
+    if (halted()) return Promise.resolve({ kind: 'blocked' });
+    if (running !== undefined) return Promise.resolve({ kind: 'busy' });
+    const run = sendWaiting(force).finally(() => {
+      running = undefined;
+    });
+    running = run;
+    return run;
+  }
+
+  /** Whether a photo the store refused again and again waits for Send now. */
+  const heldForSendNow = (photo: PhotoModel) =>
+    photo.lastReason === UPLOAD_REFUSED && photo.tries >= UPLOAD_REFUSED_CAP;
+
+  async function sendWaiting(force: boolean): Promise<UploadRun> {
     let landed = 0;
     let failed = 0;
     try {
       const queue = await photos.query(...mineWaiting, Q.sortBy('taken_at', Q.asc)).fetch();
       for (const photo of queue) {
-        if (options.blocked?.() === true) return { kind: 'blocked' };
+        if (halted()) return { kind: 'blocked' };
+        if (!force && heldForSendNow(photo)) continue;
         if (!force && photo.nextTryAt !== null && now() < photo.nextTryAt) continue;
         const done = await step(photo);
         publish({ sending: null });
+        if (done.kind === 'halted') return { kind: 'blocked' };
         if (done.kind === 'landed') {
           landed += 1;
           publish({ landed: new Set([...status.landed, photo.id]) });
@@ -279,15 +308,17 @@ export function createUploader(
       }
       return { kind: 'done', landed, failed };
     } finally {
-      running = false;
       publish({ sending: null });
       await refreshStatus();
     }
   }
 
-  /** When the earliest photo in back-off may be tried, or now when one may go now. */
+  /**
+   * When the earliest photo in back-off may be tried, or now when one may go now; a photo held for
+   * Send now is not counted.
+   */
   async function nextDueAt(): Promise<number | null> {
-    const queue = await photos.query(...mineWaiting).fetch();
+    const queue = (await photos.query(...mineWaiting).fetch()).filter((p) => !heldForSendNow(p));
     if (queue.length === 0) return null;
     return Math.min(...queue.map((p) => p.nextTryAt ?? 0));
   }
@@ -296,6 +327,14 @@ export function createUploader(
     runOnce,
     nextDueAt,
     refreshStatus,
+    /** Settles once the run going now (if any) has ended. */
+    idle: async (): Promise<void> => {
+      await running?.catch(() => undefined);
+    },
+    /** Stops this uploader for good (another person signed in): a run going stops at its next step. */
+    retire(): void {
+      retired = true;
+    },
     getStatus: (): UploadStatus => status,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
@@ -355,10 +394,9 @@ export function startUploadLoop(
     active = true;
     const runForced = forced;
     forced = false;
-    void uploader
-      .runOnce(runForced)
+    void runAfterOthers(runForced)
       .then((run) => {
-        deps.onRun?.(run);
+        if (run !== undefined) deps.onRun?.(run);
       })
       .catch(() => {
         // A store or file error ends this run; the next tick tries again.
@@ -374,6 +412,20 @@ export function startUploadLoop(
           if (due !== null) schedule();
         });
       });
+  }
+
+  /**
+   * One run; while a run this loop did not start is going (the app was locked during a PUT and
+   * opened again before it ended), this one waits for it to end and then runs, so only one runs.
+   */
+  async function runAfterOthers(force: boolean): Promise<UploadRun | undefined> {
+    let run = await uploader.runOnce(force);
+    while (run.kind === 'busy') {
+      await uploader.idle();
+      if (stopped) return undefined;
+      run = await uploader.runOnce(force);
+    }
+    return run;
   }
 
   const unsubscribe = deps.onForeground(() => {
