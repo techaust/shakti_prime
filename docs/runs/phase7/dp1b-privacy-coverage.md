@@ -238,4 +238,52 @@ Shared registration points take one line or one block each, kept together under 
 
 ## Report
 
+### 04-12-2026, early check, a builder lane in the lead's cloud VM (Opus 5.5 at high)
+
+**Built** (branch `feat/dp1b-privacy-coverage`, `main` taken in at `c4b01abce`; one migration after `main`'s last, 0372, with a later journal time):
+- The register: `packages/contracts/src/privacy/coverage.ts` (`PRIVACY_COVERAGE`, one entry per table of `public` and `app` in name order, 200 entries; `PRIVACY_FILE_COVERAGE` in `FILE_PURPOSES` order; `PRIVACY_OWN_RULES`; `PERSON_REFERENCE_COLUMNS`, `isPersonDataColumn()`, `unaccountedPersonColumns()`), exported from `@shakti/contracts`; the new values in `packages/contracts/src/privacy/index.ts` (10 copy parts, 18 kept records, 5 kept reasons, 4 erased records).
+- The guard: `packages/db/tests/security/privacy-coverage.test.ts`.
+- The migration `dp1b_privacy_coverage`: four helper definers called by the erasure, `app.erase_privacy_projects()`, `app.erase_privacy_logistics()`, `app.erase_privacy_finance()` and `app.erase_privacy_people()` (each `security definer`, `search_path = ''`, checks `privacy.write` on the company, revoked from `public`, `app_user`, `app_reader` and `readonly_reporter`); `app.erase_privacy_subject()` restated from 0372's body and `app.privacy_export_records()` from 0370's (their latest), every line kept, the helpers' parts added.
+- The copy's columns: `packages/domain/src/privacy/export.ts` (the ten new parts; `payments` gains `paidOn`, `source`, `remindedOn`). R3: `privacy.export.record` audits each part's row count as `partRows` (`packages/domain/src/commands/privacy/export.ts`).
+- The coverage fixture: `packages/db/src/testing/privacy-subjects.ts` (`seedPrivacySubjects()`, `seedPrivacySharedCustomer()`, `privacyRowKey()`), exported from `@shakti/db/testing`: a customer in companies 1 and 2 with a row in every customer-side table and a file of every purpose the register gives a side, a control customer, an employee with a row in every staff-side table, and a control employee.
+- `en.json`: `privacyExport.files.*` and `privacyExport.headers.*` for the new parts, `privacy.parts.*`, `privacy.kept.*`, `privacy.why.*` (no law, no period) and `privacy.erased.*` (the `files` sentence now names papers); `apps/web/src/screens/contract-values.ts` follows the contracts.
+- R4: `packages/db/tests/security/privacy.test.ts` no longer disables a trigger around its deletes; the staff copy's parts are five.
+- `docs/data/` regenerated.
+
+**Tests added:** contracts `coverage.test.ts` 10; db `privacy-coverage.test.ts` 6 (complete both ways, person-shaped columns accounted, named columns exist, a rolled-back `privacy_guard_probe (id, name, phone)` is named, a file purpose with no entry is named, own rules exist); domain `tests/commands/privacy-coverage.test.ts` 7 (the customer's copy: every customer part has rows, only listed columns, no control marker, company 2's paper absent, Aadhaar by its last four, no cost or rate; the copy's audit `partRows`; the staff copy; the lead's erasure walked over every customer-side entry and file purpose with the control unchanged and the intake's masked copy marked deleted with `bytes_pending` and given to the worker; the staff erasure walked, nothing erased, six kept lines; one person of a customer with others, copy and erasure; a customer erased whole with papers in companies 1 and 2, the notice deleted, and each file given to the worker with its own company); `export.test.ts` +3 (12).
+
+**Checks** (each through `heavy.sh`):
+- `pnpm typecheck` per workspace (`@shakti/contracts`, `@shakti/db`, `@shakti/domain`, `web`): clean.
+- eslint on each touched folder: clean; the final whole-repository `pnpm lint`: exit 0.
+- Unit tests: contracts 365 passed; db 206 passed (after `pnpm db:docs`); domain 3867 passed; web 1491 passed, 1 skipped.
+- `pnpm test:security`: db 96 files, 3042 passed; domain 157 files, 2380 passed; web 56 files, 619 passed, 2 skipped. No flake met, nothing rerun.
+- `pnpm copy-lint`: clean. `pnpm format:check`: clean (five of my files formatted). `pnpm db:docs`: regenerated. `machines:docs`: not touched.
+- `pnpm build` and `pnpm --filter web js-budget`: every page within its budget (119 pages).
+- Journeys: not run at the early check (no screen changed yet).
+- `EXPLAIN (ANALYZE)`: no list or search added.
+
+**Decisions the brief did not settle (assumptions):**
+1. Tables with only id references and no person's data (`customer_merges`, `duplicate_candidates`, `opportunity_tags`, `whatsapp_message_keys`, `whatsapp_milestone_sends`, `tally_purchase_vouchers`) are `none` with those columns named under `checked`, with why.
+2. A Tally ledger is matched to the customer by GSTIN, the only link it has.
+3. An intake never filed is deleted whole (counted as `intakes`) rather than emptied: a rejected intake must keep its reason.
+4. Bank-proof identity papers are left out of the copy (a bank detail); an Aadhaar card is copied by its last four only.
+5. An intake's state is written as filed, not used or received; a document request's outcome as sent yes or no.
+6. A staff answer lists leave, attendance, expenses, incentives and other privacy cases only when it has some (DP1 always listed leave).
+7. The payments part mixes three kinds of row (milestone, payment received, reminder sent); the new columns stand empty on the others. A received payment is counted under DP1's `payments` line through its milestone's paid amount.
+8. Notices to staff about an erased lead, chat or erased-whole customer are deleted (`notices`); about a kept record they stay, with ids only.
+9. Other privacy cases about the person are kept (`privacy_requests`, `audit_trail`).
+10. The purposes `job_photo`, `receipt` and `selfie` are classified as holding nothing yet: no screen or worker stores such a file.
+11. Counts across companies follow DP1: the lead's erasure counts the customer's records in every company it erases.
+12. Point 6's split: four helper definers by module, called in order, rather than one larger body.
+
+**For the owner** (to the client's legal adviser):
+- The third parties of point 8: suppliers' people (`vendor_contacts`), the driver's name and phone on a dispatch, and the grievance officer (`privacy_contacts`), each kept with its record and never in a copy.
+- The staff-side alternative of point 3.
+- The notice sentences of point 9 are not written yet; they come with the screens and documents after the early check.
+
+**Unfinished (after "continue"):** the case page and dialog through the new sentences, the privacy notice lines, `e2e/privacy.spec.ts`, the AGENTS §6 and `add-table` line, the documents of point 13.
+
+**Skills loaded:** none (the early check adds no table and no command).
+
+
 ## Review
