@@ -211,7 +211,7 @@ revoke execute on function app.notice_sla_people(smallint, uuid) from public, ap
 grant execute on function app.notice_sla_people(smallint, uuid) to app_user;
 --> statement-breakpoint
 
--- 6. AU1's reversal note (0321) with two more undoes, every earlier line kept: a visit the
+-- 6. AU1's reversal note with AG1's quote withdrawn and two more undoes, every earlier line kept: a visit the
 --    Orchestrator proposed on its own that a person cancelled (the cancel notes it only while the
 --    visit was still proposed: once a person has confirmed it, the visit is theirs), and the alert
 --    of a late step a person dismissed.
@@ -276,6 +276,10 @@ begin
                  then q.discom_consumer_no is distinct from (f.value #>> '{}')
                else false
              end)
+    -- AG1: a draft quote the Sizing & Quote agent made, withdrawn.
+    when 'sales.quote.create' then exists (
+      select 1 from public.quotes q
+       where q.id = p_result and q.entity_id = p_entity and q.state = 'withdrawn')
     -- AG2: a visit the Orchestrator proposed on its own, cancelled. `projects.slot.cancel` notes
     -- the undo only for a visit cancelled while still proposed (a confirmed one is the person's).
     when 'projects.slot.propose' then exists (
