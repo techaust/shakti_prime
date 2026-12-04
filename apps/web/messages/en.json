@@ -1290,6 +1290,33 @@
       "unedited": "Approved without a change",
       "agentsEmpty": "No agent has run this month.",
       "reportsLink": "Open reports"
+    },
+    "margins": {
+      "heading": "Margin on jobs this financial year",
+      "intro": "The margin is what was invoiced in Tally, without GST, less the jobs' costs. Company overheads are not included.",
+      "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>.",
+      "caption": "Margin on jobs by business line",
+      "groupCaption": "Margin on jobs by company",
+      "group": "All companies",
+      "line": "Business line",
+      "company": "Company",
+      "noSegment": "No business line",
+      "allLines": "All business lines",
+      "jobs": "Jobs",
+      "revenue": "Revenue",
+      "cost": "Cost of jobs",
+      "margin": "Margin",
+      "share": "Margin share",
+      "notes": "Notes",
+      "noRevenueJobs": "{count, plural, one {# job not invoiced yet} other {# jobs not invoiced yet}}",
+      "budgetIncompleteJobs": "{count, plural, one {# job with an incomplete budget} other {# jobs with an incomplete budget}}",
+      "empty": "No order has been confirmed this financial year.",
+      "projectsHeading": "Project budgets this financial year",
+      "budget": "Material budget",
+      "material": "Material used",
+      "variance": "Material against budget",
+      "incomplete": "{count, plural, =0 {Every job has a full budget.} one {# job has an incomplete budget.} other {# jobs have an incomplete budget.}}",
+      "openJobCosts": "See each job"
     }
   },
   "profile": {
@@ -3737,13 +3764,17 @@
         "project_cycle": "Days per project step",
         "loan_status": "Customer loans by status",
         "subsidy_status": "Subsidy applications by stage",
-        "stock_valuation": "Stock value"
+        "stock_valuation": "Stock value",
+        "job_cost_variance": "Job costs against budget",
+        "incentive_statements": "Incentive statements"
       },
       "reportGroup": {
         "source": "Source",
         "campaign": "Campaign",
         "caller": "Caller",
-        "segment": "Business line"
+        "segment": "Business line",
+        "job": "Each job",
+        "engineer": "Engineer"
       },
       "regularisationState": {
         "requested": "Waiting for a decision",
@@ -11725,6 +11756,14 @@
       "ageing": {
         "title": "Payments due by age",
         "line": "What each customer still owes, by how long ago it fell due."
+      },
+      "job_cost_variance": {
+        "title": "Job costs against budget",
+        "line": "Each job's material against its budget, its other costs, what was invoiced in Tally without GST, and the margin, for orders confirmed in the period."
+      },
+      "incentive_statements": {
+        "title": "Incentive statements",
+        "line": "What each person and referral partner earned in a closed month, and how much is released, waiting or taken back."
       }
     },
     "noSpend": "Spending on adverts is not kept here, so this report shows where leads and orders came from, not what they cost.",
@@ -11807,6 +11846,70 @@
       "waiting": "Waiting for approval",
       "notSent": "Not sent yet",
       "answerDays": "Usual days from sending to answer (median)"
+    },
+    "jobCostVariance": {
+      "filters": "Choose the company, dates and what to show",
+      "view": "Show",
+      "views": {
+        "job": "Each job",
+        "segment": "Totals by business line",
+        "engineer": "Totals by engineer"
+      },
+      "allSegments": "All business lines",
+      "noSegment": "No business line",
+      "noEngineer": "No engineer visited",
+      "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs.",
+      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the totals.",
+      "caption": {
+        "job": "Jobs confirmed in the period, newest first",
+        "segment": "Jobs added up by business line",
+        "engineer": "Jobs added up by engineer"
+      },
+      "totalsTitle": "Every job in the period",
+      "hidden": "Not shown to you",
+      "columns": {
+        "order": "Order",
+        "project": "Project",
+        "customer": "Customer",
+        "segment": "Business line",
+        "engineer": "Engineer",
+        "jobs": "Jobs",
+        "budget": "Material budget",
+        "material": "Material used",
+        "variance": "Material against budget",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs",
+        "cost": "Total cost",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "notes": "Notes",
+        "noRevenueJobs": "Not invoiced yet",
+        "budgetIncompleteJobs": "Budget incomplete"
+      },
+      "flags": {
+        "noRevenue": "Not invoiced yet",
+        "budgetIncomplete": "Budget incomplete"
+      }
+    },
+    "incentiveStatements": {
+      "fileName": "Incentive statements {month}.csv",
+      "columns": {
+        "payee": "Name",
+        "kind": "Paid to",
+        "leftOn": "Left on",
+        "earned": "Earned",
+        "released": "Released",
+        "waiting": "Waiting",
+        "withdrawn": "Taken back"
+      },
+      "kinds": {
+        "person": "Staff",
+        "partner": "Referral partner"
+      },
+      "unnamed": "Name not shown"
     }
   },
   "discomPacks": {
