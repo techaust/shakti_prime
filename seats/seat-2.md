@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 04-12-2026 17:40 UTC
+updated: 04-12-2026 20:25 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -195,3 +195,11 @@ run_file: docs/runs/phase3/r2-returns-surplus.md
 wait_for: none
 done_when: report: r2-returns-surplus clash-checked
 note: Clash check on the chain tip (not the final prep). Take main in, then origin/prep/rp1b-margins (HP1, J11, #378, AG2 and RP1b: the furthest head prepped in the chain) by a second merge commit, with the merge helpers; renumber the migrations after that branch's last one (0383_ag2_orchestrator_rls). Check every redefinition against the tip's latest bodies: the notice type checks (AG2 0382, 27 kinds), files_purpose_check (HP1 0375 plus J11's handover_kit_pdf in 0377), app.file_purpose_grant() (HP1 0376 plus J11 0378), app.platform_only_permissions() (DP1 0367), agent_note_reversal (AU1 0321 plus AG1's case); keep every line of each. Run integrate.sh parts 1 to 4. Skip the journeys and the Linux baselines: the final re-take after F5 and DP1b remakes them. Fix only what the merge broke. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration prep entry naming both merge commits, the new migration numbers, each redefinition checked and its result, each part's verdict and suite counts, and the final tree. Commit "report: r2-returns-surplus clash-checked" and push to early/r2-returns-surplus only; never push to feat/r2-returns-surplus. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
+
+lane: 372
+role: review
+branch: fix/test-flakes
+run_file: docs/runs/phase3/test-flakes.md
+wait_for: report: test-flakes done
+done_when: review: test-flakes done
+note: Tier B review of seat 1's build (tests only: duplicates.test.ts's crossed pairs and click-to-dial :92 and :140). Check that each fix removes its cause, not the symptom (no retry, timeout or skip added), that every assertion the tests had is kept, and that the reproductions in the report hold up (rerun the forced collision; run the duplicates file several times on your database). Write findings into the Review section. Usage reading is stale: at most 2 agents on this seat.
