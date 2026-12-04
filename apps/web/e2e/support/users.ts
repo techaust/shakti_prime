@@ -1460,10 +1460,11 @@ export interface VoiceCommandJourneySeed {
  */
 export const HANDOVER_JOURNEY = {
   entityId: 1,
+  // 0191 to 0193: F3's field job journeys hold 0161 to 0163.
   completed: {
-    'desktop-light': 'JRN/PRJ/2098-99/0161',
-    'desktop-dark': 'JRN/PRJ/2098-99/0162',
-    phone: 'JRN/PRJ/2098-99/0163',
+    'desktop-light': 'JRN/PRJ/2098-99/0191',
+    'desktop-dark': 'JRN/PRJ/2098-99/0192',
+    phone: 'JRN/PRJ/2098-99/0193',
   },
   completedIds: {
     'desktop-light': '01990000-0000-7000-8000-0000e2eb0100',
