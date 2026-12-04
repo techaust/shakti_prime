@@ -18,6 +18,8 @@ import { parseHelp } from '../../src/help/markdown';
 import { GUIDES } from '@shakti/contracts';
 import { isHelpRoute } from '../../src/help/registry';
 import { renderGuide } from '../../src/print/guide-template';
+import { renderDiscomPack } from '../../src/print/discom-pack-template';
+import { fixtureDiscomPackPrint } from '../../src/print/fixtures/discom-pack';
 import { renderLabelsHtml } from '../../src/print/label-template';
 import { renderLetterheadProof } from '../../src/print/letterhead-proof-template';
 import { renderProforma } from '../../src/print/proforma-template';
@@ -33,6 +35,8 @@ export const PRINT_PAGES = [
   'label-bin',
   'label-package',
   'proforma',
+  // J10: the pack for the electricity company.
+  'discom-pack',
 ] as const;
 
 /** HP1: a role's one-page guide from its Markdown, as `help.spec.ts` prints and counts it. */
@@ -69,6 +73,8 @@ export async function writePrintPages(): Promise<void> {
     ),
     // FN1: the proforma, on the same letterhead.
     proforma: renderProforma({ ...spikeProforma(), company }).html,
+    // J10: the pack's four parts, on the same letterhead.
+    'discom-pack': renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
   };
   mkdirSync(PRINT_PAGES_DIR, { recursive: true });
   for (const name of PRINT_PAGES) writeFileSync(join(PRINT_PAGES_DIR, `${name}.html`), pages[name]);

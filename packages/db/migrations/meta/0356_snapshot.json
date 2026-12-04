@@ -1,6 +1,6 @@
 {
-  "id": "8c2d1aef-f71a-494a-ad2c-69182f5f70ad",
-  "prevId": "b83d4684-9ac3-4904-822f-5790d56613b6",
+  "id": "8ab8fcf1-f295-472a-85aa-673c8fea7f2e",
+  "prevId": "1b01f7f5-4567-4674-b1da-7791522e5a55",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -7804,6 +7804,221 @@
       },
       "isRLSEnabled": false
     },
+    "public.discom_packs": {
+      "name": "discom_packs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "project_id": {
+          "name": "project_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate_id": {
+          "name": "gate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gate": {
+          "name": "gate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'preparing'"
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ready_at": {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "discom_packs_project_gate_idx": {
+          "name": "discom_packs_project_gate_idx",
+          "columns": [
+            {
+              "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gate_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "discom_packs_file_idx": {
+          "name": "discom_packs_file_idx",
+          "columns": [
+            {
+              "expression": "file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "discom_packs_entity_id_entities_id_fk": {
+          "name": "discom_packs_entity_id_entities_id_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_requested_by_principals_id_fk": {
+          "name": "discom_packs_requested_by_principals_id_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "requested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_gate_fk": {
+          "name": "discom_packs_gate_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "subsidy_gates",
+          "columnsFrom": [
+            "gate_id",
+            "project_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "project_id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_project_fk": {
+          "name": "discom_packs_project_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "projects",
+          "columnsFrom": [
+            "project_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "discom_packs_file_fk": {
+          "name": "discom_packs_file_fk",
+          "tableFrom": "discom_packs",
+          "tableTo": "files",
+          "columnsFrom": [
+            "file_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "discom_packs_gate_check": {
+          "name": "discom_packs_gate_check",
+          "value": "\"discom_packs\".\"gate\" in ('portal_registration', 'feasibility', 'net_metering')"
+        },
+        "discom_packs_reason_check": {
+          "name": "discom_packs_reason_check",
+          "value": "\"discom_packs\".\"reason\" in ('submitted', 'resubmitted', 'prepared')"
+        },
+        "discom_packs_state_check": {
+          "name": "discom_packs_state_check",
+          "value": "\"discom_packs\".\"state\" in ('preparing', 'ready')"
+        },
+        "discom_packs_ready_check": {
+          "name": "discom_packs_ready_check",
+          "value": "(\"discom_packs\".\"state\" = 'ready') = (\"discom_packs\".\"file_id\" is not null and \"discom_packs\".\"ready_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.dispatch_costs": {
       "name": "dispatch_costs",
       "schema": "",
@@ -13095,7 +13310,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'role_guide')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -13745,92 +13960,6 @@
         "goods_receipts_invoice_check": {
           "name": "goods_receipts_invoice_check",
           "value": "\"goods_receipts\".\"vendor_invoice_no\" is null or char_length(\"goods_receipts\".\"vendor_invoice_no\") between 1 and 40"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.help_feedback": {
-      "name": "help_feedback",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author_id": {
-          "name": "author_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "screen": {
-          "name": "screen",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "body": {
-          "name": "body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "help_feedback_entity_id_entities_id_fk": {
-          "name": "help_feedback_entity_id_entities_id_fk",
-          "tableFrom": "help_feedback",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "help_feedback_author_id_principals_id_fk": {
-          "name": "help_feedback_author_id_principals_id_fk",
-          "tableFrom": "help_feedback",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "help_feedback_screen_check": {
-          "name": "help_feedback_screen_check",
-          "value": "\"help_feedback\".\"screen\" ~ '^[a-z][a-z0-9-]{0,59}$'"
-        },
-        "help_feedback_body_check": {
-          "name": "help_feedback_body_check",
-          "value": "char_length(\"help_feedback\".\"body\") between 1 and 1000"
         }
       },
       "isRLSEnabled": false
@@ -18916,7 +19045,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -19115,11 +19244,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -33832,6 +33961,15 @@
           "nullsNotDistinct": false,
           "columns": [
             "id",
+            "entity_id"
+          ]
+        },
+        "subsidy_gates_id_project_entity_unique": {
+          "name": "subsidy_gates_id_project_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "project_id",
             "entity_id"
           ]
         }

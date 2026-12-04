@@ -638,6 +638,10 @@ const eventCatalogue = {
       'finance.order.settle_cancelled',
       // HP1: a role's one-page guide.
       'help.guide.request',
+      // J10: a gate's DISCOM pack, when the gate is sent or sent again, and by hand.
+      'projects.subsidy.gate.submit',
+      'projects.subsidy.gate.resubmit',
+      'projects.subsidy.pack.prepare',
     ],
     subscribed: true,
     payload: z
@@ -1003,7 +1007,8 @@ const eventCatalogue = {
     meaning:
       "A referral partner's commission was recorded on a confirmed order by the partner's rule in force that day.",
     emittedBy: ['sales.order.confirm'],
-    subscribed: false,
+    // HR3: the platform copies the commission into the incentive ledger.
+    subscribed: true,
     payload: z.object({ orderId: IdSchema, partnerId: IdSchema, ruleId: IdSchema }).strict(),
   },
   // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3): ids and codes only,
@@ -1481,7 +1486,16 @@ const eventCatalogue = {
     meaning:
       "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
     emittedBy: ['finance.recon.match', 'finance.recon.link'],
-    subscribed: false,
+    // HR3: the platform releases the order's incentives confirmed by its payment.
+    subscribed: true,
+    payload: z.object({ voucherId: IdSchema }).strict(),
+  },
+  // HR3: an undone receipt left owing again an order receipts had paid in full.
+  'finance.order.unpaid': {
+    meaning:
+      "A reconciled voucher's link was undone and left owing again an order that owed nothing; the platform withdraws the incentives its payment had released.",
+    emittedBy: ['finance.recon.match', 'finance.recon.unlink'],
+    subscribed: true,
     payload: z.object({ voucherId: IdSchema }).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;

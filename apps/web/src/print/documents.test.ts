@@ -180,7 +180,7 @@ describe('the document registry', () => {
     expect(registered?.fileId(job, job.target)).toBe(documentId);
   });
 
-  it('prints the proof page, the quote, the purchase order, the proforma, the role guides and the delivery challan, and has no loader yet for any other document', () => {
+  it('prints the proof page, the quote, the purchase order, the proforma, the role guides, the delivery challan and the DISCOM pack, and has no loader yet for any other document', () => {
     expect(Object.keys(DOCUMENT_TYPES)).toEqual([
       'company_letterhead_proof',
       'quote',
@@ -188,12 +188,14 @@ describe('the document registry', () => {
       'proforma',
       'role_guide',
       'delivery_challan',
+      'discom_pack',
     ]);
     expect(documentType('role_guide')?.purpose).toBe('role_guide');
     expect(documentType('quote')?.purpose).toBe('quote_pdf');
     expect(documentType('purchase_order')?.purpose).toBe('purchase_order_pdf');
     expect(documentType('proforma')?.purpose).toBe('proforma_pdf');
     expect(documentType('delivery_challan')?.purpose).toBe('challan_pdf');
+    expect(documentType('discom_pack')?.purpose).toBe('discom_pack_pdf');
     expect(documentType('handover_kit')).toBeUndefined();
   });
 });

@@ -1,10 +1,10 @@
 -- HP1 a role's one-page guide through the render worker (docs/03-roadmap-appendix/phase7.md §4;
 -- ADR 0009). The guide prints only its own words, with no record or customer of the company, so it
 -- is a `role_guide` file stored only by the worker (files.process) and read by every principal of
--- its company, as a logo is. The function is its latest definition (J6's `qc_photo`, after F4's
--- `attendance_selfie` and `expense_receipt`, D2's `arrival_photo` and `challan_pdf` and J3's
--- `customer_document`) with the one purpose added; packages/domain/src/files/purposes.ts mirrors
--- it and a test compares the two.
+-- its company, as a logo is. The function is its latest definition (J10's `discom_pack_pdf`, after
+-- J6's `qc_photo`, F4's `attendance_selfie` and `expense_receipt`, D2's `arrival_photo` and
+-- `challan_pdf` and J3's `customer_document`) with the one purpose added;
+-- packages/domain/src/files/purposes.ts mirrors it and a test compares the two.
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
   select case p_access
@@ -27,6 +27,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'attendance_selfie' then 'hr.attendance.record:own'
       when 'expense_receipt' then 'finance.expense.submit:own'
       when 'qc_photo' then 'projects.write:own'
+      when 'discom_pack_pdf' then 'files.process:entity'
       when 'role_guide' then 'files.process:entity'
     end
     when 'read' then case p_purpose

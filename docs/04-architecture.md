@@ -233,6 +233,7 @@ sequenceDiagram
   | `duplicate-scan` | 22:00 UTC | `/workers/crm/duplicates` |
   | `quote-expire` | 18:35 UTC (00:05 IST) | `/workers/quotes/expire` |
   | `reservation-scan` | 18:50 UTC (00:20 IST) | `/workers/reservations/scan` |
+  | `incentive-close` | 19:00 UTC (00:30 IST) | `/workers/hr/incentives/close` |
   | `payment-reminders` | 04:00 UTC (09:30 IST) | `/workers/finance/reminders` |
   | `agent-demotion` | 22:15 UTC (03:45 IST) | `/workers/agents/demotion` |
   | `lead-anonymise` | 22:30 UTC (04:00 IST) | `/workers/crm/anonymise` |

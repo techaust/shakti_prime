@@ -213,6 +213,8 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// J8 DCR/ALMM and loan gates on dispatch
+import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -420,6 +422,8 @@ import {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from '../commands/projects/subsidy-gates';
+// J10 DISCOM packs.
+import { attachDiscomPack, prepareDiscomPack } from '../commands/projects/discom-packs';
 // RP1a the report library.
 import { exportReport } from '../commands/reports/export-report';
 // J9 visit booking.
@@ -428,6 +432,16 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// HR3 incentives.
+import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeIncentiveMonth } from '../commands/hr/incentives-close';
+import {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from '../commands/hr/incentives-moves';
+import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -571,6 +585,8 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
+  [setSerialDcrCertificate.name]: setSerialDcrCertificate,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,
@@ -837,6 +853,9 @@ export const commands = Object.freeze({
   [resubmitSubsidyGate.name]: resubmitSubsidyGate,
   [approveSubsidyGate.name]: approveSubsidyGate,
   [rejectSubsidyGate.name]: rejectSubsidyGate,
+  // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+  [prepareDiscomPack.name]: prepareDiscomPack,
+  [attachDiscomPack.name]: attachDiscomPack,
   // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
   [exportReport.name]: exportReport,
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
@@ -849,6 +868,16 @@ export const commands = Object.freeze({
   [signOffPromotion.name]: signOffPromotion,
   [checkDemotions.name]: checkDemotions,
   [noteReversal.name]: noteReversal,
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+  [publishIncentiveRule.name]: publishIncentiveRule,
+  [archiveIncentiveRule.name]: archiveIncentiveRule,
+  [closeIncentiveMonth.name]: closeIncentiveMonth,
+  [releaseOrderIncentives.name]: releaseOrderIncentives,
+  [withdrawOrderIncentives.name]: withdrawOrderIncentives,
+  [cancelOrderIncentives.name]: cancelOrderIncentives,
+  [copyPartnerIncentive.name]: copyPartnerIncentive,
+  [confirmIncentiveMonth.name]: confirmIncentiveMonth,
+  [cancelIncentive.name]: cancelIncentive,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

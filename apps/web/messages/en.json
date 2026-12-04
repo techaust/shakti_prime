@@ -894,7 +894,28 @@
     "voice_command_expired": "This was not confirmed in time, so it will not be done. Say it to Shakti again if it is still needed.",
     "voice_command_missing": "This is no longer here. It may have been confirmed or put aside already.",
     "voice_command_transition_not_allowed": "This has already been confirmed or put aside.",
-    "voice_command_group_hidden": "Shakti found choices for this in more than one company. Choose All companies at the top, then try again."
+    "voice_command_group_hidden": "Shakti found choices for this in more than one company. Choose All companies at the top, then try again.",
+    "dcr_serials_none": "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered.",
+    "dcr_certificate_invalid": "A certificate number has up to 80 letters, numbers and the signs / _ . - with no spaces. Check the number and try again.",
+    "dcr_certificate_reason": "Say in a few words why the certificate number changes.",
+    "dcr_certificate_not_dcr_item": "This item is not a made-in-India (DCR) panel, so it takes no DCR certificate number. Check the item.",
+    "dcr_certificate_kept": "A recorded certificate number can't be removed. Record the correct number instead.",
+    "dcr_serials_count": "Choose between 1 and 200 serial numbers, each once.",
+    "dcr_certificate_missing": "A panel serial number has no DCR certificate number yet. Record the number from the panel's certificate.",
+    "dcr_serial_missing": "Some of these serial numbers are not in this company's stock records. Check the list and try again.",
+    "discom_pack_flow_ended": "The subsidy steps of this project have ended, so no new pack can be prepared.",
+    "discom_pack_mismatch": "This pack already has its document. Refresh the page to see it.",
+    "discom_pack_missing": "We couldn't find this pack. Refresh the page to see the project's packs.",
+    "incentive_month_open": "This month is not over yet. Its incentives are worked out once the month has ended.",
+    "incentive_rule_month_past": "A rule can start this month or a later one. Choose this month or a month ahead.",
+    "incentive_rule_missing": "There is no rule to stop for this role and measure. Refresh the page to see the rules.",
+    "incentive_month_not_closed": "This month's incentives are not worked out yet. Confirm it once the month has closed.",
+    "incentive_month_confirmed": "This month has already been confirmed. Refresh the page to see it.",
+    "incentive_cancel_not_settled": "Only a partner's commission on an order settled by a credit note can be cancelled here.",
+    "incentive_accrual_missing": "We couldn't find this incentive. Refresh the page to see the month's statement.",
+    "incentive_release_metric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
+    "incentive_slab_repeated": "Each slab needs its own percentage of the target. Change or remove the repeated one.",
+    "incentive_accrual_transition_not_allowed": "This incentive can't do that in its current status. Refresh the page to see where it stands."
   },
   "auth": {
     "signIn": {
@@ -1029,7 +1050,9 @@
     "projectsDocuments": "Documents to check",
     "hrAttendance": "My attendance",
     "hrAttendanceTeam": "Team attendance",
-    "hrOffices": "Offices"
+    "hrOffices": "Offices",
+    "hrIncentives": "Incentives",
+    "hrIncentiveRules": "Incentive rules"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1158,7 +1181,9 @@
       "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
       "hrAttendance": "Your days this month, and asking to correct one.",
       "hrAttendanceTeam": "Your team's days, check-ins to review and corrections to decide.",
-      "hrOffices": "The offices and hubs people check in at."
+      "hrOffices": "The offices and hubs people check in at.",
+      "hrIncentives": "What you earned each month, and for HR everyone's.",
+      "hrIncentiveRules": "What each role earns against its monthly target."
     },
     "progress": {
       "period": {
@@ -2621,7 +2646,19 @@
       "checkInReview": "Check-ins reviewed",
       "voiceCommandPropose": "Spoken task waiting to be confirmed",
       "voiceCommandConfirm": "Spoken task confirmed",
-      "voiceCommandDiscard": "Spoken task put aside"
+      "voiceCommandDiscard": "Spoken task put aside",
+      "serialDcrCertificateSet": "Panel certificate number recorded",
+      "discomPackPrepare": "Electricity company pack prepared",
+      "discomPackAttach": "Electricity company pack printed",
+      "incentiveRulePublish": "Incentive rule published",
+      "incentiveRuleArchive": "Incentive rule stopped",
+      "incentiveClose": "Month's incentives worked out",
+      "incentiveRelease": "Incentives released on payment",
+      "incentiveWithdraw": "Incentives taken back as the order owes again",
+      "incentiveCancelOrder": "Incentives cancelled with their order",
+      "incentiveCopyPartner": "Partner's commission added to the incentives",
+      "incentiveConfirmMonth": "Month's incentives confirmed",
+      "incentiveCancel": "Partner's commission cancelled"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2746,7 +2783,8 @@
       "orderPaid": "Order fully paid",
       "documentRequestCreated": "Customer asked for documents",
       "whatsappMediaChecked": "WhatsApp file checked",
-      "documentIntakeRejected": "WhatsApp document rejected"
+      "documentIntakeRejected": "WhatsApp document rejected",
+      "orderUnpaid": "Order owes again"
     },
     "sheet": {
       "title": "{action}",
@@ -3290,7 +3328,12 @@
       "askReason": "Reason given",
       "decision": "Decision",
       "reviewNote": "Note on the review",
-      "readings": "Readings offered"
+      "readings": "Readings offered",
+      "confirmedAt": "Visit confirmed at",
+      "dcrCertificateNo": "DCR certificate number",
+      "accrualCount": "Incentives worked out",
+      "releasedCount": "Incentives released",
+      "slabCount": "Slabs"
     },
     "values": {
       "percent": "{value}%",
@@ -3335,7 +3378,8 @@
         "handover_kit": "Handover kit",
         "company_letterhead_proof": "Proof page of the letterhead",
         "role_guide": "One-page guide",
-        "purchase_order": "Purchase order"
+        "purchase_order": "Purchase order",
+        "discom_pack": "Pack for the electricity company"
       },
       "listSeparator": ", ",
       "channelKind": {
@@ -4001,6 +4045,155 @@
       "received": "Received in good condition",
       "printed": "Printed on {date}",
       "fileName": "Delivery challan {number}.pdf"
+    },
+    "discomPack": {
+      "title": "Pack for the electricity company",
+      "fileName": "Electricity company pack {project} {gate}.pdf",
+      "missing": "Not recorded yet",
+      "gap": "{group}: {fact}",
+      "project": "Project number",
+      "gate": "Approval",
+      "prepared": "Prepared on",
+      "printed": "Printed on {date}",
+      "gates": {
+        "portal_registration": "Portal registration",
+        "feasibility": "Feasibility",
+        "net_metering": "Net meter"
+      },
+      "installerHeading": "Installer",
+      "installerName": "Company",
+      "installerAddress": "Registered address",
+      "gstin": "GSTIN",
+      "customerHeading": "Customer and site",
+      "customer": "Customer",
+      "address": "Address",
+      "village": "Village",
+      "tehsil": "Tehsil",
+      "district": "District",
+      "pin": "PIN code",
+      "state": "State",
+      "siteAddress": "Site",
+      "coordinates": "Map location",
+      "coordinatesValue": "{lat}, {lng}",
+      "connectionHeading": "Electricity connection",
+      "discom": "Electricity company",
+      "consumerNo": "Consumer number",
+      "portalNo": "Portal application number",
+      "sanctionedLoad": "Sanctioned load",
+      "sanctionedLoadValue": "{kw} kW",
+      "sanctionedLoadLocked": "{kw} kW, fixed at feasibility",
+      "suppliedHeading": "System supplied",
+      "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
+      "columns": {
+        "item": "Item",
+        "details": "Details",
+        "quantity": "Quantity",
+        "document": "Document",
+        "needed": "Needed",
+        "filed": "Filed"
+      },
+      "categories": {
+        "solar_module": "Solar panels",
+        "inverter": "Inverter",
+        "structure": "Mounting structure",
+        "cable": "Cable",
+        "battery": "Battery"
+      },
+      "spec": {
+        "rating": "Rating",
+        "dcr": "Made with Indian cells (DCR)",
+        "almm": "ALMM listing",
+        "phase": "Phase",
+        "material": "Material",
+        "capacity": "Capacity",
+        "cores": "Cores",
+        "size": "Size",
+        "conductor": "Conductor",
+        "capacityAh": "Capacity",
+        "voltage": "Voltage"
+      },
+      "units": {
+        "wp": "{value} Wp",
+        "kw": "{value} kW",
+        "kwp": "{value} kWp",
+        "mm2": "{value} mm²",
+        "ah": "{value} Ah",
+        "volts": "{value} V",
+        "cores": "{value, plural, one {# core} other {# cores}}"
+      },
+      "phase": {
+        "single": "Single phase",
+        "three": "Three phase"
+      },
+      "conductor": {
+        "copper": "Copper",
+        "aluminium": "Aluminium"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "sizedHeading": "System sized and supplied",
+      "sizedRecommended": "Sized for the customer",
+      "suppliedArray": "Solar panels supplied",
+      "systemValue": "{kwp} kWp, {count, plural, one {# panel} other {# panels}}",
+      "inverterValue": "{count, plural, one {{kw} kW} other {# inverters of {kw} kW each}}, {phase, select, single {single phase} three {three phase} other {phase not recorded yet}}",
+      "serialsHeading": "Installed serial numbers",
+      "noneDelivered": "No material has been delivered yet.",
+      "noSerials": "The material delivered carries no serial numbers.",
+      "documentsHeading": "Documents for {gate}",
+      "noDocuments": "This stage asks for no documents.",
+      "mandatory": "Required",
+      "optional": "Optional",
+      "filedOn": "Filed on {date}",
+      "notFiled": "Not filed yet",
+      "requirements": {
+        "electricity_bill": "Electricity bill",
+        "identity_proof": "Identity proof",
+        "property_papers": "Property papers",
+        "site_photos": "Site photos",
+        "sanctioned_load_letter": "Sanctioned load letter",
+        "agreement": "Agreement",
+        "commissioning_report": "Commissioning report",
+        "net_meter_certificate": "Net meter certificate",
+        "bank_proof": "Bank proof"
+      },
+      "missingHeading": "Not recorded yet",
+      "missingIntro": "Correct these records on the project, then prepare the pack again.",
+      "nothingMissing": "Every fact in this pack is recorded.",
+      "sldHeading": "Single-line diagram",
+      "sldNote": "Drawn from the system recorded for this project. Only the parts and ratings on record are shown.",
+      "sld": {
+        "title": "Single-line diagram of the solar system",
+        "array": "Solar array",
+        "modules": "{count, plural, one {# panel} other {# panels}} of {wp} Wp",
+        "modulesMixed": "{count, plural, one {# panel} other {# panels}}",
+        "kwp": "{kwp} kWp in all",
+        "inverterTitle": "Inverter",
+        "inverter": "{count, plural, one {{kw} kW} other {# inverters of {kw} kW each}}, {phase, select, single {single phase} three {three phase} other {phase not recorded yet}}",
+        "invertersInAll": "{count, plural, one {# inverter} other {# inverters}}, {kw} kW in all",
+        "invertersOnCover": "Each one is listed on the cover",
+        "battery": "Battery",
+        "batteries": "{count, plural, one {# battery} other {# batteries}}",
+        "meter": "Net meter",
+        "meterDetail": "Counts power taken and sent back",
+        "grid": "Electricity grid",
+        "load": "Sanctioned load {kw} kW",
+        "loadMissing": "Sanctioned load not recorded yet",
+        "earth": "Earth",
+        "dc": "DC",
+        "ac": "AC"
+      },
+      "recordedHeading": "As recorded for this project",
+      "earthingHeading": "Earthing declaration",
+      "earthingDeclaration": "We declare that the solar array, the inverter and the AC side of the system installed at this site are earthed as the single-line diagram in this pack shows.",
+      "structuralHeading": "Structural declaration",
+      "structureCapacity": "Capacity of the structure",
+      "arrayCarried": "Solar array it carries",
+      "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
+      "signFor": "For {company}",
+      "signatory": "Authorised signatory",
+      "signature": "Signature",
+      "signName": "Name",
+      "signDate": "Date"
     }
   },
   "imports": {
@@ -4864,7 +5057,8 @@
       "attendance_selfie": "Check-in photo",
       "expense_receipt": "Expense receipt",
       "arrival_photo": "Photo of the material at the site",
-      "challan_pdf": "Delivery challan"
+      "challan_pdf": "Delivery challan",
+      "discom_pack_pdf": "Pack for the electricity company"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -5460,7 +5654,9 @@
       "projects_reminders_process": "Remind customers of their site visit the day before",
       "finance_recon_match": "Match records from Tally to their orders",
       "documents_classify": "Sort the documents customers send on WhatsApp",
-      "hr_attendance_read": "See the attendance of their team or company"
+      "hr_attendance_read": "See the attendance of their team or company",
+      "hr_incentive_read": "See incentive statements",
+      "hr_incentives_process": "Work out incentives when a month closes and release them when confirmed"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -8286,7 +8482,10 @@
       "nothing": "Enter what came in on at least one line.",
       "submit": "Save receipt",
       "back": "Back",
-      "posted": "Goods received under {number}."
+      "posted": "Goods received under {number}.",
+      "certificate": "DCR certificate number",
+      "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page.",
+      "certificateWrongPattern": "{code} does not look like a DCR certificate number"
     },
     "receipts": {
       "title": "Goods received",
@@ -8559,7 +8758,14 @@
       "warrantyUntil": "Warranty to the customer until",
       "supplierWarrantyUntil": "Supplier's warranty until",
       "notSet": "Not set",
-      "movements": "Movements"
+      "movements": "Movements",
+      "dcrCertificate": "DCR certificate number",
+      "dcrNotRecorded": "Not recorded yet",
+      "almmRef": "ALMM reference",
+      "dcrValidatedAt": "Panel check passed",
+      "dcrNotValidated": "Not sent out on a checked dispatch yet",
+      "dcrRecord": "Add certificate number",
+      "dcrChange": "Change certificate"
     },
     "labels": {
       "printLabels": "Print labels for {name}",
@@ -11060,6 +11266,44 @@
       "made": "Dispatch {number} made. Pick it now.",
       "makeDelivery": "Deliver from here",
       "makeCollection": "Customer collects"
+    },
+    "gates": {
+      "title": "Checks before it leaves",
+      "loanLabel": "Customer's loan",
+      "loan": {
+        "waiting": "Waits for the customer's loan",
+        "rejected": "Waits: the lender turned the loan down",
+        "met": "The loan has reached the agreed stage",
+        "none": "No loan holds this dispatch"
+      },
+      "openLoan": "Open the order's loan",
+      "panelsLabel": "Made-in-India (DCR) panels",
+      "panels": {
+        "notRequired": "Not checked: this order's scheme does not need made-in-India panels.",
+        "ok": "Every panel is ready to go",
+        "held": "{count, plural, one {# panel problem holds this dispatch} other {# panel problems hold this dispatch}}",
+        "listLabel": "Panel problems to fix"
+      },
+      "reasons": {
+        "dcr_module_not_dcr": "{item} is not a made-in-India (DCR) panel. Send DCR panels instead.",
+        "dcr_almm_missing": "{item} has no ALMM reference in the catalogue. Ask for it to be added to the item.",
+        "dcr_module_untracked": "{item} is not tracked by serial number, so no certificate can be recorded on it.",
+        "dcr_certificate_missing": "Serial {serial} of {item} has no DCR certificate number yet.",
+        "dcr_serials_none": "No panel has gone out to this site yet."
+      },
+      "record": "Add certificate number",
+      "certificate": {
+        "title": "Add a DCR certificate number",
+        "intro": "Type or scan the number from the panel's DCR certificate. It is kept on every serial you choose here.",
+        "serials": "Serial numbers",
+        "oneSerial": "Serial {serial}",
+        "number": "Certificate number",
+        "numberHelper": "Letters, numbers and the signs / _ . - with no spaces, as printed on the certificate.",
+        "reason": "Why you are recording it",
+        "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
+        "submit": "Save number",
+        "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
+      }
     }
   },
   "reports": {
@@ -11427,5 +11671,146 @@
     "findHint": "As printed on the order or proforma, such as its company code, year and number.",
     "find": "Find",
     "findNone": "No order or proforma of this company has that number."
+  },
+  "discomPacks": {
+    "title": "Packs for the electricity company",
+    "empty": "No pack has been prepared for this approval yet.",
+    "requested": "{reason, select, submitted {Prepared when sent} resubmitted {Prepared when sent again} other {Prepared by hand}} by {name}, <time>{date}</time>",
+    "preparing": "Being prepared",
+    "slow": "This pack is taking longer than usual. Prepare it again, or check back later.",
+    "prepared": "The pack is being prepared.",
+    "preparePack": "Prepare the pack",
+    "openPack": "Open the pack",
+    "prepareAgain": "Prepare again"
+  },
+  "incentives": {
+    "title": "Incentives",
+    "intro": "What each person and referral partner earned in a month that has closed, and what has been released for payment.",
+    "filters": "Choose the month",
+    "company": "Company",
+    "month": "Month",
+    "apply": "Show",
+    "noMonths": "No month has been worked out yet. A month's incentives are worked out the day after it ends, once the company has an incentive rule.",
+    "confirmed": "HR has confirmed this month.",
+    "notConfirmed": "HR has not confirmed this month yet.",
+    "confirmMonth": "Confirm the month",
+    "confirmTitle": "Confirm {month}",
+    "confirmIntro": "This releases the month's incentives that wait for HR, such as those for calls and leads qualified. It cannot be undone.",
+    "submit": "Confirm",
+    "confirmDone": "{month} confirmed. {count, plural, =0 {Nothing was waiting for it.} one {# incentive released.} other {# incentives released.}}",
+    "payeesCaption": "What each person and partner earned in {month}",
+    "columns": {
+      "name": "Name",
+      "earned": "Earned",
+      "released": "Released",
+      "waiting": "Waiting",
+      "withdrawn": "Taken back"
+    },
+    "partner": "Referral partner",
+    "unnamed": "Name not shown",
+    "noPayees": "Nobody earned an incentive in this month.",
+    "nextPage": "Next page",
+    "firstPage": "First page",
+    "statement": {
+      "title": "Statement for {name}",
+      "own": "Your statement for {month}",
+      "of": "{month}",
+      "leftOn": "Left on {date}",
+      "phone": "Phone {phone}",
+      "phoneEnding": "Phone ending {digits}",
+      "totals": "Earned {earned}. Released {released}. Waiting {waiting}. Taken back {withdrawn}.",
+      "caption": "What each line earned",
+      "empty": "You earned no incentive in this month.",
+      "emptyPayee": "Nothing was earned in this month.",
+      "columns": {
+        "what": "For",
+        "order": "Order",
+        "target": "Monthly target",
+        "actual": "Done",
+        "slab": "Slab reached",
+        "rate": "Rate",
+        "units": "Counted",
+        "amount": "Amount",
+        "state": "Status"
+      },
+      "commission": "Referral commission",
+      "noTarget": "No monthly target was set, so nothing was earned.",
+      "belowSlab": "The month did not reach the first slab, so nothing was earned.",
+      "slab": "From {pct} %",
+      "settledByCreditNote": "Settled with a credit note",
+      "releaseOn": {
+        "order_paid": "Released when the order is paid in full",
+        "month_confirmed": "Released when HR confirms the month"
+      },
+      "cancelCommission": "Cancel",
+      "cancelTitle": "Cancel this commission",
+      "cancelIntro": "A credit note settled this order, so no payment will release this commission. Say why you are cancelling it.",
+      "reason": "Reason",
+      "reasonMissing": "Say why you are cancelling this commission.",
+      "cancelSubmit": "Cancel commission",
+      "cancelDone": "Commission cancelled."
+    },
+    "state": {
+      "accrued": "Waiting",
+      "released": "Released",
+      "withdrawn": "Taken back",
+      "cancelled": "Cancelled"
+    },
+    "metric": {
+      "calls": "Calls",
+      "qualified": "Leads qualified",
+      "orders": "Orders",
+      "kw": "kW sold"
+    },
+    "rules": {
+      "title": "Incentive rules",
+      "intro": "What each role earns for calls, leads qualified, orders or kW against each person's monthly target, and when it is released.",
+      "empty": "No incentive rule is set yet. Rules are added once the company's incentive policy is given.",
+      "caption": "The company's incentive rules, newest first",
+      "columns": {
+        "role": "Role",
+        "metric": "Counts",
+        "mode": "How slabs pay",
+        "release": "Released",
+        "from": "From",
+        "version": "Version",
+        "slabs": "Slabs"
+      },
+      "stopped": "Stopped",
+      "slab": "From {pct} %: {rate} each",
+      "mode": {
+        "flat": "The slab reached pays every unit",
+        "stepped": "Each slab pays the units inside it"
+      },
+      "release": {
+        "order_paid": "When the order is paid in full",
+        "month_confirmed": "When HR confirms the month"
+      },
+      "newRule": "New rule",
+      "publishTitle": "Publish a rule",
+      "publishIntro": "A rule pays a role for one measure against each person's monthly target. It starts on the first day of the month you choose, this month or later, and replaces that role's rule for the measure from then on.",
+      "role": "Role",
+      "metric": "Counts",
+      "modeLabel": "How slabs pay",
+      "releaseOn": "Released",
+      "fromMonth": "From month",
+      "fromYear": "Year",
+      "slabs": "Slabs",
+      "slabFrom": "From % of target",
+      "slabRate": "Rupees each",
+      "addSlab": "Add a slab",
+      "remove": "Remove",
+      "removeNamed": "Remove slab {number}",
+      "slabsInvalid": "Give each slab a percentage of the target and an amount in rupees, and each percentage once.",
+      "releaseMetric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
+      "monthPast": "Choose this month or a later one.",
+      "submit": "Publish",
+      "publishDone": "Rule published.",
+      "stop": "Stop",
+      "stopTitle": "Stop this rule",
+      "stopIntro": "From the month you choose, this rule pays nothing. Months already worked out keep what they earned.",
+      "stopSubmit": "Stop rule",
+      "stopDone": "Rule stopped."
+    }
   }
 }

@@ -18,11 +18,12 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * the provider call it is the transcript of, under its lead's rule (`files_call_transcript_read`);
  * `document` reads it with the customer document that names it, under the documents' rule (a
  * sensitive one only with `documents.sensitive.read`), and its uploader until it is filed
- * (`files_customer_document_read`); null hides it from every request.
+ * (`files_customer_document_read`); `pack` reads it with the DISCOM pack that names it, under the
+ * pack's rule, the project's (`files_discom_pack_read`, J10); null hides it from every request.
  */
 export interface FilePurposeRule {
   write: Requirement | null;
-  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | null;
+  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | 'pack' | null;
 }
 
 const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
@@ -105,6 +106,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
     read: 'inventory.stock.read',
   },
   challan_pdf: { write: needs('files.process', 'entity'), read: 'inventory.stock.read' },
+  // J10: a PM Surya Ghar gate's DISCOM pack, stored by the render worker alone and read with its
+  // pack, by the project's readers (docs/03-roadmap-appendix/phase4.md §8.3).
+  discom_pack_pdf: { write: needs('files.process', 'entity'), read: 'pack' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */
@@ -114,7 +118,8 @@ export function filePurposeGrant(purpose: FilePurpose, access: 'write' | 'read')
     return rule.read === 'vault' ||
       rule.read === 'thread' ||
       rule.read === 'call' ||
-      rule.read === 'document'
+      rule.read === 'document' ||
+      rule.read === 'pack'
       ? null
       : rule.read;
   }
