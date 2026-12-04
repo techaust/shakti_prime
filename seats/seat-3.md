@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 04-12-2026 22:55 UTC
+updated: 04-12-2026 23:50 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -226,3 +226,11 @@ run_file: docs/runs/phase3/h4-inventory-home.md
 wait_for: none
 done_when: report: h4-inventory-home ahead-prepped
 note: Ahead-prep of H4 on AG3's prep head (the chain: everything through F5 and #383 merged → DP1b #384 (waiting for the owner's checks-ok) → AG3 (prep/ag3-chief-of-staff, seat 1, its pictures being made) → H4). prep/h4-inventory-home starts at your seat's clash check (early/h4-inventory-home 02829c874), so its fixes stand; never push to feat/. Take main in, then origin/prep/ag3-chief-of-staff (which holds DP1b and AG3; AG3's migrations end at 0388) by a second merge commit, with the merge helpers. Renumber H4's migrations after 0388, journal times after the tip's. Check every redefinition against the latest body on that head (the notice type checks, files_purpose_check, app.file_purpose_grant(), app.platform_only_permissions(), app.role_may_hold(), and any function DP1b's 0386 or AG3's 0387/0388 redefine that H4 touches); DP1b's privacy coverage register must classify every table H4 adds (say how). Run integrate.sh parts 1 to 4. A page over its js-budget: stop and report the measures (the lead raises it; never edit js-budget.json). Before the journeys, fetch prep/ag3-chief-of-staff again: if seat 1 has pushed more (its pictures and its report), take it in by a third merge commit, then run the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database). Write the Integration entry naming every merge commit, the migration numbers, each redefinition checked, the pictures changed and the final tree. Commit "report: h4-inventory-home ahead-prepped" and push to prep/h4-inventory-home only. Usage reading is stale: at most 1 agent on this seat.
+
+lane: 376
+role: ahead
+branch: prep/h4-inventory-home
+run_file: docs/runs/phase3/h4-inventory-home.md
+wait_for: chore(budget): h4-inventory-home's five pages on AG3's head
+done_when: report: h4-inventory-home ahead-prepped
+note: Continue lane 375's ahead-prep from where it blocked. The lead raised the five budgets on the branch (/catalogue/kits 243, /procurement/orders/[id]/receive 221, /calling 214, /inbox 208, /home 198, each with its measure). The audit failure is main's, not H4's: the lead's fix is PR #385 (branch fix/glob-advisory, 231ca4cb6, one entry in pnpm-workspace.yaml's ignore list). Take origin/fix/glob-advisory in by a merge commit (if #385 has merged by then, take main in instead), then fetch prep/ag3-chief-of-staff: if seat 1 has pushed more (its pictures and its report), take it in too. Run part 4 again, then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database). Write the Integration entry naming every merge commit, the pictures changed and the final tree. Commit "report: h4-inventory-home ahead-prepped" and push to prep/h4-inventory-home only. Usage reading is stale: at most 1 agent on this seat.
