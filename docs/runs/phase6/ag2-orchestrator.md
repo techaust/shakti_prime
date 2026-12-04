@@ -534,3 +534,31 @@ Ahead-prep on J11's head and #378 (the chain HP1 → J11 → #378 → AG2), from
 - **Blocked:** `js-budget.json` is not raised here (the lead raises it). The journeys and the Linux baselines (`fresh-db.sh shakti-pg-ag2-ahead 54331`, then `e2e:snap` per project) were not started.
 - **Commits:** `80eb86055`, `11072dc98` and `8c460337c` (the three merges), `fbdd2ec46` (the redefinitions and the shared worker), `b5b40869d` (the catalogue test), all pushed to `prep/ag2-orchestrator`.
 - **Final tree** before this entry (`b5b40869d`): `940ed390fad84e487972e69183fb0df9537e03c0`.
+
+### Integration prep (ahead) continued, 04-12-2026, the budgets raised (same lane and worktree, Postgres 54331, app 3031): ahead-prepped
+No new merge: the branch still holds the three merges above, `80eb86055` (`main` `a00bdfd26`), `11072dc98` (J11 `564cac306`) and `8c460337c` (#378 `ec92b7463`). Migrations are 0382 and 0383. The lead raised the two budgets in `b9036e0bb` (`/inbox` to 207 kB, `/catalogue` to 257 kB, each with its measure).
+- **Part 4 again** (`audit build jsbudget gitleaks`), on `b9036e0bb`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`:
+  - audit rc=0 (5 moderate, already reviewed and ignored); build rc=0 (`2 successful`, 0 cached);
+  - jsbudget rc=0, "Every page is within its budget (120 pages)": `/inbox` 206.8 of 207, `/catalogue` 256.1 of 257;
+  - gitleaks rc=0 (125 commits scanned, no leaks found).
+- **Journeys and Linux baselines.** AG2's own pictures were deleted first in each project so they would be written afresh: `admin-agents`, `notification-settings` and `orchestrator.spec.ts`'s four. Then, per project:
+  - `fresh-db.sh shakti-pg-ag2-ahead 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`;
+  - then `fresh-db.sh` again and the same run without updating.
+
+  | Project | Update | Verify |
+  |---|---|---|
+  | desktop-light | 377 passed, 2 skipped (15.6m): 6 written afresh, 1 changed | 377 passed, 2 skipped (15.6m), nothing written |
+  | desktop-dark | 358 passed, 21 skipped (15.0m): 6 written afresh, 1 changed | 358 passed, 21 skipped (14.3m), nothing written |
+  | phone | 359 passed, 20 skipped (12.5m): 6 written afresh, 1 changed | 359 passed, 20 skipped (12.6m), nothing written |
+
+  No journey failed or was flaky in any run. **`procurement.spec.ts:33` passed** in all six runs (#378 is in the branch).
+- **The pictures, each opened and measured against the one on J11's head:**
+  - `agents.spec.ts/admin-agents` (desktop 3266 to 3952 px, phone 5772 to 6648 px): AG2's own. The section "What Project Orchestrator may do" has its three action types: propose a site visit, ask for missing documents, tell a project manager a step is late. Each is "No setting: Shadow". It sits below AG1's "What Sizing and Quote may do". The Project Orchestrator's row reads "No setting: Shadow".
+  - `notifications.spec.ts/notification-settings` (desktop 1804 to 1842 px, phone 3170 to 3207 px): AG2's own. One more kind of notice, "A project step is late", sits after the e-way bill rows and before J11's two maintenance rows.
+  - `orchestrator.spec.ts`: written afresh, and they match the earlier prep's pictures. Each project shows its own project number (`0081`, `0082`, `0083`) and the visit card shows "Installation". The rewritten files differ from the old ones only by 7 to 14 pixels of anti-aliasing along one edge; `orchestrator-late-notice` is identical, and so is desktop-light's documents card.
+  - **`projects.spec.ts/projects-engineer`, changed in all three: a merge effect (F3 with AG2).**
+    - What it shows: the Field Engineer's project list now leads with AG2's journey project of that run (`JRN/PRJ/2098-99/0081` "Journey orchestrator customer one" on desktop-light, `0082` on desktop-dark, `0083` on phone), above F3's 0161 to 0163 and J1's 0011 to 0013. Desktop stays 800 px tall; phone grows from 2158 to 2414 px.
+    - Why: AG2's journey confirms the visit it approved, and the visit's engineer is the seeded Field Engineer. Since F3 (`main`), confirming a visit puts its engineer on the project (`app.slot_assign_people()`, 0365), so `app.project_is_mine()` shows him the project. On AG2's earlier base, before F3, it did not.
+    - The risk: the picture depends on `orchestrator.spec.ts`'s first test running before `projects.spec.ts`'s engineer test. Both projects' runs here and both verifies, on two workers, had that order (`orchestrator` sorts before `projects`). The lead may prefer that AG2's journey use another engineer, or that J1's picture take only its own rows, so that CI's timing cannot change it. I did not change either.
+- **Commits:** the pictures in `b1e56c5b9` (desktop-light) and `f06b4936c` (desktop-dark), and the phone pictures in `ac6f8d149` ("test(e2e): ag2-orchestrator's Linux baselines").
+- **Final tree** before this entry (`ac6f8d149`): `c29378760b0008089719ae2de3667d19339f0f7f`.
