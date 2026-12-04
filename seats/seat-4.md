@@ -1,6 +1,6 @@
 seat: 4
-max_agents: 4
-updated: 02-12-2026 11:31 UTC
+max_agents: 2
+updated: 04-12-2026 08:55 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -178,3 +178,12 @@ run_file: docs/runs/phase5/hr3-incentives.md
 wait_for: none
 done_when: report: hr3-incentives fixes
 note: The one fix round: H1, M1 to M4 and L1 to L3, every one. H1: app.incentive_payees() answers only a payee of the request's company (a referral partner with a ledger row and an account_entities link, or a person with an accrual there), never a phone or any field the statement does not show. M1: "paid" is TC3's rule, a receipt link leaving the order owing nothing (finance.order.paid's own test), never a waiver or a cancelled milestone; a credit note's settlement stays as decided. M2: the close and the workers take the order's lock in the same order as app.recon_link() and app.recon_undo() before reading paid, with a race test. M3: months close from the earliest of a staff rule or a partner commission copy. M4: the close reads each target as it stood at the month's end (set_at before the month's end), with a test. L1 to L3 as the review says. Rerun the security suite, the unit tests, typecheck, eslint, format:check and the journeys you can run; write the fix-round entry; commit "report: hr3-incentives fixes".
+
+lane: 351
+role: ahead
+branch: prep/j11-handover-cmc
+run_file: docs/runs/phase4/j11-handover-cmc.md
+wait_for: none
+done_when: report: j11-handover-cmc ahead-prepped
+note: Ahead-prep of J11 on HP1's head. The branch to take after main is feat/hp1-help (HP1, PR #376, head 014069794, itself ahead-prepped on DP1 #375, which is merging now; HP1's migrations end at 0376). Renumber J11's migrations after feat/hp1-help's last. Check every function and check J11 redefines against feat/hp1-help's latest body (files_purpose_check: HP1's 0375 with 29 values; app.file_purpose_grant(): HP1's 0376 with 50 lines; the notification checks: HP1's lists; platform_only_permissions: HR3's 0357). J11's five tabs wrap on phone (flex-wrap) as fixed. js-budget: measure; any raise is a checks change for the owner. Usage reading is stale (last 03-12 09:00): at most 2 agents on this seat.
+
