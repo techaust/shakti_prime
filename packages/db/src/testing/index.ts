@@ -37,11 +37,7 @@ export { testGstin, testPhoneEnding } from './unique-numbers';
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
 // DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
-export {
-  privacyRowKey,
-  seedPrivacySharedCustomer,
-  seedPrivacySubjects,
-} from './privacy-subjects';
+export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
 export type {
   PrivacyCustomer,
   PrivacyEmployee,

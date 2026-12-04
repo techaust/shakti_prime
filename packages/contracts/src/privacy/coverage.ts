@@ -143,6 +143,14 @@ function kept(
   return { fate: 'kept', record, reason, copy, ...extra };
 }
 
+/** A person no subject kind names, kept with the record that names them. */
+function thirdParty(
+  reason: PrivacyKeptReason,
+  note: string,
+): NonNullable<PrivacyCoverageEntry['thirdParty']> {
+  return { reason, note };
+}
+
 function erased(
   record: PrivacyErasedRecord | null,
   erase: PrivacyErase,
@@ -329,10 +337,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   {
     table: 'dispatches',
     customer: kept('dispatches', 'tax_records', part('dispatches')),
-    thirdParty: {
-      reason: 'tax_records',
-      note: 'the driver’s name and phone, kept with the dispatch and never in a copy',
-    },
+    thirdParty: thirdParty(
+      'tax_records',
+      'the driver’s name and phone, kept with the dispatch and never in a copy',
+    ),
   },
   {
     table: 'document_intakes',
@@ -520,10 +528,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   {
     table: 'privacy_contacts',
-    thirdParty: {
-      reason: 'audit_trail',
-      note: 'the grievance officer the company publishes, as the client names them',
-    },
+    thirdParty: thirdParty(
+      'audit_trail',
+      'the grievance officer the company publishes, as the client names them',
+    ),
   },
   { table: 'privacy_incidents', holds: 'the privacy incident register, in the staff’s words' },
   {
@@ -663,7 +671,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'users', staff: staffRecord() },
   {
     table: 'vendor_contacts',
-    thirdParty: { reason: 'tax_records', note: 'a supplier’s people, kept with the supplier' },
+    thirdParty: thirdParty('tax_records', 'a supplier’s people, kept with the supplier'),
   },
   { table: 'vendor_quotes', holds: STOCK },
   {

@@ -209,11 +209,14 @@ function checkFiles(
         if (row?.deleted_at === null || row?.bytes_pending !== true) {
           problems.push(`${name}: file ${key} was not marked deleted with its bytes due`);
         }
-        if (!erasedFiles.has(key)) problems.push(`${name}: file ${key} was not given to the worker`);
+        if (!erasedFiles.has(key))
+          problems.push(`${name}: file ${key} was not given to the worker`);
       }
       if ((rows?.subject.length ?? 0) === 0) problems.push(`${name}: the fixture made no file`);
       for (const key of rows?.control ?? []) {
-        if (JSON.stringify(before.get(name)?.get(key)) !== JSON.stringify(after.get(name)?.get(key))) {
+        if (
+          JSON.stringify(before.get(name)?.get(key)) !== JSON.stringify(after.get(name)?.get(key))
+        ) {
           problems.push(`${name}: the control's file ${key} changed`);
         }
       }
@@ -234,9 +237,15 @@ async function erasedFilesOf(requestId: string): Promise<{ id: string; entityId:
 }
 
 /** An access case's copy, as the worker reads it. */
-async function copyOf(subject: { kind: string; id: string }): Promise<Record<string, Record<string, unknown>[]>> {
+async function copyOf(subject: {
+  kind: string;
+  id: string;
+}): Promise<Record<string, Record<string, unknown>[]>> {
   const requestId = await inHand('access', subject);
-  const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, { entityId: 1, requestId });
+  const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
+    entityId: 1,
+    requestId,
+  });
   const records = await asPrincipal(workers, ({ tx }) =>
     privacyExportRecords({ tx }, 1, requestId, asked.fileId),
   );
@@ -284,7 +293,9 @@ describe('the copy of a customer’s person', () => {
     expect(filed.map((r) => r.kind)).toEqual(['identity_proof']);
     // An Aadhaar card by its last four digits; no cost, margin, rate or bank detail anywhere.
     expect(copy.documents).toEqual(
-      expect.arrayContaining([expect.objectContaining({ entry: 'identity_paper', lastFour: '4321' })]),
+      expect.arrayContaining([
+        expect.objectContaining({ entry: 'identity_paper', lastFour: '4321' }),
+      ]),
     );
     expect(text).not.toMatch(/"(rate|cost|margin|unitRate|bank|policyLimit|amountCost)"/);
     expect(copy.payments?.map((r) => Object.keys(r).sort().join(','))).toEqual(
@@ -294,7 +305,10 @@ describe('the copy of a customer’s person', () => {
 
   it('records each part’s rows in its audit row, the phones part too', async () => {
     const requestId = await inHand('access', { kind: 'contact', id: fx.customer.contactId });
-    const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, { entityId: 1, requestId });
+    const asked = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
+      entityId: 1,
+      requestId,
+    });
     await run(workers, recordPrivacyExport, {
       entityId: 1,
       requestId,
@@ -336,7 +350,8 @@ describe('the erasure of a customer’s lead', () => {
   it('erases, keeps or leaves to its own rule every customer-side entry, as the register says', async () => {
     const before = await snapshot(fx.customerRows);
     const otherCompany = await asMigrator(
-      (m) => m`select to_jsonb(d) as row from documents d where d.id = ${fx.customer.otherCompanyDocumentId}`,
+      (m) =>
+        m`select to_jsonb(d) as row from documents d where d.id = ${fx.customer.otherCompanyDocumentId}`,
     );
     const requestId = await inHand('erasure', { kind: 'lead', id: fx.customer.leadId });
     const done = await run<{ erasure: Answer }>(exec, erasePrivacyRequest, {
@@ -362,7 +377,15 @@ describe('the erasure of a customer’s lead', () => {
       );
     }
     problems.push(
-      ...checkFiles('customer', fx.customerRows, before, after, done.erasure, fx.customer.marker, erasedFiles),
+      ...checkFiles(
+        'customer',
+        fx.customerRows,
+        before,
+        after,
+        done.erasure,
+        fx.customer.marker,
+        erasedFiles,
+      ),
     );
     expect(problems).toEqual([]);
 
@@ -377,12 +400,17 @@ describe('the erasure of a customer’s lead', () => {
     // Company 2's paper of the kept customer is untouched.
     expect(
       await asMigrator(
-        (m) => m`select to_jsonb(d) as row from documents d where d.id = ${fx.customer.otherCompanyDocumentId}`,
+        (m) =>
+          m`select to_jsonb(d) as row from documents d where d.id = ${fx.customer.otherCompanyDocumentId}`,
       ),
     ).toEqual(otherCompany);
     // The answer names what was erased by kind, and what was kept with why, the trail last.
     expect(done.erasure.erased).toMatchObject({ intakes: 1, visit_offers: 1, notices: 1 });
-    expect(done.erasure.kept.at(-1)).toEqual({ record: 'audit_trail', count: 1, reason: 'audit_trail' });
+    expect(done.erasure.kept.at(-1)).toEqual({
+      record: 'audit_trail',
+      count: 1,
+      reason: 'audit_trail',
+    });
   });
 });
 
@@ -401,10 +429,28 @@ describe('the erasure of someone on the staff', () => {
     for (const entry of PRIVACY_COVERAGE) {
       if (entry.staff === undefined || entry.staff.fate === 'byPurpose') continue;
       problems.push(
-        ...check(entry.table, entry.staff, fx.staffRows[entry.table], before, after, done.erasure, fx.employee.marker),
+        ...check(
+          entry.table,
+          entry.staff,
+          fx.staffRows[entry.table],
+          before,
+          after,
+          done.erasure,
+          fx.employee.marker,
+        ),
       );
     }
-    problems.push(...checkFiles('staff', fx.staffRows, before, after, done.erasure, fx.employee.marker, new Set()));
+    problems.push(
+      ...checkFiles(
+        'staff',
+        fx.staffRows,
+        before,
+        after,
+        done.erasure,
+        fx.employee.marker,
+        new Set(),
+      ),
+    );
     expect(problems).toEqual([]);
     // Their other requests: the fixture's earlier one and the copy asked above.
     const [others] = await asMigrator(
@@ -447,7 +493,11 @@ describe('one person of a customer with others', () => {
     const tables: Record<string, PrivacyFixtureRows> = Object.fromEntries(
       Object.entries(shared.second.rows).map(([t, keys]) => [
         t,
-        { key: t.startsWith('files:') ? 'x.id::text' : privacyRowKey(t), subject: keys, control: [] },
+        {
+          key: t.startsWith('files:') ? 'x.id::text' : privacyRowKey(t),
+          subject: keys,
+          control: [],
+        },
       ]),
     );
     const before = await snapshot(tables);
@@ -506,9 +556,7 @@ describe('a customer erased whole', () => {
       confirm: true,
     });
     expect(done.erasure.erased).toMatchObject({ documents: 2, notices: 1, customers: 1 });
-    expect(done.erasure.kept).toEqual([
-      { record: 'audit_trail', count: 1, reason: 'audit_trail' },
-    ]);
+    expect(done.erasure.kept).toEqual([{ record: 'audit_trail', count: 1, reason: 'audit_trail' }]);
     const [left] = await asMigrator(
       (m) => m<{ documents: number; identity: number; notices: number }[]>`
         select (select count(*)::int from documents where account_id = ${ids.account}) as documents,

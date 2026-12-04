@@ -207,7 +207,11 @@ async function customer(
   s: Shared,
   label: string,
   options: { secondPerson?: boolean } = {},
-): Promise<PrivacyCustomer & { second?: { contactId: string; threadId: string; rows: Record<string, string[]> } }> {
+): Promise<
+  PrivacyCustomer & {
+    second?: { contactId: string; threadId: string; rows: Record<string, string[]> };
+  }
+> {
   const rows: Record<string, string[]> = {};
   const o = s.owner;
   const n = s.number + (label === 'control' ? 1 : 0) * 1000 + (options.secondPerson ? 2000 : 0);
@@ -501,7 +505,10 @@ async function customer(
                                           file_id)
     values (${sentMessage}, 1, ${ids.thread}, 'inbound', 'media', ${`wamid.privacy.${sentMessage}`},
             ${sent})`;
-  const intakeCopy = await file(tx, rows, o, 'customer_document', { accountId: ids.account, track: false });
+  const intakeCopy = await file(tx, rows, o, 'customer_document', {
+    accountId: ids.account,
+    track: false,
+  });
   const intake = newId();
   await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id,
                                          message_id, source_file_id, state, sender_is_customer,
@@ -681,7 +688,12 @@ async function customer(
   if (options.secondPerson !== true) return result;
 
   // A second person of the same customer, with their own phone, chat, paper sent and visit times.
-  const second = { contactId: newId(), phoneId: newId(), threadId: newId(), rows: {} as Record<string, string[]> };
+  const second = {
+    contactId: newId(),
+    phoneId: newId(),
+    threadId: newId(),
+    rows: {} as Record<string, string[]>,
+  };
   const secondMarker = `${marker} second`;
   await tx`insert into contacts (id, name, created_by) values (${second.contactId}, ${secondMarker}, ${o})`;
   add(second.rows, 'contacts', second.contactId);
@@ -701,7 +713,9 @@ async function customer(
                                           body_masked, file_id)
     values (${secondMessage}, 1, ${second.threadId}, 'inbound', 'media',
             ${`wamid.privacy.${secondMessage}`}, ${secondMarker}, ${secondSent})`;
-  const secondCopy = await file(tx, second.rows, o, 'customer_document', { accountId: ids.account });
+  const secondCopy = await file(tx, second.rows, o, 'customer_document', {
+    accountId: ids.account,
+  });
   const secondIntake = newId();
   await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id,
                                          message_id, source_file_id, state, sender_is_customer,
@@ -717,7 +731,10 @@ async function customer(
     values (${secondOffer}, 1, ${second.threadId}, ${ids.project}, ${ids.step}, ${secondOffer}, 1,
             ${s.engineer}, '2098-06-07T04:00:00Z', '2098-06-07T06:00:00Z', '2098-06-08T00:00:00Z', ${o})`;
   add(second.rows, 'visit_offers', secondOffer);
-  return { ...result, second: { contactId: second.contactId, threadId: second.threadId, rows: second.rows } };
+  return {
+    ...result,
+    second: { contactId: second.contactId, threadId: second.threadId, rows: second.rows },
+  };
 }
 
 /**
@@ -735,7 +752,9 @@ async function employee(tx: Tx, s: Shared, label: string): Promise<PrivacyEmploy
   const userId = await user(tx, marker, [1]);
   add(rows, 'principals', userId);
   add(rows, 'users', userId);
-  const [role] = await tx<{ id: string }[]>`select id from user_entity_roles where user_id = ${userId}`;
+  const [role] = await tx<
+    { id: string }[]
+  >`select id from user_entity_roles where user_id = ${userId}`;
   add(rows, 'user_entity_roles', role?.id ?? '');
   const employeeId = newId();
   const shift = newId();

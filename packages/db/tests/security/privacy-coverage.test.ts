@@ -42,7 +42,10 @@ async function catalogueTables(
 }
 
 /** The tables with no entry, and the person-shaped columns no entry accounts for. */
-function problems(tables: readonly CatalogueTable[]): { unclassified: string[]; columns: string[] } {
+function problems(tables: readonly CatalogueTable[]): {
+  unclassified: string[];
+  columns: string[];
+} {
   const byName = new Map<string, PrivacyCoverageEntry>(PRIVACY_COVERAGE.map((e) => [e.table, e]));
   const unclassified: string[] = [];
   const columns: string[] = [];

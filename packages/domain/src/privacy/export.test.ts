@@ -213,9 +213,16 @@ describe('the privacy export of the later parts', () => {
         policyLimit: '7777.00',
       },
     ],
-    incentives: [{ month: '2026-11-01', kind: 'accrual', state: 'open', amount: '1500.00', rate: '0.0333' }],
+    incentives: [
+      { month: '2026-11-01', kind: 'accrual', state: 'open', amount: '1500.00', rate: '0.0333' },
+    ],
     payments: [
-      { order: 'SS/SO/2026-27/0001', amount: '1.00', paidOn: '2026-11-04', source: 'tally_receipt' },
+      {
+        order: 'SS/SO/2026-27/0001',
+        amount: '1.00',
+        paidOn: '2026-11-04',
+        source: 'tally_receipt',
+      },
     ],
   };
   const files = unzip(buildPrivacyExport(later, COPY).bytes);
@@ -235,7 +242,9 @@ describe('the privacy export of the later parts', () => {
   });
 
   it('writes the day and the way a payment came', () => {
-    expect(files.get('payments.csv')).toContain('SS/SO/2026-27/0001,,1.00,,,,04-11-2026,Tally receipt,');
+    expect(files.get('payments.csv')).toContain(
+      'SS/SO/2026-27/0001,,1.00,,,,04-11-2026,Tally receipt,',
+    );
     expect(files.get('incentives.csv')).toContain('01-11-2026,Accrual,Open,1500.00');
   });
 });
