@@ -37,6 +37,8 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+export * from './inventory/dcr';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
@@ -65,6 +67,8 @@ export * from './dto/list-sort';
 export * from './dto/search';
 export * from './dto/sizing';
 export * from './dto/quote';
+// AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
+export * from './dto/quote-suggestion';
 export * from './dto/sales-order';
 export * from './dto/home';
 export * from './commands/org/update-entity';

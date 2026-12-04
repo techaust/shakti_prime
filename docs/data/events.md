@@ -56,7 +56,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-126 types, 53 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+126 types, 54 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -78,7 +78,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`crm.opportunity.reopened`](#crmopportunityreopened) | A nurtured or lost lead was opened again at its pipeline's first open stage: by a person, by a call on a nurtured lead that ends in a callback or a qualified outcome (`calls.call.log` runs `crm.opportunity.reopen`), or because a repeat enquiry joined a lead in nurture (CRM-03), which `crm.lead.create` does by running `crm.opportunity.reopen`. An import batch is listed because it runs `crm.lead.create` for its rows, but a row never joins a lead. | `calls.call.log`, `crm.enquiry.take`, `crm.lead.create`, `crm.opportunity.reopen`, `imports.job.commit_batch` | none |
 | [`crm.opportunity.won`](#crmopportunitywon) | An open lead was closed as won. | `crm.opportunity.win` | none |
 | [`crm.opportunity.lost`](#crmopportunitylost) | An open or nurtured lead was closed as lost with a reason code. | `calls.call.log`, `crm.opportunity.lose` | none |
-| [`crm.sizing.recorded`](#crmsizingrecorded) | A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not. | `crm.sizing.record` | none |
+| [`crm.sizing.recorded`](#crmsizingrecorded) | A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not. | `crm.sizing.record` | `POST /api/v1/workers/outbox/crm.sizing.recorded` (QStash URL group `evt-crm.sizing.recorded`) |
 | [`crm.loan.created`](#crmloancreated) | A customer's loan was applied for on an order, with what it holds back. | `crm.loan.create` | none |
 | [`crm.loan.sanctioned`](#crmloansanctioned) | The lender sanctioned a customer's loan for an amount. | `crm.loan.sanction` | `POST /api/v1/workers/outbox/crm.loan.sanctioned` (QStash URL group `evt-crm.loan.sanctioned`) |
 | [`crm.loan.disbursed`](#crmloandisbursed) | The lender paid out a customer's sanctioned loan. | `crm.loan.disburse` | `POST /api/v1/workers/outbox/crm.loan.disbursed` (QStash URL group `evt-crm.loan.disbursed`) |
@@ -118,7 +118,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.reservation.lapsed`](#inventoryreservationlapsed) | The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.lapsed` (QStash URL group `evt-inventory.reservation.lapsed`) |
 | [`inventory.reservation.expiring`](#inventoryreservationexpiring) | An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.expiring` (QStash URL group `evt-inventory.reservation.expiring`) |
 | [`inventory.dispatch.departed`](#inventorydispatchdeparted) | A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once. | `inventory.dispatch.depart` | `POST /api/v1/workers/outbox/inventory.dispatch.departed` (QStash URL group `evt-inventory.dispatch.departed`) |
-| [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched. | `inventory.dispatch.deliver` | none |
+| [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched. | `inventory.dispatch.deliver`, `inventory.dispatch.arrive` | none |
 | [`inventory.eway.alert`](#inventoryewayalert) | A dispatch on the road has an e-way bill lapsing within the warning hours, or lapsed: the dispatch's maker and the company's Inventory Managers are told, once a stage of each bill (INV-05). | `inventory.eway.watch` | `POST /api/v1/workers/outbox/inventory.eway.alert` (QStash URL group `evt-inventory.eway.alert`) |
 | [`inventory.dispatch.cancelled`](#inventorydispatchcancelled) | A dispatch not yet gone was cancelled; its picked stock went back to its bins. | `inventory.dispatch.cancel` | none |
 | [`inventory.warranty.raised`](#inventorywarrantyraised) | A warranty claim was raised on a customer, or on the serial they reported. | `inventory.warranty.raise` | none |

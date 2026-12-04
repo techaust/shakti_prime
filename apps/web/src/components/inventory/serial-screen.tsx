@@ -6,11 +6,12 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { formatDate } from '../../screens/format';
+import { formatDate, formatDateTime } from '../../screens/format';
 import { stockCardHref } from '../../screens/inventory';
 import { Page } from '../shell/page';
 import { MovementsTable } from './movements-table';
 import { RaiseClaimButton } from './raise-claim-button';
+import { RecordCertificateButton } from './serial-dcr';
 import { useSerialStateText } from './use-inventory-text';
 
 // Loaded when a label is asked for, so the page's own script stays inside its budget.
@@ -27,12 +28,15 @@ export function SerialScreen({
   company,
   canPrint,
   canRaiseClaim = false,
+  canChangeCertificate = false,
 }: {
   serial: SerialDto;
   company: string;
   canPrint: boolean;
   /** R3: the caller raises warranty claims, and the serial is with its customer. */
   canRaiseClaim?: boolean;
+  /** J8: the caller records a DCR item's certificate number (`inventory.stock.adjust`). */
+  canChangeCertificate?: boolean;
 }) {
   const t = useTranslations('inventory.serial');
   const labels = useTranslations('inventory.labels');
@@ -67,6 +71,19 @@ export function SerialScreen({
         ? t('notSet')
         : formatDate(serial.supplierWarrantyUntil),
     ],
+    // J8: a DCR panel's certificate number, the item's ALMM reference and the gate's pass.
+    ...(serial.isDcr
+      ? ([
+          [t('dcrCertificate'), serial.dcrCertificateNo ?? t('dcrNotRecorded')],
+          [t('almmRef'), serial.almmRef ?? t('notSet')],
+          [
+            t('dcrValidatedAt'),
+            serial.dcrValidatedAt === null
+              ? t('dcrNotValidated')
+              : formatDateTime(serial.dcrValidatedAt),
+          ],
+        ] as [string, string][])
+      : []),
   ];
   return (
     <Page
@@ -79,6 +96,14 @@ export function SerialScreen({
             <RaiseClaimButton
               entityId={serial.entityId}
               on={{ kind: 'serial', serialId: serial.id, serialNo: serial.serialNo }}
+            />
+          ) : null}
+          {canChangeCertificate && serial.isDcr ? (
+            <RecordCertificateButton
+              entityId={serial.entityId}
+              serials={[{ id: serial.id, serialNo: serial.serialNo }]}
+              current={serial.dcrCertificateNo}
+              label={serial.dcrCertificateNo === null ? t('dcrRecord') : t('dcrChange')}
             />
           ) : null}
           {canPrint ? (

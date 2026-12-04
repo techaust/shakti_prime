@@ -213,6 +213,8 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// J8 DCR/ALMM and loan gates on dispatch
+import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -431,6 +433,11 @@ import { remindVisits } from '../commands/projects/visit-remind';
 import { attachHandoverKit, prepareHandoverKit } from '../commands/projects/handover-kit';
 import { renewCmc } from '../commands/projects/cmc-renew';
 import { remindCmc } from '../commands/projects/cmc-remind';
+// F3 field jobs in the app.
+import { arriveDispatch } from '../commands/inventory/dispatch-arrive';
+import { signHandover } from '../commands/projects/handover-sign';
+import { saveSurvey, submitSurvey } from '../commands/projects/survey';
+import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
@@ -584,6 +591,8 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
+  [setSerialDcrCertificate.name]: setSerialDcrCertificate,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,
@@ -867,6 +876,13 @@ export const commands = Object.freeze({
   [attachHandoverKit.name]: attachHandoverKit,
   [renewCmc.name]: renewCmc,
   [remindCmc.name]: remindCmc,
+  // F3 field jobs in the app.
+  [saveSurvey.name]: saveSurvey,
+  [submitSurvey.name]: submitSurvey,
+  [addSurveyPhoto.name]: addSurveyPhoto,
+  [removeSurveyPhoto.name]: removeSurveyPhoto,
+  [signHandover.name]: signHandover,
+  [arriveDispatch.name]: arriveDispatch,
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
   [publishIncentiveRule.name]: publishIncentiveRule,
   [archiveIncentiveRule.name]: archiveIncentiveRule,

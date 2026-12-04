@@ -261,6 +261,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // FN5: job costs and a month's reimbursements are written by their definers alone.
     job_cost_entries: { i: false, u: false },
     expense_reimbursements: { i: false, u: false },
+    // FN6: a budget is written by its trigger alone.
+    job_budgets: { i: false, u: false },
     // HR3: rules, closed months and the incentive ledger are written by the HR3 definers alone,
     // and never changed but a month's confirmation (incentives.test.ts).
     incentive_rules: { i: false, u: false },
@@ -336,6 +338,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     discom_packs: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
+    // F3: a survey changes only in its answers and state, a photo only in its removal (column
+    // grants); a signature is append-only (field-jobs tests).
+    surveys: { i: true, u: false },
+    survey_photos: { i: true, u: false },
+    project_signatures: { i: true, u: false },
   };
 
   /**
@@ -667,6 +674,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dial_facts(uuid,uuid)',
       // J10: a pack for the electricity company, the render worker's print loader.
       'app.discom_pack_for_print(uuid)',
+      // J8: a dispatch's DCR serial check for its sheet, for its stock readers and dispatchers.
+      'app.dispatch_dcr_problems(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
@@ -705,6 +714,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.ingest_key_find(text)',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
+      // F3: the deliveries of the caller's own jobs, with what was issued on each.
+      'app.job_dispatches(uuid[])',
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
@@ -732,7 +743,11 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
+      // F3: the customer's phone's last four digits and the manager's name.
+      'app.project_contacts(uuid[])',
       'app.project_customers(uuid[])',
+      // J8: a project's DCR serial check for `material.delivered`, for the project's readers.
+      'app.project_dcr_problems(uuid)',
       // J11: the Handover tab's installed serials and its two WhatsApp messages.
       'app.project_handover_serials(uuid)',
       'app.project_is_mine(uuid)',

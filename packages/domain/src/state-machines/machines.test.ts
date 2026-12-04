@@ -26,6 +26,7 @@ import { scheduleSlotMachine } from './machines/schedule-slot';
 import { reservationMachine } from './machines/reservation';
 import { serialMachine } from './machines/serial';
 import { stockCountMachine } from './machines/stock-count';
+import { surveyMachine } from './machines/survey';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { subsidyGateMachine } from './machines/subsidy-gate';
@@ -305,6 +306,8 @@ const FIXTURES: Fixture[] = [
     record: { submittedBy: newId(), answersComplete: true },
     params: { reason: 'the earthing photo is blurred' },
   },
+  // F3: a survey with every field answered.
+  { machine: surveyMachine, record: { missing: [] }, params: {} },
   {
     machine: tallyVoucherMachine,
     record: { matchFound: true, inSnapshot: false },
@@ -870,6 +873,23 @@ const GUARDS: GuardCase[] = [
     record: { arrivalPhotoFileId: null },
     code: 'validation_failed',
     reason: 'arrival_photo_missing',
+  },
+  {
+    fixture: 'dispatch',
+    from: 'in_transit',
+    event: 'arrive',
+    record: { arrivalPhotoFileId: null },
+    code: 'validation_failed',
+    reason: 'arrival_photo_missing',
+  },
+  // F3 site survey
+  {
+    fixture: 'survey',
+    from: 'open',
+    event: 'submit',
+    record: { missing: ['flowLph'] },
+    code: 'validation_failed',
+    reason: 'survey_incomplete',
   },
   // Standard project
   {

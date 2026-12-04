@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react';
+import type { Position } from '../capture/capture';
+import { deviceCapture, type Capture } from '../capture/device';
+import { Body, Button, Notice, Screen } from '../components/ui';
+import { t, type MessageKey } from '../i18n';
+import { useSyncEngine } from '../sync/sync-context';
+import { recordArrival } from './job-actions';
+import { istDay, istTime, useJobRecords, waitingFor } from './job-records';
+import { Card, PositionLine } from './parts';
+
+/** A quantity as people read it: `2.000` → `2`, `1.500` → `1.5`. */
+const plain = (qty: string) => String(Number(qty));
+
+/**
+ * The material of a job (docs/03-roadmap-appendix/phase4.md §8.4, §14): each delivery for the job
+ * that has left the store, with its challan, vehicle and driver's name, and what was sent on it with
+ * the serial numbers, never a value or a cost. For a delivery on the way, Record arrival takes the
+ * photo of the material at the site (`inventory.dispatch.arrive`); it works offline.
+ */
+export function MaterialScreen({
+  projectId,
+  onBack,
+  capture = deviceCapture,
+}: {
+  projectId: string;
+  onBack: () => void;
+  capture?: Capture;
+}) {
+  const engine = useSyncEngine();
+  const [version, setVersion] = useState(0);
+  const records = useJobRecords(engine, undefined, version);
+  const [camera, setCamera] = useState<string | undefined>(undefined);
+  const [position, setPosition] = useState<Position | undefined>(undefined);
+  useEffect(() => {
+    void capture.position().then(setPosition);
+  }, [capture]);
+  const project = records.projects.find((p) => p.id === projectId);
+  const deliveries = records.material
+    .filter((m) => m.projectId === projectId)
+    .sort((a, b) => a.dispatchNo - b.dispatchNo);
+
+  if (camera !== undefined && project !== undefined) {
+    const dispatchId = camera;
+    return (
+      <Screen title={t('material.title')}>
+        <Body>{t('material.arrivalIntro')}</Body>
+        <PositionLine position={position} />
+        <capture.Camera
+          facing="back"
+          onTaken={(photo) => {
+            setCamera(undefined);
+            void recordArrival(engine, {
+              entityId: project.entityId,
+              projectId,
+              dispatchId,
+              photo,
+              position,
+              at: capture.now().toISOString(),
+            }).then(() => {
+              setVersion((v) => v + 1);
+            });
+          }}
+          onCancel={() => {
+            setCamera(undefined);
+          }}
+        />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen title={t('material.title')}>
+      <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      <Body muted>{t('material.intro')}</Body>
+      {deliveries.length === 0 ? <Body>{t('material.none')}</Body> : null}
+      {deliveries.map((d) => {
+        const waiting =
+          waitingFor(records, 'inventory.dispatch.arrive', (w) => w.recordId === d.id).length > 0;
+        return (
+          <Card key={d.id}>
+            <Body>
+              {d.challanNo === null
+                ? t('material.noChallan', { number: d.dispatchNo })
+                : t('material.challan', { number: d.challanNo })}
+            </Body>
+            <Body muted>
+              {d.state === 'delivered' ? t('material.delivered') : t('material.inTransit')}
+            </Body>
+            {d.departedAt === null ? null : (
+              <Body muted>
+                {t('material.left', {
+                  time: `${istDay(d.departedAt)} ${istTime(d.departedAt)}`,
+                })}
+              </Body>
+            )}
+            {d.vehicleNo === null ? null : (
+              <Body muted>{t('material.vehicle', { number: d.vehicleNo })}</Body>
+            )}
+            {d.driverName === null ? null : (
+              <Body muted>{t('material.driver', { name: d.driverName })}</Body>
+            )}
+            {d.lines.map((line) => (
+              <Body key={line.itemId}>
+                {t('material.line', {
+                  name: line.name,
+                  qty: plain(line.qty),
+                  unit: t(`material.units.${line.unit}` as MessageKey),
+                })}
+                {line.serialNos.length === 0
+                  ? ''
+                  : `\n${t('material.serials', { serials: line.serialNos.join(', ') })}`}
+              </Body>
+            ))}
+            {waiting ? <Notice tone="info">{t('material.arrivalWaiting')}</Notice> : null}
+            {d.state === 'in_transit' && !waiting && project?.state === 'active' ? (
+              <Button
+                label={t('material.recordArrival')}
+                onPress={() => {
+                  setCamera(d.id);
+                }}
+              />
+            ) : null}
+          </Card>
+        );
+      })}
+    </Screen>
+  );
+}

@@ -560,6 +560,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // J8: a serial's DCR certificate number is corrected by a person.
+  'inventory.serial.dcr_certificate.set': {
+    entityId: 1,
+    serialIds: [newId()],
+    certificateNo: 'DCR/REFUSED/1',
+    reason: 'Refused correction',
+  },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {
@@ -992,6 +999,41 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
   'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
+  // F3 field jobs in the app.
+  'projects.survey.save': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    answers: { roofAreaSqm: 40 },
+    editedAt: { roofAreaSqm: '2026-11-30T05:30:00.000Z' },
+  },
+  'projects.survey.submit': { entityId: 1, projectId: newId(), surveyId: newId() },
+  'projects.survey.photo.add': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+    fileId: newId(),
+  },
+  'projects.survey.photo.remove': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+  },
+  'projects.handover.sign': {
+    entityId: 1,
+    projectId: newId(),
+    signatureId: newId(),
+    fileId: newId(),
+    signerName: 'Customer at the site',
+  },
+  'inventory.dispatch.arrive': {
+    entityId: 1,
+    projectId: newId(),
+    dispatchId: newId(),
+    arrivalPhotoFileId: newId(),
+  },
   'projects.crew.save': {
     entityId: 1,
     name: 'North crew',

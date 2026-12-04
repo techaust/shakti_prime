@@ -215,7 +215,7 @@ export const projectSuryaGharMachine = defineMachine<
       to: 'installation',
       permission: 'projects.write',
       guard: dcrSerials,
-      note: "The dispatch machine also refuses to leave `ready` with unvalidated DCR serials. Until J8 checks each serial, the order's solar modules must all be DCR items (question 5 (a)).",
+      note: "The order's solar modules must all be DCR items (question 5 (a)), and every module serial that went out on the order's departed and delivered dispatches DCR-valid, at least one (J8, `app.project_dcr_problems()`); the dispatch machine refuses to leave `ready` with the same serials.",
     },
     {
       from: ['installation'],

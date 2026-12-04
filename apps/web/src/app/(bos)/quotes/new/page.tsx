@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { quoteSuggestion } from '../../../../actions/agents';
 import { loadQuoteBuilder } from '../../../../actions/quotes';
 import { QuoteBuilder } from '../../../../components/quotes/quote-builder';
 import { FailureMessage } from '../../../../components/screens/failure';
@@ -29,7 +30,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * The quote builder of one lead (docs/03-roadmap-appendix/phase1.md §7.3), opened from the lead on Account 360:
  * `?company=<company>&lead=<lead>`. A lead the caller may not read, or an address that names none,
- * shows the not-found screen.
+ * shows the not-found screen. AG1: `&suggestion=<inbox item>` opens it filled in with the Sizing &
+ * Quote agent's suggestion for that lead, read under the caller; a suggestion of another lead, or
+ * one already decided or out of the caller's inbox, shows the not-found screen too.
  */
 export default async function NewQuotePage({
   searchParams,
@@ -40,10 +43,30 @@ export default async function NewQuotePage({
   const query = await searchParams;
   const entityId = companyParam(query.company);
   const lead = Array.isArray(query.lead) ? query.lead[0] : query.lead;
+  const itemId = Array.isArray(query.suggestion) ? query.suggestion[0] : query.suggestion;
   if (entityId === undefined || lead === undefined || !UUID.test(lead)) notFound();
+  if (itemId !== undefined && !UUID.test(itemId)) notFound();
   const t = await getTranslations('quotes');
-  const builder = await loadQuoteBuilder({ entityId, opportunityId: lead });
+  const [builder, suggestion] = await Promise.all([
+    loadQuoteBuilder({ entityId, opportunityId: lead }),
+    itemId === undefined ? undefined : quoteSuggestion({ entityId, itemId }),
+  ]);
   if (!builder.ok && ['lead_missing', 'forbidden'].includes(builder.error)) notFound();
+  if (
+    suggestion !== undefined &&
+    (suggestion.ok
+      ? suggestion.data.opportunityId !== lead
+      : ['inbox_item_missing', 'forbidden'].includes(suggestion.error))
+  ) {
+    notFound();
+  }
+  if (suggestion?.ok === false) {
+    return (
+      <Page title={t('builder.pageTitle')} width="detail">
+        <FailureMessage failure={firstFailure(suggestion)} />
+      </Page>
+    );
+  }
   return builder.ok ? (
     <Page
       title={t('builder.for', { name: builder.data.customerName })}
@@ -57,7 +80,10 @@ export default async function NewQuotePage({
         </Button>
       }
     >
-      <QuoteBuilder builder={builder.data} />
+      <QuoteBuilder
+        builder={builder.data}
+        {...(suggestion?.ok === true ? { suggestion: suggestion.data } : {})}
+      />
     </Page>
   ) : (
     <Page title={t('builder.pageTitle')} width="detail">

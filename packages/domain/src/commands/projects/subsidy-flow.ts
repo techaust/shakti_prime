@@ -5,12 +5,14 @@ import {
   SubsidyFlowDto,
   SubsidyProjectInput,
   UpdateSubsidyApplicationInput,
+  type DcrProblemsDto,
   type SubsidyStage,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { projectDcrProblems } from '../../queries/inventory/dispatch-gates';
 import { readGates, readSubsidyFlow, stageMissingDocuments } from '../../queries/projects/subsidy';
 import { dcrRule } from '../../sizing/rules';
 import { transition } from '../../state-machines/define-machine';
@@ -45,7 +47,7 @@ import {
  * for any other path. People only: no agent moves a subsidy flow in Phase 4.
  */
 
-/** The DCR facts of the order's solar modules (until J8 checks each serial, question 5 (a)). */
+/** The DCR facts of the order's solar modules (question 5 (a)); J8 checks each serial after it. */
 async function modulesAreDcr(
   ctx: CommandContext,
   flow: LockedFlow,
@@ -74,6 +76,7 @@ async function stageRecord(
   record: ProjectSuryaGharRecord;
   missing: string[];
   dcr: Awaited<ReturnType<typeof modulesAreDcr>>;
+  serials: DcrProblemsDto | null;
 }> {
   const app = flow.application;
   const stage = stageOf(app);
@@ -84,6 +87,12 @@ async function stageRecord(
   const gates = await readGates(ctx.tx, app.id);
   const dcr =
     event === 'material.delivered' ? await modulesAreDcr(ctx, flow) : { ok: true as const };
+  // J8: every solar module serial that went out on the order's departed and delivered dispatches
+  // is DCR-valid, and at least one went out (app.project_dcr_problems()).
+  const serials =
+    event === 'material.delivered' && dcr.ok
+      ? await projectDcrProblems(ctx, flow.project.id)
+      : null;
   return {
     record: {
       state: stage,
@@ -91,11 +100,12 @@ async function stageRecord(
       documentsComplete: missing.length === 0,
       gateApproved: gates.some((g) => g.gate === stage && g.state === 'approved'),
       sanctionedLoadKw: app.sanctionedLoadKw,
-      dcrSerialsValidated: dcr.ok,
+      dcrSerialsValidated: dcr.ok && (serials === null || serials.problems.length === 0),
       subsidyCredited: (creditedOn ?? app.subsidyCreditedOn) !== null,
     },
     missing,
     dcr,
+    serials,
   };
 }
 
@@ -146,7 +156,12 @@ async function moveStage(
   options: MoveOptions = {},
 ): Promise<StageMoved> {
   const flow = await lockFlow(ctx, input.entityId, input.projectId);
-  const { record, missing, dcr } = await stageRecord(ctx, flow, event, options.creditedOn ?? null);
+  const { record, missing, dcr, serials } = await stageRecord(
+    ctx,
+    flow,
+    event,
+    options.creditedOn ?? null,
+  );
   let moved;
   try {
     moved = transition(projectSuryaGharMachine, record, event, {
@@ -163,10 +178,32 @@ async function moveStage(
       error.details?.reason === 'dcr_serials_unvalidated' &&
       !dcr.ok
     ) {
-      // Until J8 checks each serial, the order's panels are what is refused (question 5 (a)).
+      // The order's panels are refused first (question 5 (a)).
       throw new DomainError('conflict', error.message, {
         reason:
           dcr.because === 'no_modules' ? 'subsidy_modules_missing' : 'subsidy_modules_not_dcr',
+      });
+    }
+    if (
+      error instanceof DomainError &&
+      error.details?.reason === 'dcr_serials_unvalidated' &&
+      serials !== null
+    ) {
+      // J8: no panel gone out yet is said as such, not as a serial left unchecked.
+      if (
+        serials.problems.length > 0 &&
+        serials.problems.every((p) => p.reason === 'dcr_serials_none')
+      ) {
+        throw new DomainError('conflict', error.message, { reason: 'dcr_serials_none' });
+      }
+      // Then each serial that went out, named by its reason, item and serial number.
+      throw new DomainError('conflict', error.message, {
+        reason: 'dcr_serials_unvalidated',
+        problems: serials.problems.map((p) => ({
+          reason: p.reason,
+          itemId: p.itemId,
+          serialNo: p.serialNo,
+        })),
       });
     }
     throw error;
@@ -366,8 +403,9 @@ export const signSubsidyAgreement = defineCommand({
 });
 
 /**
- * `material.delivered`: the material reached the site. Until J8 validates each serial, every
- * solar module on the order must be a DCR item (`dcrRule`, question 5 (a)).
+ * `material.delivered`: the material reached the site. Every solar module on the order must be a
+ * DCR item (`dcrRule`, question 5 (a)), and every module serial that went out on the order's
+ * departed and delivered dispatches DCR-valid, at least one (J8, `app.project_dcr_problems()`).
  */
 export const deliverSubsidyMaterial = defineCommand({
   name: 'projects.subsidy.material.deliver',
@@ -377,7 +415,11 @@ export const deliverSubsidyMaterial = defineCommand({
   input: SubsidyProjectInput,
   output: SubsidyFlowDto,
   auditFields: [...STAGE_AUDIT_FIELDS],
-  constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
+  // J8: the guard's serial check, raced by a change of the serials.
+  constraintReasons: {
+    ...SUBSIDY_CONSTRAINT_REASONS,
+    dcr_serials_unvalidated: 'dcr_serials_unvalidated',
+  },
   async handler(ctx, input) {
     const moved = await moveStage(ctx, input, 'material.delivered');
     ctx.emit({ type: 'projects.subsidy.stage_moved', ...moved.event });

@@ -67,6 +67,8 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
 // D2 dispatch.
 import { ensureDispatchJourneys } from './dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+import { ensureDispatchGateJourneys } from './dispatch-gates';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
@@ -92,6 +94,10 @@ import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
 // J11 handover, warranty and the CMC register
 import { ensureHandoverJourneys } from './project-handover';
+// F3 field jobs in the app
+import { ensureFieldJobJourneys } from './field-jobs';
+// FN6 job costing
+import { ensureJobCostJourneys } from './job-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
@@ -105,6 +111,8 @@ import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
 // AU1 the sign-off journey.
 import { ensureAutonomyJourney } from './autonomy';
+// AG1 the Sizing & Quote agent's suggested quotes.
+import { ensureSizingAgentJourneys } from './sizing-agent';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -949,6 +957,10 @@ const quotes = await ensureQuoteJourneys(ids.executive ?? '');
 progress('the vendors and their quotes');
 await ensureProcurementJourneys(ids.executive ?? '');
 
+// AG1: the Sizing & Quote agent's suggested quotes, priced from the quote journeys' items.
+progress('the sizing agent’s suggested quotes');
+await ensureSizingAgentJourneys(ids.executive ?? '', ids.converter ?? '');
+
 progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
@@ -1041,6 +1053,14 @@ await ensureSubsidyJourneys({
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',
 });
+// J8: the loan-gated and DCR-gated orders and the DCR panels to receive, after the stock,
+// purchase order and dispatch journeys.
+progress('the dispatch gate journeys');
+await ensureDispatchGateJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
 // J10 DISCOM packs
 progress('the DISCOM pack journeys');
 await ensureDiscomPackJourneys({
@@ -1059,6 +1079,20 @@ progress('the handover journeys');
 await ensureHandoverJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+});
+// F3 field jobs in the app
+progress('the field job journeys');
+await ensureFieldJobJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// FN6: one job of company 1 with every kind of cost, its budget, revenue and a visit.
+progress('the job cost journeys');
+await ensureJobCostJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
 });
 // FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
 // the projects.
