@@ -103,7 +103,7 @@ describe('the privacy coverage register', () => {
     const { columns } = problems(await asMigrator(catalogueTables));
     expect(
       columns,
-      `declare the side these columns are about, or name them under checked with why, in ${REGISTER}`,
+      `declare the side these columns are about, or name them under keeps or checked with why, in ${REGISTER}`,
     ).toEqual([]);
   });
 
@@ -114,6 +114,7 @@ describe('the privacy coverage register', () => {
       const columns = new Set(tables.get(entry.table) ?? []);
       const named = [
         ...Object.keys(entry.checked ?? {}),
+        ...Object.keys(entry.keeps ?? {}),
         ...[entry.customer, entry.staff].flatMap((side) => {
           if (side === undefined) return [];
           const erase =
@@ -157,6 +158,25 @@ describe('the privacy coverage register', () => {
     });
     expect(found.unclassified).toEqual([]);
     expect(found.columns).toEqual(['attendance_events.customer_phone', 'contacts.alt_phone']);
+  });
+
+  it('fails on a person’s new column where only some rows go, added and rolled back (review 9)', async () => {
+    // Only the notes of the timeline go, only the offers not chosen, a file by its purpose, and
+    // a webhook's payload before its row: a column beside them stays, so the guard names it.
+    const found = await rolledBack(async (tx) => {
+      await tx`alter table public.activities add column caller_phone text`;
+      await tx`alter table public.visit_offers add column contact_email text`;
+      await tx`alter table public.files add column uploader_phone text`;
+      await tx`alter table public.webhook_inbox add column sender_name text`;
+      return problems(await catalogueTables(tx));
+    });
+    expect(found.unclassified).toEqual([]);
+    expect(found.columns).toEqual([
+      'activities.caller_phone',
+      'files.uploader_phone',
+      'visit_offers.contact_email',
+      'webhook_inbox.sender_name',
+    ]);
   });
 
   it('classifies every file purpose of the contracts and of files_purpose_check', async () => {

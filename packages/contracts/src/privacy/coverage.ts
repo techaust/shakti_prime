@@ -42,7 +42,9 @@ export type PrivacyLeftOutReason = (typeof PRIVACY_LEFT_OUT_REASONS)[number];
 
 /**
  * The rules that remove a table's rows on their own, each named by the trigger on
- * `app.lead_anonymise_scope` or the function that runs it. The guard checks each exists.
+ * `app.lead_anonymise_scope` or the function that runs it. The guard checks each exists. A rule
+ * with `empties` blanks only those columns at its period and leaves the row longer (or for
+ * good), so a person's column beside them is not covered by the rule (review 9).
  */
 export const PRIVACY_OWN_RULES = {
   // AU1: the agent traces of a subject named in the anonymisation scope are dropped.
@@ -53,14 +55,15 @@ export const PRIVACY_OWN_RULES = {
   attendance_selfie_sweep: { function: 'drop_attendance_selfie' },
   // Ask Shakti's conversations are removed after their period.
   ask_purge: { function: 'purge_ask_conversations' },
-  // The webhook payloads are removed once processed and past their period.
-  webhook_purge: { function: 'webhook_purge' },
+  // The webhook payloads are blanked once processed and past their period
+  // (`webhookPayloadDays`); the row, its ids and times, goes later (`webhookRowDays`).
+  webhook_purge: { function: 'webhook_purge', empties: ['payload_json'] },
   // The outbox's delivered events are removed after their period.
   outbox_purge: { function: 'purge_outbox_events' },
   // The stored answers of repeated requests are removed once they expire.
   idempotency_purge: { function: 'purge_idempotency_keys' },
-  // An import's rows and file are removed after their period.
-  import_purge: { function: 'purge_import_rows' },
+  // An import's rows are blanked and its file removed after their period.
+  import_purge: { function: 'purge_import_rows', empties: ['raw_json', 'normalised_json'] },
   // A person's copy can be opened for a while, then is removed.
   privacy_export_expiry: { function: 'expire_privacy_exports' },
 } as const;
@@ -80,6 +83,13 @@ export type PrivacyFate =
       readonly fate: 'erased';
       readonly erase: PrivacyErase;
       readonly record: PrivacyErasedRecord | null;
+      /**
+       * With `erase: 'rows'`: the erasure's SQL deletes every row about the person, not only some
+       * (its notes, the offers not chosen), so every column goes with them. Set only where the SQL
+       * was read and does so; otherwise a person's column is named under `keeps` or `checked`
+       * (review 9).
+       */
+      readonly allRows?: true;
     }
   | {
       /** Kept with its personal values blanked (none left, for a row of ids and codes). */
@@ -126,8 +136,9 @@ export interface PrivacyCoverageEntry {
   /** Columns that look like a person's data or refer to a person but hold none, each with why. */
   readonly checked?: Readonly<Record<string, string>>;
   /**
-   * Columns of a person's data that stay with the row, which no side's fate empties, each with
-   * why (review 2: a person's column on a table with a side is named, in a fate or here).
+   * Columns of a person's data that stay with the row, each with why: no side's fate empties
+   * them, or the fate deletes only some rows about the person, or a file's purpose decides
+   * (reviews 2 and 9: a person's column on a table with a side is named, in a fate or here).
    */
   readonly keeps?: Readonly<Record<string, string>>;
   /** For a table with no side: what it holds. */
@@ -181,6 +192,16 @@ function anonymised(
   return { fate: 'anonymised', columns, copy, ...(note === undefined ? {} : { note }) };
 }
 
+/** Every row about the person is deleted (`allRows`); the SQL was read for it. */
+function erasedAll(
+  record: PrivacyErasedRecord | null,
+  copy: PrivacyCopy,
+  note?: string,
+): PrivacySideCoverage {
+  const side = { fate: 'erased', erase: 'rows', record, copy, allRows: true } as const;
+  return note === undefined ? side : { ...side, note };
+}
+
 function ownRule(rule: PrivacyOwnRule, copy: PrivacyCopy, note?: string): PrivacySideCoverage {
   return { fate: 'ownRule', rule, copy, ...(note === undefined ? {} : { note }) };
 }
@@ -188,6 +209,13 @@ function ownRule(rule: PrivacyOwnRule, copy: PrivacyCopy, note?: string): Privac
 /** Someone on the staff keeps their staff record (DP1's assumption 8). */
 const staffRecord = (copy: PrivacyCopy = out('sign_in'), note?: string): PrivacySideCoverage =>
   kept('staff_record', 'staff_records', copy, note === undefined ? {} : { note });
+
+/**
+ * Where and when a field photo was taken: only a site, inspection, arrival or signature photo has
+ * one (`files_captured_check`), and each of those purposes is kept with its record.
+ */
+const FIELD_PHOTO =
+  'where and when a site, inspection, arrival or signature photo was taken, kept with its record';
 
 /** A company's own setting or reference list. */
 const SETTING = 'a company setting or reference list, about no person';
@@ -218,6 +246,13 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   {
     table: 'activities',
     customer: erased('notes', 'rows', part('timeline'), 'the notes about the customer'),
+    keeps: {
+      body: 'a note on a customer the person shares with others, kept with that customer; only a note has text, and every note of a customer erased for the person is erased',
+    },
+    checked: {
+      payload_json:
+        'ids, codes and counts only; the timeline refuses a name, a number or free text',
+    },
   },
   {
     table: 'agent_actions',
@@ -313,7 +348,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   { table: 'composite_supply_rules', holds: SETTING },
   { table: 'consents', customer: kept('consents', 'consent_proof', part('consents')) },
-  { table: 'contact_phones', customer: erased('phones', 'rows', part('phones')) },
+  {
+    table: 'contact_phones',
+    customer: erasedAll('phones', part('phones'), 'every phone of every person erased'),
+  },
   { table: 'contacts', customer: erased('people', ['name', 'email'], part('people')) },
   {
     table: 'copilot_notes',
@@ -323,6 +361,9 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       out('internal_note'),
       'the Caller Co-pilot’s notes on an erased lead',
     ),
+    keeps: {
+      body: 'the Co-pilot’s note on a lead the erasure keeps (a customer the person shares with others), kept with that lead',
+    },
   },
   {
     table: 'crew_members',
@@ -431,6 +472,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     table: 'files',
     customer: { fate: 'byPurpose', copy: part('media') },
     staff: { fate: 'byPurpose', copy: out('sign_in') },
+    keeps: {
+      captured_at: FIELD_PHOTO,
+      captured_lat: FIELD_PHOTO,
+      captured_lng: FIELD_PHOTO,
+      captured_accuracy_m: FIELD_PHOTO,
+    },
     checked: { name: 'the file’s name as uploaded; it follows its purpose' },
   },
   { table: 'goods_receipt_line_rates', holds: STOCK },
@@ -444,6 +491,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       ...BY_SCHEME,
       erasedWhole: 'rows',
     }),
+    keeps: {
+      last4:
+        'the last four digits of a kept customer’s identity paper (never the whole number), kept with the paper',
+    },
   },
   {
     table: 'import_jobs',
@@ -526,6 +577,9 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       'the notices about an erased lead, chat, task or customer',
     ),
     staff: staffRecord(out('no_personal_value'), 'the notices a staff member received'),
+    checked: {
+      payload_json: 'the ids a notice’s link is made from, never a name, a number or free text',
+    },
   },
   {
     table: 'opportunities',
@@ -955,29 +1009,40 @@ export function isPersonDataColumn(column: string): boolean {
   );
 }
 
-/** True when a side's fate says what happens to the column: its rows go, or it is named. */
+/**
+ * True when a side's fate says what happens to the column: every row about the person goes, or
+ * the column is named. Rows deleted only in part (`erase: 'rows'` without `allRows`, or
+ * `erasedWhole: 'rows'`, which a kept customer keeps) and a file's purpose cover no column
+ * (review 9); a rule covers its rows, or only the columns it `empties`.
+ */
 function fateCovers(side: PrivacySideCoverage | undefined, column: string): boolean {
   if (side === undefined) return false;
   const names = (erase: PrivacyErase | undefined): boolean =>
-    erase === 'rows' || (erase?.some((c) => c === column || c.startsWith(`${column}.`)) ?? false);
+    erase !== undefined &&
+    erase !== 'rows' &&
+    erase.some((c) => c === column || c.startsWith(`${column}.`));
   switch (side.fate) {
     case 'erased':
-      return names(side.erase);
+      return side.erase === 'rows' ? side.allRows === true : names(side.erase);
     case 'anonymised':
       return side.columns.includes(column);
     case 'kept':
       return names(side.erasedWhole);
-    case 'ownRule':
+    case 'ownRule': {
+      const rule = PRIVACY_OWN_RULES[side.rule];
+      return 'empties' in rule ? names(rule.empties) : true;
+    }
     case 'byPurpose':
-      return true;
+      return false;
   }
 }
 
 /**
  * The person-shaped columns of a table its entry does not account for: a reference to a side the
- * entry does not declare, or a person's data that no side's fate names (every column goes with
- * erased rows, a rule or a file's purpose), unless the entry names the column under `checked`
- * (no person's data) or `keeps` (a person's data kept with the row, with why).
+ * entry does not declare, or a person's data that no side's fate covers (every row about the
+ * person deleted, the column emptied, or the rows taken by a rule), unless the entry names the
+ * column under `checked` (no person's data) or `keeps` (a person's data kept with the row, with
+ * why).
  */
 export function unaccountedPersonColumns(
   entry: PrivacyCoverageEntry,

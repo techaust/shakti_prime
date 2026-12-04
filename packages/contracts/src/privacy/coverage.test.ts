@@ -49,12 +49,26 @@ describe('PRIVACY_COVERAGE', () => {
     }
   });
 
-  it('names a reason for every column it lets pass', () => {
+  it('names a reason for every column it lets pass, under checked or keeps but not both', () => {
     for (const entry of PRIVACY_COVERAGE) {
-      for (const [column, why] of Object.entries(entry.checked ?? {})) {
+      for (const [column, why] of [
+        ...Object.entries(entry.checked ?? {}),
+        ...Object.entries(entry.keeps ?? {}),
+      ]) {
         expect(why.trim().length, `${entry.table}.${column}`).toBeGreaterThan(5);
       }
+      const both = Object.keys(entry.keeps ?? {}).filter((c) => entry.checked?.[c] !== undefined);
+      expect(both, entry.table).toEqual([]);
     }
+  });
+
+  it('says every row goes only for rows erased (review 9)', () => {
+    const allRows = sides().filter(({ side }) => side.fate === 'erased' && side.allRows === true);
+    for (const { name, side } of allRows) {
+      expect(side.fate === 'erased' && side.erase, name).toBe('rows');
+    }
+    // The phones are the one table whose SQL deletes every row about the person.
+    expect(allRows.map(({ name }) => name)).toEqual(['contact_phones']);
   });
 
   it('uses only the answer’s records and reasons, and the copy’s parts', () => {
@@ -125,7 +139,8 @@ describe('unaccountedPersonColumns', () => {
         { table: 'x', staff: { fate: 'byPurpose', copy: { leftOut: 'sign_in' } } },
         ['employee_id', 'account_id', 'driver_name'],
       ),
-    ).toEqual(['account_id']);
+      // A file's purpose decides the file, not a column beside it (review 9).
+    ).toEqual(['account_id', 'driver_name']);
     expect(
       unaccountedPersonColumns({ table: 'x', holds: 'test', checked: { name: 'a product' } }, [
         'name',
@@ -170,12 +185,50 @@ describe('unaccountedPersonColumns', () => {
         'dob',
       ]),
     ).toEqual(['customer_phone', 'mobile_no', 'aadhaar_last4', 'dob']);
-    // Rows erased whole, or left to a rule, take every column with them.
+  });
+
+  it('counts rows as covering a column only when every row about the person goes (review 9)', () => {
+    const copy = { leftOut: 'internal_note' } as const;
+    const columns = ['id', 'name', 'body_text'];
+    // Every row about the person deleted, or left to a rule that takes the rows.
     const gone = {
       table: 'x',
-      customer: { fate: 'erased', erase: 'rows', record: null, copy: { leftOut: 'internal_note' } },
+      customer: { fate: 'erased', erase: 'rows', allRows: true, record: null, copy },
     } as const;
-    expect(unaccountedPersonColumns(gone, ['name', 'body_text'])).toEqual([]);
+    expect(unaccountedPersonColumns(gone, columns)).toEqual([]);
+    const ruled = { table: 'x', customer: { fate: 'ownRule', rule: 'ask_purge', copy } } as const;
+    expect(unaccountedPersonColumns(ruled, columns)).toEqual([]);
+    // Only some rows deleted (the notes, the offers not chosen), or deleted only for a customer
+    // erased whole, or a file's purpose: each person's column is named until kept or checked.
+    const some = {
+      table: 'x',
+      customer: { fate: 'erased', erase: 'rows', record: null, copy },
+    } as const;
+    expect(unaccountedPersonColumns(some, columns)).toEqual(['name', 'body_text']);
+    expect(
+      unaccountedPersonColumns({ ...some, keeps: { name: 'kept with the customer' } }, columns),
+    ).toEqual(['body_text']);
+    const whole = {
+      table: 'x',
+      customer: {
+        fate: 'kept',
+        record: 'documents',
+        reason: 'tax_records',
+        erasedWhole: 'rows',
+        copy,
+      },
+    } as const;
+    expect(unaccountedPersonColumns(whole, columns)).toEqual(['name', 'body_text']);
+    const byPurpose = { table: 'x', customer: { fate: 'byPurpose', copy } } as const;
+    expect(unaccountedPersonColumns(byPurpose, columns)).toEqual(['name', 'body_text']);
+    // A rule that blanks only some columns covers only those.
+    const purged = {
+      table: 'x',
+      customer: { fate: 'ownRule', rule: 'webhook_purge', copy },
+    } as const;
+    expect(unaccountedPersonColumns(purged, ['payload_json', 'sender_name'])).toEqual([
+      'sender_name',
+    ]);
   });
 
   it('counts as a person reference only an id column, and the employee as staff', () => {
