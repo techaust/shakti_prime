@@ -469,3 +469,63 @@ Opus 5.5 at high. As [slice-integration §5](../../runbooks/slice-integration.md
 - `js-budget.json` is a checks file: the pull request waits for the owner's `checks-ok`.
 - `privacy-case-copy-ready` holds two unmasked changing texts (`privacy.spec.ts:52`'s `Date.now()` tail in the question and the "Due by" date): on desktop-dark the tail alone changed 535 pixels between two runs today, so any CI run can fail it. A fixed question text or a mask on both is the slice's fix, as the last two preps said.
 - The erasure and the copy name none of the tables added since: HR2's `regularisations` (a person's reason text) and `attendance_event_reviews`, and F4's `attendance_events` (an employee's copy holds the `employees` row and leave requests only); VC1's `voice_commands` are dropped for an erased lead by VC1's own trigger. Whether a person's case erases, keeps with a reason or lists them is for the lead or the owner, then a slice of its own, as with the tables the last preps named.
+
+### Integration ahead-prep on F3's head, 04-12-2026, prep lane (cloud VM, scratch branch `prep/dp1-privacy-rights`, worktree `/home/user/shakti-wt/dp1-privacy-rights`, slot Postgres 54359, app 3059; `integrate.sh` on 54340)
+Opus 5.5 at high. As [slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice) (Ahead-prep) says, from `526a6284c` (saved in `../dp1-privacy-rights-premerge-f3.sha`). Nothing was pushed to `feat/dp1-privacy-rights`.
+- **Merged:** `origin/main` `42c7617c0` (J10 #369, HR3 #365, #370, J8 #371) by `1f522ab30`; then F3's prep head `origin/prep/f3-field-jobs` `679859f43` (`main`, AG1's head, FN6's prep head and F3) by `dbcaeafe2`. Both pushed.
+- **Conflicts, first merge** (two merge bases, `fbc80351c` and `fba3bb18b`): `en.json` through `merge-json.py` ("conflicting values (main kept): []"; the result keeps every leaf of each side with its value); the copy-lint config through `merge-copylint.py` (438 button keys, every key of both sides; `addStep`, twice on DP1's side, once); `merge-union.py` on `audit.ts`, the event worker registry (a blank line put back between DP1's `privacyExport` and HR3's `incentives`), the matrix fixture, `enum-sync.test.ts` and the machine registry (each hunk read: DP1's lines, then HR3's or J10's); by hand `files.ts` (F4's list with J10's `discom_pack_pdf`, then `privacy_export`), `purposes.ts` (the read kinds `pack` and `privacy_request` both) and DATABASE's retention list (J10's projects line, DP1's exports line, HR3's incentives line); `unmasked-fields.test.ts` is `main`'s (#368's narrow view) with DP1's one `privacy.export.record` line in `EXEMPT_EXAMPLES`, so `7437f93ac`'s version is gone as the last entry asked. `main`'s side for the generated data and machine documents, the migration meta and the 17 pictures both sides changed (remade below). The matrix fixture's new rows share no id with `main`'s (0xa9 and 0xaa are VC1's on both sides).
+- **Conflicts, second merge** (one merge base, `42c7617c0`): `en.json` through `merge-json.py` (no key both sides changed; every leaf of each side kept); the copy-lint config through `merge-copylint.py` after relabelling the closing marker `origin/main` (442 keys, every key of both sides, each once); `merge-union.py` on `audit.ts`, the machine registry and `files.ts` (DP1's `bytes_pending`, then F3's `captured_*`); by hand `files.test.ts` (F3's two purposes, then DP1's note) and DATABASE's `files` row (DP1's purposes and `bytes_pending` with F3's `captured_*`). F3's fixture rows share no id with DP1's.
+- **Install:** `pnpm install --offline --frozen-lockfile`: lockfile up to date.
+
+**Migrations:** `renumber-migrations.mjs origin/prep/f3-field-jobs 526a6284c` moved DP1's seven after F3's `0365_f3_field_jobs_rls` (F3's head's 0001 to 0365 restored as they are there), each SQL file byte for byte the one it replaces before the fixes below, journal times one second apart after F3's last (373 entries, each later than the one before, no number twice):
+- 0353_dp1_privacy → **0366**, 0354_dp1_privacy_rls → **0367**, 0355_dp1_privacy_erasure → **0368**, 0356_dp1_privacy_export_sweep → **0369**, 0357_dp1_privacy_fixes → **0370**, 0358_dp1_erased_files → **0371**, 0359_dp1_erased_files_rls → **0372**.
+
+`pnpm db:generate`: "No schema changes, nothing to migrate". Four comments in the moved SQL that name DP1's own migrations now name the new numbers (0370's "0354's" and "0355's definer" to 0367 and 0368; 0372's `bytes_pending` "0358" and "0357's" to 0371 and 0370). DATABASE's 15 DP1 lines (those not on F3's head) now cite 0366 to 0372; J10's, HR3's and J8's 0353 to 0359 lines unchanged. `db:docs` and `machines:docs` ran after that edit. No code cites a number.
+
+**Redefinitions checked against the merged base's latest** (F3's head; each body diffed with the last migration that defines it):
+
+| Object | Latest before DP1 | Result |
+|---|---|---|
+| `app.platform_only_permissions()` (0367) | HR3's 0357 (AG1, FN6, F3 and J8 do not redefine it) | **Fixed in `dbcaeafe2`:** DP1's body was J7's 0342, so it dropped HR3's `hr.incentives.process`. Now HR3's body plus `privacy.export.build` (diff: that one line); the security suite's check against `PLATFORM_ONLY_PERMISSIONS` passes. |
+| `app.role_may_hold()` (0367) | J9's 0328 | J9's body plus `or p_permission_key = 'privacy.write'`. |
+| `files_purpose_check` (0366) | J10's 0353 (F3 adds `files_captured_check`, not this one) | **Fixed in `dbcaeafe2`:** DP1's list was F4's plus `privacy_export`, so it dropped J10's `discom_pack_pdf`; now J10's 27 values plus `privacy_export`, equal to `files.ts`. |
+| `app.file_purpose_grant()` | F3's 0365 | DP1 does not redefine it (`privacy_export` has its own policy, `files_privacy_export_read`). |
+| The anonymisation scope | AU1's `lead_anonymise_scope_drop_traces` (0323) and VC1's `lead_anonymise_scope_drop_voice_commands` (0350); `app.in_lead_anonymise_scope()` (0142) | DP1 redefines neither trigger nor the function; both triggers stay, and DP1's erasure writes its subjects into the scope. |
+| The notice checks (AU1's 0322) | 0322 | No migration since touches them; DP1 neither. |
+| `app.sizings_append_only()` and its trigger (0370) | 0093's trigger | AG1's 0360 and 0361 do not touch `sizings`; J10's 0354 and HR3's 0357 only read it. |
+| The audit and export definers | — | DP1 calls `app.audit_blank()` (0142) without redefining it; every other DP1 function is new, and none shares a name with a function of any other migration. |
+| Other checks and foreign keys | — | DP1's are on its own three tables and `files_bytes_pending_check` only. |
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, `urls_not_on_54340=0`):
+- **`install lint format copylint generated typecheck`:** `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+- **`unit`:** `=== INTEGRATION PARTIAL (unit)`, rc=0, `Tasks: 12 successful, 12 total`, 0 cached: copy-lint 17, tokens 146, ui 107, voice 51, voice-agent 36, contracts 355, db 206, tally-connector 68 (1 skipped), domain 3,864, web 1,491 (1 skipped).
+- **`security dbverify`:** `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0 at the first run: db 95 files, 3,036 passed; domain 156 files, 2,373 passed; web 56 files, 619 passed and 2 skipped. `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`:** `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, each rc=0: the audit "5 ignored: 5 moderate"; "Every page is within its budget (119 pages)"; gitleaks "161 commits scanned", "no leaks found".
+
+**`js-budget.json`** (`54fa4fe1f`): DP1's own pages measured `/admin/privacy` 239.7 kB, `/admin/privacy/[id]` 207.4, `/admin/privacy/incidents` and its page 222.5, `/privacy` 158.8; each budget at measure plus 5 % is the one it has (252, 218, 234, 167), so only the two changed measures in the reasons moved. No shared page raised: `/leads` 245.6 of 252; the `/leads` document stays at FN6's 52 (its journey check passed in every run below).
+
+**The privacy case's picture** (`76c8549cc`): `privacy-case-copy-ready` showed the "Due by" date and the question's `Date.now()` tail unmasked, as the last entry noted; the snap now masks every date (`/^\d{2}-\d{2}-\d{4}$/`, beside "Received" and "Ready to download until") and the question itself. `eslint` on the spec: clean.
+
+**Journeys and Linux baselines** (`e2e:snap -- --project=<project>`, through `heavy.sh`, on part 4's build; each run on its own fresh slot database from `fresh-db.sh shakti-pg-dp1-privacy-rights 54359`). Before each update run the project's pictures the first merge took from `main` and its `privacy-case-copy-ready` were deleted, so each was written on this tree.
+
+| Project | Update (`--update-snapshots=changed`) | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 362 passed, 1 skipped; 11 pictures changed | 362 passed, 1 skipped; nothing changed | `1470ae400` |
+| desktop-dark | 345 passed, 18 skipped; 11 pictures changed | 345 passed, 18 skipped; nothing changed | `b96a00339` |
+| phone | 345 passed, 18 skipped; 4 pictures changed | 344 passed, 1 flaky, 18 skipped; nothing changed | `f29e0c559` |
+
+- Every changed picture was measured against the merged tree's, and opened where more than the menu's mask changed:
+  - **The menu's mask one row taller for the Privacy entry** (7,582 pixels, x 8 to 230, one 34-pixel row), desktop only: `design`, `admin-agents`, `imports-job`, `imports-identity-left-out`, `integration-health`, `settings-pipelines` and `stock-hubs` (on desktop-dark with 73 more pixels of intensity-1 noise).
+  - **`roles`:** the Executive's count 87 to 89 and the General Manager's 50 to 51 (DP1's `privacy.*` grants beside the merged base's), in each project.
+  - **`home-executive` and `home-general-manager`:** the Privacy card before Design preview (and the mask's row on desktop); the General Manager's page 108 pixels taller on desktop and each phone page 110 pixels taller.
+  - **`privacy-case-copy-ready`:** the due date and the question now masked, in each project; nothing else.
+- **The flaky case** (phone verify): `click-to-dial.spec.ts:140` (the Recent activity count of "Outcome: Not reachable", no picture) passed on its retry; the spec alone on phone on a fresh database: 24 passed. DP1 touches neither that screen nor its data.
+- `privacy.spec.ts`'s journeys passed in every run; the skips are as on the base.
+
+**Final tree:** `318e9df69b02acf2910ff5fb7c1e9d71624d9bfb`, the tree of `f29e0c559`; the report commit after it changes only this file.
+
+**For the lead:**
+- Two clashes the merge did not show were fixed in DP1's own migrations (above): HR3's platform-only permission and J10's file purpose. When the lead takes this resolution onto `feat/dp1-privacy-rights`, both fixes come with it.
+- `js-budget.json` is a checks file: the pull request waits for the owner's `checks-ok`.
+- The erasure and the copy name none of the tables added since: F3's `surveys`, `survey_photos` and `project_signatures` (a customer's signature and the site's photos) and a photo's `captured_*` place, FN6's job cost tables (cost data, never in a copy), HR3's incentive tables (pay records) and J10's `discom_packs`, beside HR2's tables the last entry named. Whether a person's case erases, keeps with a reason or lists them is for the lead or the owner, then a slice of its own.
+- DATABASE's `files` row lists no `discom_pack_pdf` among the purposes (as on `main`); the schema, the check and `purposes.ts` hold it.
