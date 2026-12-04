@@ -286,4 +286,48 @@ Shared registration points take one line or one block each, kept together under 
 **Skills loaded:** none (the early check adds no table and no command).
 
 
+### 04-12-2026, done, a builder lane in the lead's cloud VM (Opus 5.5 at high)
+
+The lead accepted the early check (04-12-2026), with assumptions 1 to 12 as named defaults; this entry builds on it from `8753e8269`.
+
+**Built since the early check:**
+- Screens (point 12): no component changed. The case page's parts list, erased list and kept lines already render through the catalogue, so the new values show by their `privacy.parts.*`, `privacy.erased.*`, `privacy.kept.*` and `privacy.why.*` sentences. The erasure dialog's two sentences name the new records: `privacy.dialogs.eraseRemoves` (papers sent and never filed, visit times not chosen) and `eraseKeeps` (subsidy applications, site photos, handover signatures).
+- The privacy notice (point 9): `privacyNotice.sections.collect.body` gains site and work photos with where and when each was taken, the handover signature, and staff check-ins with their place. No period was added.
+- The journey: `apps/web/e2e/setup/privacy.ts` gives the erasure customer a confirmed rooftop order under PM Surya Ghar, its project and a subsidy application (written with the guards set aside, as J4's subsidy fixtures are; a customer made by an earlier run is given one too). `apps/web/e2e/privacy.spec.ts` asserts that the erasure's answer names "Subsidy applications, their steps and the papers sent to the electricity company: records the subsidy scheme asks us to keep", with axe on the page.
+- Documents (points 11 and 13):
+  - AGENTS §6 step 6 and the `add-table` checklist: classify the table in `PRIVACY_COVERAGE`.
+  - SECURITY §5's rights line names the register and the guard.
+  - DATABASE §4.1: the four helper rows, with DP1's two definers' rows updated (0373 added).
+  - DATABASE §6: `discom_pack_pdf` in the `files` row's purposes (point 10).
+  - DATABASE §7: a "Privacy coverage" line.
+  - phase7 §4's DP1 line: a "Built (DP1b)" note.
+  - `pnpm db:docs` regenerated.
+- The restated definers were diffed against `main`'s latest bodies: `app.erase_privacy_subject()` against 0372, `app.privacy_export_records()` against 0370.
+
+**Checks** (each through `heavy.sh`):
+- Journeys: `pnpm build && pnpm --filter web e2e:seed && pnpm --filter web exec playwright test e2e/privacy.spec.ts --ignore-snapshots`, on the host with axe: 37 passed (1.6 minutes). No baseline was made.
+- `pnpm test:security` (the database already held the journey seed's rows):
+  - db 96 files, 3042 passed. The first run met one collision: `alert-counts.test.ts` inserts the Co-pilot's cap for company 3, which the journey seed had written (`0199e2e0-…a000` to `a002`). I deleted those three seed rows, which the seed writes again, and the rerun passed.
+  - domain 157 files, 2375 passed. `reader-parity.test.ts` timed out at 20 s in five cases, also when rerun alone. With `--testTimeout 300000` all 8 cases passed, with every query equal on both pools (133 s): the database is slow, the results are right.
+  - web 56 files, 618 passed, 2 skipped, 1 failed: `sync.test.ts` "pages a round…", rerun alone, "the pull never finished". The pull sends every active stocked item, and 412 of the 414 on this database were written in the last three hours by repeated suite runs (12 by the coverage fixture), past the test's cap of 99 pages of 3. The database has aged; this needs a fresh database, the lead's to make. At the early check, on the same database with fewer runs, the web suite passed 619.
+- Unit tests: web 1491 passed, 1 skipped; db 206 passed (contracts and domain unchanged since the early check: 365 and 3867).
+- Typecheck of the four workspaces: clean. `pnpm copy-lint`: clean. `pnpm format:check`: clean. Whole-repository `pnpm lint`: exit 0.
+- `pnpm build` and `pnpm --filter web js-budget`, last: every page within its budget (119 pages; no new page).
+- `check-doc-links.py`: the same 9 findings as without this branch's changes (other run files and line anchors), none from DP1b.
+- `EXPLAIN (ANALYZE)`: no list or search added.
+
+**For the owner** (to the client's legal adviser), in addition to the early check's list:
+- Assumption 4, at the lead's word: bank-proof papers are left out of a person's copy until the adviser answers, since a person's own bank detail may belong in their copy.
+- The changed sentences for the legal review:
+  - `privacyNotice.sections.collect.body`: "…when you agreed to be contacted; photos of your site and of the work, with where and when each was taken; and your signature when the work is handed over. For our staff, we also keep each attendance check-in with the place it was made."
+  - `privacy.dialogs.eraseRemoves` and `eraseKeeps`, as above.
+  - The new `privacy.why.*` reasons: `government_records` "records the subsidy scheme asks us to keep", `pay_records` "records of what we paid", `job_costs` "needed to show what the work cost", `reconciliation` "needed to match payments with the accounts", `handover_proof` "proof that the work was handed over".
+- Point 8's third parties and point 3's staff-side alternative, as in the early check.
+
+**Unfinished or uncertain:**
+- The web security suite's `sync.test.ts` paging case on this aged database (above). A fresh database is needed to see the whole suite green in one run.
+- HP1 (`role_guide`) and J11 (`handover_kit_pdf`) add nothing here; the guard names them at the lead's re-take.
+
+**Skills loaded:** none (no table, no command, no component changed).
+
 ## Review
