@@ -288,6 +288,7 @@ function Chip({ slot, onOpen }: { slot: BoardSlotDto; onOpen: (slot: BoardSlotDt
       {slot.village === null ? null : <span className="text-text-muted">{slot.village} </span>}
       <span className="text-text-muted">{states(slot.state)}</span>
       {slot.byAssistant ? <span className="text-text-muted"> {t('byAssistant')}</span> : null}
+      {slot.byOrchestrator ? <span className="text-text-muted"> {t('byOrchestrator')}</span> : null}
       {clashes ? <span className="sr-only"> {t('clashes')}</span> : null}
     </button>
   );
@@ -362,6 +363,7 @@ function AgendaItem({
         {t('agendaPlace', { village: slot.village ?? t('noVillage'), state: states(slot.state) })}
       </span>
       {slot.byAssistant ? <span className="text-text-muted"> {t('byAssistant')}</span> : null}
+      {slot.byOrchestrator ? <span className="text-text-muted"> {t('byOrchestrator')}</span> : null}
       {slot.conflicts.length > 0 ? <span className="text-warning"> {t('clashes')}</span> : null}
     </button>
   );

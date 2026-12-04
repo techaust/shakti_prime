@@ -2,6 +2,7 @@ import logger from '@nozbe/watermelondb/utils/common/logger';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
+import { withUploads } from '../test/with-uploads';
 import type { OutboxModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { SyncEngineProvider } from '../sync/sync-context';
@@ -67,12 +68,12 @@ function seed(office: FakeOffice): Job {
 
 async function synced(office: FakeOffice): Promise<SyncEngine> {
   n += 1;
-  const engine = createSyncEngine(
-    memoryDatabase(`job-screens-${String(n)}`),
-    office.transport(PERSON),
-    {
-      now: office.now,
-    },
+  const transport = office.transport(PERSON);
+  // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
+  const engine = withUploads(
+    createSyncEngine(memoryDatabase(`job-screens-${String(n)}`), transport, { now: office.now }),
+    transport.photos,
+    { now: office.now },
   );
   await engine.syncOnce();
   return engine;

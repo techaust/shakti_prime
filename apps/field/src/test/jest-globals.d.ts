@@ -43,6 +43,10 @@ declare global {
       toBeDefined(): R;
       toContainEqual(expected: unknown): R;
       toThrow(expected?: unknown): R;
+      // F5's tests.
+      resolves: Matchers<Promise<R>, T>;
+      rejects: Matchers<Promise<R>, T>;
+      toBeInstanceOf(expected: unknown): R;
     }
 
     interface Mock<T = unknown> {
@@ -50,6 +54,7 @@ declare global {
       mock: { calls: unknown[][] };
       mockImplementation(implementation: (...args: never[]) => unknown): this;
       mockResolvedValue(value: unknown): this;
+      mockRestore(): void;
     }
 
     function fn<T = unknown>(implementation?: (...args: never[]) => T): Mock<T>;

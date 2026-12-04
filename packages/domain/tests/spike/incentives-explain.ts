@@ -18,6 +18,7 @@ import {
   prepareDatabase,
   principalFor,
 } from '@shakti/db/testing';
+import { fileURLToPath } from 'node:url';
 import { sql, type SQL } from 'drizzle-orm';
 import { monthAccrualsSql } from '../../src/queries/hr/incentives';
 
@@ -50,7 +51,7 @@ async function explainAsOwner(label: string, query: string): Promise<void> {
   );
 }
 
-async function remove(): Promise<void> {
+export async function remove(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -72,7 +73,7 @@ async function remove(): Promise<void> {
   );
 }
 
-async function seed(by: string): Promise<string> {
+export async function seed(by: string): Promise<string> {
   await remove();
   return asMigrator((m) =>
     m.begin(async (tx) => {
@@ -203,4 +204,6 @@ async function main(): Promise<void> {
   await closeDb();
 }
 
-await main();
+// Run as a script; imported (RP1b's `margins-explain.ts` builds its data with `seed()`), it
+// only lends its seed.
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -9,6 +9,7 @@ import {
 import { executeCommand, notifyEvent } from '@shakti/domain';
 import type { EventHandlerContext } from '../events/registry';
 import { deliverNoticeBatch } from './deliver-notices';
+import type { PhoneSender } from '../../notifications/fcm';
 import type { PushSender } from '../../notifications/push';
 
 type Counts = Omit<Extract<NotifyResult, { outcome: 'done' }>, 'eventId' | 'outcome'>;
@@ -101,7 +102,12 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         ...base,
         event: 'agents.action.executed',
         actionId: event.aggregateId,
-        subjectType: p.subjectType === 'account' ? 'account' : 'opportunity',
+        subjectType:
+          p.subjectType === 'account'
+            ? 'account'
+            : p.subjectType === 'project'
+              ? 'project'
+              : 'opportunity',
         subjectId: String(p.subjectId),
         assigneeId: typeof p.assigneeId === 'string' ? p.assigneeId : null,
       };
@@ -113,6 +119,38 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         agent: AgentRoleKeySchema.parse(p.agent),
         actionType: String(p.actionType),
       };
+    // AG2: a project's step past its days.
+    case 'projects.sla.alerted':
+      return { ...base, event: 'projects.sla.alerted', alertId: event.aggregateId };
+    // J11: a year of a CMC starts soon, or it ends.
+    case 'projects.cmc.reminder_due':
+      return {
+        ...base,
+        event: 'projects.cmc.reminder_due',
+        cmcId: String(p.cmcId),
+        year: Number(p.year),
+        last: p.last === true,
+      };
+    // F5: the field app's kinds.
+    case 'projects.visit.booked':
+      return {
+        ...base,
+        event: 'projects.visit.booked',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+        startsAt: String(p.startsAt),
+      };
+    case 'projects.visit.cancelled':
+      return {
+        ...base,
+        event: 'projects.visit.cancelled',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+      };
+    case 'projects.qc.rejected':
+      return { ...base, event: 'projects.qc.rejected', inspectionId: event.aggregateId };
+    case 'inventory.dispatch.departed':
+      return { ...base, event: 'inventory.dispatch.departed', dispatchId: event.aggregateId };
     case 'crm.loan.rejected':
       return {
         ...base,
@@ -120,6 +158,9 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         loanId: event.aggregateId,
         rejectedBy: String(p.rejectedBy),
       };
+    // HP1: feedback from the help panel.
+    case 'help.feedback.submitted':
+      return { ...base, event: 'help.feedback.submitted', feedbackId: event.aggregateId };
     default:
       throw new DomainError('validation_failed', `${event.type} does not notify`, {
         type: event.type,
@@ -136,6 +177,7 @@ export async function handleNoticeEvent(
   event: DeliveredEvent,
   ctx: EventHandlerContext,
   sender?: PushSender,
+  phoneSender?: PhoneSender,
 ): Promise<Counts> {
   const batch = await executeCommand(
     ctx.principal,
@@ -143,5 +185,9 @@ export async function handleNoticeEvent(
     notifyEvent,
     notifyInputOf(event),
   );
-  return deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId, sender });
+  return deliverNoticeBatch(ctx.principal, batch, {
+    requestId: ctx.requestId,
+    sender,
+    phoneSender,
+  });
 }

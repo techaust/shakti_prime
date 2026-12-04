@@ -56,6 +56,11 @@ export function SerialScreen({
         ? t('noBin')
         : t('binIn', { bin: serial.bin.code, hub: serial.bin.hubCode }),
     ],
+    // J11: the warranty's first day, from the project's handover.
+    [
+      t('warrantyStartsOn'),
+      serial.warrantyStartsOn === null ? t('notSet') : formatDate(serial.warrantyStartsOn),
+    ],
     [
       t('warrantyUntil'),
       serial.warrantyUntil === null ? t('notSet') : formatDate(serial.warrantyUntil),

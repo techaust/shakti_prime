@@ -1,6 +1,7 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import { describeConflict } from '../sync/describe';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
+import { withUploads } from '../test/with-uploads';
 import type { OutboxModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import {
@@ -104,10 +105,16 @@ function job(office: FakeOffice): Job {
 
 function phone(office: FakeOffice, files?: PhotoFiles, by = PERSON): SyncEngine {
   n += 1;
-  return createSyncEngine(memoryDatabase(`offline-day-${String(n)}`), office.transport(by), {
-    now: office.now,
-    ...(files === undefined ? {} : { files }),
-  });
+  const transport = office.transport(by);
+  // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
+  return withUploads(
+    createSyncEngine(memoryDatabase(`offline-day-${String(n)}`), transport, {
+      now: office.now,
+      ...(files === undefined ? {} : { files }),
+    }),
+    transport.photos,
+    { now: office.now, ...(files === undefined ? {} : { files }) },
+  );
 }
 
 /** What the screens read, straight from the store. */
@@ -458,8 +465,14 @@ describe('a survey whose photo cannot be uploaded at first', () => {
     office.setOnline(false);
     await surveyOffline(engine, office, j);
     office.setOnline(true);
-    // The first photo's upload address is refused once (a server error); the second goes.
+    // The first photo's upload address is refused once (a server error); the second goes, and
+    // F5's uploader tries the first again at its next run (Send now here).
     office.failNextPresign();
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+    expect(office.effects.map((e) => e.name)).toEqual([
+      'projects.survey.save',
+      'projects.survey.photo.add',
+    ]);
     expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
     expect(office.effects.map((e) => e.name)).toEqual([
       'projects.survey.save',

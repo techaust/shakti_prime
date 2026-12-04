@@ -94,13 +94,19 @@ import { ensureSubsidyJourneys } from './subsidy';
 // J10 DISCOM packs
 import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
+// J11 handover, warranty and the CMC register
+import { ensureHandoverJourneys } from './project-handover';
 // F3 field jobs in the app
 import { ensureFieldJobJourneys } from './field-jobs';
 // FN6 job costing
 import { ensureJobCostJourneys } from './job-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
+// F5 a visit's notice to its engineer
+import { ensureFieldNoticeJourneys } from './field-notices';
 import { ensureVisitJourneys } from './visits';
+// AG2 the Project Orchestrator.
+import { ensureOrchestratorJourneys } from './orchestrator';
 // VC1 Voice Command mode
 import { ensureVoiceCommandJourneys } from './voice-command';
 // F1 field app foundation.
@@ -1078,6 +1084,12 @@ await ensureQcJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
 });
+// J11 handover, warranty and the CMC register, after the stock and dispatch journeys.
+progress('the handover journeys');
+await ensureHandoverJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+});
 // F3 field jobs in the app
 progress('the field job journeys');
 await ensureFieldJobJourneys({
@@ -1114,9 +1126,23 @@ await ensureScheduleJourneys({
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
 });
+// F5: a visit proposed for the Field Engineer, which the journey confirms.
+progress('the field notice journeys');
+await ensureFieldNoticeJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
 // J9 visit booking, after the WhatsApp chats' numbers.
 progress('the visit journeys');
 const visits = await ensureVisitJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// AG2: the Project Orchestrator's suggestions about three projects per journey project.
+progress('the orchestrator journeys');
+await ensureOrchestratorJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',

@@ -13,6 +13,8 @@ import {
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
+  // RP1b
+  JOB_COST_VARIANCE_VIEWS as CONTRACT_JOB_COST_VARIANCE_VIEWS,
   DOCUMENT_FLOWS,
   // J7 document collection on WhatsApp
   DOCUMENT_INTAKE_STATES,
@@ -23,6 +25,8 @@ import {
   DOCUMENT_STEP_KEYS,
   DOCUMENT_STEPS,
   SENSITIVE_DOCUMENT_KINDS,
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH as CONTRACT_HELP_FEEDBACK_MAX_LENGTH,
   // FN4 stock valuation reconciliation
   STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
@@ -39,6 +43,8 @@ import {
   UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX,
+  CMC_RENEW_YEARS_MAX,
+  CMC_RENEW_YEARS_MIN,
   MILESTONE_LABEL_MAX,
   MILESTONE_STEPS_MAX,
   MILESTONE_WAIVE_REASON_MAX,
@@ -262,6 +268,8 @@ import {
   FUNNEL_GROUPS,
   QUOTE_ORDER_GROUPS,
   REPORT_GROUPS,
+  // RP1b
+  JOB_COST_VARIANCE_VIEWS,
   REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX,
@@ -384,12 +392,17 @@ import {
   THEMES,
   USER_SORT_COLUMNS,
   USER_STATUSES,
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH,
   // H3 stock counts
   STOCK_COUNT_LINE_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX as MILESTONE_DUE_DAYS_MAX_WEB,
+  // J11 the CMC register
+  CMC_RENEW_YEARS_MAX as CMC_RENEW_YEARS_MAX_WEB,
+  CMC_RENEW_YEARS_MIN as CMC_RENEW_YEARS_MIN_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
   MILESTONE_LABEL_MAX as MILESTONE_LABEL_MAX_WEB,
   MILESTONE_LOAN_GATES as MILESTONE_LOAN_GATES_WEB,
@@ -745,6 +758,9 @@ describe('the contract values copied for the browser', () => {
     expect(OPEN_MILESTONE_STATES_WEB).toEqual(OPEN_MILESTONE_STATES);
     expect(MILESTONE_STEPS_MAX_WEB).toBe(MILESTONE_STEPS_MAX);
     expect(MILESTONE_DUE_DAYS_MAX_WEB).toBe(MILESTONE_DUE_DAYS_MAX);
+    // J11 the CMC register
+    expect(CMC_RENEW_YEARS_MIN_WEB).toBe(CMC_RENEW_YEARS_MIN);
+    expect(CMC_RENEW_YEARS_MAX_WEB).toBe(CMC_RENEW_YEARS_MAX);
     expect(MILESTONE_LABEL_MAX_WEB).toBe(MILESTONE_LABEL_MAX);
     expect(MILESTONE_REASON_MAX).toBe(MILESTONE_WAIVE_REASON_MAX);
     expect(MILESTONE_REASON_MAX).toBe(PROFORMA_CANCEL_REASON_MAX);
@@ -806,6 +822,8 @@ describe('the contract values copied for the browser', () => {
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
     expect(SCOPE_VALUES).toEqual(SCOPES);
     expect(COST_PERMISSION_KEYS).toEqual(COST_PERMISSIONS);
+    // HP1 in-app help and feedback.
+    expect(HELP_FEEDBACK_MAX_LENGTH).toBe(CONTRACT_HELP_FEEDBACK_MAX_LENGTH);
   });
 
   it('hold the settings limits the contracts hold', () => {
@@ -823,8 +841,16 @@ describe('the contract values copied for the browser', () => {
     expect(REPORT_KEYS).toEqual(CONTRACT_REPORT_KEYS);
     expect(FUNNEL_GROUPS).toEqual(CONTRACT_FUNNEL_GROUPS);
     expect(QUOTE_ORDER_GROUPS).toEqual(CONTRACT_QUOTE_ORDER_GROUPS);
+    // RP1b: the job-cost variance's views are groupings too.
+    expect(JOB_COST_VARIANCE_VIEWS).toEqual(CONTRACT_JOB_COST_VARIANCE_VIEWS);
     expect([...REPORT_GROUPS].sort()).toEqual(
-      [...new Set([...CONTRACT_FUNNEL_GROUPS, ...CONTRACT_QUOTE_ORDER_GROUPS])].sort(),
+      [
+        ...new Set([
+          ...CONTRACT_FUNNEL_GROUPS,
+          ...CONTRACT_QUOTE_ORDER_GROUPS,
+          ...CONTRACT_JOB_COST_VARIANCE_VIEWS,
+        ]),
+      ].sort(),
     );
     expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
     expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
