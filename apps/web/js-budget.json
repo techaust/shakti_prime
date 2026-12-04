@@ -134,8 +134,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the upload form. Measured 190.9 kB on 29-09-2026, plus 5 %. Raised by 1 kB on 01-12-2026 for the shell's My expenses menu entry and F4's error sentences (F4) beside D2's Dispatch entry: measured 205.2 kB."
     },
     "/leads": {
-      "maxKb": 252,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the leads grid and saved views. Measured 226.9 kB on 29-09-2026, plus 5 %; 240.2 kB on 09-10-2026, plus 5 % (252): the growth since 29-09-2026 is mostly main's own work (the bell and notification centre among it) and, from L1, the Converting menu item and its icon in the shell, well under 1 kB."
+      "maxKb": 52,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the leads grid and saved views. Measured 226.9 kB on 29-09-2026, plus 5 %; 240.2 kB on 09-10-2026, plus 5 % (252): the growth since 29-09-2026 is mostly main's own work (the bell and notification centre among it) and, from L1, the Converting menu item and its icon in the shell, well under 1 kB. Raised by 1 kB on 04-12-2026 for FN6's sentences and the shell's Job costs entry beside AG1's: measured 51.3 kB once on the phone run, at the limit."
     },
     "/leads/board": {
       "maxKb": 235,
