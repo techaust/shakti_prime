@@ -566,3 +566,27 @@ desktop-dark (`5b1ce7760`) and phone (`aa0800fd3`) each change the same six pict
 No other picture changed in any project.
 
 The merge (`7ca353578`, `main` `0e0856ac1`, migrations 0358 and 0359) and the four `integrate.sh` parts of the first entry still stand. Since them, the tree has changed only by the triage journey's locator, the card's link token and the pictures; the web unit tests and the build above ran again after the token.
+
+### 04-12-2026, the lead's cloud VM (worktree `ag3-early`, Postgres 54331): Integration prep, clash check on the chain tip
+A clash check on the scratch branch `early/ag3-chief-of-staff`, not the final prep. The journeys and the Linux baselines were not run; the final re-take after F5 and DP1b makes them.
+
+**Merges.** Two merge commits, with the merge helpers:
+- `4a57496da`: `main` `a00bdfd26` (DP1 #375, with J8, AG1, FN6 and F3; last migration 0372). Conflicts: `seed.ts`, `screens/agents.ts`, `agent-defaults.ts` and `workshop-defaults.test.ts` kept both sides (`merge-union.py`). The filter-reason lists (`contracts/src/agents.ts`, `screens/contract-values.ts`, `schema/agents.ts`) take AG1's six reasons with `amount_in_answer` and `cost_in_answer` once each, then the slice's `text_has_other_script`. `merge-json.py` kept `main`'s wording for `agents.filterReason.amount_in_answer` ("Its answer named an amount of money") and `cost_in_answer` ("Its answer spoke of a price, cost or discount").
+- `d3bd26852`: `origin/prep/rp1b-margins` `0530bd165` (HP1, J11, #378, AG2 and RP1b; last migration 0383). Conflicts: the home action (`homeBriefing` and `homeMargins`), the home page imports, the schedules (`chief-briefing` and `orchestrator-scan`, both kept; `check-ins.test.ts`'s schedule count raised from 17 to 18, since both sides had 17), the QStash routes and their test, the notify worker, the worker contracts, the notice lists and the filter reasons, all kept by `merge-union.py`. DOCS: ARCHITECTURE and API list both schedules; SECURITY takes AG2's `agent:orchestrator` row and the slice's `agent:chief` row.
+- Both: the screenshots take the slice's side (they are remade at the final prep), the journal and snapshots the base's before `renumber-migrations.mjs`, and `docs/data/` and `docs/state-machines/` are regenerated.
+
+**Migrations.** `0358_ag3_chief_briefings` and `0359_ag3_chief_briefings_rls` moved to 0373 and 0374 after `main`, then to `0384_ag3_chief_briefings` and `0385_ag3_chief_briefings_rls` after the tip's 0383 (`renumber-migrations.mjs origin/prep/rp1b-margins 4a57496da`), with journal times 1796316430166 and 1796316431166, after the tip's 1796316429166. `pnpm db:generate` reported "No schema changes" after each merge. DATABASE's `chief_briefings` row cites 0384.
+
+**Redefinitions against the tip's latest bodies.** The slice redefines four checks and one function; each now keeps every value of the tip's latest:
+- `agent_runs_filter_reason_check`: the tip's latest is AG2's 0382 (27 values, with AG1's six and AG2's `unknown_slot`). The slice's moved 0384 had lost AG1's four and AG2's `unknown_slot`: fixed to the 27 plus `text_has_other_script` (28), `amount_in_answer` and `cost_in_answer` once each.
+- `notifications_type_check` and `notification_preferences_type_check`: the tip's latest is AG2's 0382 (27 kinds each, with HP1's `feedback_received`, J11's `cmc_year_due` and `cmc_ending`, AG2's `project_step_late`). The slice's 0384 had 24: fixed to the 27 plus `chief_briefing` (28).
+- `notifications_subject_type_check`: the tip's latest is AG2's 0382 (13, with HP1's `feedback` and AG2's `project_sla_alert`). The slice's had 12: fixed to the 13 plus `chief_briefing` (14).
+- `app.role_may_hold()`: the tip's latest is DP1's 0367. The slice's 0385 had lost DP1's Executive-only `privacy.write`: put back, with the comment naming DP1. Now it differs from 0367 only by `agents.briefing.write` in the agent-only list.
+- Not redefined by the slice, so the tip's latest bodies stand: `files_purpose_check` (HP1 0375, J11's `handover_kit_pdf` in 0377), `app.file_purpose_grant()` (HP1 0376, J11 0378), `app.platform_only_permissions()` (DP1 0367), `app.agent_note_reversal()` (AG2's 0383, which keeps AU1's cases and AG1's quote case), `app.notice_executives()` (AU1 0323).
+- The slice's own `app.purge_chief_briefings()` and `app.notice_briefing_people()`, its foreign keys (to `entities`, `principals` and `agent_runs (id, entity_id)`) and the cron name `chief-briefings-purge` clash with nothing on the tip.
+- Shared lists: `en.json` and `copy-lint.config.json` have no duplicate key, and no `as const` list in a merged TypeScript file holds a value twice. The matrix fixture's `0xeb` offset is used once.
+- Typecheck right after each merge: 12 of 12 tasks.
+
+**`integrate.sh`, in parts through the lock:**
+- `install lint format copylint generated typecheck`: every step rc=0, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- `unit`: rc=0, `=== INTEGRATION PARTIAL (unit)`. Tests passed: copy-lint 20, tokens 146, ui 107, voice 51, voice-agent 36, contracts 355, db 208, tally-connector 68 (1 skipped), domain 4,054, web 1,542 (1 skipped).
