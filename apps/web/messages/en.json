@@ -377,6 +377,8 @@
     "quote_price_list_missing": "There is no price list in use for this customer's price tier today. Ask an Executive to approve one.",
     "quote_item_missing": "An item or kit on this quote is no longer on sale. Remove it and try again.",
     "quote_price_missing": "An item or kit on this quote has no price on the price list. Ask an Executive to add its price, or remove it.",
+    "quote_sizing_changed": "The lead was sized again after this quote was suggested. Make the quote from the new sizing instead.",
+    "quote_lead_quoted": "Someone made a quote for this lead while this one was being worked out, so it was not made. Check that quote before you approve this one.",
     "quote_amount_too_large": "An amount on this quote is larger than a quote can hold. Check the quantities and try again.",
     "quote_kit_tax_missing": "This kit can only be quoted as supply and installation for rooftop or project work. Quote its items one by one instead.",
     "quote_missing": "We couldn't find this quote. It may belong to another company or a colleague's lead.",
@@ -6237,7 +6239,16 @@
       "linesIncomplete": "Choose an item and a quantity on every line.",
       "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
       "back": "Back to the customer",
-      "made": "Quote {number} made."
+      "made": "Quote {number} made.",
+      "suggestionFilled": "Filled in from the Sizing and Quote agent's suggestion. Check the lines, then make the quote.",
+      "suggestionApprove": "Filled in from the Sizing and Quote agent's suggestion. Change what you need, then approve it: the quote is made as a draft and is not sent.",
+      "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
+      "suggestionLiveQuote": "This lead already has a quote.",
+      "suggestionSizedAgainNext": "Reject the suggestion in the Agent Inbox, then start a new quote from the new sizing.",
+      "backToInbox": "Back to the Agent Inbox",
+      "startNewQuote": "Start a new quote",
+      "approveLines": "Approve these lines",
+      "suggestionApproved": "Suggestion approved. The draft quote is made."
     },
     "page": {
       "status": "Status",
@@ -6346,12 +6357,25 @@
       "scoreAdjust": "Adjust the score of a new lead",
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
-      "templateRequest": "Send a WhatsApp follow-up"
+      "templateRequest": "Send a WhatsApp follow-up",
+      "quoteCreate": "Make a draft quote from a sizing"
     },
     "fields": {
       "dueAt": "Due",
       "title": "Note on the task",
-      "body": "Reply"
+      "body": "Reply",
+      "lines": "Quote lines",
+      "scheme": "Subsidy scheme"
+    },
+    "quotePanel": {
+      "label": "Suggested quote",
+      "loading": "Working out the suggested quote.",
+      "sizing": "Sizing it rests on",
+      "sizedAgain": "Sized again since this was suggested. Make the quote from the new sizing instead.",
+      "liveQuote": "This lead already has a quote.",
+      "linesCaption": "Suggested lines at the customer's prices",
+      "openBuilder": "Open in quote builder",
+      "change": "Change"
     },
     "autonomy": {
       "shadow": "Shadow",
@@ -6390,7 +6414,8 @@
         "kind": "Kind of task",
         "ownerId": "Lead for",
         "templateName": "WhatsApp message",
-        "occasion": "Sent for"
+        "occasion": "Sent for",
+        "scheme": "Subsidy scheme"
       },
       "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
@@ -6531,7 +6556,13 @@
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
       "template_not_allowed": "It chose a WhatsApp message this customer may not be sent",
-      "unknown_outcome": "It named a call outcome that was not offered"
+      "unknown_outcome": "It named a call outcome that was not offered",
+      "choice_not_offered": "It named an item or kit that was not offered",
+      "quantity_out_of_bounds": "It gave a quantity outside what the sizing allows",
+      "line_out_of_sizing_bounds": "Its lines did not match the sizing",
+      "amount_in_answer": "Its answer named an amount of money",
+      "cost_in_answer": "Its answer spoke of a price, cost or discount",
+      "quote_not_possible": "The quote it proposed could not be made"
     },
     "shadow": {
       "title": "What the Triage agent proposed",

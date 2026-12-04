@@ -105,6 +105,8 @@ import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
 // AU1 the sign-off journey.
 import { ensureAutonomyJourney } from './autonomy';
+// AG1 the Sizing & Quote agent's suggested quotes.
+import { ensureSizingAgentJourneys } from './sizing-agent';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -948,6 +950,10 @@ const quotes = await ensureQuoteJourneys(ids.executive ?? '');
 // U1: the vendors and quotes of the procurement journeys, after the journeys' items.
 progress('the vendors and their quotes');
 await ensureProcurementJourneys(ids.executive ?? '');
+
+// AG1: the Sizing & Quote agent's suggested quotes, priced from the quote journeys' items.
+progress('the sizing agent’s suggested quotes');
+await ensureSizingAgentJourneys(ids.executive ?? '', ids.converter ?? '');
 
 progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
