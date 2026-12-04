@@ -900,6 +900,19 @@ export { filterTriageAnswer, noteProblem, parseTriageAnswer } from './ai/triage/
 export type { TriageDecision, TriageVerdicts } from './ai/triage/filter';
 export type { TriageFacts } from './ai/triage/facts';
 export { readTriageFacts } from './ai/triage/read-facts';
+// AG1: the Sizing & Quote agent.
+export {
+  runSizing,
+  SIZING_ACTION_TYPE,
+  SIZING_PURPOSE,
+  sizingAnswerKey,
+} from './ai/sizing/run-sizing';
+export type { SizingDeps, SizingEvent } from './ai/sizing/run-sizing';
+export { buildSizingPrompt, SIZING_SYSTEM } from './ai/sizing/prompt';
+export { checkSizingAnswer, filterSizingAnswer, parseSizingAnswer } from './ai/sizing/filter';
+export type { SizingCheck, SizingDecision } from './ai/sizing/filter';
+export type { SizingCandidate, SizingFacts } from './ai/sizing/facts';
+export { readSizingFacts, readSizingGate } from './ai/sizing/read-facts';
 export {
   copilotCeilings,
   copilotMayRun,
@@ -977,6 +990,8 @@ export {
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, listInbox } from './queries/agents/inbox';
+// AG1: a suggested quote as its Inbox card and the builder read it.
+export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
 export { loadShadowReport } from './queries/agents/shadow-report';
 export { loadCopilotPanel, loadCopilotReport } from './queries/agents/copilot';
@@ -1348,6 +1363,20 @@ export {
   monthEndOf,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
+// FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
+export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  isGstLedger,
+  marginShareBp,
+  rollupJobCost,
+  rollupJobCosts,
+  voucherTaxableValue,
+  type GroupedJob,
+  type JobCostGroup,
+  type JobCostInput,
+  type JobCostRollup,
+} from './finance/job-cost';
+export { orderSegmentSql } from './queries/sales/order-segment';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export {
   cancelSlot,

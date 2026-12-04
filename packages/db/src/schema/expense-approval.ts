@@ -107,5 +107,7 @@ export const jobCostEntries = pgTable(
     // A cost is a project's or an order's, never both.
     check('job_cost_entries_target_check', sql`num_nonnulls(${t.projectId}, ${t.soId}) = 1`),
     check('job_cost_entries_ref_type_check', sql`${t.refType} ~ '^[a-z][a-z_]{0,39}$'`),
+    // FN6: an entry is signed (a reversal, a return or a supplier's credit counts down), never zero.
+    check('job_cost_entries_amount_check', sql`${t.amount} <> 0`),
   ],
 );

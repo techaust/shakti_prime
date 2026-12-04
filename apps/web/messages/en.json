@@ -927,7 +927,9 @@
     "incentive_accrual_missing": "We couldn't find this incentive. Refresh the page to see the month's statement.",
     "incentive_release_metric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
     "incentive_slab_repeated": "Each slab needs its own percentage of the target. Change or remove the repeated one.",
-    "incentive_accrual_transition_not_allowed": "This incentive can't do that in its current status. Refresh the page to see where it stands."
+    "incentive_accrual_transition_not_allowed": "This incentive can't do that in its current status. Refresh the page to see where it stands.",
+    "quote_sizing_changed": "The lead was sized again after this quote was suggested. Make the quote from the new sizing instead.",
+    "quote_lead_quoted": "Someone made a quote for this lead while this one was being worked out, so it was not made. Check that quote before you approve this one."
   },
   "auth": {
     "signIn": {
@@ -1064,7 +1066,8 @@
     "hrAttendanceTeam": "Team attendance",
     "hrOffices": "Offices",
     "hrIncentives": "Incentives",
-    "hrIncentiveRules": "Incentive rules"
+    "hrIncentiveRules": "Incentive rules",
+    "financeJobCosts": "Job costs"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1194,7 +1197,8 @@
       "hrAttendanceTeam": "Your team's days, check-ins to review and corrections to decide.",
       "hrOffices": "The offices and hubs people check in at.",
       "hrIncentives": "What you earned each month, and for HR everyone's.",
-      "hrIncentiveRules": "What each role earns against its monthly target."
+      "hrIncentiveRules": "What each role earns against its monthly target.",
+      "financeJobCosts": "What each job cost against its budget, and what it earned."
     },
     "progress": {
       "period": {
@@ -6389,7 +6393,16 @@
       "linesIncomplete": "Choose an item and a quantity on every line.",
       "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
       "back": "Back to the customer",
-      "made": "Quote {number} made."
+      "made": "Quote {number} made.",
+      "suggestionFilled": "Filled in from the Sizing and Quote agent's suggestion. Check the lines, then make the quote.",
+      "suggestionApprove": "Filled in from the Sizing and Quote agent's suggestion. Change what you need, then approve it: the quote is made as a draft and is not sent.",
+      "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
+      "suggestionLiveQuote": "This lead already has a quote.",
+      "suggestionSizedAgainNext": "Reject the suggestion in the Agent Inbox, then start a new quote from the new sizing.",
+      "backToInbox": "Back to the Agent Inbox",
+      "startNewQuote": "Start a new quote",
+      "approveLines": "Approve these lines",
+      "suggestionApproved": "Suggestion approved. The draft quote is made."
     },
     "page": {
       "status": "Status",
@@ -6498,12 +6511,15 @@
       "scoreAdjust": "Adjust the score of a new lead",
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
-      "templateRequest": "Send a WhatsApp follow-up"
+      "templateRequest": "Send a WhatsApp follow-up",
+      "quoteCreate": "Make a draft quote from a sizing"
     },
     "fields": {
       "dueAt": "Due",
       "title": "Note on the task",
-      "body": "Reply"
+      "body": "Reply",
+      "lines": "Quote lines",
+      "scheme": "Subsidy scheme"
     },
     "autonomy": {
       "shadow": "Shadow",
@@ -6542,7 +6558,8 @@
         "kind": "Kind of task",
         "ownerId": "Lead for",
         "templateName": "WhatsApp message",
-        "occasion": "Sent for"
+        "occasion": "Sent for",
+        "scheme": "Subsidy scheme"
       },
       "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
@@ -6683,7 +6700,13 @@
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
       "template_not_allowed": "It chose a WhatsApp message this customer may not be sent",
-      "unknown_outcome": "It named a call outcome that was not offered"
+      "unknown_outcome": "It named a call outcome that was not offered",
+      "choice_not_offered": "It named an item or kit that was not offered",
+      "quantity_out_of_bounds": "It gave a quantity outside what the sizing allows",
+      "line_out_of_sizing_bounds": "Its lines did not match the sizing",
+      "amount_in_answer": "Its answer named an amount of money",
+      "cost_in_answer": "Its answer spoke of a price, cost or discount",
+      "quote_not_possible": "The quote it proposed could not be made"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
@@ -6916,6 +6939,16 @@
     "demotionCause": {
       "unedited_share_low": "Too few of its recent actions were kept as it made them",
       "reversed": "A person undid one of its actions"
+    },
+    "quotePanel": {
+      "label": "Suggested quote",
+      "loading": "Working out the suggested quote.",
+      "sizing": "Sizing it rests on",
+      "sizedAgain": "Sized again since this was suggested. Make the quote from the new sizing instead.",
+      "liveQuote": "This lead already has a quote.",
+      "linesCaption": "Suggested lines at the customer's prices",
+      "openBuilder": "Open in quote builder",
+      "change": "Change"
     }
   },
   "knowledge": {
@@ -10202,6 +10235,158 @@
         "title": "Pay {month}",
         "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
         "submit": "Mark as paid"
+      }
+    },
+    "jobCosts": {
+      "title": "Job costs",
+      "intro": "What each sales order and its projects cost, set against the budget taken when the order was confirmed, and what the job earned without GST.",
+      "filters": "Choose what to show",
+      "company": "Company",
+      "view": "Show",
+      "views": {
+        "jobs": "Each job",
+        "segment": "Totals by business line",
+        "company": "Totals by company",
+        "engineer": "Totals by engineer"
+      },
+      "from": "Confirmed from",
+      "to": "Confirmed up to",
+      "periodHint": "Leave both dates empty to see this month.",
+      "segment": "Business line",
+      "allSegments": "Every business line",
+      "noSegment": "No business line",
+      "state": "Order status",
+      "allStates": "Every status",
+      "states": {
+        "draft": "Not confirmed yet",
+        "confirmed": "Confirmed",
+        "partially_dispatched": "Partly delivered",
+        "dispatched": "Delivered",
+        "invoiced": "Invoiced",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "apply": "Show",
+      "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>",
+      "oneEngineer": "Only the jobs one engineer visited are shown.",
+      "noEngineerJobs": "Only the jobs no engineer visited are shown.",
+      "everyJob": "Show every job",
+      "caption": "Jobs confirmed in the period, newest first",
+      "empty": "No order was confirmed in this period.",
+      "nextPage": "Next page",
+      "firstPage": "First page",
+      "columns": {
+        "order": "Order",
+        "project": "Project",
+        "customer": "Customer",
+        "segment": "Business line",
+        "budget": "Budget",
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs",
+        "cost": "Total cost",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "notes": "Notes",
+        "group": "Group",
+        "jobs": "Jobs",
+        "noRevenueJobs": "No revenue yet",
+        "budgetIncompleteJobs": "Budget incomplete"
+      },
+      "hidden": "Not shown to you",
+      "none": "None",
+      "noEngineer": "No engineer",
+      "flags": {
+        "noRevenue": "No revenue yet",
+        "budgetIncomplete": "Budget incomplete"
+      },
+      "groupsCaption": "{view} for the orders confirmed in the period",
+      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
+      "totals": "All jobs in the period",
+      "showJobs": "Show the jobs",
+      "tiles": {
+        "cost": "Total cost",
+        "budget": "Budget",
+        "variance": "Material against budget",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "jobs": "Jobs"
+      },
+      "types": {
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs"
+      },
+      "sheet": {
+        "back": "Back to job costs",
+        "intro": "Order {order} of {customer}, confirmed on <time>{day}</time>.",
+        "introNoCustomer": "Order {order}, confirmed on <time>{day}</time>.",
+        "introNotConfirmed": "Order {order}, not confirmed yet.",
+        "figures": "Figures",
+        "byType": "Cost by kind",
+        "projects": "Projects",
+        "noProjects": "This order has no project.",
+        "engineers": "Engineers who visited",
+        "noEngineers": "No engineer has visited this job yet.",
+        "budget": {
+          "title": "Budget",
+          "taken": "Taken on <time>{day}</time>: the order's items at their cost that day.",
+          "incomplete": "Some items had no cost when the budget was taken, so it is incomplete.",
+          "none": "This order has no budget."
+        },
+        "entries": {
+          "title": "Costs",
+          "caption": "Every cost of this job, oldest first",
+          "empty": "No cost has been recorded for this job yet.",
+          "cut": "Only the oldest {count, number} costs of this job are listed here. The figures above count all of its costs.",
+          "columns": {
+            "day": "Day",
+            "type": "Kind of cost",
+            "source": "Where it came from",
+            "note": "Note",
+            "amount": "Amount"
+          }
+        },
+        "revenue": {
+          "title": "Revenue from Tally",
+          "caption": "Sales invoices and credit notes linked to this order",
+          "empty": "No sales invoice is linked to this order yet.",
+          "columns": {
+            "number": "Number",
+            "day": "Date",
+            "kind": "Kind",
+            "taxable": "Value without GST"
+          },
+          "kinds": {
+            "sales": "Sales invoice",
+            "credit_note": "Credit note"
+          },
+          "intro": "Revenue is each sales invoice's value without GST, less its credit notes."
+        }
+      },
+      "sources": {
+        "dispatch": "Goods sent on dispatch {number}",
+        "dispatchUnknown": "Goods sent on a dispatch",
+        "labour": "Labour charge",
+        "contractor": "Contractor's charge",
+        "otherDirect": "Other direct charge",
+        "reversal": "Charge taken back",
+        "expense": "Approved expense",
+        "warrantyReplacement": "Warranty replacement on claim {claim}",
+        "warrantyReplacementUnknown": "Warranty replacement",
+        "warrantyCredit": "Supplier's credit on claim {claim}",
+        "warrantyCreditUnknown": "Supplier's credit on a warranty claim"
+      },
+      "costsTab": {
+        "title": "This job's figures",
+        "intro": "The figures of this project's order with every project of it, as Job costs shows them.",
+        "open": "Open the job sheet"
       }
     }
   },

@@ -261,6 +261,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // FN5: job costs and a month's reimbursements are written by their definers alone.
     job_cost_entries: { i: false, u: false },
     expense_reimbursements: { i: false, u: false },
+    // FN6: a budget is written by its trigger alone.
+    job_budgets: { i: false, u: false },
     // HR3: rules, closed months and the incentive ledger are written by the HR3 definers alone,
     // and never changed but a month's confirmation (incentives.test.ts).
     incentive_rules: { i: false, u: false },
