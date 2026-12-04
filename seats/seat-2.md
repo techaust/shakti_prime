@@ -171,3 +171,11 @@ run_file: docs/runs/phase6/rp1b-margins.md
 wait_for: none
 done_when: review: rp1b-margins re-checked
 note: Re-check of the fix round (report: rp1b-margins fixes, 123a00291), against your review of 04-12. Above all finding 1's fix, which changed the shared command runner: alsoRequiresByInput may now name an AnyOfRequirement (define-command.ts, checked in run-command.ts). Check that every existing command's guard behaves exactly as before (a plain requirement list is unchanged, the scope and company checks are the same, a refusal names the same reason and stage, a replay of a stored answer goes through the same guard), that the any-of passes only when one of its grants holds at its scope, and that the agent refusal sweep covers it. Then findings 2 to 5 (the CSV guard still stops every formula start: -1+1, -cmd, =, +, @, tab, CR) and 6. Run the runner's own tests, the RP1b and RP1a export suites and agent-refusals.test.ts on a fresh database. Usage reading is stale: at most 2 agents on this seat.
+
+lane: 359
+role: review
+branch: feat/dp1b-privacy-coverage
+run_file: docs/runs/phase7/dp1b-privacy-coverage.md
+wait_for: none
+done_when: review: dp1b-privacy-coverage done
+note: Tier A; built on seat 1 (early check accepted by the lead 04-12, assumptions 1 to 12 as named defaults, assumption 4 to the legal adviser). It changes what an irreversible erasure removes and what leaves in a person's copy. Check above all: the register covers every table of public and app and every file purpose both ways, and the guard fails on a new person-shaped column, table or purpose (try one); erase_privacy_subject and privacy_export_records restated from main's latest bodies with every line kept (diff against 0372 and 0370); the four helper definers check privacy.write on the company, set search_path, are revoked from public, app_user, app_reader and readonly_reporter; an erasure never touches another company's rows, another customer's rows (the control subjects), or a shared customer's rows in a company not erased; kept records keep exactly what their reason needs; the copy carries only listed columns, Aadhaar by its last four, no cost or rate, no third party (vendor contacts, drivers, the grievance officer); the copy's audit partRows holds counts only. Usage reading is stale: at most 2 agents on this seat.
