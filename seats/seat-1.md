@@ -242,3 +242,11 @@ run_file: docs/runs/phase3/r2-returns-surplus.md
 wait_for: none
 done_when: report: r2-returns-surplus prepped after J8
 note: R2's first prep (re-checked 02d9bb6f3: nothing blocks). Its second fix round already took main 42c7617c0 (J8) in, migrations 0360–0361. If main has moved, take it in by a merge commit and renumber after main's last. The lead confirms the widened R3 `return_supplier` registry row (a quarantined serial goes back to its supplier from where it is); record "the lead confirmed" in the run file. Every redefinition keeps every line of main's latest (stock_move, bins_guard, line_availability, dispatch_deliver, dispatch_cancel, dispatch_depart from J8's 0359, J8's dcr_pick_lines and dcr_dispatch_stamp): diff each on the merged tree. js-budget.json: R2's five pages and the picking page's raise with their measures (the menu slice has merged: drop the picking page's raise if it passes without it). Every integrate.sh part, the journeys and the Linux baselines, each project on a fresh database, update then verify in full; D2's dispatch-sheet pictures change (Record a return and Log leftovers on a delivered delivery): remake them; known flakes rerun once. Report: r2-returns-surplus prepped after J8.
+
+lane: 417
+role: prep
+branch: feat/r2-returns-surplus
+run_file: docs/runs/phase3/r2-returns-surplus.md
+wait_for: none
+done_when: report: r2-returns-surplus prepped after J8, its two fixes in
+note: continue R2's prep (blocked at desktop-light). The lead decides both as your entry proposes: labels.spec.ts line 61 counts 6, naming R2's leftover bin JS-01 in the comment (as R3's fix did); js-budget.json's documents["/leads"].maxKb goes to 52 with the line "Raised by 1 kB on 04-12-2026 for R2's sentences and the shell's Returns and Leftover stock entries: measured 51.4 kB". Then integrate.sh part 1 (format and lint) and part 4 (js-budget), and the three projects from desktop-light, each on a fresh database, update then verify in full. Report: r2-returns-surplus prepped after J8, its two fixes in.
