@@ -239,7 +239,8 @@ grant update (removed_at, removed_by) on survey_photos to app_user;
 --    project (the engineer on it at `own` scope) and read with the project; the arrival photo is
 --    taken by whoever records an arrival, now inventory.dispatch.arrive (every holder of
 --    inventory.dispatch.write holds it for the company, and the Field Engineer for their own jobs).
---    Every earlier purpose as 0337 has it.
+--    Every earlier purpose as 0337 has it, and J10's `discom_pack_pdf` (0354), stored only by the
+--    render worker.
 create or replace function app.file_purpose_grant(p_purpose text, p_access text) returns text
 language sql immutable parallel safe set search_path = '' as $$
   select case p_access
@@ -262,6 +263,7 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'attendance_selfie' then 'hr.attendance.record:own'
       when 'expense_receipt' then 'finance.expense.submit:own'
       when 'qc_photo' then 'projects.write:own'
+      when 'discom_pack_pdf' then 'files.process:entity'
       when 'survey_photo' then 'projects.write:own'
       when 'signature' then 'projects.write:own'
     end
