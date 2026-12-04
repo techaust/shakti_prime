@@ -206,6 +206,24 @@ The group read is FN6's `readJobCostSummary` by company: its first statement too
 
 **G6 final-phase checklist row:** RP1b, after the first month of live Tally invoices on production: the Executive checks the home's margin on jobs by company and business line, and job costs against budget for one company and month, against Tally's sales and the job sheets (FN6), and HR checks one closed month's statements file against HR › Incentives.
 
+### 04-12-2026, fixes (cloud builder in the lead's VM, Opus 5.5 at high)
+
+One line per finding of the review of 04-12-2026:
+1. The pay grant is checked at the download's guard. `alsoRequiresByInput` can now name an any-of requirement (`AnyOfRequirement` in `define-command.ts`; the guard passes when one holds and otherwise refuses as the first one does). `REPORT_ANY_GRANT.incentive_statements` (`shared.ts`) is `hr.incentive.read` or `hr.incentive.manage` at `all`. The download's guard and `readsEveryStatement()` both read it, and the agent sweep's `keys` include it. Test: `reports-margins-export.test.ts` "checks the pay grant at the guard". It checks three things: Accounts is refused before a key is claimed; a manage-only holder passes; and once both grants are gone, HR's same key and input are refused at the guard (`hr.incentive.read`). `agent-refusals.test.ts` passes, 73 of 73.
+2. `csvField` (`screens/csv.ts`) lets a plain signed decimal through as a number (`-4000.00`, `-600`) and still guards `-1+1`, `-cmd`, `-4000.00+1`, a lone `-` and every other formula start. Test: the new `screens/csv.test.ts` (4 cases), and in `margins.test.ts` the variance file writes `,-4000.00,`.
+3. New `apps/web/src/screens/margins.test.ts` (11 cases). Each view's columns, cells and totals line are equal in count, with figures under their own headings. Group names, the totals tiles and the statements' table (no totals line, no phone column) are covered. `varianceFilters` drops bad dates, an unknown view and a business line outside the job view. `varianceHref` leaves out `view=job`.
+4. `docs/07-security.md`: RP1a's line now reads "No report but the stock valuation and RP1b's job costs against budget carries a cost, margin or rate". The RP1b line says the pay grant is checked at the download's guard too.
+5. On the home, Project budgets shows a company's tiles and "See each job" only when it has jobs. Otherwise it shows "No order has been confirmed this financial year." (the margins' own sentence), with the company's name when there are several.
+6. No baseline was touched. The variance's totals section keeps its heading "Every job in the period", a region by that name, and now also has `data-testid="variance-totals"`, so a picture can mask it with `page.getByTestId('variance-totals')` or the region.
+
+Checks:
+- RP1b's two domain suites and RP1a's `reports-export.test.ts`: 36 of 36.
+- The domain unit tests: 3,776 passed.
+- The domain's security suite: 2,338 passed and 1 failed, `inventory.test.ts` › listHubs, a 20-second timeout that also fails alone. This slot's database holds 426,659 bins from its many seeds, and RP1b touches no inventory code. The review's whole run on a fresh database passed.
+- Web: typecheck passed; unit tests 1,504 passed (204 files); the folders I edited lint clean.
+- `pnpm format:check` passed. The final whole-repo `pnpm lint`, through the lock, passed.
+- The journeys were not run again, since no journey changed. The reviewer's suite results (its commit, taken in by a merge commit) add nothing to fix.
+
 ## Review
 
 ### 04-12-2026, review (a `slice-reviewer` subagent in the lead's cloud VM, worktree `rp1b-margins`, Postgres 54331), at `053b7a016`
