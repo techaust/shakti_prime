@@ -11481,8 +11481,8 @@
       "refused": "Case refused.",
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
-      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company.",
-      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
+      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
+      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
       "eraseConfirmLabel": "Confirm",
       "eraseConfirm": "I understand the records can't be brought back.",
@@ -11577,7 +11577,7 @@
     "sections": {
       "collect": {
         "heading": "What we collect",
-        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; and when you agreed to be contacted. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; when you agreed to be contacted; photos of your site and of the work, with where and when each was taken; and your signature when the work is handed over. For our staff, we also keep each attendance check-in with the place it was made. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
       },
       "why": {
         "heading": "Why we use it",

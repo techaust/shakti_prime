@@ -189,6 +189,7 @@ export const createTag = defineCommand({
 3. A table in `ENTITY_TABLES` also gets a fixture row per company in `packages/db/src/testing/entity-matrix-fixture.ts` and a read rule in `packages/db/tests/security/role-entity-matrix.test.ts`, then scope tests.
 4. Grants: a new select (or every-command) policy that names `app_user` names `app_reader` too, and the table's select grant and any definer a read calls are granted to `app_reader` (`grants.test.ts` checks both). A table whose app grants differ from select, insert and update goes in the `NARROWER` map of `grants.test.ts`. Every list-valued check constraint is paired with its contract enum in `enum-sync.test.ts`.
 5. Index every foreign key that is joined or filtered on.
+6. Classify the table in `PRIVACY_COVERAGE` (`packages/contracts/src/privacy/coverage.ts`): whether a person's case erases it, keeps it with a reason or lists it in their copy, with its fixture row in `packages/db/src/testing/privacy-subjects.ts`; `privacy-coverage.test.ts` fails until it is.
 
 **Policy patterns** (in full in [DATABASE](docs/05-database.md)):
 - Company scope: `entity_id = any ((select app.entity_ids())::int[])`; the cast outside the parentheses is required.
