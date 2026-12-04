@@ -467,3 +467,55 @@ Tier B review. No finding blocks the merge: nothing critical or high. The lead's
 - `main` moved after the build: DP1 (#375) holds 0366 to 0372, so F5's `0366_f5_uploads_push` and `0367_f5_uploads_push_rls` clash in name, snapshot and journal. Renumber them after 0372, with journal times after `main`'s. DP1 redefines neither notice type check, `app.require_notice_sender()`, `app.notice_recipient_ok()` nor anything on `mobile_devices`. Its erasure is of customers and does not reach `push_token`. Both checks are therefore still complete against `main`'s latest.
 - The QStash URL groups for the two newly subscribed types (`projects.visit.cancelled`, `projects.qc.rejected`) are made by the publisher at its first event (DEPLOY §1). Nothing is due before the migration.
 - The journey's three Linux baselines (`field-notice-visit`) do not exist yet, so CI's `e2e` fails until the lead makes them.
+
+**Checked and found sound:**
+- **The push token's isolation:**
+  - `app_user` and `app_reader` hold neither select nor update on `mobile_devices.push_token`; the db suite asserts it.
+  - The token leaves the database only through `app.notice_phone_targets()`, into `NoticeBatchDto.targets`, and on to the sender.
+  - `recordPush`'s `auditInput` records counts only; the domain suite reads every audit row of the request for the token.
+  - The logger redacts the query parameters of a failed query, so a failed `forget` logs no token. The route logs nothing of the body.
+- **Clearing on every sign-out:** the trigger is `BEFORE INSERT OR UPDATE`, so it covers every path that sets `revoked_at`, whoever writes it: the app's revoke, `field.device.revoke`, the account reasons, a reused refresh token, and another person's sign-in on the installation. The web suite drives each one through its real code. A revoked row cannot be given a token again. `setPushToken` writes only the bearer's live row, and answers `device_revoked` when that row is gone.
+- **The five definers:** each is `security definer` with `search_path = ''`. Each calls `app.require_notice_sender(p_entity)` before any read: `notifications.send:entity`, platform-only, and the company in the request. Execute is revoked from `public`, `readonly_reporter` and `app_reader`, and granted to `app_user` only. Each filters recipients with `app.notice_recipient_ok()`. `forget_phone_push_tokens()` clears only the tokens of people with a role in the company; the domain suite proves another company's token is kept.
+- **Phones only for the four kinds:** `pushTargetsOf()` adds phones only for `PHONE_NOTICE_TYPES`, and reads none when a batch has no such kind. `pushPlan()` counts browsers and phones under one switch per kind and the same quiet hours; a held push is never resent. With no `FCM_*`, phone targets are not tried and the push is recorded `none`.
+- **The FCM adapter:**
+  - It calls only the two fixed hosts, with `redirect: 'error'` and a 5-second limit.
+  - It logs only a status. The assertion's claims are right (`iss`, `aud`, `scope`, an hour's life), and `gone` covers 404, `UNREGISTERED` and `INVALID_ARGUMENT` on `message.token`.
+  - It is off unless all three `FCM_*` are set and well formed. `fcmConfigProblems()` names no value.
+  - Nothing reads a secret or opens a connection at import time.
+- **The message:** the catalogue's title and body, the `work` channel, and four ids in `data`. No name, number or place.
+- **The worker wiring:** `notifyInputOf()` reads the right aggregate for each event: the slot, the inspection, the dispatch. The two combined handlers (`projects.visit.booked`, `inventory.dispatch.departed`) run the notice whatever the customer's message did, and rethrow its failure. Both sides are idempotent (dedupe keys). `projects.slot.cancel` emits `projects.visit.cancelled` only for a confirmed visit, with ids only. The catalogue, `events.md` and the audit label agree.
+- **Production start-up:**
+  - Production refuses to start without both `MOBILE_JWT_*`; dev and staging start without them.
+  - One half alone is named once.
+  - `FCM_*` must be all three or none. DEPLOY §1 steps 11 and 12 and `.env.example` say so.
+- **The PUT:** `sendPhoto()` passes `{ ...signed.headers }` alone to `createUploadTask`, with no bearer or app header. The api test asserts the options.
+- **The uploader's resume:**
+  - A kill during the PUT starts again under the same key and file.
+  - An ended address, or a 403, begins a new key.
+  - A lost `complete` answer completes again with the same `complete_key`.
+  - A `rejected` file is begun again only when `began_at` is 12 hours old or unknown, so a file the checks refused is tried at most once more and never loops.
+  - A missing photo is marked `photo_missing` and leaves the queue.
+  - Back-off doubles from 30 seconds to 5 minutes, and one failing photo never holds the others.
+  - The engine sends a command only when each of its photos has a `file_id`.
+  - The local copy is dropped only after `complete`.
+- **The store's version 4:** six optional columns added by one `addColumns` step. `uploadKey` falls back to the photo's id, and the `notEq` on `last_reason` keeps null rows. The jest case opens a version-3 LokiJS store holding a waiting command and photo at version 4, and sends both.
+- **The gate:**
+  - The minimum is kept in SecureStore. It only rises on a refusal, and `/me` may lower it.
+  - Offline after a restart the gate holds.
+  - While it is on, `enqueue()` and `addPhoto()` throw and the uploader stops.
+- **The web:** no new page or menu entry. `noticeHref()` sends the four kinds to the project. Every string is in `en.json`, and the app's five buttons are in copy-lint's list. No checks file changed (`turbo.json` untouched as deviation 1 explains, `js-budget.json` untouched). No package or lockfile change, and no Sentry call in the app.
+- **Performance:** no new list or search. The definers read by key or index, and the spike's plans are in the Report.
+
+**Not checked here:**
+- The journey `field-notices.spec.ts`: this session cannot sign in, so it was read and not run. It confirms the visit on the board as the Project Manager, finds the notice as the Field Engineer, runs axe on the centre, snaps the notice with its time masked, and opens the project. Its seed writes fixed ids on dates in 2098, and clears the earlier run's notices first.
+- No screenshot exists yet, so no layout was looked at. The web change is one sentence on Settings › Notifications.
+- `pnpm build` and `js-budget`, `pnpm lint`, `pnpm typecheck` and `copy-lint`: not run again here; the builder's Report records them.
+- The Android build, the upload task, the notifications module and the phone check: these need a device or CI's `android` job.
+
+**Run (slot database 54331, through the lock):**
+- `pnpm test:security` (it migrates and seeds first; exit 0):
+  - db: 3,005 passed (95 files), with `field-notices.test.ts` 10 passed;
+  - domain: 2,345 passed (155 files), with `field-notices.test.ts` 11 passed and `schedule.test.ts` 28 passed;
+  - web: 619 passed and 2 skipped (56 files), with `field-push.test.ts` 9 passed.
+- `pnpm --filter @shakti/field test`: 139 passed (23 suites).
+- `web` vitest on `src/notifications/fcm.test.ts` and `src/auth/deps.test.ts`: 50 passed (2 files).
