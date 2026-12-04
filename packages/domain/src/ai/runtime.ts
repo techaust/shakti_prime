@@ -11,6 +11,7 @@ import {
   type AgentProposal,
   type AgentRoleKey,
   type AgentRunEnding,
+  type InboxSubjectType,
   type Principal,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
@@ -75,10 +76,11 @@ export interface AgentStep {
    */
   threadId?: string;
   /**
-   * AU1: the lead or customer the step reads, named on the run's trace so the lead anonymisation
-   * removes the trace with it; a proposal's subject stands in when the step names none.
+   * AU1: the lead or customer the step reads (AG2: or the project), named on the run's trace so
+   * the lead anonymisation removes the trace with it; a proposal's subject stands in when the
+   * step names none.
    */
-  subject?: { type: 'opportunity' | 'account'; id: string };
+  subject?: { type: InboxSubjectType; id: string };
   /**
    * The agent's own work: the action it proposes, null for nothing to do, or the reason its own
    * output filter refused what the model proposed (`{ filtered }`), which is recorded as such.

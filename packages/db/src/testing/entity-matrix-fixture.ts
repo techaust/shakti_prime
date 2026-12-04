@@ -134,6 +134,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // J7 document collection on WhatsApp.
   document_requests: 'x.id::text',
   document_intakes: 'x.id::text',
+  // AG2 the Project Orchestrator.
+  project_sla_alerts: 'x.id::text',
   // R3 warranty claims.
   warranty_claims: 'x.id::text',
   warranty_claim_costs: 'x.claim_id::text',
@@ -218,6 +220,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // HP1 help feedback.
+  help_feedback: 'x.id::text',
   // DP1 privacy rights.
   privacy_requests: 'x.id::text',
   privacy_incidents: 'x.id::text',
@@ -230,6 +234,9 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   discom_packs: 'x.id::text',
   // J9 visit booking.
   visit_offers: 'x.id::text',
+  // J11 handover, warranty and the CMC register.
+  project_handovers: 'x.id::text',
+  cmc_register: 'x.id::text',
   // HR3 incentives.
   incentive_rules: 'x.id::text',
   incentive_rule_slabs: 'x.id::text',
@@ -355,6 +362,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // J7: a document taken in names its ask, its project, its chat and its files.
       await tx`delete from document_intakes where id::text like ${like}`;
       await tx`delete from document_requests where id::text like ${like}`;
+      // AG2: a late step's alert names the project and its step.
+      await tx`delete from project_sla_alerts where id::text like ${like}`;
       // J9: an offer names a chat, a project's step and the visit its pick made.
       await tx`delete from visit_offers where id::text like ${like}`;
       // F3: a survey's photos name it and their file; a signature is append-only and names its file.
@@ -368,6 +377,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // HP1: feedback is never removed by app_user; the fixture removes its own rows as owner.
+      await tx`delete from help_feedback where id::text like ${like}`;
       // DP1: a request names a lead of the company; the grievance contact is the company's own.
       await tx`delete from privacy_requests where id::text like ${like}`;
       await tx`delete from privacy_incidents where id::text like ${like}`;
@@ -382,6 +393,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table subsidy_gate_events enable trigger subsidy_gate_events_append_only`;
       await tx`delete from subsidy_gates where id::text like ${like}`;
       await tx`delete from subsidy_applications where id::text like ${like}`;
+      // J11: a handover and a CMC term name their project; a term may name the one it follows.
+      await tx`delete from cmc_register where id::text like ${like}`;
+      await tx`delete from project_handovers where id::text like ${like}`;
       // FN5: job costs are append-only and name their project.
       await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
       // FN6: the triggers write an entry for the fixture's own cost line (by its project), and
@@ -749,6 +763,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     // J7 document collection on WhatsApp.
     document_requests: [],
     document_intakes: [],
+    // AG2 the Project Orchestrator.
+    project_sla_alerts: [],
     // R3 warranty claims.
     warranty_claims: [],
     warranty_claim_costs: [],
@@ -832,6 +848,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // HP1 help feedback.
+    help_feedback: [],
     privacy_requests: [],
     privacy_incidents: [],
     privacy_contacts: [],
@@ -843,6 +861,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     discom_packs: [],
     // J9 visit booking.
     visit_offers: [],
+    // J11 handover, warranty and the CMC register.
+    project_handovers: [],
+    cmc_register: [],
     // HR3 incentives.
     incentive_rules: [],
     incentive_rule_slabs: [],
@@ -1005,6 +1026,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
           ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
+          // HP1: a role's one-page guide, read by every principal of the company (0xdd: J7's photo
+          // holds 0xd1 in files).
+          ['role_guide', per(e, 0xdd), 'application/pdf'],
           // F4: the selfies of two check-ins and the receipts of two claims' lines.
           ['attendance_selfie', per(e, 0xc0), 'image/jpeg'],
           ['attendance_selfie', per(e, 0xc2), 'image/jpeg'],
@@ -1439,6 +1463,12 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           { key: photoCopy, entities: only, purpose: 'customer_document', intakeCopy: true },
         );
         rows.whatsapp_messages.push({ key: photoMessage, entities: only, leadIn: only });
+        // AG2: the alert that the project's step ran past its days, raised to nobody in particular
+        // (its General Managers), so the matrix reads it with projects.read alone.
+        const slaAlert = per(e, 0x95);
+        await tx`insert into project_sla_alerts (id, entity_id, project_id, milestone_id, days_late, created_by)
+          values (${slaAlert}, ${e}, ${project}, ${projectStep}, 3, ${ownerId})`;
+        rows.project_sla_alerts.push({ key: slaAlert, entities: only });
         // J6: the step's checklist of a version no suite publishes, an inspection the second
         // person submitted, and a labour charge on the project.
         const checklist = per(e, 0xa0);
@@ -1952,6 +1982,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.privacy_contacts.push({ key: String(e), entities: [e] });
       }
 
+      // HP1: feedback the owner sent from a screen of each company.
+      for (const e of ALL_ENTITY_IDS) {
+        const feedback = per(e, 0xd0);
+        await tx`insert into help_feedback (id, entity_id, author_id, screen, body)
+          values (${feedback}, ${e}, ${ownerId}, 'leads', 'matrix feedback')`;
+        rows.help_feedback.push({ key: feedback, entities: [e] });
+      }
       // J4: each company's PM Surya Ghar project on its dealer order, owned by the owner, with its
       // subsidy application, one gate submitted and the gate's history. The project and its flow
       // are cancelled, so the order stays free for the suites that make a project of it.
@@ -1986,6 +2023,22 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${pack}, ${e}, ${project}, ${gate}, 'portal_registration', 'submitted', 'ready',
                   ${per(e, 0xdc)}, ${ownerId}, now())`;
         rows.discom_packs.push({ key: pack, entities: [e] });
+      }
+      // J11: each company's handover of that project (cancelled after it), and its CMC term, which
+      // ended with no renewal.
+      for (const e of ALL_ENTITY_IDS) {
+        const project = per(e, 0xd8);
+        const handover = per(e, 0xdc);
+        const cmc = per(e, 0xdd);
+        await tx`insert into project_handovers (id, entity_id, project_id, handed_over_at, handed_over_by,
+                   warranty_basis, serials_registered, kit_requested_at)
+          values (${handover}, ${e}, ${project}, '2098-06-01T06:00:00Z', ${ownerId}, 'handover', 0,
+                  '2098-06-01T06:00:00Z')`;
+        await tx`insert into cmc_register (id, entity_id, project_id, starts_on, ends_on, term_years, state,
+                   created_by)
+          values (${cmc}, ${e}, ${project}, '2098-06-01', '2103-05-31', 5, 'expired', ${ownerId})`;
+        rows.project_handovers.push({ key: handover, entities: [e] });
+        rows.cmc_register.push({ key: cmc, entities: [e] });
       }
       // J9: each company's offer of a time for a visit to the owner's project's step, on its
       // customer's chat, far ahead.

@@ -169,6 +169,8 @@ export * from './finance/index';
 export * from './projects/index';
 // J2 customer loans
 export * from './crm/loans';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export * from './help';
 // DP1 privacy rights requests and incidents (docs/runs/phase7/dp1-privacy-rights.md).
 export * from './privacy/index';
 // DP1b: the privacy coverage register (docs/runs/phase7/dp1b-privacy-coverage.md).

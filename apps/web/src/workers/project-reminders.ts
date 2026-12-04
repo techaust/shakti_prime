@@ -1,9 +1,16 @@
 import {
   ProjectRemindersWorkerResponse,
+  type CmcRemindersDto,
   type VisitReminderCursor,
   type VisitRemindersDto,
 } from '@shakti/contracts';
-import { companyStanding, executeCommand, executeQuery, remindVisits } from '@shakti/domain';
+import {
+  companyStanding,
+  executeCommand,
+  executeQuery,
+  remindCmc,
+  remindVisits,
+} from '@shakti/domain';
 import { logger } from '../log';
 import { systemWorkersPrincipal } from './events/system-principal';
 
@@ -27,6 +34,8 @@ export interface ProjectRemindersOptions {
  * `projects.reminders.process` and `messaging.process` and nothing a person's role holds. Each
  * batch of `projects.visit.remind` queues the `visit_reminder` milestone for the company's
  * confirmed visits starting the next day in India, once per visit and day, in its own transaction.
+ * J11: then `projects.cmc.remind` moves the company's CMC terms due by today in India and raises
+ * each year's reminder to its General Managers once.
  */
 export async function runProjectReminders(
   options: ProjectRemindersOptions = {},
@@ -40,6 +49,8 @@ export async function runProjectReminders(
   let queued = 0;
   let held = 0;
   let notSent = 0;
+  let cmcMoved = 0;
+  let cmcReminded = 0;
   const answer = (done: boolean) =>
     ProjectRemindersWorkerResponse.parse({ queued, held, notSent, done });
   for (let entityId = 1; ; entityId += 1) {
@@ -73,7 +84,30 @@ export async function runProjectReminders(
       if (batch.next === null) break;
       after = batch.next;
     }
+    // J11 (docs/03-roadmap-appendix/phase4.md §9.1): the company's CMC terms, after its visits.
+    let afterCmc: string | null = null;
+    for (;;) {
+      if (outOfTime()) {
+        logger.log('info', 'projects.reminders_stopped', { requestId, queued, held, notSent });
+        return answer(false);
+      }
+      const batch: CmcRemindersDto = await executeCommand(principal, scope(entityId), remindCmc, {
+        entityId,
+        after: afterCmc,
+      });
+      cmcMoved += batch.moved;
+      cmcReminded += batch.reminded;
+      if (batch.next === null) break;
+      afterCmc = batch.next;
+    }
   }
-  logger.log('info', 'projects.reminders_run', { requestId, queued, held, notSent });
+  logger.log('info', 'projects.reminders_run', {
+    requestId,
+    queued,
+    held,
+    notSent,
+    cmcMoved,
+    cmcReminded,
+  });
   return answer(true);
 }

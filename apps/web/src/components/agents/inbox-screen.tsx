@@ -36,6 +36,8 @@ import {
   TEMPLATE_OCCASION_VALUES,
 } from '../../screens/contract-values';
 import { customerHref, isOneOf } from '../../screens/customers';
+import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/document-values';
+import { projectHref } from '../../screens/projects';
 import { quoteSuggestionHref } from '../../screens/quotes';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
@@ -149,7 +151,9 @@ export function InboxScreen({
       if (suggestedQuote(item)) router.push(builderOf(item));
       else setEditing(item);
     } else if (action === 'open') {
-      if (item.accountId !== null) router.push(customerHref(item.accountId, item.entityId));
+      // AG2: an Orchestrator suggestion opens its project.
+      if (item.project !== null) router.push(projectHref(item.entityId, item.project.projectId));
+      else if (item.accountId !== null) router.push(customerHref(item.accountId, item.entityId));
     } else if (fits(item, action)) decisions.current.get(item.id)?.(action);
   }
 
@@ -279,6 +283,7 @@ export function InboxCard({
   // AU1: the sentence of a refused execution's reason.
   const errors = useTranslations('errors');
   const customers = useTranslations('customers');
+  const documents = useTranslations('documents');
   const approve = useCommand(approveSuggestion);
   const reject = useCommand(rejectSuggestion);
   const dismiss = useCommand(dismissSuggestion);
@@ -306,8 +311,17 @@ export function InboxCard({
   const agent = AGENT_ROLES.find((a) => a === item.agent);
   const agentName =
     agent === undefined ? t('admin.columns.agent') : t(`names.${agentNameKey(agent)}`);
+  const project = item.project;
   const openCustomer =
-    item.accountId === null ? null : (
+    project !== null ? (
+      <Link
+        href={projectHref(item.entityId, project.projectId)}
+        aria-keyshortcuts={yourself ? 'O' : undefined}
+        className="text-accent-text underline-offset-4 hover:underline"
+      >
+        {t('inbox.openProject')}
+      </Link>
+    ) : item.accountId === null ? null : (
       <Link
         href={customerHref(item.accountId, item.entityId)}
         aria-keyshortcuts={yourself ? 'O' : undefined}
@@ -350,9 +364,13 @@ export function InboxCard({
       )}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
-          {item.subjectName === null
-            ? t('inbox.forUnknown')
-            : t('inbox.forCustomer', { customer: item.subjectName })}
+          {item.subjectType === 'project'
+            ? project === null
+              ? t('inbox.forUnknownProject')
+              : t('inbox.forProject', { project: project.projectNo })
+            : item.subjectName === null
+              ? t('inbox.forUnknown')
+              : t('inbox.forCustomer', { customer: item.subjectName })}
         </span>
         {yourself ? null : openCustomer}
       </p>
@@ -364,7 +382,10 @@ export function InboxCard({
           if (entry.value === null) shown = t('inbox.noValue');
           else if (entry.kind === 'person') shown = entry.label ?? t('inbox.someone');
           else if (entry.kind === 'template') shown = entry.label ?? entry.value;
-          else if (entry.name === 'kind' && isOneOf(TASK_KINDS, entry.value)) {
+          else if (entry.kind === 'crew') shown = entry.label ?? t('inbox.noValue');
+          else if (entry.name === 'stepKey' && isOneOf(DOCUMENT_STEPS, entry.value)) {
+            shown = documents(`step.${entry.value}`);
+          } else if (entry.name === 'kind' && isOneOf(TASK_KINDS, entry.value)) {
             shown = customers(`tasks.kind.${entry.value}`);
           } else if (entry.name === 'occasion' && isOneOf(TEMPLATE_OCCASION_VALUES, entry.value)) {
             shown = t(`inbox.occasion.${entry.value}`);
@@ -378,6 +399,7 @@ export function InboxCard({
             </div>
           );
         })}
+        {project === null ? null : <ProjectFacts project={project} />}
         {item.fields.map((field) => {
           const name = agentFieldName(field.name);
           return (
@@ -473,6 +495,61 @@ export function InboxCard({
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * AG2: what an Orchestrator suggestion about a project shows beside its own inputs: the step, the
+ * days an alert's step is late and who runs the project, the papers a request asks for in the
+ * catalogue's words, and the trip to a visit. Only the facts the inbox read are shown.
+ */
+function ProjectFacts({ project }: { project: NonNullable<InboxItemDto['project']> }) {
+  const t = useTranslations('agents');
+  const documents = useTranslations('documents');
+  const step =
+    project.stepTitle ??
+    (project.stepKey !== null && isOneOf(DOCUMENT_STEPS, project.stepKey)
+      ? documents(`step.${project.stepKey}`)
+      : project.stepKey);
+  const rows: { key: string; label: string; value: string }[] = [];
+  if (step !== null) rows.push({ key: 'step', label: t('inbox.project.step'), value: step });
+  if (project.daysLate !== null) {
+    rows.push({
+      key: 'late',
+      label: t('inbox.project.daysLate'),
+      value: t('inbox.project.days', { count: project.daysLate }),
+    });
+    rows.push({
+      key: 'owner',
+      label: t('inbox.project.owner'),
+      value: project.ownerName ?? t('inbox.project.noOwner'),
+    });
+  }
+  if (project.missing.length > 0) {
+    rows.push({
+      key: 'missing',
+      label: t('inbox.project.missing'),
+      value: project.missing
+        .map((k) => (isOneOf(DOCUMENT_REQUIREMENT_KEYS, k) ? documents(`requirement.${k}`) : k))
+        .join(', '),
+    });
+  }
+  if (project.travelMin !== null) {
+    rows.push({
+      key: 'trip',
+      label: t('inbox.project.trip'),
+      value: t('inbox.project.minutes', { count: project.travelMin }),
+    });
+  }
+  return (
+    <>
+      {rows.map((row) => (
+        <div key={row.key} className="contents">
+          <dt className="text-text-muted">{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </>
   );
 }
 

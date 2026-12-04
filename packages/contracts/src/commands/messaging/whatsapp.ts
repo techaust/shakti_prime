@@ -369,7 +369,7 @@ export type SetWhatsAppMilestoneInput = z.input<typeof SetWhatsAppMilestoneInput
  * WhatsApp names it), with the template's body values in order, made from the subject by the
  * worker. A project's visit milestone (J9) names its visit (`slotId`), and goes once per visit and
  * confirmed time (`visit_booked`) or per visit and day (`visit_reminder`); no other milestone names
- * one.
+ * one. A project's `installed` and `handover_kit` (J11) go once per project, with no visit.
  */
 export const SendWhatsAppMilestoneInput = z
   .object({
