@@ -5,8 +5,8 @@
 | Branch | `feat/f5-uploads-push` on GitHub, from `main` `31e56c06` (the brief only); the build lane first takes `main` in by a merge commit once F3 (and with it F4, J6 and D2) and J9 have merged |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's uploads and their resume, a new outside service (FCM) behind an adapter, phones as push targets, a production start-up check |
-| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `f5-uploads-push`, Postgres 54332), Opus 5.5 at high |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; `expo-file-system` comes with F3, which the lead gives it first) |
+| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `f5-uploads-push`, Postgres 54332), Opus 5.5 at high; built 04-12-2026 by a build lane in the lead's cloud VM (worktree `f5-uploads-push`, Postgres 54380), Opus 5.5 at high from start to end |
+| State | built 04-12-2026 (Report below); the lead's review next |
 | Next step | the build lane opens once F3 and J9 have merged and the cap allows; the builder takes main in by a merge commit first; point 10's production keys go on the owner's list |
 
 ## Brief
@@ -364,7 +364,28 @@ Built in full in one lane: the lead asked for the built report, not the early ch
   - `notifications/fcm.test.ts`: the assertion's claims, the two hosts, the token's caching and renewal, a 401, gone and failed, and nothing secret in a log;
   - `auth/deps.test.ts`: three production cases for the field app.
 
-CHECKS_PLACEHOLDER
+**Checks run** (each through `tools/integration/heavy.sh`, on this worktree's Postgres):
+- **Typecheck:** `@shakti/contracts`, `@shakti/db`, `@shakti/domain`, `web` and `@shakti/field`, each exit 0.
+- **Lint and format:**
+  - `pnpm exec eslint --max-warnings 0` on `apps/field`, `apps/web/src`, `apps/web/scripts`, `apps/web/e2e`, `apps/web/tests`, `packages/domain`, `packages/contracts` and `packages/db`: each 0 problems;
+  - the final `pnpm lint`: exit 0;
+  - `pnpm format:check`: "All matched files use Prettier code style!";
+  - `pnpm copy-lint`: "catalogues and templates are clean".
+- **Unit tests:**
+  - `@shakti/field` jest: 23 suites, 139 passed;
+  - `@shakti/contracts`: 29 files, 356 passed;
+  - `@shakti/db`, including the data documents' check: passed;
+  - `@shakti/domain`: passed;
+  - `web`: 203 files, 1,498 passed, 1 skipped.
+- **`pnpm test:security`:**
+  - `@shakti/db`: 95 files, 3,005 passed;
+  - `@shakti/domain`: 155 files, 2,345 passed;
+  - `web`: 56 files, 619 passed, 2 skipped.
+- **Generated documents:** `pnpm db:docs` (regenerated) and `pnpm --filter @shakti/domain machines:docs` (no change).
+- **Build:** `pnpm build` exit 0; `pnpm --filter web js-budget`: "Every page is within its budget (114 pages)".
+- **The journey** `field-notices.spec.ts`, after `e2e:seed` on this worktree's database (not a fresh one) against the build on port 3080: 22 passed (the setup and the journey in `desktop-light`, `desktop-dark` and `phone`).
+  - The first run failed on a locator of the journey's own, fixed in `1a69b67ee`.
+  - The screenshot `field-notice-visit` was made locally and not committed. The lead makes the Linux baselines at integration, in the Playwright image on a fresh database.
 
 **EXPLAIN (ANALYZE, BUFFERS)** (`f5-notices-explain.ts`, 20,000 made-up phones, a quarter live with a token):
 - `app.notice_phone_targets()`, five people: Bitmap And of `mobile_devices_user_device_unique`, `mobile_devices_live_device_idx` and `mobile_devices_push_token_idx`; 9.0 ms.
@@ -419,6 +440,9 @@ CHECKS_PLACEHOLDER
   - The gate: run with `FIELD_MIN_APP_VERSION` above the app's version, open the app offline then online, and see what waits on the phone counted.
   - The alerts prompt, and "not set up yet" in Settings.
 
-UNFINISHED_PLACEHOLDER
+**Unfinished or uncertain**
+- The journey's three Linux baselines (`field-notice-visit`), for the lead at integration.
+- The app is not built or run here. CI's `android` job and the owner's phone check cover the native side: the plugins, the upload task and the notification permission.
+- **Uncertain:** `/files/:id/complete` answers a settled file as it stands but does not say why it was refused. If the owner's check shows photos taking a day or more between their PUT and `complete`, the server could answer the sweep's refusal with its own reason (`file_upload_abandoned`), and the uploader would no longer need the 12-hour rule. That route is F4's, so it was not changed here.
 
 ## Review
