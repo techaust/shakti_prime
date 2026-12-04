@@ -195,3 +195,11 @@ run_file: docs/runs/phase4/j11-handover-cmc.md
 wait_for: none
 done_when: report: j11-handover-cmc ahead-prepped
 note: Continue lane 351's ahead-prep from where it blocked; do not merge again. The lead raised the two budgets on the branch (the project page to 238 kB, the stock item page to 258 kB, each with its measure in its reason). Pull the branch, run part 4 (audit build jsbudget gitleaks) again, then the journeys and the Linux baselines for all three projects on fresh databases (update then verify), and write the Integration entry naming both merge commits (a7d116bf0, 08379b998) and the final tree. HP1 #376 is unchanged at 014069794 (waits for the owner's checks-ok). Usage reading is stale: at most 2 agents on this seat.
+
+lane: 356
+role: ahead
+branch: prep/ag2-orchestrator
+run_file: docs/runs/phase6/ag2-orchestrator.md
+wait_for: none
+done_when: report: ag2-orchestrator ahead-prepped
+note: Ahead-prep of AG2 on J11's head plus the procurement fix. After main, take feat/j11-handover-cmc (J11, PR #379, head 564cac306, itself ahead-prepped on HP1 #376; its migrations end at 0381), then fix/quote-link-names (PR #378, ec92b7463, two files, no migration) by a third merge commit; the chain is HP1 → J11 → #378 → AG2. Renumber AG2's migrations after 0381 (renumber-migrations.mjs origin/feat/j11-handover-cmc <premerge sha>). Redefinitions to diff against the latest body on that head: app.agent_note_reversal (AU1's 0321 plus AG1's case: keep both), app.notice_sla_people, app.project_sla_alert_record, app.project_sla_alerts_guard, and any notification check AG2 touches (HP1's and J11's lists). AG2 changes packages/domain/src/ai/agent-defaults.ts (a checks file: the owner's checks-ok); js-budget: measure, and if a page is over, stop and report the measures (the lead raises it). Name all three merge commits and the final tree in the entry. Usage reading is stale: at most 2 agents on this seat.
