@@ -1,5 +1,5 @@
 import type { JobCostGroupDto, JobCostSummaryDto, MarginsOverviewDto } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
+import { Button, CardList } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
@@ -55,37 +55,64 @@ function MarginTable({
       <td className="text-text-muted px-3 py-2">{notes(g, t)}</td>
     </>
   );
+  const card = (key: string, name: string, g: JobCostGroupDto) => ({
+    key,
+    title: name,
+    fields: [
+      { id: 'jobs', label: t('jobs'), value: formatCount(g.jobs), numeric: true },
+      { id: 'revenue', label: t('revenue'), value: formatRupees(g.revenue), numeric: true },
+      { id: 'cost', label: t('cost'), value: formatRupees(g.totalCost), numeric: true },
+      { id: 'margin', label: t('margin'), value: formatRupees(g.margin), numeric: true },
+      {
+        id: 'share',
+        label: t('share'),
+        value: marginShareText(g.marginShareBp) ?? '–',
+        numeric: true,
+      },
+      ...(notes(g, t) === '' ? [] : [{ id: 'notes', label: t('notes'), value: notes(g, t) }]),
+    ],
+  });
   return (
-    <ScrollTable label={caption}>
-      <table className="w-full min-w-2xl text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="bg-surface-2 text-text-muted">
-          <tr>
-            <th scope="col" className="px-3 py-2 text-left font-medium">
-              {first}
-            </th>
-            {(['jobs', 'revenue', 'cost', 'margin', 'share'] as const).map((key) => (
-              <th key={key} scope="col" className={`${number} font-medium`}>
-                {t(key)}
+    <>
+      {/* A card per line on a phone, the total last (docs/08-design-system.md §5). */}
+      <CardList
+        label={caption}
+        items={[
+          ...rows.map((r) => card(r.key, r.name, r.group)),
+          card('total', total.name, total.group),
+        ]}
+      />
+      <ScrollTable label={caption} className="hidden md:block">
+        <table className="w-full min-w-2xl text-sm">
+          <caption className="sr-only">{caption}</caption>
+          <thead className="bg-surface-2 text-text-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2 text-left font-medium">
+                {first}
               </th>
-            ))}
-            <th scope="col" className="px-3 py-2 text-left font-medium">
-              {t('notes')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} className="border-border border-t">
-              {line(r.name, r.group, false)}
+              {(['jobs', 'revenue', 'cost', 'margin', 'share'] as const).map((key) => (
+                <th key={key} scope="col" className={`${number} font-medium`}>
+                  {t(key)}
+                </th>
+              ))}
+              <th scope="col" className="px-3 py-2 text-left font-medium">
+                {t('notes')}
+              </th>
             </tr>
-          ))}
-          <tr className="border-border bg-surface-2 border-t">
-            {line(total.name, total.group, true)}
-          </tr>
-        </tbody>
-      </table>
-    </ScrollTable>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-border border-t">
+                {line(r.name, r.group, false)}
+              </tr>
+            ))}
+            <tr className="border-border bg-surface-2 border-t">
+              {line(total.name, total.group, true)}
+            </tr>
+          </tbody>
+        </table>
+      </ScrollTable>
+    </>
   );
 }
 

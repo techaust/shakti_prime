@@ -16,7 +16,10 @@ import { formText } from '../screens/form-data';
 import { shown } from './report-screen';
 import { useVarianceWords } from './use-variance-words';
 
-type Row = { key: string; cells: ReportCell[] };
+interface Row {
+  key: string;
+  cells: ReportCell[];
+}
 
 /**
  * Job costs against budget (`/reports/job-cost-variance`, RP1b point 5): the company, the period,
