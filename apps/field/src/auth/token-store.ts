@@ -15,6 +15,10 @@ const KEYS = {
   pin: 'shakti.pin',
   pinTries: 'shakti.pin_tries',
   person: 'shakti.person',
+  // F5: the signed-in person's id, so an alert for someone else opens Today.
+  userId: 'shakti.user_id',
+  // F5: the phone's alert token the office last accepted, so it is sent only when it changes.
+  alertToken: 'shakti.alert_token',
   // F5: the versions the office named last; kept across a sign-out, since they are the app's.
   minimumVersion: 'shakti.minimum_version',
   latestVersion: 'shakti.latest_version',
@@ -106,6 +110,12 @@ export const tokenStore = {
     }
   },
   savePerson: (person: StoredPerson) => set(KEYS.person, JSON.stringify(person)),
+  /** F5: the signed-in person's id, as the sign-in answered it. */
+  userId: () => get(KEYS.userId),
+  saveUserId: (userId: string) => set(KEYS.userId, userId),
+  /** F5: the alert token the office last accepted for this phone, or null. */
+  sentAlertToken: () => get(KEYS.alertToken),
+  saveSentAlertToken: (token: string) => set(KEYS.alertToken, token),
   /** F5: the oldest version the office accepts, as last known, or null before any answer. */
   async keptMinimum(): Promise<KeptMinimum | null> {
     const raw = await get(KEYS.minimumVersion);
@@ -133,6 +143,9 @@ export const tokenStore = {
       remove(KEYS.pin),
       remove(KEYS.pinTries),
       remove(KEYS.person),
+      remove(KEYS.userId),
+      // F5: signed out, the office keeps no token for the phone; the next person sends theirs.
+      remove(KEYS.alertToken),
     ]);
   },
 };

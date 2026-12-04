@@ -4,6 +4,7 @@ import type { Position } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
+import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine } from '../sync/sync-context';
 import { recordSignature } from './job-actions';
 import { istDay, istTime, stepsOf, useJobRecords } from './job-records';
@@ -196,6 +197,8 @@ export function SignatureScreen({
                   time: `${istDay(s.recordedAt)} ${istTime(s.recordedAt)}`,
                 })}
               </Body>
+              {/* F5: where the signature's picture stands. */}
+              <PhotoState photoId={s.photoId} />
             </Card>
           ))}
         </>

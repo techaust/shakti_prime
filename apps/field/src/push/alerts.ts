@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Linking } from 'react-native';
 import type { ApiResult } from '../auth/api';
+import { tokenStore } from '../auth/token-store';
 import { t } from '../i18n';
 
 /*
@@ -37,8 +38,6 @@ export interface AlertsDeps {
   sendToken(pushToken: string | null): Promise<ApiResult<{ registered: boolean }> | undefined>;
 }
 
-/** The token last accepted by the office, so it is sent only when it changed. */
-const SENT_TOKEN_KEY = 'shakti.alerts_token';
 /** The permission was asked once already (Android asks no more than twice in any case). */
 const ASKED_KEY = 'shakti.alerts_asked';
 const OPTIONS: SecureStore.SecureStoreOptions = {
@@ -67,10 +66,10 @@ export async function setUpAlertChannel(): Promise<void> {
 
 /** Sends `token` when the office does not have it yet; answers whether the office keeps it. */
 async function register(deps: AlertsDeps, token: string): Promise<boolean> {
-  if ((await SecureStore.getItemAsync(SENT_TOKEN_KEY, OPTIONS)) === token) return true;
+  if ((await tokenStore.sentAlertToken()) === token) return true;
   const answer = await deps.sendToken(token);
   if (answer?.ok !== true) return false;
-  await SecureStore.setItemAsync(SENT_TOKEN_KEY, token, OPTIONS);
+  await tokenStore.saveSentAlertToken(token);
   return true;
 }
 
@@ -121,11 +120,6 @@ export async function startAlerts(
   } catch {
     return { state: { kind: 'unknown' }, ...none };
   }
-}
-
-/** Forgets the token sent, at sign-out: the office has cleared it, and the next person sends theirs. */
-export async function forgetAlertToken(): Promise<void> {
-  await SecureStore.deleteItemAsync(SENT_TOKEN_KEY, OPTIONS);
 }
 
 /** What an alert's tap carries: the notice, its kind, its project and its recipient. */

@@ -279,6 +279,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       }
       await store.clear();
       await store.saveRefreshToken(answer.data.refreshToken);
+      await store.saveUserId(answer.data.userId);
       keepAccess(answer.data);
       setState({ status: 'locked', hasPin: false });
       return { ok: true };

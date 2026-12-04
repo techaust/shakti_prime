@@ -1,9 +1,10 @@
 import '../global.css';
 import { Tabs } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createApi } from '../src/auth/api';
+import { endsSession } from '../src/auth/session';
 import { SessionProvider, useSession, useSessionState } from '../src/auth/session-context';
 import { t } from '../src/i18n';
 import { SignInScreen } from '../src/screens/sign-in-screen';
@@ -13,7 +14,16 @@ import { startSentry } from '../src/observability/sentry';
 import { devicePhotoFiles } from '../src/jobs/photo-files';
 import { createSyncEngine } from '../src/sync/engine';
 import { phoneDatabase } from '../src/sync/native-database';
-import { sessionTransport, SyncProvider, useSyncStatus } from '../src/sync/sync-context';
+import {
+  sessionPhotoTransport,
+  sessionTransport,
+  SyncProvider,
+  useSyncStatus,
+} from '../src/sync/sync-context';
+import { listenForAlertTaps } from '../src/push/alert-taps';
+import { AlertsProvider, sessionAlertsDeps } from '../src/push/alerts-context';
+import { UploadProvider } from '../src/uploads/upload-context';
+import { createUploader } from '../src/uploads/uploader';
 import { ThemeRoot } from '../src/theme';
 
 startSentry();
@@ -24,6 +34,8 @@ startSentry();
  * that step instead of the tabs.
  */
 export default function RootLayout() {
+  // F5: an alert's tap is kept from the app's start, opened once the person has unlocked.
+  useEffect(() => listenForAlertTaps(), []);
   return (
     <SafeAreaProvider>
       <ThemeRoot>
@@ -49,28 +61,62 @@ function Gate() {
     case 'locked':
       return <UnlockScreen key={String(state.hasPin)} hasPin={state.hasPin} />;
     case 'updateRequired':
-      return <UpdateScreen minimum={state.minimum} />;
+      // F5: with what is kept on the phone, sent after the update.
+      return <UpdateScreen minimum={state.minimum} database={phoneDatabase()} />;
     case 'ready':
       return <ReadyApp owner={state.person?.email} />;
   }
 }
 
 /**
- * The app once open: the tabs, with the sync engine on the phone's own store (F2). The store
- * belongs to the person signed in; another person's is emptied before the first sync.
+ * The app once open: the tabs, with the sync engine on the phone's own store (F2), and (F5) the
+ * uploader beside it and the alerts. The store belongs to the person signed in; another person's
+ * is emptied before the first sync.
  */
 function ReadyApp({ owner }: { owner: string | undefined }) {
   const session = useSession();
-  const [engine] = useState(() =>
-    createSyncEngine(phoneDatabase(), sessionTransport(createApi(), session), {
+  const [parts] = useState(() => {
+    const api = createApi();
+    const blocked = () => session.getState().status === 'updateRequired';
+    // F5: a photo kept starts the uploader at once (its loop hands back `kick` when it starts).
+    let kick: (force?: boolean) => void = () => undefined;
+    const engine = createSyncEngine(phoneDatabase(), sessionTransport(api, session), {
       ...(owner === undefined || owner === '' ? {} : { owner }),
       // F3: photos kept in the app's documents folder until the office has them.
       files: devicePhotoFiles,
-    }),
-  );
+      blocked,
+      onPhotoKept: () => {
+        kick();
+      },
+    });
+    // F5: the photos go beside the engine; one landing nudges the sync so its command goes.
+    const uploader = createUploader(phoneDatabase(), sessionPhotoTransport(api, session), {
+      owner: owner ?? '',
+      files: devicePhotoFiles,
+      blocked,
+      endsSession,
+      onLanded: () => {
+        void engine.syncOnce().then((outcome) => {
+          if (outcome.kind === 'refused') void session.refused(outcome.reason);
+        });
+      },
+    });
+    return {
+      engine,
+      uploader,
+      alerts: sessionAlertsDeps(api, session),
+      setKick: (next: (force?: boolean) => void) => {
+        kick = next;
+      },
+    };
+  });
   return (
-    <SyncProvider engine={engine}>
-      <AppTabs />
+    <SyncProvider engine={parts.engine}>
+      <UploadProvider uploader={parts.uploader} onReady={parts.setKick}>
+        <AlertsProvider engine={parts.engine} deps={parts.alerts}>
+          <AppTabs />
+        </AlertsProvider>
+      </UploadProvider>
     </SyncProvider>
   );
 }
