@@ -146,7 +146,7 @@ Shared registration points take one line or one block each, kept together under 
 
 ### 04-12-2026, done (cloud builder in the lead's VM, Opus 5.5 at high)
 
-Built in the worktree `/home/user/shakti-wt/rp1b-margins` (Postgres 54370, app 3070), `main` taken in at `a8366b11b` by a merge commit (FN6, HR3 and RP1a merged). Skills loaded: `add-command` (the export's two new entries) and `vercel-react-best-practices` (the screens). No migration, no new table, no new permission, no package.
+Built in the worktree `/home/user/shakti-wt/rp1b-margins` (Postgres 54370, app 3070), `main` taken in at `a8366b11b` by a merge commit (FN6, HR3 and RP1a merged). No skill was loaded through the Skill tool: the export's two new entries follow AGENTS §5 directly (no new command, only RP1a's `reports.report.export` extended). No migration, no new table, no new permission, no package.
 
 **What was built**
 - Contracts: `packages/contracts/src/reports/margins.ts` (inputs, `JobCostVarianceDto`, `IncentiveStatementsDto`, `MarginsOverviewDto`, the caps of 500 rows) and RP1b's blocks in `reports/library.ts` (`REPORT_KEYS`, `REPORT_ROWS_MAX`, `ExportReportInput`, `ReportDto`).
