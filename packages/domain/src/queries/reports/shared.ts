@@ -115,12 +115,13 @@ export const REPORT_GRANT: Readonly<
   subsidy_status: [{ permission: 'projects.read', minScope: 'own' }],
   stock_valuation: [{ permission: 'finance.cost.read', minScope: 'entity' }],
   // RP1b's part (point 7). The job-cost variance reads FN6's queries, which refuse without both
-  // grants for the company. The incentive statements read HR3's month, whose floor is a person's
-  // own statement; `readIncentiveStatements` itself refuses anyone without `hr.incentive.read` or
-  // `hr.incentive.manage` for every company, since a list of one's own row would mislead.
+  // grants for the company. The incentive statements need `hr.incentive.read` or
+  // `hr.incentive.manage` for every company, one or the other, which a list of grants all needed
+  // cannot say: `readIncentiveStatements` checks it itself, before reading and before the
+  // download's audit row, and HR3's row security decides every accrual.
   job_cost_variance: [
     { permission: 'finance.cost.read', minScope: 'entity' },
     { permission: 'finance.read', minScope: 'entity' },
   ],
-  incentive_statements: [{ permission: 'hr.incentive.read', minScope: 'own' }],
+  incentive_statements: [],
 };

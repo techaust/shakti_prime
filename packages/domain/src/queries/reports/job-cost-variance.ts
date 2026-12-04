@@ -6,6 +6,7 @@ import {
   type JobCostGroupDto,
   type JobCostRowDto,
 } from '@shakti/contracts';
+import { checkPerson } from '../../command/run-command';
 import { listJobCosts, readJobCostSummary } from '../finance/job-costs';
 import { parseQueryInput } from '../parse-input';
 import { capRows, reportPeriod, requireReport, type ReportCtx } from './shared';
@@ -48,6 +49,9 @@ export async function readJobCostVariance(
 ): Promise<JobCostVarianceDto> {
   const input = parseQueryInput(JobCostVarianceInput, raw, 'reports.job_cost_variance');
   requireReport(ctx, input.entityId, 'job_cost_variance');
+  // FN6 refuses anyone without `finance.cost.read`, which no agent or voice session holds; a
+  // margin is read by people only all the same.
+  checkPerson(ctx.principal, 'reports.job_cost_variance');
   const { from, to } = reportPeriod(input, now);
   const max = REPORT_ROWS_MAX.job_cost_variance;
   // A business line narrows the job list only, as FN6's list takes it.

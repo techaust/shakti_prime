@@ -6,7 +6,7 @@ import {
   REPORT_ROWS_MAX,
   type IncentivePayeeRowDto,
 } from '@shakti/contracts';
-import { checkPermission } from '../../command/run-command';
+import { checkPermission, checkPerson } from '../../command/run-command';
 import { listIncentiveMonth, listIncentiveMonths } from '../hr/incentives';
 import { parseQueryInput } from '../parse-input';
 import { capRows, requireReport, type ReportCtx } from './shared';
@@ -30,7 +30,8 @@ export function readsEveryStatement(permissions: ReportCtx['principal']['permiss
  * payees (one more read tells whether more matched). Each row is HR3's: the payee's kind, name and
  * leaving day, and what their accruals of the month come to. HR3's row security decides every
  * accrual, and its rows carry no phone. `reports.read`, and `hr.incentive.read` or
- * `hr.incentive.manage` for every company.
+ * `hr.incentive.manage` for every company; people only (no agent, workers principal or voice
+ * session).
  */
 export async function readIncentiveStatements(
   ctx: ReportCtx,
@@ -38,6 +39,9 @@ export async function readIncentiveStatements(
 ): Promise<IncentiveStatementsDto> {
   const input = parseQueryInput(IncentiveStatementsInput, raw, 'reports.incentive_statements');
   requireReport(ctx, input.entityId, 'incentive_statements');
+  // Pay is read by people only: a voice session keeps its person's `hr.incentive.read`, and an
+  // agent never reads another person's pay.
+  checkPerson(ctx.principal, 'reports.incentive_statements');
   if (!readsEveryStatement(ctx.principal.permissions)) {
     checkPermission(ctx.principal, 'hr.incentive.read', 'all');
   }
@@ -75,4 +79,3 @@ export async function readIncentiveStatements(
     rows: capped.rows,
   });
 }
-

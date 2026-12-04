@@ -1,5 +1,6 @@
 import { DomainError, hasGrant, type JobCostSummaryDto, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
+import { checkPerson } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { readJobCostSummary } from '../finance/job-costs';
 
@@ -26,7 +27,11 @@ export function marginsPeriod(now: Date): { from: string; to: string } {
  * budget, material used, variance and flags. FN6 refuses it without `finance.cost.read` and
  * `finance.read` for the company, so no agent, the workers principal or a voice session reads it.
  */
-export function homeMargins(ctx: HomeCtx, now: Date = new Date()): Promise<JobCostSummaryDto> {
+export async function homeMargins(
+  ctx: HomeCtx,
+  now: Date = new Date(),
+): Promise<JobCostSummaryDto> {
+  checkPerson(ctx.principal, 'home.margins');
   const [entityId] = ctx.entityIds;
   if (entityId === undefined || ctx.entityIds.length !== 1) {
     throw new DomainError('validation_failed', 'the home reads one company at a time');
@@ -39,7 +44,11 @@ export function homeMargins(ctx: HomeCtx, now: Date = new Date()): Promise<JobCo
  * of the request, which FN6 answers only to a viewer reading them at `all` scope; the group's
  * total is FN6's, never a sum of the companies made on the page.
  */
-export function homeMarginsGroup(ctx: HomeCtx, now: Date = new Date()): Promise<JobCostSummaryDto> {
+export async function homeMarginsGroup(
+  ctx: HomeCtx,
+  now: Date = new Date(),
+): Promise<JobCostSummaryDto> {
+  checkPerson(ctx.principal, 'home.margins');
   return readJobCostSummary(ctx, { ...marginsPeriod(now), by: 'company' }, now);
 }
 
