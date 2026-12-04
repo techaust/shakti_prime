@@ -179,3 +179,11 @@ run_file: docs/runs/phase7/dp1b-privacy-coverage.md
 wait_for: none
 done_when: review: dp1b-privacy-coverage done
 note: Tier A; built on seat 1 (early check accepted by the lead 04-12, assumptions 1 to 12 as named defaults, assumption 4 to the legal adviser). It changes what an irreversible erasure removes and what leaves in a person's copy. Check above all: the register covers every table of public and app and every file purpose both ways, and the guard fails on a new person-shaped column, table or purpose (try one); erase_privacy_subject and privacy_export_records restated from main's latest bodies with every line kept (diff against 0372 and 0370); the four helper definers check privacy.write on the company, set search_path, are revoked from public, app_user, app_reader and readonly_reporter; an erasure never touches another company's rows, another customer's rows (the control subjects), or a shared customer's rows in a company not erased; kept records keep exactly what their reason needs; the copy carries only listed columns, Aadhaar by its last four, no cost or rate, no third party (vendor contacts, drivers, the grievance officer); the copy's audit partRows holds counts only. Usage reading is stale: at most 2 agents on this seat.
+
+lane: 361
+role: review
+branch: feat/dp1b-privacy-coverage
+run_file: docs/runs/phase7/dp1b-privacy-coverage.md
+wait_for: report: dp1b-privacy-coverage fixes
+done_when: review: dp1b-privacy-coverage re-checked
+note: Re-check of DP1b's fix round against your review of 04-12 (two high findings). Reproduce high 1 and high 2 again on a fresh database and show both now fail closed (the unfiled upload erased and handed to the worker; the guard naming a new person column on a table with a side), medium 3 with two people on one customer, and each low. Look again at every line the fixes changed in 0373 for a new silent drop against 0370 and 0372. Usage reading is stale: at most 2 agents on this seat.
