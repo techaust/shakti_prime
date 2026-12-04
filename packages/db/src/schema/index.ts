@@ -170,6 +170,8 @@ export { helpFeedback } from './help';
 export { privacyRequests, privacyIncidents, privacyContacts } from './privacy';
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
 export { documentRequests, documentIntakes, documentSettings } from './document-collection';
+// AG2: a project step past its days.
+export { projectSlaAlerts } from './project-sla';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).

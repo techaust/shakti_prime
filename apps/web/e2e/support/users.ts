@@ -1365,6 +1365,38 @@ export interface VisitJourneySeed {
   threads: Record<ProjectName, string>;
 }
 
+// --- AG2 the Project Orchestrator -------------------------------------------------------------
+
+/**
+ * AG2's journeys (orchestrator.spec.ts, setup/orchestrator.ts): per project, in company 1, one
+ * project the Project Manager runs, its survey twenty days old with a visit already proposed for
+ * it (so the project waits in no visit queue another journey reads), and three suggestions of the
+ * Project Orchestrator about it waiting for a decision under Needs approval, recorded through
+ * `agents.run.record` as the agent (no model): a visit to the installation by the Field Engineer on
+ * the journey's day from 10:00 to 12:00 IST, a request for the survey's missing documents to a
+ * customer who writes on WhatsApp and agreed to messages there, and the alert of the late survey.
+ * No name or number is client data.
+ */
+export const ORCHESTRATOR_JOURNEY = {
+  entityId: 1,
+  project: {
+    'desktop-light': 'JRN/PRJ/2098-99/0081',
+    'desktop-dark': 'JRN/PRJ/2098-99/0082',
+    phone: 'JRN/PRJ/2098-99/0083',
+  },
+  /** The visit's day in IST, `YYYY-MM-DD`. */
+  day: {
+    'desktop-light': '2098-08-11',
+    'desktop-dark': '2098-08-12',
+    phone: '2098-08-13',
+  },
+  customers: {
+    'desktop-light': { name: 'Journey orchestrator customer one', phone: '+919876541081' },
+    'desktop-dark': { name: 'Journey orchestrator customer two', phone: '+919876541082' },
+    phone: { name: 'Journey orchestrator customer three', phone: '+919876541083' },
+  },
+} as const;
+
 /**
  * FN6 job costing (job-costs.spec.ts, setup/job-costs.ts): in company 1, one job made through the
  * sources' own tables, so FN6's triggers write its costs: a confirmed order with its budget (one

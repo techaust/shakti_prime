@@ -471,6 +471,10 @@ export const ENTITY_TABLES = [
   // platform's definers (docs/03-roadmap-appendix/phase4.md §7.5)
   'document_requests',
   'document_intakes',
+  // AG2: the alert that a project's step ran past its days, read with the project (projects.read
+  // per scope) or by the person it was raised to; written only by its definer and dismissed once
+  // by a person (docs/03-roadmap-appendix/phase6.md §5)
+  'project_sla_alerts',
   // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
   // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
   'warranty_claims',

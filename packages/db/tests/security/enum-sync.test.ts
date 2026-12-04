@@ -22,6 +22,7 @@ import {
   VOICE_SESSION_MODES,
   VOICE_COMMAND_ACTION_TYPES,
   VOICE_COMMAND_STATES,
+  SLA_DISMISS_REASONS,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
@@ -463,6 +464,8 @@ const PAIRS: Record<string, readonly string[]> = {
   document_requests_send_outcome_check: DOCUMENT_REQUEST_SEND_OUTCOMES,
   document_requests_sent_check: ['queued', 'queued'],
   document_requests_close_reason_check: DOCUMENT_REQUEST_CLOSE_REASONS,
+  // AG2: why a late step's alert was marked Not needed.
+  project_sla_alerts_dismiss_reason_check: SLA_DISMISS_REASONS,
   document_intakes_state_check: DOCUMENT_INTAKE_STATES,
   document_intakes_suggested_kind_check: DOCUMENT_KINDS,
   document_intakes_review_reason_check: DOCUMENT_REVIEW_REASONS,

@@ -264,6 +264,11 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 - *Today:* each warranty starts on the handover day, not the delivery day (`WORKSHOP_DEFAULTS.projects.handover.warrantyStartsAt`); a contract runs 5 years from the handover (`WORKSHOP_DEFAULTS.projects.handover.cmc.termYears`); the General Manager is reminded 30 days before each year of the contract begins, and a contract is marked due for renewal 30 days before it ends (`WORKSHOP_DEFAULTS.projects.handover.cmc.reminderDaysBefore`). The handover kit names the contract's dates but lists no covered work.
 - *Needed:* whether a warranty starts at the handover or at delivery; how long a contract runs for each scheme and what it covers; and how many days ahead the General Manager should be told.
 
+**PROJ-6 · How long a project step may wait** — Project manager
+- *Context:* the Project Orchestrator tells a project's manager (or the General Managers, when nobody runs the project) when its current step has waited too long, and asks the customer again for missing papers.
+- *Today:* every step may stay current for 7 calendar days in India before its manager is told; a step still late is raised again after 3 days; missing papers are asked for again after 3 days (`AGENT_DEFAULTS.orchestrator.stepSlaDays`, `slaRepeatDays` and `documentChaseDays`, the owner's decision of 01-12-2026).
+- *Needed:* confirmation of the 7, 3 and 3 days, or the days per step of the standard list and of the PM Surya Ghar flow.
+
 ### B7. Finance and Tally (FIN) — the Tally visit is needed before the Tally test and Phase 5
 
 **FIN-1 · Tally set-up** — Accounts
@@ -409,6 +414,7 @@ Fill one row per question during the workshop. Items marked "bring" can be sent 
 | PROJ-3 | | | | |
 | PROJ-4 | | | | |
 | PROJ-5 | | | | |
+| PROJ-6 | | | | |
 | FIN-1 | | | | |
 | FIN-2 | | | | |
 | FIN-3 | | | | |

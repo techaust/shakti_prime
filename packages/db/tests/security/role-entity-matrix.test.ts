@@ -665,6 +665,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   documents: { read: DOCUMENT_READ, readRow: documentRead, leak: otherCompany },
   // J7: asks for documents and the documents taken in, with the project.
   document_requests: { read: PROJECT_READ, leak: otherCompany },
+  // AG2: a late step's alert, with the project (raised here to nobody in particular).
+  project_sla_alerts: { read: PROJECT_READ, leak: otherCompany },
   document_intakes: { read: PROJECT_READ, leak: otherCompany },
   identity_documents: { read: SENSITIVE_DOCUMENT_READ, leak: otherCompany },
   // TC2: a company's Tally mirror with finance.read for the company; purchase vouchers with

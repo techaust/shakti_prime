@@ -262,6 +262,7 @@ export async function scheduleBoard(
     return {
       ...shown,
       byAssistant: proposedBy === AGENT_PRINCIPAL_IDS['agent:concierge'],
+      byOrchestrator: proposedBy === AGENT_PRINCIPAL_IDS['agent:orchestrator'],
       state: s.state as BoardSlotDto['state'],
       startsAt: s.startsAt.toISOString(),
       endsAt: s.endsAt.toISOString(),

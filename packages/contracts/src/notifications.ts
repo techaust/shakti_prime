@@ -64,6 +64,8 @@ const Count = z.number().int().min(0);
  * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
  *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
  *   Inventory Managers, once a stage of each bill (D2, INV-05).
+ * - `project_step_late`: a step of a project you run has run past its days (AG2), raised by the
+ *   Project Orchestrator or a person; the company's General Managers when the project has no owner.
  * - `cmc_year_due`, `cmc_ending`: a year of a PM Surya Ghar installation's maintenance contract
  *   starts within the reminder days, so its visit is planned, or the contract ends then, so it is
  *   renewed or let end; for the company's General Managers, else its Executives, once a year of
@@ -104,6 +106,8 @@ export const NOTICE_TYPES = [
   // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
   'eway_bill_lapsing',
   'eway_bill_lapsed',
+  // AG2: a project's step past its days.
+  'project_step_late',
   // J11: a year of a CMC starts soon; a CMC ends soon.
   'cmc_year_due',
   'cmc_ending',
@@ -130,6 +134,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'agent_config',
   // D2.
   'dispatch',
+  // AG2: the alert of a late step, which Not needed dismisses.
+  'project_sla_alert',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -146,6 +152,8 @@ export const NoticePayloadSchema = z
     /** AU1 `agent_demoted`: the agent and its kind of action, as codes the screen names. */
     agent: AgentRoleKeySchema.optional(),
     actionType: AgentActionTypeSchema.optional(),
+    /** AG2 `project_step_late`: the project the late step belongs to. */
+    projectId: IdSchema.optional(),
   })
   .strict();
 export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
@@ -191,6 +199,13 @@ export const NoticeDto = z
     agent: AgentRoleKeySchema.nullable(),
     actionType: AgentActionTypeSchema.nullable(),
     companyName: z.string().nullable(),
+    /**
+     * AG2 `project_step_late`: the project, its number when the reader reads it, and whether the
+     * alert still stands (null on every other notice), so the centre offers Not needed.
+     */
+    projectId: IdSchema.nullable(),
+    projectNo: z.string().nullable(),
+    alertOpen: z.boolean().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -370,6 +385,8 @@ export const NOTICE_EVENT_TYPES = [
   'agents.autonomy.demoted',
   // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
   'inventory.eway.alert',
+  // AG2: a project's step past its days.
+  'projects.sla.alerted',
   // J11: a year of a CMC starts soon, or the CMC ends.
   'projects.cmc.reminder_due',
 ] as const;
@@ -568,9 +585,18 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       entityId: EntityIdSchema,
       eventId: IdSchema,
       actionId: IdSchema,
-      subjectType: z.enum(['opportunity', 'account']),
+      subjectType: z.enum(['opportunity', 'account', 'project']),
       subjectId: IdSchema,
       assigneeId: IdSchema.nullable(),
+    })
+    .strict(),
+  // AG2: a step past its days: the person the alert was raised to, else the General Managers.
+  z
+    .object({
+      event: z.literal('projects.sla.alerted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      alertId: IdSchema,
     })
     .strict(),
   // J11: a year of a CMC starts soon, or it ends (`last`): the company's General Managers, else

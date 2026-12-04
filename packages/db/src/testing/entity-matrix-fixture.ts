@@ -134,6 +134,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // J7 document collection on WhatsApp.
   document_requests: 'x.id::text',
   document_intakes: 'x.id::text',
+  // AG2 the Project Orchestrator.
+  project_sla_alerts: 'x.id::text',
   // R3 warranty claims.
   warranty_claims: 'x.id::text',
   warranty_claim_costs: 'x.claim_id::text',
@@ -360,6 +362,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // J7: a document taken in names its ask, its project, its chat and its files.
       await tx`delete from document_intakes where id::text like ${like}`;
       await tx`delete from document_requests where id::text like ${like}`;
+      // AG2: a late step's alert names the project and its step.
+      await tx`delete from project_sla_alerts where id::text like ${like}`;
       // J9: an offer names a chat, a project's step and the visit its pick made.
       await tx`delete from visit_offers where id::text like ${like}`;
       // F3: a survey's photos name it and their file; a signature is append-only and names its file.
@@ -759,6 +763,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     // J7 document collection on WhatsApp.
     document_requests: [],
     document_intakes: [],
+    // AG2 the Project Orchestrator.
+    project_sla_alerts: [],
     // R3 warranty claims.
     warranty_claims: [],
     warranty_claim_costs: [],
@@ -1457,6 +1463,12 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           { key: photoCopy, entities: only, purpose: 'customer_document', intakeCopy: true },
         );
         rows.whatsapp_messages.push({ key: photoMessage, entities: only, leadIn: only });
+        // AG2: the alert that the project's step ran past its days, raised to nobody in particular
+        // (its General Managers), so the matrix reads it with projects.read alone.
+        const slaAlert = per(e, 0x95);
+        await tx`insert into project_sla_alerts (id, entity_id, project_id, milestone_id, days_late, created_by)
+          values (${slaAlert}, ${e}, ${project}, ${projectStep}, 3, ${ownerId})`;
+        rows.project_sla_alerts.push({ key: slaAlert, entities: only });
         // J6: the step's checklist of a version no suite publishes, an inspection the second
         // person submitted, and a labour charge on the project.
         const checklist = per(e, 0xa0);

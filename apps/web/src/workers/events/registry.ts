@@ -16,6 +16,7 @@ import { handleProjectDraft } from '../projects/draft-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
+import { handleOrchestratorEvent } from '../orchestrator/orchestrator-event';
 import { handleSizingEvent } from '../sizing/sizing-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
 import { handleConciergeEvent } from '../concierge/concierge-event';
@@ -167,6 +168,14 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     ordering: 'every',
     handle: async (event, ctx) => {
       await handleTriageEvent(event, ctx);
+    },
+  },
+  // AG2: a project's first step (drafted) and its next one (a step done, with J11's installation
+  // message below) start the Project Orchestrator, as its own principal.
+  'projects.project.drafted': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleOrchestratorEvent(event, ctx);
     },
   },
   // AG1: the Sizing & Quote agent on each sizing a person records: at Suggest it files the draft
@@ -337,7 +346,17 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // moved from installation to QC) and its handover kit, once printed, go to the customer as the
   // `installed` and `handover_kit` milestones, once per project however often delivered; a year
   // of a CMC starting soon, or its end, is told to the company's General Managers.
-  'projects.project.milestone_completed': { ordering: 'every', handle: projectInstalled },
+  // AG2: a step done also starts the Project Orchestrator on the project's next step. Each runs
+  // whatever the other answered, and both are safe to repeat, so a failure of either is delivered
+  // again.
+  'projects.project.milestone_completed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const installed = await Promise.allSettled([projectInstalled(event, ctx)]);
+      await handleOrchestratorEvent(event, ctx);
+      if (installed[0].status === 'rejected') throw installed[0].reason;
+    },
+  },
   'projects.subsidy.stage_moved': { ordering: 'every', handle: projectInstalled },
   'projects.handover.kit_ready': {
     ordering: 'every',
@@ -353,6 +372,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'help.feedback.submitted': { ordering: 'every', handle: notify },
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },
+  // AG2: the person a late step's alert was raised to, or the General Managers, are told.
+  'projects.sla.alerted': { ordering: 'every', handle: notify },
   'agents.autonomy.demoted': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },

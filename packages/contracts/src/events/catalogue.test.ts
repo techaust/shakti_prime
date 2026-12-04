@@ -110,12 +110,17 @@ describe('the event catalogue', () => {
         // U2: the purchase order mailer.
         'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
+        // AG2: a project drafted or a step done starts the Project Orchestrator.
+        'projects.project.drafted',
+        'projects.project.milestone_completed',
         'projects.project.order_cancelled',
+        // AG2: a late step's alert, told to the owner or the General Managers.
+        'projects.sla.alerted',
         // J9: a visit confirmed, told to the customer (`visit_booked`).
         'projects.visit.booked',
         // J11: an installation and a handover kit, told to the customer (`installed`,
-        // `handover_kit`); a CMC's yearly reminder, told to the General Managers.
-        'projects.project.milestone_completed',
+        // `handover_kit`); a CMC's yearly reminder, told to the General Managers. A step done
+        // (`projects.project.milestone_completed`, above) is AG2's and J11's.
         'projects.subsidy.stage_moved',
         'projects.handover.kit_ready',
         'projects.cmc.reminder_due',

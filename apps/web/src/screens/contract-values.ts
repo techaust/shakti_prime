@@ -603,6 +603,8 @@ export const AGENT_FILTER_REASON_VALUES = [
   'amount_in_answer',
   'cost_in_answer',
   'quote_not_possible',
+  // AG2: the Orchestrator chose a visit time it was not offered.
+  'unknown_slot',
 ] as const satisfies readonly AgentFilterReason[];
 
 /** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */

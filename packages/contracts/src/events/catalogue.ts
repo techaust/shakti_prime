@@ -817,7 +817,7 @@ const eventCatalogue = {
       .object({
         agent: Code,
         actionType: Code,
-        subjectType: z.enum(['opportunity', 'account']),
+        subjectType: z.enum(['opportunity', 'account', 'project']),
         subjectId: IdSchema,
         assigneeId: IdSchema.nullable(),
       })
@@ -1219,13 +1219,14 @@ const eventCatalogue = {
   // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
   'projects.project.drafted': {
     meaning:
-      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied.',
+      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied; the Project Orchestrator looks at its first step.',
     emittedBy: ['projects.project.draft', 'projects.project.create'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ salesOrderId: IdSchema, accountId: IdSchema }).strict(),
   },
   'projects.project.milestone_completed': {
-    meaning: "A step of a project's checklist was done, in order.",
+    meaning:
+      "A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step.",
     emittedBy: ['projects.milestone.complete'],
     subscribed: true,
     payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
@@ -1261,6 +1262,16 @@ const eventCatalogue = {
     emittedBy: ['projects.project.cancel_for_order'],
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
+  // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5): a step of a project in
+  // progress ran past its days and its alert was raised; the notify worker tells the project's
+  // owner, or the company's General Managers when it has none. The aggregate is the alert.
+  'projects.sla.alerted': {
+    meaning:
+      "A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told.",
+    emittedBy: ['projects.sla.alert'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2): a visit a person confirmed, or a
   // confirmed visit a person moved, which the customer is told of (`visit_booked`, once per visit

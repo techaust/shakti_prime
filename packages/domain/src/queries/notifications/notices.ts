@@ -35,6 +35,8 @@ interface NoticeRow extends Record<string, unknown> {
   feedback_text: string | null;
   feedback_from: string | null;
   company_name: string | null;
+  project_no: string | null;
+  alert_open: boolean | null;
 }
 
 /**
@@ -62,7 +64,14 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
            fb.screen as feedback_screen, fb.body as feedback_text, fb.display_name as feedback_from,
            -- AU1: an agent notice names the company it is about.
            (select e.brand_name from entities e
-             where p.type = 'agent_demoted' and e.id = p.entity_id) as company_name
+             where p.type = 'agent_demoted' and e.id = p.entity_id) as company_name,
+           -- AG2: a late step names its project, and whether its alert still stands.
+           (select pr.project_no from projects pr
+             where pr.id = (p.payload_json ->> 'projectId')::uuid
+               and pr.entity_id = p.entity_id) as project_no,
+           (select sa.dismissed_at is null from project_sla_alerts sa
+             where p.subject_type = 'project_sla_alert' and sa.id = p.subject_id
+               and sa.entity_id = p.entity_id) as alert_open
       from (select n.* from notifications n
              where n.user_id = ${ctx.principal.id}::uuid
                and n.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
@@ -123,6 +132,9 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
         agent: payload.agent ?? null,
         actionType: payload.actionType ?? null,
         companyName: r.company_name,
+        projectId: payload.projectId ?? null,
+        projectNo: r.project_no,
+        alertOpen: r.alert_open,
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });
