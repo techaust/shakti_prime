@@ -4,6 +4,7 @@ import type { Position, TakenPhoto } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
+import { PhotoState } from '../uploads/photo-state';
 import { Choice } from '../screens/check-in-screen';
 import { useSyncEngine } from '../sync/sync-context';
 import { addSurveyPhoto, removeSurveyPhoto, saveSurveyAnswers, submitSurvey } from './job-actions';
@@ -223,6 +224,8 @@ export function SurveyScreen({
             {t(photo.waiting ? 'survey.photoWaiting' : 'survey.photoNumber', { number: i + 1 })}
           </Body>
           {photo.sitePhoto ? <Body muted>{t('survey.sitePhoto')}</Body> : null}
+          {/* F5: where the photo stands; one the office has is sent. */}
+          <PhotoState photoId={photo.photoId ?? photo.id} />
           {closed ? null : (
             <Button
               variant="secondary"

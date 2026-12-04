@@ -13,6 +13,8 @@ import {
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
+  // RP1b
+  JOB_COST_VARIANCE_VIEWS as CONTRACT_JOB_COST_VARIANCE_VIEWS,
   DOCUMENT_FLOWS,
   // J7 document collection on WhatsApp
   DOCUMENT_INTAKE_STATES,
@@ -266,6 +268,8 @@ import {
   FUNNEL_GROUPS,
   QUOTE_ORDER_GROUPS,
   REPORT_GROUPS,
+  // RP1b
+  JOB_COST_VARIANCE_VIEWS,
   REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX,
@@ -837,8 +841,16 @@ describe('the contract values copied for the browser', () => {
     expect(REPORT_KEYS).toEqual(CONTRACT_REPORT_KEYS);
     expect(FUNNEL_GROUPS).toEqual(CONTRACT_FUNNEL_GROUPS);
     expect(QUOTE_ORDER_GROUPS).toEqual(CONTRACT_QUOTE_ORDER_GROUPS);
+    // RP1b: the job-cost variance's views are groupings too.
+    expect(JOB_COST_VARIANCE_VIEWS).toEqual(CONTRACT_JOB_COST_VARIANCE_VIEWS);
     expect([...REPORT_GROUPS].sort()).toEqual(
-      [...new Set([...CONTRACT_FUNNEL_GROUPS, ...CONTRACT_QUOTE_ORDER_GROUPS])].sort(),
+      [
+        ...new Set([
+          ...CONTRACT_FUNNEL_GROUPS,
+          ...CONTRACT_QUOTE_ORDER_GROUPS,
+          ...CONTRACT_JOB_COST_VARIANCE_VIEWS,
+        ]),
+      ].sort(),
     );
     expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
     expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);

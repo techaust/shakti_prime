@@ -122,6 +122,80 @@ describe('a command for people only', () => {
   });
 });
 
+describe('a requirement by input that any one of several grants meets (RP1b)', () => {
+  // The command itself is open to agents, so only the any-of requirement decides.
+  const either = defineCommand({
+    ...echo,
+    name: 'test.either',
+    alsoRequiresByInput: {
+      keys: ['hr.incentive.read', 'hr.incentive.manage'],
+      of: () => [
+        {
+          anyOf: [
+            { permission: 'hr.incentive.read', minScope: 'all', peopleOnly: true },
+            { permission: 'hr.incentive.manage', minScope: 'all' },
+          ],
+        },
+      ],
+    },
+  });
+  const run = (p: Principal) =>
+    runCommand(
+      either,
+      { context: context(p), audit: memoryAuditSink(), outbox: memoryOutboxSink() },
+      { value: 'x' },
+    );
+  const lead = { key: 'crm.lead.read', scope: 'entity' } as const;
+  const read = { key: 'hr.incentive.read', scope: 'all' } as const;
+  const manage = { key: 'hr.incentive.manage', scope: 'all' } as const;
+  const agent = { kind: 'agent', roleKey: 'agent:sizing' } as const;
+
+  it('passes on its first option, and on its second when the first is not held', async () => {
+    await expect(run(principal({ permissions: [lead, read] }))).resolves.toEqual({ value: 'x' });
+    await expect(run(principal({ permissions: [lead, manage] }))).resolves.toEqual({
+      value: 'x',
+    });
+  });
+
+  it('refuses at the guard with the first option’s reason when none holds', async () => {
+    const error: unknown = await run(principal({ permissions: [lead] })).catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      code: 'forbidden',
+      details: { permission: 'hr.incentive.read' },
+    });
+    expect(failureOf(error)?.stage).toBe('guard');
+  });
+
+  it('never lets an agent through a people-only option it holds: the next option decides', async () => {
+    // Holding only the people-only option's grant: refused as that option refuses.
+    const error: unknown = await run(principal({ ...agent, permissions: [lead, read] })).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ code: 'forbidden', details: { reason: 'people_only' } });
+    expect(failureOf(error)?.stage).toBe('guard');
+    // Holding the next option's grant too: that option lets it through.
+    await expect(run(principal({ ...agent, permissions: [lead, read, manage] }))).resolves.toEqual({
+      value: 'x',
+    });
+  });
+
+  it('does not count an option held at a narrower scope than it names', async () => {
+    const own = { key: 'hr.incentive.read', scope: 'own' } as const;
+    const error: unknown = await run(principal({ permissions: [lead, own] })).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({
+      code: 'forbidden',
+      details: { permission: 'hr.incentive.read' },
+    });
+    expect(failureOf(error)?.stage).toBe('guard');
+    const narrow = { key: 'hr.incentive.manage', scope: 'entity' } as const;
+    await expect(run(principal({ permissions: [lead, own, narrow] }))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+  });
+});
+
 describe('runCommand', () => {
   it('validates input before anything else', async () => {
     await expect(

@@ -84,6 +84,10 @@ Date: 27-11-2026. Status: approved by the owner on 27-11-2026, with every questi
 - From TC3: the Executive's money received this month (Tally receipts linked to orders, by voucher date, an undone receipt taken off, credit notes left out) and the General Manager's Tally entries waiting in the review queue with the oldest's wait (`finance.read`, a count and a date). From AU1: each agent's suggestions decided in the promotion window and the share approved without a change, added up from the promotion report.
 - From J4: subsidy status in the library (the PM Surya Ghar applications opened in the period by the stage each is at, with the oldest's days at it; `projects.read`, as the Subsidy tab and the subsidy queue read them), and in project cycle each subsidy gate of the period's projects: how many are approved, returned, waiting for an answer and not sent yet, and the median days from a gate's last sending to its answer.
 
+**Built (RP1b):**
+- The Executive's home: margin on jobs this financial year (1 April to today in India), by company for the group where the viewer reads every company, and each company by business line, with FN6's flags; and project budgets (each company's material budget, material used and the difference, with the jobs whose budget is incomplete). Only with `finance.cost.read` and `finance.read` for the company; without them the part is absent. Revenue is Tally's, without GST; company overheads are not in it, so it is margin on jobs, never profit.
+- In the library: job costs against budget (`/reports/job-cost-variance`, each job, or totals by business line or by engineer, FN6's totals under them) and incentive statements (HR3's month of payees, downloaded from HR › Incentives), each downloaded through `reports.report.export`; no new table, permission, query of cost or migration.
+
 ## 6. Final-phase verification
 Each agent's shadow report reviewed with the Executive on two weeks of live data; each action type promoted only at ≥ 95 % unedited over ≥ 200 decided cases with the Executive's recorded sign-off (the exit gate); voice Command tried by the Executives on production.
 

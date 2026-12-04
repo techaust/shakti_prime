@@ -331,6 +331,9 @@ import {
   readStockValuationReport,
   readSubsidyStatus,
 } from '../../src/queries/reports/index';
+// RP1b margins, job-cost variance and incentive statements.
+import { homeMargins, homeMarginsGroup } from '../../src/queries/home/margins';
+import { readIncentiveStatements, readJobCostVariance } from '../../src/queries/reports/index';
 import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
 import {
   listAccountThreads,
@@ -651,6 +654,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
   // RP1a the report library: each report of company 1 over a year to the clock.
   readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  // RP1b: the job-cost variance over FN6's fixed period, and a month's incentive statements.
+  readJobCostVariance: (ctx) =>
+    readJobCostVariance(ctx, {
+      entityId: 1,
+      from: '2026-01-01',
+      to: '2026-12-31',
+      view: 'engineer',
+    }),
+  readIncentiveStatements: (ctx) => readIncentiveStatements(ctx, { entityId: 1, month: '2090-01' }),
   readAdRoi: (ctx) => readAdRoi(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
   readQuoteToOrder: (ctx) =>
     readQuoteToOrder(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01', groupBy: 'caller' }),
@@ -893,6 +905,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeSalesBySegment: (ctx) => homeSalesBySegment(ctx, new Date(NOW)),
   homeCash: (ctx) => homeCash(ctx, new Date(NOW)),
   homeAgents: (ctx) => homeAgents(ctx, new Date(NOW)),
+  // RP1b: margin on jobs this financial year, one company's and the group's.
+  homeMargins: (ctx) => homeMargins(ctx, new Date(NOW)),
+  homeMarginsGroup: (ctx) => homeMarginsGroup(ctx, new Date(NOW)),
   homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),

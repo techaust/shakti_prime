@@ -453,6 +453,19 @@ async function customer(
                                            recorded_by)
     values (${signature}, 1, ${ids.project}, ${ids.step}, ${signatureFile}, ${marker}, ${o})`;
   add(rows, 'project_signatures', signature);
+  // J11: the project's handover with its kit, and its maintenance contract term.
+  const kitFile = await file(tx, rows, o, 'handover_kit_pdf');
+  const handover = newId();
+  await tx`insert into project_handovers (id, entity_id, project_id, handed_over_at, handed_over_by,
+                                          warranty_basis, serials_registered, kit_requested_at,
+                                          kit_file_id, kit_ready_at)
+    values (${handover}, 1, ${ids.project}, '2098-05-02T05:00:00Z', ${o}, 'handover', 0,
+            '2098-05-02T05:00:00Z', ${kitFile}, '2098-05-02T05:10:00Z')`;
+  add(rows, 'project_handovers', handover);
+  const cmc = newId();
+  await tx`insert into cmc_register (id, entity_id, project_id, starts_on, ends_on, term_years, created_by)
+    values (${cmc}, 1, ${ids.project}, '2098-05-02', '2103-05-01', 5, ${o})`;
+  add(rows, 'cmc_register', cmc);
   const qcPhoto = await file(tx, rows, o, 'qc_photo');
   const inspection = newId();
   await tx`insert into qc_inspections (id, entity_id, project_id, milestone_id, checklist_id, answers_json,
@@ -924,6 +937,11 @@ async function employee(
     values (${incentive}, 1, 0, 'accrue', 'accrued', 'earned', ${userId}, ${rule}, '2098-04-01', 'orders',
             1, 1, 0, 1.00, 1, ${order?.id ?? null}, 1.00, ${o})`;
   add(rows, 'incentive_accruals', incentive);
+  // HP1: their words about a help page.
+  const feedback = newId();
+  await tx`insert into help_feedback (id, entity_id, author_id, screen, body)
+    values (${feedback}, 1, ${userId}, 'leads', ${marker})`;
+  add(rows, 'help_feedback', feedback);
 
   // Ask Shakti, a spoken request, and an earlier case about them.
   const conversation = newId();

@@ -335,6 +335,13 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   { table: 'checklists', holds: SETTING },
   {
+    // J11: a kept project's maintenance contract terms, named in the answer with its handover.
+    table: 'cmc_register',
+    customer: kept('handover', 'handover_proof', part('handover'), {
+      note: 'the maintenance contract terms of the project handed over',
+    }),
+  },
+  {
     table: 'commission_accruals',
     customer: kept('commissions', 'pay_records', out('cost_data'), {
       note: 'a referral partner’s commission',
@@ -483,6 +490,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'goods_receipt_line_rates', holds: STOCK },
   { table: 'goods_receipt_lines', holds: STOCK },
   { table: 'goods_receipts', holds: STOCK },
+  {
+    // HP1: a staff member's words about a help page, kept with their staff record.
+    table: 'help_feedback',
+    keeps: { body: 'a staff member’s own words about a help page, kept with their staff record' },
+    staff: staffRecord(part('feedback'), 'their own words about a help page'),
+  },
   { table: 'holidays', holds: SETTING, checked: { name: 'the holiday’s name' } },
   { table: 'idempotency_keys', customer: ownRule('idempotency_purge', out('no_personal_value')) },
   {
@@ -564,7 +577,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   {
     table: 'mobile_devices',
-    keeps: { name: 'the name of a staff member’s phone, kept with their sign-in record' },
+    keeps: {
+      name: 'the name of a staff member’s phone, kept with their sign-in record',
+      // F5: every sign-out clears the token (the trigger clear_push_token).
+      push_token:
+        'the address that sends notices to a staff member’s phone, cleared when the phone signs out',
+    },
     staff: staffRecord(),
   },
   { table: 'notification_preferences', staff: staffRecord() },
@@ -647,11 +665,19 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'project_assignments', staff: staffRecord(out('work_record')) },
   { table: 'project_cost_lines', customer: kept('job_costs', 'job_costs', out('cost_data')) },
   { table: 'project_flow_templates', holds: SETTING },
+  // J11: a kept project's handover, named in the answer with its maintenance contract terms.
+  { table: 'project_handovers', customer: kept('handover', 'handover_proof', part('handover')) },
   { table: 'project_milestones', holds: 'the steps of a project and their states' },
   {
     table: 'project_signatures',
     keeps: { signer_name: 'the signer’s name, kept as proof of the handover' },
     customer: kept('signatures', 'handover_proof', part('signatures')),
+  },
+  {
+    // AG2: an alert to staff that a project's step is late.
+    table: 'project_sla_alerts',
+    holds: 'a project step’s lateness alert to staff: ids, days late and a dismissal code',
+    checked: { project_id: 'a project’s id; an alert names no customer and holds no free text' },
   },
   { table: 'projects', customer: kept('projects', 'tax_records', part('projects')) },
   {
@@ -933,6 +959,7 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     purpose: 'proforma_pdf',
     customer: kept('proformas', 'tax_records', out('no_personal_value')),
   },
+  { purpose: 'role_guide', holds: 'a role’s one-page guide to the system, about no person' },
   {
     purpose: 'privacy_export',
     customer: ownRule('privacy_export_expiry', out('no_personal_value')),
@@ -948,6 +975,13 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     customer: kept('dispatches', 'tax_records', out('no_personal_value')),
   },
   { purpose: 'challan_pdf', customer: kept('dispatches', 'tax_records', out('no_personal_value')) },
+  {
+    // J11: the handover kit's PDF, kept with its handover; the handover part lists its day.
+    purpose: 'handover_kit_pdf',
+    customer: kept('handover', 'handover_proof', out('no_personal_value'), {
+      note: 'never the PDF',
+    }),
+  },
   {
     purpose: 'discom_pack_pdf',
     customer: kept('subsidy', 'government_records', out('no_personal_value')),

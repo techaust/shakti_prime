@@ -2,15 +2,15 @@
 -- person's data is classified in `PRIVACY_COVERAGE` (packages/contracts/src/privacy/coverage.ts);
 -- the erasure and the copy are extended to match.
 -- 1. The erasure's modules, one helper definer each, called by `app.erase_privacy_subject()` in a
---    fixed order with its arrays: the projects (surveys, photos, signatures, papers, visits,
---    subsidy, inspections and job costs), the dispatches, the money records (reminders, the
+--    fixed order with its arrays: the projects (surveys, photos, signatures, the handover and
+--    its maintenance terms, papers, visits, subsidy, inspections and job costs), the dispatches, the money records (reminders, the
 --    reconciliation with Tally, a dealer's credit and a partner's commissions) and the people
 --    (the notices, the earlier cases, and a staff member's kept records). Each answers what it
 --    erased by kind, what it keeps with its reason, the files it erased and the ids whose audit
 --    rows are blanked. Only the tables' owner runs them (inside the erasure), never a request role.
 -- 2. The erasure (0372's definer) calls them, and answers each kept staff record with its count.
 -- 3. The copy (0370's definer) gains the parts of those modules, a payment's and a reminder's
---    rows, and a staff member's attendance, expense claims and incentives.
+--    rows, and a staff member's attendance, expense claims, incentives and help-page feedback.
 
 -- 1a. The projects. A customer erased whole (no kept order, project, claim, loan or serial) loses
 --     its papers and their files; the papers sent on the erased chats that were never filed, and
@@ -103,6 +103,12 @@ begin
       where x.project_id = any (v_projects) and pj.scheme = 'none' having pg_catalog.count(*) > 0),
     (select pg_catalog.jsonb_build_object('record', 'signatures', 'count', pg_catalog.count(*), 'reason', 'handover_proof')
        from public.project_signatures x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
+    -- J11: the project's handover and its maintenance contract terms, kept as proof of the handover.
+    (select pg_catalog.jsonb_build_object('record', 'handover', 'count', pg_catalog.sum(n), 'reason', 'handover_proof')
+       from (select pg_catalog.count(*) as n from public.project_handovers x where x.project_id = any (v_projects)
+             union all
+             select pg_catalog.count(*) from public.cmc_register x where x.project_id = any (v_projects)) c
+     having pg_catalog.sum(n) > 0),
     (select pg_catalog.jsonb_build_object('record', 'documents', 'count', pg_catalog.count(*), 'reason', 'government_records')
        from (select x.project_id from public.documents x where x.account_id = any (p_full)
              union all
@@ -819,7 +825,13 @@ begin
                        'month', x.month, 'kind', x.kind, 'state', x.state, 'amount', x.amount)
                        order by x.month, x.seq, x.id), '[]'::jsonb)
                        from public.incentive_accruals x
-                      where v_user is not null and x.user_id = v_user and x.entity_id = p_entity));
+                      where v_user is not null and x.user_id = v_user and x.entity_id = p_entity),
+      -- HP1: their own words about a help page, never another person's.
+      'feedback', (select coalesce(jsonb_agg(jsonb_build_object(
+                     'screen', f.screen, 'words', f.body, 'at', f.created_at)
+                     order by f.created_at, f.id), '[]'::jsonb)
+                     from public.help_feedback f
+                    where v_user is not null and f.author_id = v_user and f.entity_id = p_entity));
   end if;
   if r.subject_kind = 'lead' then
     v_accounts := array(select o.account_id from public.opportunities o
@@ -1095,6 +1107,19 @@ begin
                      'number', d.dispatch_no, 'state', d.state, 'departedAt', d.departed_at,
                      'deliveredAt', d.delivered_at) order by d.created_at, d.id), '[]'::jsonb)
                      from public.dispatches d
-                    where d.entity_id = p_entity and d.sales_order_id = any (v_orders)));
+                    where d.entity_id = p_entity and d.sales_order_id = any (v_orders)),
+    -- J11: the project's handover (the kit by its day, never the PDF) and each maintenance
+    -- contract term's dates and state.
+    'handover', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'entry', 'handover', 'at', h.handed_over_at, 'warrantyBasis', h.warranty_basis,
+                   'kitReadyAt', h.kit_ready_at) order by h.handed_over_at, h.id), '[]'::jsonb)
+                   from public.project_handovers h
+                  where h.entity_id = p_entity and h.project_id = any (v_projects))
+             || (select coalesce(jsonb_agg(jsonb_build_object(
+                   'entry', 'maintenance', 'startsOn', c.starts_on, 'endsOn', c.ends_on,
+                   'termYears', c.term_years, 'state', c.state) order by c.starts_on, c.id),
+                   '[]'::jsonb)
+                   from public.cmc_register c
+                  where c.entity_id = p_entity and c.project_id = any (v_projects)));
 end
 $$;

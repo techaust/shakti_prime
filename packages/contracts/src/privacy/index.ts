@@ -78,12 +78,16 @@ export const PRIVACY_EXPORT_SECTIONS = [
   'visits',
   'subsidy',
   'dispatches',
+  // DP1b at J11's merge: the handover of the person's project and its maintenance contract terms.
+  'handover',
   'employee',
   'leave',
   // DP1b: a staff member's own attendance, expense claims and incentives.
   'attendance',
   'expenses',
   'incentives',
+  // DP1b at HP1's merge: their own words about a help page.
+  'feedback',
 ] as const;
 export const PrivacyExportSectionSchema = z.enum(PRIVACY_EXPORT_SECTIONS);
 export type PrivacyExportSection = z.infer<typeof PrivacyExportSectionSchema>;
@@ -269,6 +273,8 @@ export const PRIVACY_KEPT_RECORDS = [
   'surveys',
   'site_photos',
   'signatures',
+  // DP1b at J11's merge: a project's handover and its maintenance contract terms.
+  'handover',
   'documents',
   'visits',
   'subsidy',

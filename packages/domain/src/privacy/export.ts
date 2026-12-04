@@ -238,6 +238,18 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['departedAt', 'time'],
     ['deliveredAt', 'time'],
   ],
+  // DP1b at J11's merge: the project's handover (the kit by its day, never the PDF) and each
+  // maintenance contract term's dates and state.
+  handover: [
+    ['entry', 'code'],
+    ['at', 'time'],
+    ['warrantyBasis', 'code'],
+    ['kitReadyAt', 'time'],
+    ['startsOn', 'date'],
+    ['endsOn', 'date'],
+    ['termYears', 'number'],
+    ['state', 'code'],
+  ],
   employee: [
     ['name', 'name'],
     ['phone', 'phone'],
@@ -289,6 +301,12 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['kind', 'code'],
     ['state', 'code'],
     ['amount', 'money'],
+  ],
+  // DP1b at HP1's merge: their own words about a help page, and the page.
+  feedback: [
+    ['screen', 'name'],
+    ['words', 'text'],
+    ['at', 'time'],
   ],
 };
 

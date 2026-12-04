@@ -4,6 +4,7 @@ import type { Position } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
+import { PhotoState } from '../uploads/photo-state';
 import { Choice } from '../screens/check-in-screen';
 import { useSyncEngine } from '../sync/sync-context';
 import { keepFieldPhoto, submitChecklist, type ChecklistAnswer } from './job-actions';
@@ -183,6 +184,10 @@ export function ChecklistScreen({
                 <Card key={item.key}>
                   <Body>{item.label}</Body>
                   <Body muted>{t('checklist.photos', { count })}</Body>
+                  {/* F5: where each photo stands. */}
+                  {Array.isArray(taken)
+                    ? taken.map((id) => <PhotoState key={id} photoId={id} />)
+                    : null}
                   {count < PHOTOS_PER_ITEM ? (
                     <Button
                       variant="secondary"
