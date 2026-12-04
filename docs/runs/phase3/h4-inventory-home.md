@@ -345,3 +345,43 @@ Took `main` `42c7617c0` (J10 #369, #370, HR3 #365, J8 #371) into the branch from
   - H4's journey items and hubs (all three projects): `catalogue-items`, `catalogue-read-only` and `price-master-executive` list the six Home cable and Home pump items (JIH-…) before the Journey items; `stock-hubs` gains the three Home stores (JIH-DD, JIH-DL, JIH-PH) with their four bins each (and, on desktop, the longer menu).
   - The homes (all three projects): `home-executive` and `home-general-manager` gain the Overview and Inventory tabs and the Inventory overview tile; `home-accounts` gains the Inventory overview tile.
   - No shared screen changes by less than the 300-pixel allowance: the menu change is 7,582 pixels on every desktop picture that shows it, phone pictures show the menu closed, the palette's serial results and the two new activity value names appear in no picture (`activity-log` and the palette in `quotes.spec.ts` show neither); so no picture was deleted and made again.
+
+### Clash check on the chain tip, 04-12-2026, cloud (seat VM, worktree `h4-early` on `early/h4-inventory-home`, Postgres 54331; integrate.sh on 54340): blocked on the JavaScript budget
+An ahead-prep without the journeys or the Linux baselines, on the scratch branch `early/h4-inventory-home`, never opened as a pull request. It covers H4's head `4d77fd73e`, which is also `feat/h4-inventory-home`'s head, so the fix round's migration body is the one checked (the moved SQL is byte for byte `feat/h4-inventory-home`'s `0360_h4_inventory_reports.sql`).
+- **Merges** (slice-integration §5, premerge `4d77fd73e` saved in `../h4-early-premerge.sha`):
+  - `830f7b066`: `main` `a00bdfd26` (AG1, FN6, F3, DP1 and the rest). The 34 conflicted pictures took `main`'s (the final re-take remakes them); `en.json` by `merge-json.py` ("conflicting values (main kept): []"); PRD RPT-01 and RPT-02 by hand (H4's lines and FN6's together: phases 1, 3, 5, 6, slices R1, H4, FN6, RP1a); the data documents, the journal and the `0360` snapshot `main`'s.
+  - `959aa6ad6`: `prep/rp1b-margins` `0530bd165` (HP1, J11, #378, AG2, RP1b), which holds `a00bdfd26`. `merge-union.py` on `contract-values.test.ts`, `reader-parity.test.ts` and `e2e/support/users.ts` (each hunk read; H4's block, then the tip's; the union put back the `/**` before J11's `HANDOVER_JOURNEY`); `en.json` by `merge-json.py` (`[]`); the 18 conflicted pictures the tip's; by hand: `home/page.tsx` (the Executive part keeps RP1b's `MarginsPart` beside `ExecutivePart`, and H4's `inventory` part stays), PRD RPT-01 and RPT-02 (H4's lines with RP1b's margins, variance and statements), SECURITY (H4's paragraph, then RP1a's as the tip has it and RP1b's). No copy-lint config conflict, so `merge-copylint.py` was not needed.
+- **Install:** `pnpm install --offline --frozen-lockfile`, "Done"; no package or lockfile change.
+- **Migration:** `renumber-migrations.mjs origin/prep/rp1b-margins 4d77fd73e` moved `0360_h4_inventory_reports` to `0384_h4_inventory_reports` (the tip's last is `0383_ag2_orchestrator_rls`); journal time `1796316430166`, after the tip's `1796316429166`; the `0384` snapshot's `prevId` is `0383`'s `id`, and it differs from `0383`'s only by `stock_movements_entity_moved_idx`. No stale renumbered file. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` and `machines:docs` ran (the data documents name `0384`). DATABASE cites no H4 migration number (its `stock_movements` row says "Built (0230)" and names the index), so nothing there changed.
+- **Redefinitions:** H4's one migration redefines no function, check constraint, foreign key, policy or grant; it adds one index, and no migration of the tip makes an index on `stock_movements (entity_id, moved_at)` under another name. The migrations folder differs from the tip's only by `0384`, its snapshot and its journal entry, so every body the lead named is the tip's own, unchanged by the merge:
+  - the notice type checks: `notifications_type_check` and `notification_preferences_type_check` in AG2's 0382, 27 kinds each, 0379's 26 plus `project_step_late`;
+  - `files_purpose_check`: J11's 0377, HP1's 0375 list plus `handover_kit_pdf` (30);
+  - `app.file_purpose_grant()`: J11's 0378, with HP1's `role_guide` and J11's `handover_kit_pdf` branches;
+  - `app.platform_only_permissions()`: DP1's 0367 (no later redefinition on the tip);
+  - `app.agent_note_reversal()`: AG2's 0383 (after AU1's 0321 and AG1's 0361), whose DATABASE row names both Orchestrator branches.
+- **Keys used twice:** none. Checked: `en.json`, `js-budget.json` and the copy-lint config parsed for repeated keys; the menu ids; the journey users' `key`s and exported names; the command registry (`inventory.report.export` once); the audit actions (435), code groups (139) and field kinds (566 pairs, no field with two kinds); H4 adds no event, so the event registry, the catalogue test, the testing lists, the seeds and `unmasked-fields.test.ts` are the tip's; H4's seed codes (`JIH-…`, bins `IH-…`) appear in no other seed, and it adds no journey project number. The palette's `canSearch()` widening is as before: no role grant of `main` or the tip adds `inventory.stock.read` (F3 adds `inventory.dispatch.arrive`, HP1 `help.feedback.read`, DP1 `privacy.*`).
+- **What the merge broke, fixed:** HP1's help registry test wants a help file for every menu item, and H4 adds Inventory › Inventory overview: `261793e0b` adds `apps/web/help/inventory-home.md` (titled with the menu's name; the five groups of figures, the six reports, the download for those who may download reports, serials by ⌘K, counted shelves left out, values only with cost or rate permission). `src/help/registry.test.ts` 8 passed.
+- **Typecheck right after the merges** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `261793e0b`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`; no Prettier finding; copy-lint "catalogues, templates and help files are clean".
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, rc=0, 0 cached:
+  - contracts 355 (29 files); db 207 (16); domain 3,964 (158); web 1,553 passed, 1 skipped (213);
+  - ui 107 (11); tokens 146 (3); copy-lint 20 (1); voice 51 (5); voice-agent 36 (6); tally-connector 68 passed, 1 skipped (11); field 91.
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0:
+  - db 3,079 passed (98 files); domain 2,449 passed (163 files); web 635 passed, 2 skipped (59 files);
+  - `db:verify` rc=0.
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION FAILED`, on the JavaScript budget alone:
+  - audit rc=0: 5 moderate, already reviewed and ignored;
+  - build rc=0 (`Tasks: 2 successful`, 0 cached), `.env` back in place after;
+  - **jsbudget rc=1**: four pages over, by 0.1 kB on the three shell-only pages and 1.1 kB on the home. Gzip kB, this tree against the budget, and the tip's last measure from its preps:
+
+    | Page | Here | Budget | Tip's measure |
+    |---|---|---|---|
+    | `/admin/integrations` | 252.0 | 252 | 251.9 (AG2's prep) |
+    | `/admin/users` | 246.1 | 246 | 245.9 (AG2's prep) |
+    | `/projects/cmc` | 219.0 | 219 | 218.9 (AG2's and J11's preps) |
+    | `/home` | 197.1 | 196 | 195.5 (RP1b's prep) |
+
+    H4's own pages pass: `/inventory` 196.8 of 197, `/inventory/reports` 194.9 of 195, `/inventory/reports/[report]` 232.3 of 234. The three shell-only pages grow by H4's menu entry and the palette's serial search, which every staff page carries; `/home` also by H4's Overview and Inventory tabs and the Inventory section. `js-budget.json` is not edited here: the lead raises the budgets.
+  - gitleaks rc=0: 183 commits scanned, no leaks found.
+- **Not run:** the e2e step, the journeys and the Linux baselines (the final re-take after F5 and DP1b remakes them).
+- **Final tree:** `b3728519f8fd60ef14724a7769dbdd82a7b1ee70` at `261793e0b` (the code all four parts ran on; this entry adds only this file). Logs: `../h4-early.int.part1.log` to `../h4-early.int.part3.log`, `../h4-early.int.log` (part 4) and its `.<step>` files.
