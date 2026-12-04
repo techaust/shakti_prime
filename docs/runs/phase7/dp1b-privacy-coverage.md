@@ -515,3 +515,6 @@ Re-checked `655c8ad66..506fa8924` (`25853ef43`, `b4d9270ce` and the fixes report
 - The suites' own rows remain.
 
 The scratch test was removed. No file of the branch was changed apart from this section.
+
+### 04-12-2026, the lead's check of finding 9's fix (`a5855fe5d`, `e4f05337e`)
+Read `fateCovers()` as changed: an `erase: 'rows'` side covers a column only with `allRows` (one entry, contacts' phones, whose SQL deletes every row); `erasedWhole` and `byPurpose` cover no column unless named; an own rule covers only its `empties` when it lists them. Stricter only, so a wrong `allRows` is the one way through, and it is set once. The reviewer's four probes and high 2's two are rolled-back cases the guard names. On a fresh database (54390): contracts `src/privacy` 13 passed; db `privacy-coverage.test.ts` with `privacy.test.ts` 37 passed. Finding 9 is fixed; DP1b is ready for integration.
