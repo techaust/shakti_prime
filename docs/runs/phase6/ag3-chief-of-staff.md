@@ -590,3 +590,7 @@ A clash check on the scratch branch `early/ag3-chief-of-staff`, not the final pr
 **`integrate.sh`, in parts through the lock:**
 - `install lint format copylint generated typecheck`: every step rc=0, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
 - `unit`: rc=0, `=== INTEGRATION PARTIAL (unit)`. Tests passed: copy-lint 20, tokens 146, ui 107, voice 51, voice-agent 36, contracts 355, db 208, tally-connector 68 (1 skipped), domain 4,054, web 1,542 (1 skipped).
+- `security dbverify`: rc=0, `=== INTEGRATION PARTIAL (security dbverify)`, on the slot's database, empty before the run. Tests passed: db 3,088 (99 files), domain 2,463 (163 files), web 640 (2 skipped, 60 files). `db:verify`: "every migration is applied as it is on disk". No test was rerun.
+- `audit build jsbudget gitleaks`: rc=0, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit found 5 moderate findings, all already ignored; every page is within its JavaScript budget (121 pages), and `js-budget.json` is the tip's, unchanged; gitleaks scanned 184 commits and found no leaks.
+
+Nothing outside the merge needed a fix, and no Prettier finding came up. The tree of the merge commit `d3bd26852` is `d6b54a31f43feecb211a14bf53660aa0a2c5d40b`; the commits after it change only this run file.
