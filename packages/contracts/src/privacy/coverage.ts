@@ -959,8 +959,7 @@ export function isPersonDataColumn(column: string): boolean {
 function fateCovers(side: PrivacySideCoverage | undefined, column: string): boolean {
   if (side === undefined) return false;
   const names = (erase: PrivacyErase | undefined): boolean =>
-    erase === 'rows' ||
-    (erase !== undefined && erase.some((c) => c === column || c.startsWith(`${column}.`)));
+    erase === 'rows' || (erase?.some((c) => c === column || c.startsWith(`${column}.`)) ?? false);
   switch (side.fate) {
     case 'erased':
       return names(side.erase);

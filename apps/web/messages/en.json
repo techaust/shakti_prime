@@ -11434,11 +11434,11 @@
     },
     "erasure": {
       "title": "Erasing their records",
-      "notYet": "Their records are not erased yet. Records the law requires us to keep stay, and the answer lists them.",
+      "notYet": "Their records are not erased yet. Records we need to keep stay, and the answer lists each with its reason.",
       "startFirst": "Start work on this case to erase their records.",
       "done": "Erased on {at}.",
       "erasedTitle": "What was erased",
-      "nothingErased": "Nothing could be erased: every record is one the law requires us to keep.",
+      "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
       "eraseRecords": "Erase their records"
@@ -11482,7 +11482,7 @@
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
       "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
-      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
+      "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
       "eraseConfirmLabel": "Confirm",
       "eraseConfirm": "I understand the records can't be brought back.",
