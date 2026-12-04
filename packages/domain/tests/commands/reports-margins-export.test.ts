@@ -1,5 +1,6 @@
 import {
   AGENT_ROLE_KEYS,
+  newId,
   REPORT_ROWS_MAX,
   type Principal,
   type ReportDto,
@@ -7,6 +8,7 @@ import {
 import { asMigrator, asPrincipal, closeDb, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { exportReport } from '../../src/commands/reports/export-report';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -176,6 +178,53 @@ describe('reports.report.export for the incentive statements', () => {
       // The download itself carries no phone either.
       expect(JSON.stringify(answer)).not.toContain(data.partnerPhone);
     }
+  });
+
+  it('checks the pay grant at the guard: once it is gone, the same key and input are refused', async () => {
+    const input = statements(data.may);
+    const stored = (who: Principal, key: string) =>
+      asMigrator(
+        (m) => m<{ n: number }[]>`select count(*)::int as n from idempotency_keys
+               where principal_id = ${who.id} and key = ${key}`,
+      );
+    const send = (who: Principal, key: string) =>
+      executeCommand(who, { entityIds: [E] }, exportReport, input, { idempotencyKey: key }).then(
+        () => undefined,
+        (e: unknown) => e as { code?: string; details?: { permission?: string } },
+      );
+
+    // Accounts downloads reports but reads no one's pay: refused before a key is claimed.
+    const accounts = data.people.accounts;
+    const accountsKey = newId();
+    expect(await send(accounts, accountsKey)).toMatchObject({
+      code: 'forbidden',
+      details: { permission: 'hr.incentive.read' },
+    });
+    expect(await stored(accounts, accountsKey)).toEqual([{ n: 0 }]);
+    expect(await refusal(accounts, input)).toMatchObject({ stage: 'guard' });
+
+    // A manage-only holder passes the same guard (either grant does).
+    const manager = withoutGrant(data.people.hr_admin, 'hr.incentive.read');
+    expect(manager.permissions.some((g) => g.key === 'hr.incentive.manage')).toBe(true);
+    expect(await send(manager, newId())).toBeUndefined();
+
+    // HR downloads with a key; once both pay grants are gone (moved to another role, keeping
+    // reports.read and reports.export), the same key and input are refused at the guard rather
+    // than answered from the stored call.
+    const hr = data.people.hr_admin;
+    const key = newId();
+    expect(await send(hr, key)).toBeUndefined();
+    expect(await stored(hr, key)).toEqual([{ n: 1 }]);
+    const withdrawn: Principal = {
+      ...hr,
+      permissions: hr.permissions.filter(
+        (g) => g.key !== 'hr.incentive.read' && g.key !== 'hr.incentive.manage',
+      ),
+    };
+    expect(await send(withdrawn, key)).toMatchObject({
+      code: 'forbidden',
+      details: { permission: 'hr.incentive.read' },
+    });
   });
 
   it('is refused over the cap rather than cut short', async () => {

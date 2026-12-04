@@ -115,13 +115,36 @@ export const REPORT_GRANT: Readonly<
   subsidy_status: [{ permission: 'projects.read', minScope: 'own' }],
   stock_valuation: [{ permission: 'finance.cost.read', minScope: 'entity' }],
   // RP1b's part (point 7). The job-cost variance reads FN6's queries, which refuse without both
-  // grants for the company. The incentive statements need `hr.incentive.read` or
-  // `hr.incentive.manage` for every company, one or the other, which a list of grants all needed
-  // cannot say: `readIncentiveStatements` checks it itself, before reading and before the
-  // download's audit row, and HR3's row security decides every accrual.
+  // grants for the company. The incentive statements need one of two grants, which a list of
+  // grants all needed cannot say: `REPORT_ANY_GRANT` holds them, and HR3's row security decides
+  // every accrual.
   job_cost_variance: [
     { permission: 'finance.cost.read', minScope: 'entity' },
     { permission: 'finance.read', minScope: 'entity' },
   ],
   incentive_statements: [],
+};
+
+/**
+ * RP1b's part (point 7): the reports that need any one of several grants besides
+ * `REPORT_GRANT`'s. The incentive statements are read by whoever reads every payee's statement:
+ * `hr.incentive.read` or `hr.incentive.manage` for every company (the Executive and the HR
+ * Admin). The query checks them, and the download's guard checks them before a key is claimed or
+ * its stored answer given back, so a person whose pay grant is gone is not answered again.
+ */
+export const REPORT_ANY_GRANT: Readonly<
+  Partial<
+    Record<
+      ReportKey,
+      readonly [
+        { permission: PermissionKey; minScope: Scope },
+        ...{ permission: PermissionKey; minScope: Scope }[],
+      ]
+    >
+  >
+> = {
+  incentive_statements: [
+    { permission: 'hr.incentive.read', minScope: 'all' },
+    { permission: 'hr.incentive.manage', minScope: 'all' },
+  ],
 };

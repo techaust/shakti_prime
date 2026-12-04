@@ -9,7 +9,7 @@ import {
 import { checkPermission, checkPerson } from '../../command/run-command';
 import { listIncentiveMonth, listIncentiveMonths } from '../hr/incentives';
 import { parseQueryInput } from '../parse-input';
-import { capRows, requireReport, type ReportCtx } from './shared';
+import { capRows, REPORT_ANY_GRANT, requireReport, type ReportCtx } from './shared';
 
 /**
  * Whether the viewer reads every payee's statement: `hr.incentive.read` or `hr.incentive.manage`
@@ -17,9 +17,8 @@ import { capRows, requireReport, type ReportCtx } from './shared';
  * HR › Incentives, and a library entry listing one row would mislead (RP1b point 6).
  */
 export function readsEveryStatement(permissions: ReportCtx['principal']['permissions']): boolean {
-  return (
-    hasGrant(permissions, 'hr.incentive.read', 'all') ||
-    hasGrant(permissions, 'hr.incentive.manage', 'all')
+  return (REPORT_ANY_GRANT.incentive_statements ?? []).some((g) =>
+    hasGrant(permissions, g.permission, g.minScope),
   );
 }
 

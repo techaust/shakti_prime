@@ -2,7 +2,7 @@ import { DomainError, ExportReportInput, newId, REPORT_KEYS, ReportDto } from '@
 import { defineCommand } from '../../command/define-command';
 import { monthEndOf } from '../../queries/finance/stock-valuation';
 import { readReport, reportRowCount, reportTooLarge } from '../../queries/reports/index';
-import { REPORT_GRANT } from '../../queries/reports/shared';
+import { REPORT_ANY_GRANT, REPORT_GRANT } from '../../queries/reports/shared';
 import { requireEntity } from '../crm/opportunity-shared';
 
 /**
@@ -24,10 +24,20 @@ export const exportReport = defineCommand({
   minScope: 'team',
   alsoRequires: [{ permission: 'reports.read', minScope: 'team' }],
   // The report's own grant, in the guard: `finance.cost.read` for the stock valuation, so no one
-  // without it is answered costs, not even from a stored call made with the same key.
+  // without it is answered costs, not even from a stored call made with the same key. RP1b: and
+  // any one of `REPORT_ANY_GRANT`'s (the incentive statements' pay grants), likewise.
   alsoRequiresByInput: {
-    keys: [...new Set(REPORT_KEYS.flatMap((key) => REPORT_GRANT[key].map((g) => g.permission)))],
-    of: (input) => REPORT_GRANT[input.report],
+    keys: [
+      ...new Set(
+        REPORT_KEYS.flatMap((key) =>
+          [...REPORT_GRANT[key], ...(REPORT_ANY_GRANT[key] ?? [])].map((g) => g.permission),
+        ),
+      ),
+    ],
+    of: (input) => {
+      const any = REPORT_ANY_GRANT[input.report];
+      return [...REPORT_GRANT[input.report], ...(any === undefined ? [] : [{ anyOf: any }])];
+    },
   },
   peopleOnly: true,
   input: ExportReportInput,
