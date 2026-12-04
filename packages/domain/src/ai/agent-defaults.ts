@@ -139,6 +139,9 @@ export const AGENT_DEFAULTS = {
     'agent:triage': 'shadow',
     'agent:copilot': 'shadow',
     'agent:concierge': 'shadow',
+    // AG2: the Project Orchestrator records its three kinds of proposal in Shadow first (question
+    // 3 (a) of docs/03-roadmap-appendix/phase6.md).
+    'agent:orchestrator': 'shadow',
   },
 
   /**
@@ -300,6 +303,45 @@ export const AGENT_DEFAULTS = {
       maxTokens: 600,
     },
     // --- End of VC1 -------------------------------------------------------------------------------
+  },
+
+  // --- AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5) ---------------------
+  /**
+   * The Project Orchestrator (BLUEPRINT §9.3 agent 5). Each value is flagged for the owner to
+   * confirm:
+   * - `model` (Sonnet 5.5, question 1 (a)) at `effort` low, with `maxTokens` for the answer, a short
+   *   JSON object, and `totalTimeoutMs` for the call, inside the event route's minute; only the
+   *   visit proposal asks the model;
+   * - `companyDailyCapPaise`: the most the Orchestrator spends a day in one company, beside the
+   *   caps an Executive sets on Admin › Agents (₹100);
+   * - `projectsPerScan`: the most projects of one company the daily scan runs in a day;
+   * - `slotsOffered`: the free times of the slot finder one visit proposal offers the model, as
+   *   `S1`…; `visitDaysAhead`: the days from tomorrow in India it looks in;
+   * - `documentChaseDays`: a step's missing documents are asked for again only after these days
+   *   (J7 allows one request a day);
+   * - `stepSlaDays`: the days a step may stay current before its owner is told, one value for
+   *   every step (the lead's decision of 01-12-2026, question 1 (a); the workshop item PROJ-6 asks
+   *   the project manager to confirm it); `slaRepeatDays`: a step still late is raised again
+   *   after these days;
+   * - `rejectedHoldDays`: a suggestion a person rejected (Needs approval) or dismissed (Suggest)
+   *   holds the same proposal for the same step for these days, so it is not filed again every
+   *   morning;
+   * - `promptVersion`: named with every change of the prompt.
+   */
+  orchestrator: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 400,
+    totalTimeoutMs: 30_000,
+    companyDailyCapPaise: 10_000,
+    projectsPerScan: 200,
+    slotsOffered: 3,
+    visitDaysAhead: 7,
+    documentChaseDays: 3,
+    stepSlaDays: 7,
+    slaRepeatDays: 3,
+    rejectedHoldDays: 7,
+    promptVersion: 'orchestrator-1',
   },
 
   // --- J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5) ------------

@@ -15,6 +15,8 @@ import { loadProjectDocumentAsks } from '../../../../../actions/document-collect
 import { getProject } from '../../../../../actions/projects';
 import { ProjectDocuments } from '../../../../../components/documents/project-documents';
 import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
+import { getProjectHandover } from '../../../../../actions/project-handover';
+import { HandoverPanel } from '../../../../../components/projects/handover-panel';
 // F3 field jobs in the app
 import {
   getHandoverSignature,
@@ -151,7 +153,51 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
       jobFigures={hasGrant(principal.permissions, 'finance.read', 'entity')}
     />
   ),
+  // J11: the handover, its warranties and kit, its messages and the CMC.
+  // Preparing the kit again and renewing the CMC are for projects.write for the company; the kit
+  // opens for a reader of the customer (crm.account.read, any scope), as its file's row security
+  // decides.
+  handover: ({ view, principal }) => {
+    const manages = hasGrant(principal.permissions, 'projects.write', 'entity');
+    return (
+      <HandoverTab
+        view={view}
+        canOpenKit={hasGrant(principal.permissions, 'crm.account.read', 'own')}
+        canPrepare={manages}
+        canRenew={manages}
+      />
+    );
+  },
 };
+
+async function HandoverTab({
+  view,
+  canOpenKit,
+  canPrepare,
+  canRenew,
+}: {
+  view: ProjectViewDto;
+  canOpenKit: boolean;
+  canPrepare: boolean;
+  canRenew: boolean;
+}) {
+  const handover = await getProjectHandover({
+    entityId: view.project.entityId,
+    projectId: view.project.id,
+  });
+  if (!handover.ok) return <FailureMessage failure={firstFailure(handover)} />;
+  // Drawn afresh once the handover is recorded (the project completed on this screen).
+  return (
+    <HandoverPanel
+      key={handover.data.handover?.id ?? 'before'}
+      initial={handover.data}
+      projectNo={view.project.projectNo}
+      canOpenKit={canOpenKit}
+      canPrepare={canPrepare}
+      canRenew={canRenew}
+    />
+  );
+}
 
 async function StepsTab({
   view,

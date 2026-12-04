@@ -84,6 +84,8 @@ describe('the event catalogue', () => {
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',
+        // HP1: feedback from the help panel, told to the Executives.
+        'help.feedback.submitted',
         // D2: a delivery that left sends its milestone; an e-way bill lapsing or lapsed is told.
         'inventory.dispatch.departed',
         'inventory.eway.alert',
@@ -110,9 +112,20 @@ describe('the event catalogue', () => {
         // U2: the purchase order mailer.
         'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
+        // AG2: a project drafted or a step done starts the Project Orchestrator.
+        'projects.project.drafted',
+        'projects.project.milestone_completed',
         'projects.project.order_cancelled',
+        // AG2: a late step's alert, told to the owner or the General Managers.
+        'projects.sla.alerted',
         // J9: a visit confirmed, told to the customer (`visit_booked`).
         'projects.visit.booked',
+        // J11: an installation and a handover kit, told to the customer (`installed`,
+        // `handover_kit`); a CMC's yearly reminder, told to the General Managers. A step done
+        // (`projects.project.milestone_completed`, above) is AG2's and J11's.
+        'projects.subsidy.stage_moved',
+        'projects.handover.kit_ready',
+        'projects.cmc.reminder_due',
         // A sheet of QR labels (Q1).
         'print.labels.requested',
         // J1 and FN1: a cancelled order's project, and its proforma and waiting payments, are

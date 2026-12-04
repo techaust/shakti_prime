@@ -5,6 +5,7 @@ import {
   CONCIERGE_REPLY_MAX,
   ConciergeReplyProposalInput,
   DomainError,
+  OrchestratorVisitProposalInput,
   QUOTE_MAX_LINES,
   QuoteLineInput,
   SubsidySchemeSchema,
@@ -26,6 +27,9 @@ import { setLeadQualification } from '../commands/crm/lead-qualification';
 import { createTask } from '../commands/crm/tasks';
 import { requestTemplate } from '../commands/messaging/template-request';
 import { sendWhatsAppReply } from '../commands/messaging/reply';
+import { requestDocuments } from '../commands/documents/request';
+import { proposeSlot } from '../commands/projects/schedule-slots';
+import { alertLateStep } from '../commands/projects/sla-alerts';
 import { createQuote } from '../commands/sales/create-quote';
 import { AGENT_DEFAULTS } from './agent-defaults';
 import { reversalOf } from './reversals';
@@ -196,6 +200,46 @@ export const AGENT_ACTION_TYPES: Readonly<Record<string, AgentActionType>> = Obj
       }),
       input: ConciergeReplyProposalInput,
     },
+    // --- AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5) -----------------
+    // A visit to a project's step waiting for one, at a free time of the slot finder: proposed
+    // only, so a person confirms it on the board; never over a conflict (no `overrideReason`).
+    // The engineer or crew is read-only; a person may move the start and end before approving.
+    // For the project's owner, else the company's inbox.
+    {
+      ...commanded(proposeSlot, {
+        agents: ['agent:orchestrator'],
+        subjectType: 'project',
+        subjectKey: 'projectId',
+        summary: [
+          { name: 'engineerId', kind: 'person' },
+          { name: 'crewId', kind: 'crew' },
+        ],
+        editable: [
+          { name: 'startsAt', kind: 'date_time' },
+          { name: 'endsAt', kind: 'date_time' },
+        ],
+      }),
+      input: OrchestratorVisitProposalInput,
+    },
+    // A step's missing documents asked of the customer on the approved template (J7): people
+    // only, so it runs as the person who approves it and never on the agent's own.
+    commanded(requestDocuments, {
+      agents: ['agent:orchestrator'],
+      subjectType: 'project',
+      subjectKey: 'projectId',
+      summary: [{ name: 'stepKey', kind: 'code' }],
+      editable: [],
+    }),
+    // A step past its days, told to the project's owner; for the company's inbox, never the
+    // owner it is about.
+    commanded(alertLateStep, {
+      agents: ['agent:orchestrator'],
+      subjectType: 'project',
+      subjectKey: 'projectId',
+      summary: [],
+      editable: [],
+    }),
+    // --- End of AG2 ----------------------------------------------------------------------------
     // --- AG1: the Sizing & Quote agent (docs/03-roadmap-appendix/phase6.md §5) -----------------
     // A draft quote for a lead a person sized, at the customer's tier prices, for the lead's owner
     // (or the company's inbox when the lead has none). Approved, the person makes the draft; under
@@ -312,7 +356,9 @@ export function summaryFields(
     const raw = input[field.name];
     const value = typeof raw === 'string' && raw.length <= 64 ? raw : null;
     let label: string | null = null;
-    if (value !== null && field.kind === 'person') label = labels.get(value) ?? null;
+    if (value !== null && (field.kind === 'person' || field.kind === 'crew')) {
+      label = labels.get(value) ?? null;
+    }
     if (value !== null && field.kind === 'template' && entityId !== undefined) {
       label = labels.get(templateLabelKey(entityId, value)) ?? null;
     }

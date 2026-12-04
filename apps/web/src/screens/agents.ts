@@ -27,6 +27,10 @@ export const ACTION_TYPE_NAMES: Readonly<Record<string, ActionTypeNameKey>> = {
   'agents.briefing.compose': 'briefingCompose',
   // AG1: the Sizing & Quote agent.
   'sales.quote.create': 'quoteCreate',
+  // AG2 the Project Orchestrator.
+  'projects.slot.propose': 'slotPropose',
+  'documents.request.create': 'documentsRequest',
+  'projects.sla.alert': 'slaAlert',
 };
 
 /** The name key of an action type, or undefined for one this screen does not know yet. */
@@ -39,7 +43,15 @@ export function actionTypeName(type: string | null): ActionTypeNameKey | undefin
 /** A read-only input's name under `agents.inbox.summary`. */
 export type AgentSummaryNameKey = keyof (typeof en)['agents']['inbox']['summary'];
 
-const FIELD_NAMES: readonly AgentFieldNameKey[] = ['dueAt', 'title', 'body', 'lines', 'scheme'];
+const FIELD_NAMES: readonly AgentFieldNameKey[] = [
+  'dueAt',
+  'title',
+  'body',
+  'lines',
+  'scheme',
+  'startsAt',
+  'endsAt',
+];
 const SUMMARY_NAMES: readonly AgentSummaryNameKey[] = [
   'assigneeId',
   'kind',
@@ -47,6 +59,10 @@ const SUMMARY_NAMES: readonly AgentSummaryNameKey[] = [
   'templateName',
   'occasion',
   'scheme',
+  // AG2: a visit's engineer or crew, and a documents request's step.
+  'engineerId',
+  'crewId',
+  'stepKey',
 ];
 
 /** The name key of a read-only input, or undefined for one this screen does not know yet. */
