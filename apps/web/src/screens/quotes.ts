@@ -14,6 +14,18 @@ export function quoteBuilderHref(entityId: number, opportunityId: string): Route
   return `/quotes/new?company=${String(entityId)}&lead=${opportunityId}` as Route;
 }
 
+/**
+ * AG1: the quote builder of one lead filled in with a suggestion of the Sizing & Quote agent from
+ * the Agent Inbox (`suggestion`, the inbox item).
+ */
+export function quoteSuggestionHref(
+  entityId: number,
+  opportunityId: string,
+  itemId: string,
+): Route {
+  return `/quotes/new?company=${String(entityId)}&lead=${opportunityId}&suggestion=${itemId}` as Route;
+}
+
 /** How each state of a quote reads as a badge. */
 export const QUOTE_STATE_TONE: Record<QuoteState, StatusTone> = {
   draft: 'neutral',

@@ -161,6 +161,8 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
             contentType: photo.contentType,
             size: photo.size,
             sha256: photo.sha256,
+            // F3: a field photo's place and time, as the phone read them.
+            ...(photo.capture === undefined ? {} : { capture: photo.capture }),
           },
           headers: { [API_HEADERS.idempotencyKey]: photo.localId },
         },

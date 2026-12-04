@@ -72,6 +72,10 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   // D2: a phone's photo of the material at the site, and a challan as the render worker prints it.
   arrival_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
   challan_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // F3: a survey's photo as a phone takes it; the customer's signature as the app draws it, a
+  // greyscale PNG well under 1 MB.
+  survey_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
+  signature: { contentTypes: ['image/png'], maxBytes: MB },
   // J10: a DISCOM pack of four parts as the render worker prints it.
   discom_pack_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };
