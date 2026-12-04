@@ -394,3 +394,52 @@ Reviewed `feat/dp1b-privacy-coverage` at `89bd90b47` against `origin/main` `a00b
 - `EXPLAIN`: the change adds no list or search. The erasure's `notifications` delete (`subject_id::text`, JSON keys) scans that table, once per erasure.
 
 **State of the slot database:** migrated and seeded. The probe columns `contacts.alt_phone`, `attendance_events.customer_phone`, `attendance_events.account_id` and `tags.employee_id` and the table `zz_probe_customer_notes` were added and then dropped. Dropped-column slots remain in the catalogue, which the guard ignores. One probe customer, "Probe farm", was erased, and its unfiled file is left as finding 1 describes. No file of the branch was changed apart from this section.
+
+### 04-12-2026, slice reviewer, re-check of the fixes (a review lane in the lead's cloud VM, Opus 5.5 at high)
+
+Re-checked `655c8ad66..506fa8924` (`25853ef43`, `b4d9270ce` and the fixes report) against the review above, on the recreated slot database (port 54331). It was empty, so it was migrated and seeded first through `heavy.sh`. Verdict: **both high findings are fixed and nothing blocks the merge.** One medium follow-up is new (finding 9).
+
+| # | Was | Now | Evidence |
+|---|---|---|---|
+| 1 | High | **Fixed** | Reproduced again with a scratch test, since removed: a lead whose customer was erased whole held two ready `customer_document` uploads that were never filed, one in company 1 and one in company 2. The answer was `files: 2, customers: 1`. Both files have `deleted_at` set and `bytes_pending` true, and the `privacy.files.erased` event names them `{id, entityId: 1}` and `{id, entityId: 2}`, so each is deleted in its own company. The domain case "a customer erased whole" now carries an unfiled upload and expects four files. |
+| 2 | High | **Fixed** for every fate that names its columns | Added `contacts.alt_phone`, `attendance_events.customer_phone` and `subsidy_applications.applicant_name` to the slot database, as real columns. The guard named all three (`accounts for every column…` failed with exactly those three). The 23 columns already on `main` are each listed under `keeps` or `checked` with why. The new case adds two columns in a rolled-back transaction and expects them named. The residual gap is finding 9. |
+| 3 | Medium | **Fixed** | A lead's copy now has signatures and identity papers only when its customer has the one person (`v_contacts`). In "one person of a customer with others", the shared customer is built by the same `customer()` builder, which makes a signature and an Aadhaar, a PAN and a bank-proof identity row. That lead's copy has its project but `signatures` and `identity_paper` are empty. The new positive case (a lead of a one-person customer: 1 signature, 2 identity papers) shows the empty result is not vacuous. |
+| 4 | Low | **Fixed** | Each helper refuses a company outside the request. Called as the owner with `app.entity_ids = {1}` and `p_entity = 2`, all four raised "the company is outside the request"; with `p_entity = 1` the call answered. `app_user` still gets "permission denied", and the ACLs are `postgres` only, with `search_path = ''`. |
+| 5 | Low | **Fixed** | The copy lists every identity paper except `bank_proof`, writing PAN as "PAN". The fixture's paper has an Aadhaar `4321`, a PAN `5678` and a bank detail `9012`. The copy lists the first two and never `9012`. |
+| 6 | Low | **Fixed** | Surveys, site photos and papers are kept for `government_records` only where `projects.scheme <> 'none'` (`scheme` is not null, values `none`, `pm_surya_ghar`, `pm_kusum`), and otherwise for `tax_records`. The two lines of each pair cover every row between them: a paper without a project falls to `tax_records` through `coalesce`. The case page keys a kept line by record and reason. `eraseKeeps`, `notYet` and `nothingErased` now say "records we need to keep", and they are on the owner's list. |
+| 7 | Low | **Fixed** | The purpose case widens `files_purpose_check` in a rolled-back transaction and expects the probe named. Each kept line's count is compared with the fixture's rows, with the tables counted under another record listed and why. `unavailability` is `attendance`. |
+| 8 | Low | **Fixed** | The core locks the subject's chats (`order by id for update`) right after finding them, before any helper runs. `FOR UPDATE` conflicts with the key-share lock an inbound message or intake takes on its chat, so a concurrent insert either waits or is seen. A deadlock with a path that holds a chat and then reaches for the customer already existed in DP1, at its own `update whatsapp_threads`. Postgres aborts one side, so it is not a new finding. |
+
+**New in the fixes:**
+
+| # | Severity | Where | What is wrong, and how it fails | Fix | Status |
+|---|---|---|---|---|---|
+| 9 | Medium | `packages/contracts/src/privacy/coverage.ts` `fateCovers()` | The guard counts a column as covered whenever its side's fate is `erase: 'rows'`, `erasedWhole: 'rows'`, `ownRule` or `byPurpose`, even where only some rows about the person go. Tried on the slot database with real columns: `activities.caller_phone`, `visit_offers.contact_email`, `files.uploader_phone` and `webhook_inbox.sender_name` all passed the guard. The erasure deletes only `activities` of type `note` and `visit_offers` not chosen, and keeps filed `document_intakes`, every `files` row of a kept purpose, and the `documents` and `identity_documents` of a kept customer (`erasedWhole: 'rows'`, from reading `fateCovers`). So a later slice's `activities.caller_phone` survives an erasure on every call activity, with the guard green. This is the remainder of finding 2, narrower than it was. | Count `'rows'` as covering a column only when every row about the person goes (an `allRows` flag on such entries, or `keeps`/`checked` required otherwise). For `erasedWhole: 'rows'` and `byPurpose`, require the column under `keeps` or `checked`. Keep `ownRule` as covering, since a scope trigger drops the rows and a purge has its period. | confirmed |
+
+**Every line the fixes changed in 0373, against 0370 and 0372:**
+- The restated `app.erase_privacy_subject()` and `app.privacy_export_records()` were extracted and diffed again. Every line of 0372 and 0370 is still there, apart from the reshaped lines already accepted at the first review (the staff `leave` line, assumption 6).
+- The fixes add these lines:
+  - the files `union` for unfiled uploads;
+  - the four company checks;
+  - the chat lock;
+  - the scheme-split kept lines (full partitions, nothing dropped);
+  - the `(v_customer_wide or cardinality(v_contacts) > 0)` guards on `signatures` and `identity_paper`;
+  - `x.kind <> 'bank_proof'`.
+- The only rows these leave out of a copy are the identity papers and signatures of a multi-person customer's lead, which finding 3 asked for. Bank proof was already out. No other row or column is dropped.
+- DATABASE §4.1 and §7 and SECURITY §5 match the changed code, apart from §7's guard sentence under finding 9.
+
+**Tests run, through `heavy.sh`, on the fresh slot database:**
+- db `privacy-coverage.test.ts` with `privacy.test.ts` and `grants.test.ts`: 430 passed;
+- domain `privacy-coverage.test.ts` with `privacy.test.ts`: 37 passed;
+- contracts `src/privacy`: 11 passed.
+
+**Not run:**
+- The journey `e2e/privacy.spec.ts` was read, not run (no sign-in in this lane). Its erase-dialog picture changes with `eraseKeeps`, and the lead's prep remakes it.
+- The whole `pnpm test:security`, typecheck, lint, `copy-lint`, `format:check`, build and `js-budget` were not rerun. The fixes report covers them.
+
+**State of the slot database:** migrated and seeded.
+- The probe columns were added and then dropped: `contacts.alt_phone`, `attendance_events.customer_phone`, `subsidy_applications.applicant_name`, `activities.caller_phone`, `visit_offers.contact_email`, `files.uploader_phone` and `webhook_inbox.sender_name`. Their dropped-column slots remain in the catalogue, which the guard and `information_schema` ignore.
+- One probe customer, "Probe farm", was erased, with its two files marked deleted and `bytes_pending`.
+- The suites' own rows remain.
+
+The scratch test was removed. No file of the branch was changed apart from this section.
