@@ -461,13 +461,21 @@ Built in full in one lane: the lead asked for the built report, not the early ch
 
 **Tests added:** field 9 (session 2, uploader 4, alerts 1, screens 1, photo-state 1), web 2 (`fcm.test.ts`), domain 1 new case and 1 extended (`field-notices.test.ts`).
 
-**Checks (through the lock):**
+**Other checks (through the lock):**
 - `field` jest: 148 passed (24 suites). `field` typecheck: exit 0. `pnpm exec eslint apps/field --max-warnings 0`: clean.
 - `web` typecheck: exit 0. `web` vitest `src/notifications` and `src/workers/notify`: 14 passed; `fcm.test.ts` 8 passed. Lint of `apps/web/src/notifications`: clean.
 - `@shakti/domain` and `@shakti/db` typecheck: exit 0. Lint of `packages/domain/src/commands/notifications` and `packages/domain/tests/commands`: clean. Prettier on every edited folder: clean.
 - `pnpm lint` (whole repository): exit 0.
 
-**Not run: the db, domain and web security suites.** The slot's database had applied 0367 as it was. Finding 5 edits that migration, as the review asked, so `pnpm db:migrate` stops at "0367_f5_uploads_push_rls: not applied as it is on disk", and every security suite stops at the same check. A builder may not run `fresh-db.sh`. The lead recreates the slot's database, then runs `pnpm test:security`, or `db` `tests/security/field-notices.test.ts`, `domain` `tests/commands/field-notices.test.ts` and `web` `tests/field-push.test.ts`. Findings 5 and 6 are proved only by that run. The renumbering at the merge needs a fresh database in any case.
+**The security suites (the slot's database recreated empty by the lead; `pnpm test:security` through the lock, three runs):**
+- The three named files, in the last run: db `tests/security/field-notices.test.ts` 10 passed; domain `tests/commands/field-notices.test.ts` 12 passed; web `tests/field-push.test.ts` 9 passed.
+- Last run:
+  - db: 3,005 passed (95 files);
+  - domain: 2,346 passed (155 files);
+  - web: 618 passed, 2 skipped and 1 failed (56 files).
+- F5's own failure, fixed: the new cancelled-project case (finding 5) set the project's state directly, and `projects_guard` refused it. It now passes the guard the way `dcr-loan-gates.test.ts` does (`session_replication_role = replica` in its transaction), and the file passes, 12 of 12.
+- Not F5's, `db` `fail-closed.test.ts` "pin_codes returns zero rows when the context has an empty entity scope", first run only: on the empty database no file had yet left a `pin_codes` row. The test expects more than none for a table without `entity_id`. Run alone afterwards it passed, 362 of 362. F5 touches neither the table nor the test.
+- Not F5's, `web` `sync.test.ts` "pages a round and carries on from each page", last run, and again when run alone: the database had taken the db and domain suites three times, so the manager's whole pull holds 391 changes, 368 of them reference items. At 3 a page that is more than `pullAll`'s 99-page limit. F5 adds no item and does not change the paging; its one edit to this file is the collection filter after the paging. On a fresh database with one run the round fits.
 
 **Decisions the review left open:**
 - Finding 1 takes the review's first way, one uploader per app run, rather than a stop flag, with the session's state as the stop between steps.
