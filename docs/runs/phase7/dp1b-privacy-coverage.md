@@ -330,6 +330,33 @@ The lead accepted the early check (04-12-2026), with assumptions 1 to 12 as name
 
 **Skills loaded:** none (no table, no command, no component changed).
 
+### 04-12-2026, fixes, a builder lane in the lead's cloud VM (Opus 5.5 at high)
+
+Every finding of the review (`655c8ad66`) is fixed, as the lead's note says. 0373 was edited in place, before the first `db:migrate` of the recreated slot database.
+
+| # | Fix | Proof |
+|---|---|---|
+| 1 | `app.erase_privacy_projects()`: `v_files` also takes every `customer_document` file naming a customer erased whole, filed or not (`files.account_id`, not yet deleted). | Domain "a customer erased whole": an unfiled upload is added beside the filed papers. All four files are marked deleted with `bytes_pending` and given to the worker with their companies. |
+| 2 | `unaccountedPersonColumns()` names a person's data column on a table with a side unless a side's fate names it (rows erased, the column in `erase`, `columns` or `erasedWhole`, an own rule or a file purpose), or the entry lists it under `checked` (no person's data) or the new `keeps` (kept with the row, with why). The patterns gain `*_email`, `*_address`, `mobile*`, `aadhaar*`, `last4` and `dob`. The 23 columns this named on `main` are listed: `keeps` for the staff record (`employees`, `users`), sign-in (`mobile_devices.name`, `sessions.ip_address`), check-in places, the driver and suppliers' people and the grievance officer (third parties), the signer, the consumer number and the Tally mirror; `checked` for `customer_loans.lender_name` (a bank's name). Person references keep their rule: a reference to a side the entry declares is covered by that side's fate. | db guard: `contacts.alt_phone` and `attendance_events.customer_phone` added in a rolled-back transaction are both named. Contracts unit test: a named column, a kept table with `keeps`, and rows erased whole. |
+| 3 | `app.privacy_export_records()`: a lead's copy carries signatures and identity papers only when its customer has the one person (`v_contacts`), as `people` and `phones` do. | Domain "one person of a customer with others": the lead's copy has its project but no signer and no identity paper. A new case: the lead of a one-person customer has both. |
+| 4 | Each of the four helpers also refuses a company outside the request, with the core's check. | (No request role can execute the helpers; defence in depth.) |
+| 5 | The copy lists every identity paper but `bank_proof`, by kind and last four. PAN is written "PAN". | The fixture's paper gains a PAN (`5678`) and a bank detail (`9012`). The person's copy lists Aadhaar and PAN, never `9012`. |
+| 6 | Surveys, site photos and papers are kept for `government_records` only where their project is under a scheme (`projects.scheme <> 'none'`), otherwise for `tax_records`. A record may now have two lines, so the case page keys a kept line by record and reason. The register gains `withoutScheme` (`BY_SCHEME`). The dialog's `eraseKeeps`, `erasure.notYet` and `erasure.nothingErased` say "records we need to keep", which is true for each reason. | The domain walk accepts either reason. The fixture's project is under no scheme: surveys, site photos and papers are `tax_records`, subsidy `government_records`. The journey's customer is under PM Surya Ghar and still reads its subsidy line. |
+| 7 | The purpose case widens `files_purpose_check` in a rolled-back transaction and expects the probe named. The customer walk compares each kept line's count with the fixture's rows (`keptCountProblems()`). Tables counted with another are listed with why, and the counts beyond the subject's own rows are named: company 2's paper, the staff fixture's visits on the project, and the cases the file logged earlier. `unavailability`'s staff record is `attendance`, as the SQL counts it. The staff fixture's assignment and visit are now on the subject customer's project, by id. | All counts match. |
+| 8 | The core locks the subject's chats (`whatsapp_threads`, `order by id for update`) right after it finds them, before any helper runs. | Covered by the suites; no race test. |
+
+**Checks** (each through `heavy.sh`; the slot database was recreated empty, then `pnpm db:migrate` and `pnpm db:seed`):
+- `pnpm test:security`: db 96 files, 3043 passed; domain 157 files, 2381 passed; web 56 files, 619 passed, 2 skipped. No flake, nothing rerun.
+- Unit tests: contracts 366, db 206, domain 3867, web 1491 passed (1 skipped).
+- Typecheck of the four workspaces: clean. eslint on each touched folder: clean. Whole-repository `pnpm lint`: exit 0.
+- `pnpm copy-lint`, `pnpm format:check`: clean. `pnpm db:docs`: no change.
+- `pnpm build` and `pnpm --filter web js-budget`: every page within its budget (119 pages).
+- Journeys: `e2e:seed`, then `playwright test e2e/privacy.spec.ts --ignore-snapshots`, on the host with axe: 37 passed. The erase dialog's picture (`privacy-erase-dialog`) changes with `eraseKeeps`; the lead's prep remakes it.
+
+**For the owner** (to the legal review), added to the done entry's list:
+- The changed sentences `privacy.dialogs.eraseKeeps` ("Records we need to keep stay, such as …"), `privacy.erasure.notYet` and `privacy.erasure.nothingErased`.
+- Assumption 4 now leaves out only bank proof; a PAN is listed by its last four.
+
 ## Review
 
 ### 04-12-2026, slice reviewer, a review lane in the lead's cloud VM (Opus 5.5 at high)
