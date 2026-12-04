@@ -1,6 +1,6 @@
 seat: 2
-max_agents: 3
-updated: 02-12-2026 11:34 UTC
+max_agents: 2
+updated: 04-12-2026 11:00 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -154,3 +154,12 @@ run_file: docs/runs/phase4/j10-discom-packs.md
 wait_for: none
 done_when: report: j10-discom-packs done
 note: continue. The lead read the early check (02-12): accepted, decisions 1 to 10 included; the DCR number waits for J8 (a follow-up, or J8 adds it if it merges first). Go on to the server action, the Subsidy tab's list, the journeys and the print snapshot, and the documents of the brief; then report: j10-discom-packs done.
+
+lane: 354
+role: review
+branch: feat/rp1b-margins
+run_file: docs/runs/phase6/rp1b-margins.md
+wait_for: none
+done_when: review: rp1b-margins done
+note: Tier A; built in the lead's VM (the whole build, domain layer first: b4514fe5b to b091a7cb3; then the screens). Check above all: no margin, cost or variance figure reaches anyone without finance.cost.read for that company on either pool, through a DTO, the export file, the audit row (it must hold no amount, name, order number or phone), an event, the voice session (checkPerson) or an agent principal; the variance's rows and totals equal FN6's listJobCosts / readJobCostSummary (no new money arithmetic); the incentive statements' any-of rule (hr.incentive.read or hr.incentive.manage at all) checked in the query, and the library entry matching it; the 500-row cap refuses with report_too_large and writes no audit row; the Executive home's margin part is absent without both grants; the changes to FN6's and HR3's spike files touch tests only. The js-budget entry for /reports/job-cost-variance is a checks change (owner's checks-ok). Known and not RP1b's: tests/sync.test.ts on an aged slot database. HP1 (#376) adds a help test for every menu route: the re-take adds /reports/job-cost-variance's help if HP1 merges first. Usage reading is stale (last 03-12 09:00): at most 2 agents on this seat.
+
