@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes what an irreversible erasure removes and what leaves the system in a person's copy, across every module's tables, with row security on all of it |
 | Usage | brief drafted 04-12-2026 04:50 UTC by a brief lane in the lead's cloud VM (Opus 5.5 at high) |
-| State | brief drafted |
+| State | briefed: the lead confirmed points 1 to 11 as drafted (04-12-2026); point 8's third parties go to the owner and the legal adviser under "For the owner" |
 | Next step | the lead reads, edits and commits the brief, and records the decision of 04-12-2026 in DECISIONS; the build starts once DP1 has merged |
 
 ## Brief
