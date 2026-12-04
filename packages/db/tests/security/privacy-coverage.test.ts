@@ -28,7 +28,9 @@ interface CatalogueTable {
 }
 
 /** Every table of `public` and of `app`, without partitions, with its columns in order. */
-async function catalogueTables(sql: postgres.Sql): Promise<CatalogueTable[]> {
+async function catalogueTables(
+  sql: postgres.Sql | postgres.TransactionSql,
+): Promise<CatalogueTable[]> {
   return sql<CatalogueTable[]>`
     select case n.nspname when 'public' then c.relname else n.nspname || '.' || c.relname end as name,
            array(select a.attname::text from pg_attribute a

@@ -133,9 +133,9 @@ describe('unaccountedPersonColumns', () => {
     ).toEqual(['captured_lat', 'body_masked', 'transcript', 'contact_phone']);
   });
 
-  it('maps each reference to one side', () => {
-    expect(
-      Object.values(PERSON_REFERENCE_COLUMNS).every((s) => s === 'customer' || s === 'staff'),
-    ).toBe(true);
+  it('counts as a person reference only an id column, and the employee as staff', () => {
+    expect(Object.keys(PERSON_REFERENCE_COLUMNS).filter((c) => !c.endsWith('_id'))).toEqual([]);
+    expect(PERSON_REFERENCE_COLUMNS.employee_id).toBe('staff');
+    expect(PERSON_REFERENCE_COLUMNS.account_id).toBe('customer');
   });
 });

@@ -240,7 +240,7 @@ async function copyOf(subject: { kind: string; id: string }): Promise<Record<str
   const records = await asPrincipal(workers, ({ tx }) =>
     privacyExportRecords({ tx }, 1, requestId, asked.fileId),
   );
-  return (records ?? {}) as Record<string, Record<string, unknown>[]>;
+  return records ?? {};
 }
 
 /** The parts the register lists for a side. */
@@ -257,9 +257,10 @@ function partsOf(sideOf: 'customer' | 'staff'): Set<PrivacyExportSection> {
 function unlisted(copy: Record<string, Record<string, unknown>[]>): string[] {
   const out: string[] = [];
   for (const [part, rows] of Object.entries(copy)) {
-    const listed = new Set(
-      (PRIVACY_EXPORT_COLUMNS[part as PrivacyExportSection] ?? []).map(([c]) => c),
-    );
+    const columns = Object.hasOwn(PRIVACY_EXPORT_COLUMNS, part)
+      ? PRIVACY_EXPORT_COLUMNS[part as PrivacyExportSection]
+      : [];
+    const listed = new Set(columns.map(([c]) => c));
     if (part === 'media') listed.add('key').add('contentType');
     for (const row of rows) {
       for (const column of Object.keys(row)) {
@@ -405,14 +406,21 @@ describe('the erasure of someone on the staff', () => {
     }
     problems.push(...checkFiles('staff', fx.staffRows, before, after, done.erasure, fx.employee.marker, new Set()));
     expect(problems).toEqual([]);
+    // Their other requests: the fixture's earlier one and the copy asked above.
+    const [others] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from privacy_requests
+         where employee_id = ${fx.employee.employeeId} and id <> ${requestId}`,
+    );
     expect(done.erasure.kept).toEqual([
       { record: 'staff_record', count: 1, reason: 'staff_records' },
       { record: 'leave', count: 1, reason: 'staff_records' },
       { record: 'attendance', count: 3, reason: 'staff_records' },
       { record: 'expenses', count: 1, reason: 'pay_records' },
       { record: 'incentives', count: 1, reason: 'pay_records' },
-      { record: 'privacy_requests', count: 1, reason: 'audit_trail' },
+      { record: 'privacy_requests', count: others?.n, reason: 'audit_trail' },
     ]);
+    expect(others?.n).toBeGreaterThanOrEqual(1);
   });
 });
 
