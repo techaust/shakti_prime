@@ -250,3 +250,11 @@ run_file: docs/runs/phase3/r2-returns-surplus.md
 wait_for: none
 done_when: report: r2-returns-surplus prepped after J8, its two fixes in
 note: continue R2's prep (blocked at desktop-light). The lead decides both as your entry proposes: labels.spec.ts line 61 counts 6, naming R2's leftover bin JS-01 in the comment (as R3's fix did); js-budget.json's documents["/leads"].maxKb goes to 52 with the line "Raised by 1 kB on 04-12-2026 for R2's sentences and the shell's Returns and Leftover stock entries: measured 51.4 kB". Then integrate.sh part 1 (format and lint) and part 4 (js-budget), and the three projects from desktop-light, each on a fresh database, update then verify in full. Report: r2-returns-surplus prepped after J8, its two fixes in.
+
+lane: 419
+role: fix
+branch: feat/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: none
+done_when: report: hr4-ca-export fixes
+note: HR4's fix round from seat 4's review (no high). Fix all six as the review proposes: M1, app.salary_sheet_issue() reads the month's runs once (lock them, or take them into one set the three checks and the insert all use), so a run changing between the reads cannot make a version disagree with itself, with a test where a run changes during the issue; L1, minutes worked on a day of approved leave follow brief point 4 (do not count them as time beyond the shift unless the brief says so: name the rule in the run file); L2, snapshots of the months list and the check's people grid on wide and phone; L3, the file route compares the [month] segment with the version's month and answers nothing for a mismatch; L4, a month counts as over only after HR2's day window of its last day ends (a named default or HR2's own window); L5, Make the sheet on a month without one in the months list as brief point 12 says, or the deviation recorded. Do not merge main. Run the touched suites and the security suite through heavy.sh, then report: hr4-ca-export fixes. The lead reads the diff.
