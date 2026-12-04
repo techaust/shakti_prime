@@ -55,8 +55,13 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   attendance_selfie: { key: 'hr.attendance.record', scope: 'own' },
   expense_receipt: { key: 'finance.expense.submit', scope: 'own' },
   // D2: the arrival photo, by whoever records the arrival; the challan's PDF, by the worker.
-  arrival_photo: { key: 'inventory.dispatch.write', scope: 'entity' },
-  challan_pdf: { key: 'files.process', scope: 'entity' }, // J10: a DISCOM pack's PDF, by the worker.
+  // F3: whoever records an arrival, the Field Engineer for their own jobs.
+  arrival_photo: { key: 'inventory.dispatch.arrive', scope: 'own' },
+  challan_pdf: { key: 'files.process', scope: 'entity' },
+  // F3: a survey's photo and the customer's signature, by whoever writes the project.
+  survey_photo: { key: 'projects.write', scope: 'own' },
+  signature: { key: 'projects.write', scope: 'own' },
+  // J10: a DISCOM pack's PDF, by the worker.
   discom_pack_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
@@ -88,12 +93,19 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   // D2: the arrival photo and the challan's PDF, read with the stock.
   arrival_photo: 'inventory.stock.read',
   challan_pdf: 'inventory.stock.read',
+  // F3: a survey's photo and the customer's signature, read with the project.
+  survey_photo: 'projects.read',
+  signature: 'projects.read',
+  // DP1: a person's export is read only through its request until it expires
+  // (files_privacy_export_read; privacy.test.ts): these files answer no request.
 };
 
-/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people). */
+/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people; F3). */
 const PEOPLE_ONLY: ReadonlySet<FilePurpose> = new Set<FilePurpose>([
   'arrival_photo',
   'challan_pdf',
+  // F3: the customer's signature (files_signature_people).
+  'signature',
 ]);
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];
@@ -215,6 +227,9 @@ describe('a file is read by its purpose (0062)', () => {
         'signed_quote@1',
         // J6: a Lead Converter reads projects at `own` scope, so the QC photos they took.
         'qc_photo@1',
+        // F3: and so the survey photos and signatures they took.
+        'survey_photo@1',
+        'signature@1',
       ].sort(),
     );
   });

@@ -40,6 +40,8 @@ import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/co
 import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
+import { readSizingFacts, readSizingGate } from '../../src/ai/sizing/read-facts';
+import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
 import { fakeEmbedding } from '../../src/ai/transport';
 import {
   approvedPlaybook,
@@ -70,6 +72,14 @@ import { listUsers, listUserSessions } from '../../src/queries/admin/list-users'
 // F1 field app foundation.
 import { listMobileDevices } from '../../src/queries/field/devices';
 import { readFeatureFlags } from '../../src/queries/field/feature-flags';
+// F3: the deliveries of the caller's own jobs.
+import { readJobDispatches } from '../../src/queries/inventory/job-dispatches';
+import {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from '../../src/queries/projects/field-records';
 import { fieldAppProfile } from '../../src/queries/field/me';
 import { getRoleGrants, listRoles } from '../../src/queries/admin/roles';
 import { searchPeople } from '../../src/queries/admin/search-people';
@@ -236,6 +246,14 @@ import {
 } from '../../src/queries/inventory/warranty';
 // H2 reservations and availability
 import { readLineAvailability } from '../../src/queries/inventory/availability';
+// DP1 privacy rights
+import {
+  getPrivacyContact,
+  getPrivacyIncident,
+  getPrivacyRequest,
+  listPrivacyIncidents,
+  listPrivacyRequests,
+} from '../../src/queries/privacy/privacy';
 import { listItemBackorders, listReservations } from '../../src/queries/inventory/reservations';
 import {
   accountSalesOrders,
@@ -264,6 +282,8 @@ import {
   listStockValuationChecks,
   readStockValuationHistory,
 } from '../../src/queries/finance/stock-valuation';
+// FN6 job costing.
+import { getJobCost, listJobCosts, readJobCostSummary } from '../../src/queries/finance/job-costs';
 // FN3 collections.
 import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
 import { readAgeing } from '../../src/queries/finance/ageing';
@@ -455,6 +475,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // F1: a person's phones and the feature flags.
   listMobileDevices: (ctx) => listMobileDevices(ctx, { userId: ctx.principal.id }),
   readFeatureFlags: (ctx) => readFeatureFlags(ctx),
+  // F3: the deliveries of the caller's own jobs (a project no one is on reads none).
+  readJobDispatches: (ctx) => readJobDispatches(ctx.tx, [newId()]),
+  readProjectSurvey: (ctx) => readProjectSurvey(ctx, { entityId: 1, projectId: newId() }),
+  readHandoverSignature: (ctx) => readHandoverSignature(ctx, { entityId: 1, projectId: newId() }),
+  readPhotoCaptures: (ctx) => readPhotoCaptures(ctx, { entityId: 1, fileIds: [newId()] }),
+  readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: 1, dispatchId: newId() }),
   searchPeople: (ctx) => searchPeople(ctx, { q: 'kum' }),
   listRoles: (ctx) => listRoles(ctx),
   getRoleGrants: (ctx) => getRoleGrants(ctx, { roleKey: 'tele_caller_cc' }),
@@ -573,6 +599,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { entityId: 1, opportunityId: newId(), existingCustomer: false },
       new Date(NOW),
     ),
+  // AG1: the Sizing & Quote agent's gate and facts of a sized lead, and its suggested quote.
+  loadQuoteSuggestion: (ctx) =>
+    loadQuoteSuggestion(ctx, { entityId: 1, itemId: newId() }, new Date(NOW)),
+  readSizingGate: (ctx) =>
+    readSizingGate(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }),
+  readSizingFacts: (ctx) =>
+    readSizingFacts(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }, new Date(NOW)),
   listKnowledgeFiles: (ctx) => listKnowledgeFiles(ctx, {}),
   getKnowledgeFile: (ctx) => getKnowledgeFile(ctx, newId()),
   searchKnowledge: (ctx) => searchKnowledge(ctx, fakeEmbedding('solar pump care')),
@@ -599,6 +632,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listStockValuationChecks: (ctx) => listStockValuationChecks(ctx, { entityId: 1 }),
   readStockValuationHistory: (ctx) =>
     readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
+  // FN6 job costing: a fixed period, so both pools read the same jobs whatever the day.
+  listJobCosts: (ctx) => listJobCosts(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }),
+  getJobCost: (ctx) => getJobCost(ctx, { entityId: 1, orderId: newId() }),
+  readJobCostSummary: (ctx) =>
+    readJobCostSummary(ctx, { by: 'segment', from: '2026-01-01', to: '2026-12-31' }),
   loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
   // D2: the dispatch list, its lapsing e-way bills, the sheet, the order's tab and the challan's
   // print loader.
@@ -786,6 +824,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listThreadVisitOffers: (ctx) => listThreadVisitOffers(ctx, { entityId: 1, threadId: VISIT_CHAT }),
   // Q1 labels: the render worker's read of a sheet.
   loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),
+  // DP1: company 1's privacy cases, incidents and grievance contact, and a case and an incident
+  // that do not exist.
+  listPrivacyRequests: (ctx) => listPrivacyRequests(ctx, { entityId: 1, view: 'all', limit: 20 }),
+  getPrivacyRequest: (ctx) => getPrivacyRequest(ctx, { entityId: 1, requestId: newId() }),
+  listPrivacyIncidents: (ctx) => listPrivacyIncidents(ctx, { entityId: 1, limit: 20 }),
+  getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
+  getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
 };
 
 /**

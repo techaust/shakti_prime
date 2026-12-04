@@ -23,6 +23,8 @@ export const ACTION_TYPE_NAMES: Readonly<Record<string, ActionTypeNameKey>> = {
   // The Caller Co-pilot (A2).
   'crm.lead.qualification.set': 'qualificationSet',
   'messaging.template.request': 'templateRequest',
+  // AG1: the Sizing & Quote agent.
+  'sales.quote.create': 'quoteCreate',
 };
 
 /** The name key of an action type, or undefined for one this screen does not know yet. */
@@ -35,13 +37,14 @@ export function actionTypeName(type: string | null): ActionTypeNameKey | undefin
 /** A read-only input's name under `agents.inbox.summary`. */
 export type AgentSummaryNameKey = keyof (typeof en)['agents']['inbox']['summary'];
 
-const FIELD_NAMES: readonly AgentFieldNameKey[] = ['dueAt', 'title', 'body'];
+const FIELD_NAMES: readonly AgentFieldNameKey[] = ['dueAt', 'title', 'body', 'lines', 'scheme'];
 const SUMMARY_NAMES: readonly AgentSummaryNameKey[] = [
   'assigneeId',
   'kind',
   'ownerId',
   'templateName',
   'occasion',
+  'scheme',
 ];
 
 /** The name key of a read-only input, or undefined for one this screen does not know yet. */

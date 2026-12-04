@@ -20,6 +20,15 @@ export type Shown = { text: string } | { key: MessageKey };
 const COMMAND_TITLES: Readonly<Record<string, MessageKey>> = {
   'projects.milestone.complete': 'conflicts.commands.completeStep',
   'crm.site.upsert': 'conflicts.commands.editSite',
+  // F3 field jobs in the app.
+  'projects.survey.save': 'conflicts.commands.saveSurvey',
+  'projects.survey.submit': 'conflicts.commands.submitSurvey',
+  'projects.survey.photo.add': 'conflicts.commands.addSurveyPhoto',
+  'projects.survey.photo.remove': 'conflicts.commands.removeSurveyPhoto',
+  'projects.qc.submit': 'conflicts.commands.submitChecklist',
+  'inventory.dispatch.arrive': 'conflicts.commands.arrive',
+  'projects.handover.sign': 'conflicts.commands.sign',
+  'projects.slot.done': 'conflicts.commands.visitDone',
 };
 
 const REASONS: Readonly<Record<string, MessageKey>> = {
@@ -39,6 +48,29 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   documents_missing: 'conflicts.refused.documents_missing',
   // F4: the phone no longer has the photo the change names.
   photo_missing: 'conflicts.refused.photo_missing',
+  // F3: a survey, its photos, the signature, an arrival, a checklist and a visit refused.
+  survey_incomplete: 'conflicts.refused.survey_incomplete',
+  survey_edit_no_fields: 'conflicts.refused.survey_edit_no_fields',
+  survey_kind_mismatch: 'conflicts.refused.survey_kind_mismatch',
+  survey_project_not_active: 'conflicts.refused.survey_project_not_active',
+  survey_missing: 'conflicts.refused.survey_missing',
+  survey_photo_file: 'conflicts.refused.survey_photo_file',
+  survey_photo_requirement: 'conflicts.refused.survey_photo_requirement',
+  survey_photo_missing: 'conflicts.refused.survey_photo_missing',
+  signature_file: 'conflicts.refused.signature_file',
+  signature_no_handover_step: 'conflicts.refused.signature_no_handover_step',
+  signature_project_not_active: 'conflicts.refused.signature_project_not_active',
+  dispatch_missing: 'conflicts.refused.dispatch_missing',
+  dispatch_arrive_delivery_only: 'conflicts.refused.dispatch_arrive_delivery_only',
+  arrival_photo_missing: 'conflicts.refused.arrival_photo_missing',
+  qc_checklist_changed: 'conflicts.refused.qc_checklist_changed',
+  qc_answers_missing: 'conflicts.refused.qc_answers_missing',
+  qc_photo_missing: 'conflicts.refused.qc_photo_missing',
+  qc_already_submitted: 'conflicts.refused.qc_already_submitted',
+  qc_step_closed: 'conflicts.refused.qc_step_closed',
+  qc_project_not_active: 'conflicts.refused.qc_project_not_active',
+  qc_no_checklist: 'conflicts.refused.qc_no_checklist',
+  slot_not_started: 'conflicts.refused.slot_not_started',
 };
 
 const STATES: Readonly<Record<string, MessageKey>> = {
@@ -102,6 +134,55 @@ function siteFieldsShown(
   return [...first, ...edited.filter((field) => !first.includes(field))];
 }
 
+/** F3: a survey's fields as the Conflicts screen names them, and the words of its choices. */
+const SURVEY_FIELDS = [
+  'pumpType',
+  'drive',
+  'pipeMaterial',
+  'staticLevelM',
+  'drawdownM',
+  'deliveryHeightM',
+  'pipeLengthM',
+  'pipeInnerDiameterMm',
+  'flowLph',
+  'monthlyUnitsKwh',
+  'roofAreaSqm',
+  'sanctionedLoadKw',
+  'remarks',
+] as const;
+const SURVEY_CHOICES: Readonly<Record<string, readonly string[]>> = {
+  pumpType: ['submersible', 'surface'],
+  drive: ['grid', 'solar'],
+  pipeMaterial: ['hdpe', 'gi'],
+};
+
+function surveyValue(field: string, value: unknown): Shown {
+  if (typeof value === 'string' && SURVEY_CHOICES[field]?.includes(value) === true) {
+    return { key: `survey.choices.${field}.${value}` as MessageKey };
+  }
+  return shownText(value);
+}
+
+/** The survey's fields to show: those the office kept first, then the others the person changed. */
+function surveyRows(
+  input: Record<string, unknown>,
+  server: Record<string, unknown> | null,
+  kept: readonly string[],
+): ConflictView['rows'] {
+  const named = input.editedAt;
+  const mine = (input.answers ?? {}) as Record<string, unknown>;
+  const office = (server?.answers ?? {}) as Record<string, unknown>;
+  const edited = SURVEY_FIELDS.filter((field) =>
+    typeof named === 'object' && named !== null ? field in named : mine[field] !== undefined,
+  );
+  const first = SURVEY_FIELDS.filter((field) => kept.includes(field));
+  return [...first, ...edited.filter((field) => !first.includes(field))].map((field) => ({
+    label: `conflicts.fields.${field}` as MessageKey,
+    mine: surveyValue(field, mine[field]),
+    office: server === null ? GONE : surveyValue(field, office[field]),
+  }));
+}
+
 export function describeConflict(item: {
   name: string;
   status: 'pending' | 'conflict' | 'rejected';
@@ -134,6 +215,9 @@ export function describeConflict(item: {
         office: server === null ? GONE : siteField(field, server, false),
       });
     }
+  }
+  if (item.status === 'conflict' && item.name === 'projects.survey.save') {
+    rows.push(...surveyRows(item.input, server, item.kept ?? []));
   }
   return {
     title,
