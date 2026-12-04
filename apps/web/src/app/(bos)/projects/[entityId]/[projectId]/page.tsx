@@ -16,6 +16,8 @@ import { getProject } from '../../../../../actions/projects';
 import { ProjectDocuments } from '../../../../../components/documents/project-documents';
 import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
 import { CostsPanel } from '../../../../../components/projects/costs-panel';
+// FN6 job costing
+import { JobCostsTabSummary } from '../../../../../components/finance/job-costs-tab-summary';
 import { QcPanel } from '../../../../../components/projects/qc-panel';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
@@ -140,6 +142,8 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
     <CostsTab
       view={view}
       writes={hasGrant(principal.permissions, 'projects.cost.write', 'entity')}
+      // FN6: the job's figures above the charges, for a holder of finance.read too.
+      jobFigures={hasGrant(principal.permissions, 'finance.read', 'entity')}
     />
   ),
 };
@@ -176,14 +180,22 @@ async function QcTab({
   );
 }
 
-async function CostsTab({ view, writes }: { view: ProjectViewDto; writes: boolean }) {
+async function CostsTab({
+  view,
+  writes,
+  jobFigures,
+}: {
+  view: ProjectViewDto;
+  writes: boolean;
+  jobFigures: boolean;
+}) {
   const ref = { entityId: view.project.entityId, projectId: view.project.id };
   const [costs, contractors] = await Promise.all([
     getProjectCosts(ref),
     writes ? listContractors({ entityId: ref.entityId }) : undefined,
   ]);
   if (!costs.ok) return <FailureMessage failure={firstFailure(costs)} />;
-  return (
+  const panel = (
     <CostsPanel
       entityId={ref.entityId}
       projectId={ref.projectId}
@@ -191,6 +203,14 @@ async function CostsTab({ view, writes }: { view: ProjectViewDto; writes: boolea
       contractors={contractors?.ok === true ? contractors.data.contractors : []}
       canWrite={writes}
     />
+  );
+  // FN6: the job's figures (the project's order with all its projects) above J6's charges.
+  if (!jobFigures) return panel;
+  return (
+    <div className="flex flex-col gap-8">
+      <JobCostsTabSummary entityId={ref.entityId} orderId={view.project.salesOrderId} />
+      {panel}
+    </div>
   );
 }
 

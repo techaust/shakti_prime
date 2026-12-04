@@ -1301,6 +1301,39 @@ export interface VisitJourneySeed {
   threads: Record<ProjectName, string>;
 }
 
+/**
+ * FN6 job costing (job-costs.spec.ts, setup/job-costs.ts): in company 1, one job made through the
+ * sources' own tables, so FN6's triggers write its costs: a confirmed order with its budget (one
+ * pump at ₹30,000), a project, a delivered dispatch, a labour charge and its reversal, a crane
+ * charge, an approved expense line, a warranty replacement with the supplier's credit, a linked
+ * sales invoice with GST and a credit note, and a visit by the seeded field engineer. Every name
+ * and figure here is a test value for these journeys alone.
+ */
+export const JOB_COST_JOURNEY = {
+  entityId: 1,
+  orderId: '01990000-0000-7000-8000-0000e2f60100',
+  soNo: 'JRN/SO/2098-99/0901',
+  projectId: '01990000-0000-7000-8000-0000e2f60200',
+  projectNo: 'JRN/PRJ/2098-99/0901',
+  customer: 'Journey job cost customer',
+  dispatchNo: 9701,
+  claimNo: 'JRN/WC/0901',
+  invoiceNo: 'JRN/INV/0901',
+  creditNoteNo: 'JRN/CN/0901',
+  figures: {
+    material: '₹30,000.00',
+    labour: '₹0.00',
+    expense: '₹850.00',
+    warranty: '₹3,000.00',
+    other: '₹1,200.00',
+    cost: '₹35,050.00',
+    budget: '₹30,000.00',
+    revenue: '₹45,000.00',
+    margin: '₹9,950.00',
+    share: '22.11%',
+  },
+} as const;
+
 // --- VC1 Voice Command mode -----------------------------------------------------------------------
 
 /**

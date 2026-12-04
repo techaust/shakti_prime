@@ -263,6 +263,7 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 
 **FIN-1 · Tally set-up** — Accounts
 - *Needed:* the Tally companies for each of the four companies, the Tally version, whether the "Buyer Order No." field is filled today, and a time for the Tally discovery visit.
+- *In the system until answered:* a job's revenue is each sales invoice's amount less its entries on ledgers whose names hold CGST, SGST, UTGST, IGST or Cess (`WORKSHOP_DEFAULTS.finance.gstLedgerWords`, the lead's decision of 01-12-2026). *Needed at the visit:* the names of each company's GST ledgers in Tally, so that rule finds every one of them.
 
 **FIN-2 · Record retention periods** — CA
 - *Proposed (from the blueprint):* financial records, proformas, sales orders and audit records 8 years; customer identity copies and subsidy documents the life of the project plus 8 years; call recordings 12 months (the written summary is kept); WhatsApp media 3 years; leads with no sale 24 months after the last contact, then anonymised; field photos the life of the project plus 5 years.

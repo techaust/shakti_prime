@@ -459,6 +459,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   // FN5: job costs only with finance.cost.read; a month's reimbursement with finance.payment.write.
   job_cost_entries: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   expense_reimbursements: { read: grant('finance.payment.write', 'entity'), leak: otherCompany },
+  // FN6: an order's budget only with finance.cost.read.
+  job_budgets: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // HR2: requests to correct a day and the decisions on check-ins, by ATTENDANCE_ROW.
   regularisations: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },
   attendance_event_reviews: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },

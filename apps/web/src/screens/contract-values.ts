@@ -31,6 +31,10 @@ import type {
   StockCountState,
   // FN4 stock valuation reconciliation
   StockCheckTallySource,
+  // FN6 job costing
+  JobCostGrouping,
+  JobCostSource,
+  JobCostType,
   // HR3 incentives
   IncentiveMode,
   IncentiveRelease,
@@ -1575,6 +1579,29 @@ export const STOCK_CHECK_TALLY_SOURCES = [
 ] as const satisfies readonly StockCheckTallySource[];
 export const STOCK_CHECK_NOTE_MAX = 500;
 export const STOCK_CHECK_REASON_MAX = 300;
+// FN6 job costing: the kinds of cost, the summary's groupings, what wrote an entry, the longest
+// period a list or summary covers, and the most costs a job sheet lists.
+export const JOB_COST_TYPES = [
+  'material',
+  'labour',
+  'expense',
+  'warranty',
+  'other',
+] as const satisfies readonly JobCostType[];
+export const JOB_COST_GROUPINGS = [
+  'company',
+  'segment',
+  'engineer',
+] as const satisfies readonly JobCostGrouping[];
+export const JOB_COST_SOURCES = [
+  'stock_movement',
+  'project_cost_line',
+  'expense_line',
+  'warranty_replacement',
+  'warranty_credit',
+] as const satisfies readonly JobCostSource[];
+export const JOB_COST_PERIOD_MAX_DAYS = 366;
+export const JOB_COST_SHEET_ENTRIES_MAX = 2000;
 // J8 DCR/ALMM and loan gates on dispatch: the certificate number's shape and length, how many
 // serials one change takes, and why a panel is not DCR-valid.
 export const DCR_CERTIFICATE_PATTERN = '[A-Za-z0-9][A-Za-z0-9/_.-]*';

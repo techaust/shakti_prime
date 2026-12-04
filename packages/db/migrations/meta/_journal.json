@@ -2535,6 +2535,20 @@
       "when": 1796218364184,
       "tag": "0361_ag1_sizing_reversal",
       "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1796218365184,
+      "tag": "0362_fn6_job_costing",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1796218366184,
+      "tag": "0363_fn6_job_costing_rls",
+      "breakpoints": true
     }
   ]
 }
