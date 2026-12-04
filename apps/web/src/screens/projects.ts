@@ -35,6 +35,8 @@ export const PROJECT_TABS = [
   // J6: the quality checks, and the costs only with finance.cost.read (`visibleProjectTabs`).
   'qc',
   'costs',
+  // J11: the handover, the warranties, the kit and, for PM Surya Ghar, the CMC.
+  'handover',
 ] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 

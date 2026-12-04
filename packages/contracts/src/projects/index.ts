@@ -12,6 +12,8 @@ export * from './subsidy';
 export * from './visits';
 // AG2 the Project Orchestrator
 export * from './orchestrator';
+// J11 Handover, warranty and the CMC register
+export * from './handover';
 // F3 field jobs in the app: surveys, survey photos and the handover signature.
 export * from './surveys';
 // J10 DISCOM packs

@@ -5,6 +5,7 @@
 // paise only so the rendered documents read consistently. In the product every amount comes
 // from the Price Master snapshot and the tax engine in packages/domain.
 import type { CompanyPrint, PrintImage } from '../company';
+import type { HandoverKitPrint } from '../handover-kit-template';
 import type { BinLabelPrint, PackageLabelPrint, SerialLabelPrint } from '../label-template';
 import type { ProformaPrint } from '../proforma-template';
 import type { QuoteLinePrint, QuotePrint } from '../quote-template';
@@ -315,4 +316,55 @@ export function spikePackageLabels(count: number): PackageLabelPrint[] {
     customerName: 'Ramesh Kumar Meena',
     place: 'Village Rampura, Chomu',
   }));
+}
+
+/**
+ * A PM Surya Ghar handover kit (J11) with `serials` warranty cards (every fifth item with no
+ * warranty months, so "Not recorded yet"), three items without serials, its maintenance contract,
+ * and the commissioning report drawn from `photo` (the net meter certificate left unfiled).
+ */
+export function spikeHandoverKit(serials = 25, photo: PrintImage | null = null): HandoverKitPrint {
+  return {
+    kit: {
+      id: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b01',
+      entityId: 3,
+      projectId: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b02',
+      projectNo: 'ASH/PRJ/2026-27/0042',
+      soNo: 'ASH/SO/2026-27/0117',
+      flow: 'surya_ghar',
+      handedOverAt: '2026-11-28T06:30:00.000Z',
+      customerName: 'Ramesh Kumar Meena',
+      site: { village: 'Bassi', district: 'Jaipur', pin: '303301', stateCode: '08' },
+      cmc: { startsOn: '2026-11-28', endsOn: '2031-11-27' },
+      serials: Array.from({ length: serials }, (_, i) => ({
+        itemName: i % 5 === 4 ? 'Mounting structure kit, 3 kW' : 'Solar panel, 540 Wp mono PERC',
+        serialNo: `ASH-MOD-${String(240_100 + i)}`,
+        startsOn: i % 5 === 4 ? null : '2026-11-28',
+        endsOn: i % 5 === 4 ? null : '2051-11-27',
+      })),
+      items: [
+        { name: 'DC cable, 4 sq mm', qty: '30.000' },
+        { name: 'Earthing kit', qty: '1.000' },
+        { name: 'Lightning arrester', qty: '1.000' },
+      ],
+      certificates: [
+        {
+          requirementKey: 'commissioning_report',
+          file:
+            photo === null
+              ? null
+              : {
+                  id: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b03',
+                  key: '3/customer_document/commissioning.png',
+                  contentType: photo.contentType,
+                },
+        },
+        { requirementKey: 'net_meter_certificate', file: null },
+      ],
+    },
+    certificates: [
+      { requirementKey: 'commissioning_report', pages: photo === null ? null : [photo] },
+      { requirementKey: 'net_meter_certificate', pages: null },
+    ],
+  };
 }

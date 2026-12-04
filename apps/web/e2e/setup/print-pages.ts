@@ -2,18 +2,24 @@
 // seed on the host: the templates read the message catalogue and the font files, which the
 // Playwright runner does not load, so the spec opens these files instead. Fixed data only (the
 // print spike's), with a logo and a letterhead in plain colours.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PrintImage } from '../../src/print/company';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
   spikeBinLabels,
   spikeCompany,
+  spikeHandoverKit,
   spikeLabels,
   spikePackageLabels,
   spikeProforma,
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
+import { renderHandoverKit } from '../../src/print/handover-kit-template';
+import { parseHelp } from '../../src/help/markdown';
+import { GUIDES } from '@shakti/contracts';
+import { isHelpRoute } from '../../src/help/registry';
+import { renderGuide } from '../../src/print/guide-template';
 import { renderDiscomPack } from '../../src/print/discom-pack-template';
 import { fixtureDiscomPackPrint } from '../../src/print/fixtures/discom-pack';
 import { renderLabelsHtml } from '../../src/print/label-template';
@@ -31,9 +37,19 @@ export const PRINT_PAGES = [
   'label-bin',
   'label-package',
   'proforma',
+  'handover-kit',
   // J10: the pack for the electricity company.
   'discom-pack',
 ] as const;
+
+/** HP1: a role's one-page guide from its Markdown, as `help.spec.ts` prints and counts it. */
+function guidePage(guide: string): string {
+  const source = readFileSync(
+    join(import.meta.dirname, '..', '..', 'help', 'guides', `${guide}.md`),
+    'utf8',
+  );
+  return renderGuide(parseHelp(source, isHelpRoute).document).html;
+}
 
 const picture = (width: number, height: number, colour: [number, number, number]): PrintImage => ({
   contentType: 'image/png',
@@ -60,9 +76,19 @@ export async function writePrintPages(): Promise<void> {
     ),
     // FN1: the proforma, on the same letterhead.
     proforma: renderProforma({ ...spikeProforma(), company }).html,
+    // J11: the handover kit, with six warranty cards and its commissioning report as a photo.
+    'handover-kit': renderHandoverKit(
+      spikeHandoverKit(6, picture(1200, 1600, [232, 236, 240])),
+      company,
+      '2026-12-03',
+    ).html,
     // J10: the pack's four parts, on the same letterhead.
     'discom-pack': renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
   };
   mkdirSync(PRINT_PAGES_DIR, { recursive: true });
   for (const name of PRINT_PAGES) writeFileSync(join(PRINT_PAGES_DIR, `${name}.html`), pages[name]);
+  // HP1: the role guides.
+  for (const guide of GUIDES) {
+    writeFileSync(join(PRINT_PAGES_DIR, `guide-${guide}.html`), guidePage(guide));
+  }
 }

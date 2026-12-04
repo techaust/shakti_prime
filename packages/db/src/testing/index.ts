@@ -592,6 +592,9 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // HP1: the feedback people send from the help panel, read with help.feedback.read for the
+  // company (docs/03-roadmap-appendix/phase7.md §4)
+  'help_feedback',
   // DP1: a company's privacy requests, incidents and grievance contact, read with privacy.read for
   // the company (docs/runs/phase7/dp1-privacy-rights.md)
   'privacy_requests',
@@ -610,6 +613,11 @@ export const ENTITY_TABLES = [
   // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
   // §8.2)
   'visit_offers',
+  // J11: a project's handover and its CMC terms, read with the project (projects.read for the
+  // company, or at `own` scope by a person on it); written only by their definers
+  // (docs/03-roadmap-appendix/phase4.md §9.1)
+  'project_handovers',
+  'cmc_register',
   // HR3: a company's incentive rules and slabs, read with hr.incentive.manage; its closed months,
   // read by any reader of a statement; the incentive ledger, append-only, read by its person and by
   // HR and the Executive (docs/03-roadmap-appendix/phase5.md §8.3)

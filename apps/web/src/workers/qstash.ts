@@ -128,11 +128,15 @@ export const EVENT_JOB_ROUTES: Readonly<
   'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
   // J2 customer loans.
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  // HP1 help feedback.
+  'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   // AG2: a late step's notice.
   'projects.sla.alerted': { path: NOTIFY_PATH, body: (event) => event },
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
+  // J11: a year of a CMC starts soon, or it ends.
+  'projects.cmc.reminder_due': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

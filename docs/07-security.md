@@ -188,6 +188,7 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `audit.read` | all | entity | – | – | – | – | – | – | – | entity | – |
 | `imports.write` | all | entity | – | – | – | – | – | – | – | – | – |
 | `profile.write` | own | own | own | own | own | own | own | own | own | own | own |
+| `help.feedback.read` | all | – | – | – | – | – | – | – | – | – | – |
 | `admin.users.write` / `.roles.write` / `.entities.write` / `.integrations.write` / `.flags.write` | all | – | – | – | – | – | – | – | – | – | – |
 | `integrations.dlq.replay` | all | – | – | – | – | – | – | – | – | – | – |
 | `privacy.read` | all | entity | – | – | – | – | – | – | – | – | – |
@@ -339,6 +340,12 @@ The duplicates and merges ([phase 1 design §7.4](03-roadmap-appendix/phase1.md#
 - A scheduler or the Orchestrator (`projects.schedule.write`) proposes a visit, as themselves and only in the `proposed` state; every later change is a person's: `projects.slot.confirm`, `.move` and `.cancel` are for people only, and the database refuses any change to a visit from an agent and a confirmation naming anyone but the person confirming it (`app.schedule_slots_guard()`). The person on a confirmed visit, with `projects.write`, records it done as themselves and changes nothing else.
 - Conflicts (double booking, time away, too little travel time) are named by `findScheduleConflicts()` before every save; a person saves over them only with a reason, which the visit keeps and the audit row records with the conflicts named; an agent never saves over one. The check reads the people's busy times in every company through `app.schedule_busy()`, which answers a scheduler only about people of the request's companies, and shows another company's visit and time away by their time and company alone: never a visit's site or project, nor the kind of time away (leave, training or other).
 - The board's map is off unless an Executive switches on the `schedule_map` flag. Its raster tiles come from `SCHEDULE_MAP_TILE_URL`, whose vendor key lives in the environment and never in the repository; the page's `connect-src` gains that address's https origin alone (`mapTileOrigins()`), and MapLibre's worker is served from the site, so `worker-src` stays `'self'`. The tile address, key included, reaches every scheduler's browser, since the browser fetches the tiles: the vendor's key must be limited to the environment's own origin.
+
+**The handover and the CMC register** ([phase 4 design §9.1](03-roadmap-appendix/phase4.md#91-j11-handover-warranty-and-the-cmc-register), PRD PRJ-06, PRJ-07) add no permission:
+- A project's handover, its warranty dates and its maintenance contract (`project_handovers`, `cmc_register`) are read with the project, on both pools; no request role writes either table. The handover is recorded by a person's completion or net meter approval (`projects.write:entity`), never by an agent, the platform or a voice session (`app.request_is_person()`).
+- The kit's PDF names the customer and the site and carries the pages of the commissioning report and the net meter certificate, so, as J10's DISCOM packs are, it is read only through its handover by a person (`app.request_is_person()`: never an agent, the platform or a voice session) who reads the project and also holds `crm.account.read` (any scope). A project reader without the customer read, such as a Field Engineer in a role an Admin made without it, sees the handover on the tab but not Open the kit.
+- The kit is printed by the render worker (`files.process`) from records only: no price, rate, cost, phone number, email or identity digit, and no sensitive document; the certificates print from their masked copies.
+- Only a person renews a contract or asks for the kit again (`projects.cmc.renew`, `projects.handover.kit.prepare`, `projects.write:entity`); the reminders are the platform's alone (`projects.cmc.remind`, `projects.reminders.process`), and reach the company's General Managers, else its Executives.
 
 ### 3.3 Agent principals
 | Principal | Permissions |

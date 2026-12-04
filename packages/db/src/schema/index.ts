@@ -164,6 +164,8 @@ export { stockValuationChecks } from './stock-valuation';
 export { paymentReminders } from './payment-reminders';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export { helpFeedback } from './help';
 // DP1 privacy rights requests, incidents and the grievance contact (docs/runs/phase7/dp1-privacy-rights.md).
 export { privacyRequests, privacyIncidents, privacyContacts } from './privacy';
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
@@ -174,6 +176,8 @@ export { projectSlaAlerts } from './project-sla';
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+export { projectHandovers, cmcRegister } from './handover';
 // F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
 export { surveys, surveyPhotos, projectSignatures } from './field-jobs';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).

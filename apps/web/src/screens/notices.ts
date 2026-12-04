@@ -3,6 +3,7 @@
 // types only from the contracts.
 import type { NoticeType } from '@shakti/contracts';
 import type { Route } from 'next';
+import { helpScreenHref } from '../help/registry';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
@@ -19,6 +20,8 @@ export interface NoticeLinkFacts {
   subjectId: string;
   /** AG2: the project of a late step's notice. */
   projectId?: string | null;
+  /** HP1: the screen feedback is about, when the reader may read the feedback. */
+  feedback?: { screen: string } | null;
 }
 
 /**
@@ -47,7 +50,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'reorder_drafted':
     case 'po_mail_not_sent':
       return `/procurement/orders/${notice.subjectId}` as Route;
+    // J11: also the project whose maintenance contract has a year starting, or ends.
     case 'project_order_cancelled':
+    case 'cmc_year_due':
+    case 'cmc_ending':
       return projectHref(notice.entityId, notice.subjectId);
     // AG2: the project whose step is late, and the project an agent acted on.
     case 'agent_acted':
@@ -68,6 +74,11 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/inventory/dispatch/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
+    // HP1: the screen the feedback is about; Home when it cannot be read (a push).
+    case 'feedback_received':
+      return notice.feedback?.screen === undefined
+        ? '/home'
+        : helpScreenHref(notice.feedback.screen);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

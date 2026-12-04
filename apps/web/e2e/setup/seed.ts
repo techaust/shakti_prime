@@ -94,6 +94,8 @@ import { ensureSubsidyJourneys } from './subsidy';
 // J10 DISCOM packs
 import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
+// J11 handover, warranty and the CMC register
+import { ensureHandoverJourneys } from './project-handover';
 // F3 field jobs in the app
 import { ensureFieldJobJourneys } from './field-jobs';
 // FN6 job costing
@@ -1077,6 +1079,12 @@ await ensureDiscomPackJourneys({
 // J6 QC checklists and cost lines
 progress('the quality check and cost journeys');
 await ensureQcJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+});
+// J11 handover, warranty and the CMC register, after the stock and dispatch journeys.
+progress('the handover journeys');
+await ensureHandoverJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
 });

@@ -247,6 +247,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
   proforma_pdf: FINANCE_READ,
+  // HP1: a role's one-page guide, read by every principal of the company.
+  role_guide: CONTEXT,
   // F4: a selfie by the person who took it (the matrix owns the file) and by HR; a receipt by the
   // person who claims.
   attendance_selfie: {
@@ -427,6 +429,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   crew_members: { read: SCHEDULE_READ, leak: otherCompany },
   schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
   unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
+  // HP1: feedback only with help.feedback.read for the company (the Executives).
+  help_feedback: { read: grant('help.feedback.read', 'entity'), leak: otherCompany },
   // DP1: a company's privacy requests, incidents and grievance contact with privacy.read for it.
   privacy_requests: { read: grant('privacy.read', 'entity'), leak: otherCompany },
   privacy_incidents: { read: grant('privacy.read', 'entity'), leak: otherCompany },
@@ -436,6 +440,9 @@ const RULES: Record<MatrixTable, TableRule> = {
   subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gates: { read: grant('projects.read', 'own'), leak: otherCompany },
   subsidy_gate_events: { read: grant('projects.read', 'own'), leak: otherCompany },
+  // J11: a project's handover and its CMC terms, read with the project.
+  project_handovers: { read: grant('projects.read', 'own'), leak: otherCompany },
+  cmc_register: { read: grant('projects.read', 'own'), leak: otherCompany },
   // J10: a gate's DISCOM packs, with the project, by a person who reads the customer.
   discom_packs: { read: DISCOM_PACK_READ, leak: otherCompany },
   // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's

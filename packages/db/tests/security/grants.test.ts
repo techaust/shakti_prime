@@ -332,12 +332,17 @@ describe('app_user role (docs/05-database.md §3)', () => {
     crew_members: { i: true, u: false, d: true },
     schedule_slots: { i: true, u: false },
     unavailability: { i: true, u: false, d: true },
+    // HP1: feedback is sent and never changed or removed (help-feedback.test.ts).
+    help_feedback: { i: true, u: false },
     // J4: an application and its gates are opened only by app.open_subsidy_flow() and change only
     // in their stage, the portal's facts and the decisions (column grants); a gate's history is
     // written only by its trigger and never changed (subsidy.test.ts).
     subsidy_applications: { i: false, u: false },
     subsidy_gates: { i: false, u: false },
     subsidy_gate_events: { i: false, u: false },
+    // J11: written only by their definers.
+    project_handovers: { i: false, u: false },
+    cmc_register: { i: false, u: false },
     // J10: a pack is added only by app.request_discom_pack() and made ready only by
     // app.attach_discom_pack() (discom-packs.test.ts).
     discom_packs: { i: false, u: false },
@@ -709,6 +714,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // documents.document.file).
       'app.file_is_sensitive(uuid)',
       // HR1: whether an employee's manager is the caller, for the employees policy.
+      // J11: the handover kit's print loader of the render worker.
+      'app.handover_kit_for_print(uuid)',
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
@@ -761,7 +768,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.project_customers(uuid[])',
       // J8: a project's DCR serial check for `material.delivered`, for the project's readers.
       'app.project_dcr_problems(uuid)',
+      // J11: the Handover tab's installed serials and its two WhatsApp messages.
+      'app.project_handover_serials(uuid)',
       'app.project_is_mine(uuid)',
+      'app.project_milestone_sends(uuid)',
       'app.project_missing_documents(uuid,text)',
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',

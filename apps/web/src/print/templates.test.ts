@@ -6,10 +6,17 @@ import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { bankBlock, companyBlock, imageSource } from './company';
 import { printCopy } from './copy';
+import {
+  spikeCompany,
+  spikeHandoverKit,
+  spikeLabels,
+  spikeProforma,
+  spikeQuote,
+} from './fixtures/spike-documents';
 import { declaresInstalled, discomPackFacts, renderDiscomPack } from './discom-pack-template';
 import { fixtureDiscomPackPrint } from './fixtures/discom-pack';
-import { spikeCompany, spikeLabels, spikeProforma, spikeQuote } from './fixtures/spike-documents';
 import { formatRupees } from './format';
+import { renderHandoverKit } from './handover-kit-template';
 import { escapeHtml, html, trusted } from './html';
 import { renderLabelsHtml } from './label-template';
 import { renderLetterheadProof } from './letterhead-proof-template';
@@ -332,6 +339,66 @@ describe('the stock count sheet', () => {
     expect(withValues).toContain(en.print.stockCount.columns.value);
     expect(withValues).toContain(en.print.stockCount.netValue);
     expect(withValues).toContain(formatRupees('-150.00'));
+  });
+});
+
+describe('the handover kit (J11)', () => {
+  const photo = { contentType: 'image/png' as const, base64: 'iVBORw0KGgo=' };
+
+  it('prints the cover, a card per serial, the other items and the certificates, light only', () => {
+    const print = spikeHandoverKit(25, photo);
+    const company = spikeCompany();
+    const { html: page, options } = renderHandoverKit(print, company, '2026-11-28');
+    expect(page).toContain(en.print.handoverKit.title);
+    expect(page).toContain(print.kit.projectNo);
+    expect(page).toContain(print.kit.soNo);
+    expect(page).toContain('28-11-2026');
+    expect(page).toContain(escapeHtml(print.kit.customerName));
+    expect(page.match(/class="card"/g)).toHaveLength(25);
+    for (const s of print.kit.serials) expect(page).toContain(s.serialNo);
+    expect(page).toContain('27-11-2051');
+    expect(page).toContain(en.print.handoverKit.notRecorded);
+    expect(page).toContain('DC cable, 4 sq mm');
+    expect(page).toContain('<td class="num">30</td>');
+    expect(page).toContain(en.print.handoverKit.certificates.commissioning_report);
+    expect(page).toContain(`data:image/png;base64,${photo.base64}`);
+    expect(page).toContain('27-11-2031');
+    expect(page).not.toContain('prefers-color-scheme: dark');
+    expect(options.format).toBe('A4');
+    expect(options.margin).toMatchObject({ left: '15mm', right: '15mm' });
+    expect(options.footerTemplate).toContain(print.kit.projectNo);
+  });
+
+  it('prints the letterhead without the bank account, and no price, phone or identity digit', () => {
+    const print = spikeHandoverKit(3);
+    const company = spikeCompany();
+    const { html: page } = renderHandoverKit(print, company, '2026-11-28');
+    expect(page).toContain(escapeHtml(company.legalName));
+    expect(page).not.toContain(en.print.company.bankHeading);
+    expect(page).not.toContain(company.bank?.accountNumber ?? 'no account');
+    expect(page).not.toContain('₹');
+    // The words printed, without the embedded font and pictures.
+    const words = page.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/data:[^"]+/g, '');
+    expect(words).not.toMatch(/\+91|\b\d{4}\s?\d{4}\s?\d{4}\b/);
+  });
+
+  it('escapes a customer name and an item instead of running them', () => {
+    const print = spikeHandoverKit(1);
+    print.kit.customerName = '<img src=x onerror=alert(1)>';
+    print.kit.items = [{ name: '<script>alert(1)</script>', qty: '1.000' }];
+    const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
+    expect(page).not.toContain('<img src=x');
+    expect(page).not.toContain('<script>alert(1)');
+    expect(page).toContain(escapeHtml('<img src=x onerror=alert(1)>'));
+  });
+
+  it('says a standard project’s kit has no maintenance contract, and a kit with no serial has no cards', () => {
+    const print = spikeHandoverKit(0);
+    print.kit.flow = 'standard';
+    print.kit.cmc = null;
+    const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
+    expect(page).not.toContain(en.print.handoverKit.cmcTitle);
+    expect(page).toContain(en.print.handoverKit.noCards);
   });
 });
 

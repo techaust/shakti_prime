@@ -320,7 +320,7 @@ export const AGENT_DEFAULTS = {
    * - `documentChaseDays`: a step's missing documents are asked for again only after these days
    *   (J7 allows one request a day);
    * - `stepSlaDays`: the days a step may stay current before its owner is told, one value for
-   *   every step (the lead's decision of 01-12-2026, question 1 (a); the workshop item PROJ-5 asks
+   *   every step (the lead's decision of 01-12-2026, question 1 (a); the workshop item PROJ-6 asks
    *   the project manager to confirm it); `slaRepeatDays`: a step still late is raised again
    *   after these days;
    * - `rejectedHoldDays`: a suggestion a person rejected (Needs approval) or dismissed (Suggest)

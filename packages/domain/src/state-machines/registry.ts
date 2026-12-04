@@ -39,6 +39,8 @@ import { privacyRequestMachine } from './machines/privacy-request';
 import { incentiveAccrualMachine } from './machines/incentive-accrual';
 // VC1 Voice Command mode
 import { voiceCommandMachine } from './machines/voice-command';
+// J11 handover, warranty and the CMC register
+import { cmcMachine } from './machines/cmc';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -91,6 +93,8 @@ export const MACHINES: readonly AnyMachine[] = [
   voiceCommandMachine,
   // HR2 attendance review and regularisation
   regularisationMachine,
+  // J11 handover, warranty and the CMC register
+  cmcMachine,
 ];
 
 /**
@@ -151,6 +155,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   // J4 PM Surya Ghar and subsidy gates
   'project_surya_ghar',
   'subsidy_gate',
+  // J11 handover, warranty and the CMC register
+  'cmc',
   // F3 field jobs in the app
   'survey',
 ]);

@@ -160,15 +160,14 @@ export const projectStandardMachine = defineMachine<
       scope: 'entity',
       guard: allMilestonesDone,
       effects: [
+        // J11: built by `recordHandover()` in the completion's transaction.
         {
           key: 'handover_kit',
           description: 'send the handover kit on WhatsApp (J11)',
-          proposed: true,
         },
         {
           key: 'register_warranty',
           description: 'register warranty per serial (J11)',
-          proposed: true,
         },
       ],
       emits: 'projects.project.completed',
