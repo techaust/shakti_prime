@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
 | Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end); fix round in the same VM (slot Postgres 54332), Opus 5.5 at high, 03-12-2026 (start and end); fix round 2 after J8 in the same VM (slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end) |
-| State | fixes 2 (03-12-2026): `main` taken in after J8 (#371), R2's migrations at 0360 and 0361; the re-check's two highs and its low fixed; the lead's prep makes the three Linux pictures and `dispatch-sheet` again and asks the owner for `checks-ok` |
-| Next step | a re-check of finding 1 on another seat, then the lead's integration |
+| State | prepped after J8 (04-12-2026): `main` `42c7617c0` held, R2's migrations at 0360 and 0361; the labels journey and `/leads`'s document budget fixed; every `integrate.sh` part, the journeys and the Linux baselines of the three projects pass; `checks-ok` needed (`js-budget.json`) |
+| Next step | the lead's integration: the pull request, with the owner's `checks-ok` |
 
 ## Brief
 **The lead, 01-12-2026, point 12:** (a) the body change of `app.stock_move()` is accepted as a cost rule (as H2's reservation rule was), from `main`'s latest body at the build, carrying every line of it. (b) The e-way bill gate applies to a supplier return now: R2 records the vehicle and the e-way bill number on the return, and `send` refuses above the threshold without one, through D2's `app.dispatch_eway_threshold()` (goods returned to a supplier travel by road; the gate fails safe). (c) No short-close of an order line in R2: the order stays partly dispatched until it is wholly returned and cancelled, and the question goes to the client's list (STATUS).
@@ -261,7 +261,7 @@ The re-check of the first fix round found R2 clashing with J8 (#371, migrations 
 2. A reused lot keeps counting for its order's project check after a customer return brings it back, as a returned pick does in J8's check (neither subtracts returns).
 3. Only a draft return holds its serials against a leftover log; a received return's serials are no longer with the customer, so the existing state check refuses them.
 
-### Integration prep after J8, blocked at the journeys, 04-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031; integrate.sh on 54340)
+### Integration prep after J8, its two fixes in, 04-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031; integrate.sh on 54340)
 Opus 5.5 at high, from `02d9bb6f3` (the re-check: nothing blocks). The VM restarted at about 00:45 UTC during the first agent's desktop-light update run; a second agent of the seat resumed from the same tree, dropped the cut-off run's unverified pictures and made every project again. Nothing in the slice's code changed; no Prettier finding.
 
 **Taking `main`** (slice-integration §5)
@@ -290,7 +290,7 @@ Opus 5.5 at high, from `02d9bb6f3` (the re-check: nothing blocks). The VM restar
 - Part 4, "audit build jsbudget gitleaks": every step rc=0. `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. Gitleaks: 26 commits scanned, no leaks. `js-budget`: "Every page is within its budget (117 pages)".
 - `js-budget.json` kept as the branch has it. The measures: `/inventory/returns` 186.1 kB (budget 196), `/inventory/returns/[id]` 213.6 (225), `/inventory/returns/new` 204.5 (215), `/inventory/surplus` 213.6 (225), `/inventory/surplus/log` 204.4 (215). The picking page `/inventory/dispatch/[id]/pick` measures 215.4 kB, over `main`'s 215, so R2's raise to 216 stays (it would fail without it, even with the menu slice merged).
 
-**Journeys and Linux baselines: blocked at the first project.** `fresh-db.sh shakti-pg-r2-returns-surplus 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed` (log `r2-snap-desktop-light-update.log`): **348 passed, 1 skipped, 2 failed** (12.3 min). Each failure also failed on its retry and does not depend on timing. Neither comes from the merge, since none was made: both come from R2's own changes, which no seat could run (journeys cannot sign in on a seat). Under the prep's rule, I fixed neither, ran neither again, and did not start desktop-dark or phone.
+**First journeys run: blocked at the first project.** `fresh-db.sh shakti-pg-r2-returns-surplus 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=desktop-light --update-snapshots=changed` (log `r2-snap-desktop-light-update.log`): **348 passed, 1 skipped, 2 failed** (12.3 min). Each failure also failed on its retry and does not depend on timing. Neither comes from the merge, since none was made: both come from R2's own changes, which no seat could run (journeys cannot sign in on a seat). Under the prep's rule, I fixed neither, ran neither again, and did not start desktop-dark or phone.
 - `e2e/labels.spec.ts:43` "prints the bin labels of a hub":
   ```
   Expected substring: "5 labels, one for each bin of this hub."
@@ -310,6 +310,36 @@ Opus 5.5 at high, from `02d9bb6f3` (the re-check: nothing blocks). The VM restar
   - `tax-rates` and `tax-rates-one-company` are 169 px taller, and `price-master-executive` has rows moved: R2's journey items and their GST rates.
   - `home-accounts`, `home-general-manager` and `home-executive` are 40 px, 128 px and 128 px taller: the home's menu-driven sections.
 - After the lead's two fixes, the prep runs again from desktop-light: `integrate.sh` part 1 (format and lint on the spec) and part 4 (`js-budget`), then the three projects, update then verify.
+
+**The lead's two fixes** (lane 417, decided as proposed above; commit `dd50798f3`, Prettier clean)
+- `apps/web/e2e/labels.spec.ts` line 62 counts 6 labels. The comment above it now also names the returns journeys' bin for leftover stock, `JS-01` (`setup/returns.ts`), as R3's fix did for its quarantine bin.
+- `apps/web/js-budget.json`: `documents["/leads"].maxKb` goes from 51 to 52. Its reason ends "Raised by 1 kB on 04-12-2026 for R2's sentences and the shell's Returns and Leftover stock entries: measured 51.4 kB".
+
+**`integrate.sh` again on `dd50798f3`** (through `heavy.sh`, on 54340; logs `r2-int2-1.log` and `r2-int2-4.log`). Parts 2 and 3 were not run again: neither file is read by the unit or security suites.
+- Part 1, "install lint format copylint generated typecheck": every step rc=0. `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Prettier: "All matched files use Prettier code style!". `db:generate`: "No schema changes, nothing to migrate". Typecheck: 12 tasks successful.
+- Part 4, "audit build jsbudget gitleaks": every step rc=0. `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit: 5 moderate, all already reviewed and ignored. `js-budget`: "Every page is within its budget (117 pages)", with the picking page at 215.4 kB of 216. Gitleaks: 29 commits scanned, no leaks.
+
+**Journeys and Linux baselines** (each run on a fresh slot database: `fresh-db.sh shakti-pg-r2-returns-surplus 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, which seeds and migrates first; logs `r2-snap2-<project>-update.log` and `-verify.log`). Every journey ran, `returns.spec.ts`, `dispatch.spec.ts`, `orders.spec.ts`, `reservations.spec.ts` and `labels.spec.ts` included. No flake was met, so nothing was rerun.
+
+| Project | Update (`--update-snapshots=changed`) | Verify (no update, a second fresh database) |
+|---|---|---|
+| desktop-light | 350 passed, 1 skipped; 3 new, 26 changed | 350 passed, 1 skipped; nothing written |
+| desktop-dark | 333 passed, 18 skipped; 3 new, 26 changed | 333 passed, 18 skipped; nothing written |
+| phone | 333 passed, 18 skipped; 3 new, 11 changed | 333 passed, 18 skipped; nothing written |
+
+- **New in each project:** R2's own screens, `returns.spec.ts/returns-list.png`, `returns-sheet-received.png` and `surplus-list.png`. The list masks its rows and the sheet its facts, so each shows layout only. On phone the returns list's column headers "Quantity" and "Status" touch (`QuantityStatus`); a small layout point for R2's table, not fixed here.
+- **Changed.** I opened each picture against `main`'s and located its change by a pixel diff. Each change has one of the causes below.
+  - **The menu (both desktop projects, 16 each).** Only the masked menu block changed: it is 68 px taller for R2's Returns and Leftover stock entries. The pictures are `admin.spec.ts/design.png`, `agents.spec.ts/admin-agents.png`, `dispatch-gates.spec.ts/dispatch-gates-loan.png`, `dispatch-gates-panels.png` and `serial-dcr.png`, `dispatch.spec.ts/dispatch-list.png`, `document-collection.spec.ts/documents-to-check.png`, `finance.spec.ts/finance-order-payments-accounts.png`, `imports.spec.ts/imports-job.png` and `imports-identity-left-out.png`, `integrations.spec.ts/integration-health.png`, `pipelines.spec.ts/settings-pipelines.png`, `procurement.spec.ts/procurement-vendors.png`, `stock-counts.spec.ts/count-to-count.png`, `subsidy.spec.ts/subsidy-tab.png` and `warranty.spec.ts/warranty-list.png`. In dark, `dispatch-list` also differs by 12 pixels of one intensity level in its row, which is font rendering, not content.
+  - **D2's `dispatch-sheet` (all three).** The delivered sheet shows Record a return and Log leftovers (review finding 4). It is 60 px taller on desktop and 68 px on phone.
+  - **D2's `dispatch-picking` (all three).** The lines sit 24 px lower, below R2's leftover stock section, which is empty here.
+  - **`inventory.spec.ts/stock-hubs.png` (all three).** The Journey godown lists R2's bin `JS-01`, kind Surplus. It is 40 px taller on desktop and 144 px on phone.
+  - **`labels.spec.ts/labels-hub-dialog.png` (both desktop projects).** The dialog reads "6 labels" (the first fix).
+  - **R2's journey items** (pump, panel and cable, one of each per project, `JRN-RTN-…`):
+    - `catalogue.spec.ts/tax-rates.png` and `tax-rates-one-company.png` gain their nine GST rates in all three. They are 169 px taller on desktop and 1,830 px on phone.
+    - `price-master.spec.ts/price-master-executive.png` shows the items in all three. Its rows move on desktop, where the height is fixed, and it is 2,304 px taller on phone.
+    - On phone only, `catalogue.spec.ts/catalogue-items.png` and `catalogue-read-only.png` are 2,304 px taller with the nine cards. On desktop the catalogue grid's height is fixed, and its first rows did not change.
+  - **`targets.spec.ts/home-executive.png`, `home-general-manager.png` and `home-accounts.png` (all three).** The home's "Where to go" cards gain Returns and Leftover stock. On desktop that is 128, 128 and 40 px; on phone 220 px each.
+- Commits: `9b606238e` (desktop-light), `ad3ec312b` (desktop-dark), `cb31c9b5a` (phone), each "test(e2e): r2-returns-surplus's Linux baselines".
 
 ## Review
 
