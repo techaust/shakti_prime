@@ -1430,7 +1430,18 @@ export {
   readReport,
   readStockValuationReport,
   readSubsidyStatus,
+  // RP1b: the job-cost variance and the incentive statements.
+  readIncentiveStatements,
+  readJobCostVariance,
+  readsEveryStatement,
 } from './queries/reports/index';
+// RP1b: the Executive home's margin on jobs and project margins.
+export {
+  homeMargins,
+  homeMarginsGroup,
+  marginsPeriod,
+  readsMargins,
+} from './queries/home/margins';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { bindVisitOffer } from './commands/projects/visit-bind';
 export { bookVisit } from './commands/projects/visit-book';

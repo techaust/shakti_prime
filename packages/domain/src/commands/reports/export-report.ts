@@ -1,5 +1,6 @@
 import { DomainError, ExportReportInput, newId, REPORT_KEYS, ReportDto } from '@shakti/contracts';
 import { defineCommand } from '../../command/define-command';
+import { monthEndOf } from '../../queries/finance/stock-valuation';
 import { readReport, reportRowCount, reportTooLarge } from '../../queries/reports/index';
 import { REPORT_GRANT } from '../../queries/reports/shared';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -31,7 +32,17 @@ export const exportReport = defineCommand({
   peopleOnly: true,
   input: ExportReportInput,
   output: ReportDto,
-  auditFields: ['report', 'from', 'to', 'groupBy', 'segment', 'asOf', 'rowCount'],
+  auditFields: [
+    'report',
+    'from',
+    'to',
+    'groupBy',
+    'segment',
+    'asOf',
+    'rowCount',
+    // RP1b's part (point 7): the incentive statements' month, as HR3 records one (its last day).
+    'monthEnd',
+  ],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const report = await readReport(ctx, input, ctx.now);
@@ -43,11 +54,20 @@ export const exportReport = defineCommand({
     const filters =
       report.report === 'stock_valuation'
         ? { asOf: report.asOf }
-        : {
-            from: report.from,
-            to: report.to,
-            ...('groupBy' in report ? { groupBy: report.groupBy, segment: report.segment } : {}),
-          };
+        : // RP1b's part (point 7): the variance's view is its grouping; the statements' month.
+          report.report === 'incentive_statements'
+          ? report.month === null
+            ? {}
+            : { monthEnd: monthEndOf(report.month) }
+          : report.report === 'job_cost_variance'
+            ? { from: report.from, to: report.to, groupBy: report.view, segment: report.segment }
+            : {
+                from: report.from,
+                to: report.to,
+                ...('groupBy' in report
+                  ? { groupBy: report.groupBy, segment: report.segment }
+                  : {}),
+              };
     ctx.audit({
       aggregateType: 'report_export',
       aggregateId: newId(),
