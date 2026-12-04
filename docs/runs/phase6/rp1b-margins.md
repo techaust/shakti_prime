@@ -345,3 +345,27 @@ Ahead-prep on AG2's prep head (the chain HP1 → J11 → #378 → AG2 → RP1b),
 - **Blocked:** `js-budget.json` is not raised here (the lead raises it). The journeys and the Linux baselines (`fresh-db.sh shakti-pg-rp1b-margins 54370`, then `e2e:snap` per project) were not started.
 - **Commits:** `4f2e24e06` and `901a58f2f` (the two merges), `f4affcf1a` (the reports help), all pushed to `prep/rp1b-margins`.
 - **Final tree** before this entry (`f4affcf1a`): `6eac15e0c8ff03142df6e28d6b3b20724132584b`.
+
+### Integration prep (ahead) continued, 04-12-2026, the budgets raised (same lane and worktree, Postgres 54370, app 3070; `integrate.sh` on 54340): ahead-prepped
+The lead raised the two budgets and asked for one help line each on Home and Incentives; nothing was merged again. The merges stand as above: `main` `a00bdfd26` by `4f2e24e06`, then AG2's prep head `a4440e4ca` (HP1 → J11 → #378 → AG2) by `901a58f2f`. No redefinitions (RP1b has no migration) and no key used twice.
+- **Budgets** (`95f322f58`, the lead's raise): `/hr/incentives` 243 to 244 kB ("…for the incentive statements' Download (RP1b), taken in after AG2's budgets with HP1's help panel: measured 243.5 kB."), `/duplicates` 203 to 204 kB ("…taken in after AG2's budgets with RP1b's shared code: measured 203.0 kB, at its budget."). Prettier on the file.
+- **Help** (`13edbfe9d`): `home.md` names the Executive's margin on jobs this financial year and the project budgets, for a role that can see job costs; `hr-incentives.md` names the month's statements' download, for someone who sees everyone's statements and may download reports, kept in the activity log. `pnpm copy-lint` clean; the help, help screen and guide print tests: 4 files, 19 passed.
+- **Part 1 again** (`lint format copylint`): `=== INTEGRATION PARTIAL (lint format copylint)`, each rc=0.
+- **Part 4 again** (`audit build jsbudget gitleaks`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, each rc=0. Build `2 successful`, 0 cached; js-budget 121 pages within, `/reports/job-cost-variance` 254.2 of 256, `/hr/incentives` 243.5 of 244, `/duplicates` 203.0 of 204, `/home` 195.5 of 196; gitleaks 153 commits, no leaks.
+- **Parts 2 and 3** stand from the first entry (unit and security on `f4affcf1a`); since then only `js-budget.json`, two help files and pictures changed.
+- **Journeys and Linux baselines**, each project on a fresh database (`fresh-db.sh shakti-pg-rp1b-margins 54370`), `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, update with `--update-snapshots=changed`, then a fresh database and the same run without updating:
+
+  | Project | Update run | Verify run | Pictures written |
+  |---|---|---|---|
+  | desktop-light | 382 passed, 1 flaky, 2 skipped | 383 passed, 2 skipped, nothing changed | 3 |
+  | desktop-dark | 364 passed, 21 skipped | 364 passed, 21 skipped, nothing changed | 3 |
+  | phone | 365 passed, 20 skipped | 365 passed, 20 skipped, nothing changed | 3 |
+
+  - The flaky case is `click-to-dial.spec.ts:140` (desktop-light, the update run): "Recent activity" showed one "Outcome: Not reachable" where it waits for two; it passed on its retry and in the verify run. RP1b does not touch the calling screen.
+  - **Pictures, each opened and compared with its old one:**
+    - `targets.spec.ts/home-executive` (three projects): the Executive home gains RP1b's "Margin on jobs this financial year" (its sentence, "Orders confirmed from … to …" with both dates masked, and "No order has been confirmed this financial year.") and "Project budgets this financial year" with the same empty sentence, between "Agents this month" and "Where to go". Nothing else moved; the menu's mask is unchanged (no menu item added).
+    - `reports.spec.ts/reports-library` (three projects): two new cards after "Payments due by age", "Job costs against budget" and "Incentive statements", each with its line; the page is longer by one row of cards.
+    - `margins.spec.ts/job-cost-variance` (three projects, new): **wholly masked**, one magenta block (992 × 188 on desktop, 368 × 384 on phone). The spec masks `page.getByLabel('From')` and `page.getByLabel('To')` inside the picture of the form named "Choose the company, dates and what to show"; `getByLabel` matches a substring by default, so `'To'` matches the form's own name ("what **to** show") and masks the whole element. The picture is stable but shows nothing. Not caused by the merge, so not changed here: the fix is `{ exact: true }` on both masks in `apps/web/e2e/margins.spec.ts` and remaking the three pictures. The totals (`data-testid="variance-totals"`) are not pictured.
+- **Commits since the first entry:** `95f322f58` (budgets), `13edbfe9d` (help), `b1000d031` and `d13bcce95` (desktop-light and desktop-dark pictures), `1c439870c` ("test(e2e): rp1b-margins's Linux baselines", the phone pictures), all pushed to `prep/rp1b-margins`.
+- **Final tree** before this entry (`1c439870c`): `c3592c9ea60d5d52feebd4bf9565bbdb11560010`.
+- **For the owner:** `js-budget.json` is a checks file, so RP1b's pull request merges only after the owner's `checks-ok` label.
