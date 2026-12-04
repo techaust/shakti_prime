@@ -298,3 +298,50 @@ I read `git diff 313a61e66..123a00291`: `a198ab6cf`, `a16e82c1e` and `db4bef2aa`
 - On the security config: `agent-refusals.test.ts`, RP1a's `reports-export.test.ts`, RP1b's `reports-margins-export.test.ts` and `margins.test.ts`, `idempotency.test.ts`, `idempotency-front.test.ts`, `lead-guard.test.ts` and `reports.test.ts`: 8 files, 168 passed.
 - Web: `csv.test.ts`, `margins.test.ts`, `reports.test.ts` and `contract-values.test.ts`: 4 files, 31 passed.
 - Not re-run here: the whole security suite, typecheck, lint, build and the journeys. The fix report lists the first three green; the journeys still need a sign-in, and the lead runs them.
+
+## Integration
+
+### Integration prep (ahead), 04-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/rp1b-margins`, branch `prep/rp1b-margins`, Postgres 54370, app 3070; `integrate.sh` on 54340): blocked on js-budget
+Ahead-prep on AG2's prep head (the chain HP1 → J11 → #378 → AG2 → RP1b), from the slice's reviewed and fixed head `283e90808` (saved in `../rp1b-margins-premerge.sha`), following slice-integration §5. The journeys and the Linux baselines were not run: the prep stops at the budget, as the lane's note says.
+- **Merged commits:**
+  - `main` `a00bdfd26` (F3 #374, DP1 #375): merge commit `4f2e24e06`;
+  - `origin/feat/ag2-orchestrator` `a4440e4ca` (AG2 #380, ahead-prepped on J11 #379, on HP1 #376, with #378): merge commit `901a58f2f`.
+- **Install:** `pnpm install --offline --frozen-lockfile` after each merge: done, the lockfile unchanged.
+- **Migrations:** RP1b has none. `renumber-migrations.mjs origin/main 283e90808` and `renumber-migrations.mjs origin/feat/ag2-orchestrator 283e90808` each printed "no branch-only migrations"; `packages/db/migrations` is identical to AG2's head (last `0383_ag2_orchestrator_rls`). `pnpm db:generate`: "No schema changes, nothing to migrate" after each merge; `pnpm db:docs` ran after each.
+- **How the conflicts were settled:** only `apps/web/messages/en.json` and `tools/copy-lint/copy-lint.config.json`, in both merges.
+  - `merge-json.py` on `en.json`: "conflicting values (main kept): []" both times.
+  - `merge-copylint.py` for `main`; for AG2 its one hunk's closing marker read `>>>>>>> origin/feat/ag2-orchestrator`, which the helper's pattern does not match, so the marker line was renamed to `origin/main` and the same helper run (the tool is unchanged). RP1b's `openJobCosts` stays, with HP1's, J11's and AG2's keys after it; no key twice.
+- **Redefinitions:** none. RP1b has no migration, so it redefines no function, check constraint or foreign key, and does not touch `app.platform_only_permissions()`.
+- **Keys used twice, no conflict marker:** none.
+  - The files both sides changed, each merged without a marker and read: `js-budget.json`, `contract-values.ts` and its test, `packages/domain/src/index.ts`, `reader-parity.test.ts`, `phase6.md` and `07-security.md`.
+  - No key twice in `en.json`, `js-budget.json`, the copy-lint config or its button keys, `REPORT_KEYS` (11), the library's entries (11 keys, 11 links) or `nav.ts` (70 ids, 70 links).
+  - RP1b adds no menu item: `/reports/job-cost-variance` shows the help of its longest menu match, `reports`.
+- **Help (the one addition beyond the merge):** HP1's registry test fails on a help file the registry does not name, so the variance has no file of its own; `apps/web/help/reports.md` names the two new entries, the variance's views and its revenue, margin and engineer notes, from the screen's copy (`f4affcf1a`). `pnpm copy-lint`: "catalogues, templates and help files are clean"; `src/help`: 2 files, 12 passed; Prettier clean. `home.md` (the Executive's "Margin on jobs" and "Project budgets") and `hr-incentives.md` (the statements' Download) are not changed here: a line for each is the lead's call.
+- **Typecheck right after the merges** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `f4affcf1a`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. Every step rc=0, `urls_not_on_54340=0`; typecheck `12 successful`, 0 cached. No Prettier finding.
+- **Part 2** (`unit`): `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`, 0 cached:
+  - contracts 355 (29 files); db 207 (16); domain 3964 (158); web 1540 passed, 1 skipped (211);
+  - ui 107 (11); tokens 146 (3); copy-lint 20 (1); voice 51 (5); voice-agent 36 (6); tally-connector 68 passed, 1 skipped (11); field 91 (19 suites).
+- **Part 3** (`security dbverify`): `=== INTEGRATION PARTIAL (security dbverify)`:
+  - db 3079 passed (98 files); domain 2433 passed (161 files); web 634 passed, 2 skipped (59 files). Neither known flake (`fail-closed.test.ts`'s pin codes, web `sync.test.ts`) failed.
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4** (`audit build jsbudget gitleaks`): `=== INTEGRATION FAILED`, only because of jsbudget:
+  - audit rc=0 (5 moderate, already reviewed and ignored); build rc=0 (`2 successful`, 0 cached); gitleaks rc=0 (150 commits scanned, no leaks found);
+  - jsbudget rc=1, 121 pages, two over:
+    ```
+    - /hr/incentives loads 243.5 kB of JavaScript (gzip), over its budget of 243 kB
+    - /duplicates loads 203.0 kB of JavaScript (gzip), over its budget of 203 kB
+    ```
+    | Page | Chunks | Raw kB | Gzip kB | Budget (AG2's head) | Earlier measure |
+    |---|---|---|---|---|---|
+    | `/hr/incentives` | 20 | 776.6 | 243.5 | 243 | 233.8 on RP1b's own head, before HP1 |
+    | `/duplicates` | 17 | 656.7 | 203.0 | 203 | 203.0 on AG2's prep, passing |
+    | `/reports/job-cost-variance` | 21 | 816.9 | 254.2 | 256 | 243.8 on RP1b's own head |
+    | `/reports/[report]` | 21 | 809.0 | 252.2 | 254 | |
+    | `/home` | 17 | 636.4 | 195.5 | 196 | 186.1 on RP1b's own head |
+    | `/reports` | 16 | 635.4 | 194.9 | 195 | 185.6 on RP1b's own head |
+
+    `/hr/incentives` carries RP1b's statements Download, and every staff page grew by about 9.5 kB with HP1's help panel since RP1b's own measures. `/duplicates` is a page RP1b does not touch, a few bytes over the same rounding of 203.0. Within 0.3 kB of their budgets but passing: `/admin/integrations` 251.9 of 252, `/admin/users` 246.0 of 246, `/catalogue/kits` 241.8 of 242, `/projects/cmc` 218.9 of 219, `/inbox` 206.8 of 207, `/reports` 194.9 of 195, and five others at 0.2 kB under.
+- **Blocked:** `js-budget.json` is not raised here (the lead raises it). The journeys and the Linux baselines (`fresh-db.sh shakti-pg-rp1b-margins 54370`, then `e2e:snap` per project) were not started.
+- **Commits:** `4f2e24e06` and `901a58f2f` (the two merges), `f4affcf1a` (the reports help), all pushed to `prep/rp1b-margins`.
+- **Final tree** before this entry (`f4affcf1a`): `6eac15e0c8ff03142df6e28d6b3b20724132584b`.
