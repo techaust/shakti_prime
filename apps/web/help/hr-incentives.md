@@ -7,6 +7,7 @@ What each person and referral partner earned in a month that has closed, and wha
 - Choose the company and the month, and see what each person and partner earned, what was released, what is waiting and what was taken back.
 - Open a statement to see each line: the monthly target, what was done, the slab reached, the rate and the amount.
 - See your own statement for the month.
+- If you can see everyone's statements and download reports, download the month's statements as a file; each download is kept in the activity log.
 - HR confirms a month, which releases the incentives that wait for it, such as those for calls and leads qualified.
 - HR cancels a partner's commission on an order a credit note settled, with a reason.
 

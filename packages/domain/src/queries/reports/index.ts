@@ -3,6 +3,9 @@ import type { z } from 'zod';
 import { readAdRoi } from './ad-roi';
 import { readFulfilment } from './fulfilment';
 import { readFunnel } from './funnel';
+// RP1b's reports (point 7).
+import { readIncentiveStatements } from './incentive-statements';
+import { readJobCostVariance } from './job-cost-variance';
 import { readLoanStatus } from './loan-status';
 import { readProjectCycle } from './project-cycle';
 import { readQuoteToOrder } from './quote-to-order';
@@ -18,6 +21,9 @@ export { readProjectCycle } from './project-cycle';
 export { readQuoteToOrder } from './quote-to-order';
 export { readStockValuationReport } from './stock-valuation';
 export { readSubsidyStatus } from './subsidy-status';
+// RP1b's reports (point 7).
+export { readIncentiveStatements, readsEveryStatement } from './incentive-statements';
+export { readJobCostVariance } from './job-cost-variance';
 
 type ExportInput = z.output<typeof ExportReportInput>;
 
@@ -44,6 +50,11 @@ export function readReport(ctx: ReportCtx, input: ExportInput, now: Date): Promi
       return readSubsidyStatus(ctx, { entityId, ...input.filters }, now);
     case 'stock_valuation':
       return readStockValuationReport(ctx, { entityId, asOf: input.filters.asOf });
+    // RP1b's part (point 7).
+    case 'job_cost_variance':
+      return readJobCostVariance(ctx, { entityId, ...input.filters }, now);
+    case 'incentive_statements':
+      return readIncentiveStatements(ctx, { entityId, ...input.filters });
   }
 }
 
@@ -52,6 +63,10 @@ export function readReport(ctx: ReportCtx, input: ExportInput, now: Date): Promi
  * carries its subsidy gates after its steps.
  */
 export function reportRowCount(report: ReportDto): number {
+  // RP1b's part (point 7): the variance's file has a line per job, or per group of its view.
+  if (report.report === 'job_cost_variance') {
+    return report.view === 'job' ? report.rows.length : report.groups.length;
+  }
   return report.report === 'project_cycle'
     ? report.rows.length + report.gates.length
     : report.rows.length;

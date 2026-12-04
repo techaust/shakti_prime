@@ -122,8 +122,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and Account 360's sections, tag chips, task buttons and quotes; its edit, task, note, consent and tag dialogs, with the proof uploader, the sizing panel and the duplicate cards with the merge dialog load when one is first opened or shown. Measured 195.7 kB on 05-10-2026 with the quotes and the price tier, plus 5 %; 196.8 kB on 06-10-2026 with the duplicate cards as well. Raised by 3 kB on 04-12-2026 for the shell's Help button and its ? key (HP1), taken in after DP1's budgets beside FN6's Job costs, HR3's two Incentives entries and DP1's Privacy entry: measured 207.7 kB."
     },
     "/duplicates": {
-      "maxKb": 203,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the duplicate cards with their filter and buttons; the merge dialog loads when first opened. Measured 192.8 kB on 05-10-2026, plus 5 %; 193.7 kB on 06-10-2026 after taking main."
+      "maxKb": 204,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the duplicate cards with their filter and buttons; the merge dialog loads when first opened. Measured 192.8 kB on 05-10-2026, plus 5 %; 193.7 kB on 06-10-2026 after taking main. Raised by 1 kB on 04-12-2026, taken in after AG2's budgets with RP1b's shared code: measured 203.0 kB, at its budget."
     },
     "/catalogue": {
       "maxKb": 257,
@@ -337,6 +337,10 @@
       "maxKb": 254,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and one report's grid with its company, date, grouping and business line choices and the download, whose file is made in the browser (RP1a). Measured 241.1 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
+    "/reports/job-cost-variance": {
+      "maxKb": 256,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and job costs against budget: the company, date, view and business line choices, the jobs' or groups' grid with its totals, and the download, whose file is made in the browser (RP1b). Measured 243.8 kB on 04-12-2026, plus 5 %."
+    },
     "/inventory/valuation": {
       "maxKb": 253,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the valuation grid by hub and category with its company and date. Measured 238.0 kB on 23-11-2026, plus 5 %. Raised by 3 kB on 04-12-2026 for the shell's Help button and its ? key (HP1), taken in after DP1's budgets beside FN6's Job costs, HR3's two Incentives entries and DP1's Privacy entry: measured 252.2 kB."
@@ -454,8 +458,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and HR › Offices: the offices grid and the office dialog (HR2). Measured 229.6 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
     "/hr/incentives": {
-      "maxKb": 243,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the month's people and partners, a statement, HR's month confirmation and the cancel of a partner's commission (HR3). Measured 230.7 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+      "maxKb": 244,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the month's people and partners, a statement, HR's month confirmation and the cancel of a partner's commission (HR3). Measured 230.7 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %. Raised by 1 kB on 04-12-2026 for the incentive statements' Download (RP1b), taken in after AG2's budgets with HP1's help panel: measured 243.5 kB."
     },
     "/hr/incentive-rules": {
       "maxKb": 243,
