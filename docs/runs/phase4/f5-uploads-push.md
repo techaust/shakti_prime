@@ -445,6 +445,36 @@ Built in full in one lane: the lead asked for the built report, not the early ch
 - The app is not built or run here. CI's `android` job and the owner's phone check cover the native side: the plugins, the upload task and the notification permission.
 - **Uncertain:** `/files/:id/complete` answers a settled file as it stands but does not say why it was refused. If the owner's check shows photos taking a day or more between their PUT and `complete`, the server could answer the sweep's refusal with its own reason (`file_upload_abandoned`), and the uploader would no longer need the 12-hour rule. That route is F4's, so it was not changed here.
 
+### 04-12-2026, the fix round (cloud, the lead's VM: worktree `f5-uploads-push`, Postgres 54380), Opus 5.5 at high
+
+**Fixes**, one line per finding of the review:
+1. One uploader per app run: `appUploader()` (new, `apps/field/src/uploads/app-uploader.ts`) keeps the person's uploader across a lock, and another person signing in retires the one before. The uploader's `blocked` is now "the session is not `ready`", read before each photo and between presign, the PUT and `complete`, so a lock or sign-out stops a run at its next step. A loop that finds a run still going waits for it (`idle()`) instead of starting a second. `cameToForeground()` drops the access token with the lock. Tests: a lock during a PUT takes no step while locked and completes once after the unlock, with at most one step going; an unlock before the PUT ended waits for that run; another person's uploader stops the first; the unlock fetches a new access token.
+2. The FCM access token is kept per process (a module cache keyed by a digest of the service account), until 5 minutes before its end, and concurrent callers share one token call. A 401 drops it, and a failed token call lets the next send ask again. Tests: 8 concurrent sends and the next batch's sender make one token call; a failed token call is asked again.
+3. DATABASE lists the five definers beside `app.notice_push_targets()`, and the `mobile_devices` row names `POST /auth/mobile/push-token`, the trigger `clear_push_token` and the index `mobile_devices_push_token_idx`.
+4. After `UPLOAD_REFUSED_CAP` (3) refusals by the store in a row, a photo waits for Send now: a run skips it and `nextDueAt()` leaves it out. Test: three refusals hold the photo past its back-off, and Send now sends it.
+5. `app.notice_dispatch_project_people()` joins only the order's live project (`p.state <> 'cancelled'`), edited in this branch's own 0367. Test (domain): a delivery for an order with a cancelled project and a live one tells only the live project's people.
+6. The visit notice's dedupe key is the event's id, so a repeated delivery is one notice and a visit moved away and back tells again; the appendix's wording follows. Test (domain): a repeated event gives no notice, and a move back to the first time tells again.
+7. `opened()` saves `/me`'s principal id, so a phone signed in before F5 opens an alert's job. Test: a phone without the id has it after the unlock.
+8. Alerts not granted, after the office had the token: `null` is sent once and the kept token forgotten (`tokenStore.forgetSentAlertToken()`); turned on again, the token is sent again. Test in `alerts.test.ts`.
+9. The update gate counts only `pending` commands and photos not `photo_missing`. Test: a command in To check and a photo gone from the phone are not counted.
+10. `PhotoState` depends on whether its own photo is sending and whether it landed, not on the whole status. Test (new `photo-state.test.tsx`): another photo's progress reads nothing, and its own sending reads once.
+
+**Tests added:** field 9 (session 2, uploader 4, alerts 1, screens 1, photo-state 1), web 2 (`fcm.test.ts`), domain 1 new case and 1 extended (`field-notices.test.ts`).
+
+**Checks (through the lock):**
+- `field` jest: 148 passed (24 suites). `field` typecheck: exit 0. `pnpm exec eslint apps/field --max-warnings 0`: clean.
+- `web` typecheck: exit 0. `web` vitest `src/notifications` and `src/workers/notify`: 14 passed; `fcm.test.ts` 8 passed. Lint of `apps/web/src/notifications`: clean.
+- `@shakti/domain` and `@shakti/db` typecheck: exit 0. Lint of `packages/domain/src/commands/notifications` and `packages/domain/tests/commands`: clean. Prettier on every edited folder: clean.
+- `pnpm lint` (whole repository): exit 0.
+
+**Not run: the db, domain and web security suites.** The slot's database had applied 0367 as it was. Finding 5 edits that migration, as the review asked, so `pnpm db:migrate` stops at "0367_f5_uploads_push_rls: not applied as it is on disk", and every security suite stops at the same check. A builder may not run `fresh-db.sh`. The lead recreates the slot's database, then runs `pnpm test:security`, or `db` `tests/security/field-notices.test.ts`, `domain` `tests/commands/field-notices.test.ts` and `web` `tests/field-push.test.ts`. Findings 5 and 6 are proved only by that run. The renumbering at the merge needs a fresh database in any case.
+
+**Decisions the review left open:**
+- Finding 1 takes the review's first way, one uploader per app run, rather than a stop flag, with the session's state as the stop between steps.
+- Finding 4's cap is 3 refusals in a row.
+- Finding 6 keys on the event's id, not on the slot, the start and the assignees.
+- Finding 8 forgets the kept token only when the office answered `null`, so a phone with no signal tells it at the next start.
+
 ## Review
 
 ### 04-12-2026, slice reviewer (cloud VM, worktree `f5-uploads-push`, Postgres 54331), at 7dbe89fba
