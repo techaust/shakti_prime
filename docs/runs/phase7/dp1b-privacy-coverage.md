@@ -357,6 +357,78 @@ Every finding of the review (`655c8ad66`) is fixed, as the lead's note says. 037
 - The changed sentences `privacy.dialogs.eraseKeeps` ("Records we need to keep stay, such as …"), `privacy.erasure.notYet` and `privacy.erasure.nothingErased`.
 - Assumption 4 now leaves out only bank proof; a PAN is listed by its last four.
 
+### 04-12-2026, fixes 2, a builder lane in the lead's cloud VM (Opus 5.5 at high)
+
+Finding 9 of the re-check (`d7dc76f6e`) is fixed, as the lead's note says. 0373 is unchanged (the finding needs no SQL change), and the recreated slot database was migrated and seeded before any suite.
+
+**The rule** (`packages/contracts/src/privacy/coverage.ts`, `fateCovers()`):
+- `erase: 'rows'` covers a person's column only with the new `allRows` flag (helper `erasedAll()`), set only where the SQL deletes every row about the person. It is set on `contact_phones` alone: `app.erase_privacy_subject()` deletes `v_phone_ids`, every phone of every person erased (`v_contacts`).
+- `erasedWhole: 'rows'` covers no column: a kept customer keeps those rows, so not every row about the person goes. `allRows` is therefore typed on the `erased` fate only.
+- `byPurpose` covers no column.
+- `ownRule` stays covering, with one narrowing: a rule may list the columns it `empties` before its row goes, and it then covers only those. `webhook_purge` blanks `payload_json` at `webhookPayloadDays` (30) and deletes the row at `webhookRowDays` (90), so a `sender_name` beside the payload would outlive the payload's period; `import_purge` blanks `raw_json` and `normalised_json` (it serves only the `import` file purpose). Without this, the lead's fourth probe (`webhook_inbox.sender_name`, an `ownRule` table) could not be named while `ownRule` stays covering.
+- A listed column (`erase`, `columns`, `erasedWhole` as a list) still covers itself.
+
+**Where each column sits.** The guard passes on `main`'s schema plus the branch (200 tables).
+
+The 23 columns of the first fix round sit where they were. None of their tables had a `rows` fate, so the stricter rule changes nothing for them:
+
+| Table | Columns | Under | Why |
+|---|---|---|---|
+| `attendance_events` | `lat`, `lng` | `keeps` | where the check-in was made, kept with the staff member's attendance (staff side kept) |
+| `customer_loans` | `lender_name` | `checked` | a bank's or lending company's name |
+| `dispatches` | `driver_name`, `driver_phone` | `keeps` | the driver, a third party kept with the dispatch (point 8) |
+| `employees` | `name`, `phone` | `keeps` | the staff record (DP1's assumption 8) |
+| `mobile_devices` | `name` | `keeps` | a staff member's phone, kept with the sign-in record |
+| `privacy_contacts` | `name`, `email`, `phone` | `keeps` | the grievance officer the company publishes (point 8) |
+| `project_signatures` | `signer_name` | `keeps` | proof of the handover |
+| `sessions` | `ip_address` | `keeps` | a staff sign-in, until it ends |
+| `subsidy_applications` | `consumer_no` | `keeps` | the electricity connection's number, kept for the scheme |
+| `tally_ledgers` | `name`, `gstin` | `keeps` | the Tally mirror, read-only |
+| `tally_vouchers` | `party_name`, `payload_json` | `keeps` | the Tally mirror, read-only |
+| `users` | `name`, `email`, `phone` | `keeps` | the staff sign-in record (DP1's assumption 8) |
+| `vendor_contacts` | `name`, `email` | `keeps` | a supplier's people, third parties (point 8) |
+
+The stricter rule named 10 more columns on the same schema. Each is now classified:
+
+| Table | Columns | Under | Why |
+|---|---|---|---|
+| `activities` | `body` | `keeps` | only a note has text (`activities_body_check`). The erasure deletes every note of a customer erased for the person (`v_full`); a note on a customer the person shares with others stays with that customer. |
+| `activities` | `payload_json` | `checked` | ids, codes and counts only (`payloadProblem()` refuses a name, a number or free text) |
+| `contact_phones` | `e164` | covered | `allRows` |
+| `copilot_notes` | `body` | `keeps` | a note on a lead the erasure keeps (a customer the person shares) stays with that lead; an erased lead's notes are deleted |
+| `files` | `captured_at`, `captured_lat`, `captured_lng`, `captured_accuracy_m` | `keeps` | `files_captured_check` allows a place only on site, inspection, arrival and signature photos, and every one of those purposes is kept with its record |
+| `identity_documents` | `last4` | `keeps` | a kept customer's paper, by its last four digits only; a customer erased whole loses the row |
+| `notifications` | `payload_json` | `checked` | the ids a notice's link is made from (the table's own rule), never a name, a number or free text |
+
+**Tests** (2 new, 2 changed):
+- db guard (`privacy-coverage.test.ts`), 8 cases (was 7):
+  - New: "fails on a person's new column where only some rows go". It adds `activities.caller_phone`, `visit_offers.contact_email`, `files.uploader_phone` and `webhook_inbox.sender_name` in a rolled-back transaction, and expects exactly those four named.
+  - Changed: "names only columns that exist" now checks the `keeps` names too.
+- Contracts unit tests (`coverage.test.ts`), 13 cases (was 11):
+  - New: "says every row goes only for rows erased". `allRows` appears only with `erase: 'rows'`, and today only on `contact_phones`.
+  - New: "counts rows as covering a column only when every row about the person goes". It covers `allRows`, a whole-row rule, rows in part, `keeps`, `erasedWhole: 'rows'`, `byPurpose` and `webhook_purge`'s `empties`.
+  - Changed: the reason check covers `keeps` too and refuses a column listed under both.
+  - Changed: the `byPurpose` case now expects its `driver_name` named.
+
+**Checks** (each through `heavy.sh`, on the slot database at 54331, recreated empty and then `pnpm db:migrate` and `pnpm db:seed`):
+- db `privacy-coverage.test.ts`, `privacy.test.ts` and `grants.test.ts`: 3 files, 431 passed.
+- domain `privacy-coverage.test.ts` and `privacy.test.ts`: 2 files, 37 passed.
+- contracts unit tests: 30 files, 368 passed.
+- Typecheck of `@shakti/contracts`, `@shakti/db` and `@shakti/domain`: clean.
+- eslint on `packages/contracts/src/privacy` and `packages/db/tests/security`: clean.
+- `pnpm format:check`: clean.
+- The whole-repository `pnpm lint`: exit 0.
+- Not rerun, since no SQL, copy, page or command changed: the whole `pnpm test:security`, `copy-lint`, build, `js-budget` and the journeys.
+- `EXPLAIN`: no list or search was added.
+
+**Documents:** DATABASE §7's "Privacy coverage" guard sentence now states the stricter rule. SECURITY §5's sentence ("a column … that no entry accounts for") still holds and is unchanged.
+
+**For the lead** (found while classifying; not changed):
+- Calls to the erased person's numbers on a lead the erasure keeps lose their recordings, transcripts and call ids (`v_person_calls`). The Caller Co-pilot's notes on those calls stay: `copilot_notes` is deleted by `opportunity_id = any (v_leads)` only, a line from the retention job (0207) through DP1.
+- The note's `body` (up to 600 characters) is an assistant's summary of a call with the person. To close the gap, add `or x.provider_call_id = any (v_person_calls)` to that delete, with a domain case. The slot database was already migrated when this was found, and the finding did not need the change.
+
+**Skills loaded:** none (no table, no command, no component changed).
+
 ## Review
 
 ### 04-12-2026, slice reviewer, a review lane in the lead's cloud VM (Opus 5.5 at high)
