@@ -67,8 +67,15 @@ test.describe('as the Executive, privacy cases', () => {
     }).toPass({ timeout: 30_000 });
     await expect(page.getByText(/^People: 1 record$/)).toBeVisible();
     await expectNoAxeViolations(page);
+    // Masked: each date (when it came, the day it is due, until when the copy downloads) and the
+    // question's run-specific tail.
     await snap(page, 'privacy-case-copy-ready', {
-      mask: [page.getByText(/Received \d/), page.getByText(/Ready to download until/)],
+      mask: [
+        page.getByText(/Received \d/),
+        page.getByText(/^\d{2}-\d{2}-\d{4}$/),
+        page.getByText(asked),
+        page.getByText(/Ready to download until/),
+      ],
     });
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download the copy' }).click();
