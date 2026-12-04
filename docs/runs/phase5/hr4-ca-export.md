@@ -5,9 +5,9 @@
 | Branch | `feat/hr4-ca-export` on GitHub, from `main` `31e56c06` (the brief only); the build starts once HR2, HR3 and FN5 have all merged, with `main` taken in by a merge commit first |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
-| Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high) |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
-| Next step | the build lane opens once HR2, HR3 and FN5 have merged and the cap allows; the builder takes main in by a merge commit first |
+| Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high); built to done 03-12 to 04-12-2026 by build lanes in the lead's cloud VM, the last resumed after a VM restart (Opus 5.5 at high) |
+| State | built (report: done, 04-12-2026) |
+| Next step | the review lane, then the lead's integration (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
 
 ## Brief
 Build [phase5 §9.1](../../03-roadmap-appendix/phase5.md#91-hr4-the-monthly-export-for-the-ca) as written, with question 9 (a) of [§2](../../03-roadmap-appendix/phase5.md#2-decisions-for-the-owner): inputs only (days, leave, overtime, released incentives and approved reimbursements, per employee and month); PF, ESI, TDS and pay are the CA's; the export is an `.xlsx` through the audited export path. The requirement is PRD HR-04: "the export for a month lists each employee once with salary inputs, released incentives and approved reimbursements"; §13's tests are "each employee once; each claim and incentive once". BLUEPRINT §8.9's last line is the scope. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
@@ -226,5 +226,60 @@ Built on `main` `0e0856ac` (HR2, HR3 and FN5 merged; taken in by the merge commi
 - `salary_sheet_lines` freezes the person's name, office, joined and left days and whether a shift is set, and an `employed` flag (a person paid after leaving has no day figures, held by a check), so a version and its file never change when the staff record does.
 - The audit row carries the version's reason (`sheetReason`), as the brief allows; nothing else of text.
 - A `salary_sheet` file is closed by two restrictive policies: only `hr.export` for the company reads one (not the file checks, `files.process`), and no request role inserts one.
+
+### 04-12-2026, lead's session (cloud VM, build lanes), done
+The lead accepted the early check on 03-12 with every decision as made. Built on the early check's base (`main` `0e0856ac`, by the merge commit 9697af7eb); `main` was not taken in again. A VM restart at about 00:45 UTC on 04-12 stopped the lane after 4da7f64d6; this lane resumed from there, migrated and seeded the recreated slot database (54332), and ran every check below on this tree.
+
+**What is built after the early check:**
+- **Actions** `apps/web/src/actions/salary-sheets.ts`: the reads through `executeQuery()` (`listSalarySheets`, `listSalarySheetVersions`, `checkSalarySheetMonth`, `readSalarySheetContent`) and the writes through `executeCommand()`. Making a version runs `hr.salary_sheet.issue`, builds the workbook with `salarySheetWorkbook()` from the lines the command answers, puts it in the file store under the version's key, then runs `hr.salary_sheet.file.record`. "Make the file again" rebuilds the workbook from the frozen lines and claims (`readSalarySheetContent`) and repeats the store and record steps.
+- **Download route** `apps/web/src/app/(bos)/hr/salary-sheets/[month]/file/route.ts`: runs `hr.salary_sheet.download`, then answers the stored bytes as an attachment (`content-disposition` with the `en.json` file name) with `cache-control: private, no-store`. A signed-out request gets 401; a refusal, another company, an unknown version or one not stored yet gets a 404 with no file.
+- **Pages** `apps/web/src/app/(bos)/hr/salary-sheets/page.tsx` and `[month]/page.tsx` (each with `loading.tsx`), both behind `screenAccess(navRequires('hr-salary-sheets'))`. The screens are `apps/web/src/components/hr/salary-sheets-screen.tsx` (the company picker and the months grid, 12 first with more on demand), `salary-sheet-month-screen.tsx` (Check the month: the warnings, then the people 50 to a page with the figures and "Changed since version n"; the versions newest first with Download and Make the file again) and `salary-sheet-dialog.tsx` (the confirmation, with the reason field for a later version). The page helpers are in `apps/web/src/screens/salary-sheets.ts`, and the reason limits are mirrored in `screens/contract-values.ts`.
+- **Menu:** `nav.ts` entry `hr-salary-sheets` (HR › Salary sheet for the CA, `hr.export` at `all` scope).
+- **Copy:** `en.json` `hr.salarySheets.*` (the screens, the workbook's headings, sheet names and file name) and the menu label. New button keys `make`, `makeVersion` and `makeFile` are in `copy-lint.config.json`.
+- **Journeys:** `apps/web/e2e/salary-sheet.spec.ts` (the brief's four journeys, with axe on every screen and dialog, and snapshots of the dialog and the versions region with the month and times masked), `e2e/setup/salary-sheet.ts` (per project its own company and month, 2, 3 and 4 months back, and a person with a late day, paid and unpaid leave, a holiday, a waiting correction, a released incentive and a claim in the month's run) and `e2e/support/salary-sheet.ts`. The setup is called from `e2e/setup/seed.ts`.
+- **Budgets:** `js-budget.json` `/hr/salary-sheets` 233 kB (measured 221.8 kB on 03-12-2026, plus 5 %) and `/hr/salary-sheets/[month]` 234 kB (measured 222.3 kB, plus 5 %). Each measure is in its reason.
+- **The spike** `packages/domain/tests/spike/salary-sheet-explain.ts` (point 11).
+- **Documents:** phase5 §9.1's "Built (HR4)" note. DATABASE §4.1 (the seven definers), §4.4 (the `salary_sheet` purpose), §5 (the three append-only tables) and §6.8 (the three tables Built). SECURITY §4's isolation line and §8's uploads line (the `salary_sheet` purpose, added in this lane). The PRD trace's HR-04 row. `docs/data` was regenerated at the early check, and the schema has not changed since.
+- **Test fixes after the early check:** the domain suite removes its own incentive rule, and the journeys' rule holds for its month alone (cef25d3e4). The partner check looks for the partner's amount rather than any `999` that an id may hold (4da7f64d6).
+
+**Tests added after the early check:** `apps/web/src/screens/salary-sheets.test.ts`, 9 cases. `contract-values.test.ts` gained 1 expectation pair (the reason limits). The journeys have 4 cases per project, 12 in all. The early check's suites are unchanged in count: db `salary-sheets.test.ts` 17, domain `salary-sheets.test.ts` 22, `salary-sheet.test.ts` 18 and `salary-sheet-file.test.ts` 5.
+
+**`EXPLAIN (ANALYZE, BUFFERS)` at volume** (`pnpm --filter @shakti/domain exec tsx tests/spike/salary-sheet-explain.ts`, local slot database, 04-12-2026). The data: 2,000 people of one company, 248,000 check-ins (31 days of four, 5 % under review), 500 corrections, 200 approved leave spans, 20,000 incentive movements and 40,000 claims in 24 runs. Run as the HR Admin under row security:
+- `app.salary_sheet_people()`: 2,000 rows, 6.3 ms.
+- `app.salary_sheet_attendance()`: 248,700 rows, 155.8 ms (2,595 temp blocks for the function's result set).
+- `app.salary_sheet_money()`: 42,000 rows, 66.7 ms.
+- `app.salary_sheet_claims()` (a version's claims, for its file): 40,000 rows, 400.4 ms.
+- `listSalarySheets` (the current version of each of 12 months): a sort over `salary_sheets` filtered by company and months, 0.057 ms.
+- `readSalarySheet`, a page of 50 by name half way down: a bitmap index scan on `salary_sheet_lines_name_idx` (`sheet_id`), then a top-N sort of the 553 rows after the keyset, 1.8 ms (70 buffers).
+- `hr.salary_sheet.issue` end to end (the definers, HR2's classifier for every person's 31 days, and the SQL checks and inserts): 2,107 ms for 2,000 people and 40,000 claims, under the brief's 10 seconds.
+- `checkSalarySheetMonth` (the whole month worked out, a page of 50): 817 ms.
+
+No index was added beyond the early check's.
+
+**Checks run** (this lane, on this tree, every one through `heavy.sh`):
+- `pnpm db:migrate` and `pnpm db:seed` on the recreated slot database: applied.
+- Journeys: `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test e2e/salary-sheet.spec.ts --ignore-snapshots`, 31 passed (19 sign-in setups, then the 4 journeys in each of desktop-light, desktop-dark and phone, with axe). No Linux baselines were made; they are the lead's prep.
+- `pnpm test:security`, run three times on the same database:
+  - **db:** 93 of 93 files, 2,911 of 2,911 cases, on the second and third runs. The first run's one failure was `alert-counts.test.ts`, which inserts an `agent:copilot` config for company 3 that the journeys' seed (run just before) had already made. I deleted the seed's three copilot cap rows (`0199e2e0-…a000` to `a002`; the seed makes them again) and ran the suite again.
+  - **domain:** 151 of 151 files, 2,283 of 2,283 cases, on the third run. The second run had 3 failures:
+    - J9's known `visits.test.ts` race ("takes one of two picks of different places made at once"). It passed on the third run.
+    - Two `attendance-review.test.ts` cases (HR2's), which expect a late day on 2026-10-06 in company 2, where this slice's journey seed had made a company holiday. I deleted the three journey holidays and ran the suite again. See "Uncertain" below.
+  - **web:** 53 of 54 files, 603 passed, 1 failed and 2 skipped. The failure is `sync.test.ts` "pages a round and carries on from each page, then sends only what changed" ("the pull never finished"); it fails again when run alone. The database has aged: it holds 381 active stocked items, nearly all made by today's three suite runs, and the test pulls 3 a page for at most 99 pages. HR4 touches neither sync nor items. The early check's run on a younger database passed this file (604 passed). It wants a run on a fresh database at integration.
+- `pnpm typecheck`: Tasks 12 successful, 12 total.
+- `pnpm test` (unit, every workspace): domain 146 files, 3,725 passed; web 201 files, 1,491 passed, 1 skipped; db 202; contracts 355; ui 107; tokens 146; voice 51; voice-agent 36; tally-connector 68 passed, 1 skipped; copy-lint 17. Tasks 12 of 12.
+- `pnpm copy-lint`: catalogues and templates are clean. `pnpm format:check`: all matched files use Prettier code style.
+- `pnpm lint` (whole repository, the final lint): passed with no output.
+- `pnpm exec turbo run build --force`: Tasks 2 of 2, 0 cached. The routes `/hr/salary-sheets`, `/hr/salary-sheets/[month]` and `/hr/salary-sheets/[month]/file` are built. The earlier lane's build with no `.env` passed on the same application code (only tests and documents changed since).
+- `pnpm --filter web js-budget`: every page is within its budget (114 pages). `/hr/salary-sheets/[month]` is 222.3 of 234 kB and `/hr/salary-sheets` 221.8 of 233 kB.
+- `check-doc-links.py`: nothing of this slice. The 4 it names are pre-existing: two path-with-line links in `docs/runs/phase6/vc1-voice-command.md`, and the run files listed as orphans.
+
+**Unfinished or uncertain:**
+- The web suite's `sync.test.ts` paging case was not seen passing on this database (above). A run of `pnpm test:security` on a fresh database at integration settles it.
+- The journey seed's company holiday (one working day of the journey's month, in companies 2, 3 and 4, 2 to 4 months back) is a company-wide row. On a database where the journeys ran before the security suite, it collides with suites that fix a date in that month. Today that is HR2's `attendance-review.test.ts` on 2026-10-06; the date moves with the clock. CI and `integrate.sh` run the suite before the journeys, on their own databases, so neither meets it. The alternative, if the lead prefers: put the holiday in a month no suite fixes, at the cost of the journey's month showing more months back in the list.
+
+**Decisions after the early check that the brief did not settle:**
+- The journeys' companies and months are per project: Shakti Motor Pumps 2 months back (Accounts downloads), Agro Solar Hub 3 months back and RCREF 4 months back (the Executive downloads, as the journeys have no Accounts user there). Each seed removes and rewrites its month, including the sheets the journeys made, with the append-only triggers set aside for that one transaction.
+- The download route's file name is ASCII in `filename` and in full in `filename*`.
+- The spike times `checkSalarySheetMonth` and `app.salary_sheet_claims()` as well as the brief's list, since the month page and Make the file again run them.
 
 ## Review
