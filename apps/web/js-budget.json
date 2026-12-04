@@ -431,7 +431,7 @@
     },
     "/hr/salary-sheets": {
       "maxKb": 233,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the company picker with the grid of months of the salary sheet for the CA (HR4). Measured 221.8 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the company picker with the grid of months of the salary sheet for the CA, whose Make the sheet confirmation loads on first use (HR4). Measured 222.2 kB on 04-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
     "/hr/salary-sheets/[month]": {
       "maxKb": 234,
