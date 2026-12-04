@@ -124,8 +124,8 @@ function tokenGone(status: number, body: FcmError): boolean {
 
 /** A kept access token, or the one call that is fetching it, shared by every sender of a project. */
 interface AccessCache {
-  access?: { token: string; until: number };
-  pending?: Promise<string | undefined>;
+  access?: { token: string; until: number } | undefined;
+  pending?: Promise<string | undefined> | undefined;
 }
 
 /**
