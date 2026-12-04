@@ -37,6 +37,8 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+export * from './inventory/dcr';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
@@ -45,6 +47,8 @@ export * from './hr/leave';
 export * from './hr/screens';
 // F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
 export * from './hr/attendance';
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+export * from './hr/incentives';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export * from './hr/attendance-review';
 export * from './numbering/document-no';

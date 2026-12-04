@@ -2,6 +2,14 @@ import {
   PRIVACY_REQUEST_KINDS,
   PRIVACY_REQUEST_STATES,
   PRIVACY_SUBJECT_KINDS,
+  // HR3 incentives
+  INCENTIVE_ACCRUAL_STATES,
+  INCENTIVE_ENTRY_KINDS,
+  INCENTIVE_MODES,
+  INCENTIVE_OUTCOMES,
+  INCENTIVE_RELEASES,
+  ORDER_METRICS,
+  STAFF_ROLE_KEYS,
   PAYMENT_SOURCES,
   RECONCILIATION_METHODS,
   RECONCILIATION_REF_TYPES,
@@ -193,6 +201,9 @@ import {
   EXPENSE_CLAIM_STATES,
   // FN5 expense approval and reimbursement
   JOB_COST_TYPES,
+  // J10 DISCOM packs
+  DiscomPackReasonSchema,
+  DiscomPackStateSchema,
   // HR2 attendance review and regularisation
   CHECK_IN_REVIEW_DECISIONS,
   REGULARISATION_STATES,
@@ -606,6 +617,22 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // HR3: a rule's role, metric, mode and release, released on payment only for orders and kW; the
+  // ledger's kinds, states, outcomes and metrics, and the kinds that carry an event, a reason and a
+  // sequence, and an earned accrual's order (the kind and outcome it is read by, then the metrics).
+  incentive_rules_role_check: STAFF_ROLE_KEYS,
+  incentive_rules_metric_check: TargetMetricSchema.options,
+  incentive_rules_mode_check: INCENTIVE_MODES,
+  incentive_rules_release_check: INCENTIVE_RELEASES,
+  incentive_rules_release_metric_check: ['order_paid', ...ORDER_METRICS],
+  incentive_accruals_kind_check: INCENTIVE_ENTRY_KINDS,
+  incentive_accruals_state_check: INCENTIVE_ACCRUAL_STATES,
+  incentive_accruals_outcome_check: INCENTIVE_OUTCOMES,
+  incentive_accruals_metric_check: TargetMetricSchema.options,
+  incentive_accruals_event_check: ['release', 'withdraw'],
+  incentive_accruals_reason_check: ['cancel'],
+  incentive_accruals_sequence_check: ['accrue', 'accrue'],
+  incentive_accruals_order_check: ['accrue', 'earned', ...ORDER_METRICS],
   // J4: a subsidy flow's stages, a cancelled one says why; a gate's keys and states, a gate past
   // pending says who submitted it, a decided one who decided, a rejected one why; the history's
   // moves, the states they leave and reach, and a rejection's reason.
@@ -620,6 +647,11 @@ const PAIRS: Record<string, readonly string[]> = {
   subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
   subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
   subsidy_gate_events_reason_check: ['reject'],
+  // J10: a pack's gate, why it was asked for and its states; a ready one names its file.
+  discom_packs_gate_check: SubsidyGateKeySchema.options,
+  discom_packs_reason_check: DiscomPackReasonSchema.options,
+  discom_packs_state_check: DiscomPackStateSchema.options,
+  discom_packs_ready_check: ['ready'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

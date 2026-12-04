@@ -93,10 +93,10 @@ export const subsidyGateMachine = defineMachine<
       permission: 'projects.write',
       guard: allOf(atStage, documentsComplete),
       effects: [
+        // J10 DISCOM packs: in use (`requestDiscomPack()`).
         {
           key: 'build_pack',
-          description: 'generate the DISCOM pack for the gate',
-          proposed: true,
+          description: 'asks the render worker for the DISCOM pack of the gate (J10)',
         },
       ],
       proposed: true,
@@ -143,6 +143,13 @@ export const subsidyGateMachine = defineMachine<
       to: 'submitted',
       permission: 'projects.write',
       guard: allOf(atStage, documentsComplete),
+      // J10 DISCOM packs: a returned gate goes again with corrected records, so a fresh pack.
+      effects: [
+        {
+          key: 'build_pack',
+          description: 'asks the render worker for a fresh DISCOM pack of the gate (J10)',
+        },
+      ],
       proposed: true,
     },
   ],

@@ -24,6 +24,7 @@ import {
 } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
@@ -56,6 +57,7 @@ import {
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useDiscomPacks, type DiscomPacksRead } from './use-discom-packs';
 
 interface ProjectFacts {
   entityId: number;
@@ -75,6 +77,9 @@ const MOVES = {
   installationDone: completeSubsidyInstallation,
   signOffQc: signoffSubsidyQc,
 } as const satisfies Partial<Record<StageMove, unknown>>;
+
+// J10 DISCOM packs: a gate's packs, loaded on demand.
+const DiscomPacks = dynamic(() => import('./discom-packs').then((m) => m.DiscomPacks));
 
 type Asking =
   | { kind: 'approve'; gate: SubsidyGateDto }
@@ -169,6 +174,12 @@ function Flow({
   const required = (stage: SubsidyStage): DocumentRequirementKey[] =>
     view.requirements.filter((r) => r.stepKey === stage).map((r) => r.requirementKey);
   const ref = { entityId: project.entityId, projectId: project.id };
+  // J10: the gates' packs, read once for every card, again whenever a gate moves.
+  const packs = useDiscomPacks(
+    project.entityId,
+    project.id,
+    flow.gates.map((g) => g.stateChangedAt).join(' '),
+  );
 
   function done(message: string) {
     setAsking(undefined);
@@ -239,6 +250,7 @@ function Flow({
             <GateCard
               key={gate.id}
               entityId={project.entityId}
+              packs={packs}
               gate={gate}
               atStage={flow.stage === gate.gate}
               required={required(gate.gate)}
@@ -251,6 +263,7 @@ function Flow({
             />
           ))}
         </ol>
+        <FailureMessage failure={packs.failure} />
       </section>
 
       <Details
@@ -404,6 +417,7 @@ function Documents({
 
 function GateCard({
   entityId,
+  packs,
   gate,
   atStage,
   required,
@@ -415,6 +429,7 @@ function GateCard({
   onDone,
 }: {
   entityId: number;
+  packs: DiscomPacksRead;
   gate: SubsidyGateDto;
   atStage: boolean;
   required: readonly DocumentRequirementKey[];
@@ -515,6 +530,15 @@ function GateCard({
         <p className="text-text-muted text-sm">{t('tab.ownSubmission')}</p>
       ) : null}
       <FailureMessage failure={send.failure} />
+      {/* J10 DISCOM packs: the gate's packs, prepared by whoever writes the project at its stage. */}
+      <DiscomPacks
+        entityId={entityId}
+        gateId={gate.id}
+        packs={packs.ofGate(gate.id)}
+        canPrepare={atStage && rights.write}
+        onPrepared={packs.add}
+        onReady={packs.refresh}
+      />
       <History gate={gate} nameOf={nameOf} />
     </li>
   );

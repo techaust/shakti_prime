@@ -56,6 +56,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
         itemName: 'Copper cable 4 sq mm',
         isSerialTracked: false,
         serialPattern: null,
+        isDcr: false,
         qty: '100.000',
         purchaseUnit: 'metre',
         stockUnit: 'metre',

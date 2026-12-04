@@ -236,6 +236,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       const project = await Promise.allSettled([handleOrderCancelled(event, ctx)]);
       await handleOrderCancelledFinance(event, ctx);
       if (project[0].status === 'rejected') throw project[0].reason;
+      // HR3: the order's incentives not released are cancelled; safe to repeat.
+      const { handleOrderCancelledIncentives } = await import('../hr/incentives');
+      await handleOrderCancelledIncentives(event, ctx);
     },
   },
   // A quote's Accept or Talk to us pressed on WhatsApp (§7.1): checked and answered by the
@@ -343,6 +346,11 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // TC3: the company's waiting Tally vouchers reconciled after a batch or a snapshot.
   'tally.batch.ingested': { ordering: 'every', handle: tallyVouchers },
   'tally.vouchers.tombstoned': { ordering: 'every', handle: tallyVouchers },
+  // HR3: an order's incentives released on its payment and withdrawn when it owes again, and a
+  // partner's commission copied into the incentive ledger; each reads the order as it stands.
+  'finance.order.paid': { ordering: 'every', handle: incentives('paid') },
+  'finance.order.unpaid': { ordering: 'every', handle: incentives('unpaid') },
+  'sales.commission.accrued': { ordering: 'every', handle: incentives('commission') },
 };
 
 /** DP1: an erasure's files lose their bytes. */
@@ -362,6 +370,16 @@ async function privacyExport(event: DeliveredEvent, ctx: EventHandlerContext): P
     store: requireFileStore(),
     hosted: hostedRuntime(),
   });
+}
+
+/** HR3: the incentive worker of an order's payment, its undoing, or a partner's commission. */
+function incentives(kind: 'paid' | 'unpaid' | 'commission'): EventHandler {
+  return async (event, ctx) => {
+    const worker = await import('../hr/incentives');
+    if (kind === 'paid') await worker.handleOrderPaidIncentives(event, ctx);
+    else if (kind === 'unpaid') await worker.handleOrderUnpaidIncentives(event, ctx);
+    else await worker.handleCommissionAccrued(event, ctx);
+  };
 }
 
 /** J7's handlers, loaded on first use so the PDF drawing stays out of every other worker's start. */
