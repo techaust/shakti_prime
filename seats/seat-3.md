@@ -1,6 +1,6 @@
 seat: 3
-max_agents: 3
-updated: 02-12-2026 09:48 UTC
+max_agents: 1
+updated: 04-12-2026 11:50 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -194,3 +194,12 @@ run_file: docs/runs/phase5/fn6-job-costing.md
 wait_for: none
 done_when: report: fn6-job-costing done
 note: continue. The lead read the early check (02-12): accepted, decisions 1 to 9 included. Go on to /finance/job-costs, the job sheet, the Costs tab's summary, their actions through executeQuery(), en.json, the menu entry, the journeys and their seed, js-budget, and the documents of the brief; then report: fn6-job-costing done.
+
+lane: 358
+role: review
+branch: feat/f5-uploads-push
+run_file: docs/runs/phase4/f5-uploads-push.md
+wait_for: none
+done_when: review: f5-uploads-push done
+note: Tier B; built in the lead's VM in one lane (no early check), report at 7dbe89fba. Check above all: a push token is never readable by app_user or app_reader, is cleared on every sign-out and revoke (the trigger), and a gone token is forgotten without audit noise; the five definers check the notify sender first and are executable by app_user only; only the four field kinds reach a phone, under the same switches and quiet hours; the FCM adapter logs nothing secret and is off without all three FCM_*; the PUT carries only the presign's signed headers (never the bearer); the uploader's resume (kill, expired URL, 403, lost complete) and the 12-hour rule with began_at (deviation 2) cannot loop or lose a photo; the store's version 4 migration keeps waiting work; production refuses to start without both MOBILE_JWT_* (point 10); both notice checks keep main's latest kinds. turbo.json untouched by design (deviation 1). Seat 3's reading is old: one agent only.
+
