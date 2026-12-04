@@ -168,7 +168,7 @@ test.describe('as the Executive, margins and job costs against budget', () => {
     // move with the clock.
     await snap(page, 'job-cost-variance', {
       element: page.getByRole('form', { name: 'Choose the company, dates and what to show' }),
-      mask: [page.getByLabel('From'), page.getByLabel('To')],
+      mask: [page.getByLabel('From', { exact: true }), page.getByLabel('To', { exact: true })],
     });
 
     const download = page.waitForEvent('download');
