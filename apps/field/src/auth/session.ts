@@ -8,7 +8,7 @@ import { appVersion, phoneDetails, type PhoneDetails } from '../config';
 import type { MessageKey } from '../i18n';
 import { errorKey } from '../i18n';
 import type { Api, ApiResult } from './api';
-import { tokenStore, type StoredPerson } from './token-store';
+import { tokenStore, type KeptMinimum, type StoredPerson } from './token-store';
 
 /**
  * Where the app stands with the person (docs/03-roadmap-appendix/phase4.md §6.4): signed out, locked
@@ -19,7 +19,13 @@ export type SessionState =
   | { status: 'loading' }
   | { status: 'signedOut'; notice?: MessageKey }
   | { status: 'locked'; hasPin: boolean }
-  | { status: 'ready'; person: StoredPerson | null; offline: boolean }
+  | {
+      status: 'ready';
+      person: StoredPerson | null;
+      offline: boolean;
+      /** F5: a newer version on the Play Store, as `/me` named it last; never blocks. */
+      newerVersion?: string;
+    }
   | { status: 'updateRequired'; minimum?: string };
 
 /** Wrong PINs before the phone is signed out. */
@@ -45,6 +51,15 @@ const SIGNED_OUT = new Set([
   'totp_setup_required',
   'unauthorized',
 ]);
+
+/**
+ * F5: the version just above `version` (its next patch): the least an `app_update_required`
+ * answer that named no minimum can mean, kept so the gate holds offline after a restart.
+ */
+export function nextPatch(version: string): string {
+  const [major = 0, minor = 0, patch = 0] = version.split('.').map((part) => Number(part) || 0);
+  return `${String(major)}.${String(minor)}.${String(patch + 1)}`;
+}
 
 /** Whether a refusal is the session's to act on (the update gate, or signing the phone out). */
 export function endsSession(reason: string): boolean {
@@ -95,10 +110,30 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     setState(notice === undefined ? { status: 'signedOut' } : { status: 'signedOut', notice });
   }
 
+  /**
+   * F5: the update gate, with the minimum kept on the phone: a kept minimum only rises here (an
+   * answer that names none keeps at least the next patch above this app), so the gate holds after
+   * a restart with no network; only `/me` may lower it.
+   */
+  async function gate(named?: string): Promise<void> {
+    const kept = await store.keptMinimum();
+    const floor = named ?? nextPatch(appVersion());
+    const minimum: KeptMinimum =
+      kept !== null && compareSemver(kept.version, floor) >= 0
+        ? kept
+        : { version: floor, known: named !== undefined };
+    await store.saveMinimum(minimum);
+    setState(
+      minimum.known
+        ? { status: 'updateRequired', minimum: minimum.version }
+        : { status: 'updateRequired' },
+    );
+  }
+
   /** Acts on a refusal any call can give: the update gate, or the end of the phone's sign-in. */
   async function refused(reason: string): Promise<boolean> {
     if (reason === 'app_update_required') {
-      setState({ status: 'updateRequired' });
+      await gate();
       return true;
     }
     if (SIGNED_OUT.has(reason)) {
@@ -166,16 +201,42 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     const me = await readMe();
     if (me === 'refused') return;
     if (me === 'offline') {
-      setState({ status: 'ready', person: await store.person(), offline: true });
+      // F5: offline, the minimum kept from the last answer still holds the gate.
+      const kept = await store.keptMinimum();
+      if (kept !== null && compareSemver(appVersion(), kept.version) < 0) {
+        setState(
+          kept.known
+            ? { status: 'updateRequired', minimum: kept.version }
+            : { status: 'updateRequired' },
+        );
+        return;
+      }
+      setState({
+        status: 'ready',
+        person: await store.person(),
+        offline: true,
+        ...(await newer()),
+      });
       return;
     }
+    // F5: `/me` names the versions exactly, so it may lower a kept minimum as well as raise it.
+    await store.saveMinimum({ version: me.minimumAppVersion, known: true });
+    await store.saveLatestVersion(me.latestAppVersion);
     if (compareSemver(appVersion(), me.minimumAppVersion) < 0) {
       setState({ status: 'updateRequired', minimum: me.minimumAppVersion });
       return;
     }
     const person = { name: me.principal.name, email: me.principal.email ?? '' };
     await store.savePerson(person);
-    setState({ status: 'ready', person, offline: false });
+    setState({ status: 'ready', person, offline: false, ...(await newer()) });
+  }
+
+  /** F5: the newer version on the Play Store, when the office named one above this app. */
+  async function newer(): Promise<{ newerVersion?: string }> {
+    const latest = await store.latestVersion();
+    return latest !== null && compareSemver(appVersion(), latest) < 0
+      ? { newerVersion: latest }
+      : {};
   }
 
   return {
@@ -207,7 +268,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       });
       if (!answer.ok) {
         if (answer.reason === 'app_update_required') {
-          setState({ status: 'updateRequired' });
+          await gate();
           return { ok: true };
         }
         return {

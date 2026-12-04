@@ -23,7 +23,9 @@ import type { AnyCommand } from '../../src/command/define-command';
 import type { CommandContext } from '../../src/command/context';
 import { runCommand } from '../../src/command/run-command';
 import { notifyEvent, recordPush } from '../../src/commands/notifications/notify';
+import { setNotificationSettings } from '../../src/commands/notifications/own';
 import { pushTargetsOf } from '../../src/commands/notifications/write-notices';
+import { istMinute } from '../../src/notifications/push-plan';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 
 // F5 the field app's notices (docs/03-roadmap-appendix/phase4.md §9.2, docs/runs/phase4/
@@ -473,6 +475,55 @@ describe("the phones' push tokens", () => {
       pushTargetsOf(ctx as unknown as CommandContext, OTHER, [person.id], ['visit_assigned']),
     );
     expect(other.for(person.id, 'visit_assigned')).toEqual([]);
+  });
+
+  it("hold the person's quiet hours and the kind's push switch, as browsers do", async () => {
+    const user = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+      name: 'field notices quiet person',
+    });
+    const person = principalFor('field_engineer', [E], { id: user.id });
+    await phoneOf(user.id, `field-notices-quiet-${newId()}`);
+    const project = await makeProject([person]);
+    const booked = async () => {
+      const slotId = await makeSlot(project, { engineerId: user.id }, 'confirmed', LATER);
+      const batch = await notify({
+        event: 'projects.visit.booked',
+        entityId: E,
+        eventId: newId(),
+        slotId,
+        projectId: project.id,
+        startsAt: LATER,
+      });
+      return batch.notices[0];
+    };
+    // Quiet hours around now, in IST: written, held, and no phone named to the sender.
+    const minute = istMinute(new Date());
+    const at = (m: number) => {
+      const v = (m + 1440) % 1440;
+      return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+    };
+    await run(person, setNotificationSettings, {
+      types: [],
+      quietFrom: at(minute - 60),
+      quietTo: at(minute + 60),
+    });
+    expect(await booked()).toMatchObject({ push: 'held', targets: [] });
+    // The kind's push switched off: written, not pushed.
+    await run(person, setNotificationSettings, {
+      types: [{ type: 'visit_assigned', inApp: true, push: false }],
+      quietFrom: null,
+      quietTo: null,
+    });
+    expect(await booked()).toMatchObject({ push: 'off', targets: [] });
+    // Both back: the phone is the target.
+    await run(person, setNotificationSettings, {
+      types: [{ type: 'visit_assigned', inApp: true, push: true }],
+      quietFrom: null,
+      quietTo: null,
+    });
+    const sent = await booked();
+    expect(sent?.push).toBe('send');
+    expect(sent?.targets).toHaveLength(1);
   });
 
   it('a notice of a phone kind goes to the live phone; a token FCM says is gone is forgotten, never audited', async () => {

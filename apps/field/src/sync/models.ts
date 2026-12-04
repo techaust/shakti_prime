@@ -153,6 +153,31 @@ export class PhotoModel extends Model {
     const value = this._getRaw('file_id');
     return typeof value === 'string' && value !== '' ? value : null;
   }
+  /** F5: the key `/files/presign` is called with: the photo's own id until a new file is begun. */
+  get uploadKey(): string {
+    const value = this._getRaw('upload_key');
+    return typeof value === 'string' && value !== '' ? value : this.id;
+  }
+  /** F5: when the address the last presign answered ends, in milliseconds; null before one. */
+  get expiresAt(): number | null {
+    const value = this._getRaw('expires_at');
+    return typeof value === 'number' ? value : null;
+  }
+  /** F5: the tries that failed since the last one that went through. */
+  get tries(): number {
+    const value = this._getRaw('tries');
+    return typeof value === 'number' ? value : 0;
+  }
+  /** F5: when the next try may start, in milliseconds; null when it may start now. */
+  get nextTryAt(): number | null {
+    const value = this._getRaw('next_try_at');
+    return typeof value === 'number' ? value : null;
+  }
+  /** F5: why the last try stopped, or null. */
+  get lastReason(): string | null {
+    const value = this._getRaw('last_reason');
+    return typeof value === 'string' && value !== '' ? value : null;
+  }
 }
 
 export type OutboxStatus = 'pending' | 'conflict' | 'rejected';

@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import type { Api } from '../auth/api';
 import { endsSession, type Session } from '../auth/session';
 import { useSession } from '../auth/session-context';
-import type { SyncEngine, SyncStatus, SyncTransport } from './engine';
+import type { PhotoTransport, SyncEngine, SyncStatus, SyncTransport } from './engine';
 import { startSyncLoop } from './loop';
 
 const SyncContext = createContext<SyncEngine | undefined>(undefined);
@@ -22,14 +22,22 @@ export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>)
       (await session.withBearer((token) => api.syncPull(token, since, limit))) ?? signedOut,
     push: async (batchKey, commands) =>
       (await session.withBearer((token) => api.syncPush(token, batchKey, commands))) ?? signedOut,
-    photos: {
-      presign: async (photo) =>
-        (await session.withBearer((token) => api.presignPhoto(token, photo))) ?? signedOut,
-      send: (signed, photo) => api.sendPhoto(signed, photo),
-      complete: async (fileId, purpose, key) =>
-        (await session.withBearer((token) => api.completePhoto(token, fileId, purpose, key))) ??
-        signedOut,
-    },
+  };
+}
+
+/**
+ * F4's three upload steps through the person's session, for F5's uploader: the presign and the
+ * `complete` with the bearer kept fresh, the PUT with the presign's headers only.
+ */
+export function sessionPhotoTransport(api: Api, session: Pick<Session, 'withBearer'>): PhotoTransport {
+  const signedOut = { ok: false as const, reason: 'unauthorized' };
+  return {
+    presign: async (photo) =>
+      (await session.withBearer((token) => api.presignPhoto(token, photo))) ?? signedOut,
+    send: (signed, photo, onProgress) => api.sendPhoto(signed, photo, onProgress),
+    complete: async (fileId, purpose, key) =>
+      (await session.withBearer((token) => api.completePhoto(token, fileId, purpose, key))) ??
+      signedOut,
   };
 }
 

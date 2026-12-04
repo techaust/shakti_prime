@@ -124,6 +124,20 @@ export const PHOTO_ACCURACY_COLUMN = {
   isOptional: true,
 } as const;
 
+/**
+ * F5: a photo's place in the uploader's queue, so an upload resumes after the app is closed or
+ * killed: the key `/files/presign` is called with (the photo's own id until a new file is begun),
+ * when the address it answered ends, how many tries failed, when the next may start, and why the
+ * last one stopped (`photo_missing` when the phone no longer has the photo).
+ */
+export const PHOTO_UPLOAD_COLUMNS = [
+  { name: 'upload_key', type: 'string', isOptional: true },
+  { name: 'expires_at', type: 'number', isOptional: true },
+  { name: 'tries', type: 'number', isOptional: true },
+  { name: 'next_try_at', type: 'number', isOptional: true },
+  { name: 'last_reason', type: 'string', isOptional: true },
+] as const;
+
 /** F4: the local ids of the photos an outbox command names, as JSON; it waits until each has an id. */
 export const OUTBOX_PHOTOS_COLUMN = { name: 'photos', type: 'string', isOptional: true } as const;
 
@@ -138,7 +152,7 @@ export const OUTBOX_PARENT_COLUMN = {
 } as const;
 
 export const fieldSchema = appSchema({
-  version: 3,
+  version: 4,
   tables: [
     tableSchema({
       name: SYNC_TABLES.projects,
@@ -176,11 +190,15 @@ export const fieldSchema = appSchema({
         OUTBOX_PARENT_COLUMN,
       ],
     }),
-    // Version 2's tables as F4 made them; F3 adds the photo's accuracy (version 3).
+    // Version 2's tables as F4 made them; F3 adds the photo's accuracy (version 3), F5 its place
+    // in the uploader's queue (version 4).
     ...F4_TABLES.map((table) =>
       tableSchema(
         table.name === SYNC_TABLES.photos
-          ? { ...table, columns: [...table.columns, PHOTO_ACCURACY_COLUMN] }
+          ? {
+              ...table,
+              columns: [...table.columns, PHOTO_ACCURACY_COLUMN, ...PHOTO_UPLOAD_COLUMNS],
+            }
           : table,
       ),
     ),
