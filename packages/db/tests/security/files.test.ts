@@ -61,6 +61,8 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   // F3: a survey's photo and the customer's signature, by whoever writes the project.
   survey_photo: { key: 'projects.write', scope: 'own' },
   signature: { key: 'projects.write', scope: 'own' },
+  // J10: a DISCOM pack's PDF, by the worker.
+  discom_pack_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold

@@ -6,6 +6,7 @@ import { DISPATCH_STATE_TONE, plainQty } from '../../screens/dispatch';
 import { formatRupees } from '../../screens/format';
 import { PhotoPlace } from '../files/photo-place';
 import { ScrollTable } from '../home/scroll-table';
+import { DispatchGates } from './dispatch-gates';
 import { Time } from './dispatch-table';
 
 /**
@@ -105,6 +106,8 @@ export async function DispatchSheet({
           </div>
         ))}
       </dl>
+      {/* J8: the loan and panel checks before it leaves. */}
+      <DispatchGates dispatch={dispatch} />
       <ScrollTable label={t('sheet.linesCaption')}>
         <table className="w-full text-sm">
           <caption className="sr-only">{t('sheet.linesCaption')}</caption>

@@ -33,6 +33,8 @@ import { taskMachine } from './machines/task';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// HR3 incentives
+import { incentiveAccrualMachine } from './machines/incentive-accrual';
 // VC1 Voice Command mode
 import { voiceCommandMachine } from './machines/voice-command';
 
@@ -79,6 +81,8 @@ export const MACHINES: readonly AnyMachine[] = [
   reservationMachine,
   // F3 field jobs in the app
   surveyMachine,
+  // HR3 incentives
+  incentiveAccrualMachine,
   // VC1 Voice Command mode
   voiceCommandMachine,
   // HR2 attendance review and regularisation
@@ -130,6 +134,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // HR3 incentives
+  'incentive_accrual',
   // VC1 Voice Command mode
   'voice_command',
   // HR2 attendance review and regularisation

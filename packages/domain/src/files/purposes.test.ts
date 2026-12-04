@@ -38,6 +38,8 @@ describe('file purposes', () => {
         // F3: a survey's photo and the customer's signature at handover.
         'survey_photo',
         'signature',
+        // J10: a gate's DISCOM pack, stored by the render worker.
+        'discom_pack_pdf',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({

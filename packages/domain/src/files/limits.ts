@@ -76,6 +76,8 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   // greyscale PNG well under 1 MB.
   survey_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
   signature: { contentTypes: ['image/png'], maxBytes: MB },
+  // J10: a DISCOM pack of four parts as the render worker prints it.
+  discom_pack_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };
 
 /** Why an upload is refused before it starts; each has a sentence in the message catalogue. */

@@ -80,7 +80,8 @@ export const CLIENT_SCOPES = {
     'warranty',
   ],
   // HR1 people and leave
-  '/hr': ['common', 'hr'],
+  // HR3: the incentive statements and rules.
+  '/hr': ['common', 'hr', 'incentives'],
   // F4: My expenses, with the receipt uploader's words.
   '/expenses': ['expenses', 'files'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -133,9 +134,11 @@ export const CLIENT_SCOPES = {
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.
   // J7: the Documents tab and the documents waiting for a person. F3: the Survey tab reads the
-  // sizing form's labels, and a photo's place and time.
+  // sizing form's labels, and a photo's place and time. J10: the gate cards' packs for the
+  // electricity company.
   '/projects': [
     'common',
+    'discomPacks',
     'documents',
     'fieldPhotos',
     'files',

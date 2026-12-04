@@ -220,8 +220,15 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   subsidy_applications: 'x.id::text',
   subsidy_gates: 'x.id::text',
   subsidy_gate_events: 'x.id::text',
+  // J10 DISCOM packs.
+  discom_packs: 'x.id::text',
   // J9 visit booking.
   visit_offers: 'x.id::text',
+  // HR3 incentives.
+  incentive_rules: 'x.id::text',
+  incentive_rule_slabs: 'x.id::text',
+  incentive_closes: 'x.id::text',
+  incentive_accruals: 'x.id::text',
 };
 
 /** One fixture row: its key as MATRIX_ROW_KEY renders it, and the companies it belongs to. */
@@ -293,6 +300,19 @@ export async function removeEntityMatrixFixture(): Promise<void> {
   const like = `${P}%`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      // HR3: the ledger names its rules, orders and people; nothing in it changes otherwise.
+      await tx`alter table incentive_accruals disable trigger incentive_accruals_append_only`;
+      await tx`alter table incentive_rule_slabs disable trigger incentive_rule_slabs_append_only`;
+      await tx`alter table incentive_rules disable trigger incentive_rules_append_only`;
+      await tx`alter table incentive_closes disable trigger incentive_closes_guard`;
+      await tx`delete from incentive_accruals where id::text like ${like}`;
+      await tx`delete from incentive_rule_slabs where id::text like ${like}`;
+      await tx`delete from incentive_rules where id::text like ${like}`;
+      await tx`delete from incentive_closes where id::text like ${like}`;
+      await tx`alter table incentive_accruals enable trigger incentive_accruals_append_only`;
+      await tx`alter table incentive_rule_slabs enable trigger incentive_rule_slabs_append_only`;
+      await tx`alter table incentive_rules enable trigger incentive_rules_append_only`;
+      await tx`alter table incentive_closes enable trigger incentive_closes_guard`;
       // TC3: a voucher's link and its payment name the voucher, the order and the milestone.
       await tx`alter table payments disable trigger payments_append_only`;
       await tx`alter table reconciliation_links disable trigger reconciliation_links_append_only`;
@@ -342,6 +362,10 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // J10: a pack names its gate and its file, and is kept.
+      await tx`alter table discom_packs disable trigger discom_packs_guard`;
+      await tx`delete from discom_packs where id::text like ${like}`;
+      await tx`alter table discom_packs enable trigger discom_packs_guard`;
       // J4: a subsidy flow names its project; its history is append-only.
       await tx`alter table subsidy_gate_events disable trigger subsidy_gate_events_append_only`;
       await tx`delete from subsidy_gate_events where id::text like ${like}`;
@@ -794,8 +818,15 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     subsidy_applications: [],
     subsidy_gates: [],
     subsidy_gate_events: [],
+    // J10 DISCOM packs.
+    discom_packs: [],
     // J9 visit booking.
     visit_offers: [],
+    // HR3 incentives.
+    incentive_rules: [],
+    incentive_rule_slabs: [],
+    incentive_closes: [],
+    incentive_accruals: [],
   };
   const groupAudit = newId();
   rows.audit_logs.push({ key: groupAudit, entities: null });
@@ -964,6 +995,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           // F3: a survey's photo, read with the project, and the customer's signature, by a person.
           ['survey_photo', per(e, 0xf2), 'image/jpeg'],
           ['signature', per(e, 0xf4), 'image/png'],
+          // J10: a DISCOM pack's PDF, read with its pack (the project's readers).
+          ['discom_pack_pdf', per(e, 0xdc), 'application/pdf'],
         ] as const;
         // The company's vault file (staff knowledge) on its vault upload, with one chunk.
         const vaultFile = per(e, 0x42);
@@ -1902,6 +1935,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.subsidy_applications.push({ key: application, entities: [e] });
         rows.subsidy_gates.push({ key: gate, entities: [e] });
         rows.subsidy_gate_events.push({ key: event, entities: [e] });
+        // J10: the gate's DISCOM pack, ready with its PDF.
+        const pack = per(e, 0xdd);
+        await tx`insert into discom_packs (id, entity_id, project_id, gate_id, gate, reason, state, file_id,
+                   requested_by, ready_at)
+          values (${pack}, ${e}, ${project}, ${gate}, 'portal_registration', 'submitted', 'ready',
+                  ${per(e, 0xdc)}, ${ownerId}, now())`;
+        rows.discom_packs.push({ key: pack, entities: [e] });
       }
       // J9: each company's offer of a time for a visit to the owner's project's step, on its
       // customer's chat, far ahead.
@@ -1914,6 +1954,40 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.visit_offers.push({ key: offer, entities: [e], leadIn: [e] });
       }
 
+      // HR3: each company's rule with a slab and a closed month, a month no suite closes; the
+      // owner's accrual on the lead's order with its release, and the second person's.
+      for (const e of ALL_ENTITY_IDS) {
+        const only = [e];
+        const [rule, slab, close] = [per(e, 0xf0), per(e, 0xf1), per(e, 0xf2)];
+        const [own, released, others] = [per(e, 0xf3), per(e, 0xf4), per(e, 0xf5)];
+        const order = per(e, 0x31);
+        await tx`insert into incentive_rules (id, entity_id, role_key, metric, version, effective_from, mode,
+                   release_on, published_by)
+          select ${rule}, ${e}, 'tele_caller_lc', 'orders', coalesce(max(version), 0) + 1, '2090-01-01', 'flat',
+                 'order_paid', ${ownerId}
+            from incentive_rules where entity_id = ${e} and role_key = 'tele_caller_lc' and metric = 'orders'`;
+        await tx`insert into incentive_rule_slabs (id, entity_id, rule_id, from_pct, per_unit)
+          values (${slab}, ${e}, ${rule}, 0, 1.00)`;
+        await tx`insert into incentive_closes (id, entity_id, month, closed_by)
+          values (${close}, ${e}, '2090-01-01', ${ownerId})`;
+        await tx`insert into incentive_accruals (id, entity_id, seq, kind, state, outcome, user_id, rule_id, month,
+                   metric, target, actual, slab_pct, rate, measure, sales_order_id, amount, created_by) values
+          (${own}, ${e}, 0, 'accrue', 'accrued', 'earned', ${ownerId}, ${rule}, '2090-01-01', 'orders', 1, 1, 0,
+           1.00, 1, ${order}, 1.00, ${ownerId}),
+          (${others}, ${e}, 0, 'accrue', 'accrued', 'earned', ${otherUserId}, ${rule}, '2090-01-01', 'orders', 1, 1,
+           0, 1.00, 1, ${order}, 1.00, ${ownerId})`;
+        await tx`insert into incentive_accruals (id, entity_id, accrual_id, seq, kind, state, user_id, rule_id,
+                   sales_order_id, amount, created_by)
+          values (${released}, ${e}, ${own}, 1, 'release', 'released', ${ownerId}, ${rule}, ${order}, 1.00, ${ownerId})`;
+        rows.incentive_rules.push({ key: rule, entities: only });
+        rows.incentive_rule_slabs.push({ key: slab, entities: only });
+        rows.incentive_closes.push({ key: close, entities: only });
+        rows.incentive_accruals.push(
+          { key: own, entities: only, hr: 'own' },
+          { key: released, entities: only, hr: 'own' },
+          { key: others, entities: only, hr: 'managed' },
+        );
+      }
       // VC1: each company's proposal of a callback on its lead, filed by the owner's session there
       // (written as the owner, whose guard sets its times), and the other person's of the same.
       for (const e of ALL_ENTITY_IDS) {
