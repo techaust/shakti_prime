@@ -283,3 +283,6 @@ No index was added beyond the early check's.
 - The spike times `checkSalarySheetMonth` and `app.salary_sheet_claims()` as well as the brief's list, since the month page and Make the file again run them.
 
 ## Review
+
+### 04-12-2026, review lane (seat 1), in progress
+The review is under way: the diff, the migrations, the definers, the commands and queries are read; the security suite is running on the slot database. The findings follow in this section.
