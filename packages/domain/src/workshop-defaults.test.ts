@@ -32,7 +32,7 @@ describe('workshop defaults', () => {
       },
       pricing: { tierByAccountType: {}, kitPricing: 'fixed' },
       credit: { exposureCountsConfirmedOrders: true },
-      dispatch: { ewayBillThresholdPaise: 5_000_000n },
+      dispatch: { ewayBillThresholdPaise: 5_000_000n, ewayWarningHours: 6 },
       // H1 stock ledger
       stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
       // U2 purchase orders
@@ -45,6 +45,8 @@ describe('workshop defaults', () => {
         workingDaysPerMonth: 26,
         graceMinutes: 10,
         halfDayUnderHours: 4,
+        // HR2: until HR-1 answers.
+        missingCheckOut: 'half_day',
         leaveTypes: [],
         holidays: [],
       },
@@ -58,6 +60,8 @@ describe('workshop defaults', () => {
           bufferMin: 15,
           workingDay: { startMin: 570, endMin: 1080 },
         },
+        // J9 visit booking
+        visitMinutes: 120,
       },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
@@ -86,6 +90,8 @@ describe('workshop defaults', () => {
         // FN3 collections
         reminderDays: [0, 3, 7],
         ageingBucketDays: [30, 60, 90],
+        // FN6 job costing: the GST ledgers' names, the lead's decision of 01-12-2026
+        gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
       },
       crm: {
         dispositions: [
@@ -365,6 +371,8 @@ describe('workshop defaults', () => {
             position: 1,
           },
         ],
+        // J7: the classifier's threshold (PROJ-3).
+        classifyThreshold: 0.85,
       },
       // F1: five days offline (ADR 0012, PROJ-4) and the first release as the oldest app served.
       field: {
@@ -373,6 +381,14 @@ describe('workshop defaults', () => {
         syncPageLimit: 500,
         syncCursorDays: 30,
         finishedProjectDays: 7,
+        visitDaysAhead: 14,
+      },
+      // F4: HR-1's geofence and the selfie's 90 days; no expense limit until HR-3.
+      attendance: { geofenceMetres: 200, selfieDays: 90 },
+      expenses: {
+        categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+        // FN5: no role's limit until HR-3.
+        roleLimits: {},
       },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {
@@ -385,6 +401,7 @@ describe('workshop defaults', () => {
         askDays: 90,
         callRecordingMonths: 12,
         projectYears: 8,
+        agentTraceDays: 30,
       },
     });
   });

@@ -52,6 +52,10 @@ describe('the event catalogue', () => {
   it('subscribes only the types a worker handles (apps/web/src/workers/events/registry.ts)', () => {
     expect(EVENT_TYPES.filter(isSubscribed).sort()).toEqual(
       [
+        // AU1: an agent acted on its own, told to the person it was for; an agent went back to
+        // asking for approval, told to every Executive.
+        'agents.action.executed',
+        'agents.autonomy.demoted',
         // The Caller Co-pilot's brief on demand and the summary of an ended dial (A2).
         'agents.brief.requested',
         'calls.dial.completed',
@@ -69,9 +73,18 @@ describe('the event catalogue', () => {
         'crm.loan.sanctioned',
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
+        // AG1: the Sizing & Quote agent proposes a quote from a sizing a person recorded.
+        'crm.sizing.recorded',
+        // J7: an ask for documents sent, a checked WhatsApp file taken in, a rejected copy deleted.
+        'documents.intake.rejected',
+        'documents.request.created',
+        'messaging.media.checked',
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',
+        // D2: a delivery that left sends its milestone; an e-way bill lapsing or lapsed is told.
+        'inventory.dispatch.departed',
+        'inventory.eway.alert',
         // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told. U2: the
         // reorder check after a stock issue or loss.
         'inventory.reservation.expiring',
@@ -93,6 +106,8 @@ describe('the event catalogue', () => {
         'procurement.po.sent',
         // J1: a project kept for its cancelled order, told to its Project Manager.
         'projects.project.order_cancelled',
+        // J9: a visit confirmed, told to the customer (`visit_booked`).
+        'projects.visit.booked',
         // A sheet of QR labels (Q1).
         'print.labels.requested',
         // J1 and FN1: a cancelled order's project, and its proforma and waiting payments, are
@@ -102,6 +117,14 @@ describe('the event catalogue', () => {
         'sales.order.credit_held',
         'sales.quote.accepted',
         'sales.quote.sent',
+        // TC3: a Tally batch or snapshot's vouchers reconciled.
+        'tally.batch.ingested',
+        'tally.vouchers.tombstoned',
+        // HR3: an order's incentives released, withdrawn as it owes again, and a partner's
+        // commission copied into the incentive ledger.
+        'finance.order.paid',
+        'finance.order.unpaid',
+        'sales.commission.accrued',
       ].sort(),
     );
     expect(isSubscribed('crm.lead.vanished')).toBe(false);

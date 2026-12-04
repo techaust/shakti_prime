@@ -1,0 +1,229 @@
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import type { Position } from '../capture/capture';
+import { deviceCapture, type Capture } from '../capture/device';
+import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { t } from '../i18n';
+import { Choice } from '../screens/check-in-screen';
+import { useSyncEngine } from '../sync/sync-context';
+import { keepFieldPhoto, submitChecklist, type ChecklistAnswer } from './job-actions';
+import { checklistOf, stepsOf, useJobRecords, waitingFor } from './job-records';
+import { Card, Heading, PositionLine } from './parts';
+import { stepName } from './today-screen';
+
+/** The most photos one photo item takes (`QC_PHOTOS_PER_ITEM_MAX`). */
+const PHOTOS_PER_ITEM = 5;
+
+/**
+ * A step's checklist (J6's, docs/03-roadmap-appendix/phase4.md §7.3 and §8.4): each item answered
+ * as its kind asks (yes or no, a number within its bounds, a few words, one to five photos taken
+ * here with their place and time), then sent for sign-off with J6's `projects.qc.submit`. The
+ * inspections of the step show their state and a turn-down's reason; sign-off stays on the
+ * website. Works offline: the photos wait on the phone and go with the checklist.
+ */
+export function ChecklistScreen({
+  projectId,
+  stepKey,
+  onBack,
+  capture = deviceCapture,
+}: {
+  projectId: string;
+  stepKey: string;
+  onBack: () => void;
+  capture?: Capture;
+}) {
+  const engine = useSyncEngine();
+  const [version, setVersion] = useState(0);
+  const records = useJobRecords(engine, undefined, version);
+  const project = records.projects.find((p) => p.id === projectId);
+  const step = stepsOf(records, projectId).find((s) => s.key === stepKey);
+  const checklist = checklistOf(records, projectId, stepKey);
+  const [answers, setAnswers] = useState<Record<string, ChecklistAnswer>>({});
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [camera, setCamera] = useState<string | undefined>(undefined);
+  const [position, setPosition] = useState<Position | undefined>(undefined);
+  const [problem, setProblem] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    void capture.position().then(setPosition);
+  }, [capture]);
+
+  const title = t('checklist.title', { step: stepName(step) });
+  if (project === undefined || step === undefined || checklist === undefined) {
+    return (
+      <Screen title={title}>
+        <Body>{t('checklist.none')}</Body>
+        <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      </Screen>
+    );
+  }
+  const inspections = records.inspections
+    .filter((i) => i.projectId === projectId && i.milestoneId === step.id)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  const waiting =
+    waitingFor(records, 'projects.qc.submit', (w) => w.recordId === step.id).length > 0;
+  const live = inspections.some((i) => i.state !== 'rejected');
+  const canFill = project.state === 'active' && step.state === 'open' && !live && !waiting;
+
+  if (camera !== undefined) {
+    const key = camera;
+    return (
+      <Screen title={title}>
+        <PositionLine position={position} />
+        <capture.Camera
+          facing="back"
+          onTaken={(photo) => {
+            setCamera(undefined);
+            void keepFieldPhoto(engine, {
+              purpose: 'qc_photo',
+              entityId: project.entityId,
+              photo,
+              position,
+              at: capture.now().toISOString(),
+            }).then((local) => {
+              setAnswers((now) => {
+                const taken = now[key];
+                return { ...now, [key]: [...(Array.isArray(taken) ? taken : []), local] };
+              });
+            });
+          }}
+          onCancel={() => {
+            setCamera(undefined);
+          }}
+        />
+      </Screen>
+    );
+  }
+
+  const send = () => {
+    const out: { key: string; value: ChecklistAnswer }[] = [];
+    for (const item of checklist.items) {
+      if (item.kind === 'number') {
+        const value = Number((typed[item.key] ?? '').trim());
+        const ok =
+          (typed[item.key] ?? '').trim() !== '' &&
+          Number.isFinite(value) &&
+          (item.min === null || value >= item.min) &&
+          (item.max === null || value <= item.max);
+        if (!ok) {
+          setProblem(true);
+          return;
+        }
+        out.push({ key: item.key, value });
+        continue;
+      }
+      if (item.kind === 'text') {
+        const value = (typed[item.key] ?? '').trim();
+        if (value === '') {
+          setProblem(true);
+          return;
+        }
+        out.push({ key: item.key, value });
+        continue;
+      }
+      const value = answers[item.key];
+      if (value === undefined || (Array.isArray(value) && value.length === 0)) {
+        setProblem(true);
+        return;
+      }
+      out.push({ key: item.key, value });
+    }
+    setProblem(false);
+    void submitChecklist(engine, {
+      entityId: project.entityId,
+      projectId,
+      milestoneId: step.id,
+      milestoneKey: step.key,
+      checklistId: checklist.checklistId,
+      answers: out,
+    }).then(() => {
+      setSent(true);
+      setVersion((v) => v + 1);
+    });
+  };
+
+  return (
+    <Screen title={title}>
+      <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      {sent || waiting ? <Notice tone="info">{t('checklist.sent')}</Notice> : null}
+      {inspections.map((i) => (
+        <Card key={i.id}>
+          <Body>{t(`checklist.states.${i.state}`)}</Body>
+          {i.rejectReason === null ? null : (
+            <Body muted>{t('checklist.sentBack', { reason: i.rejectReason })}</Body>
+          )}
+        </Card>
+      ))}
+      {canFill ? (
+        <>
+          <Body muted>{t('checklist.intro')}</Body>
+          {checklist.items.map((item) => {
+            if (item.kind === 'yes_no') {
+              return (
+                <View key={item.key} className="gap-2" accessibilityRole="radiogroup">
+                  <Body>{item.label}</Body>
+                  {[true, false].map((value) => (
+                    <Choice
+                      key={String(value)}
+                      label={t(value ? 'checklist.yes' : 'checklist.no')}
+                      selected={answers[item.key] === value}
+                      onPress={() => {
+                        setAnswers((now) => ({ ...now, [item.key]: value }));
+                      }}
+                    />
+                  ))}
+                </View>
+              );
+            }
+            if (item.kind === 'photo_required') {
+              const taken = answers[item.key];
+              const count = Array.isArray(taken) ? taken.length : 0;
+              return (
+                <Card key={item.key}>
+                  <Body>{item.label}</Body>
+                  <Body muted>{t('checklist.photos', { count })}</Body>
+                  {count < PHOTOS_PER_ITEM ? (
+                    <Button
+                      variant="secondary"
+                      label={t('checklist.takePhoto')}
+                      onPress={() => {
+                        setCamera(item.key);
+                      }}
+                    />
+                  ) : null}
+                </Card>
+              );
+            }
+            const hint =
+              item.kind !== 'number'
+                ? undefined
+                : item.min !== null && item.max !== null
+                  ? t('checklist.between', { min: item.min, max: item.max })
+                  : item.min !== null
+                    ? t('checklist.atLeast', { min: item.min })
+                    : item.max !== null
+                      ? t('checklist.atMost', { max: item.max })
+                      : undefined;
+            return (
+              <Field
+                key={item.key}
+                label={item.label}
+                {...(hint === undefined ? {} : { hint })}
+                value={typed[item.key] ?? ''}
+                {...(item.kind === 'number' ? { keyboardType: 'decimal-pad' as const } : {})}
+                onChangeText={(value) => {
+                  setTyped((now) => ({ ...now, [item.key]: value }));
+                }}
+              />
+            );
+          })}
+          {problem ? <Notice>{t('checklist.incomplete')}</Notice> : null}
+          <Button label={t('checklist.submit')} onPress={send} />
+        </>
+      ) : inspections.length === 0 && !waiting ? (
+        <Heading>{t('checklist.none')}</Heading>
+      ) : null}
+    </Screen>
+  );
+}

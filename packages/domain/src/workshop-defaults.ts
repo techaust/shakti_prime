@@ -12,6 +12,7 @@ import {
   type PipeMaterial,
   type PumpType,
   type Segment,
+  type StaffRoleKey,
   type SubsidyScheme,
   type SupplySource,
 } from '@shakti/contracts';
@@ -60,7 +61,12 @@ export interface WorkshopDefaults {
     readonly kitPricing: 'fixed';
   };
   readonly credit: { readonly exposureCountsConfirmedOrders: boolean };
-  readonly dispatch: { readonly ewayBillThresholdPaise: bigint };
+  readonly dispatch: {
+    readonly ewayBillThresholdPaise: bigint;
+    // D2 dispatch
+    /** Hours before an e-way bill's validity lapses that the watch warns of it (STOCK-3). */
+    readonly ewayWarningHours: number;
+  };
   // H1 stock ledger
   readonly stock: {
     /** Days after a movement within which a person may reverse it (docs/03-roadmap-appendix/phase3.md §10). */
@@ -83,6 +89,12 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
+    // HR2 attendance review
+    /**
+     * What a working day with a check-in and no check-out counts as until a regularisation gives
+     * the time (HR-1 replaces it): marked `no_check_out` beside the status.
+     */
+    readonly missingCheckOut: 'half_day';
     /** Leave types and holidays: none until HR-2 answers. */
     readonly leaveTypes: readonly [];
     readonly holidays: readonly [];
@@ -97,6 +109,9 @@ export interface WorkshopDefaults {
     readonly standardSteps: readonly string[];
     // J5 scheduling board
     readonly schedule: ScheduleDefaults;
+    // J9 visit booking
+    /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
+    readonly visitMinutes: number;
   };
   // U2 purchase orders
   readonly procurement: {
@@ -125,6 +140,12 @@ export interface WorkshopDefaults {
     readonly reminderDays: readonly number[];
     /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
     readonly ageingBucketDays: readonly [number, number, number];
+    // FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, question 10 (a)).
+    /**
+     * The words that name a GST ledger in Tally (matched as whole words, in any case): a sales
+     * voucher's or credit note's taxable value is its amount less its entries on those ledgers.
+     */
+    readonly gstLedgerWords: readonly string[];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -148,6 +169,14 @@ export interface WorkshopDefaults {
      * requirements.
      */
     readonly requirements: typeof WORKSHOP_DOCUMENT_REQUIREMENTS;
+    // J7 document collection on WhatsApp
+    /**
+     * The classifier's confidence at or above which the platform files a document a customer sent
+     * on WhatsApp (PROJ-3, phase4 §2 question 9 (a)); below it the document waits for a person.
+     * Set again after the workshop's trial, during which every document waits for a person (the
+     * company's `document_settings.trial`, on until an Executive switches it off).
+     */
+    readonly classifyThreshold: number;
   };
   // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §10).
   readonly field: {
@@ -168,6 +197,45 @@ export interface WorkshopDefaults {
     readonly syncCursorDays: number;
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
+    /**
+     * F3: days ahead a booked visit reaches the engineer's phone, so the days they may work
+     * offline are covered (PROJ-4).
+     */
+    readonly visitDaysAhead: number;
+  };
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
+  readonly attendance: {
+    /**
+     * The geofence of an office or hub, and of a visit's site, in metres, when HR names no other
+     * radius for a site: a check-in farther than this, or with a fix less precise, is marked for
+     * review (HR-1).
+     */
+    readonly geofenceMetres: number;
+    /** Days a check-in's selfie is kept; then the files sweep removes its bytes (HR-1, DPDP). */
+    readonly selfieDays: number;
+  };
+  readonly expenses: {
+    /**
+     * The most one line of each category may claim before it is flagged `over_limit` for the
+     * approver, in rupees as `numeric(14,2)` text; null is no limit. None until HR-3 answers.
+     */
+    readonly categoryLimits: Readonly<
+      Record<'travel' | 'fuel' | 'food' | 'site_purchase', string | null>
+    >;
+    /**
+     * FN5 (docs/03-roadmap-appendix/phase5.md §8.1, HR-3): a role's own limit for a category, in
+     * rupees as `numeric(14,2)` text, which takes the place of `categoryLimits` for a person in that
+     * role; a line takes the highest limit any of the person's roles in the claim's company has.
+     * None until HR-3 answers.
+     */
+    readonly roleLimits: Readonly<
+      Partial<
+        Record<
+          StaffRoleKey,
+          Readonly<Partial<Record<'travel' | 'fuel' | 'food' | 'site_purchase', string>>>
+        >
+      >
+    >;
   };
   readonly retention: {
     /**
@@ -214,6 +282,12 @@ export interface WorkshopDefaults {
      * cancelled (BLUEPRINT §7.9 keeps financial records and sales orders 8 years); then archived.
      */
     readonly projectYears: number;
+    /**
+     * AU1: days an agent run's trace (its masked prompts and answers) is kept, then the
+     * database's daily sweep removes it (`agent-run-traces-purge`, whose days a security test
+     * keeps equal to this). At least 1.
+     */
+    readonly agentTraceDays: number;
   };
 }
 
@@ -399,6 +473,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
   dispatch: {
     /** BLUEPRINT §8.4: consignment value in paise above which a dispatch needs an e-way bill (₹50,000). */
     ewayBillThresholdPaise: 5_000_000n,
+    // D2 dispatch
+    /** Phase 3 design §8.1, §10: the watch warns six hours before a validity lapses. For STOCK-3. */
+    ewayWarningHours: 6,
   },
   // H1 stock ledger
   stock: {
@@ -418,6 +495,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
+    // HR2 attendance review
+    missingCheckOut: 'half_day',
     leaveTypes: [],
     holidays: [],
   },
@@ -442,6 +521,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       bufferMin: 15,
       workingDay: { startMin: 9 * 60 + 30, endMin: 18 * 60 },
     },
+    // J9 visit booking
+    /**
+     * Phase 4 design §8.2 (PROJ-4): a visit the WhatsApp assistant offers a customer lasts two
+     * hours, until the project manager gives the usual length of a site visit; a person booking
+     * on the board chooses the length themselves.
+     */
+    visitMinutes: 120,
   },
   // U2 purchase orders
   procurement: {
@@ -495,6 +581,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
     reminderDays: [0, 3, 7],
     ageingBucketDays: [30, 60, 90],
+    // FN6: the lead's decision of 01-12-2026 (point 14 (a)), the names Tally's GST set-up gives
+    // its duty ledgers; the Tally visit (workshop FIN-1) confirms the company's ledger names.
+    gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
   },
   crm: {
     /**
@@ -741,7 +830,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
   },
   // J3 customer documents and requirements: the workshop's lists until the client answers PROJ-1.
-  documents: { requirements: WORKSHOP_DOCUMENT_REQUIREMENTS },
+  // J7: the classifier's threshold, 0.85 until the trial sets it (PROJ-3).
+  documents: { requirements: WORKSHOP_DOCUMENT_REQUIREMENTS, classifyThreshold: 0.85 },
   /**
    * BLUEPRINT §7.9: unqualified leads with no transaction are anonymised 24 months after their
    * last activity. Retention periods are confirmed with the CA (docs/13-client-packs/workshop-pack.md).
@@ -757,6 +847,19 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncPageLimit: 500,
     syncCursorDays: 30,
     finishedProjectDays: 7,
+    // F3: two weeks of booked visits, more than the 5 days offline (PROJ-4).
+    visitDaysAhead: 14,
+  },
+  // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
+  // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.
+  attendance: {
+    geofenceMetres: 200,
+    selfieDays: 90,
+  },
+  expenses: {
+    categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+    // FN5: no role's limit until HR-3 answers.
+    roleLimits: {},
   },
   retention: {
     unqualifiedLeadMonths: 24,
@@ -791,5 +894,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * records and sales orders), a named default pending the CA (phase 4 design §5).
      */
     projectYears: 8,
+    /**
+     * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
+     */
+    agentTraceDays: 30,
   },
 };

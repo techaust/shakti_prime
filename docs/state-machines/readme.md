@@ -12,29 +12,34 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Task | **yes** | 3 | 4 | 0 | [task.md](task.md) |
 | Duplicate candidate | **yes** | 3 | 3 | 0 | [duplicate-candidate.md](duplicate-candidate.md) |
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
-| Sales order | **yes** | 7 | 9 | 1 | [sales-order.md](sales-order.md) |
-| Dispatch | no | 5 | 6 | 4 | [dispatch.md](dispatch.md) |
+| Sales order | **yes** | 7 | 11 | 3 | [sales-order.md](sales-order.md) |
+| Dispatch | **yes** | 5 | 8 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
-| Project, PM Surya Ghar flow | no | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
-| Subsidy gate | no | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
+| Project, PM Surya Ghar flow | **yes** | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
+| Subsidy gate | **yes** | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
 | Customer loan | **yes** | 4 | 4 | 1 | [customer-loan.md](customer-loan.md) |
 | Warranty claim | **yes** | 6 | 6 | 7 | [warranty-claim.md](warranty-claim.md) |
-| WhatsApp document filing | no | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
+| WhatsApp document filing | **yes** | 5 | 5 | 1 | [document-filing.md](document-filing.md) |
 | File upload | **yes** | 6 | 8 | 0 | [file-upload.md](file-upload.md) |
-| Expense claim | no | 6 | 6 | 7 | [expense-claim.md](expense-claim.md) |
+| Expense claim | **yes** | 6 | 6 | 6 | [expense-claim.md](expense-claim.md) |
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
-| Tally voucher | **yes** | 5 | 7 | 6 | [tally-voucher.md](tally-voucher.md) |
+| Tally voucher | **yes** | 5 | 8 | 7 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
 | Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
-| Serial | **yes** | 8 | 18 | 14 | [serial.md](serial.md) |
+| Serial | **yes** | 8 | 19 | 15 | [serial.md](serial.md) |
+| QC inspection | **yes** | 3 | 3 | 6 | [qc-inspection.md](qc-inspection.md) |
 | Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
-| Scheduled visit | **yes** | 4 | 5 | 4 | [schedule-slot.md](schedule-slot.md) |
+| Scheduled visit | **yes** | 4 | 6 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 10 | 0 | [purchase-order.md](purchase-order.md) |
 | Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
-| Payment milestone | **yes** | 6 | 6 | 2 | [payment-milestone.md](payment-milestone.md) |
-| Reservation | **yes** | 4 | 8 | 1 | [reservation.md](reservation.md) |
+| Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
+| Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
+| Site survey | **yes** | 2 | 5 | 0 | [survey.md](survey.md) |
+| Incentive accrual | **yes** | 4 | 4 | 0 | [incentive-accrual.md](incentive-accrual.md) |
+| Voice command | **yes** | 3 | 3 | 0 | [voice-command.md](voice-command.md) |
+| Attendance correction | **yes** | 4 | 4 | 0 | [regularisation.md](regularisation.md) |
 
 ## Workshop defaults
 
@@ -61,6 +66,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `pricing.kitPricing` | fixed |
 | `credit.exposureCountsConfirmedOrders` | true |
 | `dispatch.ewayBillThresholdPaise` | 5000000 |
+| `dispatch.ewayWarningHours` | 6 |
 | `stock.reversalDays` | 7 |
 | `stock.reservationHoldDays` | 15 |
 | `stock.reservationReminderDays` | 2 |
@@ -70,6 +76,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.workingDaysPerMonth` | 26 |
 | `hr.graceMinutes` | 10 |
 | `hr.halfDayUnderHours` | 4 |
+| `hr.missingCheckOut` | half_day |
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |
 | `projects.standardSteps` | survey, dispatch, install, commission, handover |
@@ -78,6 +85,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `projects.schedule.bufferMin` | 15 |
 | `projects.schedule.workingDay.startMin` | 570 |
 | `projects.schedule.workingDay.endMin` | 1080 |
+| `projects.visitMinutes` | 120 |
 | `procurement.poApprovalFromRupees` | 200000 |
 | `procurement.overdueAfterDays` | 7 |
 | `labels.sizeByKind.serial` | 50x25 |
@@ -86,6 +94,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `finance.milestoneSteps` | key: advance; label: Advance; percent: 50.00; amount: null; dueRule: on_confirmation; dueDays: null; loanGate: none<br>key: balance; label: Balance; percent: 50.00; amount: null; dueRule: before_dispatch; dueDays: null; loanGate: none |
 | `finance.reminderDays` | 0, 3, 7 |
 | `finance.ageingBucketDays` | 30, 60, 90 |
+| `finance.gstLedgerWords` | CGST, SGST, UTGST, IGST, Cess |
 | `crm.dispositions` | key: 1; code: interested; label: Interested; nextAction: callback<br>key: 2; code: call_back_later; label: Call back later; nextAction: callback<br>key: 3; code: not_reachable; label: Not reachable; nextAction: retry<br>key: 4; code: switched_off; label: Switched off; nextAction: retry<br>key: 5; code: wrong_number; label: Wrong number; nextAction: wrong_number<br>key: 6; code: not_interested; label: Not interested; nextAction: not_interested<br>key: 7; code: already_bought; label: Already bought; nextAction: not_interested<br>key: 8; code: qualified; label: Qualified; nextAction: qualified |
 | `crm.scoreBase` | 50 |
 | `crm.scoreRules` | none |
@@ -133,11 +142,19 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `sizing.sanctionedLoadRatio` | 1 |
 | `sizing.dcrSchemes` | pm_surya_ghar, pm_kusum |
 | `documents.requirements` | flow: standard; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: standard; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: standard; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: standard; stepKey: survey; requirementKey: property_papers; mandatory: false; acceptedKinds: property_papers; position: 4<br>flow: standard; stepKey: commission; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: electricity_bill; mandatory: true; acceptedKinds: electricity_bill; position: 1<br>flow: surya_ghar; stepKey: survey; requirementKey: identity_proof; mandatory: true; acceptedKinds: identity_proof; position: 2<br>flow: surya_ghar; stepKey: survey; requirementKey: site_photos; mandatory: true; acceptedKinds: site_photo; position: 3<br>flow: surya_ghar; stepKey: survey; requirementKey: property_papers; mandatory: true; acceptedKinds: property_papers; position: 4<br>flow: surya_ghar; stepKey: feasibility; requirementKey: sanctioned_load_letter; mandatory: true; acceptedKinds: sanctioned_load_letter; position: 1<br>flow: surya_ghar; stepKey: agreement; requirementKey: agreement; mandatory: true; acceptedKinds: agreement; position: 1<br>flow: surya_ghar; stepKey: installation; requirementKey: commissioning_report; mandatory: true; acceptedKinds: commissioning_report; position: 1<br>flow: surya_ghar; stepKey: net_metering; requirementKey: net_meter_certificate; mandatory: true; acceptedKinds: net_meter_certificate; position: 1 |
+| `documents.classifyThreshold` | 0.85 |
 | `field.offlineDays` | 5 |
 | `field.minimumAppVersion` | 1.0.0 |
 | `field.syncPageLimit` | 500 |
 | `field.syncCursorDays` | 30 |
 | `field.finishedProjectDays` | 7 |
+| `field.visitDaysAhead` | 14 |
+| `attendance.geofenceMetres` | 200 |
+| `attendance.selfieDays` | 90 |
+| `expenses.categoryLimits.travel` | null |
+| `expenses.categoryLimits.fuel` | null |
+| `expenses.categoryLimits.food` | null |
+| `expenses.categoryLimits.site_purchase` | null |
 | `retention.unqualifiedLeadMonths` | 24 |
 | `retention.importReconciliationDays` | 30 |
 | `retention.importFileOpenDays` | 7 |
@@ -147,3 +164,4 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.askDays` | 90 |
 | `retention.callRecordingMonths` | 12 |
 | `retention.projectYears` | 8 |
+| `retention.agentTraceDays` | 30 |

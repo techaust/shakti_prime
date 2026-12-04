@@ -4,6 +4,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   smallint,
   text,
@@ -49,13 +50,22 @@ export const files = pgTable(
      * changed; the document is filed against this customer alone (`file_customer_mismatch`).
      */
     accountId: uuid('account_id').references(() => accounts.id),
+    /**
+     * F3 (FLD-01): when and where a field photo was taken, as the phone read them, set when the
+     * upload begins and never changed; only on the field photo purposes. A photo taken with
+     * location off or with no fix has its time and no position.
+     */
+    capturedAt: timestamp('captured_at', { withTimezone: true }),
+    capturedLat: numeric('captured_lat', { precision: 9, scale: 6 }),
+    capturedLng: numeric('captured_lng', { precision: 9, scale: 6 }),
+    capturedAccuracyM: integer('captured_accuracy_m'),
     ...timestamps,
     ...actorsRequired,
   },
   (t) => [
     check(
       'files_purpose_check',
-      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf')`,
+      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf')`,
     ),
     check(
       'files_status_check',
@@ -68,6 +78,18 @@ export const files = pgTable(
       sql`(${t.purpose} = 'customer_document') = (${t.accountId} is not null)`,
     ),
     check('files_sha256_check', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    // F3: a place and time only on a field photo; a position whole and on the globe, an accuracy
+    // only with a position.
+    check(
+      'files_captured_check',
+      sql`(${t.capturedAt} is null or ${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature'))
+          and (${t.capturedLat} is null) = (${t.capturedLng} is null)
+          and (${t.capturedLat} is null or ${t.capturedAt} is not null)
+          and (${t.capturedAccuracyM} is null or ${t.capturedLat} is not null)
+          and (${t.capturedLat} is null or ${t.capturedLat} between -90 and 90)
+          and (${t.capturedLng} is null or ${t.capturedLng} between -180 and 180)
+          and (${t.capturedAccuracyM} is null or ${t.capturedAccuracyM} between 0 and 100000)`,
+    ),
     check('files_name_length_check', sql`char_length(${t.name}) between 1 and 200`),
     unique('files_bucket_key_unique').on(t.bucket, t.key),
     // The target of the composite keys of rows that use a file (docs/05-database.md §2).
@@ -91,5 +113,9 @@ export const files = pgTable(
     index('files_call_recording_kept_idx')
       .on(t.createdAt)
       .where(sql`${t.purpose} = 'call_recording' and ${t.deletedAt} is null`),
+    // F4: the selfies' sweep, selfies still stored, oldest first, across the companies.
+    index('files_attendance_selfie_kept_idx')
+      .on(t.createdAt)
+      .where(sql`${t.purpose} = 'attendance_selfie' and ${t.deletedAt} is null`),
   ],
 );
