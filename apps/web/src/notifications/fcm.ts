@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { importPKCS8, SignJWT } from 'jose';
 import type { Logger } from '@shakti/domain';
 
@@ -121,21 +122,50 @@ function tokenGone(status: number, body: FcmError): boolean {
   return details.some((d) => (d.fieldViolations ?? []).some((v) => v.field === 'message.token'));
 }
 
+/** A kept access token, or the one call that is fetching it, shared by every sender of a project. */
+interface AccessCache {
+  access?: { token: string; until: number };
+  pending?: Promise<string | undefined>;
+}
+
+/**
+ * The access tokens of this process, one per service account, so a batch of notices (each makes
+ * its sender) reuses the token the batch before fetched. Keyed by a digest, never the key itself.
+ */
+const accessCaches = new Map<string, AccessCache>();
+
+function cacheOf(config: FcmConfig): AccessCache {
+  const id = createHash('sha256')
+    .update(`${config.projectId}\n${config.clientEmail}\n${config.privateKey}`)
+    .digest('hex');
+  let cache = accessCaches.get(id);
+  if (cache === undefined) {
+    cache = {};
+    accessCaches.set(id, cache);
+  }
+  return cache;
+}
+
+/** Forgets every kept access token (tests start each case from none). */
+export function resetFcmAccessTokens(): void {
+  accessCaches.clear();
+}
+
 /**
  * The sender on FCM's HTTP v1 API: an OAuth access token from a service-account assertion signed
- * with `jose` (RS256), kept in memory until five minutes before it ends, then the message to one
- * token. An answer refused with 401 drops the kept access token, so the next send asks again.
+ * with `jose` (RS256), kept in memory for the whole process until five minutes before it ends, then
+ * the message to one token. Callers that need a token at once share one call to the token service.
+ * An answer refused with 401 drops the kept access token, so the next send asks again.
  */
 export function fcmSender(config: FcmConfig, deps: FcmDeps = {}): PhoneSender {
   const fetchImpl = deps.fetch ?? ((...args) => fetch(...args));
   const now = deps.now ?? Date.now;
-  let access: { token: string; until: number } | undefined;
+  const cache = cacheOf(config);
 
   const call = (url: string, init: RequestInit) =>
     fetchImpl(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(FCM_TIMEOUT_MS) });
 
-  async function accessToken(): Promise<string | undefined> {
-    if (access !== undefined && now() < access.until - RENEW_BEFORE_MS) return access.token;
+  async function fetchAccessToken(): Promise<string | undefined> {
     const issuedAt = Math.floor(now() / 1000);
     const key = await importPKCS8(config.privateKey, 'RS256');
     const assertion = await new SignJWT({ scope: FCM_SCOPE })
@@ -161,8 +191,22 @@ export function fcmSender(config: FcmConfig, deps: FcmDeps = {}): PhoneSender {
     if (typeof body.access_token !== 'string' || typeof body.expires_in !== 'number') {
       return undefined;
     }
-    access = { token: body.access_token, until: now() + body.expires_in * 1000 };
-    return access.token;
+    cache.access = { token: body.access_token, until: now() + body.expires_in * 1000 };
+    return cache.access.token;
+  }
+
+  function accessToken(): Promise<string | undefined> {
+    const kept = cache.access;
+    if (kept !== undefined && now() < kept.until - RENEW_BEFORE_MS) {
+      return Promise.resolve(kept.token);
+    }
+    if (cache.pending === undefined) {
+      const pending = fetchAccessToken().finally(() => {
+        if (cache.pending === pending) cache.pending = undefined;
+      });
+      cache.pending = pending;
+    }
+    return cache.pending;
   }
 
   return {
@@ -183,7 +227,7 @@ export function fcmSender(config: FcmConfig, deps: FcmDeps = {}): PhoneSender {
           }),
         });
         if (answer.ok) return 'ok';
-        if (answer.status === 401) access = undefined;
+        if (answer.status === 401 && cache.access?.token === bearer) cache.access = undefined;
         const body = (await answer.json().catch(() => ({}))) as FcmError;
         if (tokenGone(answer.status, body)) return 'gone';
         deps.logger?.log('warn', 'notifications.fcm_send_failed', { status: answer.status });

@@ -1,6 +1,6 @@
 import { memoryLogger } from '@shakti/domain';
 import { decodeJwt, decodeProtectedHeader, exportPKCS8, generateKeyPair } from 'jose';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   FCM_SCOPE,
   FCM_TOKEN_URL,
@@ -8,6 +8,7 @@ import {
   fcmSendUrl,
   fcmSender,
   phoneSender,
+  resetFcmAccessTokens,
   type FcmConfig,
   type PhoneMessage,
 } from './fcm';
@@ -37,6 +38,11 @@ let config: FcmConfig;
 beforeAll(async () => {
   const { privateKey } = await generateKeyPair('RS256', { extractable: true });
   config = { projectId: PROJECT, clientEmail: EMAIL, privateKey: await exportPKCS8(privateKey) };
+});
+
+// The access token is kept for the process; every case starts with none.
+beforeEach(() => {
+  resetFcmAccessTokens();
 });
 
 interface Call {
@@ -121,6 +127,48 @@ describe('fcmSender', () => {
     expect(stand.calls.filter((c) => c.url === FCM_TOKEN_URL)).toHaveLength(3);
   });
 
+  it('shares one token call among concurrent sends, and keeps the token for the next batch', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls: string[] = [];
+    const fetch = async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      calls.push(url);
+      if (url === FCM_TOKEN_URL) {
+        await held;
+        return granted();
+      }
+      return Response.json({});
+    };
+    const now = () => 0;
+    const batch = fcmSender(config, { fetch, now });
+    const sends = Array.from({ length: 8 }, () => batch.send(PHONE_TOKEN, MESSAGE));
+    release();
+    expect(await Promise.all(sends)).toEqual(Array.from({ length: 8 }, () => 'ok'));
+    expect(calls.filter((url) => url === FCM_TOKEN_URL)).toHaveLength(1);
+
+    // The next batch makes its own sender (deliverNoticeBatch does), and reuses the kept token.
+    const next = fcmSender(config, { fetch, now });
+    expect(await next.send(PHONE_TOKEN, MESSAGE)).toBe('ok');
+    expect(calls.filter((url) => url === FCM_TOKEN_URL)).toHaveLength(1);
+    expect(calls.filter((url) => url === fcmSendUrl(PROJECT))).toHaveLength(9);
+  });
+
+  it('lets the next send ask again after the shared token call failed', async () => {
+    let tokenAnswer = () => fcmError(500, {});
+    const stand = standIn(
+      () => Response.json({}),
+      () => tokenAnswer(),
+    );
+    const sender = fcmSender(config, { fetch: stand.fetch, now: () => 0 });
+    expect(await sender.send(PHONE_TOKEN, MESSAGE)).toBe('failed');
+    tokenAnswer = granted;
+    expect(await sender.send(PHONE_TOKEN, MESSAGE)).toBe('ok');
+    expect(stand.calls.filter((c) => c.url === FCM_TOKEN_URL)).toHaveLength(2);
+  });
+
   it('answers gone for an unregistered token or one that is not a token, failed otherwise', async () => {
     const cases: [Response, 'gone' | 'failed'][] = [
       [fcmError(404, { error: { status: 'NOT_FOUND' } }), 'gone'],
@@ -180,6 +228,7 @@ describe('fcmSender', () => {
       [() => fcmError(503, { error: { status: 'UNAVAILABLE' } }), granted],
       [() => Response.json({}), () => fcmError(400, { error: 'invalid_grant' })],
     ] as const) {
+      resetFcmAccessTokens(); // the second sender would otherwise reuse the first one's token
       await fcmSender(config, { fetch: standIn(send, token).fetch, logger }).send(
         PHONE_TOKEN,
         MESSAGE,
