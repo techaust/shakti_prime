@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 04-12-2026 21:00 UTC
+updated: 04-12-2026 21:15 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -227,3 +227,11 @@ run_file: docs/runs/phase7/dp1b-privacy-coverage.md
 wait_for: none
 done_when: report: dp1b-privacy-coverage ahead-prepped
 note: Ahead-prep of DP1b on F5's prepped head (the chain is HP1 #376 and J11 #379 merged → AG2 #380 → RP1b #381 → F5 #382 → DP1b). The branch prep/dp1b-privacy-coverage is feat/dp1b-privacy-coverage (180dbcc31); never push to feat/. Take main in, then origin/prep/f5-uploads-push (bf0319b22, which holds AG2, RP1b and F5; its last migration is 0385_f5_uploads_push_rls) by a second merge commit, with the merge helpers. Renumber DP1b's 0373 after 0385 (renumber-migrations.mjs origin/prep/f5-uploads-push <the first merge's sha>), journal time after the tip's. Redefinitions: diff every function DP1b's migration redefines (app.erase_privacy_projects, _logistics, _finance, _people, _subject, app.privacy_export_records and any other) against the tip's latest body and keep every line later slices added. DP1b's coverage of personal data must now take in what landed since it was built: HP1's role_guide and J11's handover_kit_pdf file purposes, J11's CMC tables, AG2's and RP1b's additions, and F5's mobile_devices push token (cleared on sign-out); classify each as its coverage test demands and say how in the entry. Every integrate.sh part, then the journeys and the Linux baselines for all three projects, each on a fresh database (update, then verify on another fresh database). The home-executive picture's "AI spending today" changes across IST midnight (18:30 UTC): if it fails only there, run that project's verify again after 18:30 UTC passes, and report it. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration entry naming both merge commits, the migration numbers, each redefinition checked, each part's verdict and counts, the pictures changed and the final tree. Commit "report: dp1b-privacy-coverage ahead-prepped" and push to prep/dp1b-privacy-coverage only. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
+
+lane: 373
+role: ahead
+branch: prep/dp1b-privacy-coverage
+run_file: docs/runs/phase7/dp1b-privacy-coverage.md
+wait_for: chore(budget): dp1b-privacy-coverage's three pages on F5's head
+done_when: report: dp1b-privacy-coverage ahead-prepped
+note: Continue lane 371's ahead-prep from where it blocked; do not merge again. The lead raised the three budgets on the branch (3664470b4: /admin/integrations 253, /admin/users 247, /projects/cmc 220, each with its measure). Pull the branch, run part 4 again, then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database), and write the Integration entry naming both merge commits, the migration number, each redefinition checked, the pictures changed and the final tree. The home-executive picture's "AI spending today" changes across IST midnight (18:30 UTC); it is past that now, so a failure there is real: report it. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
