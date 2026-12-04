@@ -30,6 +30,8 @@ import {
 const CAP = REPORT_ROWS_MAX.job_cost_variance;
 const PAYEE_CAP = REPORT_ROWS_MAX.incentive_statements;
 let data: MarginsData;
+/** Set once the seed has written its rows, so a failed seed leaves nothing to remove. */
+let seeded = false;
 let E: number;
 let started: string;
 
@@ -72,11 +74,12 @@ beforeAll(async () => {
   const [now] = await asMigrator((m) => m<{ at: string }[]>`select now()::text as at`);
   started = now?.at ?? new Date().toISOString();
   data = await seedMarginsData({ jobs: CAP + 1, payees: PAYEE_CAP + 1 });
+  seeded = true;
   E = data.entityId;
 });
 
 afterAll(async () => {
-  if (data !== undefined) await removeMarginsData(data);
+  if (seeded) await removeMarginsData(data);
   await closeDb();
 });
 

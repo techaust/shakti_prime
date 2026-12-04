@@ -144,4 +144,66 @@ Shared registration points take one line or one block each, kept together under 
 
 ## Report
 
+### 04-12-2026, done (cloud builder in the lead's VM, Opus 5.5 at high)
+
+Built in the worktree `/home/user/shakti-wt/rp1b-margins` (Postgres 54370, app 3070), `main` taken in at `a8366b11b` by a merge commit (FN6, HR3 and RP1a merged). Skills loaded: `add-command` (the export's two new entries) and `vercel-react-best-practices` (the screens). No migration, no new table, no new permission, no package.
+
+**What was built**
+- Contracts: `packages/contracts/src/reports/margins.ts` (inputs, `JobCostVarianceDto`, `IncentiveStatementsDto`, `MarginsOverviewDto`, the caps of 500 rows) and RP1b's blocks in `reports/library.ts` (`REPORT_KEYS`, `REPORT_ROWS_MAX`, `ExportReportInput`, `ReportDto`).
+- Queries: `packages/domain/src/queries/reports/job-cost-variance.ts` (`readJobCostVariance`: each job through FN6's `listJobCosts` pages up to the cap, or `readJobCostSummary`'s groups by business line or engineer; the totals always `readJobCostSummary`'s), `incentive-statements.ts` (`readIncentiveStatements`: HR3's `listIncentiveMonth` paged to the cap, the newest closed month by default) and `packages/domain/src/queries/home/margins.ts` (`homeMargins` for the request's one company by business line, `homeMarginsGroup` by company, `marginsPeriod`, `readsMargins`); RP1b's cases in `readReport()`, `reportRowCount()`, `REPORT_GRANT` and the export's `auditFields` and filters.
+- Web: `/reports/job-cost-variance` (page, `job-cost-variance-screen.tsx`, `variance-download.tsx`, `use-variance-words.ts`, `screens/margins.ts`); the Executive home's `MarginsBlock` (`components/home/margins.tsx`, the `homeMargins` action in `actions/home.ts`, the part in `home/page.tsx`), tables that become cards on a phone; the Download on `/hr/incentives` (`statements-download.tsx`); the two library entries (`screens/reports.ts`, the library page's any-of check), `contract-values.ts`, the Activity log's names for the two reports and the `job` and `engineer` groupings; `en.json` (`reports.jobCostVariance`, `reports.incentiveStatements`, `reports.entries.*`, `home.margins`, `activity.values.*`); the button key `openJobCosts` in the copy lint.
+- Documents: PRD RPT-01 and RPT-02 test rows, SECURITY's RP1b line under RP1a's, phase6 §5's "Built (RP1b)".
+
+**Tests added** (all passing)
+- `packages/domain/tests/queries/margins.test.ts`, 14: the variance's rows equal `listJobCosts` and each row `getJobCost`, totals equal `readJobCostSummary`, for the Executive and Accounts on both pools; the business line filter; the cap (500 rows, `truncated`, totals still count 501); the business line and engineer views (a job under each of its two engineers, the rows' sum over the total); the refusals (another company, no `reports.read`, no `finance.cost.read`, no `finance.read`, HR Admin, GM, Inventory Manager, Project Manager, Sales Team Lead, `system:workers`, every agent, `agent:chief` with `reports.read`, a voice session) and a period over 366 days; the statements equal `listIncentiveMonth` and each payee `readIncentiveStatement`, the default month, the cap, no phone key or digits, the refusals, a manage-only principal allowed; the home equals the summaries; no figure in a log line.
+- `packages/domain/tests/commands/reports-margins-export.test.ts`, 7: one audit row per download with the report, dates or month, view and row count, scanned for no amount, name, order number or phone; refused over the cap with `report_too_large`; the refusals write no audit row; no outbox event or notification.
+- `packages/domain/tests/queries/reader-parity.test.ts`: the four RP1b reads join the parity list (8/8).
+- Fixture `packages/domain/tests/fixtures/margins-data.ts`; spike `packages/domain/tests/spike/margins-explain.ts`.
+- Web unit: `contract-values.test.ts` updated for the two keys and views.
+- Journeys `apps/web/e2e/margins.spec.ts`, 6 tests × 3 projects; `targets.spec.ts`'s two Executive home tests now expect the margin part.
+
+**Checks**
+- `pnpm test:security`: db 94 files, 2983 passed; domain 155 files, 2338 passed (after the parity list fix); web 53 of 54 files, 603 passed, 1 failed: `tests/sync.test.ts` › "pages a round and carries on from each page" ("the pull never finished", also alone). It pulls company 2's project manager's working set 3 rows a page within 99 pages; RP1b touches no sync code and writes nothing in company 2, so I read it as this slot's aged database (many suite runs); it needs the fresh database to confirm.
+- `pnpm test`: 12 tasks; domain 3776 passed, web 1489 passed (1 skipped), contracts 355, db 202, and the rest green.
+- `pnpm typecheck`: 12 of 12 tasks. `pnpm copy-lint`: clean. `pnpm build`: passed. `pnpm --filter web js-budget`: `/reports/job-cost-variance` 243.8 kB against its new 256; `/home` 186.1 (195), `/hr/incentives` 233.8 (243), `/reports` 185.6 (195), `/leads` 244.9 (252), all within.
+- `pnpm format:check`: "All matched files use Prettier code style!" (after formatting `packages/domain/src/index.ts`).
+- `pnpm lint` (the final check, through the lock): passed with no warning, after the two tests' clean-up guard became a `seeded` flag (`no-unnecessary-condition`); the two RP1b suites again 21 of 21, the domain typecheck passed.
+- Journeys on this slot's database (not fresh), `e2e:seed` then `margins.spec.ts` and `targets.spec.ts` filtered to its Executive tests: every margins journey passed on the three projects after two fixes (FN6's tiles are in its grouped views; a suite user's name holds 13 digits, so the phone check looks for a phone's form). `targets.spec.ts`'s `home-executive` picture fails as expected: the snapshot company's Executive home now has the margins and project budgets (4021 px to 4821 px high on desktop). The new picture `job-cost-variance` has no baseline; the ones written locally were deleted.
+
+**`EXPLAIN (ANALYZE)`** (`margins-explain.ts`, FN6's spike seed of 4 companies × 1,000 jobs and HR3's of 2,000 payees, under row security; app_user / app_reader)
+| Read | app_user | app_reader |
+|---|---|---|
+| Home, company 1, Accounts | 86.8 ms | 78.8 ms |
+| Home, company 1, Executive | 91.7 ms | 86.0 ms |
+| Home, the group by company, Executive | 331.8 ms | 309.3 ms |
+| Variance, each job to the cap (22 pages and 2 summaries) | 233.0 ms | 220.6 ms |
+| Variance, by engineer | 106.2 ms | 97.1 ms |
+| Statements, 2,000 payees to the cap | 57.6 ms | 58.4 ms |
+
+The group read is FN6's `readJobCostSummary` by company: its first statement took 92 ms, and its revenue statement 198 ms, almost all of it the row filter `app.order_finance_readable(sales_order_id)` (TC3's policy) over 6,616 `reconciliation_links` rows: a policy's cost, not one an index removes, so no index or migration. Each variance page took 2 to 3 ms a statement; the summary's two statements 26 and 51 ms.
+
+**Decisions the brief did not settle**
+- The export's audit row records the variance's view as `groupBy` (`job`, `segment`, `engineer`, named on the Activity log) and its business line as `segment`, and the statements' month as `monthEnd` (the last day, the field FN4 already records), so the Activity log names each without a new field.
+- `REPORT_GRANT.incentive_statements` is empty: the statements' rule is any of `hr.incentive.read` or `hr.incentive.manage` at `all`, which the one-list-of-all grants cannot say, so the query checks it itself (a manage-only HR person is allowed; a test says so) and the library page shows the entry by the same any-of.
+- `checkPerson` on all three reads: a voice session keeps `hr.incentive.read` (only the cost permissions are dropped), so without it a voice session could read the statements.
+- The home's period is the financial year to date in India, as the brief proposed; the variance's default is RP1a's this month so far; the home's "See each job" opens the variance with the home's period.
+- Without both grants for any company of the view the home part is absent (no tile, no message); a read that fails shows the failure sentence, as the home's other parts do.
+- The library's statements entry opens `/hr/incentives`, where the Download is; the statements have no page of their own.
+- The fixture is RP1b's own (`margins-data.ts`): FN6 and HR3 export no test fixture to import. The spike imports FN6's and HR3's spike seeds, for which their two spike files now export `seed`, `remove` (and FN6's `explainQuery`) and run `main()` only when run directly: a change to their test files, not their code.
+- `targets.spec.ts` (R1's and RP1a's journey) asserted "no margin" on the Executive's home; RP1b changes that, so its two tests now expect the margin part and still no "profit".
+- FN6's words reused where they meet: "No revenue yet", "Budget incomplete" and its engineer sentence.
+
+**Left out, as FN6 and HR3 do not answer them:** the variance's share of budget (FN6 answers the material difference only), a month's totals of the statements (HR3 answers none, so the file has no totals line), the payee's role and the cancelled amount (not in `IncentivePayeeRowDto`).
+
+**Checks-file change:** `apps/web/js-budget.json` gains `/reports/job-cost-variance` (256 kB, measured 243.8 plus 5 %): a new page needs its own budget, so it could not be avoided; the pull request needs the owner's `checks-ok`. No other checks file changed (`copy-lint.config.json` is not one).
+
+**For the lead**
+- The journeys and the Linux baselines on a fresh database: `home-executive` (changes), `reports-library` (the Executive's library lists the two new entries) and the new `job-cost-variance`.
+- The `sync.test.ts` failure above, on the fresh database.
+- The early check (Tier A) was not stopped at: the lead's task asked for the whole build ending in this report; the domain layer was committed and pushed first (`b4514fe5b` to `b091a7cb3`), so it can be read on its own.
+- HP1 has not merged (`apps/web/help` is absent), so the route has no help file yet.
+- This slot's database holds one fixture set of an interrupted run of mine (`MRG/mjbcjmbf/…`, companies 1 and 4, 507 orders); the suites ignore it, and the fresh database has none.
+
+**G6 final-phase checklist row:** RP1b, after the first month of live Tally invoices on production: the Executive checks the home's margin on jobs by company and business line, and job costs against budget for one company and month, against Tally's sales and the job sheets (FN6), and HR checks one closed month's statements file against HR › Incentives.
+
 ## Review

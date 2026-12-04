@@ -48,6 +48,8 @@ import {
 const CAP = REPORT_ROWS_MAX.job_cost_variance;
 const PAYEE_CAP = REPORT_ROWS_MAX.incentive_statements;
 let data: MarginsData;
+/** Set once the seed has written its rows, so a failed seed leaves nothing to remove. */
+let seeded = false;
 let E: number;
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -100,11 +102,12 @@ function outsiders(): Principal[] {
 
 beforeAll(async () => {
   data = await seedMarginsData({ jobs: CAP + 1, payees: PAYEE_CAP + 1 });
+  seeded = true;
   E = data.entityId;
 });
 
 afterAll(async () => {
-  if (data !== undefined) await removeMarginsData(data);
+  if (seeded) await removeMarginsData(data);
   await closeDb();
 });
 
