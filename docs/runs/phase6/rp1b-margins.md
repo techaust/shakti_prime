@@ -236,3 +236,10 @@ No critical or high finding: nothing blocks the merge. Two medium findings and f
 
 **Tests run here** (this slot's database, 54331, through the lock)
 - The four RP1b-related domain files (`margins.test.ts`, `reports-margins-export.test.ts`, `reader-parity.test.ts`, `reports-export.test.ts`): 4 files, 43 passed.
+- `pnpm test:security`, run whole: db 94 files, 2,983 passed; domain 155 files, 2,338 passed; web 54 of 54 files, 604 passed and 2 skipped. `tests/sync.test.ts` passed here, so the builder's failure on its slot did not recur.
+
+**Not checked here**
+- **The journeys.** This session cannot sign in, so none of them ran. I read `margins.spec.ts`, which has 6 tests: the home against FN6's totals; the variance, the engineer view, its download and the Activity log; the statements' download by HR, found by the Executive; Accounts' library; and the General Manager and Sales Team Lead, twice. I also read `targets.spec.ts`'s two Executive tests. The lead runs them on a fresh database.
+- **The layout (check 7).** No Linux baseline is committed. `home-executive` changes and `job-cost-variance` is new, so both pictures need looking at once they are made, at desktop light, desktop dark and phone width.
+- **The build, the budget, lint, typecheck and format.** None was run again here; the builder's report lists them green. The `EXPLAIN` timings are the builder's (`margins-explain.ts`), and I did not run that spike.
+- **Merging with `main`.** `main` has moved (F3 #374, DP1 #375). Merging it into this branch gives conflicts in `en.json`, `js-budget.json`, `contract-values.ts` and its test, `docs/07-security.md`, `packages/domain/src/index.ts`, `reader-parity.test.ts` and `copy-lint.config.json`, so the lead takes `main` in at integration. HP1's help for `/reports/job-cost-variance` follows if HP1 merges first.
