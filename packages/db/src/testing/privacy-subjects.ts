@@ -61,6 +61,7 @@ export interface PrivacySubjectsFixture {
 const ROW_KEYS: Record<string, string> = {
   account_contacts: "x.account_id::text || '/' || x.contact_id::text",
   lead_qualifications: 'x.opportunity_id::text',
+  import_rows: "x.job_id::text || '/' || x.row_no::text",
   job_budgets: 'x.sales_order_id::text',
   referral_partners: 'x.account_id::text',
   idempotency_keys: "x.principal_id::text || '/' || x.key",
@@ -385,8 +386,8 @@ async function customer(
   add(rows, 'proformas', proforma);
   await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
                                            paid_amount, due_rule, state, created_by)
-    values (${ids.milestone}, 1, ${ids.order}, 1, 'advance', 'Advance', 100, 0, 'on_confirmation',
-            'pending', ${o})`;
+    values (${ids.milestone}, 1, ${ids.order}, 1, 'advance', 'Advance', 100, 1, 'on_confirmation',
+            'part_paid', ${o})`;
   add(rows, 'payment_milestones', ids.milestone);
   const loan = newId();
   await tx`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_id, amount,
@@ -617,7 +618,7 @@ async function customer(
                                     state, created_type, created_id, created_by)
     values (${ids.job}, 1, 1, ${tx.json({ name: marker })}, ${tx.json({ name: marker })}, '{}'::jsonb,
             'committed', 'opportunity', ${ids.lead}, ${o})`;
-  add(rows, 'import_rows', ids.job);
+  add(rows, 'import_rows', `${ids.job}/1`);
   const notice = newId();
   await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, payload_json,
                                       dedupe_key)

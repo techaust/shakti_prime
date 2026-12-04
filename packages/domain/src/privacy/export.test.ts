@@ -170,3 +170,72 @@ describe('export values', () => {
     expect(codeInWords('consent_withdrawal')).toBe('Consent withdrawal');
   });
 });
+
+// DP1b (docs/runs/phase7/dp1b-privacy-coverage.md, point 7): the parts that later modules added
+// are masked the same way: identity numbers by their last four, an Aadhaar card only by its last
+// four, and no receipt, image, policy limit, cost or rate, whatever the records answer.
+describe('the privacy export of the later parts', () => {
+  const later: PrivacyExportRecords = {
+    subsidy: [
+      {
+        entry: 'application',
+        state: 'survey',
+        discom: 'JVVNL',
+        consumerNo: '210987654321',
+        portalNo: 'PMSG-0098765432',
+        sanctionedLoadKw: '3.00',
+        at: '2026-11-05T05:00:00Z',
+        rejectionReason: 'staff note',
+      },
+    ],
+    documents: [
+      { entry: 'identity_paper', kind: 'aadhaar', lastFour: '4321', at: '2026-11-05T05:00:00Z' },
+      { entry: 'request', step: 'survey', sent: true, at: '2026-11-05T05:00:00Z', fileKey: 'x/y' },
+    ],
+    site_photos: [
+      {
+        requirement: 'roof',
+        addedAt: '2026-11-05T05:00:00Z',
+        latitude: 26.9,
+        longitude: 75.8,
+        key: '1/survey_photo/abc.jpg',
+      },
+    ],
+    signatures: [{ signer: 'Meena', at: '2026-11-05T05:00:00Z', imageKey: '1/signature/abc.png' }],
+    expenses: [
+      {
+        entry: 'line',
+        category: 'travel',
+        spentOn: '2026-11-04',
+        amount: '450.00',
+        description: `Bus fare, call 98123 45678`,
+        receiptKey: '1/expense_receipt/abc.jpg',
+        policyLimit: '7777.00',
+      },
+    ],
+    incentives: [{ month: '2026-11-01', kind: 'accrual', state: 'open', amount: '1500.00', rate: '0.0333' }],
+    payments: [
+      { order: 'SS/SO/2026-27/0001', amount: '1.00', paidOn: '2026-11-04', source: 'tally_receipt' },
+    ],
+  };
+  const files = unzip(buildPrivacyExport(later, COPY).bytes);
+  const everything = [...files.values()].join('\n');
+
+  it('keeps identity numbers only by their last four', () => {
+    expect(everything).not.toContain('210987654321');
+    expect(everything).not.toContain('0098765432');
+    expect(files.get('subsidy.csv')).toContain(`${'*'.repeat(8)}4321`);
+    expect(files.get('documents.csv')).toContain('Identity paper,Aadhaar,,,,4321,');
+  });
+
+  it('writes no file, image, receipt, staff note, limit or rate', () => {
+    for (const word of ['abc.', 'x/y', 'staff note', '7777', '0.0333', '98123 45678']) {
+      expect(everything).not.toContain(word);
+    }
+  });
+
+  it('writes the day and the way a payment came', () => {
+    expect(files.get('payments.csv')).toContain('SS/SO/2026-27/0001,,1.00,,,,04-11-2026,Tally receipt,');
+    expect(files.get('incentives.csv')).toContain('01-11-2026,Accrual,Open,1500.00');
+  });
+});
