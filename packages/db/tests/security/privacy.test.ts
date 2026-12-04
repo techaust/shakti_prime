@@ -480,6 +480,7 @@ describe('the export of an access request', () => {
       'attendance',
       'employee',
       'expenses',
+      'feedback',
       'incentives',
       'leave',
     ]);
