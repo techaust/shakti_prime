@@ -163,3 +163,11 @@ wait_for: none
 done_when: review: rp1b-margins done
 note: Tier A; built in the lead's VM (the whole build, domain layer first: b4514fe5b to b091a7cb3; then the screens). Check above all: no margin, cost or variance figure reaches anyone without finance.cost.read for that company on either pool, through a DTO, the export file, the audit row (it must hold no amount, name, order number or phone), an event, the voice session (checkPerson) or an agent principal; the variance's rows and totals equal FN6's listJobCosts / readJobCostSummary (no new money arithmetic); the incentive statements' any-of rule (hr.incentive.read or hr.incentive.manage at all) checked in the query, and the library entry matching it; the 500-row cap refuses with report_too_large and writes no audit row; the Executive home's margin part is absent without both grants; the changes to FN6's and HR3's spike files touch tests only. The js-budget entry for /reports/job-cost-variance is a checks change (owner's checks-ok). Known and not RP1b's: tests/sync.test.ts on an aged slot database. HP1 (#376) adds a help test for every menu route: the re-take adds /reports/job-cost-variance's help if HP1 merges first. Usage reading is stale (last 03-12 09:00): at most 2 agents on this seat.
 
+
+lane: 357
+role: review
+branch: feat/rp1b-margins
+run_file: docs/runs/phase6/rp1b-margins.md
+wait_for: none
+done_when: review: rp1b-margins re-checked
+note: Re-check of the fix round (report: rp1b-margins fixes, 123a00291), against your review of 04-12. Above all finding 1's fix, which changed the shared command runner: alsoRequiresByInput may now name an AnyOfRequirement (define-command.ts, checked in run-command.ts). Check that every existing command's guard behaves exactly as before (a plain requirement list is unchanged, the scope and company checks are the same, a refusal names the same reason and stage, a replay of a stored answer goes through the same guard), that the any-of passes only when one of its grants holds at its scope, and that the agent refusal sweep covers it. Then findings 2 to 5 (the CSV guard still stops every formula start: -1+1, -cmd, =, +, @, tab, CR) and 6. Run the runner's own tests, the RP1b and RP1a export suites and agent-refusals.test.ts on a fresh database. Usage reading is stale: at most 2 agents on this seat.
