@@ -188,28 +188,38 @@ export async function MarginsBlock({
       <HomeBlock id="home-executive-projects" title={t('projectsHeading')}>
         {margins.companies.map((summary) => (
           <div key={summary.entityId} className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {many ? <h3 className="font-semibold">{companyName(summary)}</h3> : <span />}
-              <Button asChild variant="secondary">
-                <Link
-                  href={varianceHref(summary.entityId ?? 0, {
-                    from: margins.from,
-                    to: margins.to,
-                  })}
-                >
-                  {t('openJobCosts')}
-                </Link>
-              </Button>
-            </div>
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Stat label={t('budget')} value={formatRupees(summary.total.budget)} />
-              <Stat label={t('material')} value={formatRupees(summary.total.costs.material)} />
-              <Stat
-                label={t('variance')}
-                value={formatRupees(summary.total.variance)}
-                hint={t('incomplete', { count: summary.total.budgetIncompleteJobs })}
-              />
-            </dl>
+            {summary.total.jobs === 0 ? (
+              <>
+                {many ? <h3 className="font-semibold">{companyName(summary)}</h3> : null}
+                {/* No job yet: no tiles of ₹0.00 claiming every budget is full. */}
+                <p className="text-text-muted">{t('empty')}</p>
+              </>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {many ? <h3 className="font-semibold">{companyName(summary)}</h3> : <span />}
+                  <Button asChild variant="secondary">
+                    <Link
+                      href={varianceHref(summary.entityId ?? 0, {
+                        from: margins.from,
+                        to: margins.to,
+                      })}
+                    >
+                      {t('openJobCosts')}
+                    </Link>
+                  </Button>
+                </div>
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Stat label={t('budget')} value={formatRupees(summary.total.budget)} />
+                  <Stat label={t('material')} value={formatRupees(summary.total.costs.material)} />
+                  <Stat
+                    label={t('variance')}
+                    value={formatRupees(summary.total.variance)}
+                    hint={t('incomplete', { count: summary.total.budgetIncompleteJobs })}
+                  />
+                </dl>
+              </>
+            )}
           </div>
         ))}
       </HomeBlock>

@@ -196,7 +196,13 @@ export function JobCostVarianceScreen({
         empty={<EmptyState message={t('empty')} />}
       />
       {report.totals.jobs === 0 ? null : (
-        <section aria-labelledby="variance-totals" className="flex flex-col gap-2">
+        // A stable name and test id, so a picture can mask the totals' figures, which grow as
+        // orders are confirmed.
+        <section
+          aria-labelledby="variance-totals"
+          data-testid="variance-totals"
+          className="flex flex-col gap-2"
+        >
           <h2 id="variance-totals" className="text-h3">
             {t('jobCostVariance.totalsTitle')}
           </h2>
