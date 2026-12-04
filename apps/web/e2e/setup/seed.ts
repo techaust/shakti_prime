@@ -76,6 +76,8 @@ import { ensureStockJourneys } from './stock';
 import { ensureStockCountJourneys } from './stock-counts';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
+// DP1 privacy rights
+import { ensurePrivacyJourneys } from './privacy';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
 // F4 attendance and expense capture.
@@ -92,6 +94,8 @@ import { ensureSubsidyJourneys } from './subsidy';
 // J10 DISCOM packs
 import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
+// F3 field jobs in the app
+import { ensureFieldJobJourneys } from './field-jobs';
 // FN6 job costing
 import { ensureJobCostJourneys } from './job-costs';
 // J5 scheduling board
@@ -1003,6 +1007,10 @@ await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
 progress('the warranty journeys');
 await ensureWarrantyJourneys(ids.executive ?? '');
 
+// DP1 privacy rights
+progress('the privacy journeys');
+await ensurePrivacyJourneys(ids.executive ?? '');
+
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');
 await ensurePurchaseOrderJourneys(ids.executive ?? '');
@@ -1069,6 +1077,13 @@ progress('the quality check and cost journeys');
 await ensureQcJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+});
+// F3 field jobs in the app
+progress('the field job journeys');
+await ensureFieldJobJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
 });
 // FN6: one job of company 1 with every kind of cost, its budget, revenue and a visit.
 progress('the job cost journeys');

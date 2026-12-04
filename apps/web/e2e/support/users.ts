@@ -1045,6 +1045,33 @@ export const QC_JOURNEY = {
 } as const;
 
 /**
+ * F3: per journey project, a farmer-pumps job of company 1 run by the Project Manager, whose survey
+ * the Field Engineer filled and submitted on the field app with a site photo, and whose customer
+ * signed at handover (`e2e/setup/field-jobs.ts`, field-jobs.spec.ts).
+ */
+export const FIELD_JOBS_JOURNEY = {
+  entityId: 1,
+  projects: {
+    'desktop-light': 'JRN/PRJ/2098-99/0161',
+    'desktop-dark': 'JRN/PRJ/2098-99/0162',
+    phone: 'JRN/PRJ/2098-99/0163',
+  },
+  ids: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f30200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f30201',
+    phone: '01990000-0000-7000-8000-0000e2f30202',
+  },
+  customer: 'Journey field survey customer',
+  signer: 'Journey signer',
+  /** The delivery of each project's order, its arrival recorded in the field app. */
+  dispatchIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f30d00',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f30d01',
+    phone: '01990000-0000-7000-8000-0000e2f30d02',
+  },
+} as const;
+
+/**
  * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
@@ -1183,6 +1210,43 @@ export const SCHEDULE_JOURNEY = {
   awayDay: Record<ProjectName, string>;
   [key: string]: unknown;
 };
+
+/**
+ * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
+ * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
+ * logs, and a second whose records the Executive erases, made again once a run has erased them;
+ * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
+ * the seed before any journey and saved again unchanged by the journey, so the landing page's
+ * picture, which lists every company's officer, holds the same line whichever journey runs first;
+ * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
+ * number is a test value.
+ */
+export const PRIVACY_JOURNEY = {
+  entityId: 1,
+  contactCompany: { entityId: 4, name: 'RCREF' },
+  officer: {
+    name: 'Journey grievance officer',
+    email: 'grievance@rcref.example',
+    phone: '+919876543210',
+  },
+  noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
+  projects: {
+    'desktop-light': { tag: 'DL' },
+    'desktop-dark': { tag: 'DD' },
+    phone: { tag: 'PH' },
+  },
+} as const;
+
+/** The two people of one project's privacy journey. */
+export function privacyJourneyOf(project: ProjectName) {
+  const { tag } = PRIVACY_JOURNEY.projects[project];
+  return {
+    farm: `Journey privacy farm ${tag}`,
+    person: `Journey privacy person ${tag}`,
+    eraseFarm: `Journey erase farm ${tag}`,
+    erasePerson: `Journey erase person ${tag}`,
+  };
+}
 
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/

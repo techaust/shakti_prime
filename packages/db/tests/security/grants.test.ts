@@ -223,6 +223,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },
     warranty_claim_costs: { i: false, u: false },
+    // DP1: a request and an incident change only their step columns, a grievance contact only its
+    // own (column grants; privacy.test.ts).
+    privacy_requests: { i: true, u: false },
+    privacy_incidents: { i: true, u: false },
+    privacy_contacts: { i: true, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
@@ -335,6 +340,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     discom_packs: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
+    // F3: a survey changes only in its answers and state, a photo only in its removal (column
+    // grants); a signature is append-only (field-jobs tests).
+    surveys: { i: true, u: false },
+    survey_photos: { i: true, u: false },
+    project_signatures: { i: true, u: false },
   };
 
   /**
@@ -676,13 +686,19 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
       'app.documents_missing(smallint,uuid,uuid,text,text)',
+      // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
+      'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
+      'app.erased_file_entities()',
       // FN5: whether a team approver manages a claim's person (the claims' read policy), and the
       // person behind each claim the caller reads (the approvers' lists).
       'app.expense_claimants(uuid[])',
       'app.expense_managed_employees()',
       'app.expense_manages(uuid)',
+      // DP1: the companies holding a privacy export to remove, the worker principal's only.
+      'app.expired_privacy_export_entities()',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).
       'app.file_is_filed(uuid)',
@@ -704,6 +720,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.ingest_key_find(text)',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
+      // F3: the deliveries of the caller's own jobs, with what was issued on each.
+      'app.job_dispatches(uuid[])',
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
@@ -723,14 +741,20 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
       // (finance.reminders.process, checked inside).
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
+      // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
+      'app.pending_erased_files(smallint,integer,uuid[])',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
+      // DP1: a person's records for their export, the worker principal's only.
+      'app.privacy_export_records(smallint,uuid,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
+      // F3: the customer's phone's last four digits and the manager's name.
+      'app.project_contacts(uuid[])',
       'app.project_customers(uuid[])',
       // J8: a project's DCR serial check for `material.delivered`, for the project's readers.
       'app.project_dcr_problems(uuid)',
@@ -738,6 +762,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.project_missing_documents(uuid,text)',
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
+      // DP1: the grievance contacts the client published, for the public notice and landing page,
+      // asked with no principal.
+      'app.published_grievance_contacts()',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).

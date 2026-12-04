@@ -9,7 +9,8 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
-import type { OutboxModel, PhotoModel } from './models';
+import type { PhotoFiles } from '../jobs/photo-files';
+import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { SYNC_TABLES } from './schema';
 import { uuidv7 } from './uuid';
 
@@ -26,7 +27,8 @@ import { uuidv7 } from './uuid';
  *   answer lost on a weak signal is answered again from the server's record of it and nothing
  *   happens twice. It leaves the outbox only once the server applied it (or had already).
  * - A conflict or a refusal stays in the outbox for the person, with the server's record, until
- *   they choose on the Conflicts screen. A later command for the same record waits behind it.
+ *   they choose on the Conflicts screen. A later command for the same record waits behind it,
+ *   and so do the later commands of the record it belongs to (F3: a survey behind its photos).
  *   A refusal for now (`RETRY_LATER`) ends the round, so nothing made after it goes first.
  *   Nothing is discarded unseen.
  * - Each command is the person's who made it. On a shared phone another person's sign-in empties
@@ -35,6 +37,15 @@ import { uuidv7 } from './uuid';
  * - A command is dated on the office's clock as the phone last measured it (each answer's
  *   `serverTime`), so a phone whose own clock runs ahead never dates an edit after the office's.
  */
+
+/**
+ * F3: the phone's own rows a command carries until the office has it (the customer's signature,
+ * with its signer's name), by the column naming the command's photo; they leave the phone with
+ * the command, applied or discarded by the person.
+ */
+const KEPT_UNTIL_SENT: Readonly<Record<string, { table: string; photoColumn: string }>> = {
+  'projects.handover.sign': { table: SYNC_TABLES.signatures, photoColumn: 'photo_id' },
+};
 
 /** Each collection's table, and the columns the screens look its records up by. */
 const COLLECTION_TABLES = {
@@ -56,6 +67,31 @@ const COLLECTION_TABLES = {
   expense_claims: {
     table: SYNC_TABLES.expenseClaims,
     columns: (r: Record<string, unknown>) => ({ state: String(r.state) }),
+  },
+  // F3 field jobs in the app.
+  schedule_slots: {
+    table: SYNC_TABLES.scheduleSlots,
+    columns: (r: Record<string, unknown>) => ({
+      project_id: String(r.projectId),
+      starts_at: String(r.startsAt),
+    }),
+  },
+  checklists: { table: SYNC_TABLES.checklists, columns: () => ({}) },
+  qc_inspections: {
+    table: SYNC_TABLES.qcInspections,
+    columns: (r: Record<string, unknown>) => ({ project_id: String(r.projectId) }),
+  },
+  surveys: {
+    table: SYNC_TABLES.surveys,
+    columns: (r: Record<string, unknown>) => ({ project_id: String(r.projectId) }),
+  },
+  survey_photos: {
+    table: SYNC_TABLES.surveyPhotos,
+    columns: (r: Record<string, unknown>) => ({ survey_id: String(r.surveyId) }),
+  },
+  material_issues: {
+    table: SYNC_TABLES.materialIssues,
+    columns: (r: Record<string, unknown>) => ({ project_id: String(r.projectId) }),
   },
 } as const satisfies Record<
   keyof typeof SYNC_RECORD_SCHEMAS,
@@ -98,16 +134,34 @@ const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
+/** F3: the field photos, which carry their place and time to the office (FLD-01). */
+const FIELD_PHOTOS: ReadonlySet<PhotoPurpose> = new Set<PhotoPurpose>([
+  'survey_photo',
+  'qc_photo',
+  'arrival_photo',
+  'signature',
+]);
+
+/** F3: when and where a field photo was taken, as `/files/presign` takes it. */
+export interface PhotoCapture {
+  at: string;
+  lat: number | null;
+  lng: number | null;
+  accuracyM: number | null;
+}
+
 /** A photo as the upload routes take it (F4): its local id is the upload's own key. */
 export interface PhotoUpload {
   localId: string;
-  purpose: 'attendance_selfie' | 'expense_receipt';
+  purpose: PhotoPurpose;
   entityId: number;
   uri: string;
   name: string;
   contentType: string;
   size: number;
   sha256: string;
+  /** F3: a field photo's place and time; none for F4's selfie and receipt. */
+  capture?: PhotoCapture;
 }
 
 /** F4: where `/files/presign` said to send a photo's bytes. */
@@ -159,6 +213,10 @@ export interface NewPhoto {
   takenAt: string;
   lat?: number;
   lng?: number;
+  /** F3: how far off the position may be, in metres. */
+  accuracyM?: number;
+  /** F3: the file is already the app's own (a drawn signature), so it is not copied again. */
+  kept?: boolean;
 }
 
 export type SyncOutcome =
@@ -181,8 +239,12 @@ export interface SyncStatus {
 }
 
 /** The commands whose edit merges field by field, so each names the fields the person changed. */
-type MergeCommandName = 'crm.site.upsert';
-const MERGE_COMMANDS: ReadonlySet<string> = new Set<MergeCommandName>(['crm.site.upsert']);
+type MergeCommandName = 'crm.site.upsert' | 'projects.survey.save';
+const MERGE_COMMANDS: ReadonlySet<string> = new Set<MergeCommandName>([
+  'crm.site.upsert',
+  // F3: a survey's answers.
+  'projects.survey.save',
+]);
 
 interface CommandBase<N extends string> {
   /** The record the command touches, by its id (a UUIDv7 made here for a record made offline). */
@@ -195,6 +257,12 @@ interface CommandBase<N extends string> {
    * command waits in the outbox until each is uploaded, and is sent with the office's ids.
    */
   photos?: readonly string[];
+  /**
+   * F3: the record the command belongs to (a survey photo's survey). While it is in the outbox,
+   * waiting for its photo, sent and not yet answered, or held for the person, that record's later
+   * commands wait behind it: the survey's submit is never sent ahead of its photos.
+   */
+  parentId?: string;
 }
 
 /**
@@ -216,6 +284,11 @@ export interface EngineOptions {
   /** The phone's clock, in milliseconds. */
   now?: () => number;
   randomUUID?: () => string;
+  /**
+   * F3: where photos are kept until the office has them (the app's documents folder on the
+   * phone). Left out, a photo stays where it was taken.
+   */
+  files?: PhotoFiles;
 }
 
 type Choice = 'mine' | 'theirs';
@@ -384,10 +457,25 @@ export function createSyncEngine(
     return new Map(Object.values(COLLECTION_TABLES).map(({ table }) => [table, new Set<string>()]));
   }
 
-  /** Records with a conflict or a refusal waiting for the person: their later commands wait. */
+  /**
+   * Records with a conflict or a refusal waiting for the person: their later commands wait, and
+   * so do those of the record each belongs to (F3: a survey behind a refused photo of it).
+   */
   async function heldRecords(): Promise<Set<string>> {
     const rows = await outbox.query(mine, Q.where('status', Q.notEq('pending'))).fetch();
-    return new Set(rows.map((r) => r.recordId));
+    return new Set(
+      rows.flatMap((r) => (r.parentId === null ? [r.recordId] : [r.recordId, r.parentId])),
+    );
+  }
+
+  /** F3: the phone's own rows a command carries (`KEPT_UNTIL_SENT`), to leave with it. */
+  async function keptUntilSent(row: OutboxModel): Promise<Model[]> {
+    const kept = KEPT_UNTIL_SENT[row.name];
+    if (kept === undefined || row.photos.length === 0) return [];
+    return database
+      .get<Model>(kept.table)
+      .query(Q.where(kept.photoColumn, Q.oneOf(row.photos)))
+      .fetch();
   }
 
   /** Settles a batch by its answers; says whether one was a refusal for now. */
@@ -405,6 +493,9 @@ export function createSyncEngine(
         if (row === undefined) continue;
         if (result.status === 'applied' || result.status === 'replayed') {
           operations.push(row.prepareDestroyPermanently());
+          for (const own of await keptUntilSent(row)) {
+            operations.push(own.prepareDestroyPermanently());
+          }
         } else if (result.status === 'conflict') {
           operations.push(
             row.prepareUpdate((r) => {
@@ -467,6 +558,16 @@ export function createSyncEngine(
         contentType: photo.contentType,
         size: photo.size,
         sha256: photo.sha256,
+        ...(FIELD_PHOTOS.has(photo.purpose)
+          ? {
+              capture: {
+                at: photo.takenAt,
+                lat: photo.position?.lat ?? null,
+                lng: photo.position?.lng ?? null,
+                accuracyM: photo.position?.accuracyM ?? null,
+              },
+            }
+          : {}),
       };
       const signed = await photos.presign(upload);
       if (!signed.ok) return stopped(signed.reason);
@@ -483,6 +584,8 @@ export function createSyncEngine(
       return stopped(completed.reason);
     }
     await keepStep(photo, { file_id: completed.data.fileId });
+    // F3: the office has it; the copy kept in the documents folder is no longer needed.
+    options.files?.drop(photo.uri);
     return { fileId: completed.data.fileId };
   }
 
@@ -533,9 +636,22 @@ export function createSyncEngine(
         .query(mine, Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
         .fetch();
       const batch: { row: OutboxModel; input: Record<string, unknown> }[] = [];
+      const sentParents = new Set<string>();
       for (const row of pending) {
         if (batch.length === PUSH_BATCH) break;
-        if (held.has(row.recordId) || tried.has(row.id)) continue;
+        // F3: a record whose dependants (a survey's photos) were put in this batch waits for their
+        // answers, since the office holds a batch's commands only by their own record: the round
+        // ends here, and the next goes on from this command, in order.
+        if (sentParents.has(row.recordId) && !held.has(row.recordId)) break;
+        // F3: one whose dependant cannot be sent now (its photo waiting for its upload, sent
+        // earlier and held, or waiting for the person) waits with it.
+        const holdParent = () => {
+          if (row.parentId !== null) held.add(row.parentId);
+        };
+        if (held.has(row.recordId) || tried.has(row.id)) {
+          holdParent();
+          continue;
+        }
         const input = await withPhotos(row);
         if (input === 'offline') return { kind: 'offline' };
         if (input === 'missing') {
@@ -543,14 +659,17 @@ export function createSyncEngine(
           // record waits behind it, and the rest of the outbox goes on.
           await photoMissing(row);
           held.add(row.recordId);
+          holdParent();
           continue;
         }
         if (input === 'waiting') {
           // Its photo is not with the office yet: it and every later command of its record wait.
           held.add(row.recordId);
+          holdParent();
           continue;
         }
         batch.push({ row, input });
+        if (row.parentId !== null) sentParents.add(row.parentId);
       }
       if (batch.length === 0) return { sent };
       for (const { row } of batch) tried.add(row.id);
@@ -623,6 +742,7 @@ export function createSyncEngine(
           if (command.photos !== undefined && command.photos.length > 0) {
             row._setRaw('photos', JSON.stringify(command.photos));
           }
+          if (command.parentId !== undefined) row._setRaw('parent_id', command.parentId);
         });
       });
       await refreshStatus();
@@ -635,13 +755,18 @@ export function createSyncEngine(
      */
     async addPhoto(photo: NewPhoto): Promise<string> {
       const id = uuidv7(now());
+      // F3: copied out of the camera's cache, which the phone may empty, until the office has it.
+      const uri =
+        options.files === undefined || photo.kept === true
+          ? photo.uri
+          : await options.files.keep(photo.uri, `${id}-${photo.name}`);
       await database.write(async () => {
         await photoTable.create((row) => {
           row._raw.id = id;
           row._setRaw('owner', owner);
           row._setRaw('purpose', photo.purpose);
           row._setRaw('entity_id', photo.entityId);
-          row._setRaw('uri', photo.uri);
+          row._setRaw('uri', uri);
           row._setRaw('name', photo.name);
           row._setRaw('content_type', photo.contentType);
           row._setRaw('size', photo.size);
@@ -651,6 +776,7 @@ export function createSyncEngine(
           row._setRaw('taken_at', photo.takenAt);
           if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
           if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
+          if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
         });
       });
       return id;
@@ -726,9 +852,13 @@ export function createSyncEngine(
               editedAt: Object.fromEntries(Object.keys(editedAt).map((f) => [f, clientTime])),
             }
           : input;
+      const own = await keptUntilSent(row);
       await database.write(async () => {
         if (choice === 'theirs' || row.status === 'rejected') {
-          await row.destroyPermanently();
+          await database.batch(
+            row.prepareDestroyPermanently(),
+            ...own.map((r) => r.prepareDestroyPermanently()),
+          );
           return;
         }
         await row.update((r) => {

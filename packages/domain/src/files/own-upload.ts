@@ -3,8 +3,14 @@ import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 
-/** Statuses of an upload whose bytes have not landed, or that its checks refused. */
-const UNUSABLE = new Set(['pending', 'rejected']);
+/**
+ * Statuses of an upload whose bytes have not landed, or that its checks refused. Any other file
+ * the caller uploaded is usable in a command, its checks still running or not: the field app
+ * sends a command right after its photo's `complete` (F4's selfie and receipt; F3's survey photo,
+ * signature, arrival photo and quality-check photo).
+ */
+export const UNUSABLE_UPLOAD_STATUSES = ['pending', 'rejected'] as const;
+const UNUSABLE = new Set<string>(UNUSABLE_UPLOAD_STATUSES);
 
 /**
  * A file the caller uploaded for `purpose` in the company, whose upload completed (its checks

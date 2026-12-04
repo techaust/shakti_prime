@@ -1340,6 +1340,19 @@ export {
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+// F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
+export { saveSurvey, submitSurvey } from './commands/projects/survey';
+export { addSurveyPhoto, removeSurveyPhoto } from './commands/projects/survey-photos';
+export { signHandover } from './commands/projects/handover-sign';
+export { arriveDispatch } from './commands/inventory/dispatch-arrive';
+export { readJobDispatches } from './queries/inventory/job-dispatches';
+export {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from './queries/projects/field-records';
+export { surveyMachine } from './state-machines/machines/survey';
 export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
 export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
 export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
@@ -1394,6 +1407,56 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// DP1 privacy rights requests, incidents and the grievance contact
+// (docs/runs/phase7/dp1-privacy-rights.md).
+export {
+  answerPrivacyRequest,
+  erasePrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  privacyRequestDueOn,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from './commands/privacy/requests';
+export {
+  erasedFileCompanies,
+  pendingErasedFiles,
+  purgeErasedFiles,
+} from './commands/privacy/erased-files';
+export {
+  duePrivacyExports,
+  expiredPrivacyExportCompanies,
+  expirePrivacyExports,
+  PRIVACY_EXPORT_CONTENT_TYPE,
+  privacyExportKey,
+  privacyExportRecords,
+  recordPrivacyExport,
+} from './commands/privacy/export';
+export {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from './commands/privacy/incidents';
+export { setPrivacyContact } from './commands/privacy/contact';
+export {
+  buildPrivacyExport,
+  PRIVACY_EXPORT_COLUMNS,
+  type PrivacyExportArchive,
+  type PrivacyExportCopy,
+  type PrivacyExportRecords,
+} from './privacy/export';
+export { zipArchive, type ZipEntry } from './files/zip';
+export { privacyRequestMachine } from './state-machines/machines/privacy-request';
+export {
+  findPrivacySubjects,
+  getPrivacyContact,
+  getPrivacyIncident,
+  getPrivacyRequest,
+  listPrivacyIncidents,
+  listPrivacyRequests,
+  publishedGrievanceContacts,
+} from './queries/privacy/privacy';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,

@@ -25,6 +25,22 @@
       "maxKb": 201,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the Tally connectors with their key shown once, the company links and the key buttons (TC2). Measured 190.5 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
+    "/admin/privacy": {
+      "maxKb": 252,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the privacy cases grid with its company and view filters and the grievance officer's line; the case and contact dialogs load when first opened (DP1). Measured 239.7 kB on 04-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/admin/privacy/[id]": {
+      "maxKb": 218,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a privacy case's page with its copy and erasure sections; the answer, refusal and erasure dialogs load when first opened (DP1). Measured 207.4 kB on 04-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/admin/privacy/incidents": {
+      "maxKb": 234,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the privacy incidents grid; the incident dialog loads when first opened (DP1). Measured 222.5 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/admin/privacy/incidents/[id]": {
+      "maxKb": 234,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a privacy incident's page with its steps; the dialogs load when first opened (DP1). Measured 222.5 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
     "/admin/roles": {
       "maxKb": 232,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the roles table. Measured 220.4 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
@@ -44,6 +60,10 @@
     "/finance/reconciliation": {
       "maxKb": 238,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the review queue's two grids, the company choice and the find-the-order dialog (TC3). Measured 226.1 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/privacy": {
+      "maxKb": 167,
+      "reason": "Public page opened before sign-in, the privacy notice (DP1), server text only, kept near its measured size (158.8 kB on 30-11-2026, plus 5 %) rather than the 250 kB default."
     },
     "/projects": {
       "maxKb": 239,
