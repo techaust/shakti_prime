@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
 | Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high); built to done 03-12 to 04-12-2026 by build lanes in the lead's cloud VM, the last resumed after a VM restart (Opus 5.5 at high) |
-| State | built (report: done, 04-12-2026) |
-| Next step | the review lane, then the lead's integration (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
+| State | built, review fixes done (report: fixes, 04-12-2026) |
+| Next step | the lead reads the fix round, then integrates (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
 
 ## Brief
 Build [phase5 §9.1](../../03-roadmap-appendix/phase5.md#91-hr4-the-monthly-export-for-the-ca) as written, with question 9 (a) of [§2](../../03-roadmap-appendix/phase5.md#2-decisions-for-the-owner): inputs only (days, leave, overtime, released incentives and approved reimbursements, per employee and month); PF, ESI, TDS and pay are the CA's; the export is an `.xlsx` through the audited export path. The requirement is PRD HR-04: "the export for a month lists each employee once with salary inputs, released incentives and approved reimbursements"; §13's tests are "each employee once; each claim and incentive once". BLUEPRINT §8.9's last line is the scope. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
@@ -281,6 +281,71 @@ No index was added beyond the early check's.
 - The journeys' companies and months are per project: Shakti Motor Pumps 2 months back (Accounts downloads), Agro Solar Hub 3 months back and RCREF 4 months back (the Executive downloads, as the journeys have no Accounts user there). Each seed removes and rewrites its month, including the sheets the journeys made, with the append-only triggers set aside for that one transaction.
 - The download route's file name is ASCII in `filename` and in full in `filename*`.
 - The spike times `checkSalarySheetMonth` and `app.salary_sheet_claims()` as well as the brief's list, since the month page and Make the file again run them.
+
+### 04-12-2026, lead's session (cloud VM, build lanes), fixes
+This round fixes the six findings of the review of 04-12 (seat 1, 15deca8b1), as the lead marked them. `main` was not taken in. The slot database (54332) was recreated empty, then migrated and seeded before any suite.
+
+**Fixes:**
+- **M1, one set of runs per version.**
+  - The new custom migration `packages/db/migrations/0362_hr4_salary_sheet_issue_window.sql` redefines `app.salary_sheet_issue()` from 0359's text with two changes (M1 here, L4 below), and re-states its grants.
+  - Right after its per-company advisory lock, it runs `lock table public.expense_reimbursements in share mode`. A run FN5's `app.expense_reimburse_month()` is making is waited for, and a new run waits until the version commits. Under READ COMMITTED, the people check, the money check and the `salary_sheet_runs` insert then all read the same runs.
+  - No deadlock: the issue only reads claims, and FN5 touches none of HR4's tables.
+  - A run made meanwhile now waits for the version, and the version for a run in flight. Both are bounded by the app roles' `lock_timeout` of 10 s, against 2.1 s for a version at 2,000 people.
+  - Test, in `packages/db/tests/security/salary-sheets.test.ts`: a run and its claim are held open in a migrator transaction while HR makes the month from lines read before the run. The test confirms the issue waits on the lock (`pg_stat_activity`). After the commit, those lines are refused (`salary_sheet_money_differs`), and no `salary_sheet_runs` row names the run. Made again from the month as it stands, the version takes the run with the claim on the person's line.
+- **L1, no time beyond the shift on a day of leave.**
+  - `extraMinutesOfDay()` (`packages/domain/src/hr/salary-sheet.ts`) gives every minute worked only on a `weekly_off` or `holiday` day with HR2's `worked_on_day_off` mark. It gives none on `on_leave`.
+  - The rule, as brief point 4 names it: on a working day, the minutes beyond the shift's own length; on a weekly day off or a holiday, every minute worked; on a day of approved leave, none. HR-1 gives no rule for leave.
+  - The day still counts among "Days off worked", which brief point 4 takes from HR2's mark as it stands.
+  - The contract's comment on `extraMinutes` says the same. Test: a leave day worked for two hours gives 0 minutes and 1 day off worked.
+- **L2, two more pictures** in `apps/web/e2e/salary-sheet.spec.ts`, journey 1, taken on every project (desktop-light, desktop-dark, phone):
+  - `salary-sheet-months`: the journey month's row of the months list, with its Make the sheet button, and the month's name masked.
+  - `salary-sheet-check-person`: the person's row of the check, a table row on the desktops and a card on the phone. The joining day and the three counts that follow the month's length (working days, absent, weekly days off) are masked.
+  - Each picture is of one row rather than the whole grid, since the number of months listed moves with the seed's joining dates and the clock. Linux baselines were not made; they are the lead's prep.
+- **L3, the download's month.**
+  - `DownloadSalarySheetInput` now carries `month` (`SalarySheetMonthSchema`). The route passes the address's `[month]` segment.
+  - `hr.salary_sheet.download` answers not found (`salary_sheet_missing`) for a version of another month before it audits, so a wrong address leaves nothing on the trail.
+  - Test: another month's address is refused, and the trail still holds exactly the three downloads. The agent refusal sweep's input carries a month. The optional bucket check and the audit's order against the store read are unchanged.
+- **L4, a month closes once its last day's windows have ended.**
+  - `salarySheetMonthClosed(monthEnd, now)` in `packages/domain/src/hr/salary-sheet.ts` is exported from the domain. The month closes as the 2nd of the next month begins in India.
+  - It derives from HR2's own `attendanceDayWindow()`: a window is 24 hours centred on the shift's middle, and a shift's middle falls before 36:00 of its day, so every window of a day ends before 00:00 IST of the day after next. No named default is needed.
+  - Users: the command, `checkSalarySheetMonth`'s `monthOver`, `listSalarySheets` (on the 1st the list begins with the month before the one just ended), the month page (`monthOver`, from the domain; the web helper `salarySheetMonthOver` is removed) and `app.salary_sheet_issue()` (`p_month_end + 1 >= today in India` refuses, migration 0362).
+  - The two sentences say when a sheet can be made: `errors.salary_sheet_month_open` and `hr.salarySheets.monthRunning`.
+  - Tests: unit cases at the turn of the 1st and the 2nd, a leap February, and HR2's window of the last day for the day, night, 23:59 to 23:58, 23:00 to 07:00 and all-day shifts and no shift, each ending no later than the close. Domain cases: the command refused and the check not over on the 1st at 23:00 IST, the check over at 00:00 on the 2nd, and the list's newest month on the 1st and the 2nd.
+  - The SQL refusal on the 1st itself is not tested on real Postgres, since `now()` cannot be set; the SQL holds the same rule in one line.
+- **L5, Make the sheet in the months list** (`apps/web/src/components/hr/salary-sheets-screen.tsx`), as brief point 12 says.
+  - A month without a sheet has Make the sheet in its row, named "Make the sheet for <month>" for screen readers. It opens the same confirmation as the month page (`MakeSheetDialog`, loaded on first use), as version 1.
+  - Once made, it shows the same notice and opens the month's page with its versions.
+  - New `en.json` keys: `hr.salarySheets.makeLabel` and `hr.salarySheets.columns.make` (the column's hidden heading; `make` is already a button key in `copy-lint.config.json`). Journey 1 checks that the button is in the row.
+- **Documents:** DATABASE §4.1's `app.salary_sheet_issue()` row (the close, the lock, migration 0362). Phase5 §9.1's Built note (the close, the rule for time beyond the shift, Make the sheet in the list). `pnpm db:docs` regenerated (0362). The `js-budget.json` reason of `/hr/salary-sheets` now gives the new measure (222.2 kB on 04-12-2026; the limit of 233 kB is unchanged and still the measure plus 5 %).
+
+**Tests** (case counts as written now; changes against the done report):
+
+| File | Cases | Change |
+|---|---|---|
+| db `salary-sheets.test.ts` | 18 | +1, M1 |
+| domain `tests/commands/salary-sheets.test.ts` | 24 | +2, L4 (the wrong month of L3 sits inside the download case) |
+| `src/hr/salary-sheet.test.ts` | 21 | +3, L1 and L4 |
+| web `screens/salary-sheets.test.ts` | 8 | −1, the removed helper's case |
+
+**Checks run** (this round, on this tree, every one through `heavy.sh`):
+- `pnpm db:migrate` (0362 applied) and `pnpm db:seed` on the recreated slot database.
+- The touched suites:
+  - domain `src/hr/salary-sheet*`: 26 of 26;
+  - web `screens/salary-sheets.test.ts`: 8 of 8;
+  - db `salary-sheets.test.ts`: 18 of 18;
+  - domain `salary-sheets.test.ts` with `agent-refusals.test.ts`: 97 of 97.
+- `pnpm test:security`, first run, no rerun: db 93 of 93 files, 2,912 cases; domain 151 of 151 files, 2,285 cases; web 54 of 54 files, 604 passed, 2 skipped (the `sync.test.ts` case of the done report passes on this fresh database). Tasks 4 of 4.
+- `pnpm typecheck`: Tasks 12 of 12.
+- `pnpm test` (unit, every workspace), Tasks 12 of 12, after `pnpm db:docs`; its first run had failed `data-docs.test.ts` on the new migration until the documents were regenerated. Domain 3,728 passed; web 1,490 passed, 1 skipped; db 202; contracts 355; the other workspaces as before.
+- `pnpm copy-lint`: clean. `pnpm format:check`: all matched files use Prettier code style.
+- `pnpm build`: Tasks 2 of 2. `pnpm --filter web js-budget`: every page is within its budget (114 pages). `/hr/salary-sheets` is 222.2 of 233 kB and `/hr/salary-sheets/[month]` 222.3 of 234 kB.
+- Journeys, on the host after the security suite: `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test e2e/salary-sheet.spec.ts --ignore-snapshots`, 31 passed (19 sign-in setups and the 4 journeys on each of the 3 projects, with axe). The new pictures were taken but not compared.
+- `pnpm lint` (whole repository): passed.
+
+**Decisions this round:**
+- M1 by the lock rather than one array of run ids: the people and money functions already read the runs through `app.salary_sheet_month_runs()`, and the lock keeps every read of them the same set without reshaping those functions.
+- L3 checks the month in the command rather than the route, so a mismatch is refused before the audit row.
+- L4's close is derived from HR2's window, not a named default. It is the same for every company and shift, so a sheet made on the 2nd never meets a day still running.
 
 ## Review
 
