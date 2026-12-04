@@ -654,6 +654,8 @@ const EVENT_NAMES = {
   'projects.qc.rejected': 'qcRejected',
   // J9 visit booking
   'projects.visit.booked': 'visitBooked',
+  // F5: a confirmed visit cancelled, told to its people.
+  'projects.visit.cancelled': 'visitCancelled',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',

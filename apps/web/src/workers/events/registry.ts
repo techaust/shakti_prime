@@ -211,12 +211,16 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     },
   },
   // D2: a delivery that left its hub goes to the customer as the `dispatched` milestone, once per
-  // dispatch however often delivered.
+  // dispatch however often delivered. F5: the people on its project are told
+  // (`material_dispatched`). Each runs whatever the other answered, and both are safe to repeat,
+  // so a failure of either is delivered again.
   'inventory.dispatch.departed': {
     ordering: 'every',
     handle: async (event, ctx) => {
       const { handleDispatchDeparted } = await import('../messaging/milestones');
-      await handleDispatchDeparted(event, ctx);
+      const message = await Promise.allSettled([handleDispatchDeparted(event, ctx)]);
+      await notify(event, ctx);
+      if (message[0].status === 'rejected') throw message[0].reason;
     },
   },
   // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
@@ -326,13 +330,21 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'projects.project.order_cancelled': { ordering: 'every', handle: notify },
   // J9: a visit confirmed (or moved once confirmed) goes to the customer as `visit_booked`
   // (docs/03-roadmap-appendix/phase4.md §8.2), once per visit and time however often delivered.
+  // F5: the visit's engineer or crew are told too (`visit_assigned`). Each runs whatever the other
+  // answered, and both are safe to repeat, so a failure of either is delivered again.
   'projects.visit.booked': {
     ordering: 'every',
     handle: async (event, ctx) => {
       const { handleVisitBooked } = await import('../messaging/milestones');
-      await handleVisitBooked(event, ctx);
+      const message = await Promise.allSettled([handleVisitBooked(event, ctx)]);
+      await notify(event, ctx);
+      if (message[0].status === 'rejected') throw message[0].reason;
     },
   },
+  // F5: a confirmed visit cancelled, told to its engineer or crew; a quality check turned down,
+  // told to the person who submitted it.
+  'projects.visit.cancelled': { ordering: 'every', handle: notify },
+  'projects.qc.rejected': { ordering: 'every', handle: notify },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
   // AU1: an agent acted on its own; an agent went back to asking for approval.

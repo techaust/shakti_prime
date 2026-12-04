@@ -62,6 +62,10 @@ const Count = z.number().int().min(0);
  * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
  *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
  *   Inventory Managers, once a stage of each bill (D2, INV-05).
+ * - `visit_assigned`, `visit_cancelled`: a visit you are on (its engineer, or a member of its crew)
+ *   was confirmed or moved to you or to another time, or a confirmed one was cancelled (F5);
+ * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
+ * - `material_dispatched`: the material of a project you are on left its hub (F5).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -96,9 +100,30 @@ export const NOTICE_TYPES = [
   // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
   'eway_bill_lapsing',
   'eway_bill_lapsed',
+  // F5: the field app's kinds, which also reach the person's phones.
+  'visit_assigned',
+  'visit_cancelled',
+  'qc_rejected',
+  'material_dispatched',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
+
+/**
+ * F5: the kinds that also reach a person's phones, each about a project the field app can open;
+ * every other kind reaches their browsers alone.
+ */
+export const PHONE_NOTICE_TYPES = [
+  'visit_assigned',
+  'visit_cancelled',
+  'qc_rejected',
+  'material_dispatched',
+] as const satisfies readonly NoticeType[];
+export type PhoneNoticeType = (typeof PHONE_NOTICE_TYPES)[number];
+
+export function isPhoneNotice(type: string): type is PhoneNoticeType {
+  return (PHONE_NOTICE_TYPES as readonly string[]).includes(type);
+}
 
 /** `notifications.subject_type`: the record a notice is about. */
 export const NOTICE_SUBJECT_TYPES = [
@@ -140,7 +165,8 @@ export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
 /**
  * What became of a notice's push (`notifications.channel_sent_json.push`): sent, held in the
  * person's quiet hours (never sent later: the notice waits in the centre), off for this kind of
- * notice, no browser to send to, refused by every push service, or not yet tried.
+ * notice, no browser or phone to send to (or no sender for any of them), refused by every push
+ * service, or not yet tried.
  */
 export const PUSH_OUTCOMES = ['sent', 'held', 'off', 'none', 'failed', 'pending'] as const;
 export const PushOutcomeSchema = z.enum(PUSH_OUTCOMES);
@@ -347,6 +373,11 @@ export const NOTICE_EVENT_TYPES = [
   'agents.autonomy.demoted',
   // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
   'inventory.eway.alert',
+  // F5: a visit confirmed, moved or cancelled; a quality check turned down; material dispatched.
+  'projects.visit.booked',
+  'projects.visit.cancelled',
+  'projects.qc.rejected',
+  'inventory.dispatch.departed',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -538,6 +569,46 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       assigneeId: IdSchema.nullable(),
     })
     .strict(),
+  // F5: a visit confirmed or moved: its engineer or each member of its crew, once per visit and
+  // start (`startsAt` as the event named it; a visit moved since tells nothing for this event).
+  z
+    .object({
+      event: z.literal('projects.visit.booked'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+      startsAt: z.iso.datetime(),
+    })
+    .strict(),
+  // F5: a confirmed visit cancelled: the same people, once per visit.
+  z
+    .object({
+      event: z.literal('projects.visit.cancelled'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+    })
+    .strict(),
+  // F5: a quality check turned down: the person who submitted it, while on its project.
+  z
+    .object({
+      event: z.literal('projects.qc.rejected'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      inspectionId: IdSchema,
+    })
+    .strict(),
+  // F5: a delivery for an order with a project left its hub: the people on the project.
+  z
+    .object({
+      event: z.literal('inventory.dispatch.departed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      dispatchId: IdSchema,
+    })
+    .strict(),
   // AU1: an action type went back from Automatic to Needs approval: every Executive is told.
   z
     .object({
@@ -557,14 +628,29 @@ export const ScanNoticesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScanNoticesInput = z.infer<typeof ScanNoticesInput>;
 
 /** A browser a push goes to; the keys are the browser's own, sent back to it encrypted. */
-export const PushTargetDto = z
+export const BrowserPushTargetDto = z
   .object({ endpoint: z.string().max(1000), p256dh: z.string().max(100), auth: z.string().max(32) })
   .strict();
+export type BrowserPushTargetDto = z.infer<typeof BrowserPushTargetDto>;
+
+/**
+ * F5: a phone a push goes to, by its FCM token; only for `PHONE_NOTICE_TYPES`, and only inside
+ * the notify worker (the token is in no log, audit row or person's answer).
+ */
+export const PhonePushTargetDto = z.object({ phoneToken: z.string().min(1).max(4096) }).strict();
+export type PhonePushTargetDto = z.infer<typeof PhonePushTargetDto>;
+
+/** Where a notice's push goes: a browser as before F5, or a phone. */
+export const PushTargetDto = z.union([BrowserPushTargetDto, PhonePushTargetDto]);
 export type PushTargetDto = z.infer<typeof PushTargetDto>;
+
+export function isPhoneTarget(target: PushTargetDto): target is PhonePushTargetDto {
+  return 'phoneToken' in target;
+}
 
 /**
  * What to do with a new notice's push: `send` it to `targets`, or nothing because it is `held` in
- * quiet hours, `off` for its kind, or there is no browser (`none`).
+ * quiet hours, `off` for its kind, or there is no browser or phone (`none`).
  */
 export const PushPlanSchema = z.enum(['send', 'held', 'off', 'none']);
 export type PushPlan = z.infer<typeof PushPlanSchema>;
@@ -600,7 +686,8 @@ export type NoticeBatchDto = z.infer<typeof NoticeBatchDto>;
 
 /**
  * `notifications.push.record`: what became of each notice's push, the browsers the push service
- * says are gone (answered 404 or 410), removed, and the ones that took a push.
+ * says are gone (answered 404 or 410), removed, and the ones that took a push; F5: the phones' FCM
+ * tokens FCM says are gone, forgotten.
  */
 export const RecordPushInput = z
   .object({
@@ -608,6 +695,7 @@ export const RecordPushInput = z
     outcomes: z.array(z.object({ noticeId: IdSchema, push: PushOutcomeSchema }).strict()).max(500),
     gone: z.array(z.string().max(1000)).max(500),
     delivered: z.array(z.string().max(1000)).max(500),
+    goneTokens: z.array(z.string().min(1).max(4096)).max(500).optional(),
   })
   .strict();
 export type RecordPushInput = z.infer<typeof RecordPushInput>;

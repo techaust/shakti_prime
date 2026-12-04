@@ -5,7 +5,7 @@ import {
   type MobileDeviceRevokeReason,
 } from '@shakti/contracts';
 import { authDb, mobileDevices } from '@shakti/db/auth';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne, or } from 'drizzle-orm';
 
 /**
  * The phones the field app signs in from, as the auth module keeps them in `mobile_devices` through
@@ -74,6 +74,12 @@ export interface DeviceStore {
     now: Date,
   ): Promise<boolean>;
   standing(userId: string, deviceId: string): Promise<DeviceStanding>;
+  /**
+   * F5: the live phone's FCM token now, or none; a token is held by one phone at a time, so it is
+   * cleared from any other row first. Answers false when the phone is no longer signed in. Every
+   * sign-out clears the token (the custom migration's trigger), whichever path signs it out.
+   */
+  setPushToken(userId: string, deviceId: string, token: string | null, now: Date): Promise<boolean>;
   /**
    * Signs every phone of the person out when their password changes or is reset, or when they set
    * up an authenticator app, as their website sessions end (SECURITY §2); answers how many were
@@ -217,6 +223,28 @@ export const authDeviceStore: DeviceStore = {
       .where(and(eq(d.userId, userId), isNull(d.revokedAt)))
       .returning({ id: d.id });
     return rows.length;
+  },
+
+  async setPushToken(userId, deviceId, token, now) {
+    return authDb().transaction(async (tx) => {
+      if (token !== null) {
+        await tx
+          .update(d)
+          .set({ pushToken: null })
+          .where(
+            and(
+              eq(d.pushToken, token),
+              or(ne(d.userId, userId), ne(d.deviceId, deviceId)),
+            ),
+          );
+      }
+      const rows = await tx
+        .update(d)
+        .set({ pushToken: token, lastSeenAt: now })
+        .where(and(eq(d.userId, userId), eq(d.deviceId, deviceId), isNull(d.revokedAt)))
+        .returning({ id: d.id });
+      return rows.length > 0;
+    });
   },
 
   async standing(userId, deviceId) {

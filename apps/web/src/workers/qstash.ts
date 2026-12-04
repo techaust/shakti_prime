@@ -129,6 +129,11 @@ export const EVENT_JOB_ROUTES: Readonly<
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
+  // F5: a confirmed visit cancelled; a quality check turned down. `projects.visit.booked` and
+  // `inventory.dispatch.departed` also notify, but each runs its customer's message too, so they
+  // stay on their own event routes.
+  'projects.visit.cancelled': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.qc.rejected': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

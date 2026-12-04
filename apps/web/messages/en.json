@@ -2921,6 +2921,7 @@
       "qcSignedOff": "Quality check signed off",
       "qcRejected": "Quality check sent back",
       "visitBooked": "Site visit booked for the customer",
+      "visitCancelled": "Confirmed site visit cancelled",
       "tallyBatchIngested": "Records arrived from Tally",
       "tallyVouchersTombstoned": "Records removed in Tally",
       "orderPaid": "Order fully paid",
@@ -7086,11 +7087,16 @@
       "eway_bill_lapsing": "An e-way bill on the road lapses soon",
       "eway_bill_lapsed": "An e-way bill on the road has lapsed",
       "agent_acted": "An agent did something on its own for your lead",
-      "agent_demoted": "An agent went back to asking for approval"
+      "agent_demoted": "An agent went back to asking for approval",
+      "visit_assigned": "A visit was booked for you",
+      "visit_cancelled": "A visit of yours was cancelled",
+      "qc_rejected": "A quality check you sent was turned down",
+      "material_dispatched": "Material for your project is on its way"
     },
     "settings": {
       "title": "Notification settings",
       "intro": "Choose which notices you see and which ones also come as alerts on this computer or phone. Everything is on until you change it.",
+      "fieldApp": "The Shakti Field app on your phone follows the same choices and quiet hours for visits, quality checks and material on their way.",
       "kindsHeading": "Kinds of notice",
       "kindsCaption": "Kinds of notice and where they reach you",
       "kind": "Notice",
@@ -7324,6 +7330,22 @@
     "agent_demoted": {
       "title": "An agent needs approval again",
       "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
+    },
+    "visit_assigned": {
+      "title": "Visit booked",
+      "body": "A visit was booked for you, or moved to a new time. Tap to open the project."
+    },
+    "visit_cancelled": {
+      "title": "Visit cancelled",
+      "body": "A visit you were on was cancelled. Tap to open the project."
+    },
+    "qc_rejected": {
+      "title": "Quality check turned down",
+      "body": "A quality check you sent was turned down. Tap to open the project and see what to put right."
+    },
+    "material_dispatched": {
+      "title": "Material on its way",
+      "body": "Material for a project of yours has left the store. Tap to open the project."
     }
   },
   "orders": {

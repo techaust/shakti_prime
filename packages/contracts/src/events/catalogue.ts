@@ -1264,6 +1264,14 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
   },
+  // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
+  'projects.visit.cancelled': {
+    meaning:
+      "A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications.",
+    emittedBy: ['projects.slot.cancel'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema }).strict(),
+  },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.
   'crm.loan.created': {
@@ -1454,7 +1462,8 @@ const eventCatalogue = {
     meaning:
       "A project's submitted quality check was turned down with what to put right; a new one is submitted for the step.",
     emittedBy: ['projects.qc.reject'],
-    subscribed: false,
+    // F5: the person who submitted it is told (the notice `qc_rejected`).
+    subscribed: true,
     payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §7.1).

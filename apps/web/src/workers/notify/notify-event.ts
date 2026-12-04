@@ -9,6 +9,7 @@ import {
 import { executeCommand, notifyEvent } from '@shakti/domain';
 import type { EventHandlerContext } from '../events/registry';
 import { deliverNoticeBatch } from './deliver-notices';
+import type { PhoneSender } from '../../notifications/fcm';
 import type { PushSender } from '../../notifications/push';
 
 type Counts = Omit<Extract<NotifyResult, { outcome: 'done' }>, 'eventId' | 'outcome'>;
@@ -113,6 +114,26 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         agent: AgentRoleKeySchema.parse(p.agent),
         actionType: String(p.actionType),
       };
+    // F5: the field app's kinds.
+    case 'projects.visit.booked':
+      return {
+        ...base,
+        event: 'projects.visit.booked',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+        startsAt: String(p.startsAt),
+      };
+    case 'projects.visit.cancelled':
+      return {
+        ...base,
+        event: 'projects.visit.cancelled',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+      };
+    case 'projects.qc.rejected':
+      return { ...base, event: 'projects.qc.rejected', inspectionId: event.aggregateId };
+    case 'inventory.dispatch.departed':
+      return { ...base, event: 'inventory.dispatch.departed', dispatchId: event.aggregateId };
     case 'crm.loan.rejected':
       return {
         ...base,
@@ -136,6 +157,7 @@ export async function handleNoticeEvent(
   event: DeliveredEvent,
   ctx: EventHandlerContext,
   sender?: PushSender,
+  phoneSender?: PhoneSender,
 ): Promise<Counts> {
   const batch = await executeCommand(
     ctx.principal,
@@ -143,5 +165,9 @@ export async function handleNoticeEvent(
     notifyEvent,
     notifyInputOf(event),
   );
-  return deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId, sender });
+  return deliverNoticeBatch(ctx.principal, batch, {
+    requestId: ctx.requestId,
+    sender,
+    phoneSender,
+  });
 }

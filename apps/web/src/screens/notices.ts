@@ -25,7 +25,7 @@ export interface NoticeLinkFacts {
  * WhatsApp after it lapsed (where its order is, or the re-quote), or sent on WhatsApp but not
  * delivered (where its PDF is), their Agent Inbox for an enquiry passed to them
  * (where its interest and note are, and Done), the order for one held for credit (where the
- * Executive releases it) and for an order whose loan was turned down (where its Loan tab is), the project kept for a cancelled order (where its manager closes it), the chat for a WhatsApp customer waiting for a reply, and the customer's
+ * Executive releases it) and for an order whose loan was turned down (where its Loan tab is), the project kept for a cancelled order (where its manager closes it) and the project of a visit, a turned-down quality check or dispatched material (F5), the chat for a WhatsApp customer waiting for a reply, and the customer's
  * Account 360, in the notice's
  * company, for a lead given to them, a possible duplicate or a late first call.
  */
@@ -46,6 +46,11 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'po_mail_not_sent':
       return `/procurement/orders/${notice.subjectId}` as Route;
     case 'project_order_cancelled':
+    // F5: the project of a visit, a turned-down quality check or dispatched material.
+    case 'visit_assigned':
+    case 'visit_cancelled':
+    case 'qc_rejected':
+    case 'material_dispatched':
       return projectHref(notice.entityId, notice.subjectId);
     // AU1: where the Executive sees the agent's figures and signs off again.
     case 'agent_demoted':
