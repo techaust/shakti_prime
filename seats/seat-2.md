@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 04-12-2026 11:00 UTC
+updated: 04-12-2026 17:40 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -187,3 +187,11 @@ run_file: docs/runs/phase7/dp1b-privacy-coverage.md
 wait_for: report: dp1b-privacy-coverage fixes
 done_when: review: dp1b-privacy-coverage re-checked
 note: Re-check of DP1b's fix round against your review of 04-12 (two high findings). Reproduce high 1 and high 2 again on a fresh database and show both now fail closed (the unfiled upload erased and handed to the worker; the guard naming a new person column on a table with a side), medium 3 with two people on one customer, and each low. Look again at every line the fixes changed in 0373 for a new silent drop against 0370 and 0372. Usage reading is stale: at most 2 agents on this seat.
+
+lane: 365
+role: ahead
+branch: early/r2-returns-surplus
+run_file: docs/runs/phase3/r2-returns-surplus.md
+wait_for: none
+done_when: report: r2-returns-surplus clash-checked
+note: Clash check on the chain tip (not the final prep). Take main in, then origin/prep/rp1b-margins (HP1, J11, #378, AG2 and RP1b: the furthest head prepped in the chain) by a second merge commit, with the merge helpers; renumber the migrations after that branch's last one (0383_ag2_orchestrator_rls). Check every redefinition against the tip's latest bodies: the notice type checks (AG2 0382, 27 kinds), files_purpose_check (HP1 0375 plus J11's handover_kit_pdf in 0377), app.file_purpose_grant() (HP1 0376 plus J11 0378), app.platform_only_permissions() (DP1 0367), agent_note_reversal (AU1 0321 plus AG1's case); keep every line of each. Run integrate.sh parts 1 to 4. Skip the journeys and the Linux baselines: the final re-take after F5 and DP1b remakes them. Fix only what the merge broke. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration prep entry naming both merge commits, the new migration numbers, each redefinition checked and its result, each part's verdict and suite counts, and the final tree. Commit "report: r2-returns-surplus clash-checked" and push to early/r2-returns-surplus only; never push to feat/r2-returns-surplus. Usage reading is stale: at most 2 agents on this seat, one prep at a time.

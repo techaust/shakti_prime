@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 04-12-2026 08:55 UTC
+updated: 04-12-2026 17:40 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -212,3 +212,18 @@ wait_for: none
 done_when: report: ag2-orchestrator ahead-prepped
 note: Continue lane 356's ahead-prep from where it blocked; do not merge again. The lead raised the two budgets on the branch (b9036e0bb: /inbox to 207 kB, /catalogue to 257 kB, each with its measure). Pull the branch, run part 4 again, then the journeys and the Linux baselines for all three projects on fresh databases (update then verify), and write the Integration entry naming the three merge commits and the final tree. The one known flake, procurement.spec.ts:33, is fixed by #378 which this branch holds: if it still fails, report it. Usage reading is stale: at most 2 agents on this seat.
 
+lane: 367
+role: ahead
+branch: early/h4-inventory-home
+run_file: docs/runs/phase3/h4-inventory-home.md
+wait_for: none
+done_when: report: h4-inventory-home clash-checked
+note: Clash check on the chain tip (not the final prep). Take main in, then origin/prep/rp1b-margins (HP1, J11, #378, AG2 and RP1b: the furthest head prepped in the chain) by a second merge commit, with the merge helpers; renumber the migrations after that branch's last one (0383_ag2_orchestrator_rls). Check every redefinition against the tip's latest bodies: the notice type checks (AG2 0382, 27 kinds), files_purpose_check (HP1 0375 plus J11's handover_kit_pdf in 0377), app.file_purpose_grant() (HP1 0376 plus J11 0378), app.platform_only_permissions() (DP1 0367), agent_note_reversal (AU1 0321 plus AG1's case); keep every line of each. Run integrate.sh parts 1 to 4. Skip the journeys and the Linux baselines: the final re-take after F5 and DP1b remakes them. Fix only what the merge broke. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration prep entry naming both merge commits, the new migration numbers, each redefinition checked and its result, each part's verdict and suite counts, and the final tree. Commit "report: h4-inventory-home clash-checked" and push to early/h4-inventory-home only; never push to feat/h4-inventory-home. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
+
+lane: 368
+role: ahead
+branch: early/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: none
+done_when: report: hr4-ca-export clash-checked
+note: Clash check on the chain tip (not the final prep). Take main in, then origin/prep/rp1b-margins (HP1, J11, #378, AG2 and RP1b: the furthest head prepped in the chain) by a second merge commit, with the merge helpers; renumber the migrations after that branch's last one (0383_ag2_orchestrator_rls). Check every redefinition against the tip's latest bodies: the notice type checks (AG2 0382, 27 kinds), files_purpose_check (HP1 0375 plus J11's handover_kit_pdf in 0377), app.file_purpose_grant() (HP1 0376 plus J11 0378), app.platform_only_permissions() (DP1 0367), agent_note_reversal (AU1 0321 plus AG1's case); keep every line of each. Run integrate.sh parts 1 to 4. Skip the journeys and the Linux baselines: the final re-take after F5 and DP1b remakes them. Fix only what the merge broke. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration prep entry naming both merge commits, the new migration numbers, each redefinition checked and its result, each part's verdict and suite counts, and the final tree. Commit "report: hr4-ca-export clash-checked" and push to early/hr4-ca-export only; never push to feat/hr4-ca-export. Usage reading is stale: at most 2 agents on this seat, one prep at a time.

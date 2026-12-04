@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 04-12-2026 10:05 UTC
+updated: 04-12-2026 17:40 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -131,3 +131,11 @@ run_file: docs/runs/phase7/dp1b-privacy-coverage.md
 wait_for: none
 done_when: report: dp1b-privacy-coverage fixes 2
 note: Fix the re-check's finding 9 (d7dc76f6e), the remainder of high 2: in coverage.ts fateCovers(), a 'rows' fate (erase or erasedWhole) covers a person-shaped column only when the entry says every row about the person goes (an allRows flag set only where the SQL deletes or blanks every such row); otherwise the column must be under keeps or checked with why. byPurpose also requires keeps or checked. ownRule stays covering. Classify today's 23 columns again under the stricter rule (the guard must still pass on main's schema), and add the reviewer's four probes (activities.caller_phone, visit_offers.contact_email, files.uploader_phone, webhook_inbox.sender_name) as rolled-back cases that the guard must name. DATABASE §7's guard sentence to match. Then the contracts and db privacy suites, typecheck, lint, the whole-repo pnpm lint. The lead checks this fix itself (no further review lane). Usage reading is stale: at most 2 agents on this seat.
+
+lane: 364
+role: ahead
+branch: early/ag3-chief-of-staff
+run_file: docs/runs/phase6/ag3-chief-of-staff.md
+wait_for: none
+done_when: report: ag3-chief-of-staff clash-checked
+note: Clash check on the chain tip (not the final prep). Take main in, then origin/prep/rp1b-margins (HP1, J11, #378, AG2 and RP1b: the furthest head prepped in the chain) by a second merge commit, with the merge helpers; renumber the migrations after that branch's last one (0383_ag2_orchestrator_rls). Check every redefinition against the tip's latest bodies: the notice type checks (AG2 0382, 27 kinds), files_purpose_check (HP1 0375 plus J11's handover_kit_pdf in 0377), app.file_purpose_grant() (HP1 0376 plus J11 0378), app.platform_only_permissions() (DP1 0367), agent_note_reversal (AU1 0321 plus AG1's case); keep every line of each. Run integrate.sh parts 1 to 4. Skip the journeys and the Linux baselines: the final re-take after F5 and DP1b remakes them. Fix only what the merge broke. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration prep entry naming both merge commits, the new migration numbers, each redefinition checked and its result, each part's verdict and suite counts, and the final tree. Commit "report: ag3-chief-of-staff clash-checked" and push to early/ag3-chief-of-staff only; never push to feat/ag3-chief-of-staff. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
