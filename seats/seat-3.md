@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 04-12-2026 18:30 UTC
+updated: 04-12-2026 22:55 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -218,3 +218,11 @@ run_file: docs/runs/phase5/hr4-ca-export.md
 wait_for: none
 done_when: report: hr4-ca-export clash-checked
 note: Clash check on the chain tip (not the final prep). Take main in, then origin/prep/rp1b-margins (HP1, J11, #378, AG2 and RP1b: the furthest head prepped in the chain) by a second merge commit, with the merge helpers; renumber the migrations after that branch's last one (0383_ag2_orchestrator_rls). Check every redefinition against the tip's latest bodies: the notice type checks (AG2 0382, 27 kinds), files_purpose_check (HP1 0375 plus J11's handover_kit_pdf in 0377), app.file_purpose_grant() (HP1 0376 plus J11 0378), app.platform_only_permissions() (DP1 0367), agent_note_reversal (AU1 0321 plus AG1's case); keep every line of each. Run integrate.sh parts 1 to 4. Skip the journeys and the Linux baselines: the final re-take after F5 and DP1b remakes them. Fix only what the merge broke. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration prep entry naming both merge commits, the new migration numbers, each redefinition checked and its result, each part's verdict and suite counts, and the final tree. Commit "report: hr4-ca-export clash-checked" and push to early/hr4-ca-export only; never push to feat/hr4-ca-export. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
+
+lane: 375
+role: ahead
+branch: prep/h4-inventory-home
+run_file: docs/runs/phase3/h4-inventory-home.md
+wait_for: none
+done_when: report: h4-inventory-home ahead-prepped
+note: Ahead-prep of H4 on AG3's prep head (the chain: everything through F5 and #383 merged → DP1b #384 (waiting for the owner's checks-ok) → AG3 (prep/ag3-chief-of-staff, seat 1, its pictures being made) → H4). prep/h4-inventory-home starts at your seat's clash check (early/h4-inventory-home 02829c874), so its fixes stand; never push to feat/. Take main in, then origin/prep/ag3-chief-of-staff (which holds DP1b and AG3; AG3's migrations end at 0388) by a second merge commit, with the merge helpers. Renumber H4's migrations after 0388, journal times after the tip's. Check every redefinition against the latest body on that head (the notice type checks, files_purpose_check, app.file_purpose_grant(), app.platform_only_permissions(), app.role_may_hold(), and any function DP1b's 0386 or AG3's 0387/0388 redefine that H4 touches); DP1b's privacy coverage register must classify every table H4 adds (say how). Run integrate.sh parts 1 to 4. A page over its js-budget: stop and report the measures (the lead raises it; never edit js-budget.json). Before the journeys, fetch prep/ag3-chief-of-staff again: if seat 1 has pushed more (its pictures and its report), take it in by a third merge commit, then run the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database). Write the Integration entry naming every merge commit, the migration numbers, each redefinition checked, the pictures changed and the final tree. Commit "report: h4-inventory-home ahead-prepped" and push to prep/h4-inventory-home only. Usage reading is stale: at most 1 agent on this seat.
