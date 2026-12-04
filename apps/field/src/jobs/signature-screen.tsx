@@ -1,0 +1,205 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
+import type { Position } from '../capture/capture';
+import { deviceCapture, type Capture } from '../capture/device';
+import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { t } from '../i18n';
+import { useSyncEngine } from '../sync/sync-context';
+import { recordSignature } from './job-actions';
+import { istDay, istTime, stepsOf, useJobRecords } from './job-records';
+import { Card, Heading, PositionLine } from './parts';
+import { devicePhotoFiles, type PhotoFiles } from './photo-files';
+import { hasInk, type Point, type Stroke } from './png';
+
+/** The pad's height on screen; its width is the screen's. */
+const PAD_HEIGHT = 200;
+/** A drawn line's width, in the pad's pixels. */
+const LINE = 3;
+
+/**
+ * The signature pad, drawn with plain React Native and no package (docs/runs/phase4/
+ * f3-field-jobs.md point 7): the touches are kept as strokes of points, and each segment between
+ * two points shows as a thin rotated View. The strokes, not the picture, are what Accept encodes.
+ */
+export function SignaturePad({
+  strokes,
+  onChange,
+  onSize,
+}: {
+  strokes: readonly Stroke[];
+  onChange: (strokes: Stroke[]) => void;
+  onSize: (size: { width: number; height: number }) => void;
+}) {
+  const current = useRef<Stroke[]>([...strokes]);
+  current.current = [...strokes];
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (event) => {
+          const { locationX: x, locationY: y } = event.nativeEvent;
+          onChange([...current.current, [{ x, y }]]);
+        },
+        onPanResponderMove: (event) => {
+          const { locationX: x, locationY: y } = event.nativeEvent;
+          const strokesNow = current.current;
+          const last = strokesNow.at(-1) ?? [];
+          onChange([...strokesNow.slice(0, -1), [...last, { x, y }]]);
+        },
+      }),
+    [onChange],
+  );
+  const segments: { a: Point; b: Point; key: string }[] = [];
+  strokes.forEach((stroke, s) => {
+    stroke.forEach((point, i) => {
+      const previous = i === 0 ? point : stroke[i - 1];
+      if (previous !== undefined) segments.push({ a: previous, b: point, key: `${s}-${i}` });
+    });
+  });
+  return (
+    <View
+      accessibilityLabel={t('signature.pad')}
+      className="overflow-hidden rounded-md border border-border-strong bg-surface"
+      style={{ height: PAD_HEIGHT }}
+      onLayout={(event: LayoutChangeEvent) => {
+        onSize({
+          width: event.nativeEvent.layout.width,
+          height: event.nativeEvent.layout.height,
+        });
+      }}
+      {...responder.panHandlers}
+    >
+      {segments.map(({ a, b, key }) => {
+        const length = Math.max(LINE, Math.hypot(b.x - a.x, b.y - a.y));
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        return (
+          <View
+            key={key}
+            pointerEvents="none"
+            className="absolute bg-text"
+            style={{
+              left: (a.x + b.x) / 2 - length / 2,
+              top: (a.y + b.y) / 2 - LINE / 2,
+              width: length,
+              height: LINE,
+              borderRadius: LINE / 2,
+              transform: [{ rotate: `${String(angle)}rad` }],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * The customer's signature at handover (docs/03-roadmap-appendix/phase4.md §8.4): the customer
+ * signs on the pad with a finger, the person types their name, and Accept keeps the signature as a
+ * PNG on the phone with its place and time, recorded on the job's handover step once sent. A new
+ * signature stands for display at the office, and every one is kept. Works offline.
+ */
+export function SignatureScreen({
+  projectId,
+  owner,
+  onBack,
+  capture = deviceCapture,
+  files = devicePhotoFiles,
+}: {
+  projectId: string;
+  owner: string;
+  onBack: () => void;
+  capture?: Capture;
+  files?: PhotoFiles;
+}) {
+  const engine = useSyncEngine();
+  const [version, setVersion] = useState(0);
+  const records = useJobRecords(engine, owner, version);
+  const project = records.projects.find((p) => p.id === projectId);
+  const handover = stepsOf(records, projectId).find((s) => s.key === 'handover');
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [pad, setPad] = useState({ width: 0, height: PAD_HEIGHT });
+  const [name, setName] = useState('');
+  const [problem, setProblem] = useState<'needsInk' | 'needsName' | undefined>(undefined);
+  const [saving, setSaving] = useState(false);
+  const [position, setPosition] = useState<Position | undefined>(undefined);
+  useEffect(() => {
+    void capture.position().then(setPosition);
+  }, [capture]);
+  const taken = records.signatures.filter((s) => s.projectId === projectId);
+
+  if (project === undefined || handover === undefined) {
+    return (
+      <Screen title={t('signature.title')}>
+        <Body>{t('signature.noHandover')}</Body>
+        <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      </Screen>
+    );
+  }
+
+  const accept = () => {
+    if (!hasInk(strokes)) {
+      setProblem('needsInk');
+      return;
+    }
+    if (name.trim() === '') {
+      setProblem('needsName');
+      return;
+    }
+    setProblem(undefined);
+    setSaving(true);
+    void recordSignature(engine, files, {
+      entityId: project.entityId,
+      projectId,
+      handoverStepId: handover.id,
+      strokes,
+      pad,
+      signerName: name,
+      position,
+      at: capture.now().toISOString(),
+      owner,
+    })
+      .then(() => {
+        setStrokes([]);
+        setName('');
+        setVersion((v) => v + 1);
+      })
+      .finally(() => {
+        setSaving(false);
+      });
+  };
+
+  return (
+    <Screen title={t('signature.title')}>
+      <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      <Body muted>{t('signature.intro')}</Body>
+      <SignaturePad strokes={strokes} onChange={setStrokes} onSize={setPad} />
+      <Button
+        variant="secondary"
+        label={t('signature.clear')}
+        onPress={() => {
+          setStrokes([]);
+        }}
+      />
+      <Field label={t('signature.name')} value={name} onChangeText={setName} maxLength={120} />
+      <PositionLine position={position} />
+      {problem === undefined ? null : <Notice>{t(`signature.${problem}`)}</Notice>}
+      <Button label={t('signature.accept')} pending={saving} onPress={accept} />
+      {taken.length === 0 ? null : (
+        <>
+          <Heading>{t('signature.earlier')}</Heading>
+          {taken.map((s) => (
+            <Card key={s.recordedAt}>
+              <Body>
+                {t('signature.taken', {
+                  name: s.signerName,
+                  time: `${istDay(s.recordedAt)} ${istTime(s.recordedAt)}`,
+                })}
+              </Body>
+            </Card>
+          ))}
+        </>
+      )}
+    </Screen>
+  );
+}

@@ -90,6 +90,8 @@ describe('workshop defaults', () => {
         // FN3 collections
         reminderDays: [0, 3, 7],
         ageingBucketDays: [30, 60, 90],
+        // FN6 job costing: the GST ledgers' names, the lead's decision of 01-12-2026
+        gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
       },
       crm: {
         dispositions: [
@@ -381,6 +383,7 @@ describe('workshop defaults', () => {
         syncPageLimit: 500,
         syncCursorDays: 30,
         finishedProjectDays: 7,
+        visitDaysAhead: 14,
       },
       // F4: HR-1's geofence and the selfie's 90 days; no expense limit until HR-3.
       attendance: { geofenceMetres: 200, selfieDays: 90 },
@@ -401,6 +404,13 @@ describe('workshop defaults', () => {
         callRecordingMonths: 12,
         projectYears: 8,
         agentTraceDays: 30,
+      },
+      // DP1 privacy rights: named defaults pending legal advice.
+      privacy: {
+        requestDueDays: 30,
+        exportExpiryDays: 7,
+        incidentBoardHours: 72,
+        incidentPeopleHours: 72,
       },
     });
   });

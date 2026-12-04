@@ -70,7 +70,9 @@
     "forgotPassword": "Forgot your password?",
     "footerNote": "The business system of the Shakti group, Jaipur.",
     "credit": "© <yearMark>{year}</yearMark> Shakti Prime. Designed and developed by <link>TecHaust Technologies</link>.",
-    "newTab": " (opens in a new tab)"
+    "newTab": " (opens in a new tab)",
+    "privacyNotice": "Privacy notice",
+    "grievanceOfficer": "Grievance officer of {company}: {name}, {email}, {phone}"
   },
   "errors": {
     "knowledge_file_transition_not_allowed": "This file can't do that in its current status. Refresh the page to see where it stands.",
@@ -915,7 +917,38 @@
     "incentive_accrual_missing": "We couldn't find this incentive. Refresh the page to see the month's statement.",
     "incentive_release_metric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
     "incentive_slab_repeated": "Each slab needs its own percentage of the target. Change or remove the repeated one.",
-    "incentive_accrual_transition_not_allowed": "This incentive can't do that in its current status. Refresh the page to see where it stands."
+    "incentive_accrual_transition_not_allowed": "This incentive can't do that in its current status. Refresh the page to see where it stands.",
+    "privacy_request_missing": "We couldn't find this privacy case. Refresh the page and try again.",
+    "privacy_subject_missing": "We couldn't find this person in this company. Check who the case is about and try again.",
+    "privacy_received_in_future": "The day a case reached us can't be later than today. Check the date and try again.",
+    "privacy_request_transition_not_allowed": "This privacy case can't do that in its current status. Refresh the page to see where it stands.",
+    "privacy_answer_missing": "Write what the person is told before you mark the case answered.",
+    "privacy_export_missing": "Prepare the copy of the person's records before you mark this case answered.",
+    "privacy_erasure_missing": "Erase the person's records before you mark this case answered.",
+    "privacy_export_not_access": "Only a case where the person asks to see their records is answered with a copy of them.",
+    "privacy_request_not_in_progress": "Start work on this case first, then try again.",
+    "privacy_incident_missing": "We couldn't find this privacy incident. Refresh the page and try again.",
+    "privacy_incident_closed": "This privacy incident is closed, so it can't change any more.",
+    "privacy_time_in_future": "This time can't be later than now. Check it and try again.",
+    "privacy_time_before_detected": "This time can't be earlier than when the incident was found. Check it and try again.",
+    "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
+    "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
+    "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
+    "dispatch_arrive_delivery_only": "Only a delivery to the site can be recorded as arrived here.",
+    "survey_transition_not_allowed": "This survey has already been submitted, so it can't be changed.",
+    "survey_project_not_active": "This project is on hold or closed, so its survey can't be changed now.",
+    "survey_kind_mismatch": "These answers are for another kind of job. Open the survey again from the job and fill it in.",
+    "survey_edit_no_fields": "Nothing in the survey was changed, so there was nothing to save.",
+    "survey_missing": "This job has no survey yet. Start the survey from the job first.",
+    "survey_incomplete": "Answer every question of the survey before you submit it.",
+    "survey_photo_requirement": "This photo can only be marked as a site photo.",
+    "survey_photo_file": "This photo isn't ready yet or wasn't taken by you. Wait for it to finish uploading, or take it again.",
+    "survey_photo_missing": "We couldn't find this survey photo. Refresh the job to see its photos.",
+    "signature_project_not_active": "This project is on hold or closed, so a signature can't be recorded now.",
+    "signature_no_handover_step": "This project has no handover step, so a signature can't be recorded on it.",
+    "signature_file": "The signature isn't ready yet or wasn't recorded by you. Wait for it to finish uploading, or record it again.",
+    "quote_sizing_changed": "The lead was sized again after this quote was suggested. Make the quote from the new sizing instead.",
+    "quote_lead_quoted": "Someone made a quote for this lead while this one was being worked out, so it was not made. Check that quote before you approve this one."
   },
   "auth": {
     "signIn": {
@@ -925,7 +958,8 @@
       "password": "Password",
       "submit": "Sign in",
       "working": "Signing in…",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "privacyNotice": "Privacy notice"
     },
     "setPassword": {
       "title": "Choose your password",
@@ -1052,7 +1086,9 @@
     "hrAttendanceTeam": "Team attendance",
     "hrOffices": "Offices",
     "hrIncentives": "Incentives",
-    "hrIncentiveRules": "Incentive rules"
+    "hrIncentiveRules": "Incentive rules",
+    "adminPrivacy": "Privacy",
+    "financeJobCosts": "Job costs"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1183,7 +1219,9 @@
       "hrAttendanceTeam": "Your team's days, check-ins to review and corrections to decide.",
       "hrOffices": "The offices and hubs people check in at.",
       "hrIncentives": "What you earned each month, and for HR everyone's.",
-      "hrIncentiveRules": "What each role earns against its monthly target."
+      "hrIncentiveRules": "What each role earns against its monthly target.",
+      "adminPrivacy": "Privacy cases, incidents and the grievance officer",
+      "financeJobCosts": "What each job cost against its budget, and what it earned."
     },
     "progress": {
       "period": {
@@ -2658,7 +2696,27 @@
       "incentiveCancelOrder": "Incentives cancelled with their order",
       "incentiveCopyPartner": "Partner's commission added to the incentives",
       "incentiveConfirmMonth": "Month's incentives confirmed",
-      "incentiveCancel": "Partner's commission cancelled"
+      "incentiveCancel": "Partner's commission cancelled",
+      "privacyRequestLog": "Privacy case logged",
+      "privacyRequestStart": "Privacy case started",
+      "privacyRequestAnswer": "Privacy case answered",
+      "privacyRequestRefuse": "Privacy case refused",
+      "privacyRequestExport": "Copy of records asked for",
+      "privacyExportRecord": "Copy of records prepared",
+      "privacyIncidentRecord": "Privacy incident recorded",
+      "privacyIncidentNotify": "Privacy incident: who was told",
+      "privacyIncidentNote": "Privacy incident step added",
+      "privacyIncidentClose": "Privacy incident closed",
+      "privacyContactSet": "Grievance contact changed",
+      "privacyRequestErase": "Person's records erased",
+      "privacyExportExpire": "Expired copy of records removed",
+      "privacyFilesPurge": "Erased person's file removed from storage",
+      "surveySave": "Survey answers saved",
+      "surveySubmit": "Survey submitted",
+      "surveyPhotoAdd": "Survey photo added",
+      "surveyPhotoRemove": "Survey photo removed",
+      "handoverSign": "Customer's signature recorded",
+      "dispatchArrive": "Arrival recorded at the site"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2784,7 +2842,9 @@
       "documentRequestCreated": "Customer asked for documents",
       "whatsappMediaChecked": "WhatsApp file checked",
       "documentIntakeRejected": "WhatsApp document rejected",
-      "orderUnpaid": "Order owes again"
+      "orderUnpaid": "Order owes again",
+      "privacyExportRequested": "A copy of a person's records was asked for",
+      "privacyFilesErased": "An erased person's files were removed"
     },
     "sheet": {
       "title": "{action}",
@@ -3333,7 +3393,31 @@
       "dcrCertificateNo": "DCR certificate number",
       "accrualCount": "Incentives worked out",
       "releasedCount": "Incentives released",
-      "slabCount": "Slabs"
+      "slabCount": "Slabs",
+      "requestKind": "Asked for",
+      "subjectKind": "About",
+      "receivedOn": "Received on",
+      "requestState": "Status",
+      "exportRequestedAt": "Copy asked for at",
+      "exportRows": "Records in the copy",
+      "exportParts": "Files in the copy",
+      "exportExpiresAt": "Copy can be opened until",
+      "exportAttached": "Copy added to the case",
+      "detectedAt": "Found at",
+      "recordsAffected": "Records affected",
+      "boardDueAt": "Tell the Board by",
+      "peopleDueAt": "Tell the people affected by",
+      "boardNotifiedAt": "Board told at",
+      "peopleNotifiedAt": "People affected told at",
+      "incidentClosed": "Closed",
+      "contactName": "Grievance officer",
+      "erasedRows": "Records erased",
+      "keptRecords": "Kinds of record kept",
+      "stepsRecorded": "Steps recorded",
+      "bytesPending": "Still to be removed from storage",
+      "surveyState": "Survey status",
+      "surveyFields": "Survey answers changed",
+      "requirementCode": "Counts as"
     },
     "values": {
       "percent": "{value}%",
@@ -3766,6 +3850,28 @@
         "proposed": "Waiting to be confirmed",
         "confirmed": "Confirmed",
         "discarded": "Put aside"
+      },
+      "privacyRequestKind": {
+        "access": "See their records",
+        "correction": "Correct their records",
+        "erasure": "Erase their records",
+        "grievance": "Complaint",
+        "consent_withdrawal": "Withdraw consent"
+      },
+      "privacySubjectKind": {
+        "lead": "A lead",
+        "contact": "A customer's person",
+        "employee": "Someone on the staff"
+      },
+      "privacyRequestState": {
+        "received": "Received",
+        "in_progress": "In progress",
+        "answered": "Answered",
+        "refused": "Refused"
+      },
+      "surveyState": {
+        "open": "Being filled in",
+        "submitted": "Submitted"
       }
     }
   },
@@ -5058,7 +5164,8 @@
       "expense_receipt": "Expense receipt",
       "arrival_photo": "Photo of the material at the site",
       "challan_pdf": "Delivery challan",
-      "discom_pack_pdf": "Pack for the electricity company"
+      "discom_pack_pdf": "Pack for the electricity company",
+      "privacy_export": "Copy of a person's records"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -5533,7 +5640,8 @@
       "webhooks": "Messages from other systems",
       "messaging": "WhatsApp",
       "field": "Field app",
-      "tally": "Tally"
+      "tally": "Tally",
+      "privacy": "Privacy"
     },
     "permissions": {
       "crm_lead_read": "See leads",
@@ -5656,7 +5764,11 @@
       "documents_classify": "Sort the documents customers send on WhatsApp",
       "hr_attendance_read": "See the attendance of their team or company",
       "hr_incentive_read": "See incentive statements",
-      "hr_incentives_process": "Work out incentives when a month closes and release them when confirmed"
+      "hr_incentives_process": "Work out incentives when a month closes and release them when confirmed",
+      "privacy_read": "See people's privacy cases and the privacy incidents",
+      "privacy_write": "Answer people's privacy cases, erase their records, and record privacy incidents",
+      "privacy_export_build": "Prepare the copy of a person's records they asked to see",
+      "inventory_dispatch_arrive": "Record the arrival of material at the site of a job"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -6256,7 +6368,16 @@
       "linesIncomplete": "Choose an item and a quantity on every line.",
       "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
       "back": "Back to the customer",
-      "made": "Quote {number} made."
+      "made": "Quote {number} made.",
+      "suggestionFilled": "Filled in from the Sizing and Quote agent's suggestion. Check the lines, then make the quote.",
+      "suggestionApprove": "Filled in from the Sizing and Quote agent's suggestion. Change what you need, then approve it: the quote is made as a draft and is not sent.",
+      "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
+      "suggestionLiveQuote": "This lead already has a quote.",
+      "suggestionSizedAgainNext": "Reject the suggestion in the Agent Inbox, then start a new quote from the new sizing.",
+      "backToInbox": "Back to the Agent Inbox",
+      "startNewQuote": "Start a new quote",
+      "approveLines": "Approve these lines",
+      "suggestionApproved": "Suggestion approved. The draft quote is made."
     },
     "page": {
       "status": "Status",
@@ -6365,12 +6486,15 @@
       "scoreAdjust": "Adjust the score of a new lead",
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
-      "templateRequest": "Send a WhatsApp follow-up"
+      "templateRequest": "Send a WhatsApp follow-up",
+      "quoteCreate": "Make a draft quote from a sizing"
     },
     "fields": {
       "dueAt": "Due",
       "title": "Note on the task",
-      "body": "Reply"
+      "body": "Reply",
+      "lines": "Quote lines",
+      "scheme": "Subsidy scheme"
     },
     "autonomy": {
       "shadow": "Shadow",
@@ -6409,7 +6533,8 @@
         "kind": "Kind of task",
         "ownerId": "Lead for",
         "templateName": "WhatsApp message",
-        "occasion": "Sent for"
+        "occasion": "Sent for",
+        "scheme": "Subsidy scheme"
       },
       "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
@@ -6550,7 +6675,13 @@
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
       "template_not_allowed": "It chose a WhatsApp message this customer may not be sent",
-      "unknown_outcome": "It named a call outcome that was not offered"
+      "unknown_outcome": "It named a call outcome that was not offered",
+      "choice_not_offered": "It named an item or kit that was not offered",
+      "quantity_out_of_bounds": "It gave a quantity outside what the sizing allows",
+      "line_out_of_sizing_bounds": "Its lines did not match the sizing",
+      "amount_in_answer": "Its answer named an amount of money",
+      "cost_in_answer": "Its answer spoke of a price, cost or discount",
+      "quote_not_possible": "The quote it proposed could not be made"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
@@ -6783,6 +6914,16 @@
     "demotionCause": {
       "unedited_share_low": "Too few of its recent actions were kept as it made them",
       "reversed": "A person undid one of its actions"
+    },
+    "quotePanel": {
+      "label": "Suggested quote",
+      "loading": "Working out the suggested quote.",
+      "sizing": "Sizing it rests on",
+      "sizedAgain": "Sized again since this was suggested. Make the quote from the new sizing instead.",
+      "liveQuote": "This lead already has a quote.",
+      "linesCaption": "Suggested lines at the customer's prices",
+      "openBuilder": "Open in quote builder",
+      "change": "Change"
     }
   },
   "knowledge": {
@@ -9320,7 +9461,8 @@
       "subsidy": "Subsidy",
       "qc": "Quality checks",
       "costs": "Costs",
-      "documents": "Documents"
+      "documents": "Documents",
+      "survey": "Survey"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",
@@ -9470,6 +9612,32 @@
       "reverseCharge": "Reverse charge",
       "reversedToast": "Charge reversed.",
       "cut": "Showing the newest {shown} of {count} charges. The total covers every charge."
+    },
+    "survey": {
+      "empty": "No survey yet. The engineer fills it in on the field app at the site.",
+      "states": {
+        "open": "Being filled in",
+        "submitted": "Submitted"
+      },
+      "startedBy": "Started by {name}",
+      "submittedBy": "Submitted on {date} by {name}",
+      "someone": "someone",
+      "answers": "Survey answers",
+      "notAnswered": "Not answered yet",
+      "remarks": "Remarks",
+      "noRemarks": "No remarks",
+      "photos": "Site photos",
+      "noPhotos": "No photos yet.",
+      "photoNumber": "Photo {number}",
+      "sitePhoto": "Counts as a site photo",
+      "openPhoto": "Open photo",
+      "photoNotYours": "Taken by someone else"
+    },
+    "signature": {
+      "signedBy": "Signed by {signer} on {date}, recorded by {name}",
+      "someone": "someone",
+      "earlier": "{count, plural, one {# earlier signature kept} other {# earlier signatures kept}}",
+      "open": "Open signature"
     }
   },
   "projectSteps": {
@@ -10353,6 +10521,158 @@
         "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
         "submit": "Mark as paid"
       }
+    },
+    "jobCosts": {
+      "title": "Job costs",
+      "intro": "What each sales order and its projects cost, set against the budget taken when the order was confirmed, and what the job earned without GST.",
+      "filters": "Choose what to show",
+      "company": "Company",
+      "view": "Show",
+      "views": {
+        "jobs": "Each job",
+        "segment": "Totals by business line",
+        "company": "Totals by company",
+        "engineer": "Totals by engineer"
+      },
+      "from": "Confirmed from",
+      "to": "Confirmed up to",
+      "periodHint": "Leave both dates empty to see this month.",
+      "segment": "Business line",
+      "allSegments": "Every business line",
+      "noSegment": "No business line",
+      "state": "Order status",
+      "allStates": "Every status",
+      "states": {
+        "draft": "Not confirmed yet",
+        "confirmed": "Confirmed",
+        "partially_dispatched": "Partly delivered",
+        "dispatched": "Delivered",
+        "invoiced": "Invoiced",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "apply": "Show",
+      "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>",
+      "oneEngineer": "Only the jobs one engineer visited are shown.",
+      "noEngineerJobs": "Only the jobs no engineer visited are shown.",
+      "everyJob": "Show every job",
+      "caption": "Jobs confirmed in the period, newest first",
+      "empty": "No order was confirmed in this period.",
+      "nextPage": "Next page",
+      "firstPage": "First page",
+      "columns": {
+        "order": "Order",
+        "project": "Project",
+        "customer": "Customer",
+        "segment": "Business line",
+        "budget": "Budget",
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs",
+        "cost": "Total cost",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "notes": "Notes",
+        "group": "Group",
+        "jobs": "Jobs",
+        "noRevenueJobs": "No revenue yet",
+        "budgetIncompleteJobs": "Budget incomplete"
+      },
+      "hidden": "Not shown to you",
+      "none": "None",
+      "noEngineer": "No engineer",
+      "flags": {
+        "noRevenue": "No revenue yet",
+        "budgetIncomplete": "Budget incomplete"
+      },
+      "groupsCaption": "{view} for the orders confirmed in the period",
+      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
+      "totals": "All jobs in the period",
+      "showJobs": "Show the jobs",
+      "tiles": {
+        "cost": "Total cost",
+        "budget": "Budget",
+        "variance": "Material against budget",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "jobs": "Jobs"
+      },
+      "types": {
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs"
+      },
+      "sheet": {
+        "back": "Back to job costs",
+        "intro": "Order {order} of {customer}, confirmed on <time>{day}</time>.",
+        "introNoCustomer": "Order {order}, confirmed on <time>{day}</time>.",
+        "introNotConfirmed": "Order {order}, not confirmed yet.",
+        "figures": "Figures",
+        "byType": "Cost by kind",
+        "projects": "Projects",
+        "noProjects": "This order has no project.",
+        "engineers": "Engineers who visited",
+        "noEngineers": "No engineer has visited this job yet.",
+        "budget": {
+          "title": "Budget",
+          "taken": "Taken on <time>{day}</time>: the order's items at their cost that day.",
+          "incomplete": "Some items had no cost when the budget was taken, so it is incomplete.",
+          "none": "This order has no budget."
+        },
+        "entries": {
+          "title": "Costs",
+          "caption": "Every cost of this job, oldest first",
+          "empty": "No cost has been recorded for this job yet.",
+          "cut": "Only the oldest {count, number} costs of this job are listed here. The figures above count all of its costs.",
+          "columns": {
+            "day": "Day",
+            "type": "Kind of cost",
+            "source": "Where it came from",
+            "note": "Note",
+            "amount": "Amount"
+          }
+        },
+        "revenue": {
+          "title": "Revenue from Tally",
+          "caption": "Sales invoices and credit notes linked to this order",
+          "empty": "No sales invoice is linked to this order yet.",
+          "columns": {
+            "number": "Number",
+            "day": "Date",
+            "kind": "Kind",
+            "taxable": "Value without GST"
+          },
+          "kinds": {
+            "sales": "Sales invoice",
+            "credit_note": "Credit note"
+          },
+          "intro": "Revenue is each sales invoice's value without GST, less its credit notes."
+        }
+      },
+      "sources": {
+        "dispatch": "Goods sent on dispatch {number}",
+        "dispatchUnknown": "Goods sent on a dispatch",
+        "labour": "Labour charge",
+        "contractor": "Contractor's charge",
+        "otherDirect": "Other direct charge",
+        "reversal": "Charge taken back",
+        "expense": "Approved expense",
+        "warrantyReplacement": "Warranty replacement on claim {claim}",
+        "warrantyReplacementUnknown": "Warranty replacement",
+        "warrantyCredit": "Supplier's credit on claim {claim}",
+        "warrantyCreditUnknown": "Supplier's credit on a warranty claim"
+      },
+      "costsTab": {
+        "title": "This job's figures",
+        "intro": "The figures of this project's order with every project of it, as Job costs shows them.",
+        "open": "Open the job sheet"
+      }
     }
   },
   "scan": {
@@ -11185,7 +11505,9 @@
       "ewayBills": "E-way bills",
       "noEwayBills": "No e-way bill is recorded yet.",
       "latest": "the one in use",
-      "validUntil": "Valid until"
+      "validUntil": "Valid until",
+      "arrivalInApp": "Arrival recorded in the field app by",
+      "arrivalSomeone": "Someone on the job"
     },
     "actions": {
       "pick": "Pick",
@@ -11812,5 +12134,533 @@
       "stopSubmit": "Stop rule",
       "stopDone": "Rule stopped."
     }
+  },
+  "privacyExport": {
+    "archiveName": "Records {date}.zip",
+    "noteName": "Read me.txt",
+    "note": {
+      "title": "A copy of your records",
+      "intro": "This is a copy of the records we hold about you, made on {date}. Each file below opens in a spreadsheet.",
+      "part": "{file}: {rows, plural, one {# record} other {# records}}",
+      "none": "We hold no other records about you.",
+      "masked": "To keep your details safe in this copy, phone numbers and identity numbers show only their last four digits, and Aadhaar numbers are never shown. Prices are the ones you were quoted.",
+      "questions": "If anything here is wrong, tell us and we will correct it."
+    },
+    "yes": "Yes",
+    "no": "No",
+    "files": {
+      "people": "People.csv",
+      "phones": "Phone numbers.csv",
+      "customers": "Customer records.csv",
+      "sites": "Sites and addresses.csv",
+      "consents": "Consents.csv",
+      "leads": "Enquiries.csv",
+      "timeline": "Notes and history.csv",
+      "calls": "Calls.csv",
+      "tasks": "Follow-ups.csv",
+      "quotes": "Quotes.csv",
+      "orders": "Orders.csv",
+      "messages": "WhatsApp messages.csv",
+      "warranty_claims": "Warranty claims.csv",
+      "projects": "Projects.csv",
+      "employee": "Staff record.csv",
+      "leave": "Leave.csv",
+      "qualifications": "Enquiry details.csv",
+      "sizings": "Pump and solar sizing.csv",
+      "payments": "Payments.csv",
+      "loans": "Loans.csv",
+      "media": "WhatsApp files.csv",
+      "serials": "Products with serial numbers.csv"
+    },
+    "headers": {
+      "people": {
+        "name": "Name",
+        "email": "Email",
+        "language": "Language",
+        "addedAt": "Added on"
+      },
+      "phones": {
+        "person": "Person",
+        "phone": "Phone number",
+        "primary": "Main number",
+        "whatsapp": "On WhatsApp",
+        "dnd": "On the do-not-disturb list"
+      },
+      "customers": {
+        "name": "Name",
+        "type": "Type",
+        "gstin": "GSTIN",
+        "addedAt": "Added on"
+      },
+      "sites": {
+        "type": "Site",
+        "address": "Address",
+        "village": "Village",
+        "tehsil": "Tehsil",
+        "district": "District",
+        "stateCode": "State code",
+        "pin": "PIN code",
+        "latitude": "Latitude",
+        "longitude": "Longitude"
+      },
+      "consents": {
+        "person": "Person",
+        "channel": "How we contact you",
+        "purpose": "What for",
+        "source": "How you agreed",
+        "textVersion": "Wording agreed to",
+        "givenAt": "Agreed on",
+        "withdrawnAt": "Withdrawn on"
+      },
+      "leads": {
+        "stage": "Stage",
+        "state": "Status",
+        "source": "How you reached us",
+        "createdAt": "Started on",
+        "qualifiedAt": "Qualified on",
+        "anonymisedAt": "Details removed on"
+      },
+      "timeline": {
+        "type": "What happened",
+        "note": "Note",
+        "at": "When"
+      },
+      "calls": {
+        "direction": "Call",
+        "outcome": "Outcome",
+        "startedAt": "When",
+        "seconds": "Length in seconds"
+      },
+      "tasks": {
+        "kind": "Follow-up",
+        "title": "Details",
+        "dueAt": "Due",
+        "state": "Status"
+      },
+      "quotes": {
+        "number": "Quote number",
+        "state": "Status",
+        "total": "Total in rupees",
+        "createdAt": "Made on",
+        "validUntil": "Valid until"
+      },
+      "orders": {
+        "number": "Order number",
+        "state": "Status",
+        "total": "Total in rupees",
+        "createdAt": "Made on"
+      },
+      "messages": {
+        "direction": "Sent or received",
+        "kind": "Kind",
+        "text": "Message",
+        "at": "When"
+      },
+      "warranty_claims": {
+        "number": "Claim number",
+        "state": "Status",
+        "fault": "Fault reported",
+        "createdAt": "Raised on"
+      },
+      "projects": {
+        "number": "Project number",
+        "state": "Status",
+        "segment": "Kind of work",
+        "createdAt": "Started on",
+        "handedOverAt": "Handed over on"
+      },
+      "employee": {
+        "name": "Name",
+        "phone": "Phone number",
+        "office": "Office",
+        "joinedOn": "Joined on",
+        "leftOn": "Left on"
+      },
+      "leave": {
+        "type": "Leave",
+        "fromDate": "From",
+        "toDate": "To",
+        "days": "Days",
+        "state": "Status",
+        "note": "Note",
+        "decisionNote": "Decision note",
+        "askedAt": "Asked on"
+      },
+      "qualifications": {
+        "pumpDepthFt": "Pump depth (feet)",
+        "requiredHp": "Pump power (HP)",
+        "monthlyBill": "Monthly electricity bill in rupees",
+        "roofAreaSqFt": "Roof area (square feet)",
+        "sanctionedLoadKw": "Sanctioned load (kW)",
+        "consumerNo": "Electricity consumer number"
+      },
+      "sizings": {
+        "kind": "Sizing",
+        "inputs": "What was entered",
+        "withinLimits": "Within limits",
+        "at": "When"
+      },
+      "payments": {
+        "order": "Order number",
+        "label": "Payment",
+        "amount": "Amount in rupees",
+        "paid": "Paid in rupees",
+        "state": "Status",
+        "dueOn": "Due on"
+      },
+      "loans": {
+        "lender": "Lender",
+        "amount": "Amount asked in rupees",
+        "sanctioned": "Amount sanctioned in rupees",
+        "state": "Status",
+        "createdAt": "Applied on"
+      },
+      "media": {
+        "at": "Sent on",
+        "file": "File in this archive"
+      },
+      "serials": {
+        "product": "Product",
+        "serialNo": "Serial number",
+        "deliveredAt": "Delivered on",
+        "warrantyUntil": "Warranty until"
+      }
+    },
+    "mediaFile": "WhatsApp files/{n}-{date}.{ext}"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "What people ask about their own records, privacy incidents, and who people can complain to.",
+    "caption": "Privacy cases",
+    "companiesLabel": "Company",
+    "viewsLabel": "Which cases",
+    "views": {
+      "open": "Open ({shown})",
+      "all": "All ({shown})"
+    },
+    "incidentsLink": "Incidents",
+    "emptyOpen": "No open cases. A case appears here when you log one.",
+    "empty": "No cases yet. Log one when someone asks about their records.",
+    "back": "All cases",
+    "overdue": "Overdue",
+    "receivedOn": "Received {date}",
+    "personHidden": "Not shown to you",
+    "personErased": "Details erased",
+    "columns": {
+      "case": "Case",
+      "person": "About",
+      "due": "Due by",
+      "state": "Status"
+    },
+    "contact": {
+      "title": "Grievance officer",
+      "missing": "{company} has not named its grievance officer yet, so the privacy notice shows no one to contact. Add the person the company has named.",
+      "shown": "{name}, {email}, {phone}. Shown on the privacy notice and the home page.",
+      "addOfficer": "Add grievance officer",
+      "editOfficer": "Change"
+    },
+    "kinds": {
+      "access": "See their records",
+      "correction": "Correct their records",
+      "erasure": "Erase their records",
+      "grievance": "Complaint",
+      "consent_withdrawal": "Withdraw consent"
+    },
+    "subjects": {
+      "lead": "A lead",
+      "contact": "A customer's person",
+      "employee": "Someone on the staff"
+    },
+    "states": {
+      "received": "Received",
+      "in_progress": "In progress",
+      "answered": "Answered",
+      "refused": "Refused"
+    },
+    "kept": {
+      "customer": "The customer's name, GSTIN and billing state, which the kept orders, projects, warranty claims, loans or products name",
+      "sites": "The sites named on the kept orders, projects or warranty claims",
+      "quotes": "The quotes that became the kept orders",
+      "orders": "Orders that were dispatched, invoiced or paid",
+      "proformas": "Proformas issued for those orders",
+      "payments": "Payments received",
+      "loans": "Loans for the customer's orders",
+      "projects": "Projects",
+      "warranty_claims": "Warranty claims",
+      "serials": "Products with serial numbers delivered to the customer",
+      "consents": "Records of consent",
+      "audit_trail": "The record of who did what, without personal details",
+      "staff_record": "The staff record",
+      "leave": "Leave records"
+    },
+    "why": {
+      "tax_records": "tax and accounting records the law requires us to keep",
+      "payments": "payment records the law requires us to keep",
+      "warranty": "needed to honour the warranty",
+      "stock_ledger": "part of the stock records",
+      "consent_proof": "proof of what the person agreed to and when they withdrew",
+      "audit_trail": "the law requires a record of changes",
+      "staff_records": "employment records the law requires us to keep"
+    },
+    "parts": {
+      "people": "People",
+      "phones": "Phone numbers",
+      "customers": "Customer records",
+      "sites": "Sites and addresses",
+      "consents": "Consents",
+      "leads": "Enquiries",
+      "timeline": "Notes and history",
+      "calls": "Calls",
+      "tasks": "Follow-ups",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "messages": "WhatsApp messages",
+      "warranty_claims": "Warranty claims",
+      "projects": "Projects",
+      "employee": "Staff record",
+      "leave": "Leave",
+      "qualifications": "Enquiry details",
+      "sizings": "Pump and solar sizing",
+      "payments": "Payments",
+      "loans": "Loans",
+      "media": "WhatsApp files",
+      "serials": "Products with serial numbers"
+    },
+    "erased": {
+      "notes": "{count, plural, one {# note} other {# notes}}",
+      "phones": "{count, plural, one {# phone number} other {# phone numbers}}",
+      "messages": "{count, plural, one {# WhatsApp message} other {# WhatsApp messages}}",
+      "people": "{count, plural, one {# person's name and email} other {# people's names and emails}}",
+      "sites": "{count, plural, one {# site address} other {# site addresses}}",
+      "customers": "{count, plural, one {# customer record} other {# customer records}}",
+      "leads": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "files": "{count, plural, one {# file: a quote not kept, a WhatsApp file or a call recording} other {# files: quotes not kept, WhatsApp files and call recordings}}",
+      "qualifications": "{count, plural, one {# set of enquiry details (consumer number and bill)} other {# sets of enquiry details (consumer numbers and bills)}}",
+      "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}"
+    },
+    "case": {
+      "title": "{kind}",
+      "receivedBy": "Received {date} by {company}",
+      "started": "Work on this case has started.",
+      "person": "About",
+      "due": "Due by",
+      "details": "What they asked",
+      "handledBy": "Handled by",
+      "notTaken": "No one yet",
+      "answerShown": "What they were told",
+      "refusedReason": "Why it was refused",
+      "dueNote": "The due date is a working period the company has set until its legal adviser confirms it.",
+      "correctionNote": "Make each correction on the person's own record, then mark this case answered with what you changed.",
+      "markAnswered": "Mark answered",
+      "refuseCase": "Refuse",
+      "startWork": "Start work"
+    },
+    "copy": {
+      "title": "Copy of their records",
+      "none": "No copy yet. Prepare one, then download it and send it to the person.",
+      "startFirst": "Start work on this case to prepare a copy.",
+      "expired": "The last copy could be opened until {date} and has been removed. Prepare a new one if you need it.",
+      "preparing": "Being prepared since {at}. This takes a minute or two.",
+      "ready": "Ready to download until {until}. Phone and identity numbers show only their last four digits.",
+      "part": "{part}: {count, plural, one {# record} other {# records}}",
+      "asked": "The copy is being prepared.",
+      "checkAgain": "Check again",
+      "prepareCopy": "Prepare a copy",
+      "prepareNewCopy": "Prepare a new copy",
+      "downloadCopy": "Download the copy"
+    },
+    "erasure": {
+      "title": "Erasing their records",
+      "notYet": "Their records are not erased yet. Records the law requires us to keep stay, and the answer lists them.",
+      "startFirst": "Start work on this case to erase their records.",
+      "done": "Erased on {at}.",
+      "erasedTitle": "What was erased",
+      "nothingErased": "Nothing could be erased: every record is one the law requires us to keep.",
+      "keptTitle": "What was kept, and why",
+      "keptLine": "{record}: {why}",
+      "eraseRecords": "Erase their records"
+    },
+    "dialogs": {
+      "logTitle": "Log a privacy case",
+      "logIntro": "Record what the person asked for as it reached the company: by letter, email, phone or in person.",
+      "kind": "They ask to",
+      "subjectKind": "The person is",
+      "find": "Find the person",
+      "findHelper": {
+        "lead": "Type the customer's name.",
+        "contact": "Type their name or the last digits of their phone.",
+        "employee": "Type their name."
+      },
+      "findButton": "Find",
+      "subjectMissing": "Find the person and choose them from the list.",
+      "noMatches": "No one matches. Check the spelling, or try the last digits of their phone.",
+      "matches": "Choose the person",
+      "phoneEnding": "phone ending {digits}",
+      "receivedOn": "Reached us on",
+      "receivedOnHelper": "The day it arrived. The due date follows from it.",
+      "receivedOnMissing": "Enter the day it reached us.",
+      "details": "What they asked",
+      "detailsHelper": "In your own words. Leave out identity numbers.",
+      "detailsInvalid": "Write between 3 and 2,000 characters.",
+      "logSubmit": "Log case",
+      "logged": "Case logged.",
+      "answerTitle": "Mark this case answered",
+      "answerIntro": "Write what the person was told, and what was done.",
+      "answerLabel": "What they were told",
+      "answerInvalid": "Write between 3 and 2,000 characters.",
+      "answerSubmit": "Mark answered",
+      "answered": "Case answered.",
+      "refuseTitle": "Refuse this case",
+      "refuseIntro": "Write the reason as the person is told it.",
+      "refuseLabel": "Why it is refused",
+      "refuseInvalid": "Write the reason in a few words, up to five hundred characters.",
+      "refuseSubmit": "Refuse case",
+      "refused": "Case refused.",
+      "eraseTitle": "Erase this person's records",
+      "eraseIntro": "This erases the records we hold about {person}.",
+      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company.",
+      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
+      "eraseFinal": "This can't be undone.",
+      "eraseConfirmLabel": "Confirm",
+      "eraseConfirm": "I understand the records can't be brought back.",
+      "eraseConfirmMissing": "Tick the box to confirm.",
+      "eraseSubmit": "Erase records",
+      "erased": "Their records are erased.",
+      "contactTitle": "Grievance officer",
+      "contactIntro": "The person {company} has named for privacy complaints. They appear on the privacy notice and the home page.",
+      "contactName": "Name",
+      "contactNameInvalid": "Enter their name.",
+      "contactEmail": "Email",
+      "contactEmailInvalid": "Enter an email address such as name@company.com.",
+      "contactPhone": "Phone",
+      "contactPhoneInvalid": "Enter a phone number with at least 10 digits.",
+      "contactSubmit": "Save",
+      "contactSaved": "Grievance officer saved.",
+      "incidentTitle": "Record a privacy incident",
+      "incidentIntro": "Record a leak or loss of personal details as soon as it is found.",
+      "detectedAt": "Found at",
+      "detectedAtInvalid": "Enter the day and time it was found.",
+      "nature": "What happened",
+      "natureHelper": "What was exposed, how, and to whom.",
+      "natureInvalid": "Write between 3 and 2,000 characters.",
+      "recordsAffected": "Records affected",
+      "recordsInvalid": "Enter a whole number, 0 or more.",
+      "incidentSubmit": "Record incident",
+      "incidentRecorded": "Incident recorded.",
+      "told": {
+        "board": "When was the Board told?",
+        "people": "When were the people affected told?"
+      },
+      "toldIntro": "Enter when it happened. This can't be changed afterwards.",
+      "toldAt": "Told at",
+      "toldAtInvalid": "Enter the day and time.",
+      "toldSubmit": "Save",
+      "toldSaved": "Saved.",
+      "stepTitle": "Add a step",
+      "stepIntro": "Record what was done, so anyone can follow it later.",
+      "closeTitle": "Close this incident",
+      "closeIntro": "Record the last step. A closed incident can't change.",
+      "step": "What was done",
+      "stepInvalid": "Write between 3 and 1,000 characters.",
+      "stepSubmit": "Add step",
+      "closeSubmit": "Close incident",
+      "stepSaved": "Step added.",
+      "closed": "Incident closed."
+    },
+    "incidents": {
+      "title": "Privacy incidents",
+      "intro": "Leaks or losses of personal details, who has been told, and every step taken.",
+      "caption": "Privacy incidents",
+      "companiesLabel": "Company",
+      "casesLink": "Back to privacy cases",
+      "record": "Record incident",
+      "deadlinesNote": "The times to tell the Data Protection Board and the people affected are working periods the company has set until its legal adviser confirms them.",
+      "empty": "No privacy incidents recorded.",
+      "columns": {
+        "found": "Found",
+        "records": "Records",
+        "board": "Board",
+        "people": "People affected",
+        "state": "Status"
+      },
+      "toldAt": "Told {at}",
+      "toldBy": "Tell by {at}",
+      "late": "Late",
+      "open": "Open",
+      "closed": "Closed",
+      "back": "All incidents",
+      "tellBoard": "Board told",
+      "tellPeople": "People told",
+      "addStep": "Add step",
+      "close": "Close incident",
+      "pageTitle": "Privacy incident",
+      "foundAt": "Found {at} at {company}",
+      "fields": {
+        "nature": "What happened",
+        "records": "Records affected",
+        "board": "Data Protection Board",
+        "people": "People affected"
+      },
+      "stepsTitle": "Steps taken",
+      "noSteps": "No steps recorded yet.",
+      "stepBy": "{at}, {name}"
+    },
+    "logCase": "Log a case"
+  },
+  "privacyNotice": {
+    "metaTitle": "Privacy notice · Shakti Prime",
+    "title": "Privacy notice",
+    "intro": "This notice explains how the companies of the Shakti group (Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF) use the personal details of customers, people who contact us and staff, and how you can use your rights under India's Digital Personal Data Protection Act, 2023.",
+    "sections": {
+      "collect": {
+        "heading": "What we collect",
+        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; and when you agreed to be contacted. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+      },
+      "why": {
+        "heading": "Why we use it",
+        "body": "To answer your enquiry, prepare quotes, deliver and install what you buy, handle payments, subsidies, loans and warranty, and keep the records the law requires. We call or message you only for what you agreed to, and we stop when you ask."
+      },
+      "who": {
+        "heading": "Who sees it",
+        "body": "Only our staff who need it for their work, each seeing only what their role allows. Service providers store our records in India, send our messages and connect our calls, and help our staff with AI tools; some of these providers are outside India. Before any text reaches an AI tool, phone numbers, identity numbers and bank details are taken out of it. We do not sell your details."
+      },
+      "keep": {
+        "heading": "How long we keep it",
+        "items": {
+          "tax": "Bills, orders that were dispatched or invoiced, proformas and payments: 8 years.",
+          "kyc": "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents: for the life of the project and 8 years after it.",
+          "recordings": "Recordings of calls: 12 months. The written transcript and summary of a call stay after its recording is removed.",
+          "media": "Photos and documents you send on WhatsApp: 3 years. The text of the messages stays.",
+          "enquiries": "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you.",
+          "audit": "The record of who changed what, and when: 8 years."
+        }
+      },
+      "rights": {
+        "heading": "Your rights",
+        "body": "You can ask us to show you the records we hold about you, to correct them, or to erase them, apart from records the law requires us to keep. You can withdraw your consent at any time, and you can complain to us. We reply to you in writing."
+      },
+      "how": {
+        "heading": "How to use them",
+        "withContact": "Write to or call the grievance officer of the company you deal with, named below. We may ask you to show who you are before we act.",
+        "withoutContact": "Tell any of our staff, who will pass it on to the right person. We may ask you to show who you are before we act."
+      },
+      "board": {
+        "heading": "If you are not satisfied",
+        "body": "If you are not satisfied with our reply, you can complain to the Data Protection Board of India."
+      },
+      "breach": {
+        "heading": "If your details are put at risk",
+        "body": "If a leak or loss puts your details at risk, we tell you and the Data Protection Board, and say what we are doing about it."
+      }
+    },
+    "contactsHeading": "Grievance officers",
+    "contactLine": "{company}: {name}, {email}, {phone}",
+    "home": "Shakti Prime home"
+  },
+  "fieldPhotos": {
+    "taken": "Taken {time} at {lat}, {lng}, within {metres} metres",
+    "takenAt": "Taken {time} at {lat}, {lng}",
+    "noPosition": "Taken {time}, with no position recorded",
+    "noPlace": "No place or time recorded"
   }
 }

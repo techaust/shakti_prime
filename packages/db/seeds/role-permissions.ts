@@ -149,6 +149,15 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     inventory_manager: 'entity',
     project_manager: 'entity',
   },
+  // F3: the field engineer records the arrival at their own job's site (phase4 §4); every holder
+  // of inventory.dispatch.write holds it for the company, so nobody loses the arrival photo.
+  'inventory.dispatch.arrive': {
+    ...EXEC,
+    general_manager: 'entity',
+    inventory_manager: 'entity',
+    project_manager: 'entity',
+    field_engineer: 'own',
+  },
   'inventory.eway.write': { ...EXEC, inventory_manager: 'entity', accounts: 'entity' },
   'inventory.warranty.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.po.write': { ...EXEC, inventory_manager: 'entity' },
@@ -442,6 +451,12 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
   // role holds it (SECURITY §3.3).
   'finance.milestones.process': {},
+  // DP1: a person's rights requests and the privacy incidents, read by the Executive and the
+  // General Manager for their company and answered by the Executive alone (privacy.write is
+  // Executive-only); the export of a person's records is the platform's (SECURITY §3.3).
+  'privacy.read': { ...EXEC, general_manager: 'entity' },
+  'privacy.write': { ...EXEC },
+  'privacy.export.build': {},
   // J7: the platform's filing of a customer's WhatsApp document, or its queueing for a person; no
   // person's role holds it (SECURITY §3.3).
   'documents.classify': {},

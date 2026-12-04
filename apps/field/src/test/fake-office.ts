@@ -74,8 +74,100 @@ export function projectRecord(siteId: string): Record<string, unknown> {
     holdReason: null,
     cancelReason: null,
     assigneeIds: [PERSON],
+    // F3: the customer's phone's last four digits and the Project Manager's name.
+    customerPhoneLast4: '4321',
+    managerName: 'Meena Sharma',
   };
 }
+
+// ---- F3 field jobs in the app ------------------------------------------------------------------
+
+/** F3: a step of a project with its own key, as the office sends it. */
+export function stepRecord(projectId: string, position: number, key: string) {
+  return { ...milestoneRecord(projectId, position), key };
+}
+
+/** F3: a booked visit of the person to a project's step. */
+export function slotRecord(
+  projectId: string,
+  milestoneId: string,
+  startsAt: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    entityId: ENTITY,
+    projectId,
+    milestoneId,
+    engineerId: PERSON,
+    crewId: null,
+    startsAt,
+    endsAt: new Date(Date.parse(startsAt) + 2 * 60 * 60 * 1000).toISOString(),
+    travelMin: 20,
+    state: 'confirmed',
+    doneAt: null,
+    ...extra,
+  };
+}
+
+/** F3: a step's checklist with a yes or no item and a photo item. */
+export function checklistRecord(checklistId: string, stepKey: string): Record<string, unknown> {
+  return {
+    checklistId,
+    entityId: ENTITY,
+    segment: 'farmer_pumps',
+    stepKey,
+    version: 1,
+    items: [
+      { key: 'earthing', label: 'Earthing done', kind: 'yes_no', min: null, max: null },
+      {
+        key: 'panel_photo',
+        label: 'Photo of the panel',
+        kind: 'photo_required',
+        min: null,
+        max: null,
+      },
+    ],
+  };
+}
+
+/** F3: a delivery to the project that left the store, with a pump and its serial. */
+export function materialRecord(projectId: string): Record<string, unknown> {
+  return {
+    entityId: ENTITY,
+    projectId,
+    dispatchNo: 7,
+    challanNo: 'SMP/DC/2026-27/0007',
+    state: 'in_transit',
+    departedAt: '2026-11-28T03:30:00.000Z',
+    deliveredAt: null,
+    vehicleNo: 'RJ01AB1234',
+    driverName: 'Suresh',
+    arrivalRecorded: false,
+    lines: [
+      {
+        itemId: '01990000-0000-7000-8000-0000000000a1',
+        sku: 'PUMP-5HP',
+        name: 'Submersible pump 5 HP',
+        unit: 'nos',
+        qty: '1.000',
+        serialNos: ['SP5-0001'],
+      },
+    ],
+  };
+}
+
+/** F3: the pump survey's fields, each answered before it is submitted. */
+const PUMP_FIELDS = [
+  'pumpType',
+  'drive',
+  'pipeMaterial',
+  'staticLevelM',
+  'drawdownM',
+  'deliveryHeightM',
+  'pipeLengthM',
+  'pipeInnerDiameterMm',
+  'flowLph',
+];
 
 /** The person's company, as the office sends it in the reference data. */
 export function companyRecord(): Record<string, unknown> {
@@ -125,11 +217,14 @@ export function siteRecord(accountId: string): Record<string, unknown> {
 
 const ok = <T>(data: T): ApiResult<T> => ({ ok: true, data });
 
-/** F4: an upload as the office's `files` row holds it. */
+/**
+ * F4: an upload as the office's `files` row holds it: `pending` until `complete`, then `scanning`
+ * while its checks run, then `ready`, or `rejected` when the checks refuse it.
+ */
 interface Upload {
   fileId: string;
   photo: PhotoUpload;
-  status: 'pending' | 'scanning';
+  status: 'pending' | 'scanning' | 'ready' | 'rejected';
   /** The store holds the bytes the upload declared. */
   stored: boolean;
   /** The idempotency key of the `complete` that was applied. */
@@ -155,10 +250,21 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   const sends: { fileId: string; afterComplete: boolean }[] = [];
   const missingOnPhone = new Set<string>();
   const checkIns = new Map<string, Record<string, unknown>>();
-  /** The files usable in a command: those whose upload was completed. */
+  /** F3: the customers' signatures recorded, by the phone's id. */
+  const signatures = new Map<string, Record<string, unknown>>();
+  /**
+   * The files usable in a command, as the office's commands and policies take them (F4's
+   * `assertOwnUpload()`, F3's commands): those whose upload completed and whose checks have not
+   * refused them, the checks still running or not.
+   */
   const fileIds = () =>
-    new Set([...uploads.values()].filter((u) => u.status === 'scanning').map((u) => u.fileId));
+    new Set(
+      [...uploads.values()]
+        .filter((u) => u.status !== 'pending' && u.status !== 'rejected')
+        .map((u) => u.fileId),
+    );
   let loseNextComplete = false;
+  let failNextPresign = false;
   let spoilNextSend = false;
   let online = true;
   let loseNextAnswer = false;
@@ -286,8 +392,216 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     }
   }
 
+  /** F3: the job commands, as the office plays them. */
+  function runJobs(command: SyncCommand, by: string): SyncCommandResult | undefined {
+    const base = { idempotencyKey: command.idempotencyKey, id: command.id };
+    const input = command.input;
+    const effect = () =>
+      effects.push({ key: command.idempotencyKey, name: command.name, recordId: command.id });
+    const applied = (output: Record<string, unknown> = { id: command.id }): SyncCommandResult => ({
+      ...base,
+      status: 'applied',
+      output,
+    });
+    const refused = (
+      code: 'validation_failed' | 'not_found' | 'conflict',
+      reason: string,
+    ): SyncCommandResult => ({
+      ...base,
+      status: 'rejected',
+      error: { code, reason },
+    });
+    const surveyOf = (projectId: unknown) =>
+      [...records.values()].find(
+        (r) => r.collection === 'surveys' && r.record.projectId === projectId,
+      );
+    switch (command.name) {
+      case 'projects.survey.save': {
+        const found = surveyOf(input.projectId);
+        if (found !== undefined && found.record.state !== 'open') {
+          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
+        }
+        const id = found?.id ?? String(input.surveyId);
+        const answers = { ...((found?.record.answers ?? {}) as Record<string, unknown>) };
+        const sent = (input.answers ?? {}) as Record<string, unknown>;
+        const editedAt = (input.editedAt ?? {}) as Record<string, string>;
+        const fieldStamps = stamps.get(id) ?? new Map<string, Stamp>();
+        const kept: string[] = [];
+        for (const [field, at] of Object.entries(editedAt)) {
+          const stamp = fieldStamps.get(field);
+          if (
+            stamp !== undefined &&
+            stamp.by !== by &&
+            stamp.at > Math.min(Date.parse(at), clock) &&
+            sent[field] !== answers[field]
+          ) {
+            kept.push(field);
+            continue;
+          }
+          if (sent[field] !== answers[field]) fieldStamps.set(field, { at: clock, by });
+          answers[field] = sent[field];
+        }
+        stamps.set(id, fieldStamps);
+        const record = {
+          entityId: ENTITY,
+          projectId: input.projectId,
+          kind: 'pump',
+          state: 'open',
+          answers,
+          answeredAt: Object.fromEntries(
+            [...fieldStamps].map(([f, st]) => [f, new Date(st.at).toISOString()]),
+          ),
+          engineerId: found?.record.engineerId ?? by,
+          submittedAt: null,
+          submittedBy: null,
+        };
+        put('surveys', id, record);
+        effect();
+        return kept.length === 0
+          ? applied({ id, newerOnServer: [] })
+          : {
+              ...base,
+              status: 'conflict',
+              reason: 'field_newer_on_server',
+              server: record,
+              fields: kept.sort(),
+            };
+      }
+      case 'projects.survey.submit': {
+        const found = surveyOf(input.projectId);
+        if (found === undefined) return refused('not_found', 'survey_missing');
+        if (found.record.state !== 'open') {
+          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
+        }
+        const answers = found.record.answers as Record<string, unknown>;
+        if (PUMP_FIELDS.some((f) => answers[f] === undefined)) {
+          return refused('validation_failed', 'survey_incomplete');
+        }
+        put('surveys', found.id, {
+          ...found.record,
+          state: 'submitted',
+          submittedAt: new Date(clock).toISOString(),
+          submittedBy: by,
+        });
+        effect();
+        return applied();
+      }
+      case 'projects.survey.photo.add':
+      case 'projects.survey.photo.remove': {
+        const found = surveyOf(input.projectId);
+        if (found === undefined) return refused('not_found', 'survey_missing');
+        if (found.record.state !== 'open') {
+          return { ...base, status: 'conflict', reason: 'state_changed', server: null };
+        }
+        if (command.name === 'projects.survey.photo.add') {
+          if (!fileIds().has(String(input.fileId))) {
+            return refused('validation_failed', 'survey_photo_file');
+          }
+          if (!records.has(String(input.photoId))) {
+            put('survey_photos', String(input.photoId), {
+              entityId: ENTITY,
+              projectId: input.projectId,
+              surveyId: found.id,
+              fileId: input.fileId,
+              requirementCode: input.requirementCode ?? null,
+              addedBy: by,
+              addedAt: new Date(clock).toISOString(),
+              removedAt: null,
+            });
+            effect();
+          }
+          return applied();
+        }
+        const photo = records.get(String(input.photoId));
+        if (photo === undefined) return refused('not_found', 'survey_photo_missing');
+        put('survey_photos', photo.id, {
+          ...photo.record,
+          removedAt: new Date(clock).toISOString(),
+        });
+        effect();
+        return applied();
+      }
+      case 'projects.qc.submit': {
+        // J6's own refusal, answered with its reason (`SyncCommandSpec.refusals`): a newer
+        // version of the step's checklist was published since the phone pulled it.
+        const newest = [...records.values()]
+          .filter((r) => r.collection === 'checklists' && r.record.stepKey === input.milestoneKey)
+          .map((r) => r.record.checklistId);
+        if (newest.length > 0 && !newest.includes(input.checklistId)) {
+          return refused('conflict', 'qc_checklist_changed');
+        }
+        const answers = (input.answers ?? []) as { key: string; value: unknown }[];
+        const photos = answers.flatMap((a) =>
+          Array.isArray(a.value) ? (a.value as string[]) : [],
+        );
+        if (photos.some((p) => !fileIds().has(p)))
+          return refused('validation_failed', 'qc_photo_missing');
+        const id = officeId();
+        put('qc_inspections', id, {
+          entityId: ENTITY,
+          projectId: input.projectId,
+          milestoneId: command.id,
+          checklistId: input.checklistId,
+          state: 'submitted',
+          answers,
+          submittedAt: new Date(clock).toISOString(),
+          submittedBy: by,
+          decidedAt: null,
+          rejectReason: null,
+        });
+        effect();
+        return applied({ id });
+      }
+      case 'inventory.dispatch.arrive': {
+        const found = records.get(String(input.dispatchId));
+        if (found === undefined)
+          return { ...base, status: 'conflict', reason: 'record_removed', server: null };
+        if (found.record.state !== 'in_transit') {
+          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
+        }
+        if (!fileIds().has(String(input.arrivalPhotoFileId))) {
+          return refused('validation_failed', 'arrival_photo_missing');
+        }
+        put('material_issues', found.id, {
+          ...found.record,
+          state: 'delivered',
+          deliveredAt: new Date(clock).toISOString(),
+          arrivalRecorded: true,
+        });
+        effect();
+        return applied({ dispatchId: found.id, state: 'delivered' });
+      }
+      case 'projects.handover.sign': {
+        if (!fileIds().has(String(input.fileId)))
+          return refused('validation_failed', 'signature_file');
+        if (!signatures.has(String(input.signatureId))) {
+          signatures.set(String(input.signatureId), input);
+          effect();
+        }
+        return applied({ id: input.signatureId });
+      }
+      case 'projects.slot.done': {
+        const found = records.get(String(input.slotId));
+        if (found === undefined)
+          return { ...base, status: 'conflict', reason: 'record_removed', server: null };
+        if (found.record.state !== 'confirmed') {
+          return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
+        }
+        put('schedule_slots', found.id, {
+          ...found.record,
+          state: 'done',
+          doneAt: new Date(clock).toISOString(),
+        });
+        effect();
+        return applied();
+      }
+      default:
+        return undefined;
+    }
+  }
+
   function run(command: SyncCommand, by: string): SyncCommandResult {
-    const captured = runCapture(command);
+    const captured = runCapture(command) ?? runJobs(command, by);
     if (captured !== undefined) return captured;
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
     const stored = records.get(command.id);
@@ -388,6 +702,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   /** F4: `/files/presign`, keyed by the photo's local id: the same file, a fresh address. */
   function presign(photo: PhotoUpload): ApiResult<SignedUpload> {
     if (!online) return { ok: false, reason: 'offline' };
+    if (failNextPresign) {
+      failNextPresign = false;
+      return { ok: false, reason: 'internal', status: 503 };
+    }
     const upload = uploads.get(photo.localId) ?? {
       fileId: officeId(),
       photo,
@@ -425,7 +743,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     if (!online) return { ok: false, reason: 'offline' };
     const upload = [...uploads.values()].find((u) => u.fileId === fileId);
     if (upload === undefined) return { ok: false, reason: 'file_missing', status: 404 };
-    if (upload.status === 'scanning') {
+    if (upload.status !== 'pending') {
       return upload.completeKey === key
         ? ok({ fileId })
         : { ok: false, reason: 'file_upload_transition_not_allowed', status: 409 };
@@ -447,6 +765,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     uploads,
     sends,
     checkIns,
+    signatures,
     put,
     /** A record leaves the person's work: removed here, and every older cursor expires. */
     remove(id: string) {
@@ -462,6 +781,20 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       stamps.set(id, fieldStamps);
       put('customer_sites', id, { ...stored.record, ...fields });
     },
+    /** F3: the office changes survey answers, as a person at the office does. */
+    editSurvey(projectId: string, fields: Record<string, unknown>) {
+      const stored = [...records.values()].find(
+        (r) => r.collection === 'surveys' && r.record.projectId === projectId,
+      );
+      if (stored === undefined) throw new Error('no survey');
+      const fieldStamps = stamps.get(stored.id) ?? new Map<string, Stamp>();
+      for (const field of Object.keys(fields)) fieldStamps.set(field, { at: clock, by: 'office' });
+      stamps.set(stored.id, fieldStamps);
+      put('surveys', stored.id, {
+        ...stored.record,
+        answers: { ...(stored.record.answers as Record<string, unknown>), ...fields },
+      });
+    },
     setOnline(value: boolean) {
       online = value;
     },
@@ -472,6 +805,16 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     /** F4: the next `complete` is applied here but its answer never reaches the phone. */
     loseNextComplete() {
       loseNextComplete = true;
+    },
+    /** F3: `/files/presign` answers the next call with a server error (503), as on a bad day. */
+    failNextPresign() {
+      failNextPresign = true;
+    },
+    /** F3: a file's checks finish, passing it (`ready`) or refusing it (`rejected`). */
+    checkFile(fileId: string, outcome: 'ready' | 'rejected') {
+      const upload = [...uploads.values()].find((u) => u.fileId === fileId);
+      if (upload?.status !== 'scanning') throw new Error('no upload being checked');
+      upload.status = outcome;
     },
     /** F4: the next bytes sent land other than declared (a PUT cut short), so `complete` refuses. */
     spoilNextSend() {

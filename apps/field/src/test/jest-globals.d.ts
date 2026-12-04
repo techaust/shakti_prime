@@ -38,6 +38,11 @@ declare global {
       toHaveProperty(path: string): R;
       toBeGreaterThanOrEqual(expected: number): R;
       toBeLessThanOrEqual(expected: number): R;
+      // F3's tests.
+      toBeLessThan(expected: number): R;
+      toBeDefined(): R;
+      toContainEqual(expected: unknown): R;
+      toThrow(expected?: unknown): R;
     }
 
     interface Mock<T = unknown> {

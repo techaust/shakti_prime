@@ -1,4 +1,7 @@
 import type {
+  // F3 field jobs in the app
+  SurveyKind,
+  SurveyState,
   // HR2 attendance review and regularisation
   AttendanceDayMark,
   AttendanceDayStatus,
@@ -31,6 +34,10 @@ import type {
   StockCountState,
   // FN4 stock valuation reconciliation
   StockCheckTallySource,
+  // FN6 job costing
+  JobCostGrouping,
+  JobCostSource,
+  JobCostType,
   // HR3 incentives
   IncentiveMode,
   IncentiveRelease,
@@ -172,6 +179,13 @@ import type {
   LoanDispatchGate,
   // Q1 labels
   LabelKind,
+  // DP1 privacy rights
+  PrivacyExportSection,
+  PrivacyKeptReason,
+  PrivacyKeptRecord,
+  PrivacyRequestKind,
+  PrivacyRequestState,
+  PrivacySubjectKind,
   AgeingKind,
 } from '@shakti/contracts';
 
@@ -575,6 +589,13 @@ export const AGENT_FILTER_REASON_VALUES = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG1: the Sizing & Quote agent's filter.
+  'choice_not_offered',
+  'quantity_out_of_bounds',
+  'line_out_of_sizing_bounds',
+  'amount_in_answer',
+  'cost_in_answer',
+  'quote_not_possible',
 ] as const satisfies readonly AgentFilterReason[];
 
 /** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */
@@ -1021,6 +1042,8 @@ export const FILE_PURPOSES = [
   'proforma_pdf',
   // HP1: a role's one-page guide.
   'role_guide',
+  // DP1: a person's export.
+  'privacy_export',
   // F4: a check-in's selfie and an expense line's receipt.
   'attendance_selfie',
   'expense_receipt',
@@ -1567,6 +1590,93 @@ export const MILESTONE_REASON_MAX = 300;
 // HP1 in-app help and feedback.
 /** The longest feedback a person may send from the help panel, in characters. */
 export const HELP_FEEDBACK_MAX_LENGTH = 1000;
+
+// DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md).
+/** What a person asks for, in the order the case form offers them. */
+export const PRIVACY_REQUEST_KINDS = [
+  'access',
+  'correction',
+  'erasure',
+  'grievance',
+  'consent_withdrawal',
+] as const satisfies readonly PrivacyRequestKind[];
+/** Who a case is about. */
+export const PRIVACY_SUBJECT_KINDS = [
+  'lead',
+  'contact',
+  'employee',
+] as const satisfies readonly PrivacySubjectKind[];
+/** Where a case stands. */
+export const PRIVACY_REQUEST_STATES = [
+  'received',
+  'in_progress',
+  'answered',
+  'refused',
+] as const satisfies readonly PrivacyRequestState[];
+/** What an erasure keeps because a law requires it, and why. */
+export const PRIVACY_KEPT_RECORDS = [
+  'customer',
+  'sites',
+  'quotes',
+  'orders',
+  'proformas',
+  'payments',
+  'loans',
+  'projects',
+  'warranty_claims',
+  'serials',
+  'consents',
+  'audit_trail',
+  'staff_record',
+  'leave',
+] as const satisfies readonly PrivacyKeptRecord[];
+export const PRIVACY_KEPT_REASONS = [
+  'tax_records',
+  'payments',
+  'warranty',
+  'stock_ledger',
+  'consent_proof',
+  'audit_trail',
+  'staff_records',
+] as const satisfies readonly PrivacyKeptReason[];
+/** The parts of an access case's copy. */
+export const PRIVACY_EXPORT_SECTIONS = [
+  'people',
+  'phones',
+  'customers',
+  'sites',
+  'consents',
+  'leads',
+  'qualifications',
+  'sizings',
+  'timeline',
+  'calls',
+  'tasks',
+  'quotes',
+  'orders',
+  'payments',
+  'loans',
+  'messages',
+  'media',
+  'warranty_claims',
+  'serials',
+  'projects',
+  'employee',
+  'leave',
+] as const satisfies readonly PrivacyExportSection[];
+/** What an erasure removed, by kind. */
+export const PRIVACY_ERASED_RECORDS = [
+  'notes',
+  'phones',
+  'messages',
+  'files',
+  'people',
+  'sites',
+  'customers',
+  'leads',
+  'qualifications',
+  'sizings',
+] as const;
 // FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
 // limits.
 export const STOCK_CHECK_TALLY_SOURCES = [
@@ -1575,6 +1685,29 @@ export const STOCK_CHECK_TALLY_SOURCES = [
 ] as const satisfies readonly StockCheckTallySource[];
 export const STOCK_CHECK_NOTE_MAX = 500;
 export const STOCK_CHECK_REASON_MAX = 300;
+// FN6 job costing: the kinds of cost, the summary's groupings, what wrote an entry, the longest
+// period a list or summary covers, and the most costs a job sheet lists.
+export const JOB_COST_TYPES = [
+  'material',
+  'labour',
+  'expense',
+  'warranty',
+  'other',
+] as const satisfies readonly JobCostType[];
+export const JOB_COST_GROUPINGS = [
+  'company',
+  'segment',
+  'engineer',
+] as const satisfies readonly JobCostGrouping[];
+export const JOB_COST_SOURCES = [
+  'stock_movement',
+  'project_cost_line',
+  'expense_line',
+  'warranty_replacement',
+  'warranty_credit',
+] as const satisfies readonly JobCostSource[];
+export const JOB_COST_PERIOD_MAX_DAYS = 366;
+export const JOB_COST_SHEET_ENTRIES_MAX = 2000;
 // J8 DCR/ALMM and loan gates on dispatch: the certificate number's shape and length, how many
 // serials one change takes, and why a panel is not DCR-valid.
 export const DCR_CERTIFICATE_PATTERN = '[A-Za-z0-9][A-Za-z0-9/_.-]*';
@@ -1611,6 +1744,24 @@ export const INCENTIVE_ROLE_KEYS = [
 export const INCENTIVE_SLABS_MAX = 12;
 export const INCENTIVE_SLAB_PCT_MAX = 1000;
 export const INCENTIVE_REASON_MAX = 500;
+
+// F3 field jobs in the app: the fields a survey of each kind answers, in the order the Survey tab
+// shows them, and a survey's states.
+export const SURVEY_FIELDS_WEB = {
+  pump: [
+    'pumpType',
+    'drive',
+    'pipeMaterial',
+    'staticLevelM',
+    'drawdownM',
+    'deliveryHeightM',
+    'pipeLengthM',
+    'pipeInnerDiameterMm',
+    'flowLph',
+  ],
+  rooftop: ['monthlyUnitsKwh', 'roofAreaSqm', 'sanctionedLoadKw'],
+} as const satisfies Record<SurveyKind, readonly string[]>;
+export const SURVEY_STATES_WEB = ['open', 'submitted'] as const satisfies readonly SurveyState[];
 
 // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
 /** The library's reports, in the order the library lists them (`REPORT_KEYS`). */

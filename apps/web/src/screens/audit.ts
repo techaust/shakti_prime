@@ -171,6 +171,8 @@ const ACTIONS = {
   'inventory.dispatch.eway_record': 'ewayBillRecord',
   'inventory.dispatch.depart': 'dispatchDepart',
   'inventory.dispatch.deliver': 'dispatchDeliver',
+  // F3: the engineer's arrival from the field app.
+  'inventory.dispatch.arrive': 'dispatchArrive',
   'inventory.dispatch.cancel': 'dispatchCancel',
   'inventory.eway.watch': 'ewayWatch',
   'inventory.challan.pdf.attach': 'challanPdfAttach',
@@ -430,6 +432,12 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // F3 field jobs in the app
+  'projects.survey.save': 'surveySave',
+  'projects.survey.submit': 'surveySubmit',
+  'projects.survey.photo.add': 'surveyPhotoAdd',
+  'projects.survey.photo.remove': 'surveyPhotoRemove',
+  'projects.handover.sign': 'handoverSign',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.open': 'subsidyOpen',
   'projects.subsidy.application.update': 'subsidyApplicationUpdate',
@@ -469,6 +477,21 @@ const ACTIONS = {
   // HP1 in-app help and feedback
   'help.feedback.submit': 'feedbackSubmit',
   'help.guide.request': 'guideRequest',
+  // DP1 privacy rights
+  'privacy.request.log': 'privacyRequestLog',
+  'privacy.request.start': 'privacyRequestStart',
+  'privacy.request.answer': 'privacyRequestAnswer',
+  'privacy.request.refuse': 'privacyRequestRefuse',
+  'privacy.request.export': 'privacyRequestExport',
+  'privacy.request.erase': 'privacyRequestErase',
+  'privacy.export.record': 'privacyExportRecord',
+  'privacy.export.expire': 'privacyExportExpire',
+  'privacy.files.purge': 'privacyFilesPurge',
+  'privacy.incident.record': 'privacyIncidentRecord',
+  'privacy.incident.notify': 'privacyIncidentNotify',
+  'privacy.incident.note': 'privacyIncidentNote',
+  'privacy.incident.close': 'privacyIncidentClose',
+  'privacy.contact.set': 'privacyContactSet',
   // HR3 incentives
   'hr.incentive.rule.publish': 'incentiveRulePublish',
   'hr.incentive.rule.archive': 'incentiveRuleArchive',
@@ -641,6 +664,9 @@ const EVENT_NAMES = {
   'crm.loan.gates_released': 'loanGatesReleased',
   // HP1 in-app help and feedback
   'help.feedback.submitted': 'feedbackSubmitted',
+  // DP1 privacy rights
+  'privacy.export.requested': 'privacyExportRequested',
+  'privacy.files.erased': 'privacyFilesErased',
   // J7 document collection on WhatsApp
   'documents.request.created': 'documentRequestCreated',
   'messaging.media.checked': 'whatsappMediaChecked',
@@ -870,6 +896,12 @@ const CODE_GROUPS = [
   'awayKind',
   // HP1: the screen feedback is about, a menu item's id.
   'helpScreen',
+  // DP1 privacy rights
+  'privacyRequestKind',
+  'privacySubjectKind',
+  'privacyRequestState',
+  // F3 site surveys
+  'surveyState',
   // J7 document collection on WhatsApp
   'documentIntakeState',
   'documentReviewReason',
@@ -1485,6 +1517,29 @@ const FIELD_KINDS = [
   // HP1 feedback: its screen, and how long it was (its words are not audited).
   ['helpScreen', 'helpScreen'],
   ['characters', 'number'],
+  // DP1 privacy rights: what was asked for and done, never what the person asked, what they were
+  // told or a reason in their words, and an export's counts, never a value.
+  ['requestKind', 'privacyRequestKind'],
+  ['subjectKind', 'privacySubjectKind'],
+  ['receivedOn', 'date'],
+  ['requestState', 'privacyRequestState'],
+  ['exportRequestedAt', 'time'],
+  ['exportRows', 'number'],
+  ['exportParts', 'number'],
+  ['exportExpiresAt', 'time'],
+  ['exportAttached', 'yesNo'],
+  ['detectedAt', 'time'],
+  ['recordsAffected', 'number'],
+  ['boardDueAt', 'time'],
+  ['peopleDueAt', 'time'],
+  ['boardNotifiedAt', 'time'],
+  ['peopleNotifiedAt', 'time'],
+  ['incidentClosed', 'yesNo'],
+  ['stepsRecorded', 'number'],
+  ['bytesPending', 'yesNo'],
+  ['contactName', 'text'],
+  ['erasedRows', 'number'],
+  ['keptRecords', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],
@@ -1503,6 +1558,11 @@ const FIELD_KINDS = [
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
+  // F3 site surveys: the survey's status, the fields a save changed (counted, never their
+  // answers) and the requirement a photo meets.
+  ['surveyState', 'surveyState'],
+  ['surveyFields', 'listCount'],
+  ['requirementCode', 'documentRequirement'],
   // J8 DCR gates: a panel serial's DCR certificate number.
   ['dcrCertificateNo', 'text'],
 ] as const;
