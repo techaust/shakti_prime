@@ -168,9 +168,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await asMigrator((m) =>
     m.begin(async (tx) => {
-      await tx`alter table privacy_requests disable trigger privacy_requests_guard`;
+      // The guard fires on update only, so the rows are deleted with it in place (DP1's R4).
       await tx`delete from privacy_requests where contact_id in (${contact}, ${otherContact}) or employee_id = ${employee}`;
-      await tx`alter table privacy_requests enable trigger privacy_requests_guard`;
       await tx`delete from privacy_incidents where id = ${incident}`;
       await tx`delete from files where id in (${exportFile}, ${staffFile})`;
       await tx`delete from privacy_contacts where entity_id = 4 and email = 'grievance@shakti.test'`;
@@ -469,17 +468,22 @@ describe('the export of an access request', () => {
       expect(ofLead).not.toContain(`${word} private ${tag}`);
       expect(ofLead).not.toContain(`Person ${word} ${tag}`);
     }
-    await asMigrator(async (m) => {
-      await m`alter table privacy_requests disable trigger privacy_requests_guard`;
-      await m`delete from privacy_requests where contact_id in (${a.contactId}, ${b.contactId})
-                or opportunity_id = ${a.opportunityId}`;
-      await m`alter table privacy_requests enable trigger privacy_requests_guard`;
-    });
+    await asMigrator(
+      (m) => m`delete from privacy_requests where contact_id in (${a.contactId}, ${b.contactId})
+                 or opportunity_id = ${a.opportunityId}`,
+    );
   });
 
   it('answers a staff member’s record and leave', async () => {
     const got = await records(worker(), staffAccess, staffFile);
-    expect(Object.keys(got ?? {}).sort()).toEqual(['employee', 'leave']);
+    expect(Object.keys(got ?? {}).sort()).toEqual([
+      'attendance',
+      'employee',
+      'expenses',
+      'feedback',
+      'incentives',
+      'leave',
+    ]);
     expect(got?.employee).toHaveLength(1);
   });
 

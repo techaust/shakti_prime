@@ -17,7 +17,8 @@ import { PRIVACY_JOURNEY, privacyJourneyOf } from './support/users';
 // run erased them (`e2e/setup/privacy.ts`). The Executive logs a case where the person asks to see
 // their records, takes it in hand, prepares the copy (the worker builds it in the app's own
 // process, as no queue is set up locally), downloads it and marks the case answered; logs an
-// erasure, confirms it and reads what the law kept; records an incident, when the Board was told,
+// erasure, confirms it and reads what the law kept (DP1b: with the subsidy application of the
+// customer's project); records an incident, when the Board was told,
 // a step and the close; and saves RCREF's grievance officer, which the public notice shows, and
 // reads the missing-officer notice of a company with none.
 // The General Manager reads the register and a case and cannot change them. Anyone can read the
@@ -105,9 +106,15 @@ test.describe('as the Executive, privacy cases', () => {
     await erase.getByLabel("I understand the records can't be brought back.").check();
     await erase.getByRole('button', { name: 'Erase records' }).click();
     await expect(page.getByRole('heading', { name: 'What was kept, and why' })).toBeVisible();
-    // The seeded customer bought nothing, so only the record of changes is kept.
+    // The record of changes is always kept; DP1b: so is the subsidy application of the
+    // customer's rooftop project, named with its reason.
     await expect(
       page.getByText(/^The record of who did what, without personal details: the law requires/),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Subsidy applications, their steps and the papers sent to the electricity company: records the subsidy scheme asks us to keep',
+      ),
     ).toBeVisible();
     await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);

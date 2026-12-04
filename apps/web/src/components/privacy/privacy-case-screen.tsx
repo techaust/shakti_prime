@@ -289,7 +289,7 @@ export function PrivacyCaseScreen({
               <h3 className="font-medium">{t('erasure.keptTitle')}</h3>
               <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
                 {request.erasure.kept.map((k) => (
-                  <li key={k.record}>
+                  <li key={`${k.record}:${k.reason}`}>
                     {t('erasure.keptLine', {
                       record: text.kept(k.record),
                       why: text.why(k.reason),
