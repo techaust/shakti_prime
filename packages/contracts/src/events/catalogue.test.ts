@@ -73,6 +73,8 @@ describe('the event catalogue', () => {
         'crm.loan.sanctioned',
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
+        // AG1: the Sizing & Quote agent proposes a quote from a sizing a person recorded.
+        'crm.sizing.recorded',
         // J7: an ask for documents sent, a checked WhatsApp file taken in, a rejected copy deleted.
         'documents.intake.rejected',
         'documents.request.created',
@@ -98,6 +100,9 @@ describe('the event catalogue', () => {
         'messaging.message.received',
         'platform.probe.requested',
         'print.document.requested',
+        // DP1: the export of a person's records, built by the worker.
+        'privacy.export.requested',
+        'privacy.files.erased',
         // U2: a reorder draft, told to the company's order writers.
         'procurement.po.drafted',
         // U2: the purchase order mailer.

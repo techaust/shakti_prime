@@ -6,6 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { readDispatchSheet } from '../../../../../actions/dispatch';
+import { getArrivalRecord } from '../../../../../actions/field-jobs';
 import type { ActionResult } from '../../../../../actions/result';
 import { DispatchActionsBar } from '../../../../../components/dispatch/dispatch-actions';
 import { DispatchSheet } from '../../../../../components/dispatch/dispatch-sheet';
@@ -60,6 +61,11 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
     dispatch: hasGrant(grants, 'inventory.dispatch.write', 'entity'),
     eway: hasGrant(grants, 'inventory.eway.write', 'entity'),
   });
+  // F3: who recorded the arrival in the field app.
+  const arrival =
+    dispatch.arrivalPhotoFileId === null
+      ? undefined
+      : await getArrivalRecord({ entityId: dispatch.entityId, dispatchId: dispatch.id });
   const photo = UPLOAD_LIMITS.arrival_photo;
   return (
     <Page
@@ -92,7 +98,7 @@ export default async function DispatchPage({ params }: { params: Promise<{ id: s
           maxBytes: photo?.maxBytes ?? 0,
         }}
       />
-      <DispatchSheet dispatch={dispatch} />
+      <DispatchSheet dispatch={dispatch} arrival={arrival?.ok === true ? arrival.data : null} />
     </Page>
   );
 }

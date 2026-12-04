@@ -9,6 +9,8 @@ import {
   ScheduleSlotDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
+import { sql } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
@@ -34,6 +36,34 @@ import {
  * person saves over them only with a reason, audited with them. A scheduler or the Orchestrator
  * proposes; every later step is a person's (`peopleOnly`, and the database's guard).
  */
+
+/**
+ * F3 (docs/runs/phase4/f3-field-jobs.md point 1): the people of a confirmed visit, its engineer or
+ * each member of its crew, put on its project when they are not on it already
+ * (`app.slot_assign_people()`), so the person on the visit reads the project, its steps, its site
+ * and its dispatch through the one `own` predicate. Nobody is taken off. The project's audit row
+ * records its whole set of people before and after, as J1's assign does.
+ */
+async function assignVisitPeople(
+  ctx: CommandContext,
+  slot: { id: string; entityId: number; projectId: string; state: string },
+): Promise<void> {
+  if (slot.state !== 'confirmed') return;
+  const [row] = (await ctx.tx.execute(
+    sql`select app.slot_assign_people(${slot.id}::uuid) as people`,
+  )) as unknown as { people: { before: string[]; after: string[] } | null }[];
+  const people = row?.people;
+  if (people === null || people === undefined || people.after.length === people.before.length) {
+    return;
+  }
+  ctx.audit({
+    aggregateType: 'project',
+    aggregateId: slot.projectId,
+    entityId: slot.entityId,
+    before: { assigneeIds: people.before },
+    after: { assigneeIds: people.after },
+  });
+}
 
 /**
  * `projects.slot.propose`: a visit to an open step of a project in progress, by an engineer of
@@ -112,7 +142,7 @@ export const confirmSlot = defineCommand({
   peopleOnly: true,
   input: ConfirmSlotInput,
   output: ScheduleSlotDto,
-  auditFields: [...SLOT_AUDIT_FIELDS],
+  auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
     const row = await lockSlot(ctx, input.entityId, input.slotId);
     const moved = transition(
@@ -131,6 +161,7 @@ export const confirmSlot = defineCommand({
       confirmedBy: ctx.principal.id,
       overrideReason: overrideReason ?? row.overrideReason,
     });
+    await assignVisitPeople(ctx, written);
     // J9: the customer is told who comes and when (`visit_booked`, once per visit and time).
     ctx.emit({
       type: 'projects.visit.booked',
@@ -164,7 +195,7 @@ export const moveSlot = defineCommand({
   peopleOnly: true,
   input: MoveSlotInput,
   output: ScheduleSlotDto,
-  auditFields: [...SLOT_AUDIT_FIELDS],
+  auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
     const row = await lockSlot(ctx, input.entityId, input.slotId);
     const startsAt = new Date(input.startsAt);
@@ -195,6 +226,7 @@ export const moveSlot = defineCommand({
       travelMin,
       overrideReason,
     });
+    await assignVisitPeople(ctx, written);
     // J9: a confirmed visit moved to another time, engineer or crew is told to the customer again.
     if (
       written.state === 'confirmed' &&

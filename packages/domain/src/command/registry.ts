@@ -177,6 +177,24 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// DP1 privacy rights requests, incidents and the grievance contact
+import {
+  answerPrivacyRequest,
+  erasePrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from '../commands/privacy/requests';
+import { purgeErasedFiles } from '../commands/privacy/erased-files';
+import { expirePrivacyExports, recordPrivacyExport } from '../commands/privacy/export';
+import {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from '../commands/privacy/incidents';
+import { setPrivacyContact } from '../commands/privacy/contact';
 // H3 stock counts
 import {
   cancelStockCount,
@@ -213,6 +231,8 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// J8 DCR/ALMM and loan gates on dispatch
+import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -429,6 +449,11 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// F3 field jobs in the app.
+import { arriveDispatch } from '../commands/inventory/dispatch-arrive';
+import { signHandover } from '../commands/projects/handover-sign';
+import { saveSurvey, submitSurvey } from '../commands/projects/survey';
+import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
@@ -582,6 +607,8 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
+  [setSerialDcrCertificate.name]: setSerialDcrCertificate,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,
@@ -826,6 +853,21 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // DP1 privacy rights requests, incidents and the grievance contact
+  [logPrivacyRequest.name]: logPrivacyRequest,
+  [startPrivacyRequest.name]: startPrivacyRequest,
+  [answerPrivacyRequest.name]: answerPrivacyRequest,
+  [refusePrivacyRequest.name]: refusePrivacyRequest,
+  [exportPrivacyRequest.name]: exportPrivacyRequest,
+  [erasePrivacyRequest.name]: erasePrivacyRequest,
+  [recordPrivacyExport.name]: recordPrivacyExport,
+  [expirePrivacyExports.name]: expirePrivacyExports,
+  [purgeErasedFiles.name]: purgeErasedFiles,
+  [recordPrivacyIncident.name]: recordPrivacyIncident,
+  [notifyPrivacyIncident.name]: notifyPrivacyIncident,
+  [notePrivacyIncident.name]: notePrivacyIncident,
+  [closePrivacyIncident.name]: closePrivacyIncident,
+  [setPrivacyContact.name]: setPrivacyContact,
   // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
   [openSubsidy.name]: openSubsidy,
   [updateSubsidyApplication.name]: updateSubsidyApplication,
@@ -863,6 +905,13 @@ export const commands = Object.freeze({
   // AG2 the Project Orchestrator: a late step's alert and its dismissal.
   [alertLateStep.name]: alertLateStep,
   [dismissLateStep.name]: dismissLateStep,
+  // F3 field jobs in the app.
+  [saveSurvey.name]: saveSurvey,
+  [submitSurvey.name]: submitSurvey,
+  [addSurveyPhoto.name]: addSurveyPhoto,
+  [removeSurveyPhoto.name]: removeSurveyPhoto,
+  [signHandover.name]: signHandover,
+  [arriveDispatch.name]: arriveDispatch,
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
   [publishIncentiveRule.name]: publishIncentiveRule,
   [archiveIncentiveRule.name]: archiveIncentiveRule,

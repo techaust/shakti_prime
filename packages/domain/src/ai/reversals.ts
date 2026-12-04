@@ -57,6 +57,12 @@ export const REVERSALS: Readonly<Record<string, Reversal>> = {
     requirement: { permission: 'projects.write', minScope: 'own' },
   },
   // --- End of AG2 --------------------------------------------------------------------------------
+  // AG1: a draft quote the Sizing & Quote agent made: the person withdraws it.
+  'sales.quote.create': {
+    resultKey: 'id',
+    reversedBy: 'sales.quote.withdraw',
+    requirement: { permission: 'sales.quote.send', minScope: 'own' },
+  },
 };
 
 /** How a person undoes an action type, when it may run on its own. */

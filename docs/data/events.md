@@ -29,6 +29,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [projects](#projects)
+  - [privacy](#privacy)
   - [documents](#documents)
   - [tally](#tally)
 - [Payloads](#payloads)
@@ -56,7 +57,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-124 types, 52 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+125 types, 52 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -78,7 +79,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`crm.opportunity.reopened`](#crmopportunityreopened) | A nurtured or lost lead was opened again at its pipeline's first open stage: by a person, by a call on a nurtured lead that ends in a callback or a qualified outcome (`calls.call.log` runs `crm.opportunity.reopen`), or because a repeat enquiry joined a lead in nurture (CRM-03), which `crm.lead.create` does by running `crm.opportunity.reopen`. An import batch is listed because it runs `crm.lead.create` for its rows, but a row never joins a lead. | `calls.call.log`, `crm.enquiry.take`, `crm.lead.create`, `crm.opportunity.reopen`, `imports.job.commit_batch` | none |
 | [`crm.opportunity.won`](#crmopportunitywon) | An open lead was closed as won. | `crm.opportunity.win` | none |
 | [`crm.opportunity.lost`](#crmopportunitylost) | An open or nurtured lead was closed as lost with a reason code. | `calls.call.log`, `crm.opportunity.lose` | none |
-| [`crm.sizing.recorded`](#crmsizingrecorded) | A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not. | `crm.sizing.record` | none |
+| [`crm.sizing.recorded`](#crmsizingrecorded) | A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not. | `crm.sizing.record` | `POST /api/v1/workers/outbox/crm.sizing.recorded` (QStash URL group `evt-crm.sizing.recorded`) |
 | [`crm.loan.created`](#crmloancreated) | A customer's loan was applied for on an order, with what it holds back. | `crm.loan.create` | none |
 | [`crm.loan.sanctioned`](#crmloansanctioned) | The lender sanctioned a customer's loan for an amount. | `crm.loan.sanction` | `POST /api/v1/workers/outbox/crm.loan.sanctioned` (QStash URL group `evt-crm.loan.sanctioned`) |
 | [`crm.loan.disbursed`](#crmloandisbursed) | The lender paid out a customer's sanctioned loan. | `crm.loan.disburse` | `POST /api/v1/workers/outbox/crm.loan.disbursed` (QStash URL group `evt-crm.loan.disbursed`) |
@@ -118,7 +119,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.reservation.lapsed`](#inventoryreservationlapsed) | The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.lapsed` (QStash URL group `evt-inventory.reservation.lapsed`) |
 | [`inventory.reservation.expiring`](#inventoryreservationexpiring) | An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.expiring` (QStash URL group `evt-inventory.reservation.expiring`) |
 | [`inventory.dispatch.departed`](#inventorydispatchdeparted) | A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once. | `inventory.dispatch.depart` | `POST /api/v1/workers/outbox/inventory.dispatch.departed` (QStash URL group `evt-inventory.dispatch.departed`) |
-| [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched. | `inventory.dispatch.deliver` | none |
+| [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched. | `inventory.dispatch.deliver`, `inventory.dispatch.arrive` | none |
 | [`inventory.eway.alert`](#inventoryewayalert) | A dispatch on the road has an e-way bill lapsing within the warning hours, or lapsed: the dispatch's maker and the company's Inventory Managers are told, once a stage of each bill (INV-05). | `inventory.eway.watch` | `POST /api/v1/workers/outbox/inventory.eway.alert` (QStash URL group `evt-inventory.eway.alert`) |
 | [`inventory.dispatch.cancelled`](#inventorydispatchcancelled) | A dispatch not yet gone was cancelled; its picked stock went back to its bins. | `inventory.dispatch.cancel` | none |
 | [`inventory.warranty.raised`](#inventorywarrantyraised) | A warranty claim was raised on a customer, or on the serial they reported. | `inventory.warranty.raise` | none |
@@ -261,13 +262,12 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`projects.project.drafted`](#projectsprojectdrafted) | A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied; the Project Orchestrator looks at its first step. | `projects.project.draft`, `projects.project.create` | `POST /api/v1/workers/outbox/projects.project.drafted` (QStash URL group `evt-projects.project.drafted`) |
-| [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step. | `projects.milestone.complete` | `POST /api/v1/workers/outbox/projects.project.milestone_completed` (QStash URL group `evt-projects.project.milestone_completed`) |
+| [`projects.project.drafted`](#projectsprojectdrafted) | A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied. | `projects.project.draft`, `projects.project.create` | none |
+| [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order. | `projects.milestone.complete` | none |
 | [`projects.project.held`](#projectsprojectheld) | A project was put on hold; the reason stays on the project. | `projects.project.hold` | none |
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4). | `projects.project.complete`, `projects.subsidy.credit` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.cancel` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
-| [`projects.sla.alerted`](#projectsslaalerted) | A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told. | `projects.sla.alert` | `POST /api/v1/workers/outbox/projects.sla.alerted` (QStash URL group `evt-projects.sla.alerted`) |
 | [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
 | [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
 | [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | none |
@@ -277,6 +277,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.qc.submitted`](#projectsqcsubmitted) | A project's quality checklist for a step was filled and submitted for sign-off. | `projects.qc.submit` | none |
 | [`projects.qc.signed_off`](#projectsqcsigned_off) | A project's submitted quality check was signed off by someone other than its submitter, so its step may be marked done. | `projects.qc.signoff` | none |
 | [`projects.qc.rejected`](#projectsqcrejected) | A project's submitted quality check was turned down with what to put right; a new one is submitted for the step. | `projects.qc.reject` | none |
+
+### privacy
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`privacy.export.requested`](#privacyexportrequested) | An Executive asked for the export of a person's records, to answer their access request. | `privacy.request.export` | `POST /api/v1/workers/outbox/privacy.export.requested` (QStash URL group `evt-privacy.export.requested`) |
+| [`privacy.files.erased`](#privacyfileserased) | A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes. | `privacy.request.erase` | `POST /api/v1/workers/outbox/privacy.files.erased` (QStash URL group `evt-privacy.files.erased`) |
 
 ### documents
 
@@ -638,7 +645,7 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `discom_pack_pdf` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `discom_pack_pdf` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested
@@ -712,7 +719,7 @@ No fields apart from `v`.
 |---|---|
 | `agent` | text from 1 to 40 characters |
 | `actionType` | text from 1 to 40 characters |
-| `subjectType` | one of `opportunity`, `account`, `project` |
+| `subjectType` | one of `opportunity`, `account` |
 | `subjectId` | id |
 | `assigneeId` | id or null |
 
@@ -1037,13 +1044,6 @@ No fields apart from `v`.
 | `accountId` | id |
 | `salesOrderId` | id |
 
-### projects.sla.alerted
-
-| Field | Type |
-|---|---|
-| `projectId` | id |
-| `milestoneId` | id |
-
 ### projects.visit.booked
 
 | Field | Type |
@@ -1093,6 +1093,18 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### privacy.export.requested
+
+| Field | Type |
+|---|---|
+| `fileId` | id |
+
+### privacy.files.erased
+
+| Field | Type |
+|---|---|
+| `files` | list of object with `id`, `entityId`, at least 1 |
 
 ### documents.request.created
 

@@ -23,6 +23,8 @@ export const ACTION_TYPE_NAMES: Readonly<Record<string, ActionTypeNameKey>> = {
   // The Caller Co-pilot (A2).
   'crm.lead.qualification.set': 'qualificationSet',
   'messaging.template.request': 'templateRequest',
+  // AG1: the Sizing & Quote agent.
+  'sales.quote.create': 'quoteCreate',
   // AG2 the Project Orchestrator.
   'projects.slot.propose': 'slotPropose',
   'documents.request.create': 'documentsRequest',
@@ -39,13 +41,22 @@ export function actionTypeName(type: string | null): ActionTypeNameKey | undefin
 /** A read-only input's name under `agents.inbox.summary`. */
 export type AgentSummaryNameKey = keyof (typeof en)['agents']['inbox']['summary'];
 
-const FIELD_NAMES: readonly AgentFieldNameKey[] = ['dueAt', 'title', 'body', 'startsAt', 'endsAt'];
+const FIELD_NAMES: readonly AgentFieldNameKey[] = [
+  'dueAt',
+  'title',
+  'body',
+  'lines',
+  'scheme',
+  'startsAt',
+  'endsAt',
+];
 const SUMMARY_NAMES: readonly AgentSummaryNameKey[] = [
   'assigneeId',
   'kind',
   'ownerId',
   'templateName',
   'occasion',
+  'scheme',
   // AG2: a visit's engineer or crew, and a documents request's step.
   'engineerId',
   'crewId',

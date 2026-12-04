@@ -48,7 +48,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 ## Notes
 
 - `create`: The platform opens the flow when it drafts the project from a confirmed rooftop subsidy order; a Project Manager opens it for a project made by hand or drafted before.
-- `material.delivered`: The dispatch machine also refuses to leave `ready` with unvalidated DCR serials. Until J8 checks each serial, the order's solar modules must all be DCR items (question 5 (a)).
+- `material.delivered`: The order's solar modules must all be DCR items (question 5 (a)), and every module serial that went out on the order's departed and delivered dispatches DCR-valid, at least one (J8, `app.project_dcr_problems()`); the dispatch machine refuses to leave `ready` with the same serials.
 - `qc.signoff`: J6's signed-off inspection is read here once J6 is built; until then the permission signs off.
 
 ## Diagram

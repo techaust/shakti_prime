@@ -1,4 +1,7 @@
 import {
+  PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATES,
+  PRIVACY_SUBJECT_KINDS,
   // HR3 incentives
   INCENTIVE_ACCRUAL_STATES,
   INCENTIVE_ENTRY_KINDS,
@@ -199,6 +202,10 @@ import {
   EXPENSE_CLAIM_STATES,
   // FN5 expense approval and reimbursement
   JOB_COST_TYPES,
+  FIELD_PHOTO_PURPOSES,
+  SURVEY_KINDS,
+  SURVEY_PHOTO_REQUIREMENTS,
+  SURVEY_STATES,
   // J10 DISCOM packs
   DiscomPackReasonSchema,
   DiscomPackStateSchema,
@@ -545,6 +552,16 @@ const PAIRS: Record<string, readonly string[]> = {
   reservations_state_check: RESERVATION_STATES,
   reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
   reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // DP1: a privacy request's kind, person and state; the person's reference its kind names; each
+  // state keeps its step's columns; an export only on an access request and an erasure only on an
+  // erasure request.
+  privacy_requests_kind_check: PRIVACY_REQUEST_KINDS,
+  privacy_requests_subject_kind_check: PRIVACY_SUBJECT_KINDS,
+  privacy_requests_subject_check: PRIVACY_SUBJECT_KINDS,
+  privacy_requests_state_check: PRIVACY_REQUEST_STATES,
+  privacy_requests_steps_check: ['received', 'answered', 'refused', 'answered', 'refused'],
+  privacy_requests_export_check: ['access'],
+  privacy_requests_erasure_check: ['erasure'],
   // D2: a dispatch's kind and state; a transfer and only a transfer has no order and a hub to go
   // to; what each state carries (a value from ready on, kept when cancelled; the departure; the
   // arrival and its photo; a reason); the watch's alert stages; what an e-way bill names.
@@ -637,6 +654,12 @@ const PAIRS: Record<string, readonly string[]> = {
   subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
   subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
   subsidy_gate_events_reason_check: ['reject'],
+  // F3 field jobs in the app: surveys, their photos and a field photo's place and time.
+  surveys_kind_check: SURVEY_KINDS,
+  surveys_state_check: SURVEY_STATES,
+  surveys_submitted_check: ['submitted'],
+  survey_photos_requirement_check: SURVEY_PHOTO_REQUIREMENTS,
+  files_captured_check: FIELD_PHOTO_PURPOSES,
   // J10: a pack's gate, why it was asked for and its states; a ready one names its file.
   discom_packs_gate_check: SubsidyGateKeySchema.options,
   discom_packs_reason_check: DiscomPackReasonSchema.options,

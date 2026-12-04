@@ -1,10 +1,12 @@
-import type { DispatchSheetDto } from '@shakti/contracts';
+import type { ArrivalRecordDto, DispatchSheetDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { DISPATCH_STATE_TONE, plainQty } from '../../screens/dispatch';
 import { formatRupees } from '../../screens/format';
+import { PhotoPlace } from '../files/photo-place';
 import { ScrollTable } from '../home/scroll-table';
+import { DispatchGates } from './dispatch-gates';
 import { Time } from './dispatch-table';
 
 /**
@@ -12,7 +14,14 @@ import { Time } from './dispatch-table';
  * §8.1), rendered on the server. A delivery's values are the order's prices with GST; a transfer's
  * consignment value arrives only for a holder of `finance.cost.read`, its lines never with one.
  */
-export async function DispatchSheet({ dispatch }: { dispatch: DispatchSheetDto }) {
+export async function DispatchSheet({
+  dispatch,
+  arrival = null,
+}: {
+  dispatch: DispatchSheetDto;
+  /** F3: the arrival, when the engineer recorded it in the field app. */
+  arrival?: ArrivalRecordDto | null;
+}) {
   const t = await getTranslations('dispatch');
   const details: [string, ReactNode][] = [
     [t('sheet.kind'), t(`kinds.${dispatch.kind}`)],
@@ -65,6 +74,18 @@ export async function DispatchSheet({ dispatch }: { dispatch: DispatchSheetDto }
           string,
           ReactNode,
         ][])),
+    // F3: who recorded the arrival in the field app, and where and when the photo was taken.
+    ...(arrival?.recordedInApp === true
+      ? ([
+          [
+            t('sheet.arrivalInApp'),
+            <span key="arrival" className="flex flex-col gap-0.5">
+              <span>{arrival.recordedByName ?? t('sheet.arrivalSomeone')}</span>
+              <PhotoPlace capture={arrival.capture} />
+            </span>,
+          ],
+        ] as [string, ReactNode][])
+      : []),
     ...(dispatch.cancelReason === null
       ? []
       : ([[t('sheet.cancelReason'), dispatch.cancelReason]] as [string, ReactNode][])),
@@ -85,6 +106,8 @@ export async function DispatchSheet({ dispatch }: { dispatch: DispatchSheetDto }
           </div>
         ))}
       </dl>
+      {/* J8: the loan and panel checks before it leaves. */}
+      <DispatchGates dispatch={dispatch} />
       <ScrollTable label={t('sheet.linesCaption')}>
         <table className="w-full text-sm">
           <caption className="sr-only">{t('sheet.linesCaption')}</caption>

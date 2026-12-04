@@ -38,6 +38,7 @@ import {
 import { customerHref, isOneOf } from '../../screens/customers';
 import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/document-values';
 import { projectHref } from '../../screens/projects';
+import { quoteSuggestionHref } from '../../screens/quotes';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -46,6 +47,22 @@ import { useCommand, useQuery } from '../screens/use-command';
 const EditSuggestionDialog = dynamic(() =>
   import('./edit-suggestion-dialog').then((m) => m.EditSuggestionDialog),
 );
+
+/** AG1: a suggested quote's panel reads its figures when the card renders, so it loads with it. */
+const QuoteSuggestionPanel = dynamic(() =>
+  import('./quote-suggestion-panel').then((m) => m.QuoteSuggestionPanel),
+);
+
+/**
+ * AG1: the Sizing & Quote agent's suggested quote, which opens in the quote builder rather than
+ * the edit dialog: filled in at Suggest, and in its suggestion mode under Needs approval.
+ */
+const suggestedQuote = (item: InboxItemDto): boolean =>
+  item.actionType === 'sales.quote.create' && item.subjectType === 'opportunity';
+
+/** The quote builder filled in with a suggested quote. */
+const builderOf = (item: InboxItemDto) =>
+  quoteSuggestionHref(item.entityId, item.subjectId, item.id);
 
 const PAGE_SIZE = 50;
 
@@ -130,7 +147,9 @@ export function InboxScreen({
     if (action === 'next') focusAt(Math.min(active + 1, items.length - 1));
     else if (action === 'previous') focusAt(Math.max(active - 1, 0));
     else if (action === 'edit') {
-      if (!actYourself(item) && item.fields.length > 0) setEditing(item);
+      if (actYourself(item) || item.fields.length === 0) return;
+      if (suggestedQuote(item)) router.push(builderOf(item));
+      else setEditing(item);
     } else if (action === 'open') {
       // AG2: an Orchestrator suggestion opens its project.
       if (item.project !== null) router.push(projectHref(item.entityId, item.project.projectId));
@@ -273,6 +292,7 @@ export function InboxCard({
   const action = actionTypeName(item.actionType);
   const titleId = `inbox-item-${item.id}`;
   const yourself = actYourself(item);
+  const quote = suggestedQuote(item);
 
   function run(decision: Decision) {
     if (pending || !fits(item, decision)) return;
@@ -354,7 +374,8 @@ export function InboxCard({
         </span>
         {yourself ? null : openCustomer}
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      {quote ? <QuoteSuggestionPanel item={item} /> : null}
+      <dl hidden={quote} className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {item.summary.map((entry) => {
           const name = agentSummaryName(entry.name);
           let shown: string;
@@ -408,6 +429,14 @@ export function InboxCard({
       <div className="flex flex-wrap items-center gap-3">
         {yourself ? (
           <>
+            {quote ? (
+              <Link
+                href={builderOf(item)}
+                className="text-accent-text underline-offset-4 hover:underline"
+              >
+                {t('quotePanel.openBuilder')}
+              </Link>
+            ) : null}
             {openCustomer}
             <Button
               size="sm"
@@ -433,7 +462,13 @@ export function InboxCard({
             >
               {t('inbox.approve')}
             </Button>
-            {item.fields.length === 0 ? null : (
+            {item.fields.length === 0 ? null : quote ? (
+              <Button asChild size="sm" variant="secondary" aria-keyshortcuts="E">
+                <Link ref={editButtons.ref(item.id)} href={builderOf(item)}>
+                  {t('quotePanel.change')}
+                </Link>
+              </Button>
+            ) : (
               <Button
                 ref={editButtons.ref(item.id)}
                 size="sm"

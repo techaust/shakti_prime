@@ -1,4 +1,12 @@
 import {
+  // DP1 privacy rights
+  PRIVACY_ERASED_RECORDS as CONTRACT_PRIVACY_ERASED_RECORDS,
+  PRIVACY_EXPORT_SECTIONS as CONTRACT_PRIVACY_EXPORT_SECTIONS,
+  PRIVACY_KEPT_REASONS as CONTRACT_PRIVACY_KEPT_REASONS,
+  PRIVACY_KEPT_RECORDS as CONTRACT_PRIVACY_KEPT_RECORDS,
+  PRIVACY_REQUEST_KINDS as CONTRACT_PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATES as CONTRACT_PRIVACY_REQUEST_STATES,
+  PRIVACY_SUBJECT_KINDS as CONTRACT_PRIVACY_SUBJECT_KINDS,
   // RP1a the report library
   FUNNEL_GROUPS as CONTRACT_FUNNEL_GROUPS,
   QUOTE_ORDER_GROUPS as CONTRACT_QUOTE_ORDER_GROUPS,
@@ -195,6 +203,11 @@ import {
   // D2 dispatch
   DispatchKindSchema,
   DispatchStateSchema,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX,
+  DCR_CERTIFICATE_PATTERN,
+  DCR_PROJECT_REASONS,
+  DCR_SERIALS_MAX,
   WarehouseKindSchema,
   // U2 purchase orders
   GoodsReceiptStateSchema,
@@ -239,6 +252,9 @@ import {
   LABEL_SHEET_MAX,
   LabelKindSchema,
   AgeingKindSchema,
+  // F3 field jobs in the app
+  SURVEY_FIELDS,
+  SURVEY_STATES,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -388,6 +404,14 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // DP1 privacy rights
+  PRIVACY_ERASED_RECORDS,
+  PRIVACY_EXPORT_SECTIONS,
+  PRIVACY_KEPT_REASONS,
+  PRIVACY_KEPT_RECORDS,
+  PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATES,
+  PRIVACY_SUBJECT_KINDS,
   // R3 warranty claims
   WARRANTY_CLAIM_STATES as WARRANTY_CLAIM_STATES_WEB,
   WARRANTY_SETTLEMENTS as WARRANTY_SETTLEMENTS_WEB,
@@ -430,6 +454,11 @@ import {
   // D2 dispatch
   DISPATCH_KINDS as DISPATCH_KINDS_WEB,
   DISPATCH_STATES as DISPATCH_STATES_WEB,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX as DCR_CERTIFICATE_NO_MAX_WEB,
+  DCR_CERTIFICATE_PATTERN as DCR_CERTIFICATE_PATTERN_WEB,
+  DCR_PROJECT_REASONS as DCR_PROJECT_REASONS_WEB,
+  DCR_SERIALS_MAX as DCR_SERIALS_MAX_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -457,6 +486,9 @@ import {
   STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UNAVAILABILITY_KINDS,
+  // F3 field jobs in the app
+  SURVEY_FIELDS_WEB,
+  SURVEY_STATES_WEB,
   // HR3 incentives
   INCENTIVE_MODES,
   INCENTIVE_ORDER_METRICS,
@@ -622,6 +654,14 @@ describe('the contract values copied for the browser', () => {
     expect(DOCUMENT_STEPS_WEB).toEqual(DOCUMENT_STEPS);
     // R3 warranty claims
     expect(WARRANTY_CLAIM_STATES_WEB).toEqual(WarrantyClaimStateSchema.options);
+    // DP1 privacy rights
+    expect(PRIVACY_REQUEST_KINDS).toEqual(CONTRACT_PRIVACY_REQUEST_KINDS);
+    expect(PRIVACY_SUBJECT_KINDS).toEqual(CONTRACT_PRIVACY_SUBJECT_KINDS);
+    expect(PRIVACY_REQUEST_STATES).toEqual(CONTRACT_PRIVACY_REQUEST_STATES);
+    expect(PRIVACY_KEPT_RECORDS).toEqual(CONTRACT_PRIVACY_KEPT_RECORDS);
+    expect(PRIVACY_KEPT_REASONS).toEqual(CONTRACT_PRIVACY_KEPT_REASONS);
+    expect(PRIVACY_EXPORT_SECTIONS).toEqual(CONTRACT_PRIVACY_EXPORT_SECTIONS);
+    expect(PRIVACY_ERASED_RECORDS).toEqual(CONTRACT_PRIVACY_ERASED_RECORDS);
     expect(WARRANTY_SETTLEMENTS_WEB).toEqual(WarrantySettlementSchema.options);
     // TC2 Tally ingest
     expect(TALLY_COMPANY_PROBLEMS_WEB).toEqual(TALLY_COMPANY_PROBLEMS);
@@ -670,6 +710,11 @@ describe('the contract values copied for the browser', () => {
     // D2 dispatch
     expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);
     expect(DISPATCH_STATES_WEB).toEqual(DispatchStateSchema.options);
+    // J8 DCR gates
+    expect(DCR_PROJECT_REASONS_WEB).toEqual(DCR_PROJECT_REASONS);
+    expect(DCR_CERTIFICATE_PATTERN_WEB).toBe(DCR_CERTIFICATE_PATTERN);
+    expect(DCR_CERTIFICATE_NO_MAX_WEB).toBe(DCR_CERTIFICATE_NO_MAX);
+    expect(DCR_SERIALS_MAX_WEB).toBe(DCR_SERIALS_MAX);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);
@@ -707,6 +752,9 @@ describe('the contract values copied for the browser', () => {
     expect(STOCK_CHECK_TALLY_SOURCES).toEqual(CONTRACT_STOCK_CHECK_TALLY_SOURCES);
     expect(STOCK_CHECK_NOTE_MAX).toBe(CONTRACT_STOCK_CHECK_NOTE_MAX);
     expect(STOCK_CHECK_REASON_MAX).toBe(CONTRACT_STOCK_CHECK_REASON_MAX);
+    // F3 field jobs in the app
+    expect(SURVEY_FIELDS_WEB).toEqual(SURVEY_FIELDS);
+    expect(SURVEY_STATES_WEB).toEqual(SURVEY_STATES);
     // HR3 incentives
     expect(INCENTIVE_MODES).toEqual(CONTRACT_INCENTIVE_MODES);
     expect(INCENTIVE_RELEASES).toEqual(CONTRACT_INCENTIVE_RELEASES);

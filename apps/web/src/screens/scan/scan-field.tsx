@@ -34,6 +34,7 @@ export function ScanField({
   expected,
   error,
   disabled = false,
+  wrongPattern,
 }: {
   id: string;
   label: string;
@@ -46,6 +47,11 @@ export function ScanField({
   expected?: number;
   error?: string | undefined;
   disabled?: boolean;
+  /**
+   * The screen's own sentence for a code of the wrong shape, when its codes are not an item's
+   * serials (J8: a DCR certificate number); the field's serial sentence otherwise.
+   */
+  wrongPattern?: (code: string) => string;
 }) {
   const t = useTranslations('scan');
   const [typed, setTyped] = useState('');
@@ -129,7 +135,9 @@ export function ScanField({
         {outcome === undefined || outcome.kind === 'empty' ? null : (
           <span className={outcome.kind === 'taken' ? 'text-success' : 'text-danger'}>
             {' · '}
-            {outcomeText(outcome, t)}
+            {outcome.kind === 'wrong_pattern' && wrongPattern !== undefined
+              ? wrongPattern(outcome.code)
+              : outcomeText(outcome, t)}
           </span>
         )}
       </p>

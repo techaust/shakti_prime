@@ -131,6 +131,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // J7: the masked copy of a customer's WhatsApp document, kept as their document.
   'documents.intake.mask': { 'stored.sha256': HEX },
   'files.document.record': { sha256: HEX },
+  // DP1: a person's export, its stored archive's SHA-256.
+  'privacy.export.record': { sha256: HEX },
   // The provider's id of a call and a copied recording's SHA-256.
   'calls.provider_call.record': { callSid: HEX },
   'calls.inbound_call.record': { callSid: HEX },
@@ -166,6 +168,9 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
+  // J8: a manufacturer's DCR certificate number is a reference, typed at receipt or corrected.
+  'inventory.serial.dcr_certificate.set': { certificateNo: AADHAAR },
+  'procurement.grn.post': { 'lines.dcrCertificateNo': AADHAAR },
 };
 
 /** What a person might type into a text field: never valid in a field left whole. */

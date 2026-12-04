@@ -7,7 +7,7 @@ import type { TableSchemaSpec } from '@nozbe/watermelondb/Schema';
  * against its contract as it arrives) with the few columns the screens look records up by, and the
  * outbox of commands made offline. A record's id is the server's; an outbox row's is a UUIDv7 made
  * on the phone, and each keeps whose command it is, so a shared phone sends each person's own. A
- * later slice adds its collection's table here with a schema migration.
+ * later slice adds its collection's table here with a schema migration. Version 3 is F3's.
  */
 export const SYNC_TABLES = {
   projects: 'projects',
@@ -19,6 +19,14 @@ export const SYNC_TABLES = {
   attendanceSites: 'attendance_sites',
   expenseClaims: 'expense_claims',
   photos: 'photos',
+  // F3 field jobs in the app.
+  scheduleSlots: 'schedule_slots',
+  checklists: 'checklists',
+  qcInspections: 'qc_inspections',
+  surveys: 'surveys',
+  surveyPhotos: 'survey_photos',
+  materialIssues: 'material_issues',
+  signatures: 'project_signatures',
 } as const;
 
 const record = [
@@ -64,11 +72,73 @@ export const F4_TABLES: readonly TableSchemaSpec[] = [
   },
 ];
 
+/**
+ * F3: the person's visits, the checklists of their jobs' steps, the quality checks, the surveys
+ * and their photos, and the deliveries to their jobs, each kept whole as the office sent it with
+ * the columns the job screens look them up by; and the customers' signatures taken on this phone,
+ * kept here (the phone's own) with the photo that holds each.
+ */
+export const F3_TABLES: readonly TableSchemaSpec[] = [
+  {
+    name: SYNC_TABLES.scheduleSlots,
+    columns: [
+      ...record,
+      { name: 'project_id', type: 'string', isIndexed: true },
+      { name: 'starts_at', type: 'string', isIndexed: true },
+    ],
+  },
+  { name: SYNC_TABLES.checklists, columns: [...record] },
+  {
+    name: SYNC_TABLES.qcInspections,
+    columns: [...record, { name: 'project_id', type: 'string', isIndexed: true }],
+  },
+  {
+    name: SYNC_TABLES.surveys,
+    columns: [...record, { name: 'project_id', type: 'string', isIndexed: true }],
+  },
+  {
+    name: SYNC_TABLES.surveyPhotos,
+    columns: [...record, { name: 'survey_id', type: 'string', isIndexed: true }],
+  },
+  {
+    name: SYNC_TABLES.materialIssues,
+    columns: [...record, { name: 'project_id', type: 'string', isIndexed: true }],
+  },
+  {
+    name: SYNC_TABLES.signatures,
+    columns: [
+      { name: 'owner', type: 'string', isIndexed: true },
+      { name: 'project_id', type: 'string', isIndexed: true },
+      { name: 'signer_name', type: 'string' },
+      // The local id of the photo that holds the drawn signature (`photos`).
+      { name: 'photo_id', type: 'string' },
+      { name: 'recorded_at', type: 'string' },
+    ],
+  },
+];
+
+/** F3: how far off a photo's position may be, in metres, as the phone read it. */
+export const PHOTO_ACCURACY_COLUMN = {
+  name: 'accuracy_m',
+  type: 'number',
+  isOptional: true,
+} as const;
+
 /** F4: the local ids of the photos an outbox command names, as JSON; it waits until each has an id. */
 export const OUTBOX_PHOTOS_COLUMN = { name: 'photos', type: 'string', isOptional: true } as const;
 
+/**
+ * F3: the record an outbox command belongs to (a survey photo's survey): while the command is in
+ * the outbox, that record's later commands wait behind it (the survey's submit behind its photos).
+ */
+export const OUTBOX_PARENT_COLUMN = {
+  name: 'parent_id',
+  type: 'string',
+  isOptional: true,
+} as const;
+
 export const fieldSchema = appSchema({
-  version: 2,
+  version: 3,
   tables: [
     tableSchema({
       name: SYNC_TABLES.projects,
@@ -103,8 +173,17 @@ export const fieldSchema = appSchema({
         { name: 'kept', type: 'string', isOptional: true },
         { name: 'attempts', type: 'number' },
         OUTBOX_PHOTOS_COLUMN,
+        OUTBOX_PARENT_COLUMN,
       ],
     }),
-    ...F4_TABLES.map((table) => tableSchema(table)),
+    // Version 2's tables as F4 made them; F3 adds the photo's accuracy (version 3).
+    ...F4_TABLES.map((table) =>
+      tableSchema(
+        table.name === SYNC_TABLES.photos
+          ? { ...table, columns: [...table.columns, PHOTO_ACCURACY_COLUMN] }
+          : table,
+      ),
+    ),
+    ...F3_TABLES.map((table) => tableSchema(table)),
   ],
 });
