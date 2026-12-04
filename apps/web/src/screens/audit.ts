@@ -691,6 +691,8 @@ const EVENT_NAMES = {
   'projects.visit.booked': 'visitBooked',
   // AG2 the Project Orchestrator
   'projects.sla.alerted': 'slaAlerted',
+  // F5: a confirmed visit cancelled, told to its people.
+  'projects.visit.cancelled': 'visitCancelled',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',

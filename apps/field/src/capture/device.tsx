@@ -1,17 +1,18 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as Crypto from 'expo-crypto';
 import * as Location from 'expo-location';
 import { useRef, useState, type ComponentType } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Notice } from '../components/ui';
 import { t } from '../i18n';
+import { compressPhoto } from '../uploads/compress';
 import type { Position, TakenPhoto } from './capture';
 
 /**
  * What the capture screens need of the phone (F4): its camera, its position and its clock. The
  * screens take it as a prop, so their tests give a stand-in; the app gives `deviceCapture`, on
- * `expo-camera` and `expo-location`. A photo is read once as it is taken, for its size and
- * SHA-256, which the upload declares before any byte is sent; it is never compared with a face.
+ * `expo-camera` and `expo-location`. A photo is made smaller as it is taken (F5,
+ * `uploads/compress.ts`), and its size and SHA-256 are read from that file, which the upload
+ * declares before any byte is sent; it is never compared with a face.
  */
 export interface CameraProps {
   facing: 'front' | 'back';
@@ -24,16 +25,6 @@ export interface Capture {
   /** The phone's position now, or undefined when the person has not allowed it or it failed. */
   position: () => Promise<Position | undefined>;
   now: () => Date;
-}
-
-const hex = (buffer: ArrayBuffer) =>
-  Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
-
-/** The photo at `uri`, read once for its size and SHA-256. */
-async function described(uri: string): Promise<TakenPhoto> {
-  const bytes = await (await fetch(uri)).arrayBuffer();
-  const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, bytes);
-  return { uri, contentType: 'image/jpeg', size: bytes.byteLength, sha256: hex(digest) };
 }
 
 function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
@@ -66,7 +57,8 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
             try {
               const picture = await camera.current?.takePictureAsync({ quality: 0.6 });
               if (picture === undefined) throw new Error('no picture');
-              onTaken(await described(picture.uri));
+              // F5: made smaller before it is kept; the size and SHA-256 are the smaller file's.
+              onTaken(await compressPhoto(picture.uri, picture.width, picture.height));
             } catch {
               setFailed(true);
             } finally {

@@ -47,13 +47,16 @@
     "version": "App version {version}",
     "signOut": "Sign out",
     "signOutConfirm": "You'll need your email and password to sign in again.",
-    "signingOut": "Signing out…"
+    "signingOut": "Signing out…",
+    "newer": "Version {version} of Shakti Field is on the Play Store. This version keeps working.",
+    "openStore": "Open the Play Store"
   },
   "update": {
     "title": "Update the app",
     "body": "This version of Shakti Field is too old to keep working. Update it from the Play Store, then open it again.",
     "yours": "Your version {version}. Oldest version that works: {minimum}.",
-    "open": "Open the Play Store"
+    "open": "Open the Play Store",
+    "kept": "Kept on this phone: {changes, plural, one {# change} other {# changes}} and {photos, plural, one {# photo} other {# photos}}. They are sent after the update."
   },
   "tabs": {
     "today": "Today",
@@ -321,7 +324,8 @@
       "install": "Installation",
       "commission": "Commissioning",
       "handover": "Handover"
-    }
+    },
+    "directions": "Directions"
   },
   "survey": {
     "title": "Site survey",
@@ -438,5 +442,29 @@
   "photos": {
     "noPosition": "No position: location was off or not found. The photo is kept with its time.",
     "position": "Taken here: {lat}, {lng}"
+  },
+  "uploads": {
+    "heading": "Photos",
+    "allSent": "Every photo has reached the office.",
+    "photosWaiting": "{count, plural, one {# photo waits} other {# photos wait}} on this phone to be sent.",
+    "oldest": {
+      "minutes": "The oldest was taken {count, plural, one {# minute} other {# minutes}} ago.",
+      "hours": "The oldest was taken {count, plural, one {# hour} other {# hours}} ago.",
+      "days": "The oldest was taken {count, plural, one {# day} other {# days}} ago."
+    },
+    "sendNow": "Send photos now",
+    "sendingNow": "Sending photos",
+    "waiting": "Waiting to send",
+    "sending": "Sending, {percent}% sent",
+    "sent": "Sent"
+  },
+  "alerts": {
+    "channel": "Work alerts",
+    "heading": "Alerts",
+    "why": "Alerts tell you when a visit is booked for you or cancelled, a quality check you sent is turned down, or material for your job is on its way.",
+    "on": "Alerts are on for this phone.",
+    "off": "Alerts are off for this phone.",
+    "notSetUp": "Alerts are not set up for this phone yet. Your work still reaches you on Today.",
+    "turnOn": "Turn on alerts"
   }
 }

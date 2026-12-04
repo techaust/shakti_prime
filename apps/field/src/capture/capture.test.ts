@@ -1,5 +1,6 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
+import { withUploads } from '../test/with-uploads';
 import { SYNC_TABLES } from '../sync/schema';
 import {
   attendanceSiteRecord,
@@ -30,9 +31,13 @@ let n = 0;
 
 function phone(office: FakeOffice): SyncEngine {
   n += 1;
-  return createSyncEngine(memoryDatabase(`capture-${String(n)}`), office.transport(PERSON), {
-    now: office.now,
-  });
+  const transport = office.transport(PERSON);
+  // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
+  return withUploads(
+    createSyncEngine(memoryDatabase(`capture-${String(n)}`), transport, { now: office.now }),
+    transport.photos,
+    { now: office.now },
+  );
 }
 
 const photo = (name: string) => ({

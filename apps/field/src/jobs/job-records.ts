@@ -44,8 +44,8 @@ export interface JobRecords {
   surveys: WithId<SyncSurveyRecord>[];
   surveyPhotos: WithId<SyncSurveyPhotoRecord>[];
   material: WithId<SyncMaterialIssueRecord>[];
-  /** The customers' signatures taken on this phone by the person. */
-  signatures: { projectId: string; signerName: string; recordedAt: string }[];
+  /** The customers' signatures taken on this phone by the person; F5: with their photo's id. */
+  signatures: { projectId: string; signerName: string; recordedAt: string; photoId: string }[];
   waiting: Waiting[];
 }
 
@@ -86,7 +86,12 @@ async function readAll(engine: SyncEngine, owner: string | undefined): Promise<J
     surveyPhotos: await rows<SyncSurveyPhotoRecord>(SYNC_TABLES.surveyPhotos),
     material: await rows<SyncMaterialIssueRecord>(SYNC_TABLES.materialIssues),
     signatures: signatures
-      .map((s) => ({ projectId: s.projectId, signerName: s.signerName, recordedAt: s.recordedAt }))
+      .map((s) => ({
+        projectId: s.projectId,
+        signerName: s.signerName,
+        recordedAt: s.recordedAt,
+        photoId: s.photoId,
+      }))
       .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
     waiting: waiting.map((w) => ({
       recordId: w.recordId,
@@ -163,6 +168,8 @@ export interface LocalSurvey {
     id: string;
     sitePhoto: boolean;
     waiting: boolean;
+    /** F5: the photo's local id while it waits on the phone; null once the office has it. */
+    photoId: string | null;
   }[];
 }
 
@@ -187,7 +194,12 @@ export function localSurvey(records: JobRecords, projectId: string): LocalSurvey
   );
   const fromOffice = records.surveyPhotos
     .filter((p) => p.projectId === projectId && p.removedAt === null && !removed.has(p.id))
-    .map((p) => ({ id: p.id, sitePhoto: p.requirementCode === 'site_photos', waiting: false }));
+    .map((p) => ({
+      id: p.id,
+      sitePhoto: p.requirementCode === 'site_photos',
+      waiting: false,
+      photoId: null,
+    }));
   const added = waitingFor(
     records,
     'projects.survey.photo.add',
@@ -198,6 +210,7 @@ export function localSurvey(records: JobRecords, projectId: string): LocalSurvey
       id: String(w.input.photoId),
       sitePhoto: w.input.requirementCode === 'site_photos',
       waiting: true,
+      photoId: w.photos[0] ?? null,
     }));
   const firstSave = saves[0];
   return {

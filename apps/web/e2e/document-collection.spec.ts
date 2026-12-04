@@ -24,7 +24,9 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
 
   test('asks the customer on WhatsApp for a step’s papers, once a day', async ({ page }) => {
     const { projectNo } = journey();
-    await page.goto('/projects');
+    // Its rooftop projects only: the journeys' projects of company 1 fill more than the list's
+    // first 50 rows.
+    await page.goto('/projects?segment=residential_rooftop');
     await page.getByRole('link', { name: projectNo }).first().click();
     await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
     await page
