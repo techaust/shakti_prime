@@ -465,7 +465,8 @@ describe('each incentive once', () => {
     const total = second.lines.reduce((s, l) => s + Math.round(Number(l.incentiveAmount) * 100), 0);
     // Only this file's staff were paid in the month; the partner's 999.00 is on no line.
     expect(total).toBe(175_000);
-    expect(JSON.stringify(second)).not.toContain('999');
+    // An amount, not any 999 (an id may hold one).
+    expect(JSON.stringify(second)).not.toContain('999.00');
   });
 });
 
