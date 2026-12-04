@@ -557,3 +557,37 @@ Tier B review. No finding blocks the merge: nothing critical or high. The lead's
   - web: 619 passed and 2 skipped (56 files), with `field-push.test.ts` 9 passed.
 - `pnpm --filter @shakti/field test`: 139 passed (23 suites).
 - `web` vitest on `src/notifications/fcm.test.ts` and `src/auth/deps.test.ts`: 50 passed (2 files).
+
+## Integration
+
+### Integration prep (ahead), 04-12-2026, prep lane (cloud VM, an agent of the lead session, worktree `/home/user/shakti-wt/f5-uploads-push`, branch `prep/f5-uploads-push`, Postgres 54380, app 3080; `integrate.sh` on 54340): blocked on the unit step
+Ahead-prep on RP1b's prep head (the chain HP1 → J11 → #378 → AG2 → RP1b → F5), from the slice's reviewed and fixed head `4750e4b69` (saved in `../f5-uploads-push-premerge.sha`), following slice-integration §5. Parts 3 and 4, the journeys and the Linux baselines were not run: the prep stops at a unit failure outside the merge.
+- **Merged commits:**
+  - `main` `a00bdfd26` (DP1 #375): merge commit `4cb59ab7a`;
+  - `origin/feat/rp1b-margins` `0530bd165` (RP1b #381, ahead-prepped on AG2 #380, on J11 #379, on HP1 #376, with #378): merge commit `a258117db`.
+- **Install:** `pnpm install --offline --frozen-lockfile` after each merge: the lockfile unchanged.
+- **Migrations:** `renumber-migrations.mjs origin/main 4750e4b69` moved `0366_f5_uploads_push` and `0367_f5_uploads_push_rls` to 0373 and 0374 (after DP1's 0372); `renumber-migrations.mjs origin/feat/rp1b-margins 4750e4b69` moved them to **0384 and 0385** (after AG2's `0383_ag2_orchestrator_rls`), journal times `1796373454418` and `1796373464899`, after AG2's `1796316429166`. The second run left the first run's `0373_f5_uploads_push.sql` and `0374_f5_uploads_push_rls.sql` on disk (the script drops only files past the base's last number and the branch's own old names), which `journal.test.ts` caught ("not in the journal"); deleted in `51e12c948`: 386 SQL files, 386 journal entries. `pnpm db:generate`: "No schema changes, nothing to migrate" after each merge; `pnpm db:docs` after each. No live document cites F5's migration numbers (only this file's earlier entries, which stand as history).
+- **How the conflicts were settled:**
+  - `main`: the three generated `docs/data` files (`main`'s, then `db:docs`), the migration meta (the renumbering) and `copy-lint.config.json` (`merge-copylint.py`).
+  - RP1b: the same, with `merge-json.py` on `en.json` ("conflicting values (main kept): []"), and `merge-copylint.py` run unchanged after renaming the hunk's `>>>>>>> origin/feat/rp1b-margins` line to `origin/main`. By hand, keeping both sides: `audit.ts` (AG2's `slaAlerted`, then F5's `visitCancelled`), `notices.ts` (J11's two CMC kinds and F5's four to the project), the event workers' `registry.ts`, `notify-event.ts` and `qstash.ts` (J11's and AG2's entries, then F5's), `catalogue.test.ts`'s subscribed list (one `projects.visit.booked`, with J9's and F5's comment), `contracts/src/notifications.ts` (the doc list, `NOTICE_TYPES`, `NOTICE_EVENT_TYPES` and the notify input union, AG2's and J11's first, then F5's), the schema's `NOTICE_TYPES` (AG2's 27, then F5's four), `notify.ts` (AG2's and J11's cases, then F5's four) and `schedule-slots.ts` (F5's `projects.visit.cancelled` for a confirmed visit, then AG2's reversal for a proposed one, two separate `if`s).
+- **Redefinitions, each diffed against RP1b's head:**
+  - `notifications_type_check` and `notification_preferences_type_check`: HP1's 0373 (24 kinds) ⊂ J11's 0379 (26) ⊂ AG2's 0382 (27). F5's moved 0384 rebuilt both with its own 27, without HP1's `feedback_received`, J11's `cmc_year_due` and `cmc_ending` and AG2's `project_step_late`: **rewritten** in 0384 as AG2's 27 then F5's `visit_assigned`, `visit_cancelled`, `qc_rejected`, `material_dispatched` (31, `NOT VALID` as along the chain), the same list and order as the schema and the 0385 snapshot (31 each).
+  - `notifications_subject_type_check`: F5 does not redefine it; its four kinds use `project`, which AG2's 0382 list holds.
+  - `app.file_purpose_grant()`, `files_purpose_check`, `app.platform_only_permissions()`: F5 touches none.
+  - The rest of F5's two migrations: `mobile_devices_push_token_idx`, `app.mobile_devices_clear_push_token()` and its trigger `clear_push_token`, `app.notice_phone_targets()`, `app.forget_phone_push_tokens()`, `app.notice_visit_people()`, `app.notice_qc_submitter()`, `app.notice_dispatch_project_people()`: none exists on RP1b's head, so each is new, not a redefinition.
+- **Keys used twice:**
+  - **Journey project numbers, fixed:** F5's `FIELD_NOTICES_JOURNEY.projectNo` and J11's `HANDOVER_JOURNEY.due` both held `JRN/PRJ/2098-99/0171` to `0173` (and the sales orders made from them), merged without a marker. F5's move to **0201 to 0203** (free; the numbers in use run 0001 to 0193 and 0901), with a comment naming J11's; the spec reads them from the constant. F5's pictures that show the number change with it.
+  - None elsewhere: the event catalogue (131 entries), `NOTICE_TYPES` (31; F5's `PHONE_NOTICE_TYPES` repeats its four by design), the notify worker's cases, the event workers and job routes, `en.json` (no key twice in any object), the copy-lint button alternation (456), the journey constants and their ids (35), and the journey days (F5's visit on 4 to 6 August at 09:00, AG2's on 11 to 13 August at 14:00, both for the Field Engineer).
+  - **Help:** F5 adds no menu item and no page (it changes `settings/notifications` and adds `api/v1/auth/mobile/push-token`), so HP1's help test needs no file.
+- **Typecheck right after the merges** (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total`.
+- **Part 1** (`install lint format copylint generated typecheck`), on `a258117db`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, `urls_not_on_54340=0`. No Prettier finding.
+- **Part 2** (`unit`), on `a258117db`: `=== INTEGRATION FAILED`, `unit rc=1`, two db failures: `journal.test.ts` (the two leftover files above, the merge's, fixed) and `data-docs.test.ts`. After the fix, `heavy.sh pnpm exec turbo run test --continue --force` on `51e12c948`: every package passes except one db case:
+  - contracts 356 (29 files); domain 3964 (158); web 1551 passed, 1 skipped (212); ui 107 (11); tokens 146 (3); copy-lint 20 (1); voice 51 (5); voice-agent 36 (6); tally-connector 68 passed, 1 skipped (11); field 148 (24 suites);
+  - db 206 passed, **1 failed** (16 files):
+    ```
+    FAIL  src/docs/data-docs.test.ts > the status column of 05-database.md §6 > marks a table built exactly when a migration has created it, naming that migration
+    AssertionError: mobile_devices: expected [ '0247; F5' ] to include '0247'
+    ```
+- **Blocked, outside the merge:** `docs/05-database.md`'s `mobile_devices` row reads `Built (0247; F5)`, written by the slice's fix round (`b41846ed7`). The test splits the status on `, `, so it fails on the slice's own head (`4750e4b69`, same line, same test, same 0247); neither merge touched the line or the test. The form the test takes is a comma (`Built (0107, AU1)`): `Built (0247, F5)` would pass. Not changed here (the lead's call). Parts 3 (`security dbverify`) and 4 (`audit build jsbudget gitleaks`), the journeys and the Linux baselines were not started.
+- **Commits:** `4cb59ab7a` and `a258117db` (the two merges), `51e12c948` (the leftover migration files), all pushed to `prep/f5-uploads-push`.
+- **Final tree** before this entry (`51e12c948`): `ab3eb4174aedd3e3cf920d338977aefe375f7436`.
