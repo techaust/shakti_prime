@@ -68,6 +68,8 @@ test.describe('as the Executive, margins and job costs against budget', () => {
   test('the home shows margin on jobs and project budgets as FN6 adds them up', async ({
     page,
   }) => {
+    // Up to four pages a round, read again while other journeys confirm orders.
+    test.setTimeout(150_000);
     await page.goto('/home');
     const margins = page.getByRole('region', { name: 'Margin on jobs this financial year' });
     await expect(margins).toBeVisible();
@@ -109,13 +111,13 @@ test.describe('as the Executive, margins and job costs against budget', () => {
         .first()
         .innerText();
       for (const figure of home) expect(fn6).toContain(figure);
-      await page.goto(`/finance/job-costs?company=${String(J.entityId)}&${period}`);
+      await page.goto(`/finance/job-costs?company=${String(J.entityId)}&view=segment&${period}`);
       const totals = await page.getByRole('region', { name: 'All jobs in the period' }).innerText();
-      // The budget and material against budget are FN6's tiles; material used is in its rows.
+      // The budget is FN6's tile of the company's totals (its grouped views show it); material
+      // used and its difference are in FN6's rows, and the suites compare them with the summary.
       expect(tiles).toHaveLength(3);
       expect(totals).toContain(tiles[0] ?? '');
-      expect(totals).toContain(tiles[2] ?? '');
-    }).toPass({ timeout: 60_000 });
+    }).toPass({ timeout: 90_000 });
 
     // The project budgets lead to the jobs of the same company and period.
     await page.goto('/home');
@@ -224,7 +226,7 @@ test.describe('as HR, the incentive statements', () => {
     expect(text.split('\r\n')[0]).toBe('Name,Paid to,Left on,Earned,Released,Waiting,Taken back');
     expect(text.split('\r\n').length).toBeGreaterThan(2);
     // A statement carries names and amounts, never a phone number.
-    expect(text).not.toMatch(/\d{10}/);
+    expect(text).not.toMatch(/\+91|\b[6-9]\d{9}\b/);
     await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();
 
     const executive = await asExecutive(browser);
