@@ -947,7 +947,25 @@
     "survey_photo_missing": "We couldn't find this survey photo. Refresh the job to see its photos.",
     "signature_project_not_active": "This project is on hold or closed, so a signature can't be recorded now.",
     "signature_no_handover_step": "This project has no handover step, so a signature can't be recorded on it.",
-    "signature_file": "The signature isn't ready yet or wasn't recorded by you. Wait for it to finish uploading, or record it again."
+    "signature_file": "The signature isn't ready yet or wasn't recorded by you. Wait for it to finish uploading, or record it again.",
+    "sla_project_not_active": "Only a project in progress can have a late step. Resume the project first.",
+    "sla_step_not_current": "Only the step the project is on now can be marked late. Refresh the project to see its steps.",
+    "sla_step_not_late": "This step has not run past its days yet, so there is nothing to tell its manager.",
+    "sla_alerted_recently": "The project manager was told about this late step a short while ago. They will be told again if it is still late in a few days.",
+    "sla_alert_missing": "We couldn't find this late step notice. It may belong to another company.",
+    "sla_alert_dismissed": "This late step notice was already marked Not needed.",
+    "sla_dismiss_not_allowed": "Only the person told about this late step, or a manager of the company’s projects, can mark it Not needed.",
+    "sla_alert_own_project": "This late step is about a project you run, so someone else decides whether to tell you.",
+    "project_not_at_handover": "This project is not ready to hand over yet. Finish its last step first.",
+    "project_handover_recorded": "This project has already been handed over.",
+    "project_handover_missing": "This project has not been handed over yet, so it has no handover kit.",
+    "handover_kit_mismatch": "This handover kit could not be attached. Ask for the kit again.",
+    "cmc_missing": "This maintenance contract was not found. Refresh the page and try again.",
+    "cmc_not_due": "This maintenance contract is not due for renewal yet.",
+    "cmc_not_ended": "This maintenance contract has not ended yet.",
+    "cmc_years_invalid": "Choose between 1 and 5 years for the renewal.",
+    "cmc_transition_not_allowed": "Only a maintenance contract that is due or has ended can be renewed.",
+    "feedback_daily_limit": "You've sent as much feedback as you can today. Please send more tomorrow."
   },
   "auth": {
     "signIn": {
@@ -1087,7 +1105,8 @@
     "hrOffices": "Offices",
     "hrIncentives": "Incentives",
     "hrIncentiveRules": "Incentive rules",
-    "adminPrivacy": "Privacy"
+    "adminPrivacy": "Privacy",
+    "projectsCmc": "CMC register"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1144,7 +1163,8 @@
       "openCustomer": "Open customer",
       "addAsNewLead": "Add as new lead",
       "closeLabel": "Close the incoming call"
-    }
+    },
+    "helpForScreen": "Help for this screen"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -1219,7 +1239,8 @@
       "hrOffices": "The offices and hubs people check in at.",
       "hrIncentives": "What you earned each month, and for HR everyone's.",
       "hrIncentiveRules": "What each role earns against its monthly target.",
-      "adminPrivacy": "Privacy cases, incidents and the grievance officer"
+      "adminPrivacy": "Privacy cases, incidents and the grievance officer",
+      "projectsCmc": "The maintenance contracts of PM Surya Ghar installations, and the ones to renew"
     },
     "progress": {
       "period": {
@@ -2739,7 +2760,15 @@
       "surveyPhotoAdd": "Survey photo added",
       "surveyPhotoRemove": "Survey photo removed",
       "handoverSign": "Customer's signature recorded",
-      "dispatchArrive": "Arrival recorded at the site"
+      "dispatchArrive": "Arrival recorded at the site",
+      "slaAlert": "Late step raised",
+      "slaDismiss": "Late step marked not needed",
+      "handoverKitPrepare": "Handover kit asked for again",
+      "handoverKitAttach": "Handover kit printed",
+      "cmcRenew": "Maintenance contract renewed",
+      "cmcRemind": "Maintenance contract reminders checked",
+      "feedbackSubmit": "Feedback sent",
+      "guideRequest": "Guide asked for"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2866,7 +2895,12 @@
       "documentIntakeRejected": "WhatsApp document rejected",
       "orderUnpaid": "Order owes again",
       "privacyExportRequested": "A copy of a person's records was asked for",
-      "privacyFilesErased": "An erased person's files were removed"
+      "privacyFilesErased": "An erased person's files were removed",
+      "slaAlerted": "Project manager told about a late step",
+      "projectHandedOver": "Project handed over",
+      "handoverKitReady": "Handover kit ready",
+      "cmcReminderDue": "Maintenance year coming up",
+      "feedbackSubmitted": "Feedback sent"
     },
     "sheet": {
       "title": "{action}",
@@ -3437,7 +3471,17 @@
       "bytesPending": "Still to be removed from storage",
       "surveyState": "Survey status",
       "surveyFields": "Survey answers changed",
-      "requirementCode": "Counts as"
+      "requirementCode": "Counts as",
+      "daysLate": "Days late",
+      "recipientId": "Person told",
+      "dismissReason": "Why it was not needed",
+      "cmcState": "Maintenance contract status",
+      "cmcYears": "Years of maintenance",
+      "cmcStartsOn": "Maintenance starts",
+      "cmcEndsOn": "Maintenance ends",
+      "cmcRemindedYear": "Maintenance year reminded",
+      "helpScreen": "Screen",
+      "characters": "Length in characters"
     },
     "values": {
       "percent": "{value}%",
@@ -3482,7 +3526,8 @@
         "handover_kit": "Handover kit",
         "company_letterhead_proof": "Proof page of the letterhead",
         "purchase_order": "Purchase order",
-        "discom_pack": "Pack for the electricity company"
+        "discom_pack": "Pack for the electricity company",
+        "role_guide": "One-page guide"
       },
       "listSeparator": ", ",
       "channelKind": {
@@ -3892,6 +3937,19 @@
       "surveyState": {
         "open": "Being filled in",
         "submitted": "Submitted"
+      },
+      "slaDismissReason": {
+        "not_late": "The step is not late",
+        "in_hand": "It is in hand"
+      },
+      "cmcState": {
+        "active": "Running",
+        "due": "Due for renewal",
+        "expired": "Ended",
+        "renewed": "Renewed"
+      },
+      "helpScreen": {
+        "general": "A screen outside the menu"
       }
     }
   },
@@ -4315,6 +4373,46 @@
       "signature": "Signature",
       "signName": "Name",
       "signDate": "Date"
+    },
+    "handoverKit": {
+      "title": "Handover kit",
+      "project": "Project number",
+      "order": "Order number",
+      "handedOver": "Handed over on",
+      "customer": "Customer",
+      "holdsTitle": "What this kit holds",
+      "holds": {
+        "cards": "A warranty card for each product with a serial number",
+        "items": "The other items delivered",
+        "certificates": "The commissioning report and the net meter certificate"
+      },
+      "cmcTitle": "Maintenance contract",
+      "cmc": "{company} maintains this solar system from {start} until {end}.",
+      "cardsTitle": "Warranty cards",
+      "noCards": "No product with a serial number was delivered.",
+      "card": {
+        "product": "Product",
+        "serial": "Serial number",
+        "starts": "Warranty starts",
+        "ends": "Warranty ends"
+      },
+      "itemsTitle": "Other items delivered",
+      "columns": {
+        "item": "Item",
+        "quantity": "Quantity"
+      },
+      "certificates": {
+        "commissioning_report": "Commissioning report",
+        "net_meter_certificate": "Net meter certificate"
+      },
+      "notRecorded": "Not recorded yet",
+      "printed": "Printed on {date}",
+      "fileName": "Handover kit {number}.pdf"
+    },
+    "guide": {
+      "brand": "Shakti Prime, one-page guide",
+      "footer": "For more, open Help on any screen of Shakti Prime.",
+      "fileName": "{title}.pdf"
     }
   },
   "imports": {
@@ -5179,7 +5277,9 @@
       "attendance_selfie": "Check-in photo",
       "expense_receipt": "Expense receipt",
       "discom_pack_pdf": "Pack for the electricity company",
-      "privacy_export": "Copy of a person's records"
+      "privacy_export": "Copy of a person's records",
+      "handover_kit_pdf": "Handover kit",
+      "role_guide": "One-page guide"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -5654,7 +5754,8 @@
       "webhooks": "Messages from other systems",
       "messaging": "WhatsApp",
       "tally": "Tally",
-      "privacy": "Privacy"
+      "privacy": "Privacy",
+      "help": "Help and feedback"
     },
     "permissions": {
       "crm_lead_read": "See leads",
@@ -5780,7 +5881,8 @@
       "privacy_read": "See people's privacy cases and the privacy incidents",
       "privacy_write": "Answer people's privacy cases, erase their records, and record privacy incidents",
       "privacy_export_build": "Prepare the copy of a person's records they asked to see",
-      "inventory_dispatch_arrive": "Record the arrival of material at the site of a job"
+      "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
+      "help_feedback_read": "Read the feedback people send from the help panel"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -6499,14 +6601,19 @@
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
       "templateRequest": "Send a WhatsApp follow-up",
-      "quoteCreate": "Make a draft quote from a sizing"
+      "quoteCreate": "Make a draft quote from a sizing",
+      "slotPropose": "Propose a site visit for a project step",
+      "documentsRequest": "Ask the customer for missing documents",
+      "slaAlert": "Tell a project manager a step is late"
     },
     "fields": {
       "dueAt": "Due",
       "title": "Note on the task",
       "body": "Reply",
       "lines": "Quote lines",
-      "scheme": "Subsidy scheme"
+      "scheme": "Subsidy scheme",
+      "startsAt": "Starts",
+      "endsAt": "Ends"
     },
     "quotePanel": {
       "label": "Suggested quote",
@@ -6556,7 +6663,10 @@
         "ownerId": "Lead for",
         "templateName": "WhatsApp message",
         "occasion": "Sent for",
-        "scheme": "Subsidy scheme"
+        "scheme": "Subsidy scheme",
+        "engineerId": "Engineer",
+        "crewId": "Crew",
+        "stepKey": "Step"
       },
       "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
@@ -6594,7 +6704,20 @@
         "nurture": "Follow-up message",
         "quote_expiry": "Reminder before the quote expires"
       },
-      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:"
+      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:",
+      "forProject": "For project {project}",
+      "forUnknownProject": "For a project you cannot open",
+      "openProject": "Open project",
+      "project": {
+        "step": "Step",
+        "daysLate": "Late by",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "owner": "Project manager",
+        "noOwner": "Nobody runs it yet",
+        "missing": "Papers still needed",
+        "trip": "Trip from the visit before",
+        "minutes": "{count, plural, one {# minute} other {# minutes}}"
+      }
     },
     "admin": {
       "title": "Agents",
@@ -6703,7 +6826,8 @@
       "line_out_of_sizing_bounds": "Its lines did not match the sizing",
       "amount_in_answer": "Its answer named an amount of money",
       "cost_in_answer": "Its answer spoke of a price, cost or discount",
-      "quote_not_possible": "The quote it proposed could not be made"
+      "quote_not_possible": "The quote it proposed could not be made",
+      "unknown_slot": "It chose a visit time that was not offered"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
@@ -7072,8 +7196,12 @@
       "po_mail_not_sent": "A purchase order you sent by email did not go",
       "eway_bill_lapsing": "An e-way bill on the road lapses soon",
       "eway_bill_lapsed": "An e-way bill on the road has lapsed",
-      "agent_acted": "An agent did something on its own for your lead",
-      "agent_demoted": "An agent went back to asking for approval"
+      "agent_acted": "An agent did something on its own",
+      "agent_demoted": "An agent went back to asking for approval",
+      "project_step_late": "A project step is late",
+      "cmc_year_due": "A year of maintenance starts soon on an installation",
+      "cmc_ending": "A maintenance contract ends soon",
+      "feedback_received": "Feedback sent about a screen"
     },
     "settings": {
       "title": "Notification settings",
@@ -7104,7 +7232,15 @@
       "pushOnDone": "Alerts are on for this browser.",
       "pushOffDone": "Alerts are off for this browser."
     },
-    "agentLine": "{agent}: {action}, in {company}"
+    "agentLine": "{agent}: {action}, in {company}",
+    "projectLine": "Project {projectNo}",
+    "notNeededLabel": "Not needed: tell us why",
+    "notLate": "Not late",
+    "inHand": "In hand",
+    "notNeededDone": "Marked not needed.",
+    "feedbackFrom": "From {name}, about {screen}",
+    "feedbackAbout": "About {screen}",
+    "otherScreens": "a screen outside the menu"
   },
   "messaging": {
     "title": "Messages",
@@ -7306,11 +7442,27 @@
     },
     "agent_acted": {
       "title": "An agent acted on its own",
-      "body": "An agent did something for one of your leads without waiting for approval. Tap to open the customer and check it."
+      "body": "An agent did something without waiting for approval. Tap to see what it did and check it."
     },
     "agent_demoted": {
       "title": "An agent needs approval again",
       "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
+    },
+    "project_step_late": {
+      "title": "A project step is late",
+      "body": "A step of a project has run past its days. Tap to see the project."
+    },
+    "cmc_year_due": {
+      "title": "Plan a maintenance visit",
+      "body": "A new year of maintenance starts soon on a PM Surya Ghar installation. Plan its maintenance visit. Tap to open the project."
+    },
+    "cmc_ending": {
+      "title": "A maintenance contract ends soon",
+      "body": "The maintenance contract of a PM Surya Ghar installation ends soon. Renew it with the customer or let it end. Tap to open the project."
+    },
+    "feedback_received": {
+      "title": "New feedback",
+      "body": "A team member sent feedback about a screen. Open your notifications to read it."
     }
   },
   "orders": {
@@ -8058,7 +8210,7 @@
   },
   "whatsappTemplates": {
     "title": "WhatsApp templates",
-    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote, order, delivery, site visit or payment.",
+    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote, order, delivery, site visit, installation or payment.",
     "updatesHeading": "Customer updates",
     "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
     "helper": {
@@ -8067,7 +8219,9 @@
       "payment_due": "Sent when a payment falls due, and again 3 and 7 days later while it is unpaid. Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link.",
       "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number.",
       "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
-      "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time."
+      "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
+      "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
+      "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
     },
     "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
     "choose": "Choose a template",
@@ -8356,7 +8510,7 @@
       "openDocument": "Open quote",
       "withdraw": "Withdraw",
       "withdrawFor": "Withdraw the quote for {item}, valid {from} to {until}, for {company}",
-      "openDocumentFor": "Open the quote for {item}, valid {from} to {until}, for {company}"
+      "openDocumentFor": "Open quote for {item}, valid {from} to {until}, for {company}"
     },
     "archiveVendor": {
       "title": "Archive {name}?",
@@ -8459,7 +8613,7 @@
       "forGroup": "All companies",
       "forCompany": "This company",
       "openDocument": "Open quote",
-      "openDocumentFor": "Open the quote for {item} from {vendor}",
+      "openDocumentFor": "Open quote for {item} from {vendor}",
       "loadMore": "Load more items"
     },
     "ordersTab": "Purchase orders",
@@ -8910,7 +9064,8 @@
       "dcrValidatedAt": "Panel check passed",
       "dcrNotValidated": "Not sent out on a checked dispatch yet",
       "dcrRecord": "Add certificate number",
-      "dcrChange": "Change certificate"
+      "dcrChange": "Change certificate",
+      "warrantyStartsOn": "Warranty to the customer from"
     },
     "labels": {
       "printLabels": "Print labels for {name}",
@@ -9211,7 +9366,8 @@
       "costs": "Costs",
       "subsidy": "Subsidy",
       "documents": "Documents",
-      "survey": "Survey"
+      "survey": "Survey",
+      "handover": "Handover"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",
@@ -9387,6 +9543,97 @@
       "someone": "someone",
       "earlier": "{count, plural, one {# earlier signature kept} other {# earlier signatures kept}}",
       "open": "Open signature"
+    },
+    "handover": {
+      "notYetStandard": "The handover is recorded when the project is completed. Each installed product's warranty then starts, and the handover kit is prepared for the customer.",
+      "notYetSuryaGhar": "The handover is recorded when the net meter is approved after the electricity company's inspection. Each installed product's warranty then starts, the handover kit is prepared for the customer and the maintenance contract begins.",
+      "handedOverOn": "Handed over on",
+      "basis": "Warranty starts from",
+      "bases": {
+        "handover": "The handover day",
+        "delivery": "The delivery day"
+      },
+      "warranty": {
+        "title": "Warranty of each product",
+        "caption": "The warranty of each installed product",
+        "none": "No installed product with a serial number was found for this project's order.",
+        "product": "Product",
+        "serial": "Serial number",
+        "from": "Warranty from",
+        "until": "Warranty until",
+        "notRecorded": "Not recorded yet"
+      },
+      "kit": {
+        "title": "Handover kit",
+        "ready": "The kit holds the warranty cards, the commissioning report and the certificates.",
+        "preparing": "The kit is being prepared. This takes a minute.",
+        "preparingAgain": "A new kit is being prepared. You can open the earlier one until it is ready.",
+        "slow": "The kit is taking longer than usual. Prepare it again, or come back later.",
+        "open": "Open the kit",
+        "prepareAgain": "Prepare the kit again",
+        "asked": "The kit is being prepared again. The customer is not sent it again."
+      },
+      "messages": {
+        "title": "Messages to the customer on WhatsApp",
+        "installed": "Installation done",
+        "handover_kit": "Handover kit",
+        "states": {
+          "sent": "Sent",
+          "waiting": "Waiting to be sent",
+          "held": "Waiting for its template to be approved",
+          "notSent": "Not sent"
+        },
+        "kitNotSent": "The kit did not reach the customer on WhatsApp. Open it to share it another way."
+      },
+      "cmc": {
+        "title": "Maintenance contract (CMC)",
+        "state": "Status",
+        "states": {
+          "active": "Running",
+          "due": "Due for renewal",
+          "expired": "Ended",
+          "renewed": "Renewed"
+        },
+        "startsOn": "Starts on",
+        "endsOn": "Ends on",
+        "term": "Term",
+        "years": "{count, plural, one {# year} other {# years}}",
+        "renew": "Renew",
+        "renewed": "The maintenance contract was renewed."
+      }
+    },
+    "cmc": {
+      "title": "CMC register",
+      "intro": "The maintenance contracts of PM Surya Ghar installations. A contract is due for renewal in its last month. The General Managers are reminded before each year of maintenance starts.",
+      "company": "Company",
+      "states": "Contracts by status",
+      "caption": "Maintenance contracts",
+      "empty": "No maintenance contract has this status.",
+      "columns": {
+        "project": "Project",
+        "customer": "Customer",
+        "village": "Village",
+        "startsOn": "Starts on",
+        "endsOn": "Ends on",
+        "state": "Status",
+        "nextReminder": "Next reminder",
+        "actions": "Actions"
+      },
+      "noReminder": "None",
+      "noCustomer": "Customer not shown",
+      "loadMore": "Show more",
+      "renewButton": "Renew",
+      "renewed": "The maintenance contract was renewed.",
+      "renew": {
+        "title": "Renew the maintenance contract of {projectNo}",
+        "introDue": "The contract ends on {date}. The new one starts the next day.",
+        "introExpired": "The contract ended on {date}. The new one starts today.",
+        "years": "Renew for",
+        "yearsHelper": "No price is recorded here. Agree the price with the customer as a sale.",
+        "yearsOption": "{count, plural, one {# year} other {# years}}",
+        "keep": "Keep as it is",
+        "submit": "Renew"
+      }
     }
   },
   "projectSteps": {
@@ -10679,7 +10926,8 @@
         "place": "{name}, {time}",
         "aVisit": "a visit"
       },
-      "byAssistant": "Picked by the customer on WhatsApp"
+      "byAssistant": "Picked by the customer on WhatsApp",
+      "byOrchestrator": "Proposed by the Project Orchestrator"
     },
     "visit": {
       "proposeTitle": "Book a visit",
@@ -10740,7 +10988,8 @@
       "recordDone": "Record as done",
       "confirmVisit": "Confirm visit",
       "proposedBy": "Proposed from",
-      "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it."
+      "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it.",
+      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it."
     },
     "queue": {
       "empty": "No step is waiting for a visit. Projects in progress show here when their current step has no visit booked.",
@@ -12717,5 +12966,26 @@
     "takenAt": "Taken {time} at {lat}, {lng}",
     "noPosition": "Taken {time}, with no position recorded",
     "noPlace": "No place or time recorded"
+  },
+  "help": {
+    "open": "Help",
+    "panelIntro": "Help for the screen you are on. Press ? on any screen to open it.",
+    "loading": "Getting the help for this screen",
+    "close": "Close help",
+    "guideHeading": "Your one-page guide",
+    "guideIntro": "The main work of your role on one page you can print.",
+    "prepareGuide": "Get your guide",
+    "guidePreparing": "Your guide is being prepared. It takes a few seconds.",
+    "guideReady": "Your guide is ready.",
+    "openGuide": "Open guide",
+    "guideSlow": "Your guide is taking longer than usual. Close Help and try again in a minute.",
+    "feedbackHeading": "Tell us what to improve",
+    "feedbackIntro": "Is something on this screen hard to use, wrong or missing? Your message goes to the Executives with your name and the screen.",
+    "feedbackLabel": "Your feedback",
+    "feedbackHint": "Up to {max} characters. Leave out customers' phone numbers and other private details.",
+    "sendFeedback": "Send feedback",
+    "feedbackSent": "Thank you. Your feedback was sent to the Executives.",
+    "feedbackEmpty": "Write your feedback before sending it.",
+    "feedbackTooLong": "Feedback can be up to {max} characters. Shorten it and send it again."
   }
 }

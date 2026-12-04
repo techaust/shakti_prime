@@ -297,6 +297,13 @@ import {
   resolveDispatchScan,
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
+import {
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+  listProjectMilestoneSends,
+} from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
 import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
@@ -639,6 +646,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
+  // J11: the handover kit's print loader (the render worker's definer).
+  loadHandoverKitForPrint: (ctx) => loadHandoverKitForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
   listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
   readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
@@ -795,6 +804,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
   listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
+  // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
+  getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
+  listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),
+  listCmcRegister: (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'due' }),
   // J10: a project's packs for the electricity company, and the render worker's print loader.
   listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
   loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
@@ -829,6 +842,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // J11: the CMC register's counts by state.
+  cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
   resolveDispatchScan: (ctx) =>
     resolveDispatchScan(ctx, {

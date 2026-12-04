@@ -5,6 +5,7 @@ import {
   InboxDecisionDto,
   InboxItemDoneDto,
   InboxItemRefInput,
+  ORCHESTRATOR_ACTION_TYPES,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
@@ -48,6 +49,20 @@ async function lockSuggestion(
     .where(and(eq(a.id, item.agentActionId), eq(a.entityId, item.entityId)))
     .limit(1);
   if (!action) throw new DomainError('internal', `inbox item ${item.id} has no action`);
+  // AG2: the alert of a late step is decided by someone other than the owner it is about.
+  if (action.actionType === ORCHESTRATOR_ACTION_TYPES.sla && item.subjectType === 'project') {
+    const p = schema.projects;
+    const [own] = await ctx.tx
+      .select({ id: p.id })
+      .from(p)
+      .where(and(eq(p.id, item.subjectId), eq(p.ownerId, ctx.principal.id)))
+      .limit(1);
+    if (own !== undefined) {
+      throw new DomainError('forbidden', 'the alert is about the caller’s own project', {
+        reason: 'sla_alert_own_project',
+      });
+    }
+  }
   return { item, action };
 }
 

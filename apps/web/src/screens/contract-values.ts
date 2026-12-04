@@ -426,7 +426,14 @@ export const WHATSAPP_LIVE_MILESTONE_VALUES = {
   visit_reminder: 2,
   // FN3: with the QR code; a plain template takes the first four.
   payment_due: 5,
+  // J11 handover: the order's number and the installation's date; the order's number.
+  installed: 2,
+  handover_kit: 1,
 } as const satisfies Partial<Record<WhatsAppMilestone, number>>;
+
+/** J11: the years a CMC is renewed for (`CMC_RENEW_YEARS_MIN`, `CMC_RENEW_YEARS_MAX`). */
+export const CMC_RENEW_YEARS_MIN = 1;
+export const CMC_RENEW_YEARS_MAX = 5;
 
 /** How a quote is sent (`QUOTE_SEND_CHANNELS`). */
 export const QUOTE_SEND_CHANNELS = [
@@ -598,6 +605,8 @@ export const AGENT_FILTER_REASON_VALUES = [
   'amount_in_answer',
   'cost_in_answer',
   'quote_not_possible',
+  // AG2: the Orchestrator chose a visit time it was not offered.
+  'unknown_slot',
 ] as const satisfies readonly AgentFilterReason[];
 
 /** AU1: why an action type left Automatic by itself, each named under `agents.demotionCause`. */
@@ -1042,6 +1051,8 @@ export const FILE_PURPOSES = [
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
+  // HP1: a role's one-page guide.
+  'role_guide',
   // DP1: a person's export.
   'privacy_export',
   // F4: a check-in's selfie and an expense line's receipt.
@@ -1050,6 +1061,8 @@ export const FILE_PURPOSES = [
   // D2: a dispatch's arrival photo and its challan's PDF.
   'arrival_photo',
   'challan_pdf',
+  // J11: a project's handover kit.
+  'handover_kit_pdf',
   // J10: a gate's DISCOM pack.
   'discom_pack_pdf',
 ] as const satisfies readonly FilePurpose[];
@@ -1097,6 +1110,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2 purchase orders.
   'purchase_order',
+  // HP1: a role's one-page guide.
+  'role_guide',
   // J10: a gate's DISCOM pack.
   'discom_pack',
 ] as const satisfies readonly PdfDocumentType[];
@@ -1585,6 +1600,9 @@ export const MILESTONE_STEPS_MAX = 10;
 export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MILESTONE_LABEL_MAX = 60;
 export const MILESTONE_REASON_MAX = 300;
+// HP1 in-app help and feedback.
+/** The longest feedback a person may send from the help panel, in characters. */
+export const HELP_FEEDBACK_MAX_LENGTH = 1000;
 
 // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md).
 /** What a person asks for, in the order the case form offers them. */

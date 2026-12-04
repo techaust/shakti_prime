@@ -40,6 +40,8 @@ export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';
 
 /** AU1: where the nightly schedule calls the demotion check (`agents.autonomy.demote_check`). */
 export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
+/** AG2: where the daily schedule calls the Project Orchestrator's scan. */
+export const ORCHESTRATOR_SCAN_PATH = '/api/v1/workers/agents/orchestrator';
 
 /** HR3: where the daily schedule calls the incentive close (docs/03-roadmap-appendix/phase5.md §8.3). */
 export const INCENTIVE_CLOSE_PATH = '/api/v1/workers/hr/incentives/close';
@@ -126,9 +128,15 @@ export const EVENT_JOB_ROUTES: Readonly<
   'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
   // J2 customer loans.
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  // HP1 help feedback.
+  'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
+  // AG2: a late step's notice.
+  'projects.sla.alerted': { path: NOTIFY_PATH, body: (event) => event },
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
+  // J11: a year of a CMC starts soon, or it ends.
+  'projects.cmc.reminder_due': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

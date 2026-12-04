@@ -414,6 +414,11 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// AG2 the Project Orchestrator.
+import { alertLateStep, dismissLateStep } from '../commands/projects/sla-alerts';
+// HP1 in-app help and feedback.
+import { requestGuide } from '../commands/help/request-guide';
+import { submitFeedback } from '../commands/help/submit-feedback';
 // J4 PM Surya Ghar and subsidy gates.
 import {
   approveSubsidyFeasibility,
@@ -447,6 +452,10 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// J11 handover, warranty and the CMC register.
+import { attachHandoverKit, prepareHandoverKit } from '../commands/projects/handover-kit';
+import { renewCmc } from '../commands/projects/cmc-renew';
+import { remindCmc } from '../commands/projects/cmc-remind';
 // F3 field jobs in the app.
 import { arriveDispatch } from '../commands/inventory/dispatch-arrive';
 import { signHandover } from '../commands/projects/handover-sign';
@@ -851,6 +860,9 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // HP1 in-app help and feedback.
+  [submitFeedback.name]: submitFeedback,
+  [requestGuide.name]: requestGuide,
   // DP1 privacy rights requests, incidents and the grievance contact
   [logPrivacyRequest.name]: logPrivacyRequest,
   [startPrivacyRequest.name]: startPrivacyRequest,
@@ -900,6 +912,14 @@ export const commands = Object.freeze({
   [signOffPromotion.name]: signOffPromotion,
   [checkDemotions.name]: checkDemotions,
   [noteReversal.name]: noteReversal,
+  // AG2 the Project Orchestrator: a late step's alert and its dismissal.
+  [alertLateStep.name]: alertLateStep,
+  [dismissLateStep.name]: dismissLateStep,
+  // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+  [prepareHandoverKit.name]: prepareHandoverKit,
+  [attachHandoverKit.name]: attachHandoverKit,
+  [renewCmc.name]: renewCmc,
+  [remindCmc.name]: remindCmc,
   // F3 field jobs in the app.
   [saveSurvey.name]: saveSurvey,
   [submitSurvey.name]: submitSurvey,

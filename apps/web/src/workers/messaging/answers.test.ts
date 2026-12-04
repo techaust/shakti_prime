@@ -126,6 +126,7 @@ describe('a milestone’s values (WA-01)', () => {
     alreadySent: false,
     visit: null,
     detailRef: null,
+    installStepId: null,
   };
 
   it('gives a quote its number, total and the date it is valid until, an order its number and total', () => {

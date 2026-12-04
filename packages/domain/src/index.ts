@@ -1407,6 +1407,9 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export { submitFeedback } from './commands/help/submit-feedback';
+export { requestGuide } from './commands/help/request-guide';
 // DP1 privacy rights requests, incidents and the grievance contact
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
@@ -1506,6 +1509,13 @@ export { bookVisit } from './commands/projects/visit-book';
 export { offerVisit } from './commands/projects/visit-offer';
 export { proposeVisit } from './commands/projects/visit-propose';
 export { remindVisits } from './commands/projects/visit-remind';
+// AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5).
+export { alertLateStep, dismissLateStep } from './commands/projects/sla-alerts';
+export { runOrchestrator, ORCHESTRATOR_PURPOSE, scanEventId } from './ai/orchestrator/run';
+export type { OrchestratorResult, OrchestratorTrigger } from './ai/orchestrator/run';
+export { scanCompany, scanProjects } from './ai/orchestrator/scan';
+export { istDay } from './projects/schedule';
+export type { CompanyScan } from './ai/orchestrator/scan';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
   pickVisitOffers,
@@ -1513,6 +1523,20 @@ export {
   visitOfferLine,
   visitTimeWords,
 } from './projects/visits';
+// J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+export { attachHandoverKit, prepareHandoverKit } from './commands/projects/handover-kit';
+export { renewCmc } from './commands/projects/cmc-renew';
+export { CMC_REMIND_BATCH, remindCmc } from './commands/projects/cmc-remind';
+export { loadHandoverKitForPrint } from './queries/projects/handover-kit-print';
+export {
+  cmcNextReminderOn,
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+  listProjectMilestoneSends,
+} from './queries/projects/handover';
+export { cmcMachine } from './state-machines/machines/cmc';
+export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from './projects/cmc';
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
 export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
 export { requestDiscomPack } from './projects/discom-packs';
