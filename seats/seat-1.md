@@ -107,3 +107,11 @@ wait_for: none
 done_when: report: dp1b-privacy-coverage early check
 note: Tier A; stop at the early check. The brief is final (the lead confirmed points 1 to 11 on 04-12-2026). main is already taken in (c4b01abce, after DP1 #375, F3, FN6, AG1): read DP1's merged code on main (the erasure and copy paths, the anonymisation, the privacy request cases). Every function or check you redefine keeps every line of main's latest body (files_purpose_check: DP1's 0366; app.file_purpose_grant(): F3's 0365; platform_only_permissions: HR3's 0357). Migrations after main's last (0372) with later journal times; HP1 (#376, 0373 to 0376) may merge first, then the lead renumbers. Point 8's third parties go to "For the owner", not into code. Usage reading is stale (last 03-12 09:00): at most 2 agents on this seat.
 
+
+lane: 355
+role: build
+branch: feat/dp1b-privacy-coverage
+run_file: docs/runs/phase7/dp1b-privacy-coverage.md
+wait_for: none
+done_when: report: dp1b-privacy-coverage done
+note: continue. The lead read the early check (04-12-2026) and accepts it, with assumptions 1 to 12 as named defaults. Two changes: (a) assumption 4, the bank-proof papers left out of a person's copy, also goes under "For the owner" as a question for the legal adviser (a person's own bank detail may belong in their copy); keep it out until answered. (b) The "holds nothing yet" entries (job_photo, receipt, selfie) are right: F4 stores attendance_selfie and expense_receipt, which you classified. HP1 (#376, role_guide) and J11 (handover_kit_pdf) may merge before this slice; the guard will name them at the lead's re-take, so add nothing for them now. Go on to the case page and dialog, the privacy notice lines, e2e/privacy.spec.ts, the AGENTS §6 and add-table line and the documents of point 13. Usage reading is stale: at most 2 agents on this seat.
