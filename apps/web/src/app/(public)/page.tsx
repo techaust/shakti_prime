@@ -4,6 +4,13 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Logo } from '../../components/brand/logo';
 import { LineIcon, type LineIconName } from '../../components/landing/line-icon';
+// DP1: the grievance officers the client named, once named, and the privacy notice's link.
+import { grievanceContacts } from '../../privacy/grievance-contacts';
+import { GrievanceContactList } from '../../components/privacy/grievance-contact-list';
+
+// DP1: rendered on each visit for the grievance officers, which the server keeps for five
+// minutes (`grievanceContacts`), so a visit is not a database transaction.
+export const dynamic = 'force-dynamic';
 
 /**
  * The public root: what Shakti Prime does across its whole plan, for the staff of the Shakti
@@ -11,7 +18,8 @@ import { LineIcon, type LineIconName } from '../../components/landing/line-icon'
  * dated words. No session is read and no script is sent: every part is server text, the logo and
  * the product pictures are drawn in the theme's tokens, and the page follows the visitor's theme.
  * The pictures carry only the app's own words (its menu, stages, buttons and statuses), never a
- * name or a figure, and its icons are the menu's own.
+ * name or a figure, and its icons are the menu's own. The footer links the privacy notice and
+ * names each company's grievance officer once the client has named one, never before (DP1).
  */
 
 /** The production address, so a shared link's preview names the real site from any environment. */
@@ -306,6 +314,7 @@ export default async function HomePage() {
     getTranslations('shell'),
     getTranslations('landing'),
   ]);
+  const contacts = await grievanceContacts();
   const name = app('name');
   // A phrase a heading keeps whole: its own line until the cards sit three across.
   const phrase = (chunks: ReactNode) => <span className="block lg:inline">{chunks}</span>;
@@ -455,6 +464,23 @@ export default async function HomePage() {
             </span>
             <p className="text-text-muted text-caption">{t('footerNote')}</p>
           </div>
+          <p className="text-caption pl-9">
+            <Link href="/privacy" className={TEXT_LINK}>
+              {t('privacyNotice')}
+            </Link>
+          </p>
+          <GrievanceContactList
+            contacts={contacts}
+            className="text-text-muted text-caption flex flex-col gap-1 pl-9"
+            line={(c) =>
+              t('grievanceOfficer', {
+                company: c.company,
+                name: c.name,
+                email: c.email,
+                phone: c.shownPhone,
+              })
+            }
+          />
           <p className="text-text-subtle text-caption pl-9">
             {t.rich('credit', {
               year: String(new Date().getFullYear()),

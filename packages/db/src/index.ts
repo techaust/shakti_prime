@@ -12,3 +12,6 @@ export type {
   OutboxRow,
   OutboxUpdate,
 } from './outbox-types';
+// DP1: the published grievance contacts, read with no principal (review finding 7).
+export { readPublishedGrievanceContacts } from './published-contacts';
+export type { PublishedGrievanceContactRow } from './published-contacts';

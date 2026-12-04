@@ -6,6 +6,9 @@ import { sweepCalls } from '../../../../../../workers/calls/sweep-calls';
 import { expireSelfies } from '../../../../../../workers/files/expire-selfies';
 import { purgeImports } from '../../../../../../workers/files/purge-imports';
 import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-uploads';
+// DP1 the removal of expired privacy exports.
+import { sweepErasedFiles } from '../../../../../../workers/privacy/erased-files-event';
+import { sweepPrivacyExports } from '../../../../../../workers/privacy/sweep-exports';
 import { recordJobOutcome } from '../../../../../../workers/job-streak';
 import {
   FILES_SWEEP_PATH,
@@ -70,10 +73,17 @@ export async function POST(request: Request): Promise<Response> {
     const imports = await purgeImports({ store, requestId, budgetMs: IMPORT_PURGE_BUDGET_MS });
     // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
     const calls = await sweepCalls({ store, requestId, budgetMs: CALLS_SWEEP_BUDGET_MS });
+    // DP1: privacy exports past their expiry, or no longer named by their case.
+    const privacyExports = await sweepPrivacyExports({ store, requestId });
+    // DP1: the files an erasure deleted whose bytes the store refused before.
+    const erasedFiles = await sweepErasedFiles({ store, requestId });
     // F4: check-in selfies past their days removed (phase 4 design §8.5).
     const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
-    return Response.json({ ...swept, imports, calls, selfies }, { headers });
+    return Response.json(
+      { ...swept, imports, calls, privacyExports, erasedFiles, selfies },
+      { headers },
+    );
   } catch (error) {
     logger.log('error', 'files.sweep_failed', { requestId, error });
     await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });

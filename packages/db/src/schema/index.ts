@@ -156,18 +156,24 @@ export {
 export { regularisations, attendanceEventReviews } from './attendance-review';
 // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
 export { expenseReimbursements, jobCostEntries } from './expense-approval';
+// FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
+export { jobBudgets } from './job-costing';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
 export { paymentReminders } from './payment-reminders';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export { crews, crewMembers, scheduleSlots, unavailability } from './schedule';
+// DP1 privacy rights requests, incidents and the grievance contact (docs/runs/phase7/dp1-privacy-rights.md).
+export { privacyRequests, privacyIncidents, privacyContacts } from './privacy';
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
 export { documentRequests, documentIntakes, documentSettings } from './document-collection';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
+export { surveys, surveyPhotos, projectSignatures } from './field-jobs';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
 export {
   incentiveRules,
