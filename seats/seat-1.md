@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 02-12-2026 11:31 UTC
+updated: 04-12-2026 10:05 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -98,3 +98,12 @@ run_file: docs/runs/phase5/hr3-incentives.md
 wait_for: report: hr3-incentives fixes
 done_when: review: hr3-incentives re-checked
 note: The re-check of HR3's fix round (your H1 was high): read only the fix diff and its report; confirm H1 (the payee lookup), M1 (TC3's paid rule), M2 (the lock order and its race test), M3 and M4 and the lows. Write a "Re-check" entry and commit "review: hr3-incentives re-checked".
+
+lane: 352
+role: build
+branch: feat/dp1b-privacy-coverage
+run_file: docs/runs/phase7/dp1b-privacy-coverage.md
+wait_for: none
+done_when: report: dp1b-privacy-coverage early check
+note: Tier A; stop at the early check. The brief is final (the lead confirmed points 1 to 11 on 04-12-2026). main is already taken in (c4b01abce, after DP1 #375, F3, FN6, AG1): read DP1's merged code on main (the erasure and copy paths, the anonymisation, the privacy request cases). Every function or check you redefine keeps every line of main's latest body (files_purpose_check: DP1's 0366; app.file_purpose_grant(): F3's 0365; platform_only_permissions: HR3's 0357). Migrations after main's last (0372) with later journal times; HP1 (#376, 0373 to 0376) may merge first, then the lead renumbers. Point 8's third parties go to "For the owner", not into code. Usage reading is stale (last 03-12 09:00): at most 2 agents on this seat.
+
