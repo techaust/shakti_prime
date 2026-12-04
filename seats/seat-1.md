@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 04-12-2026 18:50 UTC
+updated: 04-12-2026 22:05 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -147,3 +147,11 @@ run_file: docs/runs/phase3/test-flakes.md
 wait_for: none
 done_when: report: test-flakes done
 note: Tier B, no early check. The brief is final (the duplicates merge test's crossed pairs; click-to-dial :92 and :140). Fix causes, never add a retry, timeout or skip; change no checks file. Usage reading is stale: at most 2 agents on this seat.
+
+lane: 374
+role: ahead
+branch: prep/ag3-chief-of-staff
+run_file: docs/runs/phase6/ag3-chief-of-staff.md
+wait_for: none
+done_when: report: ag3-chief-of-staff ahead-prepped
+note: Ahead-prep of AG3 on DP1b's prep head (the chain: HP1, J11, AG2, RP1b, F5 and #383 merged → DP1b (prep/dp1b-privacy-coverage, seat 4, its pictures still being made) → AG3). prep/ag3-chief-of-staff starts at your clash check (early/ag3-chief-of-staff cdfe04f78), so its redefinition fixes stand; never push to feat/. Take main in (it now holds AG2, RP1b, F5 and #383), then origin/prep/dp1b-privacy-coverage by a second merge commit, with the merge helpers. Renumber AG3's two migrations after DP1b's 0386_dp1b_privacy_coverage (to 0387 and 0388), journal times after its. Check again every redefinition against the latest body on that head: the notice type checks (F5's 0384: 31 kinds; AG3 adds chief_briefing), notifications_subject_type_check, agent_runs_filter_reason_check, app.role_may_hold() (DP1's 0367), and every function DP1b's 0386 redefines that AG3 also touches; DP1b's privacy coverage test must classify AG3's chief_briefings table (say how). Run integrate.sh parts 1 to 4. Before the journeys, fetch prep/dp1b-privacy-coverage again: if seat 4 has pushed more (its pictures and its report), take it in by a third merge commit, then run the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database). A page over its js-budget: stop and report the measures (the lead raises it). Write the Integration entry naming every merge commit, the migration numbers, each redefinition checked, the pictures changed and the final tree. Commit "report: ag3-chief-of-staff ahead-prepped" and push to prep/ag3-chief-of-staff only. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
