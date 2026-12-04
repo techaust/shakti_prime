@@ -42,7 +42,7 @@ function inspection(state: QcInspectionDto['state'], submittedBy = 'a'): QcInspe
 describe('the QC and Costs tabs', () => {
   it('shows the Costs tab only with the cost grant', () => {
     // J4's Subsidy tab is in both; the page leaves it out on a standard project. F3's Survey tab,
-    // after the steps, and J7's Documents tab are in both.
+    // after the steps, J7's Documents tab and J11's Handover tab are in both.
     expect(visibleProjectTabs(true)).toEqual([
       'milestones',
       'survey',
@@ -50,6 +50,7 @@ describe('the QC and Costs tabs', () => {
       'subsidy',
       'qc',
       'costs',
+      'handover',
     ]);
     expect(visibleProjectTabs(false)).toEqual([
       'milestones',
@@ -57,6 +58,7 @@ describe('the QC and Costs tabs', () => {
       'documents',
       'subsidy',
       'qc',
+      'handover',
     ]);
   });
 

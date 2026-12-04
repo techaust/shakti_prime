@@ -16,6 +16,15 @@ export interface Requirement {
 }
 
 /**
+ * Any one of several requirements (RP1b: the incentive statements' `hr.incentive.read` or
+ * `hr.incentive.manage` for every company). The guard passes when one holds, and otherwise
+ * refuses as the first one refuses.
+ */
+export interface AnyOfRequirement {
+  anyOf: readonly [Requirement, ...Requirement[]];
+}
+
+/**
  * The permission of a command that serves several kinds of record, named by its input: one upload
  * command for every file purpose, each purpose with its own permission (`files/purposes.ts`).
  * Still a declaration: the guard reads it before the handler runs.
@@ -43,11 +52,12 @@ export interface Command<I extends z.ZodType, O extends z.ZodType> {
    * Further permissions the input names, checked by the guard as `alsoRequires` is: a download of
    * several kinds of report, each read with its own data grant. The guard runs before a key is
    * claimed or its answer given back, so a caller without the grant is never answered from a
-   * stored call. `keys` lists every permission it can name, for the agent refusal sweep.
+   * stored call. An entry may be any one of several requirements (`AnyOfRequirement`). `keys`
+   * lists every permission it can name, for the agent refusal sweep.
    */
   alsoRequiresByInput?: {
     keys: readonly PermissionKey[];
-    of: (input: z.output<I>) => readonly Requirement[];
+    of: (input: z.output<I>) => readonly (Requirement | AnyOfRequirement)[];
   };
   /**
    * Only people may run it: the guard refuses an agent, a voice session and the system principal

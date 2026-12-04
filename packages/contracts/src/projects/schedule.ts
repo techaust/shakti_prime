@@ -299,6 +299,8 @@ export const BoardSlotDto = z
      * (`projects.visit.propose`), for a person to confirm.
      */
     byAssistant: z.boolean(),
+    /** AG2: proposed by the Project Orchestrator on its own (Automatic), for a person to confirm. */
+    byOrchestrator: z.boolean(),
   })
   .strict();
 export type BoardSlotDto = z.infer<typeof BoardSlotDto>;

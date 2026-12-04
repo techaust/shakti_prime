@@ -57,13 +57,8 @@ export function shortcutFor(event: {
   return undefined;
 }
 
-/** Whether a key press belongs to a field being typed in, not to the workspace. */
-export function isTypingTarget(target: EventTarget | null): boolean {
-  if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-}
+// In a module of its own so the top bar's Help key takes it without this file (HP1).
+export { isTypingTarget } from './keyboard';
 
 /** The outcome a number key picks. */
 export function outcomeForKey(

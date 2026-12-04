@@ -266,6 +266,7 @@ export async function getSerial(
     select s.id, s.entity_id as "entityId", s.item_id as "itemId", s.serial_no as "serialNo",
            s.state, s.bin_id as "binId", b.code as "binCode", w.code as "hubCode",
            s.delivered_at as "deliveredAt", s.warranty_until::text as "warrantyUntil",
+           s.warranty_starts_on::text as "warrantyStartsOn",
            s.supplier_warranty_until::text as "supplierWarrantyUntil",
            -- J8: the DCR facts of the panel.
            i.is_dcr as "isDcr", s.dcr_certificate_no as "dcrCertificateNo",
@@ -285,6 +286,7 @@ export async function getSerial(
     hubCode: string | null;
     deliveredAt: string | Date | null;
     warrantyUntil: string | null;
+    warrantyStartsOn: string | null;
     supplierWarrantyUntil: string | null;
     isDcr: boolean;
     dcrCertificateNo: string | null;
@@ -311,6 +313,7 @@ export async function getSerial(
         ? null
         : { id: serial.binId, code: serial.binCode ?? '', hubCode: serial.hubCode ?? '' },
     deliveredAt: serial.deliveredAt === null ? null : new Date(serial.deliveredAt).toISOString(),
+    warrantyStartsOn: serial.warrantyStartsOn,
     warrantyUntil: serial.warrantyUntil,
     supplierWarrantyUntil: serial.supplierWarrantyUntil,
     isDcr: serial.isDcr,

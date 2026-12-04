@@ -37,6 +37,8 @@ import { taskMachine } from './machines/task';
 import { warrantyClaimMachine } from './machines/warranty-claim';
 // VC1 Voice Command mode
 import { voiceCommandMachine } from './machines/voice-command';
+// J11 handover, warranty and the CMC register
+import { cmcMachine } from './machines/cmc';
 import { MACHINE_REASONS, MACHINES } from './registry';
 import { everything, holding, platform } from './test-support';
 
@@ -339,6 +341,12 @@ const FIXTURES: Fixture[] = [
     machine: voiceCommandMachine,
     record: { expiresAt: new Date(NOW.getTime() + HOUR) },
     params: {},
+  },
+  // J11: a term that ended two weeks ago, renewed for three years.
+  {
+    machine: cmcMachine,
+    record: { endsOn: '2026-06-01', today: '2026-06-15', reminderDaysBefore: 30 },
+    params: { years: 3 },
   },
 ];
 
@@ -1460,6 +1468,33 @@ const GUARDS: GuardCase[] = [
     record: { callerAsked: false },
     code: 'forbidden',
     reason: 'regularisation_cancel_not_yours',
+  },
+  // J11: a term falls due within the notice, expires the day after its end, renews for 1 to 5 years.
+  {
+    fixture: 'cmc',
+    from: 'active',
+    event: 'fall_due',
+    record: { endsOn: '2026-07-16' },
+    actor: platform,
+    code: 'conflict',
+    reason: 'cmc_not_due',
+  },
+  {
+    fixture: 'cmc',
+    from: 'due',
+    event: 'expire',
+    record: { endsOn: '2026-06-15' },
+    actor: platform,
+    code: 'conflict',
+    reason: 'cmc_not_ended',
+  },
+  {
+    fixture: 'cmc',
+    from: 'expired',
+    event: 'renew',
+    params: { years: 6 },
+    code: 'validation_failed',
+    reason: 'cmc_years_invalid',
   },
 ];
 

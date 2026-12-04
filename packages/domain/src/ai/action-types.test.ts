@@ -3,6 +3,7 @@ import {
   AGENT_PRINCIPAL_IDS,
   CONCIERGE_ACTION_TYPES,
   hasGrant,
+  ORCHESTRATOR_ACTION_TYPES,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   TRIAGE_ACTION_TYPES,
 } from '@shakti/contracts';
@@ -35,13 +36,19 @@ describe('AGENT_ACTION_TYPES', () => {
       if (type.command !== undefined) {
         expect(type.command.name).toBe(name);
         // A command for people only runs on approval, as the person: the Co-pilot's WhatsApp
-        // template and the Concierge's reply.
+        // template, the Concierge's reply and the Orchestrator's request for documents (AG2).
         expect({ name, personOnly: personOnly(type) }).toEqual({
           name,
-          personOnly: name === 'messaging.template.request' || name === 'messaging.reply.send',
+          personOnly:
+            name === 'messaging.template.request' ||
+            name === 'messaging.reply.send' ||
+            name === ORCHESTRATOR_ACTION_TYPES.documents,
         });
         expect(type.command.permission).toBe(type.requirements[0].permission);
-        if (type.actionIdKey === undefined) expect(type.input).toBe(type.command.input);
+        // AG2: the Orchestrator's visit takes J5's input without a reason to save over a clash.
+        if (name === ORCHESTRATOR_ACTION_TYPES.visit)
+          expect(type.input).not.toBe(type.command.input);
+        else if (type.actionIdKey === undefined) expect(type.input).toBe(type.command.input);
         // The proposal never names the draft, which the approval adds (the Concierge's reply).
         else expect(type.input).not.toBe(type.command.input);
       }
@@ -108,7 +115,35 @@ describe('AGENT_ACTION_TYPES', () => {
     expect(() => applyEdits(reply, proposal, { draftedByAgentActionId: draft })).toThrow();
   });
 
-  it('starts the Triage agent, the Caller Co-pilot and the Concierge in Shadow', () => {
+  it('gives the Orchestrator its visit, documents and alert, each about a project (AG2)', () => {
+    const orchestrator = Object.values(AGENT_ACTION_TYPES).filter((t) =>
+      t.agents.includes('agent:orchestrator'),
+    );
+    expect(orchestrator.map((t) => t.name).sort()).toEqual(
+      Object.values(ORCHESTRATOR_ACTION_TYPES).sort(),
+    );
+    for (const t of orchestrator) {
+      expect(t.subjectType).toBe('project');
+      expect(t.subjectKey).toBe('projectId');
+      expect(isShadowOnly(t.name)).toBe(false);
+    }
+    const visit = AGENT_ACTION_TYPES[ORCHESTRATOR_ACTION_TYPES.visit];
+    if (visit === undefined) throw new Error('the visit is an action type');
+    // The engineer or crew is read-only; the start and end may be moved before approving.
+    expect(visit.summary.map((f) => f.name)).toEqual(['engineerId', 'crewId']);
+    expect(visit.editable.map((f) => f.name)).toEqual(['startsAt', 'endsAt']);
+    expect(() => applyEdits(visit, {}, { engineerId: 'x' })).toThrow();
+    // The documents request is never taken on the agent's own; the visit and the alert may be.
+    const documents = AGENT_ACTION_TYPES[ORCHESTRATOR_ACTION_TYPES.documents];
+    const sla = AGENT_ACTION_TYPES[ORCHESTRATOR_ACTION_TYPES.sla];
+    if (documents === undefined || sla === undefined) throw new Error('missing action types');
+    expect(automaticAvailable(documents)).toBe(false);
+    expect(automaticAvailable(visit)).toBe(true);
+    expect(automaticAvailable(sla)).toBe(true);
+  });
+
+  it('starts the Triage agent, the Caller Co-pilot, the Concierge and the Orchestrator in Shadow', () => {
+    expect(startingAutonomy('agent:orchestrator')).toBe('shadow');
     expect(startingAutonomy('agent:triage')).toBe('shadow');
     expect(startingAutonomy('agent:copilot')).toBe('shadow');
     expect(startingAutonomy('agent:concierge')).toBe('shadow');
