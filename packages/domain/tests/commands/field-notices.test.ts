@@ -265,7 +265,7 @@ afterAll(async () => {
 });
 
 describe('visit_assigned: a visit booked, told to its engineer or crew', () => {
-  it('tells the engineer of a confirmed visit once, and again at a new time', async () => {
+  it('tells the engineer of a confirmed visit once per event, and again at a new time and back', async () => {
     const project = await makeProject([eng]);
     const slotId = await makeSlot(project, { engineerId: eng.id }, 'confirmed');
     const event = {
@@ -281,8 +281,8 @@ describe('visit_assigned: a visit booked, told to its engineer or crew', () => {
       [eng.id, 'visit_assigned', project.id],
     ]);
     expect(batch.notices[0]?.payload).toEqual({});
-    // Delivered again, or the same event under another id: no second notice.
-    expect((await notify({ ...event, eventId: newId() })).notices).toEqual([]);
+    // Delivered again: no second notice.
+    expect((await notify(event)).notices).toEqual([]);
     expect(await noticesOf(project.id, 'visit_assigned')).toEqual([eng.id]);
     // Moved to another day: the event of the old time tells nothing, the new one tells again.
     await asMigrator((m) =>
@@ -298,6 +298,18 @@ describe('visit_assigned: a visit booked, told to its engineer or crew', () => {
     const moved = await notify({ ...event, eventId: newId(), startsAt: LATER });
     expect(moved.notices.map((n) => n.userId)).toEqual([eng.id]);
     expect(await noticesOf(project.id, 'visit_assigned')).toEqual([eng.id, eng.id]);
+    // Moved back to the first time: a move of its own, told again.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set starts_at = ${START},
+                   ends_at = ${new Date(new Date(START).getTime() + 3_600_000).toISOString()}
+                 where id = ${slotId}`;
+      }),
+    );
+    const back = await notify({ ...event, eventId: newId() });
+    expect(back.notices.map((n) => n.userId)).toEqual([eng.id]);
+    expect(await noticesOf(project.id, 'visit_assigned')).toEqual([eng.id, eng.id, eng.id]);
   });
 
   it("tells each member of a crew's visit, and no one else", async () => {
@@ -403,6 +415,36 @@ describe('material_dispatched: a delivery left its hub, told to the people on th
       expect((await notify({ ...event, eventId: newId(), dispatchId: other })).notices).toEqual([]);
     }
     expect(await noticesOf(project.id, 'material_dispatched')).toEqual(sorted(eng.id, crewA.id));
+  });
+});
+
+describe('material_dispatched: a cancelled project of the order', () => {
+  it('is not told; only the people on the live project are', async () => {
+    const cancelled = await makeProject([crewB]);
+    const account = nextId();
+    await asMigrator(async (m) => {
+      await m`update projects set state = 'cancelled', cancel_reason = 'drafted again'
+               where id = ${cancelled.id}`;
+      const [order] = await m<{ account_id: string }[]>`
+        select account_id from sales_orders where id = ${cancelled.orderId}`;
+      const live = nextId();
+      await m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                 scheme, flow, owner_id, created_by)
+        values (${live}, ${E}, ${`F5${String(E)}/PRJ/2098-99/${live.slice(-6)}`}, '2098-99',
+                ${cancelled.orderId}, ${order?.account_id ?? account}, 'farmer_pumps', 'none',
+                'standard', ${pm.id}, ${pm.id})`;
+      await m`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${nextId()}, ${E}, ${live}, ${eng.id}, ${pm.id})`;
+    });
+    const delivery = await makeDispatch('delivery', cancelled.orderId);
+    const told = await notify({
+      event: 'inventory.dispatch.departed',
+      entityId: E,
+      eventId: newId(),
+      dispatchId: delivery,
+    });
+    expect(told.notices.map((n) => n.userId)).toEqual([eng.id]);
+    expect(await noticesOf(cancelled.id, 'material_dispatched')).toEqual([]);
   });
 });
 

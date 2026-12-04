@@ -345,8 +345,9 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
     }
     case 'projects.visit.booked': {
       // F5: a visit confirmed, or moved once confirmed: its engineer or each member of its crew
-      // now, once per visit and start. A visit moved or cancelled since this event tells nothing
-      // here (the later event tells), and one moved from an engineer tells only the new one.
+      // now, once per event (a repeated delivery is one notice), so a visit moved away and back
+      // tells again. A visit moved or cancelled since this event tells nothing here (the later
+      // event tells), and one moved from an engineer tells only the new one.
       const people = await visitPeople(ctx, input.entityId, input.slotId);
       return people
         .filter(
@@ -360,7 +361,7 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           subjectType: 'project',
           subjectId: p.project_id,
           payload: {},
-          dedupeKey: `visit_assigned:${input.slotId}:${input.startsAt}`,
+          dedupeKey: `visit_assigned:${input.eventId}`,
         }));
     }
     case 'projects.visit.cancelled': {

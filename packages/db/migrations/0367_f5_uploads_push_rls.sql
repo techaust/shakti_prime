@@ -141,9 +141,10 @@ revoke execute on function app.notice_qc_submitter(smallint, uuid) from public, 
 grant execute on function app.notice_qc_submitter(smallint, uuid) to app_user;
 --> statement-breakpoint
 
--- 6. app.notice_dispatch_project_people(company, dispatch): the people on the project of a
---    delivery's order (project_assignments) who may receive notices in the company, with the
---    project; nothing for a collection, a transfer or an order with no project. Ids only.
+-- 6. app.notice_dispatch_project_people(company, dispatch): the people on the live project of a
+--    delivery's order (project_assignments; a cancelled project of the order is not told) who may
+--    receive notices in the company, with the project; nothing for a collection, a transfer or an
+--    order with no live project. Ids only.
 create or replace function app.notice_dispatch_project_people(p_entity smallint, p_dispatch uuid)
   returns table (user_id uuid, project_id uuid)
   language plpgsql stable security definer set search_path = '' as $$
@@ -155,6 +156,7 @@ begin
       from public.dispatches d
       join public.projects p
         on p.sales_order_id = d.sales_order_id and p.entity_id = d.entity_id
+       and p.state <> 'cancelled'
       join public.project_assignments pa on pa.project_id = p.id
      where d.id = p_dispatch
        and d.entity_id = p_entity
