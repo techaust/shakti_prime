@@ -73,6 +73,13 @@ async function register(deps: AlertsDeps, token: string): Promise<boolean> {
   return true;
 }
 
+/** Tells the office to stop when it has this phone's token; once, as the token is then forgotten. */
+async function unregister(deps: AlertsDeps): Promise<void> {
+  if ((await tokenStore.sentAlertToken()) === null) return;
+  const answer = await deps.sendToken(null);
+  if (answer?.ok === true) await tokenStore.forgetSentAlertToken();
+}
+
 /** The phone's FCM token, or undefined when the build has no Firebase project (or it failed). */
 async function deviceToken(): Promise<string | undefined> {
   try {
@@ -102,6 +109,8 @@ export async function startAlerts(
       permission = await Notifications.requestPermissionsAsync();
     }
     if (!permission.granted) {
+      // Alerts were turned off since the office had the token: it is told once, so it stops.
+      await unregister(deps);
       if (options.ask === true && !permission.canAskAgain) await Linking.openSettings();
       return { state: { kind: 'off' }, ...none };
     }

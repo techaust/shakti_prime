@@ -97,6 +97,22 @@ describe('alerts on the phone', () => {
     expect(alerts.asked).toBe(2);
   });
 
+  it('tells the office once when alerts were turned off after it had the token', async () => {
+    const office = deps();
+    (await startAlerts(office)).stop();
+    // The person turned alerts off in Android's settings.
+    alerts.permission = { granted: false, canAskAgain: false, status: 'denied' };
+    expect((await startAlerts(office)).state).toEqual({ kind: 'off' });
+    expect((await startAlerts(office)).state).toEqual({ kind: 'off' });
+    expect(office.sent).toEqual([TOKEN, null]);
+    expect(await tokenStore.sentAlertToken()).toBeNull();
+
+    // Turned on again: the token is sent again.
+    alerts.permission = { granted: true, canAskAgain: true, status: 'granted' };
+    (await startAlerts(office)).stop();
+    expect(office.sent).toEqual([TOKEN, null, TOKEN]);
+  });
+
   it('says alerts are not set up, and sends nothing, while the build has no Firebase project', async () => {
     alerts.token = undefined;
     const office = deps();

@@ -2,17 +2,25 @@ import { Q, type Database } from '@nozbe/watermelondb';
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import { Body, Button, Screen } from '../components/ui';
+import { PHOTO_MISSING } from '../auth/api';
 import { appVersion, STORE_URL } from '../config';
 import { t } from '../i18n';
 import { SYNC_TABLES } from '../sync/schema';
 
-/** F5: the changes and photos kept on this phone, whoever's they are, sent after the update. */
+/**
+ * F5: the changes and photos kept on this phone, whoever's they are, that are sent after the
+ * update: a change waiting to go (not one in To check) and a photo the office lacks (not one gone
+ * from the phone).
+ */
 export async function keptOnPhone(
   database: Database,
 ): Promise<{ changes: number; photos: number }> {
   const [changes, photos] = await Promise.all([
-    database.get(SYNC_TABLES.outbox).query().fetchCount(),
-    database.get(SYNC_TABLES.photos).query(Q.where('file_id', null)).fetchCount(),
+    database.get(SYNC_TABLES.outbox).query(Q.where('status', 'pending')).fetchCount(),
+    database
+      .get(SYNC_TABLES.photos)
+      .query(Q.where('file_id', null), Q.where('last_reason', Q.notEq(PHOTO_MISSING)))
+      .fetchCount(),
   ]);
   return { changes, photos };
 }

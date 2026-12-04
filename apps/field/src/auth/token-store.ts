@@ -116,6 +116,8 @@ export const tokenStore = {
   /** F5: the alert token the office last accepted for this phone, or null. */
   sentAlertToken: () => get(KEYS.alertToken),
   saveSentAlertToken: (token: string) => set(KEYS.alertToken, token),
+  /** F5: the office was told this phone has no alerts token (the permission was taken back). */
+  forgetSentAlertToken: () => remove(KEYS.alertToken),
   /** F5: the oldest version the office accepts, as last known, or null before any answer. */
   async keptMinimum(): Promise<KeptMinimum | null> {
     const raw = await get(KEYS.minimumVersion);

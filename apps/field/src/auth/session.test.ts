@@ -324,7 +324,7 @@ describe('the session', () => {
     // Five minutes away leaves the token ten minutes, yet it is not used after the lock.
     expect(await s.unlockWithPin('2468')).toBeUndefined();
     expect(api.refresh).toHaveBeenCalledTimes(1);
-    expect(api.me).toHaveBeenLastCalledWith(tokenPair(2).accessToken);
+    expect(api.me.mock.calls.at(-1)?.[0]).toBe(tokenPair(2).accessToken);
   });
 
   it('keeps the person’s id from `/me`, for a phone signed in before alerts (F5)', async () => {

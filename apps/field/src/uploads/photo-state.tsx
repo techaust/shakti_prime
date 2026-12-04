@@ -21,6 +21,10 @@ export function PhotoState({ photoId }: { photoId: string }) {
   const engine = useMaybeSyncEngine();
   const status = useUploadStatus();
   const [fileId, setFileId] = useState<string | null | undefined>(undefined);
+  // The row is read again only when this photo's own sending starts or ends or it lands, not at
+  // each byte of any photo's progress.
+  const sendingHere = status.sending?.photoId === photoId;
+  const landedHere = status.landed.has(photoId);
   useEffect(() => {
     if (engine === undefined) return;
     let live = true;
@@ -35,7 +39,7 @@ export function PhotoState({ photoId }: { photoId: string }) {
     return () => {
       live = false;
     };
-  }, [engine, photoId, status]);
+  }, [engine, photoId, sendingHere, landedHere]);
   const stage: PhotoStage =
     fileId !== null && fileId !== undefined
       ? { kind: 'sent' }

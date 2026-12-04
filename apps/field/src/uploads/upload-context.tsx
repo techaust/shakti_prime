@@ -28,7 +28,8 @@ export const UploadHandleProvider = UploadContext.Provider;
  * F5: runs the uploader while the person works (`startUploadLoop`): at once, back on the screen,
  * when a photo is kept, on Send now and every 30 seconds while photos wait. A refusal that ends the
  * session goes to the session, as the sync's does. `onReady` hands the loop's `kick` to whoever
- * keeps photos (the engine's `onPhotoKept`).
+ * keeps photos (the engine's `onPhotoKept`). A lock or sign-out ends the loop with the screens; the
+ * uploader is the app's own (`appUploader`), so the next opening's loop waits for a run still going.
  */
 export function UploadProvider({
   uploader,

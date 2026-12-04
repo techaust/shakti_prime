@@ -150,7 +150,13 @@ function heldSends(photos: PhotoTransport, locked: () => boolean) {
       return end(await photos.complete(fileId, purpose, completeKey));
     },
   };
-  return { transport, seen, release: () => release() };
+  return {
+    transport,
+    seen,
+    release: () => {
+      release();
+    },
+  };
 }
 
 /** Lets the stores and the held promises settle. */
@@ -438,8 +444,10 @@ describe('a lock during a PUT (one uploader for the app)', () => {
     let locked = false;
     const held = heldSends(p.photos, () => locked);
     const make = () =>
-      appUploader('', () => undefined, (onLanded) =>
-        p.uploader(held.transport, { blocked: () => locked, onLanded }),
+      appUploader(
+        '',
+        () => undefined,
+        (onLanded) => p.uploader(held.transport, { blocked: () => locked, onLanded }),
       );
     const uploader = make();
     const before = quietLoop(uploader);
@@ -475,8 +483,10 @@ describe('a lock during a PUT (one uploader for the app)', () => {
     let locked = false;
     const held = heldSends(p.photos, () => locked);
     const make = () =>
-      appUploader('', () => undefined, (onLanded) =>
-        p.uploader(held.transport, { blocked: () => locked, onLanded }),
+      appUploader(
+        '',
+        () => undefined,
+        (onLanded) => p.uploader(held.transport, { blocked: () => locked, onLanded }),
       );
     const before = quietLoop(make());
     await settle();
@@ -502,19 +512,29 @@ describe('a lock during a PUT (one uploader for the app)', () => {
   it('gives another person an uploader of their own, and stops the one before for good', async () => {
     const p = phone();
     await checkIn(p);
-    const first = appUploader('', () => undefined, (onLanded) => p.uploader(undefined, { onLanded }));
+    const first = appUploader(
+      '',
+      () => undefined,
+      (onLanded) => p.uploader(undefined, { onLanded }),
+    );
     const landed: string[] = [];
     // A later opening's `onLanded` is the one called.
     expect(
-      appUploader('', () => landed.push('second opening'), () => {
-        throw new Error('made again');
-      }),
+      appUploader(
+        '',
+        () => landed.push('second opening'),
+        () => {
+          throw new Error('made again');
+        },
+      ),
     ).toBe(first);
     expect(await first.runOnce()).toEqual({ kind: 'done', landed: 1, failed: 0 });
     expect(landed).toEqual(['second opening']);
 
-    const other = appUploader('someone.else@shaktisupreme.in', () => undefined, (onLanded) =>
-      p.uploader(undefined, { owner: 'someone.else@shaktisupreme.in', onLanded }),
+    const other = appUploader(
+      'someone.else@shaktisupreme.in',
+      () => undefined,
+      (onLanded) => p.uploader(undefined, { owner: 'someone.else@shaktisupreme.in', onLanded }),
     );
     expect(other).not.toBe(first);
     expect(await first.runOnce(true)).toEqual({ kind: 'blocked' });
