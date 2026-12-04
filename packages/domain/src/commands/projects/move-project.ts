@@ -10,6 +10,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { milestoneFacts, readMilestones, readProject } from '../../queries/projects/project-dto';
+// J11 handover, warranty and the CMC register
+import { recordHandover } from '../../projects/handover';
 import { transition } from '../../state-machines/define-machine';
 import { projectStandardMachine } from '../../state-machines/machines/project-standard';
 import {
@@ -206,8 +208,8 @@ export const resumeProject = defineCommand({
 });
 
 /**
- * `projects.project.complete`: an active project with every step done. The handover kit and the
- * warranty per serial come with J11.
+ * `projects.project.complete`: an active project with every step done, handed over in the same
+ * change (J11: the warranty per serial and the kit).
  */
 export const completeProject = defineCommand({
   name: 'projects.project.complete',
@@ -226,6 +228,8 @@ export const completeProject = defineCommand({
       aggregateId: row.id,
       payload: { accountId: row.accountId },
     });
+    // J11: the handover, with the warranty per serial and the kit (the machine's effects).
+    await recordHandover(ctx, row.id);
     return readProject(ctx.tx, row.entityId, row.id);
   },
 });

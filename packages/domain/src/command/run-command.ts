@@ -17,7 +17,7 @@ import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { AuditChange, CommandContext } from './context';
-import type { Command, Requirement } from './define-command';
+import type { AnyOfRequirement, Command, Requirement } from './define-command';
 
 export interface RunOptions {
   /** The open request context from `withRequestContext()`. */
@@ -217,6 +217,28 @@ function checkRequirement(principal: Principal, needed: Requirement, commandName
   if (needed.peopleOnly === true) checkPerson(principal, commandName);
 }
 
+/** One requirement, or any one of several: refused as the first of them refuses when none holds. */
+function checkAnyRequirement(
+  principal: Principal,
+  needed: Requirement | AnyOfRequirement,
+  commandName: string,
+): void {
+  if (!('anyOf' in needed)) {
+    checkRequirement(principal, needed, commandName);
+    return;
+  }
+  let refusal: unknown;
+  for (const option of needed.anyOf) {
+    try {
+      checkRequirement(principal, option, commandName);
+      return;
+    } catch (e) {
+      refusal ??= e;
+    }
+  }
+  throw refusal;
+}
+
 /** SQLSTATE classes a handler may hit; anything else is an internal error, never a leak. */
 const SQLSTATE_CODES: Record<string, DomainError['code']> = {
   '23505': 'conflict', // unique_violation
@@ -333,7 +355,7 @@ export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
       checkRequirement(principal, also, command.name);
     }
     for (const also of command.alsoRequiresByInput?.of(data) ?? []) {
-      checkRequirement(principal, also, command.name);
+      checkAnyRequirement(principal, also, command.name);
     }
     if (command.peopleOnly === true && isAgent(principal)) {
       throw new DomainError('forbidden', `${command.name} is for people, not agents`, {

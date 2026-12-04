@@ -17,7 +17,10 @@ type Ctx = Pick<RequestContext, 'tx'>;
 /** What a milestone of one subject carries, as the platform reads it to make the template's values. */
 export interface MilestoneSubject {
   accountId: string;
-  /** The quote's or the order's number (a dispatch's order's, D2; the project's, J9). */
+  /**
+   * The quote's or the order's number (a dispatch's order's, D2; the project's for a visit, J9;
+   * the project's order's for its installation and handover kit, J11).
+   */
   ref: string;
   /**
    * The grand total as stored (`numeric(14,2)`), for the worker to format, never to compute; null
@@ -38,6 +41,11 @@ export interface MilestoneSubject {
    * send so a visit given to another since is not due); null for a quote, an order or a dispatch.
    */
   visit: { startsAt: Date; with: string; who: string } | null;
+  /**
+   * J11: a project's `installed` (no visit): its done `install` step, so the worker sends it for
+   * that step's completion only; null when it has none done, and for every other milestone.
+   */
+  installStepId: string | null;
 }
 
 /**
@@ -59,7 +67,7 @@ export async function readMilestoneSubject(
 ): Promise<MilestoneSubject | null> {
   const [r] = (await ctx.tx.execute(sql`
     select account_id, ref, grand_total, valid_until, subject_state, thread_id, already_sent,
-           detail_ref, visit_starts_at, visit_with, visit_who
+           detail_ref, visit_starts_at, visit_with, visit_who, install_step
       from app.whatsapp_milestone_subject(${input.entityId}::smallint, ${input.milestone},
                                           ${input.subjectKind}, ${input.subjectId}::uuid,
                                           ${input.threadId}::uuid,
@@ -75,6 +83,7 @@ export async function readMilestoneSubject(
     visit_starts_at: Date | string | null;
     visit_with: string | null;
     visit_who: string | null;
+    install_step: string | null;
   }[];
   if (r === undefined) return null;
   return {
@@ -91,6 +100,7 @@ export async function readMilestoneSubject(
       r.visit_starts_at === null || r.visit_with === null || r.visit_who === null
         ? null
         : { startsAt: new Date(r.visit_starts_at), with: r.visit_with, who: r.visit_who },
+    installStepId: r.install_step,
   };
 }
 

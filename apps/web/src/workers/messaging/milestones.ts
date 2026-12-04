@@ -1,7 +1,8 @@
-import type {
-  DeliveredEvent,
-  WhatsAppMilestoneOutcome,
-  WhatsAppMilestoneSubject,
+import {
+  idTime,
+  type DeliveredEvent,
+  type WhatsAppMilestoneOutcome,
+  type WhatsAppMilestoneSubject,
 } from '@shakti/contracts';
 import {
   executeCommand,
@@ -25,6 +26,7 @@ import { deliverNoticeBatch } from '../notify/deliver-notices';
  * through `messaging.milestone.send` as the platform. A milestone whose template is not approved
  * is held, not sent. Later phases add their event's handler here and nothing else: J9 a visit's
  * confirmation (`visit_booked`); its reminder goes from the daily job (`project-reminders.ts`).
+ * J11 a project's installation (`installed`) and its handover kit (`handover_kit`).
  */
 
 type LiveMilestone = 'quote_sent' | 'order_confirmed' | 'dispatched';
@@ -200,4 +202,116 @@ export async function handleDispatchDeparted(
 ): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'not_delivery'> {
   if (event.payload.kind !== 'delivery') return 'not_delivery';
   return sendMilestone(event, ctx, 'dispatched', 'dispatch', null, logger);
+}
+
+/**
+ * J11: a project's milestone with no visit (`installed`, `handover_kit`), once per project, about
+ * its order; `values` makes the template's values from the subject, or answers null when the
+ * event is not the milestone's (a step other than the install step).
+ */
+async function sendProjectMilestone(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  milestone: 'installed' | 'handover_kit',
+  projectId: string,
+  values: (subject: MilestoneSubject) => string[] | null,
+  log: Logger,
+): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'not_install'> {
+  const scope = { entityIds: [event.entityId], requestId: ctx.requestId };
+  const subject = await executeQuery(
+    ctx.principal,
+    scope,
+    (tx) =>
+      readMilestoneSubject(tx, {
+        entityId: event.entityId,
+        milestone,
+        subjectKind: 'project',
+        subjectId: projectId,
+        threadId: null,
+      }),
+    { name: 'messaging.milestone.subject' },
+  );
+  if (subject === null) return 'not_found';
+  const made = values(subject);
+  if (made === null) return 'not_install';
+  const sent = await executeCommand(ctx.principal, scope, sendWhatsAppMilestone, {
+    entityId: event.entityId,
+    milestone,
+    subjectKind: 'project',
+    subjectId: projectId,
+    threadId: null,
+    values: made,
+    requestedBy: null,
+  });
+  log.log('info', 'messaging.milestone', {
+    requestId: ctx.requestId,
+    milestone,
+    subjectId: projectId,
+    outcome: sent.outcome,
+  });
+  return sent.outcome;
+}
+
+/**
+ * J11 (docs/03-roadmap-appendix/phase4.md §9.1, WA-01): a project's installation goes to the
+ * customer as `installed`, once per project, with the order's number and the day it was recorded
+ * in India (the event's own time): when a standard project's `install` step is done
+ * (`projects.project.milestone_completed` naming that step; a company whose steps have none sends
+ * nothing), or when a PM Surya Ghar project's installation is complete
+ * (`projects.subsidy.stage_moved` from `installation` to `qc`). Any other step or stage sends
+ * nothing.
+ */
+export async function handleProjectInstalled(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  log: Logger = appLogger,
+): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'not_install'> {
+  const installedOn = formatDate(idTime(event.id));
+  if (event.type === 'projects.subsidy.stage_moved') {
+    if (event.payload.fromStage !== 'installation' || event.payload.stage !== 'qc') {
+      return 'not_install';
+    }
+    return sendProjectMilestone(
+      event,
+      ctx,
+      'installed',
+      event.aggregateId,
+      (subject) => [subject.ref, installedOn],
+      log,
+    );
+  }
+  const stepId = event.payload.milestoneId;
+  return sendProjectMilestone(
+    event,
+    ctx,
+    'installed',
+    event.aggregateId,
+    (subject) =>
+      subject.installStepId !== null && subject.installStepId === stepId
+        ? [subject.ref, installedOn]
+        : null,
+    log,
+  );
+}
+
+/**
+ * J11: `projects.handover.kit_ready`, a handover kit printed and attached, goes to the customer as
+ * `handover_kit` with its PDF as the header document, once per project: the message never goes
+ * before its PDF exists, and a kit prepared again sends nothing more.
+ */
+export async function handleHandoverKitReady(
+  event: DeliveredEvent,
+  ctx: EventHandlerContext,
+  log: Logger = appLogger,
+): Promise<WhatsAppMilestoneOutcome | 'not_found' | 'not_install'> {
+  const projectId = typeof event.payload.projectId === 'string' ? event.payload.projectId : null;
+  if (projectId === null) return 'not_found';
+  return sendProjectMilestone(
+    event,
+    ctx,
+    'handover_kit',
+    projectId,
+    (subject) => [subject.ref],
+    log,
+  );
 }

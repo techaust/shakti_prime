@@ -5,8 +5,10 @@
 // command that attaches the PDF to it. A type with no entry here is refused by the worker.
 import {
   DomainError,
+  guideOfVersion,
   PO_PDF_AS_APPROVED,
   type ChallanForPrint,
+  type HandoverKitForPrint,
   PO_PDF_CANCELLED,
   type LabelKind,
   type LabelSize,
@@ -20,6 +22,7 @@ import {
 import {
   attachChallanPdf,
   attachDiscomPack,
+  attachHandoverKit,
   attachProformaPdf,
   attachQuotePdf,
   executeCommand,
@@ -28,6 +31,7 @@ import {
   loadChallanForPrint,
   loadCompanyForPrint,
   loadDiscomPackForPrint,
+  loadHandoverKitForPrint,
   loadLabelsForPrint,
   loadProformaForPrint,
   loadQuoteForPrint,
@@ -43,12 +47,20 @@ import {
   type QuoteForPrint,
   type StoredFile,
 } from '@shakti/domain';
+import { guideHelp } from '../help/content';
 import { renderChallan } from './challan-template';
 import type { CompanyPrint, PrintImage } from './company';
+import {
+  renderHandoverKit,
+  type HandoverKitCertificate,
+  type HandoverKitPrint,
+} from './handover-kit-template';
+import { renderPdfPages } from '../workers/files/pdf-pages';
 import { printCopy, type PrintCopy } from './copy';
 import { renderDiscomPack, type DiscomPackPrint } from './discom-pack-template';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
+import { guideFileName, renderGuide, type GuidePrint } from './guide-template';
 import { renderLabelsHtml, type LabelPrint } from './label-template';
 import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-proof-template';
 import { purchaseOrderPdfFileName } from './purchase-order-file';
@@ -103,7 +115,7 @@ const IMAGE_TYPES = new Set<string>(['image/jpeg', 'image/png', 'image/webp']);
 
 /** A stored logo or letterhead, inlined; a file the store no longer holds is left out. */
 async function inlineImage(
-  file: StoredFile | undefined,
+  file: Pick<StoredFile, 'key' | 'contentType'> | undefined,
   store: FileStore,
 ): Promise<PrintImage | null> {
   if (file === undefined || !IMAGE_TYPES.has(file.contentType)) return null;
@@ -206,6 +218,26 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
     );
     for (const key of keys) await ctx.store.delete(key);
   },
+};
+
+// HP1: a role's one-page guide.
+const roleGuide: DocumentType<GuidePrint> = {
+  purpose: 'role_guide',
+  // The document's id is its file's id: the help panel that asked for it waits for that file.
+  fileId: (_job, target) => target.documentId,
+  fileName: (data) => guideFileName(data.title),
+  // The version names the guide (`guideVersion`); the guide is the repository's own Markdown, with
+  // no record of the company, so nothing is read from the database.
+  load: async (target) => {
+    const guide = guideOfVersion(target.version);
+    if (guide === undefined) {
+      throw new DomainError('validation_failed', 'no guide has this version', {
+        version: target.version,
+      });
+    }
+    return guideHelp(guide);
+  },
+  render: (data) => renderGuide(data),
 };
 
 /** A quote's site as the customer block prints it: the street, the village and the district. */
@@ -584,8 +616,81 @@ const discomPackDocument: DocumentType<DiscomPackPrint> = {
 };
 
 /**
+ * J11: a certificate's masked copy as the kit prints it: an image inlined, a PDF's pages drawn as
+ * images (`pdf-pages.ts`, as the vault reads one); a file the store no longer holds prints as not
+ * recorded.
+ */
+async function certificatePages(
+  file: HandoverKitForPrint['certificates'][number]['file'],
+  store: FileStore,
+): Promise<PrintImage[] | null> {
+  if (file === null) return null;
+  if (IMAGE_TYPES.has(file.contentType)) {
+    const image = await inlineImage(file, store);
+    return image === null ? null : [image];
+  }
+  if (file.contentType !== 'application/pdf') return null;
+  const bytes = await store.get(file.key);
+  if (bytes === undefined) return null;
+  const pages: PrintImage[] = [];
+  for await (const page of renderPdfPages(bytes, 'jpeg')) {
+    pages.push({ contentType: 'image/jpeg', base64: Buffer.from(page.image).toString('base64') });
+  }
+  return pages;
+}
+
+/** J11: a project's handover kit as the template prints it, with the company's letterhead. */
+interface HandoverKitDocumentPrint {
+  data: HandoverKitPrint;
+  company: CompanyPrint;
+  printedOn: string;
+}
+
+const handoverKitDocument: DocumentType<HandoverKitDocumentPrint> = {
+  purpose: 'handover_kit_pdf',
+  // One file per request to print: a delivery that runs again finds the file it recorded.
+  fileId: (job) => job.eventId,
+  fileName: (print) =>
+    printCopy()('handoverKit.fileName', { number: print.data.kit.projectNo.replaceAll('/', '-') }),
+  load: async (target, ctx) => {
+    const kit = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => loadHandoverKitForPrint(q, target.documentId),
+      { name: 'print.handover_kit.load' },
+    );
+    if (kit.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    const certificates: HandoverKitCertificate[] = [];
+    for (const c of kit.certificates) {
+      certificates.push({
+        requirementKey: c.requirementKey,
+        pages: await certificatePages(c.file, ctx.store),
+      });
+    }
+    return {
+      data: { kit, certificates },
+      company: await loadCompanyLetterhead(ctx),
+      printedOn: ctx.today,
+    };
+  },
+  render: (print) => renderHandoverKit(print.data, print.company, print.printedOn),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachHandoverKit,
+      { entityId: ctx.entityId, handoverId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
+/**
  * The registered types: the proof page, the quote with its record and attach command (S1), the
- * purchase order (U2), and the proforma with its own (FN1).
+ * purchase order (U2), the proforma with its own (FN1), the delivery challan (D2), the handover
+ * kit (J11) and the DISCOM pack (J10).
  */
 export const DOCUMENT_TYPES: Partial<Record<PdfDocumentType, RegisteredDocument>> = {
   company_letterhead_proof: register(letterheadProof),
@@ -594,8 +699,12 @@ export const DOCUMENT_TYPES: Partial<Record<PdfDocumentType, RegisteredDocument>
   purchase_order: register(purchaseOrderDocument),
   // FN1: a proforma, with its record and attach command.
   proforma: register(proformaDocument),
+  // HP1: a role's one-page guide.
+  role_guide: register(roleGuide),
   // D2: a dispatch's delivery challan, with its record and attach command.
   delivery_challan: register(challanDocument),
+  // J11: a project's handover kit, with its handover and attach command.
+  handover_kit: register(handoverKitDocument),
   // J10: a gate's pack for the electricity company, with its record and attach command.
   discom_pack: register(discomPackDocument),
 };

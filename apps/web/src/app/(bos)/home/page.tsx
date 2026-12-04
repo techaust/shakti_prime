@@ -13,6 +13,8 @@ import {
   homeSales,
   homeSalesBySegment,
   homeSlas,
+  // RP1b
+  homeMargins,
 } from '../../../actions/home';
 import { myProgress, teamProgress } from '../../../actions/targets';
 import {
@@ -28,6 +30,7 @@ import {
   SalesBySegmentBlock,
   ServiceBlock,
 } from '../../../components/home/report-sections';
+import { MarginsBlock } from '../../../components/home/margins';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import type { RoleNameKey } from '../../../i18n/types';
@@ -166,6 +169,17 @@ async function ExecutivePart({ companies }: { companies: Companies }) {
 }
 
 /**
+ * RP1b: the Executive's margin on jobs and project margins, only where the person holds
+ * `finance.cost.read` and `finance.read` (null leaves the part out: no tile and no refusal).
+ */
+async function MarginsPart({ companies }: { companies: Companies }) {
+  const margins = await homeMargins();
+  if (!margins.ok) return <FailureMessage failure={firstFailure(margins)} />;
+  if (margins.data === null) return null;
+  return <MarginsBlock margins={margins.data} companies={companies} />;
+}
+
+/**
  * The landing inside the shell: who you are, in which role and company, what your role works on
  * (the caller's queue and targets, the team lead's team, the General Manager's and Executive's
  * overview, Accounts' dealer credit; docs/03-roadmap-appendix/phase1.md §9) and a shortcut to every
@@ -207,7 +221,13 @@ export default async function HomePage({
     ),
     manager: <ManagerPart companies={companies} />,
     accounts: <AccountsPart companies={companies} />,
-    executive: <ExecutivePart companies={companies} />,
+    executive: (
+      <>
+        <ExecutivePart companies={companies} />
+        {/* RP1b: margin on jobs and project margins, beside RP1a's blocks. */}
+        <MarginsPart companies={companies} />
+      </>
+    ),
   };
   return (
     <Page

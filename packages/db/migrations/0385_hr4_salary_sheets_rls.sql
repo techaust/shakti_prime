@@ -72,7 +72,7 @@ revoke all on salary_sheets, salary_sheet_lines, salary_sheet_runs
 grant select on salary_sheets, salary_sheet_lines, salary_sheet_runs to app_user, app_reader;
 --> statement-breakpoint
 
--- 3. The file purposes: J10's latest definition (j10_discom_packs_rls, main's latest) with
+-- 3. The file purposes: J11's latest definition (j11_handover_cmc_rls, main's latest) with
 --    `salary_sheet`, which no request uploads and which hr.export reads; the BOS makes it and
 --    app.salary_sheet_attach_file() records it. packages/domain/src/files/purposes.ts mirrors it
 --    and a test compares the two.
@@ -93,12 +93,16 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'proforma_pdf' then 'files.process:entity'
       when 'purchase_order_pdf' then 'files.process:entity'
       when 'customer_document' then 'documents.write:own'
-      when 'arrival_photo' then 'inventory.dispatch.write:entity'
+      when 'arrival_photo' then 'inventory.dispatch.arrive:own'
       when 'challan_pdf' then 'files.process:entity'
       when 'attendance_selfie' then 'hr.attendance.record:own'
       when 'expense_receipt' then 'finance.expense.submit:own'
       when 'qc_photo' then 'projects.write:own'
       when 'discom_pack_pdf' then 'files.process:entity'
+      when 'survey_photo' then 'projects.write:own'
+      when 'signature' then 'projects.write:own'
+      when 'role_guide' then 'files.process:entity'
+      when 'handover_kit_pdf' then 'files.process:entity'
     end
     when 'read' then case p_purpose
       when 'import' then 'imports.write'
@@ -117,6 +121,9 @@ language sql immutable parallel safe set search_path = '' as $$
       when 'attendance_selfie' then 'hr.attendance.record'
       when 'expense_receipt' then 'finance.expense.submit'
       when 'qc_photo' then 'projects.read'
+      when 'survey_photo' then 'projects.read'
+      when 'signature' then 'projects.read'
+      when 'role_guide' then 'company'
       -- HR4: a month's sheet for the CA.
       when 'salary_sheet' then 'hr.export'
     end

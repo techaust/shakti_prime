@@ -410,6 +410,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
   },
+  // J11: the PM Surya Ghar installations' maintenance contracts by state, renewed when due.
+  {
+    id: 'projects-cmc',
+    href: '/projects/cmc',
+    label: 'projectsCmc',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.read', scope: 'entity' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
