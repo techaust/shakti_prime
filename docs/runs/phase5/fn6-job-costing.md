@@ -652,3 +652,62 @@ Opus 5.5 at high. An ahead-prep ([slice-integration §5](../../runbooks/slice-in
 - No picture changed for a reason outside FN6's own screens, its menu entry, its card and its seed rows.
 
 The baselines' tree (`d62d0726e`) is `f75b18233f20c298e496229cdf69e20248356c87`; this entry's commit changes only this file.
+
+### Integration ahead-prep on AG1's head, against `main` `42c7617c0` and `feat/ag1-sizing-agent` `be05be574`, 03-12-2026 and 04-12-2026, prep lane (cloud VM, an agent of the lead session, scratch branch `prep/fn6-job-costing`, worktree `/home/user/shakti-wt/fn6-job-costing`, Postgres 54358, app 3058; `integrate.sh` on 54340): prepped
+Opus 5.5 at high. An ahead-prep ([slice-integration §5](../../runbooks/slice-integration.md#5-take-main-into-the-slice)) on the scratch branch, from `c1e03bf46` (the prep on VC1's head); the slice's own branch was not pushed to. The VM restarted during the first desktop-light run; that run's partial pictures were discarded and every journey run below started again on a fresh database.
+
+**The two merges:**
+- `main` `42c7617c0` (VC1, the documents #367, the lint fix #368, J10, J5's cancel fix #370, HR3, J8) was taken in by the merge commit `4d73729b8`, from `c1e03bf46` (saved in `../fn6-job-costing-premerge-ag1.sha`). It had two merge bases (`fbc80351c`, `fba3bb18b`).
+  - 31 pictures conflicted and took `main`'s side; they are made again below.
+  - `en.json` went through `merge-json.py`, with no key changed on both sides; the merged file keeps every one of `main`'s 10,042 keys with `main`'s value.
+  - `nav.ts`, `screens/contract-values.ts` (the type imports and the constants) and `grants.test.ts` went through `merge-union.py`, FN6's before HR3's (and J8's DCR constants) in each; I read every hunk.
+  - `docs/07-security.md` by hand: FN6's Job costing bullet, then HR3's Incentives bullet.
+  - The generated `docs/data` files and the migrations' journal and snapshots took `main`'s side, then were written again; `renumber-migrations.mjs origin/main c1e03bf46` moved FN6's to 0360 and 0361.
+- AG1's head `be05be574` was then taken in by the merge commit `fbd4f8ae0`, from `4d73729b8` (saved in `../fn6-job-costing-premerge-ag1b.sha`), with one merge base (`42c7617c0`).
+  - Only the generated files conflicted (`docs/data`, the journal, the 0360 and 0361 snapshots); they took AG1's side and were written again. `en.json` and `copy-lint.config.json` merged without a conflict; the merged `en.json` keeps every one of AG1's 10,071 keys with AG1's value.
+  - `renumber-migrations.mjs origin/feat/ag1-sizing-agent 4d73729b8` moved them on.
+
+**The migrations' new numbers:** 0353_fn6_job_costing → **0362**, 0354_fn6_job_costing_rls → **0363**; their SQL is as the slice wrote it (compared with the files before each move). Their journal times are 1796218365184 and 1796218366184, after AG1's 0361 (1796218364184). `pnpm db:generate` reported "No schema changes, nothing to migrate" after each renumbering; `pnpm db:docs` and `machines:docs` were run after DATABASE's last edit. DATABASE cites FN6's migrations three times (the two definer rows' 0363, `job_budgets`' "Built (0362, 0363)"), corrected.
+
+**Redefinitions and shared lists:**
+- FN6's eight functions (`app.job_cost_entry_add`, `job_cost_from_movement`, `job_cost_from_charge`, `warranty_claim_order`, `job_cost_from_warranty`, `job_budget_take`, `job_budget_on_confirm`, `job_costs_backfill`) are defined only in 0363; FN6 redefines no D2, R3, J6, TC3, FN5, HR3, J8, J10 or AG1 definer, nor `app.stock_move()` or `app.platform_only_permissions()` (HR3's 0357 redefines the latter; FN6 does not define it).
+- J10's 0353 to 0355, HR3's 0356 and 0357 and AG1's 0360 and 0361 touch none of `stock_movement_costs`, `project_cost_lines`, `warranty_claim_costs`, `warranty_claims` or `job_cost_entries`.
+- J8's 0359 redefines `app.dispatch_depart()` and `app.dispatch_gate()`. Against D2's 0306, `dispatch_depart` only adds `app.dcr_dispatch_stamp()` (which updates the serials' `dcr_validated_at`) and `dispatch_gate` only adds DCR refusals; the departure still posts its issue movements through `app.dispatch_post()` with `reason 'issue'`, `ref_type 'dispatch'` and `ref_id` the dispatch, which is what FN6's `job_cost_from_movement()` reads (after insert on `stock_movement_costs`, joined to the dispatch's order). Neither `app.stock_move()` nor `app.dispatch_post()` changed.
+- FN5's `job_cost_entries` checks are defined only in 0332 and keep every value FN6 writes: `type` material, labour, warranty, other (in material, labour, expense, warranty, other); `ref_type` stock_movement, project_cost_line, warranty_replacement, warranty_credit (all match `^[a-z][a-z_]{0,39}$`). FN6 drops no constraint and only adds `job_cost_entries_amount_check`.
+- The sheet's total order is kept: `getJobCostSheet` orders by `e.incurred_on, e.created_at, e.type, e.amount, e.id`.
+- `nav.ts`: 68 ids, no id or href repeated. `en.json` and `copy-lint.config.json` parse with no key repeated, and no list in the copy-lint configuration holds a value twice. The 18 journey users' `key`s are unique. FN6's matrix rows take no new offset.
+- Typecheck right after each merge: 12 of 12.
+
+**`js-budget.json`** (a checks file): no shared page raised. FN6's two pages at their measure plus 5 %: `/finance/job-costs` 240 (228.4 kB), `/finance/job-costs/[orderId]` 238 (226.3 kB; was 237) (`fe9ed7602`). Against AG1's head the branch changes `js-budget.json` only by adding those two entries, so the pull request still needs the owner's `checks-ok`.
+
+**`integrate.sh` in parts** (through `heavy.sh`, each on a fresh Postgres on 54340, on `fe9ed7602`'s tree; part 4 first ran on `fbd4f8ae0`, then again after the budget commit):
+- **`install lint format copylint generated typecheck`**: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+- **`unit`**: `=== INTEGRATION PARTIAL (unit)`.
+  - Counts: contracts 355; db 202; domain 3,776; web 1,489 (1 skipped); tokens 146; ui 107; tally-connector 68 (1 skipped); voice 51; voice-agent 36; copy-lint 17; `@shakti/field` jest 15 suites, 68 tests.
+- **`security dbverify`**: `=== INTEGRATION PARTIAL (security dbverify)`.
+  - db 94 files, 2,983 tests; domain 153 files, 2,317; web 54 files, 604 (2 skipped).
+  - `db:verify`: "every migration is applied as it is on disk".
+- **`audit build jsbudget gitleaks`**: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`; its first try stopped before any step with "shakti-pg-int did not become healthy" and passed when run again.
+  - The audit: "All found vulnerabilities were already reviewed" (5 moderate ignored).
+  - jsbudget: "Every page is within its budget (114 pages)"; no page within 1 kB of its limit.
+  - gitleaks: 61 commits, no leaks.
+
+**Journeys and Linux baselines** (each run on its own fresh database from `fresh-db.sh shakti-pg-fn6-job-costing 54358`, through `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`, on the build of `fe9ed7602`'s tree; AG1's `sizing-agent.spec.ts` ran with the rest):
+
+| Project | Update (`--update-snapshots=changed`) | Verify | Commit |
+|---|---|---|---|
+| desktop-light | 353 passed, 1 skipped; 16 changed | 353 passed, 1 skipped, nothing changed | `28ad17c70` |
+| desktop-dark | 336 passed, 18 skipped; 16 changed | 336 passed, 18 skipped, nothing changed | `eca1edaee` |
+| phone | 336 passed, 18 skipped; 8 changed | 336 passed, 18 skipped, nothing changed (second run) | `ada28bdc2` |
+
+The phone's first verify run failed one journey and nothing changed: `calling.spec.ts`'s keyboard journey was flaky (passed on its retry), and `leads.spec.ts`'s WEB-1 check then measured the tele-caller's `/leads` at 51.3 kB of HTML against its 51 kB document budget. FN6 adds one string to every staff page's catalogue (`nav.financeJobCosts`, "Job costs"); the same check passed in the update run and in the second verify run on a fresh database. The page is close to its budget, so a retry that adds rows to the tele-caller's list can tip it over; the budget was not raised here.
+
+**Pictures looked at** (each measured against the one it replaces; the changed areas opened):
+- **FN6's menu entry,** both desktop projects: `design`, `admin-agents`, `integration-health` and `settings-pipelines` gain one row of the masked menu (y 2380 to 2414, 7,582 pixels); `finance-order-payments-accounts` and `job-cost-sheet` the same row at y 1190 to 1224; `stock-hubs` the masked menu only (y 2346 to 2414). The sheet's days (confirmed, the budget's, the costs' and the vouchers') stay masked.
+- **The Job costs card:** `home-executive` (+108 px) and `home-accounts` (+20 px) on both desktop projects, `home-executive` and `home-accounts` (+110 px each) on phone; the cards from Job costs on move one place. No margin figure shows.
+- **FN6's journey seed item `JRN-JOB-PUMP`,** remade because J8's pictures on `main` were made without it: one more row in `catalogue-items`, `catalogue-read-only`, `price-master-executive` and `price-master-read-only` (same height on desktop, the list scrolled), and in `tax-rates` and `tax-rates-one-company` (+40 px desktop, +196 px phone); on phone one more card in each (+256 px). The catalogue's last-changed day is masked. The GST rate's "Applies from" shows `01-04-2026`, the seed's fixed `2026-04-01` like every journey item's rate that `main`'s pictures already show unmasked; no date from the clock shows.
+- **FN6's closed claim** in `warranty-list`'s masked list (one row taller), both desktop projects.
+- In desktop-dark, `stock-hubs` and `home-accounts` also carry 29 pixels each, off by 1 in one channel on a button's border, rewritten with the picture's real change and stable on verify.
+- No picture changed for a reason outside FN6's own screens, its menu entry, its card and its seed rows.
+
+The baselines' tree (`ada28bdc2`) is `82d23cfcc83c35dde683015f7ecf8f47736a4b3f`; this entry's commit changes only this file.
