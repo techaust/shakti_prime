@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 04-12-2026 18:30 UTC
+updated: 04-12-2026 21:00 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -219,3 +219,11 @@ run_file: docs/runs/phase3/h4-inventory-home.md
 wait_for: none
 done_when: report: h4-inventory-home clash-checked
 note: Clash check on the chain tip (not the final prep). Take main in, then origin/prep/rp1b-margins (HP1, J11, #378, AG2 and RP1b: the furthest head prepped in the chain) by a second merge commit, with the merge helpers; renumber the migrations after that branch's last one (0383_ag2_orchestrator_rls). Check every redefinition against the tip's latest bodies: the notice type checks (AG2 0382, 27 kinds), files_purpose_check (HP1 0375 plus J11's handover_kit_pdf in 0377), app.file_purpose_grant() (HP1 0376 plus J11 0378), app.platform_only_permissions() (DP1 0367), agent_note_reversal (AU1 0321 plus AG1's case); keep every line of each. Run integrate.sh parts 1 to 4. Skip the journeys and the Linux baselines: the final re-take after F5 and DP1b remakes them. Fix only what the merge broke. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration prep entry naming both merge commits, the new migration numbers, each redefinition checked and its result, each part's verdict and suite counts, and the final tree. Commit "report: h4-inventory-home clash-checked" and push to early/h4-inventory-home only; never push to feat/h4-inventory-home. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
+
+lane: 371
+role: ahead
+branch: prep/dp1b-privacy-coverage
+run_file: docs/runs/phase7/dp1b-privacy-coverage.md
+wait_for: none
+done_when: report: dp1b-privacy-coverage ahead-prepped
+note: Ahead-prep of DP1b on F5's prepped head (the chain is HP1 #376 and J11 #379 merged → AG2 #380 → RP1b #381 → F5 #382 → DP1b). The branch prep/dp1b-privacy-coverage is feat/dp1b-privacy-coverage (180dbcc31); never push to feat/. Take main in, then origin/prep/f5-uploads-push (bf0319b22, which holds AG2, RP1b and F5; its last migration is 0385_f5_uploads_push_rls) by a second merge commit, with the merge helpers. Renumber DP1b's 0373 after 0385 (renumber-migrations.mjs origin/prep/f5-uploads-push <the first merge's sha>), journal time after the tip's. Redefinitions: diff every function DP1b's migration redefines (app.erase_privacy_projects, _logistics, _finance, _people, _subject, app.privacy_export_records and any other) against the tip's latest body and keep every line later slices added. DP1b's coverage of personal data must now take in what landed since it was built: HP1's role_guide and J11's handover_kit_pdf file purposes, J11's CMC tables, AG2's and RP1b's additions, and F5's mobile_devices push token (cleared on sign-out); classify each as its coverage test demands and say how in the entry. Every integrate.sh part, then the journeys and the Linux baselines for all three projects, each on a fresh database (update, then verify on another fresh database). The home-executive picture's "AI spending today" changes across IST midnight (18:30 UTC): if it fails only there, run that project's verify again after 18:30 UTC passes, and report it. A page over its js-budget: stop and report the measures (the lead raises budgets; never edit js-budget.json). Write the Integration entry naming both merge commits, the migration numbers, each redefinition checked, each part's verdict and counts, the pictures changed and the final tree. Commit "report: dp1b-privacy-coverage ahead-prepped" and push to prep/dp1b-privacy-coverage only. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
