@@ -69,8 +69,21 @@ export const PRIVACY_EXPORT_SECTIONS = [
   'warranty_claims',
   'serials',
   'projects',
+  // DP1b: the records of the person's projects and orders that later modules hold
+  // (docs/runs/phase7/dp1b-privacy-coverage.md, point 7).
+  'surveys',
+  'site_photos',
+  'signatures',
+  'documents',
+  'visits',
+  'subsidy',
+  'dispatches',
   'employee',
   'leave',
+  // DP1b: a staff member's own attendance, expense claims and incentives.
+  'attendance',
+  'expenses',
+  'incentives',
 ] as const;
 export const PrivacyExportSectionSchema = z.enum(PRIVACY_EXPORT_SECTIONS);
 export type PrivacyExportSection = z.infer<typeof PrivacyExportSectionSchema>;
@@ -251,6 +264,26 @@ export const PRIVACY_KEPT_RECORDS = [
   'audit_trail',
   'staff_record',
   'leave',
+  // DP1b: the records later modules hold, one per thing the person would recognise
+  // (docs/runs/phase7/dp1b-privacy-coverage.md, point 4).
+  'surveys',
+  'site_photos',
+  'signatures',
+  'documents',
+  'visits',
+  'subsidy',
+  'inspections',
+  'job_costs',
+  'dispatches',
+  'payment_reminders',
+  'reconciliation',
+  'accounts',
+  'credit',
+  'commissions',
+  'privacy_requests',
+  'attendance',
+  'expenses',
+  'incentives',
 ] as const;
 export const PrivacyKeptRecordSchema = z.enum(PRIVACY_KEPT_RECORDS);
 export type PrivacyKeptRecord = z.infer<typeof PrivacyKeptRecordSchema>;
@@ -264,6 +297,12 @@ export const PRIVACY_KEPT_REASONS = [
   'consent_proof',
   'audit_trail',
   'staff_records',
+  // DP1b (docs/runs/phase7/dp1b-privacy-coverage.md, point 4).
+  'government_records',
+  'pay_records',
+  'job_costs',
+  'reconciliation',
+  'handover_proof',
 ] as const;
 export const PrivacyKeptReasonSchema = z.enum(PRIVACY_KEPT_REASONS);
 export type PrivacyKeptReason = z.infer<typeof PrivacyKeptReasonSchema>;
@@ -280,8 +319,15 @@ export const PRIVACY_ERASED_RECORDS = [
   'leads',
   'qualifications',
   'sizings',
+  // DP1b: the papers of a customer erased whole, the papers sent that were never filed, the
+  // visit times offered and not chosen, and the notices about what was erased.
+  'documents',
+  'intakes',
+  'visit_offers',
+  'notices',
 ] as const;
 export const PrivacyErasedRecordSchema = z.enum(PRIVACY_ERASED_RECORDS);
+export type PrivacyErasedRecord = z.infer<typeof PrivacyErasedRecordSchema>;
 
 /**
  * `privacy.request.erase`: the person's records erased, once the Executive confirmed on screen
