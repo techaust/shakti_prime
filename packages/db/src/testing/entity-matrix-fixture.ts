@@ -85,6 +85,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   agent_actions: 'x.id::text',
   inbox_items: 'x.id::text',
   agent_run_traces: 'x.id::text',
+  chief_briefings: 'x.id::text',
   knowledge_files: 'x.id::text',
   knowledge_chunks: 'x.id::text',
   playbook_directives: 'x.id::text',
@@ -511,6 +512,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from inbox_items where id::text like ${like}`;
       // AU1: a run's trace keeps the fixture's id; the owner removes it, as the daily sweep does.
       await tx`delete from agent_run_traces where id::text like ${like}`;
+      // AG3: a briefing keeps the fixture's id; the owner removes it, as the daily sweep does.
+      await tx`delete from chief_briefings where id::text like ${like}`;
       await tx`delete from notifications where id::text like ${like}`;
       // A conversation's messages go with it.
       await tx`delete from ask_conversations where id::text like ${like}`;
@@ -715,6 +718,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     agent_actions: [],
     inbox_items: [],
     agent_run_traces: [],
+    chief_briefings: [],
     knowledge_files: [],
     knowledge_chunks: [],
     playbook_directives: [],
@@ -997,6 +1001,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const inboxItem = per(e, 0x1d);
         // AU1: a run's trace.
         const agentTrace = per(e, 0xea);
+        // AG3: a morning briefing, of a day no run records.
+        const chiefBriefing = per(e, 0xeb);
         // The owner's notice and another person's, about the company's lead.
         const ownNotice = per(e, 0x40);
         const ownConversation = per(e, 0x53);
@@ -1198,6 +1204,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into agent_run_traces (id, entity_id, run_id, agent, calls_json)
           values (${agentTrace}, ${e}, ${agentRun}, ${MATRIX_AGENT},
                   ${JSON.stringify([{ model: 'matrix', system: 'matrix', prompt: 'matrix', answer: 'matrix' }])}::text::jsonb)`;
+        await tx`insert into chief_briefings (id, entity_id, briefing_date, narrative, facts_json, agent_run_id, created_by)
+          values (${chiefBriefing}, ${e}, '2000-01-01', 'matrix briefing', '{}'::jsonb, ${agentRun},
+                  ${AGENT_PRINCIPAL_IDS['agent:chief']})`;
         await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key) values
           (${ownNotice}, ${ownerId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${ownNotice}`}),
           (${othersNotice}, ${otherUserId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${othersNotice}`})`;
@@ -1600,6 +1609,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.agent_actions.push({ key: agentAction, entities: only });
         rows.inbox_items.push({ key: inboxItem, entities: only });
         rows.agent_run_traces.push({ key: agentTrace, entities: only });
+        rows.chief_briefings.push({ key: chiefBriefing, entities: only });
         rows.caller_profiles.push(
           { key: ownProfile, entities: only },
           { key: othersProfile, entities: only, othersOwn: true },

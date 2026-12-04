@@ -16,7 +16,7 @@ import {
   reorderAlert,
 } from '../procurement/order-queries';
 import { countInState } from './counts';
-import { dispatchSection, ewayLapsing } from './dispatch';
+import { dispatchSection, lapsingDispatchWhere } from './dispatch';
 import {
   balanceShown,
   belowReorder,
@@ -53,7 +53,10 @@ function figureSql(figure: InventoryHomeFigure, entityId: number, now: Date): SQ
         sql`d.entity_id = ${entityId} and ${dispatchSection('ready', now)}`,
       );
     case 'ewayLapsing':
-      return count(sql`dispatches d`, sql`d.entity_id = ${entityId} and ${ewayLapsing(now)}`);
+      return count(
+        sql`dispatches d`,
+        sql`d.entity_id = ${entityId} and ${lapsingDispatchWhere(now)}`,
+      );
     case 'reorderAlerts':
       return count(sql`purchase_orders p`, sql`p.entity_id = ${entityId} and ${reorderAlert}`);
     case 'awaitingApproval':

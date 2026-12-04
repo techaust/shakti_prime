@@ -147,8 +147,9 @@ function istDayStart(now: Date): Date {
   return new Date(midnight - 5.5 * HOUR_MS);
 }
 
-// H4: the list's predicates, shared with the Inventory home's figures (to pick, ready, e-way bills
-// lapsing), so each figure counts exactly the rows its list shows. Both read the alias `d`.
+// H4: the list's predicates, shared with the Inventory home's figures (to pick, ready; e-way bills
+// lapsing read `lapsingDispatchWhere` below), so each figure counts exactly the rows its list
+// shows. Each reads the alias `d`.
 
 /** The rows of one section of the dispatch list. */
 export function dispatchSection(view: ListDispatchesInput['view'], now: Date): SQL {
@@ -159,14 +160,6 @@ export function dispatchSection(view: ListDispatchesInput['view'], now: Date): S
       : view === 'in_transit'
         ? sql`d.state = 'in_transit'`
         : sql`d.state = 'delivered' and d.delivered_at >= ${istDayStart(now).toISOString()}::timestamptz`;
-}
-
-/** Dispatches in transit whose latest e-way bill lapses within the warning time, or has lapsed. */
-export function ewayLapsing(now: Date): SQL {
-  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
-  return sql`d.state = 'in_transit'
-       and (select e.valid_until from eway_bills e where e.dispatch_id = d.id
-             order by e.recorded_at desc, e.id desc limit 1) <= ${until.toISOString()}::timestamptz`;
 }
 
 /**
@@ -218,10 +211,25 @@ export async function listLapsingDispatches(
   const rows = (await ctx.tx.execute(sql`
     select ${ROW_COLUMNS}
       from dispatches d ${ROW_JOINS}
-     where d.entity_id = ${input.entityId} and ${ewayLapsing(now)}
+     where d.entity_id = ${input.entityId} and ${lapsingDispatchWhere(now)}
      order by "ewayValidUntil", d.id
      limit 50`)) as unknown as RowFacts[];
   return rowsOf(ctx, rows);
+}
+
+/** When the latest e-way bill of the dispatch over the alias `d` lapses. */
+export const LATEST_EWAY_VALID_UNTIL = sql`(select e.valid_until from eway_bills e where e.dispatch_id = d.id
+             order by e.recorded_at desc, e.id desc limit 1)`;
+
+/**
+ * A dispatch on the road whose latest e-way bill lapses within
+ * `WORKSHOP_DEFAULTS.dispatch.ewayWarningHours` of `now`, or has lapsed, over the alias `d`: the
+ * lapsing list above and the Chief of Staff's check (AG3) count the same dispatches.
+ */
+export function lapsingDispatchWhere(now: Date) {
+  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
+  return sql`d.state = 'in_transit'
+       and ${LATEST_EWAY_VALID_UNTIL} <= ${until.toISOString()}::timestamptz`;
 }
 
 interface SheetExtra {

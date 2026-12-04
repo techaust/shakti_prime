@@ -966,7 +966,9 @@
     "cmc_not_ended": "This maintenance contract has not ended yet.",
     "cmc_years_invalid": "Choose between 1 and 5 years for the renewal.",
     "cmc_transition_not_allowed": "Only a maintenance contract that is due or has ended can be renewed.",
-    "feedback_daily_limit": "You've sent as much feedback as you can today. Please send more tomorrow."
+    "feedback_daily_limit": "You've sent as much feedback as you can today. Please send more tomorrow.",
+    "chief_briefing_recorded": "This company already has its morning briefing for today.",
+    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold."
   },
   "auth": {
     "signIn": {
@@ -1376,6 +1378,30 @@
       "variance": "Material against budget",
       "incomplete": "{count, plural, =0 {Every job has a full budget.} one {# job has an incomplete budget.} other {# jobs have an incomplete budget.}}",
       "openJobCosts": "See each job"
+    },
+    "briefing": {
+      "heading": "This morning",
+      "listCaption": "What is waiting this morning",
+      "writtenAt": "Summary written at <at>{time}</at>",
+      "noSummary": "There is no written summary this morning. The figures below are up to date.",
+      "nothingWaiting": "Nothing is waiting on your team this morning.",
+      "since": "Oldest since {when}",
+      "firstLapses": "First lapses {when}",
+      "lapsedAt": "Lapsed at {when}",
+      "lapsed": "{count, plural, one {# has already lapsed} other {# have already lapsed}}",
+      "pastLimit": "{count, plural, one {# past its time limit} other {# past their time limit}}",
+      "noLimit": "No time limit is set",
+      "checks": {
+        "leads_unassigned": "{count, plural, one {# lead has no owner} other {# leads have no owner}}",
+        "quotes_expiring": "{count, plural, one {# quote runs out within a day} other {# quotes run out within a day}}",
+        "orders_credit_held": "{count, plural, one {# order is held for credit} other {# orders are held for credit}}",
+        "eway_lapsing": "{count, plural, one {# e-way bill on the road runs out soon} other {# e-way bills on the road run out soon}}",
+        "vouchers_waiting": "{count, plural, one {# Tally entry is waiting to be matched} other {# Tally entries are waiting to be matched}}"
+      },
+      "cash": "{amount} came in over the last 7 days",
+      "cashNoFloor": "No lowest amount is set",
+      "cashBelow": "Below the lowest amount of {floor}",
+      "cashAbove": "At or above the lowest amount of {floor}"
     }
   },
   "profile": {
@@ -2773,7 +2799,8 @@
       "cmcRenew": "Maintenance contract renewed",
       "cmcRemind": "Maintenance contract reminders checked",
       "feedbackSubmit": "Feedback sent",
-      "guideRequest": "Guide asked for"
+      "guideRequest": "Guide asked for",
+      "chiefBriefingRecord": "Morning briefing written"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2906,7 +2933,8 @@
       "handoverKitReady": "Handover kit ready",
       "cmcReminderDue": "Maintenance year coming up",
       "feedbackSubmitted": "Feedback sent",
-      "visitCancelled": "Confirmed site visit cancelled"
+      "visitCancelled": "Confirmed site visit cancelled",
+      "chiefBriefingRecorded": "Morning briefing ready"
     },
     "sheet": {
       "title": "{action}",
@@ -3494,7 +3522,10 @@
       "cmcEndsOn": "Maintenance ends",
       "cmcRemindedYear": "Maintenance year reminded",
       "helpScreen": "Screen",
-      "characters": "Length in characters"
+      "characters": "Length in characters",
+      "briefingDate": "Briefing for",
+      "checks": "Checks read",
+      "narrativeLength": "Length of the summary"
     },
     "values": {
       "percent": "{value}%",
@@ -5146,7 +5177,8 @@
         "outbox-events-purge": "Clear out updates sent more than 30 days ago",
         "whatsapp-messages-partitions": "Make room for next months’ WhatsApp messages",
         "ask-conversations-purge": "Remove Ask the Business conversations unused for 90 days",
-        "agent-run-traces-purge": "Remove what agents sent and received after 30 days"
+        "agent-run-traces-purge": "Remove what agents sent and received after 30 days",
+        "chief-briefings-purge": "Remove morning briefings after 90 days"
       },
       "state": {
         "ok": "Ran well",
@@ -5909,7 +5941,8 @@
       "privacy_write": "Answer people's privacy cases, erase their records, and record privacy incidents",
       "privacy_export_build": "Prepare the copy of a person's records they asked to see",
       "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
-      "help_feedback_read": "Read the feedback people send from the help panel"
+      "help_feedback_read": "Read the feedback people send from the help panel",
+      "agents_briefing_write": "Write the morning briefing"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -6631,7 +6664,8 @@
       "quoteCreate": "Make a draft quote from a sizing",
       "slotPropose": "Propose a site visit for a project step",
       "documentsRequest": "Ask the customer for missing documents",
-      "slaAlert": "Tell a project manager a step is late"
+      "slaAlert": "Tell a project manager a step is late",
+      "briefingCompose": "Write the morning briefing"
     },
     "fields": {
       "dueAt": "Due",
@@ -6844,7 +6878,8 @@
       "amount_in_answer": "Its answer named an amount of money",
       "cost_in_answer": "Its answer spoke of a price, cost or discount",
       "quote_not_possible": "The quote it proposed could not be made",
-      "unknown_slot": "It chose a visit time that was not offered"
+      "unknown_slot": "It chose a visit time that was not offered",
+      "text_has_other_script": "It was written in another script"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
@@ -7232,7 +7267,8 @@
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
       "qc_rejected": "A quality check you sent was turned down",
-      "material_dispatched": "Material for your project is on its way"
+      "material_dispatched": "Material for your project is on its way",
+      "chief_briefing": "Your morning briefing is ready"
     },
     "settings": {
       "title": "Notification settings",
@@ -7511,6 +7547,10 @@
     "material_dispatched": {
       "title": "Material on its way",
       "body": "Material for a project of yours has left the store. Tap to open the project."
+    },
+    "chief_briefing": {
+      "title": "Your morning briefing is ready",
+      "body": "What is waiting on your team this morning. Tap to open your home page."
     }
   },
   "orders": {
@@ -12672,7 +12712,19 @@
       "payments": "Payments.csv",
       "loans": "Loans.csv",
       "media": "WhatsApp files.csv",
-      "serials": "Products with serial numbers.csv"
+      "serials": "Products with serial numbers.csv",
+      "surveys": "Site surveys.csv",
+      "site_photos": "Site photos.csv",
+      "signatures": "Signatures.csv",
+      "documents": "Papers.csv",
+      "visits": "Visits.csv",
+      "subsidy": "Subsidy.csv",
+      "dispatches": "Deliveries.csv",
+      "handover": "Handover and maintenance.csv",
+      "attendance": "Attendance.csv",
+      "expenses": "Expense claims.csv",
+      "incentives": "Incentives.csv",
+      "feedback": "Feedback on help pages.csv"
     },
     "headers": {
       "people": {
@@ -12808,7 +12860,10 @@
         "amount": "Amount in rupees",
         "paid": "Paid in rupees",
         "state": "Status",
-        "dueOn": "Due on"
+        "dueOn": "Due on",
+        "paidOn": "Received on",
+        "source": "How it was received",
+        "remindedOn": "Reminder sent on"
       },
       "loans": {
         "lender": "Lender",
@@ -12826,6 +12881,104 @@
         "serialNo": "Serial number",
         "deliveredAt": "Delivered on",
         "warrantyUntil": "Warranty until"
+      },
+      "surveys": {
+        "kind": "Survey",
+        "state": "Status",
+        "submittedAt": "Completed on",
+        "answers": "Answers"
+      },
+      "site_photos": {
+        "requirement": "Photo of",
+        "addedAt": "Added on",
+        "takenAt": "Taken on",
+        "latitude": "Latitude",
+        "longitude": "Longitude"
+      },
+      "signatures": {
+        "signer": "Signed by",
+        "at": "Signed on"
+      },
+      "documents": {
+        "entry": "Record",
+        "kind": "Paper",
+        "step": "For",
+        "state": "Status",
+        "sent": "Sent to you",
+        "lastFour": "Last four digits",
+        "at": "When"
+      },
+      "visits": {
+        "entry": "Record",
+        "startsAt": "From",
+        "endsAt": "To",
+        "chosen": "Chosen by you",
+        "state": "Status"
+      },
+      "subsidy": {
+        "entry": "Record",
+        "gate": "Step",
+        "state": "Status",
+        "discom": "Electricity company",
+        "consumerNo": "Consumer number",
+        "portalNo": "Application number on the portal",
+        "sanctionedLoadKw": "Sanctioned load (kW)",
+        "at": "When",
+        "decidedAt": "Decided on"
+      },
+      "dispatches": {
+        "number": "Delivery number",
+        "state": "Status",
+        "departedAt": "Left on",
+        "deliveredAt": "Delivered on"
+      },
+      "handover": {
+        "entry": "Record",
+        "at": "Handed over on",
+        "warrantyBasis": "Warranty counted from",
+        "kitReadyAt": "Handover papers ready on",
+        "startsOn": "Maintenance starts on",
+        "endsOn": "Maintenance ends on",
+        "termYears": "Maintenance years",
+        "state": "Status"
+      },
+      "attendance": {
+        "entry": "Record",
+        "type": "Check-in or check-out",
+        "at": "When",
+        "latitude": "Latitude",
+        "longitude": "Longitude",
+        "accuracyM": "Accuracy in metres",
+        "withinSite": "At the site",
+        "onDate": "For the day",
+        "checkIn": "Check-in asked for",
+        "checkOut": "Check-out asked for",
+        "reason": "Reason",
+        "state": "Status",
+        "until": "Until"
+      },
+      "expenses": {
+        "entry": "Record",
+        "state": "Status",
+        "total": "Total in rupees",
+        "submittedAt": "Sent on",
+        "approvedAt": "Approved on",
+        "reimbursedAt": "Paid back on",
+        "category": "Expense",
+        "spentOn": "Spent on",
+        "amount": "Amount in rupees",
+        "description": "Details"
+      },
+      "incentives": {
+        "month": "Month",
+        "kind": "Entry",
+        "state": "Status",
+        "amount": "Amount in rupees"
+      },
+      "feedback": {
+        "screen": "Help page",
+        "words": "What you wrote",
+        "at": "Sent on"
       }
     },
     "mediaFile": "WhatsApp files/{n}-{date}.{ext}"
@@ -12893,7 +13046,26 @@
       "consents": "Records of consent",
       "audit_trail": "The record of who did what, without personal details",
       "staff_record": "The staff record",
-      "leave": "Leave records"
+      "leave": "Leave records",
+      "surveys": "Site surveys of the customer's projects",
+      "site_photos": "Photos taken at the customer's site",
+      "signatures": "Signatures given when the work was handed over",
+      "handover": "The handover of the work and its maintenance contract",
+      "documents": "Papers filed for the customer's projects",
+      "visits": "Visits booked for the customer's projects",
+      "subsidy": "Subsidy applications, their steps and the papers sent to the electricity company",
+      "inspections": "Quality checks of the work",
+      "job_costs": "Costs recorded against the customer's orders",
+      "dispatches": "Deliveries of the customer's orders",
+      "payment_reminders": "Reminders sent about payments due",
+      "reconciliation": "Matches between payments and the accounts",
+      "accounts": "The customer's entries in the accounts",
+      "credit": "The dealer's credit terms and amounts owed",
+      "commissions": "Referral partner records and their commissions",
+      "privacy_requests": "Other privacy cases about the person",
+      "attendance": "Attendance records",
+      "expenses": "Expense claims",
+      "incentives": "Incentive records"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
@@ -12902,7 +13074,12 @@
       "stock_ledger": "part of the stock records",
       "consent_proof": "proof of what the person agreed to and when they withdrew",
       "audit_trail": "the law requires a record of changes",
-      "staff_records": "employment records the law requires us to keep"
+      "staff_records": "employment records the law requires us to keep",
+      "government_records": "records the subsidy scheme asks us to keep",
+      "pay_records": "records of what we paid",
+      "job_costs": "needed to show what the work cost",
+      "reconciliation": "needed to match payments with the accounts",
+      "handover_proof": "proof that the work was handed over"
     },
     "parts": {
       "people": "People",
@@ -12926,7 +13103,19 @@
       "payments": "Payments",
       "loans": "Loans",
       "media": "WhatsApp files",
-      "serials": "Products with serial numbers"
+      "serials": "Products with serial numbers",
+      "surveys": "Site surveys",
+      "site_photos": "Site photos",
+      "signatures": "Signatures",
+      "documents": "Papers",
+      "visits": "Visits",
+      "subsidy": "Subsidy",
+      "dispatches": "Deliveries",
+      "handover": "Handover and maintenance",
+      "attendance": "Attendance",
+      "expenses": "Expense claims",
+      "incentives": "Incentives",
+      "feedback": "Feedback on help pages"
     },
     "erased": {
       "notes": "{count, plural, one {# note} other {# notes}}",
@@ -12936,9 +13125,13 @@
       "sites": "{count, plural, one {# site address} other {# site addresses}}",
       "customers": "{count, plural, one {# customer record} other {# customer records}}",
       "leads": "{count, plural, one {# enquiry} other {# enquiries}}",
-      "files": "{count, plural, one {# file: a quote not kept, a WhatsApp file or a call recording} other {# files: quotes not kept, WhatsApp files and call recordings}}",
+      "files": "{count, plural, one {# file: a paper, a quote not kept, a WhatsApp file or a call recording} other {# files: papers, quotes not kept, WhatsApp files and call recordings}}",
       "qualifications": "{count, plural, one {# set of enquiry details (consumer number and bill)} other {# sets of enquiry details (consumer numbers and bills)}}",
-      "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}"
+      "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}",
+      "documents": "{count, plural, one {# paper of the customer's} other {# papers of the customer's}}",
+      "intakes": "{count, plural, one {# paper sent on WhatsApp and not filed} other {# papers sent on WhatsApp and not filed}}",
+      "visit_offers": "{count, plural, one {# visit time offered and not chosen} other {# visit times offered and not chosen}}",
+      "notices": "{count, plural, one {# notice to staff} other {# notices to staff}}"
     },
     "case": {
       "title": "{kind}",
@@ -12973,11 +13166,11 @@
     },
     "erasure": {
       "title": "Erasing their records",
-      "notYet": "Their records are not erased yet. Records the law requires us to keep stay, and the answer lists them.",
+      "notYet": "Their records are not erased yet. Records we need to keep stay, and the answer lists each with its reason.",
       "startFirst": "Start work on this case to erase their records.",
       "done": "Erased on {at}.",
       "erasedTitle": "What was erased",
-      "nothingErased": "Nothing could be erased: every record is one the law requires us to keep.",
+      "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
       "eraseRecords": "Erase their records"
@@ -13020,8 +13213,8 @@
       "refused": "Case refused.",
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
-      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company.",
-      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
+      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
+      "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
       "eraseConfirmLabel": "Confirm",
       "eraseConfirm": "I understand the records can't be brought back.",
@@ -13116,7 +13309,7 @@
     "sections": {
       "collect": {
         "heading": "What we collect",
-        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; and when you agreed to be contacted. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; when you agreed to be contacted; photos of your site and of the work, with where and when each was taken; and your signature when the work is handed over. For our staff, we also keep each attendance check-in with the place it was made. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
       },
       "why": {
         "heading": "Why we use it",

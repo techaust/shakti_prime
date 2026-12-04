@@ -38,6 +38,8 @@ const JOBS = [
   'ask-conversations-purge',
   'audit-logs-detach',
   'audit-logs-partitions',
+  // AG3: the Chief of Staff's briefings after 90 days.
+  'chief-briefings-purge',
   'idempotency-keys-purge',
   'outbox-events-purge',
   'whatsapp-messages-partitions',

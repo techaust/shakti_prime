@@ -143,6 +143,28 @@ export const AgentDemotionWorkerResponse = z
 export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResponse>;
 // --- End of AU1 ---------------------------------------------------------------------------------
 
+// --- AG3: the morning briefing (docs/runs/phase6/ag3-chief-of-staff.md point 8) ----------------
+/**
+ * `POST /api/v1/workers/agents/briefing`: the Chief of Staff's 08:00 run, called by the QStash
+ * schedule `chief-briefing-<environment>` with an empty body: every company in turn, one briefing
+ * each for the day in India. A run out of time hands the rest to the next call with the company it
+ * reached and the day (`runDate`, the day in India the briefings are for).
+ */
+export const ChiefBriefingWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    runDate: z.iso.date().optional(),
+  })
+  .strict();
+export type ChiefBriefingWorkerBody = z.infer<typeof ChiefBriefingWorkerBody>;
+
+/** What one run did: the companies it reached, the briefings recorded, and whether it is done. */
+export const ChiefBriefingWorkerResponse = z
+  .object({ companies: Count, recorded: Count, done: z.boolean() })
+  .strict();
+export type ChiefBriefingWorkerResponse = z.infer<typeof ChiefBriefingWorkerResponse>;
+// --- End of AG3 ---------------------------------------------------------------------------------
+
 // --- AG2: the Project Orchestrator's daily scan (docs/03-roadmap-appendix/phase6.md §5) ---------
 /** Where a scan stops in one company: the last project run, by its last change and id. */
 export const OrchestratorScanCursor = z
