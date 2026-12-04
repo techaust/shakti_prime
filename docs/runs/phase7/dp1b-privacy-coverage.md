@@ -1,0 +1,241 @@
+# DP1b Privacy coverage: every table with a person's data classified, the erasure and the copy extended to match, and a guard (Phase 7)
+
+| | |
+|---|---|
+| Branch | `feat/dp1b-privacy-coverage` on GitHub, from `main` `42c7617c0` (the brief only; last migration 0359, J8); the build starts once DP1 has merged, with `main` taken in by a merge commit first |
+| Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes what an irreversible erasure removes and what leaves the system in a person's copy, across every module's tables, with row security on all of it |
+| Usage | brief drafted 04-12-2026 04:50 UTC by a brief lane in the lead's cloud VM (Opus 5.5 at high) |
+| State | brief drafted |
+| Next step | the lead reads, edits and commits the brief, and records the decision of 04-12-2026 in DECISIONS; the build starts once DP1 has merged |
+
+## Brief
+**The lead, 04-12-2026:** DP1's erasure and copy name none of the tables merged after DP1 was built; its integration entries list the gaps after each take of `main` (`prep/dp1-privacy-rights`, run file lines 409, 471 and 530). DP1b closes them. For every table on `main` holding a person's data it records one classification: erased (or anonymised) with the person's case, kept with a stated reason, or listed in the person's copy (a table may be kept and listed). It extends the erasure and the copy to match, and adds a guard test that fails whenever a table with a person's data is not classified, so no later slice can leave a gap. The periods stay the legal adviser's: the named defaults of DP1, and no new number.
+
+The sources are BLUEPRINT §7.5 ("data-principal export and deletion, subject to legal retention") and §7.9 (the retention table), SECURITY §5, DATABASE §7, [phase7 §2](../../03-roadmap-appendix/phase7.md#2-decisions-for-the-owner) question 4 (decided: "erasure by the anonymisation path where no law requires keeping the record") and §4's DP1 line. DP1's run file holds the rules this slice extends: its Brief point 4, assumptions 7 and 8, and Review findings 1, 3, 4, 5 and 9. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).
+
+**What this slice needs first, and waits for.**
+- **DP1** (`feat/dp1-privacy-rights`; its latest resolution is on the scratch branch `prep/dp1-privacy-rights`, ahead-prepped on F3's prep head, migrations 0366 to 0372 there). Needed: `app.erase_privacy_subject()` (latest body in `0372_dp1_erased_files_rls.sql` on the prep branch), `app.privacy_export_records()` (`0370_dp1_privacy_fixes.sql`), `packages/contracts/src/privacy/index.ts` (`PRIVACY_EXPORT_SECTIONS`, `PRIVACY_KEPT_RECORDS`, `PRIVACY_KEPT_REASONS`, `PRIVACY_ERASED_RECORDS`), `packages/domain/src/privacy/export.ts` (`PRIVACY_EXPORT_COLUMNS`), the erased-files worker and `files.bytes_pending`, and `privacy.spec.ts`. **Do not start before DP1 has merged.** Then take `main` into this branch by a merge commit (never a rebase) and build on DP1's code as merged. Where `main` names a thing differently from this brief, use `main`'s name and say so in the report.
+- DP1's prep head already holds **F3**, **FN6** and **AG1** (`prep/f3-field-jobs` merged `main`, AG1's head, FN6's prep head and F3), and DP1's next step is to merge after them. So F3's and FN6's tables should be on `main` when this build starts. If not, they wait like the others below.
+- **The other queued slices with tables to classify** are not on `main`. Point 11 settles how each is covered, whether it merges before or after this slice.
+
+| Slice | Branch | Its tables (or columns) holding a person's data |
+|---|---|---|
+| F3 field jobs | `prep/f3-field-jobs` (prepped) | `surveys`, `survey_photos`, `project_signatures`; `files.captured_at`, `captured_lat`, `captured_lng`, `captured_accuracy_m` |
+| FN6 job costing | `prep/fn6-job-costing` (prepped; inside F3's prep head) | `job_budgets` (no person's column; cost data) |
+| J11 handover and CMC | `feat/j11-handover-cmc` | `project_handovers` (with the kit's PDF), `cmc_register`, `serials.warranty_starts_on` |
+| AG2 orchestrator | `feat/ag2-orchestrator` | `project_sla_alerts` (ids, days late, a dismissal code) |
+| AG3 chief of staff | `feat/ag3-chief-of-staff` | `chief_briefings` (a masked narrative that names no customer by design; removed after 90 days by its own sweep) |
+| R2 returns and surplus | `feat/r2-returns-surplus` | `stock_returns` (a customer return of a dispatch, its reason), `stock_return_lines`, `stock_return_serials`, `surplus_pool`, the scratch table `app.surplus_posting_scope` |
+| HR4 the CA's export | `feat/hr4-ca-export` | `salary_sheets` (with the workbook file), `salary_sheet_lines` (each person's name, days and money), `salary_sheet_runs` |
+| HP1 help | `feat/hp1-help` (prepped) | `help_feedback` (a staff member's words) |
+| TC4 connector updates | `feat/tc4-connector-updates` (prepped) | `tally_connector_releases`, `tally_connector_update_reports` (no person's data) |
+| H4 inventory home | `feat/h4-inventory-home` | none: H4 adds one index (`stock_movements_entity_moved_idx`) and reads only; nothing to classify |
+
+Points the lead's note leaves open, settled here:
+
+1. **One register of every table** (lead to confirm).
+   - A declared list, `PRIVACY_COVERAGE`, in `packages/contracts/src/privacy/coverage.ts`, beside DP1's kinds. Both the db suite (the guard) and the domain (the copy's columns) read it. `@shakti/db` already imports `@shakti/contracts`, and plain data needs no database.
+   - One entry per table of the database: every table of `public`, and the scratch tables of `app` that hold subject ids (`app.lead_anonymise_scope`, R2's `app.surplus_posting_scope` when it merges). Partitions are left out (`relispartition`), since they follow their parent.
+   - Each entry names the sides it holds data about: the customer side (a lead, a customer or a customer's person: DP1's `lead` and `contact` subjects), the staff side (DP1's `employee` subject) or a third party (point 8). Or it is `none`: the table holds no person's data.
+   - For each side, the fate:
+     - `erased`: rows deleted, or the person's columns emptied, with the columns named;
+     - `anonymised`: the row is kept and its personal values blanked (the audit trail, as DP1 does);
+     - `kept`: with one reason from `PRIVACY_KEPT_REASONS` (point 4) and the kept record it is counted under in the answer;
+     - `ownRule`: removed by a rule the table already has, named: AU1's and VC1's triggers on `app.lead_anonymise_scope`, F4's selfie sweep, AG3's 90-day sweep, the purges of `ask_conversations`, `webhook_inbox`, `outbox_events` and `idempotency_keys`.
+   - For each side, the copy: the export part (a `PRIVACY_EXPORT_SECTIONS` value) the table's rows appear in, or `left out` with the reason (cost data, an internal note, a mirror of Tally, no personal value).
+   - A `none` entry may name person-shaped columns it was checked for, each with why (point 2).
+   - **File purposes too:** a second list classifies every value of `FILE_PURPOSES`, since a file's fate follows its purpose: J7's `whatsapp_media` sources and masked copies, J3's `customer_document`, F4's `attendance_selfie` and `expense_receipt`, D2's `arrival_photo` and `challan_pdf`, J10's `discom_pack_pdf`, F3's `survey_photo` and `signature`, J11's kit, HR4's `salary_sheet`.
+   - The alternative, if the lead prefers: a marker in SQL (`comment on column … is 'personal'`) read from the catalogue. The declared list is proposed because a reviewer reads it in one file, and lint and typecheck hold it to the contracts' kinds.
+2. **The guard** (lead to confirm), `packages/db/tests/security/privacy-coverage.test.ts`, on real Postgres:
+   - **Complete both ways.** Every table in the catalogue (as above) has an entry, and every entry names a table that exists. Every file purpose in `FILE_PURPOSES` and in `files_purpose_check` has an entry. A new table or purpose without one fails with a message that names it and points at this register.
+   - **The guard bites.** Inside a rolled-back transaction, as the migrator, the test makes a table with a `name` and a `phone` column and shows that the check names it as unclassified.
+   - **Person-shaped columns.** A table classified `none`, or a side not declared, fails when it has a column that refers to a person or holds a person's data, unless the entry names that column with why. The person references: `account_id`, `contact_id`, `contact_phone_id`, `opportunity_id`, `site_id`, `customer_site_id`, `thread_id`, `employee_id`, `partner_id`. The data-shaped columns: `name`, `*_name`, `phone`, `*_phone`, `email`, `address`, `village`, `pin`, `lat`, `lng`, `captured_*`, `gstin`, `consumer_no`, `wa_id`, `e164`, `body*`, `narrative`, `transcript*`, `payload_json`. Actor stamps (`created_by`, `updated_by`, `*_by`) are staff ids on nearly every table and are not counted.
+   - **Matches the contracts.** A unit test in contracts: every `kept` reason is in `PRIVACY_KEPT_REASONS`, every kept record in `PRIVACY_KEPT_RECORDS`, every erased record in `PRIVACY_ERASED_RECORDS`, and every copy part in `PRIVACY_EXPORT_SECTIONS`. A domain unit test: every copy part has its columns in `PRIVACY_EXPORT_COLUMNS`.
+   - **Proved per table, not only declared.** One coverage fixture, `seedPrivacySubjects()` in `packages/db/src/testing`, makes a customer with one person and a lead, with one row in every table the register classifies on the customer side (a project through the subsidy and handover steps, a survey with a photo and a signature, a document and an intake, a visit offer, a dispatch, a payment). It also makes an employee with one row in every staff-side table, and a second person and a second employee as controls. The domain test walks the register and fails on any customer-side or staff-side entry the fixture made no row for, so a new entry needs a fixture row. Then, for each entry, it checks:
+     - `erased`: the named columns are empty, or the rows are gone;
+     - `kept`: the row is unchanged and counted in the answer's `kept` under its record and reason;
+     - `ownRule`: the scope rows are in place for the named rule;
+     - the copy: the row is in its part with only the listed columns, masked, and nothing of the control person's or employee's rows.
+3. **The rule for deciding a fate** (lead to confirm). DP1's rule, applied table by table:
+   - A record is erased unless a law or a running contract needs it.
+   - Where the customer is kept (DP1's `v_kept_accounts`: an order dispatched or invoiced, a proforma, a payment, a project, a warranty claim, a loan, a serial), the records of that order or project are kept with it. The person's own contact details, free text and the files they sent are erased as DP1 does.
+   - Where the customer is erased whole, every record of theirs that no law keeps is erased.
+   - Someone on the staff keeps their staff and pay records, as DP1 decided (assumption 8). DP1b lists each kept staff record with its count instead of DP1's two lines, and erases nothing of a staff member. The alternative, for the owner and the legal adviser: erase what is not an employment record (Ask conversations, Talk to Shakti sessions, spoken requests, notices, saved views) once the person has left. That is not built here.
+4. **Reasons and records the answer names** (lead to confirm). `PRIVACY_KEPT_REASONS` gains the lead's categories:
+   - `government_records`: subsidy applications, gates and their history, DISCOM packs, a project's documents and site photos for PM Surya Ghar;
+   - `pay_records`: incentives, commissions, reimbursements and salary sheets;
+   - `job_costs`: job cost entries, project cost lines and job budgets;
+   - `reconciliation`: the links of Tally vouchers to orders, and the payments they made;
+   - `handover_proof`: the customer's signature at handover, the handover record and its kit, the CMC terms.
+
+   The existing `tax_records`, `payments`, `warranty`, `stock_ledger`, `consent_proof`, `audit_trail` and `staff_records` stay. `PRIVACY_KEPT_RECORDS` and `PRIVACY_ERASED_RECORDS` gain one value per new kind of record the answer names (for example `subsidy`, `documents`, `site_photos`, `signatures`, `handover`, `dispatches`, `returns`, `attendance`, `expenses`, `incentives`, `salary_sheets`). Each new value gets a `privacy.kept.*` or `privacy.why.*` sentence in `en.json`. A sentence says why in plain words and names no law and no period (DP1's finding 11). Keep the list short: one record per thing the person would recognise, not one per table.
+5. **The proposed classification** (lead to confirm, row by row). C is the customer side, S the staff side. "With the project" means kept while DP1 keeps the customer, which any project does.
+
+   | Table (slice; where) | Fate | Copy |
+   |---|---|---|
+   | `surveys` (F3; F3's prep head) | C kept with the project, `government_records` (the survey step of a subsidy flow) | `surveys`: the survey's kind, state, submitted day and its answers (sizing inputs, as DP1's `sizings`) |
+   | `survey_photos` and their `survey_photo` files, `files.captured_*` (F3) | C kept with the project, `government_records` (BLUEPRINT §7.9: field photos for the project's life and 5 years after) | `site_photos`: each photo's day, requirement, and the place it was taken (captured time, latitude and longitude), listed, never the image |
+   | `project_signatures` and their `signature` files (F3) | C kept, `handover_proof` | `signatures`: the signer's name and the day, never the image |
+   | `job_budgets` (FN6; F3's prep head) | C kept, `job_costs`; no person's column | left out: cost data |
+   | `document_requests` (J7; main) | C kept with the project | `documents`: each ask, its step, the day asked and whether it was sent |
+   | `document_intakes`, with their `whatsapp_media` sources and masked copies (J7; main) | C: an intake filed as a document follows that document (next row); one not filed is erased: its masked copy is marked deleted with its bytes due, and its review and reject reasons emptied. The WhatsApp source file is already erased by DP1 as inbound media of the person's chats; check that `app.whatsapp_media_files_in_use()` cannot hold it back | `documents`: each paper sent, the day and its state |
+   | `documents`, `identity_documents`, `customer_document` files (J3; main) | C kept with the project, `government_records` (BLUEPRINT §7.9: KYC masked copies, electricity bills and subsidy documents, the project's life and 8 years after). A customer erased whole has its documents unfiled and their files marked deleted with their bytes due | `documents`: kind, step, filed day; an identity paper by its kind and last four digits, never the file |
+   | `visit_offers` (J9; main) | C: offers on the erased chats that were not chosen are deleted; a chosen one is kept with its visit | `visits`: the times offered and the one chosen |
+   | `schedule_slots` (J5; main) | C kept with the project; S kept, `staff_records` | `visits` (C): each visit's day and state; left out of the staff copy (a work schedule, not a staff record) |
+   | `subsidy_applications`, `subsidy_gates`, `subsidy_gate_events` (J4; main) | C kept, `government_records` | `subsidy`: the scheme's state, DISCOM, consumer number and portal application number by their last four, sanctioned load, each gate's state and days; the staff's rejection reasons left out |
+   | `discom_packs` and their `discom_pack_pdf` files (J10; main) | C kept, `government_records` | `subsidy`: each pack's gate and ready day, listed, never the PDF |
+   | `qc_inspections` and their `qc_photo` files (J6; main) | C kept with the project, `warranty` | left out: an installation check of the equipment, with no personal value |
+   | `project_cost_lines` (J6), `job_cost_entries` (FN5; main) | C kept, `job_costs` | left out: cost data |
+   | `project_handovers` with the kit's PDF, `cmc_register`, `serials.warranty_starts_on` (J11; `feat/j11-handover-cmc`) | C kept, `handover_proof` | `handover`: the handover day, the warranty basis, each CMC term's dates and state; the kit listed, never the PDF |
+   | `project_sla_alerts` (AG2; `feat/ag2-orchestrator`) | `none` (a project's id, a step, days late and a dismissal code), with `project_id` named as checked | left out |
+   | `chief_briefings` (AG3; `feat/ag3-chief-of-staff`) | `none` (masked again before it is stored, names no customer by design, removed after 90 days by `chief-briefings-purge`), with `narrative` named as checked | left out |
+   | `stock_returns` and their lines and serials (R2; `feat/r2-returns-surplus`) | C kept, `tax_records` (goods returned against an invoiced dispatch) | `returns`: each customer return of their orders, its number, state and days; the reason is staff text and is left out |
+   | `surplus_pool`, `app.surplus_posting_scope` (R2) | `none` (stock lots and ids) | left out |
+   | `dispatches`, `delivery_challans`, `eway_bills`, `arrival_photo` and `challan_pdf` files (D2; main) | C kept, `tax_records` (the challan and the e-way bill); the driver's name and phone are a third party's (point 8) | `dispatches`: each dispatch of their orders, its number and the days it left and arrived; no driver, vehicle or photo |
+   | `reconciliation_links`, `payments` (TC3; main) | C kept, `reconciliation` and `payments` | `payments`: DP1's part gains TC3's payments (day, amount, source) |
+   | `payment_reminders` (FN3; main) | C kept with the order, `payments` | `payments`: each reminder's day and amount due |
+   | `tally_vouchers`, `tally_ledgers`, `tally_refused_rows` and the other Tally mirror tables (TC2; main) | C kept, `tax_records` (a mirror of the statutory books, rewritten from Tally's snapshot; the BOS never writes Tally) | left out: the accountant's records |
+   | `voice_commands` (VC1; main) | C `ownRule`: VC1's `lead_anonymise_scope_drop_voice_commands` drops the proposals naming an erased lead; S kept (no period yet: STATUS's follow-up) | left out of both copies |
+   | `agent_run_traces` (AU1; main) | C `ownRule`: AU1's `lead_anonymise_scope_drop_traces` | left out |
+   | `notifications` (main) | C erased: a notice whose subject is an erased lead or customer is deleted, or its `payload_json` emptied (the builder reads which `main` allows); S kept | left out |
+   | `attendance_events` and their `attendance_selfie` files (F4; main) | S kept, `staff_records`; the selfies `ownRule` (F4's 90-day sweep) | `attendance` (S): each check-in's time, type, place (latitude, longitude, accuracy) and whether it was inside the site; never the selfie |
+   | `regularisations`, `attendance_event_reviews` (HR2; main) | S kept, `staff_records` | `attendance` (S): each correction asked (day, times, their own reason, state); each review's decision and day, without the reviewer's note |
+   | `expense_claims` with their approvals, `expense_lines` with their `expense_receipt` files (F4, FN5; main) | S kept, `pay_records` | `expenses` (S): each claim's state, total and days, each line's category, day, amount and description; never the receipt image |
+   | `expense_reimbursements` (FN5; main) | S kept, `pay_records`; a company's monthly run, no person's column | left out |
+   | `incentive_accruals` (HR3; main) | S kept, `pay_records`; C kept, `pay_records` for a customer who is a referral partner (`partner_id`) | `incentives` (S): their own movements (month, kind, state, amount); a partner's commission in the customer's copy (lead to confirm) |
+   | `incentive_rules`, `incentive_rule_slabs`, `incentive_closes` (HR3; main) | `none` (a role's rules and a company's closed months) | left out |
+   | `salary_sheets`, `salary_sheet_lines`, `salary_sheet_runs` and the `salary_sheet` file (HR4; `feat/hr4-ca-export`) | S kept, `pay_records` | `salary_sheets` (S): their own lines (month, version, days, incentive and reimbursed amounts), never another person's line or the workbook |
+   | `help_feedback` (HP1; `feat/hp1-help`) | S kept, `staff_records` | `feedback` (S): their own words and the screen |
+   | `commission_accruals`, `referral_partners`, `dealer_terms`, `dealer_outstanding` (S2; main) | C kept, `pay_records` and `payments` | left out (the builder checks for a bank detail; never in a copy) |
+   | `ask_conversations`, `ask_messages` (main) | S `ownRule` (90 days); a question naming a customer goes with them | left out |
+   | `webhook_inbox`, `outbox_events`, `idempotency_keys` (main) | `ownRule` (each one's purge) | left out |
+   | `knowledge_files`, `knowledge_chunks` (main) | `none`, with the vault's text columns named as checked: a vault document is filed by staff and not about a subject by reference (lead to confirm; a vault document naming a customer is outside any case today) | left out |
+   | `users`, `user_entity_roles`, the auth tables, `mobile_devices`, `push_subscriptions`, `notification_preferences`, `saved_views`, `caller_profiles`, `targets`, `voice_sessions`, `unavailability`, `crews`, `crew_members` (main) | S kept, `staff_records` (`voice_sessions`: no period yet, STATUS's follow-up) | left out of the staff copy, except their own `unavailability` (time away) in `attendance` (lead to confirm) |
+
+   Every table DP1 already covers keeps DP1's classification, written into the register as it stands. Every other table on `main` when this build starts gets an entry: the builder reads each table's columns and reports every entry the table above does not settle, under "Decisions".
+6. **The erasure, extended** (lead to confirm the shape).
+   - `app.erase_privacy_subject()` is DP1's single definer. Restate it from `main`'s latest body after DP1 merges, and split it into one helper definer per module, each called by the core in a fixed order with the core's arrays (customers erased whole, customers kept, leads, people, chats, phones, files): `app.erase_privacy_projects(...)` (surveys, photos, signatures, documents, intakes, visit offers, subsidy, packs, handover, CMC), `app.erase_privacy_logistics(...)` (dispatches, returns), `app.erase_privacy_finance(...)` (payments, reminders, reconciliation), and `app.erase_privacy_people(...)` (notifications, the staff side's kept counts).
+     - Each helper answers its erased counts, its kept rows and its files. It sets `search_path = ''`, is executable only by the table owner (called inside the core, never by a request role) and is revoked from `public`, `app_user`, `app_reader` and `readonly_reporter`.
+     - A later slice then adds or changes one helper, never the core.
+     - The alternative: restate the whole definer with the new blocks, as DP1 did. That is smaller now, but every later slice restates 400 lines.
+   - **Erased with the case**, as point 5's table says: the documents and intakes of a customer erased whole (their files marked deleted with `bytes_pending`, so DP1's worker removes the bytes in each file's own company), the visit offers not chosen, and the notices about the erased lead or customer. Every subject id goes into `app.lead_anonymise_scope` for the append-only exceptions, as DP1 does.
+   - **Kept** records are counted in `erasure_json.kept` with their record and reason, one line per kind that has rows.
+   - **The audit trail:** the audit rows whose aggregate is one of the new kinds of record about the person (a survey, a document, an intake, a visit offer, a subsidy gate) are blanked with `app.audit_blank()`, as DP1 blanks a lead's.
+   - Nothing kept is deleted or changed, and no append-only ledger is touched beyond what DP1 already does.
+7. **The copy, extended** (lead to confirm).
+   - The new parts are `surveys`, `site_photos`, `signatures`, `documents`, `visits`, `subsidy`, `handover`, `dispatches`, `returns` (customer side) and `attendance`, `expenses`, `incentives`, `salary_sheets`, `feedback` (staff side). Each is a CSV of only the columns `PRIVACY_EXPORT_COLUMNS` lists, masked as DP1 masks: consumer, portal and identity numbers by their last four, free text through `redactText()`, codes in words, dates in India's time. No cost, margin, rate, bank detail or image.
+   - `app.privacy_export_records()` is restated from DP1's latest (or split per module, as point 6), and keeps DP1's finding 1:
+     - a person's copy holds the customer-level parts only for the customers they are the only person of;
+     - a lead's copy holds only the lead's own records;
+     - nothing of another person, another employee or another company's records the case cannot see.
+   - The ZIP's part names and column headings come from the catalogue entries DP1's worker uses.
+   - The copy's audit row records each part's rows under a key the audit redaction does not treat as personal. This is DP1's review R3: the key `phones` is written as `****` today (lead to confirm taking it here).
+8. **Third parties** (lead to confirm; a question for the owner if the lead prefers). Some tables hold people DP1's subject kinds cannot name: a vendor's people (`vendor_contacts`), a driver's name and phone on a dispatch (`dispatches.driver_name`, `driver_phone`) and a lender's staff, if any.
+   - The register classifies them `third party`, kept with the record they belong to (`tax_records` for a dispatch, the supplier's record for a vendor contact). No erasure or copy path is built for them.
+   - The case form still offers only a lead, a customer's person or a staff member. A request from a third party is answered by the Executive by hand.
+   - Record this under "For the owner" in the report.
+9. **Periods: none new.** DP1b adds no `WORKSHOP_DEFAULTS` value. A kept record's period is its existing named default (`retention.projectYears`, BLUEPRINT §7.9's financial and field-photo periods through the existing settings, `attendance.selfieDays`, `retention.chiefBriefingDays`), and the answer's sentences name no period. Records with no period yet (`voice_commands`, `voice_sessions`) stay STATUS's follow-ups. The privacy notice gains a line only where it would otherwise be untrue about a new category: field photos, signatures, attendance check-ins and their places. Each changed sentence goes on the owner's list for the client's legal review, beside DP1's.
+10. **DP1's small follow-ups taken here** (lead to confirm): review R3 (point 7) and R4 (`packages/db/tests/security/privacy.test.ts` turns off `privacy_requests_guard` around its deletes; the guard fires on update only, so the deletes need no change to the trigger). Also the `files` row of DATABASE §6, which lists no `discom_pack_pdf` (DP1's prep note).
+11. **Tables of slices that merge after this one** (lead to confirm):
+    - Build on what `main` holds when DP1 has merged.
+    - At each later take of `main`, classify the tables that came in with the merged slices, as point 5's table proposes, with their fixture rows, helper blocks and copy columns.
+    - A slice that merges after DP1b finds the guard failing on its tables. Its integration prep adds its entries, as point 5's table proposes, with their fixture rows and the helper blocks or copy columns their fate needs. The lead copies this brief's row for it into that slice's prep note.
+    - DP1b adds one line to [AGENTS §6](../../../AGENTS.md#6-database-changes) and to the `add-table` skill's checklist ("classify the table in `PRIVACY_COVERAGE`; the guard fails until it is").
+    - The alternative: DP1b waits until F3, J11, AG2, AG3, R2, HR4 and HP1 have all merged, then covers them in one build. That is complete at once, but it waits for the whole queue.
+12. **Screens: no new screen.**
+    - A case's page and the erasure's confirmation dialog show the new kept and erased records through the new catalogue sentences (`privacy.kept.*`, `privacy.why.*`, `privacy.erased.*`).
+    - The copy's parts list on the case page shows the new parts with their row counts.
+    - `privacy.spec.ts` gains one assertion that a kept record of a new kind (a subsidy application of the journey's customer) shows in the erasure's answer with its reason, with axe.
+    - No baseline is made here. If a picture changes, the lead's prep remakes it.
+13. **Documents.**
+    - SECURITY §5's rights line: erasure and the copy cover every table in `PRIVACY_COVERAGE`, and the guard keeps it so.
+    - DATABASE §7: a "Privacy coverage" line naming the register and the guard. §4.1: the helper definers, with DP1's two definers' rows updated.
+    - phase7 §4's DP1 line: a "Built (DP1b)" note.
+    - `pnpm db:docs` regenerated.
+    - The owner's list in the report: the changed notice sentences, the third parties (point 8), the staff-side alternative (point 3).
+
+**Early check (Tier A):** once the register, the guard, the coverage fixture, the restated erasure and copy definers (or their helpers) and their tests are committed, write a short report, push `report: dp1b-privacy-coverage early check`, then stop. The tests to commit first:
+- **The register is complete.** The guard of point 2 passes on `main` as merged, fails on a table made in a rolled-back transaction with a `name` and a `phone` column, and fails on a file purpose with no entry. The person-shaped column check passes, and every column it lets pass is named in the register with why.
+- **Every customer-side entry is proved.** With the coverage fixture:
+  - the erasure of the customer's lead empties every `erased` entry's columns and keeps every `kept` entry's rows unchanged, each counted in `kept` with its reason;
+  - the scope rows are in place for each `ownRule` entry;
+  - the files erased (a document's, an intake's masked copy) are marked deleted with `bytes_pending` and listed with their companies for DP1's worker;
+  - the control person's rows are unchanged.
+- **One person of a customer with others.** Their copy holds none of the other person's documents, intakes, visit offers, photos or signatures (DP1's finding 1, extended), and their erasure leaves the other person's records as they were.
+- **Every staff-side entry is proved.** The employee's erasure erases nothing and lists every kept staff record with its count. Their copy holds each staff part with their own rows only, never the control employee's, and no selfie, receipt image, cost or another person's salary line.
+- **Masking.** The new parts carry consumer, portal and identity numbers by their last four only, no cost, margin, rate or bank detail, and only the listed columns. Unit tests extend DP1's `export.test.ts`.
+- **Another company.** A case of company 1 neither erases nor copies company 2's records of the same shared customer beyond what DP1 already erases across companies (the customer's leads in every company), and the files of company 2 are removed in company 2's own request.
+
+Files owned:
+- `packages/contracts/src/privacy/coverage.ts` and its unit test; the new values in `packages/contracts/src/privacy/index.ts` (DP1's file, owned by no slice once DP1 has merged).
+- The migrations restating `app.erase_privacy_subject()` and `app.privacy_export_records()`, and the helper definers.
+- `packages/domain/src/privacy/export.ts` (the new parts' columns) and `export.test.ts`.
+- `packages/db/src/testing/privacy-subjects.ts` (the coverage fixture) and its export from `@shakti/db/testing`.
+- `packages/db/tests/security/privacy-coverage.test.ts`; the coverage cases in `packages/domain/tests/commands/privacy.test.ts` (or a new `privacy-coverage.test.ts` beside it); the R4 fix in `packages/db/tests/security/privacy.test.ts`.
+- The `privacy.*` and `privacyExport.*` additions in `en.json`, and the notice sentences point 9 names.
+- The one line in AGENTS §6 and the `add-table` skill (point 11), and the documents of point 13.
+
+Do not touch:
+- Any other module's commands, policies, triggers or definers. Call or read them inside the erasure and copy definers only.
+- AU1's and VC1's scope triggers, F4's selfie sweep, W2's media retention, the import purge and the retention job `app.anonymise_stale_leads()`.
+- J3's file checks and `app.file_is_sensitive()`.
+- DP1's machine, permissions, worker and screens beyond the catalogue sentences and the parts list (point 12).
+- Any file of a queued slice still on its branch (F3, FN6, J11, AG2, AG3, R2, HR4, HP1, TC4): their entries come with them (point 11).
+- `WORKSHOP_DEFAULTS` (no new period).
+
+Review checklist:
+- Every table in the database and every file purpose has an entry; the guard fails on a new table or purpose with a person's data and no entry, and was shown to fail.
+- No `none` entry hides a person-shaped column without a stated reason.
+- Every `erased` entry is erased, every `kept` entry is kept and named in the answer with a reason that names no law and no period, and every `ownRule` names a rule that exists.
+- The copy holds only the person's own records, only listed columns, masked as the screens mask; no cost, margin, rate, bank detail, image or another person's data.
+- A kept customer's tax, subsidy, handover and payment records are untouched; a customer erased whole leaves no document, intake, photo or notice of theirs behind, and their files lose their bytes in each file's own company.
+- Staff records are kept and listed, never erased.
+- Nothing invented: no new period, no legal citation, no contact.
+- The restated definers keep every line of DP1's latest body that this brief does not change, and every helper checks nothing a request role can reach.
+- Every step is audited as DP1's are, with counts and never values.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the Phase 7 design](../../03-roadmap-appendix/phase7.md) (§1 to §6, and DP1's lines in §4) as its source, with DP1's run file as merged. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or GitHub workflow, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push of 01-12 to 07-12-2026 (seats protocol v2.1, `seats/readme.md` on `ops/seats`), or the lead's session. Your seat gives you a worktree of this branch with its own Postgres and app port, and its lane prompt names them. Work only there. Put every heavy command through `bash tools/integration/heavy.sh`, and also every lint, typecheck and test while another agent runs in the VM.
+- **Push:** commit as you go, at least every 20 minutes. Push your branch after every commit (`git push origin HEAD`), at least every 10 minutes.
+- **Your checks before each report:**
+  - `pnpm typecheck`;
+  - `pnpm exec eslint --max-warnings 0 <each folder you touched>`;
+  - the unit tests of each package you touched;
+  - `pnpm test:security` when you touched schema, policies, definers, commands or queries;
+  - `pnpm copy-lint` when you touched `en.json`;
+  - `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply;
+  - `pnpm format:check` (Prettier);
+  - `pnpm build` and `pnpm --filter web js-budget`.
+
+  Run your own journeys through the lock (`pnpm --filter web e2e:seed && pnpm --filter web exec playwright test e2e/privacy.spec.ts --ignore-snapshots`) and say in the report which ran. A seat's integration prep runs the whole journey set and makes the Linux baselines (DECISIONS, 28-11 and 01-12-2026), so make no baseline yourself.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>" (or "lead's session"). Commit it with the subject `report: dp1b-privacy-coverage <stage>` and push. The stages are `early check`, `done`, `fixes` and `blocked`. The lead reads only the branch.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call, record it under "Assumptions" and continue. When no reasonable call exists (an owner's or client's decision, a missing package, a refused tool), push `report: dp1b-privacy-coverage blocked` with the question and stop.
+- **Migrations:** number yours after `main`'s last at the time you take `main` in (0359 on 04-12-2026; DP1's seven and the other queued slices' come before yours once they merge). The lead renumbers them at the merge. Never cite a migration number in code. When you restate a definer, diff its body against `main`'s latest migration that defines it, and say in the report which one that was.
+- **Never:** a live vendor or hosted call in a test; a `package.json` script change, a new package or a lockfile edit; an edit to a file another slice owns.
+- **Usage line:** record your model and effort at the start and end in the header's Usage line (Opus 5.5 at high, on the seat's own account).
+
+**Built beside you (the queue of 03-12-2026, [STATUS](../../10-status.md#in-progress), and the slices in flight beside it):**
+- `dp1-privacy-rights`: **needed first.** The erasure, the copy, their contracts and worker. Its prep head also holds F3, FN6 and AG1.
+- `f3-field-jobs` and `fn6-job-costing` (prepped): surveys, photos, signatures, the photos' place, job budgets. They should be on `main` before DP1, so before this build starts.
+- `ag1-sizing-agent` (ahead-prepped): changes `sizings`' facts, not their columns. No new table.
+- `j11-handover-cmc`, `ag2-orchestrator`, `ag3-chief-of-staff`, `r2-returns-surplus` and `hr4-ca-export` (built, waiting for the cap or the queue): their tables are in point 5. Whichever merges after DP1b adds its entries at its prep (point 11).
+- `hp1-help` and `tc4-connector-updates` (prepped): `help_feedback`, and two connector tables with no person's data. The same rule applies.
+- `sr1-hardening` (SR1 part two, on `hold`): no table. It redefines grants and policies; keep its lines if it merges first.
+- `f5-uploads-push`, `h4-inventory-home`, `rp1b-margins` and `g3-phase3-exit`: no table of a person (H4 adds one index).
+
+Whichever of you merges second renumbers its migrations and keeps the other's lines in every function, check and list both redefine. `app.erase_privacy_subject()`, `app.privacy_export_records()`, `files_purpose_check` and `app.platform_only_permissions()` are the ones to diff.
+
+Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are:
+- `en.json`, `nav.ts` (DP1b adds no entry) and `copy-lint.config.json`;
+- `WORKSHOP_DEFAULTS` (DP1b adds none);
+- the permission catalogue and seed (DP1b adds none);
+- the file purposes (DP1b adds none; it classifies them in its register);
+- the event catalogue and worker registry (DP1b adds none);
+- the testing lists, the retention list and `PRIVACY_COVERAGE` (one entry per table, kept in the register's order);
+- `turbo.json` and `.env.example`.
+
+## Report
+
+## Review
