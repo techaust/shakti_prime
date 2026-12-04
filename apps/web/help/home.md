@@ -10,6 +10,7 @@ Home is where your day starts. It shows what needs you now and the screens your 
 - If you manage a company: leads waiting past their first-call limit and the leads in each stage.
 - If you work in accounts: dealers' orders on hold, over their limit or overdue.
 - If you are an Executive: quotes, orders and their value for each company and the whole group.
+- If you are an Executive whose role can see job costs: the margin on jobs this financial year by company and business line, and the project budgets, with the material budget, the material used and the jobs whose budget is incomplete.
 
 ## Good to know
 
