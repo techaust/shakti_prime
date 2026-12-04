@@ -1365,6 +1365,38 @@ export interface VisitJourneySeed {
   threads: Record<ProjectName, string>;
 }
 
+// --- AG2 the Project Orchestrator -------------------------------------------------------------
+
+/**
+ * AG2's journeys (orchestrator.spec.ts, setup/orchestrator.ts): per project, in company 1, one
+ * project the Project Manager runs, its survey twenty days old with a visit already proposed for
+ * it (so the project waits in no visit queue another journey reads), and three suggestions of the
+ * Project Orchestrator about it waiting for a decision under Needs approval, recorded through
+ * `agents.run.record` as the agent (no model): a visit to the installation by the Field Engineer on
+ * the journey's day from 10:00 to 12:00 IST, a request for the survey's missing documents to a
+ * customer who writes on WhatsApp and agreed to messages there, and the alert of the late survey.
+ * No name or number is client data.
+ */
+export const ORCHESTRATOR_JOURNEY = {
+  entityId: 1,
+  project: {
+    'desktop-light': 'JRN/PRJ/2098-99/0081',
+    'desktop-dark': 'JRN/PRJ/2098-99/0082',
+    phone: 'JRN/PRJ/2098-99/0083',
+  },
+  /** The visit's day in IST, `YYYY-MM-DD`. */
+  day: {
+    'desktop-light': '2098-08-11',
+    'desktop-dark': '2098-08-12',
+    phone: '2098-08-13',
+  },
+  customers: {
+    'desktop-light': { name: 'Journey orchestrator customer one', phone: '+919876541081' },
+    'desktop-dark': { name: 'Journey orchestrator customer two', phone: '+919876541082' },
+    phone: { name: 'Journey orchestrator customer three', phone: '+919876541083' },
+  },
+} as const;
+
 /**
  * FN6 job costing (job-costs.spec.ts, setup/job-costs.ts): in company 1, one job made through the
  * sources' own tables, so FN6's triggers write its costs: a confirmed order with its budget (one
@@ -1458,10 +1490,11 @@ export const FIELD_NOTICES_JOURNEY = {
   entityId: 1,
   customer: 'Gopal Ram Saran',
   village: 'Chomu',
+  // 0201 to 0203: J11's handover journeys hold 0171 to 0173.
   projectNo: {
-    'desktop-light': 'JRN/PRJ/2098-99/0171',
-    'desktop-dark': 'JRN/PRJ/2098-99/0172',
-    phone: 'JRN/PRJ/2098-99/0173',
+    'desktop-light': 'JRN/PRJ/2098-99/0201',
+    'desktop-dark': 'JRN/PRJ/2098-99/0202',
+    phone: 'JRN/PRJ/2098-99/0203',
   },
   /** The project's id, for the notice's link. */
   projectId: {
@@ -1475,4 +1508,48 @@ export const FIELD_NOTICES_JOURNEY = {
     'desktop-dark': '2098-08-05',
     phone: '2098-08-06',
   },
+} as const;
+
+/**
+ * J11's handover journeys (project-handover.spec.ts), written by the seed
+ * (`e2e/setup/project-handover.ts`) afresh each run, in company 1: per journey project, a standard
+ * project of a customer of its own with every step done, whose order delivered two of the dispatch
+ * journeys' pumps, which the Project Manager completes; and a PM Surya Ghar project handed over
+ * five years ago whose maintenance contract is due, which the General Manager renews. One more
+ * PM Surya Ghar project, whose contract has ended, is only ever shown. Every name and number here
+ * is a test value for these journeys alone.
+ */
+export const HANDOVER_JOURNEY = {
+  entityId: 1,
+  // 0191 to 0193: F3's field job journeys hold 0161 to 0163.
+  completed: {
+    'desktop-light': 'JRN/PRJ/2098-99/0191',
+    'desktop-dark': 'JRN/PRJ/2098-99/0192',
+    phone: 'JRN/PRJ/2098-99/0193',
+  },
+  completedIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2eb0100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2eb0101',
+    phone: '01990000-0000-7000-8000-0000e2eb0102',
+  },
+  /** The two pumps' serials of each completed project: the tag, then 1 and 2. */
+  serialPrefix: {
+    'desktop-light': 'JHS-DL-',
+    'desktop-dark': 'JHS-DD-',
+    phone: 'JHS-PH-',
+  },
+  due: {
+    'desktop-light': 'JRN/PRJ/2098-99/0171',
+    'desktop-dark': 'JRN/PRJ/2098-99/0172',
+    phone: 'JRN/PRJ/2098-99/0173',
+  },
+  ended: 'JRN/PRJ/2098-99/0180',
+  customer: 'Journey handover customer',
+  rooftop: {
+    'desktop-light': 'Journey rooftop, light',
+    'desktop-dark': 'Journey rooftop, dark',
+    phone: 'Journey rooftop, phone',
+  },
+  endedCustomer: 'Journey rooftop, ended',
+  village: 'Journey village',
 } as const;

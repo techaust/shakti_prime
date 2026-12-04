@@ -444,6 +444,18 @@ A Field Engineer's `own` scope means the projects and schedule slots they are as
   - The project's `complete` effects `handover_kit` and `register_warranty` run.
 - **CMC:** `cmc_register` (project, start, end, state `active`, `due`, `expired`, `renewed`) is created at a PM Surya Ghar handover (question 11). A yearly reminder goes to the General Manager through `projects.reminders.process`. The status report lists every installation by CMC state.
 - **Acceptance:** PRJ-06's and PRJ-07's criteria.
+- **Built (J11):**
+  - Where it differs from the design above:
+    - **No manuals:** no record holds a product's manual, so the kit carries none; each product's manual as a PDF is a question for the client.
+    - **The PM Surya Ghar handover comes at the net meter's approval** (`net_meter.installed`, the flow moving to `dbt_tracking`), not at the subsidy's credit: the brief's choice (a), confirmed by the lead. `project-surya-ghar.ts` moves `handover_kit` and `cmc_register` there and adds `register_warranty`, in one J11 block; the credit still completes the project, and a project cancelled after its handover keeps its handover, warranties and CMC.
+    - **A third definer,** `app.request_handover_kit()`, moves `kit_requested_at` when a person asks for the kit again (`projects.handover.kit.prepare`); a later kit replaces the one named and is never sent to the customer again.
+  - Tables `project_handovers` (one per project: the basis, the serials dated, the kit asked for, its file and ready time) and `cmc_register` (one row per term, one live term per project, `renewed_from_id`, `reminded_year`), read with the project on both pools and written only by definers; `serials.warranty_starts_on`; the file purpose `handover_kit_pdf`, read only as the kit its handover names, by a person (`app.request_is_person()`) who reads the project and the customer (`crm.account.read`), as J10's packs are.
+  - `recordHandover()` runs inside J1's `projects.project.complete` and J4's `projects.subsidy.net_meter.install` through `app.record_project_handover()` (a person with `projects.write:entity`): each installed serial (a delivered `delivery` or `collect` serial of the order still with the customer) gets its warranty from the handover day in India for the item's months (`WORKSHOP_DEFAULTS.projects.handover.warrantyStartsAt`, `handover`, PROJ-5), or keeps D2's on `delivery`; a PM Surya Ghar project's first CMC term runs `cmc.termYears` (5, PROJ-5) from that day.
+  - The kit (`handover_kit` in the print registry): warranty cards per serial, the other delivered items, the CMC's dates and the filed commissioning report and net meter certificate from their masked copies, on the letterhead without the bank account, from `app.handover_kit_for_print()` (no price, phone number, email or identity digit). `projects.handover.kit_ready` sends it as the `handover_kit` milestone's document once per project; `installed` goes once at the install step's completion (standard) or the move to `qc` (PM Surya Ghar). A template not approved holds either.
+  - The `cmc` machine; `projects.cmc.remind` in J9's daily run (`projects.reminders.process`) reminds the company's General Managers, else its Executives, `cmc.reminderDaysBefore` (30, PROJ-5) days before each year of the contract and marks a term due that long before its end and expired after it, once per year, catching up a missed day; `projects.cmc.renew` (a person, `projects.write:entity`) opens the next term for 1 to 5 years.
+  - Screens: the project's Handover tab (the handover day, each serial's warranty, the kit with Open the kit, which stays while a new kit is prepared, and Prepare the kit again, the two messages' status, the CMC with Renew) and Projects › CMC register (counts by state, the list of one state, Renew).
+  - Tests: `packages/db/tests/security/handover-cmc.test.ts`, `packages/domain/tests/commands/project-handover.test.ts`, `apps/web/tests/handover-milestones.test.ts` and `handover-kit-render.test.ts`, the `cmc` machine's and calendar's units, and the journey `e2e/project-handover.spec.ts`; plans in `packages/domain/tests/spike/handover-explain.ts`; the kit's print budget in [print](../04-architecture-appendix/print.md).
+  - Follow-ups: J8's DCR number on the warranty card, F3's signature on the kit, and the removal of earlier kits' PDFs with the retention jobs.
 
 ### 9.2 F5 Uploads, push, navigation and the version gate
 - **Background uploads:** photos are compressed on the device (`expo-image-manipulator`) and uploaded in the background through `/api/v1/files/presign` and `/complete` with the mobile bearer. A record shows pending until its file lands, and an upload resumes after a restart.
@@ -470,8 +482,8 @@ Each lives in `WORKSHOP_DEFAULTS`, is added by the slice that first uses it, and
 - **`projects`:**
   - the standard steps survey, dispatch, install, commission and handover (PROJ-2; `STANDARD_MILESTONES` exists);
   - the requirement lists per step and gate from BLUEPRINT §8.5, as mandatory or optional (PROJ-1): electricity bill, identity proof (masked), property papers, site photos, the sanctioned load letter, the agreement, the commissioning report and the net-meter certificate;
-  - CMC 5 years;
-  - warranty starting at handover.
+  - CMC 5 years, the General Manager told 30 days ahead (PROJ-5);
+  - warranty starting at handover (PROJ-5).
 - **`documents`:** the classification threshold 0.85, and every file waiting for a person for the first 14 days of live use (PROJ-3).
 - **`schedule`:**
   - a road factor of 1.4;
@@ -501,7 +513,7 @@ Data with no default stays empty until the client gives it: crews, engineers' ar
 5. The engineers, crews and areas; who books visits.
 6. The lenders the group works with, and what a loan holds back (dispatch, milestones).
 7. Each DISCOM's pack formats, and who signs the declarations.
-8. CMC terms per scheme.
+8. CMC terms per scheme (PROJ-5, with when a warranty starts).
 9. HR-1: the offices and hubs as attendance sites, the geofence, and whether a selfie is wanted.
 10. HR-3: the expense categories' limits, ahead of Phase 5's approval.
 

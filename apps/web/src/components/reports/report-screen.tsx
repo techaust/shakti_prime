@@ -1,6 +1,5 @@
 'use client';
 
-import type { ReportDto } from '@shakti/contracts';
 import { Button, DataGrid, DateInput, EmptyState, Field, Select } from '@shakti/ui';
 import type { DataGridColumn } from '@shakti/ui';
 import type { Route } from 'next';
@@ -14,6 +13,7 @@ import {
   REPORT_SEGMENTS,
   reportGroups,
   reportTable,
+  type PeriodReportDto,
   type PeriodReportKey,
   type ReportCell,
   type ReportTable,
@@ -21,10 +21,10 @@ import {
 import { formText } from '../screens/form-data';
 import { useReportWords } from './use-report-words';
 
-type PeriodReport = Exclude<ReportDto, { report: 'stock_valuation' }>;
+type PeriodReport = PeriodReportDto;
 
 /** A cell as the page shows it: counts and amounts grouped in the Indian way, none as a dash. */
-function shown(cell: ReportCell): string {
+export function shown(cell: ReportCell): string {
   switch (cell.kind) {
     case 'text':
       return cell.value;

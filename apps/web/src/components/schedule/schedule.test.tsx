@@ -44,6 +44,7 @@ const slot: BoardSlotDto = {
   lat: null,
   lng: null,
   byAssistant: false,
+  byOrchestrator: false,
 };
 
 describe('the conflict list', () => {
@@ -132,6 +133,31 @@ describe('the board grid', () => {
     expect(html).toMatch(/10:30 to 11:30.*PRJ\/0001.*Village.*Proposed/s);
     expect(html).toContain('<th scope="row"');
     expect(html).toContain('Visits by person and time.');
+  });
+
+  it('marks a visit the Project Orchestrator proposed on its own (AG2)', () => {
+    const html = render(
+      <BoardGrid
+        board={{ ...board, slots: [{ ...slot, byOrchestrator: true }] }}
+        columns={['2026-12-02']}
+        columnLabel={(c) => c}
+        range="day"
+        onOpen={() => undefined}
+        onDrop={() => undefined}
+      />,
+    );
+    expect(html).toMatch(/PRJ\/0001.*Proposed.*Proposed by the Project Orchestrator/s);
+    const plain = render(
+      <BoardGrid
+        board={board}
+        columns={['2026-12-02']}
+        columnLabel={(c) => c}
+        range="day"
+        onOpen={() => undefined}
+        onDrop={() => undefined}
+      />,
+    );
+    expect(plain).not.toContain('Proposed by the Project Orchestrator');
   });
 
   it('says so when the company has no engineers', () => {

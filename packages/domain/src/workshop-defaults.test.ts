@@ -62,6 +62,11 @@ describe('workshop defaults', () => {
         },
         // J9 visit booking
         visitMinutes: 120,
+        // J11 handover, warranty and the CMC register
+        handover: {
+          warrantyStartsAt: 'handover',
+          cmc: { termYears: 5, reminderDaysBefore: 30 },
+        },
       },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
@@ -263,6 +268,8 @@ describe('workshop defaults', () => {
         sanctionedLoadRatio: 1,
         dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
       },
+      // HP1: feedback a person may send a day.
+      help: { feedbackPerDay: 10 },
       // J3: the requirement lists per flow and step (phase4 §10, PROJ-1), for the client to confirm.
       documents: {
         requirements: [

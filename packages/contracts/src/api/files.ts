@@ -50,6 +50,8 @@ export const FILE_PURPOSES = [
   // FN1: a proforma's PDF, rendered by the platform and read with the proforma
   // (docs/03-roadmap-appendix/phase5.md §6.1).
   'proforma_pdf',
+  // HP1: a role's one-page guide the render worker printed, read by anyone of the company.
+  'role_guide',
   // DP1: the export of a person's records for their access request, a ZIP the worker builds; read
   // only with privacy.read, through its request, until it expires.
   'privacy_export',
@@ -61,6 +63,9 @@ export const FILE_PURPOSES = [
   // the delivery challan's PDF the render worker printed (docs/03-roadmap-appendix/phase3.md §8.1).
   'arrival_photo',
   'challan_pdf',
+  // J11: a project's handover kit the render worker printed, read with its handover
+  // (docs/03-roadmap-appendix/phase4.md §9.1).
+  'handover_kit_pdf',
   // J10: a PM Surya Ghar gate's DISCOM pack the render worker printed, read only with its pack
   // (docs/03-roadmap-appendix/phase4.md §8.3).
   'discom_pack_pdf',

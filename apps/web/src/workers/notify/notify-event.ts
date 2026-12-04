@@ -102,7 +102,12 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         ...base,
         event: 'agents.action.executed',
         actionId: event.aggregateId,
-        subjectType: p.subjectType === 'account' ? 'account' : 'opportunity',
+        subjectType:
+          p.subjectType === 'account'
+            ? 'account'
+            : p.subjectType === 'project'
+              ? 'project'
+              : 'opportunity',
         subjectId: String(p.subjectId),
         assigneeId: typeof p.assigneeId === 'string' ? p.assigneeId : null,
       };
@@ -113,6 +118,18 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         configId: event.aggregateId,
         agent: AgentRoleKeySchema.parse(p.agent),
         actionType: String(p.actionType),
+      };
+    // AG2: a project's step past its days.
+    case 'projects.sla.alerted':
+      return { ...base, event: 'projects.sla.alerted', alertId: event.aggregateId };
+    // J11: a year of a CMC starts soon, or it ends.
+    case 'projects.cmc.reminder_due':
+      return {
+        ...base,
+        event: 'projects.cmc.reminder_due',
+        cmcId: String(p.cmcId),
+        year: Number(p.year),
+        last: p.last === true,
       };
     // F5: the field app's kinds.
     case 'projects.visit.booked':
@@ -141,6 +158,9 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         loanId: event.aggregateId,
         rejectedBy: String(p.rejectedBy),
       };
+    // HP1: feedback from the help panel.
+    case 'help.feedback.submitted':
+      return { ...base, event: 'help.feedback.submitted', feedbackId: event.aggregateId };
     default:
       throw new DomainError('validation_failed', `${event.type} does not notify`, {
         type: event.type,

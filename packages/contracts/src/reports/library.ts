@@ -5,6 +5,15 @@ import { CustomerLoanStateSchema } from '../crm/loans';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { StockValuationDto } from '../inventory/stock';
 import { SUBSIDY_GATE_KEYS, SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
+// RP1b's reports (point 7): the job-cost variance and the incentive statements.
+import {
+  INCENTIVE_STATEMENTS_ROWS_MAX,
+  IncentiveStatementsDto,
+  IncentiveStatementsFilters,
+  JOB_COST_VARIANCE_ROWS_MAX,
+  JobCostVarianceDto,
+  JobCostVarianceFilters,
+} from './margins';
 
 /**
  * RP1a the report library (docs/03-roadmap-appendix/phase6.md §2 question 9 (a), §5, PRD RPT-01
@@ -12,7 +21,8 @@ import { SUBSIDY_GATE_KEYS, SubsidyGateKeySchema, SubsidyStageSchema } from '../
  * dates in India, read under the viewer's own grants (`reports.read` and the report's own data
  * grant) and row security. Its download is the command `reports.report.export`, audited with the
  * report, its filters and its row count. Every figure is a count or a selling value: no cost,
- * margin or rate leaves a report but the stock valuation's, which needs `finance.cost.read`.
+ * margin or rate leaves a report but the stock valuation's and RP1b's job-cost variance, which
+ * need `finance.cost.read`; RP1b's incentive statements carry pay under HR3's row security.
  */
 
 /** The library's reports, in the order the library lists them. */
@@ -27,6 +37,9 @@ export const REPORT_KEYS = [
   // J4's part (point 10): the PM Surya Ghar applications by stage.
   'subsidy_status',
   'stock_valuation',
+  // RP1b's part (point 7): job-cost variance (FN6) and incentive statements (HR3).
+  'job_cost_variance',
+  'incentive_statements',
 ] as const;
 export const ReportKeySchema = z.enum(REPORT_KEYS);
 export type ReportKey = z.infer<typeof ReportKeySchema>;
@@ -49,6 +62,9 @@ export const REPORT_ROWS_MAX = {
   // One row per stage of the flow.
   subsidy_status: 20,
   stock_valuation: 2000,
+  // RP1b's part (point 7): one row per job (or engineer), and one per payee.
+  job_cost_variance: JOB_COST_VARIANCE_ROWS_MAX,
+  incentive_statements: INCENTIVE_STATEMENTS_ROWS_MAX,
 } as const satisfies Record<ReportKey, number>;
 
 const count = z.number().int().min(0);
@@ -399,6 +415,21 @@ export const ExportReportInput = z.discriminatedUnion('report', [
       filters: StockValuationFilters,
     })
     .strict(),
+  // RP1b's part (point 7).
+  z
+    .object({
+      report: z.literal('job_cost_variance'),
+      entityId: EntityIdSchema,
+      filters: JobCostVarianceFilters,
+    })
+    .strict(),
+  z
+    .object({
+      report: z.literal('incentive_statements'),
+      entityId: EntityIdSchema,
+      filters: IncentiveStatementsFilters,
+    })
+    .strict(),
 ]);
 export type ExportReportInput = z.input<typeof ExportReportInput>;
 
@@ -412,5 +443,8 @@ export const ReportDto = z.discriminatedUnion('report', [
   LoanStatusDto,
   SubsidyStatusDto,
   StockValuationReportDto,
+  // RP1b's part (point 7).
+  JobCostVarianceDto,
+  IncentiveStatementsDto,
 ]);
 export type ReportDto = z.infer<typeof ReportDto>;

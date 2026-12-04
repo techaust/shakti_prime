@@ -26,6 +26,7 @@ export function pushMessageOf(notice: WrittenNoticeDto): PushMessage {
       accountId: notice.payload.accountId ?? null,
       quoteId: notice.payload.quoteId ?? null,
       subjectId: notice.subjectId,
+      projectId: notice.payload.projectId ?? null,
     }),
     tag: notice.id,
   };

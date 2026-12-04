@@ -14,6 +14,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
+import { recordReversal } from '../agents/demotion';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
   checkVisit,
@@ -289,6 +290,11 @@ export const cancelSlot = defineCommand({
         aggregateId: written.id,
         payload: { projectId: written.projectId },
       });
+    }
+    // AG2: a person cancelling a visit the Orchestrator proposed on its own, before anyone
+    // confirmed it, demotes it (AU1); a confirmed visit is the person's (no way back to proposed).
+    if (row.state === 'proposed') {
+      await recordReversal(ctx, 'projects.slot.propose', written.entityId, written.id);
     }
     ctx.audit({
       aggregateType: 'schedule_slot',

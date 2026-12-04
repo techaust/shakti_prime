@@ -31,13 +31,21 @@ export const PERIOD_REPORTS = [
 export type PeriodReportKey = (typeof PERIOD_REPORTS)[number];
 
 /** A report of the library's: its period reports, and the two views that have their own pages. */
-export type LibraryKey = PeriodReportKey | 'stock_valuation' | 'ageing';
+export type LibraryKey =
+  | PeriodReportKey
+  | 'stock_valuation'
+  | 'ageing'
+  // RP1b: the job-cost variance's own page, and HR3's incentives.
+  | 'job_cost_variance'
+  | 'incentive_statements';
 
 export interface LibraryEntry {
   key: LibraryKey;
   href: string;
   /** Every grant the report needs besides `reports.read`, as its query checks them. */
   requires: readonly PermissionGrant[];
+  /** One of these at least, besides `requires` (RP1b's incentive statements). */
+  anyOf?: readonly PermissionGrant[];
 }
 
 /**
@@ -92,6 +100,25 @@ export const REPORT_LIBRARY: readonly LibraryEntry[] = [
     ],
   },
   { key: 'ageing', href: '/finance/ageing', requires: [{ key: 'finance.read', scope: 'own' }] },
+  // RP1b: the job-cost variance (FN6's queries need both grants for the company), and the
+  // incentive statements, HR3's screen, for a reader of every payee's (the Executive and HR).
+  {
+    key: 'job_cost_variance',
+    href: '/reports/job-cost-variance',
+    requires: [
+      { key: 'finance.cost.read', scope: 'entity' },
+      { key: 'finance.read', scope: 'entity' },
+    ],
+  },
+  {
+    key: 'incentive_statements',
+    href: '/hr/incentives',
+    requires: [],
+    anyOf: [
+      { key: 'hr.incentive.read', scope: 'all' },
+      { key: 'hr.incentive.manage', scope: 'all' },
+    ],
+  },
 ];
 
 export function isPeriodReport(key: string): key is PeriodReportKey {
@@ -206,7 +233,14 @@ const count = (value: number): ReportCell => ({ kind: 'count', value });
 const money = (value: string): ReportCell => ({ kind: 'money', value });
 const decimal = (value: number | null): ReportCell => ({ kind: 'decimal', value });
 
-type PeriodReport = Exclude<ReportDto, { report: 'stock_valuation' }>;
+/** A period report's answer: the reports this file lays out as one table. */
+export type PeriodReportDto = Extract<ReportDto, { report: PeriodReportKey }>;
+type PeriodReport = PeriodReportDto;
+
+/** Whether an answer is a period report's (not the stock valuation's or RP1b's). */
+export function isPeriodAnswer(report: ReportDto): report is PeriodReportDto {
+  return isPeriodReport(report.report);
+}
 
 /** A report as one table, in the page's order and words. */
 export function reportTable(report: PeriodReport, words: ReportWords): ReportTable {
