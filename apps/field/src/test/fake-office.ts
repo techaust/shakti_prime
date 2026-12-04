@@ -7,7 +7,7 @@ import {
   type SyncCommandResult,
 } from '@shakti/contracts';
 import type { ApiResult } from '../auth/api';
-import type { PhotoUpload, SignedUpload, SyncTransport } from '../sync/engine';
+import type { PhotoTransport, PhotoUpload, SignedUpload, SyncTransport } from '../sync/engine';
 
 /**
  * The office's side of the sync protocol for the app's tests, in memory: each request and answer
@@ -263,6 +263,13 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         .filter((u) => u.status !== 'pending' && u.status !== 'rejected')
         .map((u) => u.fileId),
     );
+  /** F5: how long a signed address lasts, as `PRESIGN_SECONDS` sets it (15 minutes). */
+  const ADDRESS_MS = 15 * 60_000;
+  let addresses = 0;
+  /** F5: every PUT's address and headers, so a test sees exactly what went to the store. */
+  const puts: { url: string; headers: Record<string, string> }[] = [];
+  let refuseNextSend = false;
+  let killNextSend = false;
   let loseNextComplete = false;
   let failNextPresign = false;
   let spoilNextSend = false;
@@ -714,19 +721,39 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       completeKey: undefined,
     };
     uploads.set(photo.localId, upload);
+    addresses += 1;
+    const uploadUrl = `https://store.test/${upload.fileId}?a=${String(addresses)}`;
     return ok({
       fileId: upload.fileId,
-      uploadUrl: `https://store.test/${upload.fileId}`,
-      headers: {},
+      uploadUrl,
+      headers: { 'x-amz-checksum-sha256': photo.sha256 },
+      expiresAt: new Date(clock + ADDRESS_MS).toISOString(),
     });
   }
 
   /** F4: the bytes to the signed address, read from the phone. */
-  function send(signed: SignedUpload, photo: { uri: string }): ApiResult<null> {
+  function send(
+    signed: SignedUpload,
+    photo: { uri: string; size: number },
+    onProgress?: (sent: number, total: number) => void,
+  ): ApiResult<null> {
     if (missingOnPhone.has(photo.uri)) return { ok: false, reason: 'photo_missing' };
     if (!online) return { ok: false, reason: 'offline' };
+    // F5: the store refuses an address past its end, as S3 does.
+    if (Date.parse(signed.expiresAt) <= clock || refuseNextSend) {
+      refuseNextSend = false;
+      return { ok: false, reason: 'unexpected', status: 403 };
+    }
     const upload = [...uploads.values()].find((u) => u.fileId === signed.fileId);
     if (upload === undefined) return { ok: false, reason: 'unexpected', status: 403 };
+    puts.push({ url: signed.uploadUrl, headers: signed.headers });
+    if (killNextSend) {
+      // F5: the app is killed half way through the PUT: some bytes went, nothing landed.
+      killNextSend = false;
+      onProgress?.(Math.floor(photo.size / 2), photo.size);
+      throw new Error('the app was closed during the upload');
+    }
+    onProgress?.(photo.size, photo.size);
     sends.push({ fileId: upload.fileId, afterComplete: upload.status !== 'pending' });
     upload.stored = !spoilNextSend;
     spoilNextSend = false;
@@ -739,13 +766,21 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
    * any other is refused (`file_upload_transition_not_allowed`). The office's route also answers
    * its uploader's repeat as the file stands; the phone does not lean on that.
    */
-  function complete(fileId: string, key: string): ApiResult<{ fileId: string }> {
+  function complete(
+    fileId: string,
+    key: string,
+  ): ApiResult<{ fileId: string; status: Upload['status'] }> {
     if (!online) return { ok: false, reason: 'offline' };
     const upload = [...uploads.values()].find((u) => u.fileId === fileId);
     if (upload === undefined) return { ok: false, reason: 'file_missing', status: 404 };
+    // F5: the office's route answers its uploader's repeat, or a file the sweep refused, as the
+    // file stands.
+    if (upload.status === 'rejected' && upload.completeKey === undefined) {
+      return ok({ fileId, status: 'rejected' });
+    }
     if (upload.status !== 'pending') {
       return upload.completeKey === key
-        ? ok({ fileId })
+        ? ok({ fileId, status: upload.status })
         : { ok: false, reason: 'file_upload_transition_not_allowed', status: 409 };
     }
     if (!upload.stored) return { ok: false, reason: 'file_upload_mismatch', status: 409 };
@@ -755,7 +790,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       loseNextComplete = false;
       return { ok: false, reason: 'offline' };
     }
-    return ok({ fileId });
+    return ok({ fileId, status: upload.status });
   }
 
   return {
@@ -764,6 +799,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     pushes,
     uploads,
     sends,
+    puts,
     checkIns,
     signatures,
     put,
@@ -820,6 +856,20 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     spoilNextSend() {
       spoilNextSend = true;
     },
+    /** F5: the app is killed during the next PUT: the bytes do not land, nothing is answered. */
+    killNextSend() {
+      killNextSend = true;
+    },
+    /** F5: the store refuses the next PUT's address (403), as one it no longer honours. */
+    refuseNextSend() {
+      refuseNextSend = true;
+    },
+    /** F5: the files sweep refuses an upload still `pending` a day after it began. */
+    sweep(fileId: string) {
+      const upload = [...uploads.values()].find((u) => u.fileId === fileId);
+      if (upload?.status !== 'pending') throw new Error('no pending upload');
+      upload.status = 'rejected';
+    },
     /** F4: the phone no longer has the photo at this address (its cache cleared). */
     loseOnPhone(uri: string) {
       missingOnPhone.add(uri);
@@ -829,13 +879,20 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     },
     now: () => clock,
     /** The routes as one person's phone reaches them. */
-    transport(by: string = PERSON): SyncTransport {
+    transport(by: string = PERSON): SyncTransport & { photos: PhotoTransport } {
       return {
         pull: (since, limit) => Promise.resolve(pull(since, limit)),
         push: (_batchKey, commands) => Promise.resolve(push(by, commands)),
+        // F5: the uploader's three steps, beside the engine's two routes.
         photos: {
           presign: (photo) => Promise.resolve(presign(photo)),
-          send: (signed, photo) => Promise.resolve(send(signed, photo)),
+          send: (signed, photo, onProgress) => {
+            try {
+              return Promise.resolve(send(signed, photo, onProgress));
+            } catch (error) {
+              return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+            }
+          },
           complete: (fileId, _purpose, key) => Promise.resolve(complete(fileId, key)),
         },
       };

@@ -428,7 +428,7 @@ const eventCatalogue = {
   // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
   'inventory.dispatch.departed': {
     meaning:
-      "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once.",
+      "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once, and the people on its project are told on their phones and in Notifications.",
     emittedBy: ['inventory.dispatch.depart'],
     subscribed: true,
     payload: z
@@ -1292,10 +1292,18 @@ const eventCatalogue = {
   // and confirmed time). The aggregate is the visit; ids and the time only.
   'projects.visit.booked': {
     meaning:
-      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same.",
+      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications.",
     emittedBy: ['projects.slot.confirm', 'projects.slot.move', 'projects.visit.book'],
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
+  },
+  // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
+  'projects.visit.cancelled': {
+    meaning:
+      "A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications.",
+    emittedBy: ['projects.slot.cancel'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema }).strict(),
   },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.
@@ -1522,7 +1530,8 @@ const eventCatalogue = {
     meaning:
       "A project's submitted quality check was turned down with what to put right; a new one is submitted for the step.",
     emittedBy: ['projects.qc.reject'],
-    subscribed: false,
+    // F5: the person who submitted it is told (the notice `qc_rejected`).
+    subscribed: true,
     payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1): ids

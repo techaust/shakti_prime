@@ -1496,6 +1496,35 @@ export interface VoiceCommandJourneySeed {
 }
 
 /**
+ * F5's journey (`e2e/field-notices.spec.ts`), seeded by `e2e/setup/field-notices.ts`: per journey
+ * project, in company 1, a project the Field Engineer is on, with a visit proposed for them on the
+ * journey's own day from 09:00 to 10:00 IST, which the Project Manager confirms.
+ */
+export const FIELD_NOTICES_JOURNEY = {
+  entityId: 1,
+  customer: 'Gopal Ram Saran',
+  village: 'Chomu',
+  // 0201 to 0203: J11's handover journeys hold 0171 to 0173.
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0201',
+    'desktop-dark': 'JRN/PRJ/2098-99/0202',
+    phone: 'JRN/PRJ/2098-99/0203',
+  },
+  /** The project's id, for the notice's link. */
+  projectId: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f80201',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f80211',
+    phone: '01990000-0000-7000-8000-0000e2f80221',
+  },
+  /** The journey's day in IST, `YYYY-MM-DD`. */
+  day: {
+    'desktop-light': '2098-08-04',
+    'desktop-dark': '2098-08-05',
+    phone: '2098-08-06',
+  },
+} as const;
+
+/**
  * J11's handover journeys (project-handover.spec.ts), written by the seed
  * (`e2e/setup/project-handover.ts`) afresh each run, in company 1: per journey project, a standard
  * project of a customer of its own with every step done, whose order delivered two of the dispatch

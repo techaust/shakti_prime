@@ -118,8 +118,13 @@ describe('the event catalogue', () => {
         'projects.project.order_cancelled',
         // AG2: a late step's alert, told to the owner or the General Managers.
         'projects.sla.alerted',
-        // J9: a visit confirmed, told to the customer (`visit_booked`).
+        // F5: a quality check turned down, told to the person who submitted it.
+        'projects.qc.rejected',
+        // J9: a visit confirmed, told to the customer (`visit_booked`); F5: and to its engineer
+        // or crew (`visit_assigned`).
         'projects.visit.booked',
+        // F5: a confirmed visit cancelled, told to its engineer or crew.
+        'projects.visit.cancelled',
         // J11: an installation and a handover kit, told to the customer (`installed`,
         // `handover_kit`); a CMC's yearly reminder, told to the General Managers. A step done
         // (`projects.project.milestone_completed`, above) is AG2's and J11's.

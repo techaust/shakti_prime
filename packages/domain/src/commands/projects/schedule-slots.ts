@@ -281,6 +281,16 @@ export const cancelSlot = defineCommand({
       confirmedAt: null,
       confirmedBy: null,
     });
+    // F5: the people on a confirmed visit are told it is off (`visit_cancelled`, ids only).
+    if (row.state === 'confirmed') {
+      ctx.emit({
+        type: 'projects.visit.cancelled',
+        entityId: written.entityId,
+        aggregateType: 'schedule_slot',
+        aggregateId: written.id,
+        payload: { projectId: written.projectId },
+      });
+    }
     // AG2: a person cancelling a visit the Orchestrator proposed on its own, before anyone
     // confirmed it, demotes it (AU1); a confirmed visit is the person's (no way back to proposed).
     if (row.state === 'proposed') {

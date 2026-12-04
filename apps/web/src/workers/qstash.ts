@@ -142,6 +142,11 @@ export const EVENT_JOB_ROUTES: Readonly<
   'agents.briefing.recorded': { path: NOTIFY_PATH, body: (event) => event },
   // J11: a year of a CMC starts soon, or it ends.
   'projects.cmc.reminder_due': { path: NOTIFY_PATH, body: (event) => event },
+  // F5: a confirmed visit cancelled; a quality check turned down. `projects.visit.booked` and
+  // `inventory.dispatch.departed` also notify, but each runs its customer's message too, so they
+  // stay on their own event routes.
+  'projects.visit.cancelled': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.qc.rejected': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {
