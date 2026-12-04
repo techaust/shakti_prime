@@ -517,6 +517,9 @@ export const ENTITY_TABLES = [
   // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
   'job_cost_entries',
   'expense_reimbursements',
+  // FN6: an order's budget at cost, read only with finance.cost.read (docs/03-roadmap-appendix/
+  // phase5.md §8.2)
+  'job_budgets',
   // HR2: requests to correct a day and the decisions on check-ins under review, read by the
   // person, by hr.attendance.read for the company or for the people the caller manages, and by HR
   // (docs/03-roadmap-appendix/phase5.md §7.4)
@@ -570,6 +573,11 @@ export const ENTITY_TABLES = [
   'checklists',
   'qc_inspections',
   'project_cost_lines',
+  // F3: a project's survey, its photos and the customer's signature at handover, read with the
+  // project (docs/03-roadmap-appendix/phase4.md §8.4)
+  'surveys',
+  'survey_photos',
+  'project_signatures',
   // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
   // company (docs/03-roadmap-appendix/phase5.md §7.3)
   'stock_valuation_checks',

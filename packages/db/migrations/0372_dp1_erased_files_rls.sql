@@ -1,13 +1,13 @@
 -- DP1's second fix round (docs/runs/phase7/dp1-privacy-rights.md, re-check R1): the bytes of every
 -- file an erasure deletes are removed, in whichever company holds the file.
--- 1. The erasure marks each file it deletes with its bytes due (`files.bytes_pending`, 0358) and
+-- 1. The erasure marks each file it deletes with its bytes due (`files.bytes_pending`, 0371) and
 --    answers each with its company, so the worker deletes it in that company's own request, under
 --    the files path's rules (`files.process`).
 -- 2. The worker, and the hourly files sweep after it, list a company's files whose bytes are due
 --    and clear the mark of those the store deleted; a key the store refused stays due for the
 --    next run, as the privacy exports' sweep does.
 
--- 1. The erasure (0357's, but for the files' mark and the companies it answers).
+-- 1. The erasure (0370's, but for the files' mark and the companies it answers).
 create or replace function app.erase_privacy_subject(p_entity smallint, p_request uuid)
   returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$

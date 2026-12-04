@@ -59,6 +59,8 @@ import {
   Workflow,
   // TC3 reconciliation
   Link2,
+  // FN6 job costing
+  PiggyBank,
   // HR3 incentives
   SlidersHorizontal,
   // HR2 attendance review
@@ -426,6 +428,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarClock,
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
+  },
+  // FN6: Finance › Job costs (docs/03-roadmap-appendix/phase5.md §8.2): each job's cost, budget,
+  // revenue and margin, read with finance.cost.read and finance.read for the company.
+  {
+    id: 'finance-job-costs',
+    href: '/finance/job-costs',
+    label: 'financeJobCosts',
+    icon: PiggyBank,
+    group: 'work',
+    requires: [
+      { key: 'finance.cost.read', scope: 'entity' },
+      { key: 'finance.read', scope: 'entity' },
+    ],
   },
   // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5): each report also checks its
   // own data grant, and the library lists only the reports the viewer reads.

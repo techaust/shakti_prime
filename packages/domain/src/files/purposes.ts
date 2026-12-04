@@ -44,9 +44,18 @@ const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
 
 export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> = {
   job_photo: { write: null, read: null },
-  survey_photo: { write: null, read: null },
+  // F3: a survey's photo and the customer's signature at handover, taken by whoever writes the
+  // project (the engineer on it at `own` scope) and read with the project; a signature never by an
+  // agent or a voice session (`files_signature_people`) (docs/03-roadmap-appendix/phase4.md §8.4).
+  survey_photo: {
+    write: { ...needs('projects.write', 'own'), peopleOnly: true },
+    read: 'projects.read',
+  },
   receipt: { write: null, read: null },
-  signature: { write: null, read: null },
+  signature: {
+    write: { ...needs('projects.write', 'own'), peopleOnly: true },
+    read: 'projects.read',
+  },
   selfie: { write: null, read: null },
   // J3: a customer's document, uploaded for a customer the uploader may file documents for, masked
   // before it is kept, and read with its document (docs/03-roadmap-appendix/phase4.md §6.3).
@@ -112,8 +121,11 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // D2: the photo of a dispatch's material at the site, uploaded by whoever records its arrival
   // (question 7 (a)), and the delivery challan's PDF, stored by the render worker; both read with
   // the stock.
+  // F3: whoever records an arrival takes the photo, the Field Engineer for their own jobs
+  // (`inventory.dispatch.arrive`, which every holder of inventory.dispatch.write holds for the
+  // company).
   arrival_photo: {
-    write: needs('inventory.dispatch.write', 'entity'),
+    write: needs('inventory.dispatch.arrive', 'own'),
     read: 'inventory.stock.read',
   },
   challan_pdf: { write: needs('files.process', 'entity'), read: 'inventory.stock.read' },

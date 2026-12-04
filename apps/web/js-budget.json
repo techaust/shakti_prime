@@ -313,6 +313,14 @@
       "maxKb": 235,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the monthly expense payments: the month's preview, the grid of months paid with each file's download, made in the browser, and the confirmation, which loads on first use (FN5). Measured 223.0 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
+    "/finance/job-costs": {
+      "maxKb": 240,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and Job costs: the filters with their two date fields, the jobs' grid with each job's cost by kind, budget, revenue and margin, or the totals by business line, company or engineer with their tiles (FN6). Measured 228.4 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
+    "/finance/job-costs/[orderId]": {
+      "maxKb": 238,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a job's sheet: its figures and cost by kind as tiles, its budget, the grid of its costs with where each came from and the grid of its Tally invoices and credit notes (FN6). Measured 226.3 kB on 03-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+    },
     "/finance/stock-valuation": {
       "maxKb": 243,
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the month-end stock check: the record form, the grid of checked months, a month's figures and history, and the correction dialog (FN4). Measured 231.0 kB on 02-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
@@ -476,8 +484,8 @@
       "reason": "A first visit to the public sign-in page: its HTML with the server's payload inline, the words of the sign-in forms and their own error sentences only (WEB-1). Measured 5.6 kB on 13-10-2026, plus 5 %; before the catalogue was cut per part of the app, about 50 kB of messages alone rode in it."
     },
     "/leads": {
-      "maxKb": 51,
-      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads. Raised by 1 kB on 29-11-2026 for J5's error sentences, which every staff page carries: measured 45.2 kB. Raised by 1 kB on 30-11-2026 for J3's document sentences and the shell's Document requirements entry beside R3's: measured 46.2 kB in CI. Raised by 1 kB on 01-12-2026 for D2's error sentences and the shell's Dispatch entry beside H3's and FN4's: measured 47.5 kB. Raised by 1 kB on 01-12-2026 for F4's error sentences and the shell's My expenses entry beside D2's: measured 48.1 kB. Raised by 1 kB on 02-12-2026 for J6's sentences and the shell's Checklists entry beside F4's, TC3's and FN5's: measured 49.3 kB. Raised by 1 kB on 02-12-2026 for J7's sentences and the shell's Documents to check entry beside J4's Subsidy approvals: measured 50.1 kB."
+      "maxKb": 52,
+      "reason": "A tele-caller's leads list: its HTML with the server's payload inline, up to 50 leads, the shell's words and the leads screen's own (WEB-1). Measured 36.3 kB on 13-10-2026 with the journeys' seed; the budget leaves room for a full first page of 50 leads. Raised by 1 kB on 29-11-2026 for J5's error sentences, which every staff page carries: measured 45.2 kB. Raised by 1 kB on 30-11-2026 for J3's document sentences and the shell's Document requirements entry beside R3's: measured 46.2 kB in CI. Raised by 1 kB on 01-12-2026 for D2's error sentences and the shell's Dispatch entry beside H3's and FN4's: measured 47.5 kB. Raised by 1 kB on 01-12-2026 for F4's error sentences and the shell's My expenses entry beside D2's: measured 48.1 kB. Raised by 1 kB on 02-12-2026 for J6's sentences and the shell's Checklists entry beside F4's, TC3's and FN5's: measured 49.3 kB. Raised by 1 kB on 02-12-2026 for J7's sentences and the shell's Documents to check entry beside J4's Subsidy approvals: measured 50.1 kB. Raised by 1 kB on 04-12-2026 for FN6's sentences and the shell's Job costs entry beside AG1's: measured 51.3 kB once on the phone run, at the limit."
     }
   }
 }

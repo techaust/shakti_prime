@@ -73,6 +73,8 @@ describe('the event catalogue', () => {
         'crm.loan.sanctioned',
         'crm.opportunity.assigned',
         'crm.opportunity.stage_moved',
+        // AG1: the Sizing & Quote agent proposes a quote from a sizing a person recorded.
+        'crm.sizing.recorded',
         // J7: an ask for documents sent, a checked WhatsApp file taken in, a rejected copy deleted.
         'documents.intake.rejected',
         'documents.request.created',

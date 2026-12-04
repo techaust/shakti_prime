@@ -56,7 +56,7 @@ create trigger sizings_append_only before update or delete on sizings
   for each row execute function app.sizings_append_only();
 --> statement-breakpoint
 
--- 3. The records of the person a case is about, for its export of the file named (0354's
+-- 3. The records of the person a case is about, for its export of the file named (0367's
 --    definer, narrowed). For someone of a customer: their own name, email, phones and consents;
 --    the chats on their numbers and the calls to them, with the files they sent; the timeline
 --    entries naming them; and the customer-level records (the customer, its sites and leads, their
@@ -279,7 +279,7 @@ end
 $$;
 --> statement-breakpoint
 
--- 4. The erasure (0355's definer, corrected; see the header).
+-- 4. The erasure (0368's definer, corrected; see the header).
 create or replace function app.erase_privacy_subject(p_entity smallint, p_request uuid)
   returns jsonb
   language plpgsql volatile security definer set search_path = '' as $$

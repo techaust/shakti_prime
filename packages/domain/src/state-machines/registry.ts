@@ -25,6 +25,8 @@ import { serialMachine } from './machines/serial';
 // H3 stock counts
 import { stockCountMachine } from './machines/stock-count';
 import { subsidyGateMachine } from './machines/subsidy-gate';
+// F3 field jobs in the app
+import { surveyMachine } from './machines/survey';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
 // FN1 proformas and payment milestones
@@ -81,6 +83,8 @@ export const MACHINES: readonly AnyMachine[] = [
   reservationMachine,
   // DP1 privacy rights
   privacyRequestMachine,
+  // F3 field jobs in the app
+  surveyMachine,
   // HR3 incentives
   incentiveAccrualMachine,
   // VC1 Voice Command mode
@@ -147,6 +151,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   // J4 PM Surya Ghar and subsidy gates
   'project_surya_ghar',
   'subsidy_gate',
+  // F3 field jobs in the app
+  'survey',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

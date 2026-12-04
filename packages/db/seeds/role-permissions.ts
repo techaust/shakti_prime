@@ -149,6 +149,15 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     inventory_manager: 'entity',
     project_manager: 'entity',
   },
+  // F3: the field engineer records the arrival at their own job's site (phase4 §4); every holder
+  // of inventory.dispatch.write holds it for the company, so nobody loses the arrival photo.
+  'inventory.dispatch.arrive': {
+    ...EXEC,
+    general_manager: 'entity',
+    inventory_manager: 'entity',
+    project_manager: 'entity',
+    field_engineer: 'own',
+  },
   'inventory.eway.write': { ...EXEC, inventory_manager: 'entity', accounts: 'entity' },
   'inventory.warranty.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.po.write': { ...EXEC, inventory_manager: 'entity' },

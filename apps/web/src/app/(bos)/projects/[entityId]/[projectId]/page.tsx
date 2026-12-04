@@ -15,7 +15,17 @@ import { loadProjectDocumentAsks } from '../../../../../actions/document-collect
 import { getProject } from '../../../../../actions/projects';
 import { ProjectDocuments } from '../../../../../components/documents/project-documents';
 import { getProjectCosts, getProjectQc, listContractors } from '../../../../../actions/project-qc';
+// F3 field jobs in the app
+import {
+  getHandoverSignature,
+  getPhotoCaptures,
+  getProjectSurvey,
+} from '../../../../../actions/field-jobs';
+import { HandoverSignature } from '../../../../../components/projects/handover-signature';
+import { SurveyPanel } from '../../../../../components/projects/survey-panel';
 import { CostsPanel } from '../../../../../components/projects/costs-panel';
+// FN6 job costing
+import { JobCostsTabSummary } from '../../../../../components/finance/job-costs-tab-summary';
 import { QcPanel } from '../../../../../components/projects/qc-panel';
 import { MilestonesPanel } from '../../../../../components/projects/milestones-panel';
 import { ProjectActions } from '../../../../../components/projects/project-actions';
@@ -92,15 +102,12 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
       canAsk={canAsk}
     />
   ),
+  // F3: the customer's signature beside the handover step.
   milestones: ({ view, names, canStep }) => (
-    <MilestonesPanel
-      entityId={view.project.entityId}
-      projectId={view.project.id}
-      milestones={view.project.milestones}
-      names={names}
-      canStep={canStep}
-    />
+    <StepsTab view={view} names={names} canStep={canStep} />
   ),
+  // F3: the site survey, read-only on the web.
+  survey: ({ view }) => <SurveyTab view={view} />,
   // J4 PM Surya Ghar and subsidy gates.
   subsidy: ({ view, principal }) => {
     const can = (key: Parameters<typeof hasGrant>[1], scope: Parameters<typeof hasGrant>[2]) =>
@@ -140,9 +147,46 @@ const TAB_PANELS: Record<ProjectTab, (props: PanelProps) => ReactNode> = {
     <CostsTab
       view={view}
       writes={hasGrant(principal.permissions, 'projects.cost.write', 'entity')}
+      // FN6: the job's figures above the charges, for a holder of finance.read too.
+      jobFigures={hasGrant(principal.permissions, 'finance.read', 'entity')}
     />
   ),
 };
+
+async function StepsTab({
+  view,
+  names,
+  canStep,
+}: {
+  view: ProjectViewDto;
+  names: Readonly<Record<string, string>>;
+  canStep: boolean;
+}) {
+  const signature = view.project.milestones.some((m) => m.key === 'handover')
+    ? await getHandoverSignature({ entityId: view.project.entityId, projectId: view.project.id })
+    : undefined;
+  return (
+    <MilestonesPanel
+      entityId={view.project.entityId}
+      projectId={view.project.id}
+      milestones={view.project.milestones}
+      names={names}
+      canStep={canStep}
+      stepExtras={
+        signature?.ok === true ? { handover: <HandoverSignature view={signature.data} /> } : {}
+      }
+    />
+  );
+}
+
+async function SurveyTab({ view }: { view: ProjectViewDto }) {
+  const survey = await getProjectSurvey({
+    entityId: view.project.entityId,
+    projectId: view.project.id,
+  });
+  if (!survey.ok) return <FailureMessage failure={firstFailure(survey)} />;
+  return <SurveyPanel view={survey.data} />;
+}
 
 /** A quality check's photo limits, from `UPLOAD_LIMITS`. */
 function qcPhotoLimit() {
@@ -162,6 +206,19 @@ async function QcTab({
 }) {
   const qc = await getProjectQc({ entityId: view.project.entityId, projectId: view.project.id });
   if (!qc.ok) return <FailureMessage failure={firstFailure(qc)} />;
+  // F3: where and when each photo the caller reads was taken.
+  const photoIds = qc.data.steps.flatMap((step) =>
+    step.inspections.flatMap((i) =>
+      i.answers.flatMap((a) => (Array.isArray(a.value) ? a.value : [])),
+    ),
+  );
+  const captures =
+    photoIds.length === 0
+      ? undefined
+      : await getPhotoCaptures({
+          entityId: view.project.entityId,
+          fileIds: photoIds.slice(0, 200),
+        });
   return (
     <QcPanel
       entityId={view.project.entityId}
@@ -172,18 +229,31 @@ async function QcTab({
       holdsSignoff={hasGrant(principal.permissions, 'projects.qc.signoff', 'entity')}
       readsAllPhotos={hasGrant(principal.permissions, 'projects.read', 'entity')}
       uploadLimit={qcPhotoLimit()}
+      captures={
+        captures?.ok === true
+          ? Object.fromEntries(captures.data.captures.map((c) => [c.fileId, c.capture]))
+          : {}
+      }
     />
   );
 }
 
-async function CostsTab({ view, writes }: { view: ProjectViewDto; writes: boolean }) {
+async function CostsTab({
+  view,
+  writes,
+  jobFigures,
+}: {
+  view: ProjectViewDto;
+  writes: boolean;
+  jobFigures: boolean;
+}) {
   const ref = { entityId: view.project.entityId, projectId: view.project.id };
   const [costs, contractors] = await Promise.all([
     getProjectCosts(ref),
     writes ? listContractors({ entityId: ref.entityId }) : undefined,
   ]);
   if (!costs.ok) return <FailureMessage failure={firstFailure(costs)} />;
-  return (
+  const panel = (
     <CostsPanel
       entityId={ref.entityId}
       projectId={ref.projectId}
@@ -191,6 +261,14 @@ async function CostsTab({ view, writes }: { view: ProjectViewDto; writes: boolea
       contractors={contractors?.ok === true ? contractors.data.contractors : []}
       canWrite={writes}
     />
+  );
+  // FN6: the job's figures (the project's order with all its projects) above J6's charges.
+  if (!jobFigures) return panel;
+  return (
+    <div className="flex flex-col gap-8">
+      <JobCostsTabSummary entityId={ref.entityId} orderId={view.project.salesOrderId} />
+      {panel}
+    </div>
   );
 }
 
@@ -361,7 +439,7 @@ export default async function ProjectPage({
           </Link>
         </p>
       ) : null}
-      <nav aria-label={t('tabs.label')} className="border-border flex gap-1 border-b">
+      <nav aria-label={t('tabs.label')} className="border-border flex flex-wrap gap-1 border-b">
         {tabs.map((key) => (
           <Link
             key={key}

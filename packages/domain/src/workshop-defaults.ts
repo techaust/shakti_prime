@@ -140,6 +140,12 @@ export interface WorkshopDefaults {
     readonly reminderDays: readonly number[];
     /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
     readonly ageingBucketDays: readonly [number, number, number];
+    // FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, question 10 (a)).
+    /**
+     * The words that name a GST ledger in Tally (matched as whole words, in any case): a sales
+     * voucher's or credit note's taxable value is its amount less its entries on those ledgers.
+     */
+    readonly gstLedgerWords: readonly string[];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -191,6 +197,11 @@ export interface WorkshopDefaults {
     readonly syncCursorDays: number;
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
+    /**
+     * F3: days ahead a booked visit reaches the engineer's phone, so the days they may work
+     * offline are covered (PROJ-4).
+     */
+    readonly visitDaysAhead: number;
   };
   // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
   readonly attendance: {
@@ -584,6 +595,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
     reminderDays: [0, 3, 7],
     ageingBucketDays: [30, 60, 90],
+    // FN6: the lead's decision of 01-12-2026 (point 14 (a)), the names Tally's GST set-up gives
+    // its duty ledgers; the Tally visit (workshop FIN-1) confirms the company's ledger names.
+    gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
   },
   crm: {
     /**
@@ -847,6 +861,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncPageLimit: 500,
     syncCursorDays: 30,
     finishedProjectDays: 7,
+    // F3: two weeks of booked visits, more than the 5 days offline (PROJ-4).
+    visitDaysAhead: 14,
   },
   // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
   // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.

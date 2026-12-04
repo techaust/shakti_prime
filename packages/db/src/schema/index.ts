@@ -156,6 +156,8 @@ export {
 export { regularisations, attendanceEventReviews } from './attendance-review';
 // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
 export { expenseReimbursements, jobCostEntries } from './expense-approval';
+// FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
+export { jobBudgets } from './job-costing';
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
 export { stockValuationChecks } from './stock-valuation';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
@@ -170,6 +172,8 @@ export { documentRequests, documentIntakes, documentSettings } from './document-
 export { subsidyApplications, subsidyGates, subsidyGateEvents } from './subsidy';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
 export { visitOffers } from './visit-offers';
+// F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
+export { surveys, surveyPhotos, projectSignatures } from './field-jobs';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
 export {
   incentiveRules,

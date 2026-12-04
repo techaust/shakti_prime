@@ -1030,6 +1030,41 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
   'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
+  // F3 field jobs in the app.
+  'projects.survey.save': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    answers: { roofAreaSqm: 40 },
+    editedAt: { roofAreaSqm: '2026-11-30T05:30:00.000Z' },
+  },
+  'projects.survey.submit': { entityId: 1, projectId: newId(), surveyId: newId() },
+  'projects.survey.photo.add': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+    fileId: newId(),
+  },
+  'projects.survey.photo.remove': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+  },
+  'projects.handover.sign': {
+    entityId: 1,
+    projectId: newId(),
+    signatureId: newId(),
+    fileId: newId(),
+    signerName: 'Customer at the site',
+  },
+  'inventory.dispatch.arrive': {
+    entityId: 1,
+    projectId: newId(),
+    dispatchId: newId(),
+    arrivalPhotoFileId: newId(),
+  },
   'projects.crew.save': {
     entityId: 1,
     name: 'North crew',

@@ -36,8 +36,27 @@ jest.mock('expo-crypto', () => {
     digestStringAsync: jest.fn((_algorithm: string, data: string) =>
       Promise.resolve(node.createHash('sha256').update(data).digest('hex')),
     ),
+    // F3: the SHA-256 of a drawn signature's bytes, as an ArrayBuffer.
+    digest: jest.fn((_algorithm: string, data: Uint8Array) => {
+      const hex = node
+        .createHash('sha256')
+        .update(data as unknown as string)
+        .digest('hex');
+      const bytes = new Uint8Array(hex.length / 2).map((_, i) =>
+        parseInt(hex.slice(i * 2, i * 2 + 2), 16),
+      );
+      return Promise.resolve(bytes.buffer);
+    }),
   };
 });
+
+// F3: the app's documents folder, which the screens' default photo keeper loads; the tests hand
+// the engine and the signature screen a stand-in, so these are never called.
+jest.mock('expo-file-system', () => ({
+  Paths: { document: 'file:///documents', cache: 'file:///cache' },
+  Directory: jest.fn(() => ({ exists: true, create: jest.fn() })),
+  File: jest.fn(() => ({ exists: false, uri: 'file:///documents/photos/x', delete: jest.fn() })),
+}));
 
 jest.mock('expo-local-authentication', () => ({
   hasHardwareAsync: jest.fn(() => Promise.resolve(false)),

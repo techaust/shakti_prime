@@ -16,6 +16,7 @@ import { handleProjectDraft } from '../projects/draft-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
+import { handleSizingEvent } from '../sizing/sizing-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
 import { handleConciergeEvent } from '../concierge/concierge-event';
 import { labelsJobOf, purchaseOrderSentJobOf, renderJobOf } from '../pdf/job';
@@ -166,6 +167,14 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     ordering: 'every',
     handle: async (event, ctx) => {
       await handleTriageEvent(event, ctx);
+    },
+  },
+  // AG1: the Sizing & Quote agent on each sizing a person records: at Suggest it files the draft
+  // quote it proposes in the lead owner's inbox. A repeat records nothing twice.
+  'crm.sizing.recorded': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleSizingEvent(event, ctx);
     },
   },
   // A queued WhatsApp message (docs/06-api.md §6). Hosted, the publisher sends this type to the

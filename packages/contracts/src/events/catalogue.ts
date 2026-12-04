@@ -219,7 +219,8 @@ const eventCatalogue = {
     meaning:
       'A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not.',
     emittedBy: ['crm.sizing.record'],
-    subscribed: false,
+    // AG1: the Sizing & Quote agent proposes a quote from the sizing.
+    subscribed: true,
     payload: z
       .object({
         opportunityId: IdSchema,
@@ -440,7 +441,8 @@ const eventCatalogue = {
   'inventory.dispatch.delivered': {
     meaning:
       "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched.",
-    emittedBy: ['inventory.dispatch.deliver'],
+    // F3: the engineer's arrival from the app, the same event.
+    emittedBy: ['inventory.dispatch.deliver', 'inventory.dispatch.arrive'],
     subscribed: false,
     payload: z
       .object({
