@@ -663,13 +663,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects, J5 scheduling, J4 subsidy and TC3 reconciliation: a value its catalogue does not
-      // name reads in plain words.
+      // J1 projects, J5 scheduling, J4 subsidy, TC3 reconciliation and DP1 privacy rights: a value
+      // its catalogue does not name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
+      case 'surveyState':
       case 'awayKind':
       case 'subsidyStage':
       case 'subsidyGate':
@@ -678,7 +679,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'paymentMilestoneState':
       case 'reconMethod':
       case 'reconRef':
-      case 'reconUndo': {
+      case 'reconUndo':
+      case 'privacyRequestKind':
+      case 'privacySubjectKind':
+      case 'privacyRequestState': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }

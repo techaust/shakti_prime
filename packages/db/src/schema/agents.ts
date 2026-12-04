@@ -114,7 +114,7 @@ export const agentRuns = pgTable(
     ),
     check(
       'agent_runs_filter_reason_check',
-      sql`${t.filterReason} in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours')`,
+      sql`${t.filterReason} in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours', 'choice_not_offered', 'quantity_out_of_bounds', 'line_out_of_sizing_bounds', 'amount_in_answer', 'cost_in_answer', 'quote_not_possible')`,
     ),
     // A run the output filter stopped names its reason, and only such a run names one. Not-equal
     // tests only, so the enum pairing does not read them as value lists.

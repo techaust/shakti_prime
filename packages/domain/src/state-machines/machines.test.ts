@@ -16,6 +16,7 @@ import { leaveRequestMachine } from './machines/leave-request';
 import { regularisationMachine } from './machines/regularisation';
 import { opportunityMachine } from './machines/opportunity';
 import { playbookDirectiveMachine } from './machines/playbook-directive';
+import { privacyRequestMachine } from './machines/privacy-request';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { PO_APPROVAL_LIMIT_PAISE, purchaseOrderMachine } from './machines/purchase-order';
@@ -27,6 +28,7 @@ import { reservationMachine } from './machines/reservation';
 import { stockReturnMachine } from './machines/stock-return';
 import { serialMachine } from './machines/serial';
 import { stockCountMachine } from './machines/stock-count';
+import { surveyMachine } from './machines/survey';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { subsidyGateMachine } from './machines/subsidy-gate';
@@ -68,6 +70,15 @@ const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
+  // DP1: an access request with its export built (and erased, for an erasure); a step says why.
+  {
+    machine: privacyRequestMachine,
+    record: { kind: 'access', exportRecorded: true, erased: true },
+    params: {
+      answer: 'Here is the copy of your records',
+      reason: 'We could not confirm who asked',
+    },
+  },
   // H1: a serial moves from the bin it is in.
   { machine: serialMachine, record: { binId: SERIAL_BIN }, params: { fromBinId: SERIAL_BIN } },
   // H3: every item in every bin counted, no recount open.
@@ -315,6 +326,8 @@ const FIXTURES: Fixture[] = [
     record: { submittedBy: newId(), answersComplete: true },
     params: { reason: 'the earthing photo is blurred' },
   },
+  // F3: a survey with every field answered.
+  { machine: surveyMachine, record: { missing: [] }, params: {} },
   {
     machine: tallyVoucherMachine,
     record: { matchFound: true, inSnapshot: false },
@@ -875,6 +888,23 @@ const GUARDS: GuardCase[] = [
     code: 'validation_failed',
     reason: 'arrival_photo_missing',
   },
+  {
+    fixture: 'dispatch',
+    from: 'in_transit',
+    event: 'arrive',
+    record: { arrivalPhotoFileId: null },
+    code: 'validation_failed',
+    reason: 'arrival_photo_missing',
+  },
+  // F3 site survey
+  {
+    fixture: 'survey',
+    from: 'open',
+    event: 'submit',
+    record: { missing: ['flowLph'] },
+    code: 'validation_failed',
+    reason: 'survey_incomplete',
+  },
   // Standard project
   {
     fixture: 'project_standard',
@@ -1118,6 +1148,39 @@ const GUARDS: GuardCase[] = [
     params: { amount: '0.00' },
     code: 'validation_failed',
     reason: 'loan_amount_missing',
+  },
+  // Privacy request
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    params: { answer: ' ' },
+    code: 'validation_failed',
+    reason: 'privacy_answer_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    record: { exportRecorded: false },
+    code: 'conflict',
+    reason: 'privacy_export_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    record: { kind: 'erasure', erased: false },
+    code: 'conflict',
+    reason: 'privacy_erasure_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'received',
+    event: 'refuse',
+    params: { reason: '' },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
   },
   // Warranty claim
   {

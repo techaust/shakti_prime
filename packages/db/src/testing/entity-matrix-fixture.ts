@@ -169,6 +169,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // FN5 expense approval and reimbursement.
   job_cost_entries: 'x.id::text',
   expense_reimbursements: 'x.id::text',
+  // FN6 job costing.
+  job_budgets: 'x.sales_order_id::text',
   // HR2 attendance review and regularisation.
   regularisations: 'x.id::text',
   attendance_event_reviews: 'x.id::text',
@@ -212,11 +214,19 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   checklists: 'x.id::text',
   qc_inspections: 'x.id::text',
   project_cost_lines: 'x.id::text',
+  // F3 field jobs in the app.
+  surveys: 'x.id::text',
+  survey_photos: 'x.id::text',
+  project_signatures: 'x.id::text',
   // J5 scheduling board.
   crews: 'x.id::text',
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // DP1 privacy rights.
+  privacy_requests: 'x.id::text',
+  privacy_incidents: 'x.id::text',
+  privacy_contacts: 'x.entity_id::text',
   // J4 PM Surya Ghar and subsidy gates.
   subsidy_applications: 'x.id::text',
   subsidy_gates: 'x.id::text',
@@ -357,11 +367,21 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from document_requests where id::text like ${like}`;
       // J9: an offer names a chat, a project's step and the visit its pick made.
       await tx`delete from visit_offers where id::text like ${like}`;
+      // F3: a survey's photos name it and their file; a signature is append-only and names its file.
+      await tx`delete from survey_photos where id::text like ${like}`;
+      await tx`delete from surveys where id::text like ${like}`;
+      await tx`alter table project_signatures disable trigger project_signatures_append_only`;
+      await tx`delete from project_signatures where id::text like ${like}`;
+      await tx`alter table project_signatures enable trigger project_signatures_append_only`;
       // J5: a visit names a project's step and a crew.
       await tx`delete from schedule_slots where id::text like ${like}`;
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // DP1: a request names a lead of the company; the grievance contact is the company's own.
+      await tx`delete from privacy_requests where id::text like ${like}`;
+      await tx`delete from privacy_incidents where id::text like ${like}`;
+      await tx`delete from privacy_contacts where email like 'matrix-grievance-%@shakti.test'`;
       // J10: a pack names its gate and its file, and is kept.
       await tx`alter table discom_packs disable trigger discom_packs_guard`;
       await tx`delete from discom_packs where id::text like ${like}`;
@@ -374,8 +394,14 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from subsidy_applications where id::text like ${like}`;
       // FN5: job costs are append-only and name their project.
       await tx`alter table job_cost_entries disable trigger job_cost_entries_append_only`;
-      await tx`delete from job_cost_entries where id::text like ${like}`;
+      // FN6: the triggers write an entry for the fixture's own cost line (by its project), and
+      // a budget for none of its orders (they are made confirmed); the budget row is the fixture's.
+      await tx`delete from job_cost_entries
+                where id::text like ${like} or project_id::text like ${like} or so_id::text like ${like}`;
       await tx`alter table job_cost_entries enable trigger job_cost_entries_append_only`;
+      await tx`alter table job_budgets disable trigger job_budgets_append_only`;
+      await tx`delete from job_budgets where sales_order_id::text like ${like}`;
+      await tx`alter table job_budgets enable trigger job_budgets_append_only`;
       // Orders and their commission first: they name a quote, a lead and a commission rule.
       // J6: an inspection and a cost line name the project; neither, nor a published checklist,
       // is ever removed by a request, so their triggers are set aside for the fixture's own rows.
@@ -772,6 +798,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     expense_lines: [],
     job_cost_entries: [],
     expense_reimbursements: [],
+    // FN6 job costing.
+    job_budgets: [],
     // HR2 attendance review and regularisation.
     regularisations: [],
     attendance_event_reviews: [],
@@ -815,11 +843,18 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     checklists: [],
     qc_inspections: [],
     project_cost_lines: [],
+    // F3 field jobs in the app.
+    surveys: [],
+    survey_photos: [],
+    project_signatures: [],
     // J5 scheduling board.
     crews: [],
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    privacy_requests: [],
+    privacy_incidents: [],
+    privacy_contacts: [],
     // J4 PM Surya Ghar and subsidy gates.
     subsidy_applications: [],
     subsidy_gates: [],
@@ -998,6 +1033,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           // D2: an arrival photo and a challan's PDF, read with inventory.stock.read.
           ['arrival_photo', per(e, 0xc8), 'image/jpeg'],
           ['challan_pdf', per(e, 0xc9), 'application/pdf'],
+          // F3: a survey's photo, read with the project, and the customer's signature, by a person.
+          ['survey_photo', per(e, 0xf2), 'image/jpeg'],
+          ['signature', per(e, 0xf4), 'image/png'],
           // J10: a DISCOM pack's PDF, read with its pack (the project's readers).
           ['discom_pack_pdf', per(e, 0xdc), 'application/pdf'],
         ] as const;
@@ -1458,6 +1496,18 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                   '[{"key": "earthing", "value": true}]'::jsonb, now(), ${otherUserId})`;
         await tx`insert into project_cost_lines (id, entity_id, project_id, kind, quantity, rate, amount, created_by)
           values (${costLine}, ${e}, ${project}, 'labour', 1, 100.00, 100.00, ${ownerId})`;
+        // F3: the project's survey the second person started, a photo of it on the company's
+        // survey photo, and the customer's signature on the company's signature file.
+        const survey = per(e, 0xf0);
+        const surveyPhoto = per(e, 0xf1);
+        const signature = per(e, 0xf3);
+        await tx`insert into surveys (id, entity_id, project_id, kind, engineer_id, answers_json, created_by)
+          values (${survey}, ${e}, ${project}, 'rooftop', ${otherUserId}, '{"roofAreaSqm": 40}'::jsonb,
+                  ${otherUserId})`;
+        await tx`insert into survey_photos (id, entity_id, survey_id, project_id, file_id, requirement_code, added_by)
+          values (${surveyPhoto}, ${e}, ${survey}, ${project}, ${per(e, 0xf2)}, 'site_photos', ${ownerId})`;
+        await tx`insert into project_signatures (id, entity_id, project_id, milestone_id, file_id, signer_name, recorded_by)
+          values (${signature}, ${e}, ${project}, ${projectStep}, ${per(e, 0xf4)}, 'matrix signer', ${ownerId})`;
         await tx`insert into accounts (id, type, name, created_by) values (${twin}, 'farm', ${`matrix account ${e}`}, ${ownerId})`;
         await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
           values (${twinLink}, ${twin}, ${e}, ${ownerId}, ${team}, ${ownerId})`;
@@ -1521,6 +1571,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.project_flow_templates.push({ key: projectTemplate, entities: only });
         rows.checklists.push({ key: checklist, entities: only });
         rows.qc_inspections.push({ key: inspection, entities: only });
+        rows.surveys.push({ key: survey, entities: only });
+        rows.survey_photos.push({ key: surveyPhoto, entities: only });
+        rows.project_signatures.push({ key: signature, entities: only });
         rows.project_cost_lines.push({ key: costLine, entities: only });
         rows.consents.push({ key: consent, entities: only, leadIn: only });
         rows.item_costs.push({ key: cost, entities: only });
@@ -1876,6 +1929,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${run}, ${e}, '2098-01-31', 1, 1.00, ${ownerId})`;
         rows.job_cost_entries.push({ key: cost, entities: only });
         rows.expense_reimbursements.push({ key: run, entities: only });
+        // FN6: the dealer order's budget.
+        await tx`insert into job_budgets (sales_order_id, entity_id, amount, uncosted_items)
+          values (${per(e, 0x32)}, ${e}, 1.00, 0)`;
+        rows.job_budgets.push({ key: per(e, 0x32), entities: only });
         // HR2: a request to correct a day of the owner's own record, of the person the owner
         // manages and of the person nobody manages; the decision on the managed check-in. 0xcb on:
         // J4's project and subsidy flow hold 0xd8 to 0xdb.
@@ -1933,6 +1990,25 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.crew_members.push({ key: crewMember, entities: [e] });
         rows.schedule_slots.push({ key: slot, entities: [e] });
         rows.unavailability.push({ key: away, entities: [e] });
+        // DP1: a grievance about the company's lead, an incident and the company's grievance
+        // contact (left as it is when the company has one already).
+        const privacyRequest = per(e, 0xe0);
+        const privacyIncident = per(e, 0xe1);
+        await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, opportunity_id, details,
+                   received_on, due_on, state, created_by)
+          values (${privacyRequest}, ${e}, 'grievance', 'lead', ${per(e, 0x08)}, 'matrix grievance',
+                  '2098-06-01', '2098-07-01', 'received', ${ownerId})`;
+        await tx`insert into privacy_incidents (id, entity_id, detected_at, nature, records_affected,
+                   board_due_at, people_due_at, created_by)
+          values (${privacyIncident}, ${e}, '2098-06-01T00:00:00Z', 'matrix incident', 1,
+                  '2098-06-04T00:00:00Z', '2098-06-04T00:00:00Z', ${ownerId})`;
+        await tx`insert into privacy_contacts (entity_id, name, email, phone, created_by)
+          values (${e}, 'matrix grievance officer', ${`matrix-grievance-${e.toString()}@shakti.test`},
+                  '+919700000000', ${ownerId})
+          on conflict (entity_id) do nothing`;
+        rows.privacy_requests.push({ key: privacyRequest, entities: [e] });
+        rows.privacy_incidents.push({ key: privacyIncident, entities: [e] });
+        rows.privacy_contacts.push({ key: String(e), entities: [e] });
       }
 
       // J4: each company's PM Surya Ghar project on its dealer order, owned by the owner, with its

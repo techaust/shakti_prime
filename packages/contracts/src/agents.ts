@@ -95,6 +95,15 @@ export const AGENT_FILTER_REASONS = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG1: the Sizing & Quote agent's filter (docs/03-roadmap-appendix/phase6.md §5): a line it was
+  // not offered, a quantity outside its bounds or a sized part's count changed, lines the sizing's
+  // facts refuse, an amount or a word of cost in the answer, and a quote the builder would refuse.
+  'choice_not_offered',
+  'quantity_out_of_bounds',
+  'line_out_of_sizing_bounds',
+  'amount_in_answer',
+  'cost_in_answer',
+  'quote_not_possible',
 ] as const;
 export const AgentFilterReasonSchema = z.enum(AGENT_FILTER_REASONS);
 export type AgentFilterReason = z.infer<typeof AgentFilterReasonSchema>;
@@ -156,8 +165,10 @@ export const EditInboxItemInput = z
   .object({
     entityId: EntityIdSchema,
     itemId: IdSchema,
+    // AG1: a quote's lines are one field, as JSON (`quote_lines`), up to 40 lines of an item or
+    // kit, a quantity and the works contract mark.
     changes: z
-      .record(InboxFieldNameSchema, z.string().max(600))
+      .record(InboxFieldNameSchema, z.string().max(4_000))
       .refine((c) => Object.keys(c).length <= 10),
   })
   .strict();
@@ -329,14 +340,24 @@ export const InboxSummaryDto = z
   .strict();
 export type InboxSummaryDto = z.infer<typeof InboxSummaryDto>;
 
+/**
+ * The kinds of an editable field: a time with its offset, text, and (AG1) a quote's lines as JSON
+ * (`quote_lines`, each line read with `QuoteLineInput`) and one value of a closed list (`choice`).
+ */
+export const INBOX_FIELD_KINDS = ['date_time', 'text', 'quote_lines', 'choice'] as const;
+export const InboxFieldKindSchema = z.enum(INBOX_FIELD_KINDS);
+export type InboxFieldKind = z.infer<typeof InboxFieldKindSchema>;
+
 /** One editable field of a suggestion as the inbox shows it. */
 export const InboxFieldDto = z
   .object({
     name: InboxFieldNameSchema,
-    kind: z.enum(['date_time', 'text']),
+    kind: InboxFieldKindSchema,
     value: z.string().nullable(),
     /** For text: the longest value the command accepts. */
     maxLength: z.number().int().min(1).max(600).nullable(),
+    /** For a choice: the values it may take, as codes; left out for every other kind. */
+    options: z.array(z.string().max(64)).max(20).optional(),
   })
   .strict();
 export type InboxFieldDto = z.infer<typeof InboxFieldDto>;

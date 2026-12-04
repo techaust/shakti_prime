@@ -219,7 +219,8 @@ const eventCatalogue = {
     meaning:
       'A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not.',
     emittedBy: ['crm.sizing.record'],
-    subscribed: false,
+    // AG1: the Sizing & Quote agent proposes a quote from the sizing.
+    subscribed: true,
     payload: z
       .object({
         opportunityId: IdSchema,
@@ -446,7 +447,8 @@ const eventCatalogue = {
   'inventory.dispatch.delivered': {
     meaning:
       "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched.",
-    emittedBy: ['inventory.dispatch.deliver'],
+    // F3: the engineer's arrival from the app, the same event.
+    emittedBy: ['inventory.dispatch.deliver', 'inventory.dispatch.arrive'],
     subscribed: false,
     payload: z
       .object({
@@ -1406,6 +1408,32 @@ const eventCatalogue = {
         state: z.enum(['sanctioned', 'disbursed', 'rejected']),
         // True: the event is raised only when the dispatch was released.
         dispatch: z.boolean(),
+      })
+      .strict(),
+  },
+  // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
+  'privacy.export.requested': {
+    meaning:
+      "An Executive asked for the export of a person's records, to answer their access request.",
+    emittedBy: ['privacy.request.export'],
+    // The worker builds the export and records it on the request (`privacy.export.record`).
+    subscribed: true,
+    payload: z.object({ fileId: IdSchema }).strict(),
+  },
+  'privacy.files.erased': {
+    meaning:
+      "A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes.",
+    emittedBy: ['privacy.request.erase'],
+    // The worker deletes each file's bytes from the store in the file's own company, which may be
+    // another than the case's (`apps/web/src/workers/privacy`); the hourly files sweep takes any
+    // the store refused.
+    subscribed: true,
+    payload: z
+      .object({
+        files: z
+          .array(z.object({ id: IdSchema, entityId: EntityIdSchema }).strict())
+          .min(1)
+          .max(200),
       })
       .strict(),
   },

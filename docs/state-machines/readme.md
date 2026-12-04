@@ -13,7 +13,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Duplicate candidate | **yes** | 3 | 3 | 0 | [duplicate-candidate.md](duplicate-candidate.md) |
 | Quote | **yes** | 6 | 7 | 0 | [quote.md](quote.md) |
 | Sales order | **yes** | 7 | 13 | 5 | [sales-order.md](sales-order.md) |
-| Dispatch | **yes** | 5 | 7 | 5 | [dispatch.md](dispatch.md) |
+| Dispatch | **yes** | 5 | 8 | 5 | [dispatch.md](dispatch.md) |
 | Project, standard install flow | **yes** | 4 | 6 | 9 | [project-standard.md](project-standard.md) |
 | Project, PM Surya Ghar flow | **yes** | 12 | 13 | 3 | [project-surya-ghar.md](project-surya-ghar.md) |
 | Subsidy gate | **yes** | 4 | 5 | 9 | [subsidy-gate.md](subsidy-gate.md) |
@@ -36,6 +36,8 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
+| Privacy request | **yes** | 4 | 4 | 0 | [privacy-request.md](privacy-request.md) |
+| Site survey | **yes** | 2 | 5 | 0 | [survey.md](survey.md) |
 | Incentive accrual | **yes** | 4 | 4 | 0 | [incentive-accrual.md](incentive-accrual.md) |
 | Voice command | **yes** | 3 | 3 | 0 | [voice-command.md](voice-command.md) |
 | Attendance correction | **yes** | 4 | 4 | 0 | [regularisation.md](regularisation.md) |
@@ -94,6 +96,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `finance.milestoneSteps` | key: advance; label: Advance; percent: 50.00; amount: null; dueRule: on_confirmation; dueDays: null; loanGate: none<br>key: balance; label: Balance; percent: 50.00; amount: null; dueRule: before_dispatch; dueDays: null; loanGate: none |
 | `finance.reminderDays` | 0, 3, 7 |
 | `finance.ageingBucketDays` | 30, 60, 90 |
+| `finance.gstLedgerWords` | CGST, SGST, UTGST, IGST, Cess |
 | `crm.dispositions` | key: 1; code: interested; label: Interested; nextAction: callback<br>key: 2; code: call_back_later; label: Call back later; nextAction: callback<br>key: 3; code: not_reachable; label: Not reachable; nextAction: retry<br>key: 4; code: switched_off; label: Switched off; nextAction: retry<br>key: 5; code: wrong_number; label: Wrong number; nextAction: wrong_number<br>key: 6; code: not_interested; label: Not interested; nextAction: not_interested<br>key: 7; code: already_bought; label: Already bought; nextAction: not_interested<br>key: 8; code: qualified; label: Qualified; nextAction: qualified |
 | `crm.scoreBase` | 50 |
 | `crm.scoreRules` | none |
@@ -147,6 +150,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `field.syncPageLimit` | 500 |
 | `field.syncCursorDays` | 30 |
 | `field.finishedProjectDays` | 7 |
+| `field.visitDaysAhead` | 14 |
 | `attendance.geofenceMetres` | 200 |
 | `attendance.selfieDays` | 90 |
 | `expenses.categoryLimits.travel` | null |
@@ -163,3 +167,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.callRecordingMonths` | 12 |
 | `retention.projectYears` | 8 |
 | `retention.agentTraceDays` | 30 |
+| `privacy.requestDueDays` | 30 |
+| `privacy.exportExpiryDays` | 7 |
+| `privacy.incidentBoardHours` | 72 |
+| `privacy.incidentPeopleHours` | 72 |
