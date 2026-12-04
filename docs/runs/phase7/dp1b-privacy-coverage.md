@@ -573,3 +573,37 @@ Ahead-prep on F5's prep head (the chain HP1 #376 and J11 #379 merged → AG2 #38
   - The journeys and the Linux baselines for desktop-light, desktop-dark and phone wait for the budgets. Nothing in `apps/web/e2e` changed in this prep.
 - **Commits** (all pushed to `prep/dp1b-privacy-coverage`): `44522f82b` and `905373757` (the two merges, the second with the register's new entries), `d0ee5f843` (DP1's test list).
 - **Final tree** before this entry (`d0ee5f843`): `04b03a5037fe199fffcbab1748624670eb898782`.
+
+### Integration prep (ahead) continued, 05-12-2026 (IST), the budgets raised (a prep lane in the cloud VM, an agent of the lead session on a seat, same worktree `/home/user/shakti-wt/dp1b-ahead`, Postgres 54331, app 3031; `integrate.sh` on 54340): ahead-prepped
+Nothing was merged again. The merges stand as in the entry above: `main` `a458689c1` by **`44522f82b`**, then F5's prep head `origin/prep/f5-uploads-push` `bf0319b22` by **`905373757`**. DP1b's migration is **`0386_dp1b_privacy_coverage`**. The redefinitions checked are those of the entry above, and none clashed:
+- `app.erase_privacy_subject()` (0372) and `app.privacy_export_records()` (0370) are redefined by no migration from 0373 to 0385, so DP1b's restated bodies stand.
+- The four helper definers are new.
+- DP1b redefines none of `files_purpose_check`, `app.file_purpose_grant()`, `app.platform_only_permissions()` or the notice type checks.
+- The register gained J11's, HP1's, AG2's and F5's entries as listed above.
+
+`main` has since moved to `9b5416f72` (F5 #382 merged). This branch holds F5's prep head, not that merge; the lead takes `main` in at the integration.
+- **The budgets:** the lead's `3664470b4` raised `/admin/integrations` to 253, `/admin/users` to 247 and `/projects/cmc` to 220.
+- **Part 4 again** (`audit build jsbudget gitleaks`), on `3664470b4`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, each step rc=0.
+  - Audit: 5 moderate, already reviewed and ignored.
+  - Build: `2 successful`, 0 cached.
+  - js-budget: "Every page is within its budget (121 pages)": `/admin/integrations` 252.1 of 253, `/admin/users` 246.1 of 247, `/projects/cmc` 219.0 of 220.
+  - Gitleaks: 26 commits, no leaks. The scan reads `origin/main..` from the main checkout, where `main` now holds F5 #382.
+- **Journeys and Linux baselines:** each project on a fresh database (`fresh-db.sh shakti-pg-dp1b-ahead 54331`). The update run was `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`; then came another fresh database and the same run without updating. Every run was after 18:30 UTC, within one IST day.
+
+  | Project | Update run | Verify run | Pictures written |
+  |---|---|---|---|
+  | desktop-light | 384 passed, 2 skipped | 384 passed, 2 skipped, nothing changed | 2 |
+  | desktop-dark | 365 passed, 21 skipped | 365 passed, 21 skipped, nothing changed | 2 |
+  | phone | 366 passed, 20 skipped | 366 passed, 20 skipped, nothing changed | 2 |
+
+  - No journey failed. `targets.spec.ts`'s `home-executive` passed in every run.
+  - **Pictures, each opened and compared with its old one.** Both are DP1b's own sentences; no other picture changed:
+    - `privacy.spec.ts/privacy-erase-dialog` (all three projects): the dialog is 40 px taller on desktop.
+      - `privacy.dialogs.eraseRemoves` now ends "…erased in every company, with the papers they sent that were never filed and the visit times they did not choose."
+      - `eraseKeeps` now reads "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent…".
+    - `privacy.spec.ts/privacy-notice` (all three projects): `privacyNotice.sections.collect.body` gains "…photos of your site and of the work, with where and when each was taken; and your signature when the work is handed over. For our staff, we also keep each attendance check-in with the place it was made." The page is 40 px taller on desktop and 88 px on phone, and only that paragraph differs.
+  - The project DP1b's journey adds (a residential rooftop project of the erasure customer) shows in no other picture. The menu is unchanged, since DP1b adds no item.
+- **Commits** (all pushed to `prep/dp1b-privacy-coverage`):
+  - `50bc9632e` and `1ca0aa367`: desktop-light's and desktop-dark's pictures;
+  - `c4c18ea72` ("test(e2e): dp1b-privacy-coverage's Linux baselines"): phone's pictures.
+- **Final tree** before this entry (`c4c18ea72`): `d675253f6f1d8f4b2052e47e88079242fa884061`.
