@@ -414,6 +414,9 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+// HP1 in-app help and feedback.
+import { requestGuide } from '../commands/help/request-guide';
+import { submitFeedback } from '../commands/help/submit-feedback';
 // J4 PM Surya Ghar and subsidy gates.
 import {
   approveSubsidyFeasibility,
@@ -851,6 +854,9 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // HP1 in-app help and feedback.
+  [submitFeedback.name]: submitFeedback,
+  [requestGuide.name]: requestGuide,
   // DP1 privacy rights requests, incidents and the grievance contact
   [logPrivacyRequest.name]: logPrivacyRequest,
   [startPrivacyRequest.name]: startPrivacyRequest,

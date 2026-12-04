@@ -218,6 +218,8 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   crew_members: 'x.id::text',
   schedule_slots: 'x.id::text',
   unavailability: 'x.id::text',
+  // HP1 help feedback.
+  help_feedback: 'x.id::text',
   // DP1 privacy rights.
   privacy_requests: 'x.id::text',
   privacy_incidents: 'x.id::text',
@@ -368,6 +370,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from crew_members where id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
       await tx`delete from unavailability where id::text like ${like}`;
+      // HP1: feedback is never removed by app_user; the fixture removes its own rows as owner.
+      await tx`delete from help_feedback where id::text like ${like}`;
       // DP1: a request names a lead of the company; the grievance contact is the company's own.
       await tx`delete from privacy_requests where id::text like ${like}`;
       await tx`delete from privacy_incidents where id::text like ${like}`;
@@ -832,6 +836,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     crew_members: [],
     schedule_slots: [],
     unavailability: [],
+    // HP1 help feedback.
+    help_feedback: [],
     privacy_requests: [],
     privacy_incidents: [],
     privacy_contacts: [],
@@ -1005,6 +1011,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
           ['proforma_pdf', per(e, 0xa4), 'application/pdf'],
+          // HP1: a role's one-page guide, read by every principal of the company (0xdd: J7's photo
+          // holds 0xd1 in files).
+          ['role_guide', per(e, 0xdd), 'application/pdf'],
           // F4: the selfies of two check-ins and the receipts of two claims' lines.
           ['attendance_selfie', per(e, 0xc0), 'image/jpeg'],
           ['attendance_selfie', per(e, 0xc2), 'image/jpeg'],
@@ -1952,6 +1961,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.privacy_contacts.push({ key: String(e), entities: [e] });
       }
 
+      // HP1: feedback the owner sent from a screen of each company.
+      for (const e of ALL_ENTITY_IDS) {
+        const feedback = per(e, 0xd0);
+        await tx`insert into help_feedback (id, entity_id, author_id, screen, body)
+          values (${feedback}, ${e}, ${ownerId}, 'leads', 'matrix feedback')`;
+        rows.help_feedback.push({ key: feedback, entities: [e] });
+      }
       // J4: each company's PM Surya Ghar project on its dealer order, owned by the owner, with its
       // subsidy application, one gate submitted and the gate's history. The project and its flow
       // are cancelled, so the order stays free for the suites that make a project of it.

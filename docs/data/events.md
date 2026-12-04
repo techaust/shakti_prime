@@ -29,6 +29,7 @@ How an event travels (the outbox row written in the command's transaction, the p
   - [procurement](#procurement)
   - [finance](#finance)
   - [projects](#projects)
+  - [help](#help)
   - [privacy](#privacy)
   - [documents](#documents)
   - [tally](#tally)
@@ -57,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-125 types, 52 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+126 types, 53 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -176,7 +177,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `finance.order.settle_cancelled`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
+| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `finance.order.settle_cancelled`, `help.guide.request`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
 | [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials or bins, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
 
 ### knowledge
@@ -277,6 +278,12 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.qc.submitted`](#projectsqcsubmitted) | A project's quality checklist for a step was filled and submitted for sign-off. | `projects.qc.submit` | none |
 | [`projects.qc.signed_off`](#projectsqcsigned_off) | A project's submitted quality check was signed off by someone other than its submitter, so its step may be marked done. | `projects.qc.signoff` | none |
 | [`projects.qc.rejected`](#projectsqcrejected) | A project's submitted quality check was turned down with what to put right; a new one is submitted for the step. | `projects.qc.reject` | none |
+
+### help
+
+| Type | Meaning | Emitted by | Worker |
+|---|---|---|---|
+| [`help.feedback.submitted`](#helpfeedbacksubmitted) | A person sent feedback about a screen from its help panel; the people of the company who read feedback are told. | `help.feedback.submit` | `POST /api/v1/workers/outbox/help.feedback.submitted` (QStash URL group `evt-help.feedback.submitted`) |
 
 ### privacy
 
@@ -645,14 +652,14 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `discom_pack_pdf` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `discom_pack_pdf` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested
 
 | Field | Type |
 |---|---|
-| `documentType` | one of `quote`, `proforma`, `delivery_challan`, `handover_kit`, `company_letterhead_proof`, `purchase_order`, `discom_pack` |
+| `documentType` | one of `quote`, `proforma`, `delivery_challan`, `handover_kit`, `company_letterhead_proof`, `purchase_order`, `role_guide`, `discom_pack` |
 | `documentId` | id |
 | `version` | whole number from 1 |
 
@@ -1093,6 +1100,13 @@ No fields apart from `v`.
 | `salesOrderId` | id |
 | `state` | one of `sanctioned`, `disbursed`, `rejected` |
 | `dispatch` | true or false |
+
+### help.feedback.submitted
+
+| Field | Type |
+|---|---|
+| `screen` | text matching `^[a-z][a-z0-9-]{0,59}$` |
+| `authorId` | id |
 
 ### privacy.export.requested
 

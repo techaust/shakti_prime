@@ -19,6 +19,8 @@ export const RENDERED_FILE_PURPOSES = [
   'label_sheet',
   'purchase_order_pdf',
   'proforma_pdf',
+  // HP1: a role's one-page guide.
+  'role_guide',
   // D2: a dispatch's delivery challan.
   'challan_pdf',
   // J10: a PM Surya Ghar gate's DISCOM pack.

@@ -329,6 +329,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     crew_members: { i: true, u: false, d: true },
     schedule_slots: { i: true, u: false },
     unavailability: { i: true, u: false, d: true },
+    // HP1: feedback is sent and never changed or removed (help-feedback.test.ts).
+    help_feedback: { i: true, u: false },
     // J4: an application and its gates are opened only by app.open_subsidy_flow() and change only
     // in their stage, the portal's facts and the decisions (column grants); a gate's history is
     // written only by its trigger and never changed (subsidy.test.ts).

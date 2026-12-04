@@ -263,6 +263,8 @@ describe('workshop defaults', () => {
         sanctionedLoadRatio: 1,
         dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
       },
+      // HP1: feedback a person may send a day.
+      help: { feedbackPerDay: 10 },
       // J3: the requirement lists per flow and step (phase4 §10, PROJ-1), for the client to confirm.
       documents: {
         requirements: [

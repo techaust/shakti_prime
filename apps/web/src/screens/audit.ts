@@ -474,6 +474,9 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // HP1 in-app help and feedback
+  'help.feedback.submit': 'feedbackSubmit',
+  'help.guide.request': 'guideRequest',
   // DP1 privacy rights
   'privacy.request.log': 'privacyRequestLog',
   'privacy.request.start': 'privacyRequestStart',
@@ -659,6 +662,8 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // HP1 in-app help and feedback
+  'help.feedback.submitted': 'feedbackSubmitted',
   // DP1 privacy rights
   'privacy.export.requested': 'privacyExportRequested',
   'privacy.files.erased': 'privacyFilesErased',
@@ -889,6 +894,8 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // HP1: the screen feedback is about, a menu item's id.
+  'helpScreen',
   // DP1 privacy rights
   'privacyRequestKind',
   'privacySubjectKind',
@@ -1507,6 +1514,9 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // HP1 feedback: its screen, and how long it was (its words are not audited).
+  ['helpScreen', 'helpScreen'],
+  ['characters', 'number'],
   // DP1 privacy rights: what was asked for and done, never what the person asked, what they were
   // told or a reason in their words, and an export's counts, never a value.
   ['requestKind', 'privacyRequestKind'],

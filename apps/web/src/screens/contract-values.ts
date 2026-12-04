@@ -1040,6 +1040,8 @@ export const FILE_PURPOSES = [
   'purchase_order_pdf',
   // FN1: a proforma's PDF.
   'proforma_pdf',
+  // HP1: a role's one-page guide.
+  'role_guide',
   // DP1: a person's export.
   'privacy_export',
   // F4: a check-in's selfie and an expense line's receipt.
@@ -1095,6 +1097,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2 purchase orders.
   'purchase_order',
+  // HP1: a role's one-page guide.
+  'role_guide',
   // J10: a gate's DISCOM pack.
   'discom_pack',
 ] as const satisfies readonly PdfDocumentType[];
@@ -1583,6 +1587,9 @@ export const MILESTONE_STEPS_MAX = 10;
 export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MILESTONE_LABEL_MAX = 60;
 export const MILESTONE_REASON_MAX = 300;
+// HP1 in-app help and feedback.
+/** The longest feedback a person may send from the help panel, in characters. */
+export const HELP_FEEDBACK_MAX_LENGTH = 1000;
 
 // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md).
 /** What a person asks for, in the order the case form offers them. */

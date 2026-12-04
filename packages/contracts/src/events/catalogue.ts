@@ -16,6 +16,7 @@ import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
+import { HelpScreenSchema } from '../help';
 import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 // J4 PM Surya Ghar and subsidy gates
@@ -637,6 +638,8 @@ const eventCatalogue = {
       // D2: a dispatch's delivery challan, numbered when it is ready to leave.
       'inventory.dispatch.ready',
       'finance.order.settle_cancelled',
+      // HP1: a role's one-page guide.
+      'help.guide.request',
       // J10: a gate's DISCOM pack, when the gate is sent or sent again, and by hand.
       'projects.subsidy.gate.submit',
       'projects.subsidy.gate.resubmit',
@@ -1329,6 +1332,15 @@ const eventCatalogue = {
         dispatch: z.boolean(),
       })
       .strict(),
+  },
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  'help.feedback.submitted': {
+    meaning:
+      'A person sent feedback about a screen from its help panel; the people of the company who read feedback are told.',
+    emittedBy: ['help.feedback.submit'],
+    // The notify worker tells the Executives (`feedback_received`).
+    subscribed: true,
+    payload: z.object({ screen: HelpScreenSchema, authorId: IdSchema }).strict(),
   },
   // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
   'privacy.export.requested': {

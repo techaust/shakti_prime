@@ -23,6 +23,8 @@ import {
   DOCUMENT_STEP_KEYS,
   DOCUMENT_STEPS,
   SENSITIVE_DOCUMENT_KINDS,
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH as CONTRACT_HELP_FEEDBACK_MAX_LENGTH,
   // FN4 stock valuation reconciliation
   STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
@@ -384,6 +386,8 @@ import {
   THEMES,
   USER_SORT_COLUMNS,
   USER_STATUSES,
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH,
   // H3 stock counts
   STOCK_COUNT_LINE_STATES,
   STOCK_COUNT_SCOPES,
@@ -806,6 +810,8 @@ describe('the contract values copied for the browser', () => {
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
     expect(SCOPE_VALUES).toEqual(SCOPES);
     expect(COST_PERMISSION_KEYS).toEqual(COST_PERMISSIONS);
+    // HP1 in-app help and feedback.
+    expect(HELP_FEEDBACK_MAX_LENGTH).toBe(CONTRACT_HELP_FEEDBACK_MAX_LENGTH);
   });
 
   it('hold the settings limits the contracts hold', () => {

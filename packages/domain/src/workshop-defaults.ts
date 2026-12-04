@@ -161,6 +161,14 @@ export interface WorkshopDefaults {
   readonly calling: CallingDefaults;
   readonly whatsapp: WhatsAppDefaults;
   readonly sizing: SizingDefaults;
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  readonly help: {
+    /**
+     * How many messages of feedback one person may send a day (in India), so a stuck form or a
+     * habit cannot fill the Executives' notifications.
+     */
+    readonly feedbackPerDay: number;
+  };
   // J3 customer documents and requirements
   readonly documents: {
     /**
@@ -424,6 +432,8 @@ export interface SizingDefaults {
  * calls them configurable.
  */
 export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
+  /** HP1: ten a day, the lead's figure of 30-11-2026 (the review's finding 6). For the owner to confirm. */
+  help: { feedbackPerDay: 10 },
   tax: {
     /** Design §11 q1 (CA): site state, else the state in the account's GSTIN, else the entity's. */
     placeOfSupplyOrder: ['site', 'account_gstin', 'entity'],

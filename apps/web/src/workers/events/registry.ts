@@ -335,6 +335,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
+  // HP1: feedback from the help panel, told to the company's Executives.
+  'help.feedback.submitted': { ordering: 'every', handle: notify },
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },
   'agents.autonomy.demoted': { ordering: 'every', handle: notify },

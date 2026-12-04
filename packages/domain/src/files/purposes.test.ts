@@ -30,6 +30,8 @@ describe('file purposes', () => {
         'label_sheet',
         'qc_photo',
         'purchase_order_pdf',
+        // HP1: a role's one-page guide (the render worker's, as the other printed files).
+        'role_guide',
         // F4: a check-in's selfie and an expense line's receipt.
         'attendance_selfie',
         'expense_receipt',

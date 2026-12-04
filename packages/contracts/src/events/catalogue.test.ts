@@ -82,6 +82,8 @@ describe('the event catalogue', () => {
         'files.file.uploaded',
         // FN1: an order's payments the platform could not plan, told to Accounts.
         'finance.milestones.plan_failed',
+        // HP1: feedback from the help panel, told to the Executives.
+        'help.feedback.submitted',
         // D2: a delivery that left sends its milestone; an e-way bill lapsing or lapsed is told.
         'inventory.dispatch.departed',
         'inventory.eway.alert',

@@ -1407,6 +1407,9 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export { submitFeedback } from './commands/help/submit-feedback';
+export { requestGuide } from './commands/help/request-guide';
 // DP1 privacy rights requests, incidents and the grievance contact
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {

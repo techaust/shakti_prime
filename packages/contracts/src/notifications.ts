@@ -55,6 +55,8 @@ const Count = z.number().int().min(0);
  *   it).
  * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
  *   people who plan them by hand in its company (FN1).
+ * - `feedback_received`: a person sent feedback about a screen from its help panel, for the people
+ *   of its company who read feedback (`help.feedback.read`, the Executives) (HP1).
  * - `agent_acted`: an agent did something on its own for you, under Automatic (AU1): the person
  *   the work was for, else the lead's owner.
  * - `agent_demoted`: an agent's kind of action went back from acting on its own to asking for
@@ -90,6 +92,8 @@ export const NOTICE_TYPES = [
   'payments_not_planned',
   // J2: a lender turned down a customer's loan.
   'loan_rejected',
+  // HP1: feedback sent from the help panel.
+  'feedback_received',
   // AU1: an agent acted on its own for you; an agent went back to asking for approval.
   'agent_acted',
   'agent_demoted',
@@ -113,6 +117,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'purchase_order',
   // J1.
   'project',
+  // HP1.
+  'feedback',
   // AU1: an agent's setting, on Admin › Agents.
   'agent_config',
   // D2.
@@ -163,6 +169,14 @@ export const NoticeDto = z
     customerName: z.string().nullable(),
     /** The quote's number when the reader may read the quote; null otherwise. */
     quoteNo: z.string().nullable(),
+    /**
+     * HP1: for feedback, the screen it is about (a menu item's id, or `general`), what the person
+     * wrote and their name, when the reader may read feedback; null otherwise.
+     */
+    feedback: z
+      .object({ screen: z.string(), text: z.string(), from: z.string().nullable() })
+      .strict()
+      .nullable(),
     /**
      * AU1 `agent_demoted`: the agent, its kind of action and the company's name, so the notice
      * says which went back to asking for approval, and where; null on every other notice.
@@ -342,6 +356,8 @@ export const NOTICE_EVENT_TYPES = [
   'finance.milestones.plan_failed',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
   'crm.loan.rejected',
+  // HP1: feedback from the help panel, told to the people who read it.
+  'help.feedback.submitted',
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed',
   'agents.autonomy.demoted',
@@ -524,6 +540,16 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       eventId: IdSchema,
       loanId: IdSchema,
       rejectedBy: IdSchema,
+    })
+    .strict(),
+  // HP1: feedback sent from the help panel: the people of its company who read feedback are told,
+  // except the person who sent it.
+  z
+    .object({
+      event: z.literal('help.feedback.submitted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      feedbackId: IdSchema,
     })
     .strict(),
   // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.
