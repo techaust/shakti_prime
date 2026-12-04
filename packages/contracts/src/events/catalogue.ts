@@ -427,7 +427,7 @@ const eventCatalogue = {
   // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
   'inventory.dispatch.departed': {
     meaning:
-      "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once.",
+      "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once, and the people on its project are told on their phones and in Notifications.",
     emittedBy: ['inventory.dispatch.depart'],
     subscribed: true,
     payload: z
@@ -1259,7 +1259,7 @@ const eventCatalogue = {
   // and confirmed time). The aggregate is the visit; ids and the time only.
   'projects.visit.booked': {
     meaning:
-      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same.",
+      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications.",
     emittedBy: ['projects.slot.confirm', 'projects.slot.move', 'projects.visit.book'],
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),

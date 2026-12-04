@@ -173,6 +173,11 @@ export class PhotoModel extends Model {
     const value = this._getRaw('next_try_at');
     return typeof value === 'number' ? value : null;
   }
+  /** F5: when the phone began the file under the upload key, in milliseconds; null if unknown. */
+  get beganAt(): number | null {
+    const value = this._getRaw('began_at');
+    return typeof value === 'number' ? value : null;
+  }
   /** F5: why the last try stopped, or null. */
   get lastReason(): string | null {
     const value = this._getRaw('last_reason');

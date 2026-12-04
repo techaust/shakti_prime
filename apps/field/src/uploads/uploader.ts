@@ -16,7 +16,11 @@ import { SYNC_TABLES } from '../sync/schema';
  *   - an address past its end, or one the store refuses (403), begins a new file under a new key
  *     (the old pending file is refused by the files sweep after a day);
  *   - bytes sent but `complete`'s answer lost: `complete` again with the photo's own key;
- *   - `complete` answering that the sweep refused the file: a new file under a new key;
+ *   - `complete` answering that the file was refused: a new file under a new key when the sweep
+ *     may have refused it (the phone began it 12 hours ago or more, or does not know when; the
+ *     sweep takes an upload still pending a day after it began); otherwise the checks refused it,
+ *     the photo keeps that file, and its command goes to To check when the office refuses it
+ *     (F4's rule), so a photo the checks refuse is never sent again and again;
  *   - a photo gone from the phone: `photo_missing`, and its command goes to To check (F4's rule).
  * The engine sends a command only once each of its photos has the office's id, so no command ever
  * names a file that did not complete. The local copy is deleted only after `complete`.
@@ -35,6 +39,11 @@ export const UPLOAD_RETRY_FIRST_MS = 30_000;
 export const UPLOAD_RETRY_MAX_MS = 5 * 60_000;
 /** How often the uploader looks again while photos wait, since the app has no network listener. */
 export const UPLOAD_TICK_MS = 30_000;
+/**
+ * A file the phone began this long ago or more may have been refused by the files sweep (which
+ * takes uploads still pending after a day): half the sweep's day, for a phone clock that is off.
+ */
+export const UPLOAD_MAY_BE_SWEPT_MS = 12 * 60 * 60_000;
 
 /** What became of one photo's try. */
 type Step =
@@ -130,6 +139,7 @@ export function createUploader(
       complete_key: randomUUID(),
       upload_file_id: null,
       expires_at: null,
+      began_at: null,
       sent: false,
     });
 
@@ -163,6 +173,10 @@ export function createUploader(
         ? { kind: 'missing' }
         : { kind: 'failed', reason: answer.reason, retryAfterMs: answer.retryAfterMs };
 
+  /** Whether a refused file may be the sweep's: begun 12 hours ago or more, or at an unknown time. */
+  const maybeSwept = (photo: PhotoModel) =>
+    photo.beganAt === null || now() - photo.beganAt >= UPLOAD_MAY_BE_SWEPT_MS;
+
   /** One photo's try, from wherever its last try stopped. */
   async function step(photo: PhotoModel): Promise<Step> {
     let fileId = photo.uploadFileId;
@@ -174,12 +188,15 @@ export function createUploader(
       const upload = uploadOf(photo);
       const signed = await transport.presign(upload);
       if (!signed.ok) return stopped(signed);
+      const first = photo.uploadFileId === null;
       fileId = signed.data.fileId;
       const ends = Date.parse(signed.data.expiresAt);
       await keep(photo, {
         upload_file_id: fileId,
         sent: false,
         expires_at: Number.isFinite(ends) ? ends : null,
+        // The file began with the key's first presign; a later one is the same file.
+        ...(first ? { began_at: now() } : {}),
       });
       publish({ sending: { photoId: photo.id, sent: 0, total: photo.size } });
       const sent = await transport.send(signed.data, upload, (bytes, total) => {
@@ -201,9 +218,9 @@ export function createUploader(
       if (completed.reason === 'file_upload_mismatch') await keep(photo, { sent: false });
       return stopped(completed);
     }
-    if (completed.data.status === 'rejected') {
-      // The files sweep refused the file before `complete` reached it (the phone was away more
-      // than a day): the photo begins again with a new file.
+    if (completed.data.status === 'rejected' && maybeSwept(photo)) {
+      // The files sweep may have refused the file before `complete` reached it (the phone was
+      // away a day): the photo begins again with a new file.
       await restart(photo);
       return { kind: 'failed', reason: 'file_rejected' };
     }

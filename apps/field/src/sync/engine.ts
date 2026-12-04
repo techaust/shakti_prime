@@ -1,6 +1,7 @@
 import { Q, type Database, type Model } from '@nozbe/watermelondb';
 import {
   SYNC_RECORD_SCHEMAS,
+  type FileCompleteResponse,
   type SyncChange,
   type SyncCommand,
   type SyncCommandResult,
@@ -189,7 +190,7 @@ export interface PhotoTransport {
     fileId: string,
     purpose: PhotoUpload['purpose'],
     key: string,
-  ): Promise<ApiResult<{ fileId: string; status: 'pending' | 'scanning' | 'ready' | 'rejected' }>>;
+  ): Promise<ApiResult<{ fileId: string; status: FileCompleteResponse['status'] }>>;
 }
 
 /** How the app reaches the two routes; `apps/field/src/sync/sync-context.tsx` binds the session. */

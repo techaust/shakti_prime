@@ -4,6 +4,7 @@ import type { Api } from './api';
 import {
   createSession,
   LOCK_AFTER_BACKGROUND_MS,
+  nextPatch,
   PIN_TRIES,
   REFRESH_BEFORE_EXPIRY_MS,
   type SessionOptions,
@@ -113,7 +114,89 @@ describe('the session', () => {
     expect(s.getState()).toEqual({ status: 'updateRequired', minimum: '1.2.0' });
     const refused = session(fakeApi({ signIn: jest.fn(() => no('app_update_required')) }));
     await refused.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
-    expect(refused.getState()).toEqual({ status: 'updateRequired' });
+    // F5: the minimum `/me` named is kept on the phone, so a refusal naming none still shows it.
+    expect(refused.getState()).toEqual({ status: 'updateRequired', minimum: '1.2.0' });
+    values.clear();
+    const fresh = session(fakeApi({ signIn: jest.fn(() => no('app_update_required')) }));
+    await fresh.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    expect(fresh.getState()).toEqual({ status: 'updateRequired' });
+  });
+
+  describe('the update gate kept on the phone (F5)', () => {
+    const signedIn = async (api: ReturnType<typeof fakeApi>) => {
+      const s = session(api);
+      await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+      await s.choosePin('2468');
+      return s;
+    };
+    /** The phone restarted with no signal, opened with its PIN. */
+    const offlineRestart = async () => {
+      const s = session(fakeApi({ refresh: jest.fn(() => no('offline')) }));
+      await s.start();
+      await s.unlockWithPin('2468');
+      return s;
+    };
+
+    it('takes the next patch above this app as the least an unnamed refusal means', () => {
+      expect(nextPatch('1.0.0')).toBe('1.0.1');
+      expect(nextPatch('2.13.9')).toBe('2.13.10');
+      expect(nextPatch('1.4')).toBe('1.4.1');
+    });
+
+    it('still holds at the gate after a restart with no signal', async () => {
+      await signedIn(fakeApi({ me: jest.fn(() => ok(me('1.2.0'))) }));
+      expect(await tokenStore.keptMinimum()).toEqual({ version: '1.2.0', known: true });
+      expect((await offlineRestart()).getState()).toEqual({
+        status: 'updateRequired',
+        minimum: '1.2.0',
+      });
+    });
+
+    it('holds offline after a refusal that named no version, without showing one', async () => {
+      const s = await signedIn(fakeApi());
+      expect(await s.refused('app_update_required')).toBe(true);
+      expect(s.getState()).toEqual({ status: 'updateRequired' });
+      expect(await tokenStore.keptMinimum()).toEqual({ version: '1.0.1', known: false });
+      expect((await offlineRestart()).getState()).toEqual({ status: 'updateRequired' });
+    });
+
+    it('never lowers a known minimum on a refusal that named none', async () => {
+      const s = await signedIn(fakeApi({ me: jest.fn(() => ok(me('1.3.0'))) }));
+      await s.refused('app_update_required');
+      expect(await tokenStore.keptMinimum()).toEqual({ version: '1.3.0', known: true });
+      expect(s.getState()).toEqual({ status: 'updateRequired', minimum: '1.3.0' });
+    });
+
+    it('lets the office lower the minimum again, and works offline once it has', async () => {
+      await signedIn(fakeApi({ me: jest.fn(() => ok(me('1.2.0'))) }));
+      const back = await signedIn(fakeApi());
+      expect(back.getState()).toMatchObject({ status: 'ready', offline: false });
+      expect(await tokenStore.keptMinimum()).toEqual({ version: '1.0.0', known: true });
+      expect((await offlineRestart()).getState()).toMatchObject({ status: 'ready', offline: true });
+    });
+
+    it('says a newer version is on the Play Store without holding the person', async () => {
+      const newer = { ...me('1.0.0'), latestAppVersion: '1.1.0' };
+      const s = await signedIn(fakeApi({ me: jest.fn(() => ok(newer)) }));
+      expect(s.getState()).toMatchObject({ status: 'ready', newerVersion: '1.1.0' });
+      expect((await offlineRestart()).getState()).toMatchObject({
+        status: 'ready',
+        offline: true,
+        newerVersion: '1.1.0',
+      });
+      const same = await signedIn(fakeApi());
+      expect(same.getState()).not.toHaveProperty('newerVersion');
+    });
+
+    it('keeps the minimum across a sign-out, and forgets the person’s id and alert token', async () => {
+      const s = await signedIn(fakeApi({ me: jest.fn(() => ok(me('1.2.0'))) }));
+      expect(await tokenStore.userId()).toBe(tokenPair(1).userId);
+      await tokenStore.saveSentAlertToken('fcm-token-of-this-phone');
+      await s.signOut();
+      expect(await tokenStore.userId()).toBeNull();
+      expect(await tokenStore.sentAlertToken()).toBeNull();
+      expect(await tokenStore.keptMinimum()).toEqual({ version: '1.2.0', known: true });
+    });
   });
 
   it('sends one refresh however many calls ask for a token at once', async () => {

@@ -465,8 +465,14 @@ describe('a survey whose photo cannot be uploaded at first', () => {
     office.setOnline(false);
     await surveyOffline(engine, office, j);
     office.setOnline(true);
-    // The first photo's upload address is refused once (a server error); the second goes.
+    // The first photo's upload address is refused once (a server error); the second goes, and
+    // F5's uploader tries the first again at its next run (Send now here).
     office.failNextPresign();
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+    expect(office.effects.map((e) => e.name)).toEqual([
+      'projects.survey.save',
+      'projects.survey.photo.add',
+    ]);
     expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
     expect(office.effects.map((e) => e.name)).toEqual([
       'projects.survey.save',

@@ -127,8 +127,9 @@ export const PHOTO_ACCURACY_COLUMN = {
 /**
  * F5: a photo's place in the uploader's queue, so an upload resumes after the app is closed or
  * killed: the key `/files/presign` is called with (the photo's own id until a new file is begun),
- * when the address it answered ends, how many tries failed, when the next may start, and why the
- * last one stopped (`photo_missing` when the phone no longer has the photo).
+ * when the address it answered ends, how many tries failed, when the next may start, why the last
+ * one stopped (`photo_missing` when the phone no longer has the photo), and when the file under
+ * the key began (the files sweep refuses only an upload a day old).
  */
 export const PHOTO_UPLOAD_COLUMNS = [
   { name: 'upload_key', type: 'string', isOptional: true },
@@ -136,6 +137,7 @@ export const PHOTO_UPLOAD_COLUMNS = [
   { name: 'tries', type: 'number', isOptional: true },
   { name: 'next_try_at', type: 'number', isOptional: true },
   { name: 'last_reason', type: 'string', isOptional: true },
+  { name: 'began_at', type: 'number', isOptional: true },
 ] as const;
 
 /** F4: the local ids of the photos an outbox command names, as JSON; it waits until each has an id. */

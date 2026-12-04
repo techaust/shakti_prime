@@ -1,3 +1,13 @@
+// Function types the mocks below use, named here: jest's hoisting refuses a parameter name inside an
+// inline function type in a mock's factory.
+type MockProgress = (progress: { bytesSent: number; totalBytes: number }) => void;
+type MockPushToken = { type: string; data: string };
+type MockListener<T> = (value: T) => void;
+interface MockManipulation {
+  resize: (size: unknown) => MockManipulation;
+  renderAsync: () => Promise<{ saveAsync: () => Promise<{ uri: string; width: number; height: number }> }>;
+}
+
 // The native modules the screens and stores use, mocked for jest-expo: the secure store as an
 // in-memory map per test, the fingerprint check as never available unless a test says otherwise.
 // Jest 30.5 leaves Expo's lazy globals alone at teardown, so no workaround is needed for them.
@@ -85,9 +95,7 @@ jest.mock('expo-file-system', () => {
         uploadAsync: () => {
           uploads.push({ url, options });
           if (upload.fail) return Promise.reject(new Error('Network request failed'));
-          const onProgress = options.onProgress as
-            | ((p: { bytesSent: number; totalBytes: number }) => void)
-            | undefined;
+          const onProgress = options.onProgress as MockProgress | undefined;
           const size = files.get(this.uri)?.size ?? 0;
           onProgress?.({ bytesSent: size, totalBytes: size });
           return Promise.resolve({ status: upload.answer, body: '', headers: {} });
@@ -113,16 +121,15 @@ jest.mock('expo-image-manipulator', () => {
     SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
     ImageManipulator: {
       manipulate: jest.fn((uri: string) => {
-        const context = {
-          resize: jest.fn((size: unknown) => {
+        const context: MockManipulation = {
+          resize: (size: unknown) => {
             resized.push(size);
             return context;
-          }),
-          renderAsync: jest.fn(() =>
+          },
+          renderAsync: () =>
             Promise.resolve({
-              saveAsync: jest.fn(() => Promise.resolve({ uri: `${uri}.small.jpg`, width: 1, height: 1 })),
+              saveAsync: () => Promise.resolve({ uri: `${uri}.small.jpg`, width: 1, height: 1 }),
             }),
-          ),
         };
         return context;
       }),
@@ -140,12 +147,12 @@ jest.mock('expo-notifications', () => {
     token: undefined as string | undefined,
     asked: 0,
     channels: new Map<string, unknown>(),
-    tokenListeners: new Set<(token: { type: string; data: string }) => void>(),
-    responseListeners: new Set<(response: unknown) => void>(),
-    receivedListeners: new Set<(notification: unknown) => void>(),
+    tokenListeners: new Set<MockListener<MockPushToken>>(),
+    responseListeners: new Set<MockListener<unknown>>(),
+    receivedListeners: new Set<MockListener<unknown>>(),
     lastResponse: null as unknown,
   };
-  const subscription = <T,>(set: Set<T>, listener: T) => {
+  const subscription = <T>(set: Set<T>, listener: T) => {
     set.add(listener);
     return { remove: () => set.delete(listener) };
   };
@@ -168,13 +175,13 @@ jest.mock('expo-notifications', () => {
         ? Promise.reject(new Error('Default FirebaseApp is not initialized'))
         : Promise.resolve({ type: 'android', data: alerts.token }),
     ),
-    addPushTokenListener: jest.fn((listener: (token: { type: string; data: string }) => void) =>
+    addPushTokenListener: jest.fn((listener: MockListener<MockPushToken>) =>
       subscription(alerts.tokenListeners, listener),
     ),
-    addNotificationResponseReceivedListener: jest.fn((listener: (response: unknown) => void) =>
+    addNotificationResponseReceivedListener: jest.fn((listener: MockListener<unknown>) =>
       subscription(alerts.responseListeners, listener),
     ),
-    addNotificationReceivedListener: jest.fn((listener: (notification: unknown) => void) =>
+    addNotificationReceivedListener: jest.fn((listener: MockListener<unknown>) =>
       subscription(alerts.receivedListeners, listener),
     ),
     getLastNotificationResponse: jest.fn(() => alerts.lastResponse),
