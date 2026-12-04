@@ -215,6 +215,7 @@ One line per finding of the review of 04-12-2026:
 4. `docs/07-security.md`: RP1a's line now reads "No report but the stock valuation and RP1b's job costs against budget carries a cost, margin or rate". The RP1b line says the pay grant is checked at the download's guard too.
 5. On the home, Project budgets shows a company's tiles and "See each job" only when it has jobs. Otherwise it shows "No order has been confirmed this financial year." (the margins' own sentence), with the company's name when there are several.
 6. No baseline was touched. The variance's totals section keeps its heading "Every job in the period", a region by that name, and now also has `data-testid="variance-totals"`, so a picture can mask it with `page.getByTestId('variance-totals')` or the region.
+7. (Re-check, low) `packages/domain/src/command/run-command.test.ts` adds four cases for the guard's any-of branch, run through a command open to agents so that only the any-of decides. It passes on the second option when the first is not held. With none held, it is refused at the guard with the first option's reason. An agent holding a people-only option's grant is refused (`people_only`) unless a later option admits it. An option held at a narrower scope (`own` or `entity` where `all` is named) does not count. `src/command`: 241 of 241. The domain typecheck and lint, and the whole-repo `pnpm lint`, passed.
 
 Checks:
 - RP1b's two domain suites and RP1a's `reports-export.test.ts`: 36 of 36.
