@@ -210,7 +210,7 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['step', 'code'],
     ['state', 'code'],
     ['sent', 'yesNo'],
-    // An Aadhaar card's last four digits, as the screens show it; never the whole number.
+    // An identity paper's last four characters, as the screens show them; never the whole number.
     ['lastFour', 'name'],
     ['at', 'time'],
   ],

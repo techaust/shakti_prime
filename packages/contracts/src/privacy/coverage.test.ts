@@ -62,6 +62,10 @@ describe('PRIVACY_COVERAGE', () => {
       if (side.fate === 'kept') {
         expect(PRIVACY_KEPT_RECORDS, name).toContain(side.record);
         expect(PRIVACY_KEPT_REASONS, name).toContain(side.reason);
+        if (side.withoutScheme !== undefined) {
+          expect(side.reason, name).toBe('government_records');
+          expect(PRIVACY_KEPT_REASONS, name).toContain(side.withoutScheme);
+        }
       }
       if (side.fate === 'erased' && side.record !== null) {
         expect(PRIVACY_ERASED_RECORDS, name).toContain(side.record);
@@ -131,6 +135,47 @@ describe('unaccountedPersonColumns', () => {
         'contact_phone',
       ]),
     ).toEqual(['captured_lat', 'body_masked', 'transcript', 'contact_phone']);
+  });
+
+  it('names a person’s column on a table with a side that no fate names (review 2)', () => {
+    const contacts = {
+      table: 'x',
+      customer: {
+        fate: 'erased',
+        erase: ['name', 'notes'],
+        record: 'people',
+        copy: { part: 'people' },
+      },
+    } as const;
+    expect(unaccountedPersonColumns(contacts, ['id', 'name', 'alt_phone', 'owner_email'])).toEqual([
+      'alt_phone',
+      'owner_email',
+    ]);
+    const kept = {
+      table: 'x',
+      staff: {
+        fate: 'kept',
+        record: 'attendance',
+        reason: 'staff_records',
+        copy: { part: 'attendance' },
+      },
+      keeps: { lat: 'where the check-in was made, kept with it' },
+    } as const;
+    expect(
+      unaccountedPersonColumns(kept, [
+        'lat',
+        'customer_phone',
+        'mobile_no',
+        'aadhaar_last4',
+        'dob',
+      ]),
+    ).toEqual(['customer_phone', 'mobile_no', 'aadhaar_last4', 'dob']);
+    // Rows erased whole, or left to a rule, take every column with them.
+    const gone = {
+      table: 'x',
+      customer: { fate: 'erased', erase: 'rows', record: null, copy: { leftOut: 'internal_note' } },
+    } as const;
+    expect(unaccountedPersonColumns(gone, ['name', 'body_text'])).toEqual([]);
   });
 
   it('counts as a person reference only an id column, and the employee as staff', () => {

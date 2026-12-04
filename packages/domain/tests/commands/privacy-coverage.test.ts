@@ -37,6 +37,25 @@ import { PRIVACY_EXPORT_COLUMNS } from '../../src/privacy/export';
 afterAll(closeDb);
 
 /**
+ * Tables the register keeps under a record that the answer counts by another table's rows: the
+ * customer by its record, a delivery's challan and e-way bill with it, a subsidy application's
+ * gates, history and packs with it, an identity paper with its document, a payment received
+ * through its milestone (assumption 7) and a quote's versions with the quote.
+ */
+const NOT_COUNTED = new Set<string>([
+  'account_contacts',
+  'account_entities',
+  'delivery_challans',
+  'eway_bills',
+  'subsidy_gates',
+  'subsidy_gate_events',
+  'discom_packs',
+  'identity_documents',
+  'payments',
+  'quote_versions',
+]);
+
+/**
  * DP1b's proof (docs/runs/phase7/dp1b-privacy-coverage.md, point 2): every entry of the privacy
  * register, on the coverage fixture's rows. A lead's erasure empties every `erased` entry, keeps
  * every `kept` entry unchanged and names it with its reason, and leaves each `ownRule` entry to
@@ -167,7 +186,13 @@ function check(
         if (JSON.stringify(old) !== JSON.stringify(row)) {
           problems.push(`${name}: kept row ${key} changed`);
         }
-        if (!answer.kept.some((k) => k.record === side.record && k.reason === side.reason)) {
+        if (
+          !answer.kept.some(
+            (k) =>
+              k.record === side.record &&
+              (k.reason === side.reason || k.reason === side.withoutScheme),
+          )
+        ) {
           problems.push(`${name}: the answer names no ${side.record} kept for ${side.reason}`);
         }
         break;
@@ -182,6 +207,36 @@ function check(
       }
       case 'byPurpose':
         break;
+    }
+  }
+  return problems;
+}
+
+/**
+ * Each kept line's count against the fixture's rows (review 7): the rows of the tables the
+ * register keeps under that record, as the answer counts them.
+ */
+function keptCountProblems(
+  tables: Record<string, PrivacyFixtureRows>,
+  answer: Answer,
+  extra: Readonly<Record<string, number>>,
+): string[] {
+  const expected = new Map<string, number>();
+  for (const entry of PRIVACY_COVERAGE) {
+    const side = entry.customer;
+    if (side?.fate !== 'kept' || NOT_COUNTED.has(entry.table)) continue;
+    const n = tables[entry.table]?.subject.length ?? 0;
+    expected.set(side.record, (expected.get(side.record) ?? 0) + n);
+  }
+  const problems: string[] = [];
+  for (const [record, n] of expected) {
+    const counted = answer.kept
+      .filter((k) => k.record === record)
+      .reduce((sum, k) => sum + k.count, 0);
+    if (counted !== n + (extra[record] ?? 0)) {
+      problems.push(
+        `${record}: the answer counts ${String(counted)}, the fixture holds ${String(n)}`,
+      );
     }
   }
   return problems;
@@ -291,16 +346,27 @@ describe('the copy of a customer’s person', () => {
     // Company 2's paper about the same customer is not in company 1's copy.
     const filed = (copy.documents ?? []).filter((r) => r.entry === 'paper_filed');
     expect(filed.map((r) => r.kind)).toEqual(['identity_proof']);
-    // An Aadhaar card by its last four digits; no cost, margin, rate or bank detail anywhere.
-    expect(copy.documents).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ entry: 'identity_paper', lastFour: '4321' }),
-      ]),
-    );
+    // An Aadhaar card and a PAN by their last four digits (review 5); never the bank detail, and
+    // no cost, margin, rate or bank detail anywhere.
+    expect(
+      (copy.documents ?? [])
+        .filter((r) => r.entry === 'identity_paper')
+        .map((r) => [r.kind, r.lastFour]),
+    ).toEqual([
+      ['aadhaar', '4321'],
+      ['PAN', '5678'],
+    ]);
+    expect(text).not.toContain('9012');
     expect(text).not.toMatch(/"(rate|cost|margin|unitRate|bank|policyLimit|amountCost)"/);
     expect(copy.payments?.map((r) => Object.keys(r).sort().join(','))).toEqual(
       expect.arrayContaining(['amount,order,paidOn,source', 'amount,order,remindedOn']),
     );
+  });
+
+  it('gives a lead of a customer with one person its signer and identity papers', async () => {
+    const copy = await copyOf({ kind: 'lead', id: fx.customer.leadId });
+    expect(copy.signatures).toHaveLength(1);
+    expect((copy.documents ?? []).filter((r) => r.entry === 'identity_paper')).toHaveLength(2);
   });
 
   it('records each part’s rows in its audit row, the phones part too', async () => {
@@ -388,6 +454,34 @@ describe('the erasure of a customer’s lead', () => {
       ),
     );
     expect(problems).toEqual([]);
+    // Beyond the subject's own rows the answer counts company 2's paper of the customer (counts
+    // span the companies, as DP1's do), the staff fixture's visits on the project, and the cases
+    // this file logged about the person before this one.
+    const [cases] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from privacy_requests
+         where (contact_id = ${fx.customer.contactId} or opportunity_id = ${fx.customer.leadId})
+           and id <> ${requestId}`,
+    );
+    const staffVisits =
+      (fx.staffRows.schedule_slots?.subject.length ?? 0) +
+      (fx.staffRows.schedule_slots?.control.length ?? 0);
+    expect(
+      keptCountProblems(fx.customerRows, done.erasure, {
+        documents: 1,
+        visits: staffVisits,
+        privacy_requests: (cases?.n ?? 0) - (fx.customerRows.privacy_requests?.subject.length ?? 0),
+      }),
+    ).toEqual([]);
+
+    // The fixture's project is under no subsidy scheme: its records are kept with the project,
+    // and only the subsidy application for the scheme (review 6).
+    const reasonOf = (record: string) =>
+      done.erasure.kept.filter((k) => k.record === record).map((k) => k.reason);
+    expect(reasonOf('surveys')).toEqual(['tax_records']);
+    expect(reasonOf('site_photos')).toEqual(['tax_records']);
+    expect(reasonOf('documents')).toEqual(['tax_records']);
+    expect(reasonOf('subsidy')).toEqual(['government_records']);
 
     // The masked copy of the paper sent and never filed is erased with its intake, in its company.
     const [copyFile] = await asMigrator(
@@ -471,7 +565,7 @@ describe('the erasure of someone on the staff', () => {
 });
 
 describe('one person of a customer with others', () => {
-  it('copies none of the other person’s papers or visit times, and erases none of their records', async () => {
+  it('copies none of the other person’s papers, visit times, signatures or identity papers, and erases none of their records', async () => {
     const shared = await seedPrivacySharedCustomer();
     const copy = await copyOf({ kind: 'contact', id: shared.customer.contactId });
     const text = JSON.stringify(copy);
@@ -489,6 +583,13 @@ describe('one person of a customer with others', () => {
         part,
       ).toEqual([]);
     }
+
+    // The lead's copy names no signer and no identity paper, either of which may be the other
+    // person's (review 3).
+    const leadCopy = await copyOf({ kind: 'lead', id: shared.customer.leadId });
+    expect(leadCopy.signatures ?? []).toEqual([]);
+    expect((leadCopy.documents ?? []).filter((r) => r.entry === 'identity_paper')).toEqual([]);
+    expect(leadCopy.projects).toHaveLength(1);
 
     const tables: Record<string, PrivacyFixtureRows> = Object.fromEntries(
       Object.entries(shared.second.rows).map(([t, keys]) => [
@@ -512,7 +613,9 @@ describe('a customer erased whole', () => {
     const owner = exec.id;
     const ids = { account: newId(), contact: newId(), lead: newId() };
     const docs = [newId(), newId()];
-    const files = [newId(), newId(), newId()];
+    // Two filed papers' files (company 1 and company 2), the identity paper's masked copy, and an
+    // upload for the customer never filed (review 1).
+    const files = [newId(), newId(), newId(), newId()];
     const notice = newId();
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -569,6 +672,7 @@ describe('a customer erased whole', () => {
         select id, entity_id, bytes_pending as pending, deleted_at is not null as deleted from files
          where id in ${m(files)} order by entity_id, id`,
     );
+    expect(marked).toHaveLength(4);
     expect(marked.every((f) => f.pending && f.deleted)).toBe(true);
     const given = await erasedFilesOf(requestId);
     expect(given.map((f) => [f.id, f.entityId]).sort()).toEqual(

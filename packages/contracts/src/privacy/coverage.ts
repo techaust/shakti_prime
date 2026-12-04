@@ -94,6 +94,11 @@ export type PrivacyFate =
       readonly fate: 'kept';
       readonly record: PrivacyKeptRecord;
       readonly reason: PrivacyKeptReason;
+      /**
+       * The reason for the rows of a project under no subsidy scheme, when `reason` holds only
+       * under one (`government_records`; review 6).
+       */
+      readonly withoutScheme?: PrivacyKeptReason;
       readonly erasedWhole?: PrivacyErase;
     }
   | {
@@ -118,8 +123,13 @@ export interface PrivacyCoverageEntry {
   readonly customer?: PrivacySideCoverage;
   readonly staff?: PrivacySideCoverage;
   readonly thirdParty?: { readonly reason: PrivacyKeptReason; readonly note: string };
-  /** Columns that look like a person's data or refer to a person, each with why it passes. */
+  /** Columns that look like a person's data or refer to a person but hold none, each with why. */
   readonly checked?: Readonly<Record<string, string>>;
+  /**
+   * Columns of a person's data that stay with the row, which no side's fate empties, each with
+   * why (review 2: a person's column on a table with a side is named, in a fate or here).
+   */
+  readonly keeps?: Readonly<Record<string, string>>;
   /** For a table with no side: what it holds. */
   readonly holds?: string;
 }
@@ -138,10 +148,13 @@ function kept(
   record: PrivacyKeptRecord,
   reason: PrivacyKeptReason,
   copy: PrivacyCopy,
-  extra: { erasedWhole?: PrivacyErase; note?: string } = {},
+  extra: { erasedWhole?: PrivacyErase; withoutScheme?: PrivacyKeptReason; note?: string } = {},
 ): PrivacySideCoverage {
   return { fate: 'kept', record, reason, copy, ...extra };
 }
+
+/** Kept for the subsidy scheme when the project has one, otherwise with the project. */
+const BY_SCHEME = { withoutScheme: 'tax_records' } as const;
 
 /** A person no subject kind names, kept with the record that names them. */
 function thirdParty(
@@ -239,6 +252,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   {
     table: 'attendance_events',
+    keeps: {
+      lat: 'where the check-in was made, kept with the attendance record',
+      lng: 'where the check-in was made, kept with the attendance record',
+    },
     staff: kept('attendance', 'staff_records', part('attendance')),
     checked: {
       customer_site_id:
@@ -316,7 +333,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     staff: staffRecord(out('work_record'), 'a crew the person leads'),
     checked: { name: 'the crew’s name' },
   },
-  { table: 'customer_loans', customer: kept('loans', 'payments', part('loans')) },
+  {
+    table: 'customer_loans',
+    checked: { lender_name: 'the lending bank’s or company’s name, not a person' },
+    customer: kept('loans', 'payments', part('loans')),
+  },
   { table: 'customer_merges', holds: 'the ids of two customer records merged into one' },
   {
     table: 'customer_sites',
@@ -336,6 +357,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'dispatch_serials', holds: 'the serial numbers of a dispatch' },
   {
     table: 'dispatches',
+    keeps: {
+      driver_name: 'the driver’s, a third party kept with the dispatch (point 8)',
+      driver_phone: 'the driver’s, a third party kept with the dispatch (point 8)',
+    },
     customer: kept('dispatches', 'tax_records', part('dispatches')),
     thirdParty: thirdParty(
       'tax_records',
@@ -353,14 +378,17 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   {
     table: 'document_requests',
-    customer: kept('documents', 'government_records', part('documents')),
+    customer: kept('documents', 'government_records', part('documents'), BY_SCHEME),
   },
   { table: 'document_requirements', holds: SETTING },
   { table: 'document_sequences', holds: SETTING },
   { table: 'document_settings', holds: SETTING },
   {
     table: 'documents',
-    customer: kept('documents', 'government_records', part('documents'), { erasedWhole: 'rows' }),
+    customer: kept('documents', 'government_records', part('documents'), {
+      ...BY_SCHEME,
+      erasedWhole: 'rows',
+    }),
   },
   {
     table: 'duplicate_candidates',
@@ -370,7 +398,14 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       opportunity_id: 'a lead’s id, with no personal value of its own',
     },
   },
-  { table: 'employees', staff: staffRecord(part('employee')) },
+  {
+    table: 'employees',
+    keeps: {
+      name: 'the staff record, kept (DP1’s assumption 8)',
+      phone: 'the staff record, kept (DP1’s assumption 8)',
+    },
+    staff: staffRecord(part('employee')),
+  },
   {
     table: 'entities',
     holds: 'the companies of the group',
@@ -405,7 +440,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'idempotency_keys', customer: ownRule('idempotency_purge', out('no_personal_value')) },
   {
     table: 'identity_documents',
-    customer: kept('documents', 'government_records', part('documents'), { erasedWhole: 'rows' }),
+    customer: kept('documents', 'government_records', part('documents'), {
+      ...BY_SCHEME,
+      erasedWhole: 'rows',
+    }),
   },
   {
     table: 'import_jobs',
@@ -473,7 +511,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     holds: 'the banks and lenders of loans',
     checked: { name: 'a lender’s name' },
   },
-  { table: 'mobile_devices', staff: staffRecord() },
+  {
+    table: 'mobile_devices',
+    keeps: { name: 'the name of a staff member’s phone, kept with their sign-in record' },
+    staff: staffRecord(),
+  },
   { table: 'notification_preferences', staff: staffRecord() },
   {
     table: 'notifications',
@@ -528,6 +570,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   {
     table: 'privacy_contacts',
+    keeps: {
+      name: 'the grievance officer the company publishes (point 8)',
+      email: 'the grievance officer the company publishes (point 8)',
+      phone: 'the grievance officer the company publishes (point 8)',
+    },
     thirdParty: thirdParty(
       'audit_trail',
       'the grievance officer the company publishes, as the client names them',
@@ -549,6 +596,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'project_milestones', holds: 'the steps of a project and their states' },
   {
     table: 'project_signatures',
+    keeps: { signer_name: 'the signer’s name, kept as proof of the handover' },
     customer: kept('signatures', 'handover_proof', part('signatures')),
   },
   { table: 'projects', customer: kept('projects', 'tax_records', part('projects')) },
@@ -599,7 +647,13 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     staff: staffRecord(out('work_record'), 'the engineer’s work schedule'),
   },
   { table: 'serials', customer: kept('serials', 'stock_ledger', part('serials')) },
-  { table: 'sessions', staff: staffRecord() },
+  {
+    table: 'sessions',
+    keeps: {
+      ip_address: 'the network address of a staff member’s sign-in, kept with it until it ends',
+    },
+    staff: staffRecord(),
+  },
   { table: 'shifts', holds: SETTING, checked: { name: 'a shift’s name' } },
   {
     table: 'sizings',
@@ -613,6 +667,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'stock_valuation_checks', holds: STOCK },
   {
     table: 'subsidy_applications',
+    keeps: { consumer_no: 'the electricity connection’s number, kept for the subsidy scheme' },
     customer: kept('subsidy', 'government_records', part('subsidy')),
   },
   {
@@ -622,9 +677,12 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'subsidy_gates', customer: kept('subsidy', 'government_records', part('subsidy')) },
   {
     table: 'survey_photos',
-    customer: kept('site_photos', 'government_records', part('site_photos')),
+    customer: kept('site_photos', 'government_records', part('site_photos'), BY_SCHEME),
   },
-  { table: 'surveys', customer: kept('surveys', 'government_records', part('surveys')) },
+  {
+    table: 'surveys',
+    customer: kept('surveys', 'government_records', part('surveys'), BY_SCHEME),
+  },
   { table: 'tags', holds: SETTING, checked: { name: 'a tag’s name' } },
   { table: 'tally_connector_companies', holds: 'the Tally companies a connector reads' },
   {
@@ -635,6 +693,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'tally_cursors', holds: 'how far each Tally company was read' },
   {
     table: 'tally_ledgers',
+    keeps: {
+      name: 'the ledger as the accountant’s books in Tally hold it, read-only here',
+      gstin: 'the ledger as the accountant’s books in Tally hold it, read-only here',
+    },
     customer: kept('accounts', 'tax_records', out('tally_mirror'), {
       note: 'the customer’s ledger in Tally, by its GSTIN',
     }),
@@ -653,6 +715,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'tally_voucher_tombstones', holds: 'the Tally vouchers deleted in Tally, by id' },
   {
     table: 'tally_vouchers',
+    keeps: {
+      party_name: 'the voucher as the accountant’s books in Tally hold it, read-only here',
+      payload_json: 'the voucher as the accountant’s books in Tally hold it, read-only here',
+    },
     customer: kept('accounts', 'tax_records', out('tally_mirror'), {
       note: 'the vouchers linked to the customer’s orders',
     }),
@@ -664,13 +730,27 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'teams', holds: SETTING, checked: { name: 'a team’s name' } },
   {
     table: 'unavailability',
-    staff: staffRecord(part('attendance'), 'the person’s time away'),
+    staff: kept('attendance', 'staff_records', part('attendance'), {
+      note: 'the person’s time away',
+    }),
   },
   { table: 'user_entity_roles', staff: staffRecord() },
   { table: 'user_two_factor', staff: staffRecord() },
-  { table: 'users', staff: staffRecord() },
+  {
+    table: 'users',
+    keeps: {
+      name: 'the staff member’s sign-in record, kept (DP1’s assumption 8)',
+      email: 'the staff member’s sign-in record, kept (DP1’s assumption 8)',
+      phone: 'the staff member’s sign-in record, kept (DP1’s assumption 8)',
+    },
+    staff: staffRecord(),
+  },
   {
     table: 'vendor_contacts',
+    keeps: {
+      name: 'a supplier’s people, a third party kept with the supplier (point 8)',
+      email: 'a supplier’s people, a third party kept with the supplier (point 8)',
+    },
     thirdParty: thirdParty('tax_records', 'a supplier’s people, kept with the supplier'),
   },
   { table: 'vendor_quotes', holds: STOCK },
@@ -753,6 +833,7 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
   {
     purpose: 'survey_photo',
     customer: kept('site_photos', 'government_records', part('site_photos'), {
+      ...BY_SCHEME,
       note: 'listed with its place, never the image',
     }),
   },
@@ -766,6 +847,7 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
   {
     purpose: 'customer_document',
     customer: kept('documents', 'government_records', part('documents'), {
+      ...BY_SCHEME,
       erasedWhole: 'rows',
       note: 'an intake’s masked copy never filed is erased; never the file in a copy',
     }),
@@ -839,6 +921,8 @@ const PERSON_DATA_NAMES = new Set([
   'phone',
   'email',
   'address',
+  'dob',
+  'last4',
   'village',
   'pin',
   'lat',
@@ -861,16 +945,40 @@ export function isPersonDataColumn(column: string): boolean {
     PERSON_DATA_NAMES.has(column) ||
     column.endsWith('_name') ||
     column.endsWith('_phone') ||
+    column.endsWith('_email') ||
+    column.endsWith('_address') ||
+    column.startsWith('mobile') ||
+    column.startsWith('aadhaar') ||
     column.startsWith('captured_') ||
     column.startsWith('body') ||
     column.startsWith('transcript')
   );
 }
 
+/** True when a side's fate says what happens to the column: its rows go, or it is named. */
+function fateCovers(side: PrivacySideCoverage | undefined, column: string): boolean {
+  if (side === undefined) return false;
+  const names = (erase: PrivacyErase | undefined): boolean =>
+    erase === 'rows' ||
+    (erase !== undefined && erase.some((c) => c === column || c.startsWith(`${column}.`)));
+  switch (side.fate) {
+    case 'erased':
+      return names(side.erase);
+    case 'anonymised':
+      return side.columns.includes(column);
+    case 'kept':
+      return names(side.erasedWhole);
+    case 'ownRule':
+    case 'byPurpose':
+      return true;
+  }
+}
+
 /**
  * The person-shaped columns of a table its entry does not account for: a reference to a side the
- * entry does not declare, or a person's data in a table with no side, unless the entry names the
- * column under `checked`.
+ * entry does not declare, or a person's data that no side's fate names (every column goes with
+ * erased rows, a rule or a file's purpose), unless the entry names the column under `checked`
+ * (no person's data) or `keeps` (a person's data kept with the row, with why).
  */
 export function unaccountedPersonColumns(
   entry: PrivacyCoverageEntry,
@@ -880,11 +988,14 @@ export function unaccountedPersonColumns(
     customer: entry.customer !== undefined,
     staff: entry.staff !== undefined,
   };
-  const anySide = declared.customer || declared.staff || entry.thirdParty !== undefined;
   return columns.filter((column) => {
-    if (entry.checked?.[column] !== undefined) return false;
+    if (entry.checked?.[column] !== undefined || entry.keeps?.[column] !== undefined) return false;
     const side = PERSON_REFERENCE_COLUMNS[column];
     if (side !== undefined) return !declared[side];
-    return isPersonDataColumn(column) && !anySide;
+    return (
+      isPersonDataColumn(column) &&
+      !fateCovers(entry.customer, column) &&
+      !fateCovers(entry.staff, column)
+    );
   });
 }

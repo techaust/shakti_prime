@@ -34,6 +34,9 @@ begin
   if app.user_id() is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
   end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
   v_erased_whole := array(select a from pg_catalog.unnest(p_full) a
                            where not (a = any (p_kept_accounts)));
   v_projects := array(select pj.id from public.projects pj where pj.account_id = any (p_full));
@@ -53,10 +56,14 @@ begin
     union all select x.id::text from public.subsidy_gates x where x.project_id = any (v_projects)
     union all select x.id::text from public.discom_packs x where x.project_id = any (v_projects));
 
-  -- The files erased: the papers of a customer erased whole, and the copies of the papers sent
-  -- that were never filed (their WhatsApp source is erased with the chat's media).
+  -- The files erased: the papers of a customer erased whole, filed or not (an upload for the
+  -- customer that was never filed still names them), and the copies of the papers sent that were
+  -- never filed (their WhatsApp source is erased with the chat's media).
   v_files := array(
     select d.file_id from public.documents d where d.id = any (v_documents)
+    union select f.id from public.files f
+     where f.purpose = 'customer_document' and f.account_id = any (v_erased_whole)
+       and f.deleted_at is null
     union select i.masked_file_id from public.identity_documents i
      where i.document_id = any (v_documents)
     union select i.masked_file_id from public.document_intakes i
@@ -80,17 +87,34 @@ begin
   v_counts := v_counts || pg_catalog.jsonb_build_object('visit_offers', v_n);
 
   v_kept := array_to_json(array_remove(array[
+    -- A record of a project under a subsidy scheme is kept for the scheme; any other is kept with
+    -- the project, for the tax records.
     (select pg_catalog.jsonb_build_object('record', 'surveys', 'count', pg_catalog.count(*), 'reason', 'government_records')
-       from public.surveys x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
+       from public.surveys x join public.projects pj on pj.id = x.project_id
+      where x.project_id = any (v_projects) and pj.scheme <> 'none' having pg_catalog.count(*) > 0),
+    (select pg_catalog.jsonb_build_object('record', 'surveys', 'count', pg_catalog.count(*), 'reason', 'tax_records')
+       from public.surveys x join public.projects pj on pj.id = x.project_id
+      where x.project_id = any (v_projects) and pj.scheme = 'none' having pg_catalog.count(*) > 0),
     (select pg_catalog.jsonb_build_object('record', 'site_photos', 'count', pg_catalog.count(*), 'reason', 'government_records')
-       from public.survey_photos x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
+       from public.survey_photos x join public.projects pj on pj.id = x.project_id
+      where x.project_id = any (v_projects) and pj.scheme <> 'none' having pg_catalog.count(*) > 0),
+    (select pg_catalog.jsonb_build_object('record', 'site_photos', 'count', pg_catalog.count(*), 'reason', 'tax_records')
+       from public.survey_photos x join public.projects pj on pj.id = x.project_id
+      where x.project_id = any (v_projects) and pj.scheme = 'none' having pg_catalog.count(*) > 0),
     (select pg_catalog.jsonb_build_object('record', 'signatures', 'count', pg_catalog.count(*), 'reason', 'handover_proof')
        from public.project_signatures x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'documents', 'count', pg_catalog.sum(n), 'reason', 'government_records')
-       from (select pg_catalog.count(*) as n from public.documents x where x.account_id = any (p_full)
+    (select pg_catalog.jsonb_build_object('record', 'documents', 'count', pg_catalog.count(*), 'reason', 'government_records')
+       from (select x.project_id from public.documents x where x.account_id = any (p_full)
              union all
-             select pg_catalog.count(*) from public.document_requests x where x.account_id = any (p_full)) c
-     having pg_catalog.sum(n) > 0),
+             select x.project_id from public.document_requests x where x.account_id = any (p_full)) x
+       left join public.projects pj on pj.id = x.project_id
+      where coalesce(pj.scheme, 'none') <> 'none' having pg_catalog.count(*) > 0),
+    (select pg_catalog.jsonb_build_object('record', 'documents', 'count', pg_catalog.count(*), 'reason', 'tax_records')
+       from (select x.project_id from public.documents x where x.account_id = any (p_full)
+             union all
+             select x.project_id from public.document_requests x where x.account_id = any (p_full)) x
+       left join public.projects pj on pj.id = x.project_id
+      where coalesce(pj.scheme, 'none') = 'none' having pg_catalog.count(*) > 0),
     (select pg_catalog.jsonb_build_object('record', 'visits', 'count', pg_catalog.count(*), 'reason', 'tax_records')
        from public.schedule_slots x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
     (select pg_catalog.jsonb_build_object('record', 'subsidy', 'count', pg_catalog.count(*), 'reason', 'government_records')
@@ -125,6 +149,9 @@ begin
   if app.user_id() is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
   end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
   return pg_catalog.jsonb_build_object(
     'erased', '{}'::jsonb,
     'kept', array_to_json(array_remove(array[
@@ -148,6 +175,9 @@ create or replace function app.erase_privacy_finance(p_entity smallint, p_full u
 begin
   if app.user_id() is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
   end if;
   return pg_catalog.jsonb_build_object(
     'erased', '{}'::jsonb,
@@ -205,6 +235,9 @@ declare
 begin
   if app.user_id() is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
   end if;
   if p_employee is not null then
     select e.user_id into v_user from public.employees e
@@ -380,6 +413,9 @@ begin
   select c.name into v_name from public.contacts c where c.id = r.contact_id;
   v_threads := array(select x.id from public.whatsapp_threads x
                       where x.account_id = any (v_full) or x.contact_phone_id = any (v_phone_ids));
+  -- DP1b (review 8): the chats are locked, in id order, before anything on them is erased, so a
+  -- message or a paper the WhatsApp path adds at the same time waits for the erasure.
+  perform 1 from public.whatsapp_threads x where x.id = any (v_threads) order by x.id for update;
   -- The calls to the erased people's numbers, whatever lead they were on.
   v_person_calls := array(select pc.id from public.provider_calls pc
                            where pc.contact_phone_id = any (v_phone_ids));
@@ -984,14 +1020,17 @@ begin
                       from public.survey_photos sp
                       join public.files f on f.id = sp.file_id and f.entity_id = sp.entity_id
                      where sp.entity_id = p_entity and sp.project_id = any (v_projects)),
-    -- The signer's name and the day, never the image.
+    -- The signer's name and the day, never the image; for a lead, only when its customer has the
+    -- one person (review 3: a signer may be another person of the customer).
     'signatures', (select coalesce(jsonb_agg(jsonb_build_object(
                      'signer', g.signer_name, 'at', g.created_at) order by g.created_at, g.id),
                      '[]'::jsonb)
                      from public.project_signatures g
-                    where g.entity_id = p_entity and g.project_id = any (v_projects)),
+                    where g.entity_id = p_entity and g.project_id = any (v_projects)
+                      and (v_customer_wide or pg_catalog.cardinality(v_contacts) > 0)),
     -- Each paper asked for, each paper the person sent on their chats, each paper filed, and an
-    -- Aadhaar card by its last four digits; never a file, and never a bank detail.
+    -- identity paper by its kind and last four digits (for a lead, only when its customer has the
+    -- one person); never a file, and never a bank detail.
     'documents', (select coalesce(jsonb_agg(jsonb_build_object(
                     'entry', 'request', 'step', q.step_key, 'at', q.requested_at,
                     'sent', q.sent_at is not null) order by q.requested_at, q.id), '[]'::jsonb)
@@ -1012,11 +1051,13 @@ begin
                      and (d.project_id = any (v_projects)
                           or (v_customer_wide and d.account_id = any (v_accounts))))
               || (select coalesce(jsonb_agg(jsonb_build_object(
-                    'entry', 'identity_paper', 'kind', x.kind, 'lastFour', x.last4,
+                    'entry', 'identity_paper',
+                    'kind', case x.kind when 'pan' then 'PAN' else x.kind end, 'lastFour', x.last4,
                     'at', x.created_at) order by x.created_at, x.id), '[]'::jsonb)
                     from public.identity_documents x
                     join public.documents d on d.id = x.document_id and d.entity_id = x.entity_id
-                   where x.entity_id = p_entity and x.kind = 'aadhaar' and d.unfiled_at is null
+                   where x.entity_id = p_entity and x.kind <> 'bank_proof' and d.unfiled_at is null
+                     and (v_customer_wide or pg_catalog.cardinality(v_contacts) > 0)
                      and (d.project_id = any (v_projects)
                           or (v_customer_wide and d.account_id = any (v_accounts)))),
     -- The visit times offered on the person's chats, and the project's visits.

@@ -480,8 +480,8 @@ async function customer(
             '2098-06-04T04:00:00Z', '2098-06-04T06:00:00Z', '2098-06-05T00:00:00Z', ${o})`;
   add(rows, 'visit_offers', offer);
 
-  // The papers: one asked for, one filed (an Aadhaar card, by its last four), one sent and never
-  // filed, and one of company 2 for the same customer.
+  // The papers: one asked for, one filed (an Aadhaar card and a PAN, by their last four, and a
+  // bank detail), one sent and never filed, and one of company 2 for the same customer.
   await tx`insert into document_requests (id, entity_id, project_id, account_id, step_key, requirement_keys,
                                           requested_on, requested_by, send_outcome, thread_id, message_id,
                                           sent_at)
@@ -499,6 +499,15 @@ async function customer(
                                            masked_file_id, created_by)
     values (${identity}, 1, ${ids.account}, ${ids.document}, 'aadhaar', '4321', ${paperFile}, ${o})`;
   add(rows, 'identity_documents', identity);
+  // The same paper's PAN, which the copy lists by its last four, and a bank detail it never lists.
+  const pan = newId();
+  const bank = newId();
+  await tx`insert into identity_documents (id, entity_id, account_id, document_id, kind, last4,
+                                           masked_file_id, created_by)
+    values (${pan}, 1, ${ids.account}, ${ids.document}, 'pan', '5678', ${paperFile}, ${o}),
+           (${bank}, 1, ${ids.account}, ${ids.document}, 'bank_proof', '9012', ${paperFile}, ${o})`;
+  add(rows, 'identity_documents', pan);
+  add(rows, 'identity_documents', bank);
   const sent = await file(tx, rows, o, 'whatsapp_media', { track: false });
   const sentMessage = newId();
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
@@ -743,7 +752,13 @@ async function customer(
  * with a receipt, incentives, notices, work schedule, crew, Ask Shakti and spoken requests, and an
  * earlier case about them.
  */
-async function employee(tx: Tx, s: Shared, label: string): Promise<PrivacyEmployee> {
+/** Someone on the staff, whose assignment and visit are on `projectId` (the customer's). */
+async function employee(
+  tx: Tx,
+  s: Shared,
+  label: string,
+  projectId: string,
+): Promise<PrivacyEmployee> {
   const rows: Record<string, string[]> = {};
   const o = s.owner;
   const marker = `Privacy staff ${label} ${s.tag}`;
@@ -825,18 +840,16 @@ async function employee(tx: Tx, s: Shared, label: string): Promise<PrivacyEmploy
   await tx`insert into crew_members (id, entity_id, crew_id, person_id, created_by)
     values (${member}, 1, ${crew}, ${userId}, ${o})`;
   add(rows, 'crew_members', member);
-  const [project] = await tx<{ id: string }[]>`
-    select id from projects where template_version_id = ${s.template} order by id limit 1`;
   const assignment = newId();
   await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
-    values (${assignment}, 1, ${project?.id ?? null}, ${userId}, ${o})`;
+    values (${assignment}, 1, ${projectId}, ${userId}, ${o})`;
   add(rows, 'project_assignments', assignment);
   const [step] = await tx<{ id: string }[]>`
-    select id from project_milestones where project_id = ${project?.id ?? null} limit 1`;
+    select id from project_milestones where project_id = ${projectId} limit 1`;
   const slot = newId();
   await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at,
                                        ends_at, proposed_by, created_by)
-    values (${slot}, 1, ${project?.id ?? null}, ${step?.id ?? null}, ${userId}, '2098-07-01T04:00:00Z',
+    values (${slot}, 1, ${projectId}, ${step?.id ?? null}, ${userId}, '2098-07-01T04:00:00Z',
             '2098-07-01T06:00:00Z', ${o}, ${o})`;
   add(rows, 'schedule_slots', slot);
   const away = newId();
@@ -964,8 +977,8 @@ export async function seedPrivacySubjects(): Promise<PrivacySubjectsFixture> {
       const s = await shared(tx);
       const subject = await customer(tx, s, 'subject');
       const control = await customer(tx, s, 'control');
-      const staff = await employee(tx, s, 'subject');
-      const controlStaff = await employee(tx, s, 'control');
+      const staff = await employee(tx, s, 'subject', subject.projectId);
+      const controlStaff = await employee(tx, s, 'control', subject.projectId);
       return {
         owner: s.owner,
         customer: subject,

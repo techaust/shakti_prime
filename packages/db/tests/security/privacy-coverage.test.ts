@@ -62,6 +62,31 @@ function problems(tables: readonly CatalogueTable[]): {
   return { unclassified, columns };
 }
 
+/** What `probe` finds inside a transaction that is then rolled back. */
+async function rolledBack<T>(probe: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+  return asMigrator(async (m) => {
+    let seen: { value: T } | undefined;
+    await m
+      .begin(async (tx) => {
+        seen = { value: await probe(tx) };
+        throw new Error('rolled back');
+      })
+      .catch((e: unknown) => {
+        if (!(e instanceof Error) || e.message !== 'rolled back') throw e;
+      });
+    if (seen === undefined) throw new Error('the probe did not run');
+    return seen.value;
+  });
+}
+
+/** The file purposes `files_purpose_check` allows. */
+async function checkPurposes(sql: postgres.Sql | postgres.TransactionSql): Promise<string[]> {
+  const [check] = await sql<{ def: string }[]>`
+    select pg_get_constraintdef(oid) as def from pg_constraint
+     where conrelid = 'public.files'::regclass and conname = 'files_purpose_check'`;
+  return [...(check?.def ?? '').matchAll(/'([a-z_]+)'::text/g)].map((x) => x[1] ?? '');
+}
+
 describe('the privacy coverage register', () => {
   it('classifies every table of the database, and names only tables that exist', async () => {
     const tables = await asMigrator(catalogueTables);
@@ -110,20 +135,11 @@ describe('the privacy coverage register', () => {
   });
 
   it('fails on a new table with a name and a phone, made and rolled back', async () => {
-    const found = await asMigrator(async (m) => {
-      let seen: ReturnType<typeof problems> | undefined;
-      await m
-        .begin(async (tx) => {
-          await tx`create table public.privacy_guard_probe (id uuid primary key, name text, phone text)`;
-          seen = problems(await catalogueTables(tx));
-          throw new Error('rolled back');
-        })
-        .catch((e: unknown) => {
-          if (!(e instanceof Error) || e.message !== 'rolled back') throw e;
-        });
-      return seen;
+    const found = await rolledBack(async (tx) => {
+      await tx`create table public.privacy_guard_probe (id uuid primary key, name text, phone text)`;
+      return problems(await catalogueTables(tx));
     });
-    expect(found?.unclassified).toEqual(['privacy_guard_probe']);
+    expect(found.unclassified).toEqual(['privacy_guard_probe']);
     // Classified with no side, it still fails on its two columns until they are accounted for.
     const asNone = unaccountedPersonColumns({ table: 'privacy_guard_probe', holds: 'a probe' }, [
       'id',
@@ -133,23 +149,38 @@ describe('the privacy coverage register', () => {
     expect(asNone).toEqual(['name', 'phone']);
   });
 
+  it('fails on a person’s new column on a table with a side, added and rolled back (review 2)', async () => {
+    const found = await rolledBack(async (tx) => {
+      await tx`alter table public.contacts add column alt_phone text`;
+      await tx`alter table public.attendance_events add column customer_phone text`;
+      return problems(await catalogueTables(tx));
+    });
+    expect(found.unclassified).toEqual([]);
+    expect(found.columns).toEqual(['attendance_events.customer_phone', 'contacts.alt_phone']);
+  });
+
   it('classifies every file purpose of the contracts and of files_purpose_check', async () => {
     const classified = new Set<string>(PRIVACY_FILE_COVERAGE.map((e) => e.purpose));
-    expect(FILE_PURPOSES.filter((p) => !classified.has(p))).toEqual([]);
-    const [check] = await asMigrator(
-      (m) => m<{ def: string }[]>`
-        select pg_get_constraintdef(oid) as def from pg_constraint
-         where conrelid = 'public.files'::regclass and conname = 'files_purpose_check'`,
-    );
-    const inCheck = [...(check?.def ?? '').matchAll(/'([a-z_]+)'::text/g)].map((x) => x[1] ?? '');
+    const unclassified = (purposes: readonly string[]) =>
+      purposes.filter((p) => !classified.has(p));
+    expect(unclassified(FILE_PURPOSES)).toEqual([]);
+    const inCheck = await asMigrator(checkPurposes);
     expect(inCheck.length).toBeGreaterThan(0);
-    expect(
-      inCheck.filter((p) => !classified.has(p)),
-      `classify these file purposes in ${REGISTER}`,
-    ).toEqual([]);
-    // A purpose with no entry is named.
-    const withProbe = [...inCheck, 'privacy_guard_probe'];
-    expect(withProbe.filter((p) => !classified.has(p))).toEqual(['privacy_guard_probe']);
+    expect(unclassified(inCheck), `classify these file purposes in ${REGISTER}`).toEqual([]);
+    // A purpose added to the check, in a transaction rolled back, is named.
+    const widened = await rolledBack(async (tx) => {
+      await tx.unsafe(`alter table public.files drop constraint files_purpose_check`);
+      await tx.unsafe(
+        `alter table public.files add constraint files_purpose_check check (purpose in (${[
+          ...inCheck,
+          'privacy_guard_probe',
+        ]
+          .map((p) => `'${p}'`)
+          .join(', ')})) not valid`,
+      );
+      return checkPurposes(tx);
+    });
+    expect(unclassified(widened)).toEqual(['privacy_guard_probe']);
   });
 
   it('names only rules that exist', async () => {
