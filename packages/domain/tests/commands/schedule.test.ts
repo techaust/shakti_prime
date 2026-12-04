@@ -10,6 +10,7 @@ import {
 } from '@shakti/contracts';
 import {
   asMigrator,
+  asOutboxPublisher,
   asPrincipal,
   closeDb,
   createTestTeam,
@@ -664,6 +665,14 @@ describe('projects.slot.confirm, .move and .cancel', () => {
            where aggregate_id = ${proposed.id} and command = 'projects.slot.cancel'`,
       ),
     ).toEqual([{ before: { slotState: 'proposed' } }]);
+    // F5: the confirmed visit's people are told it is off (ids only); a proposed one tells no one.
+    const cancels = (id: string) =>
+      asOutboxPublisher(
+        (p) => p<{ payload: unknown }[]>`select payload_json as payload from outbox_events
+          where aggregate_id = ${id} and type = 'projects.visit.cancelled'`,
+      );
+    expect(await cancels(slot.id)).toEqual([{ payload: { projectId: project.projectId, v: 1 } }]);
+    expect(await cancels(proposed.id)).toEqual([]);
   });
 });
 

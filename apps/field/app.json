@@ -17,6 +17,7 @@
       "expo-secure-store",
       "expo-local-authentication",
       "expo-system-ui",
+      "expo-notifications",
       "./plugins/with-watermelondb-build-config"
     ],
     "experiments": {

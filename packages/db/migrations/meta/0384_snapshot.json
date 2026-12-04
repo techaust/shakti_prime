@@ -1,5 +1,5 @@
 {
-  "id": "2fb0cfcc-f23e-4e92-bdc9-d5564a92effa",
+  "id": "35ba8fb7-0b73-4289-bab6-c5f5d452d6c5",
   "prevId": "5e98c220-8692-4427-9b29-129b88a0a2cc",
   "version": "7",
   "dialect": "postgresql",
@@ -35971,27 +35971,6 @@
           "columns": [
             {
               "expression": "batch_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "stock_movements_entity_moved_idx": {
-          "name": "stock_movements_entity_moved_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "moved_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
