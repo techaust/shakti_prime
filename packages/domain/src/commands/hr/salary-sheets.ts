@@ -13,7 +13,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
-import { istCalendarDate } from '../../numbering/financial-year';
+import { salarySheetMonthClosed } from '../../hr/salary-sheet';
 import { monthEndOf } from '../../queries/finance/stock-valuation';
 import { readSalarySheetContent, salarySheetMonth } from '../../queries/hr/salary-sheets';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -76,7 +76,7 @@ export const issueSalarySheet = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const monthEnd = monthEndOf(input.month);
-    if (monthEnd >= istCalendarDate(ctx.now)) {
+    if (!salarySheetMonthClosed(monthEnd, ctx.now)) {
       throw new DomainError('validation_failed', `month ${input.month} is not over`, {
         reason: 'salary_sheet_month_open',
       });
@@ -186,6 +186,13 @@ export const downloadSalarySheet = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const sheet = await sheetOf(ctx.tx, input.entityId, input.sheetId);
+    // The address's month must be the version's: another month's address answers nothing, and
+    // nothing goes on the trail.
+    if (sheet.monthEnd !== monthEndOf(input.month)) {
+      throw new DomainError('not_found', `salary sheet ${sheet.id} is not of ${input.month}`, {
+        reason: 'salary_sheet_missing',
+      });
+    }
     const f = schema.files;
     const [file] =
       sheet.fileId === null

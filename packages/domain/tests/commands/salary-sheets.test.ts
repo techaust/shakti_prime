@@ -311,6 +311,27 @@ describe('hr.salary_sheet.issue: who may make a sheet', () => {
       await failure(hr, issueSalarySheet, { entityId: E, month: month(1), seenVersion: 1 }),
     ).toMatchObject({ code: 'validation_failed', reason: 'salary_sheet_reason_needed' });
   });
+
+  it("waits for the last day's HR2 windows: refused on the 1st of the next month, open on the 2nd", async () => {
+    const onThe1st = new Date(`${dayOf(2, 1)}T23:00:00+05:30`);
+    const onThe2nd = new Date(`${dayOf(2, 2)}T00:00:00+05:30`);
+    const issueAt = (now: Date) =>
+      asPrincipal(hr, (context) =>
+        runCommand(
+          issueSalarySheet,
+          { context, audit, outbox, now },
+          { entityId: E, month: month(1), seenVersion: 0 },
+        ),
+      ).then(
+        () => undefined,
+        (e: unknown) => (e as { details?: { reason?: unknown } }).details?.reason,
+      );
+    expect(await issueAt(onThe1st)).toBe('salary_sheet_month_open');
+    const checkAt = (now: Date) =>
+      asPrincipal(hr, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(1) }, now));
+    expect((await checkAt(onThe1st)).monthOver).toBe(false);
+    expect((await checkAt(onThe2nd)).monthOver).toBe(true);
+  });
 });
 
 describe('each employee once (PRD HR-04)', () => {
@@ -731,7 +752,11 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
 
   it('downloads nothing before the file is stored', async () => {
     expect(
-      await failure(hr, downloadSalarySheet, { entityId: E, sheetId: sheet.sheet.id }),
+      await failure(hr, downloadSalarySheet, {
+        entityId: E,
+        month: month(M),
+        sheetId: sheet.sheet.id,
+      }),
     ).toMatchObject({ code: 'conflict', reason: 'salary_sheet_file_missing' });
   });
 
@@ -742,7 +767,7 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
         sheetId: sheet.sheet.id,
         ...(command === recordSalarySheetFile
           ? { bucket: 'test', name: 'sheet.xlsx', size: 1, sha256: SHA }
-          : {}),
+          : { month: month(M) }),
       };
       for (const p of [lead, principalFor('agent:copilot', [E])]) {
         expect(await failure(p, command, input)).toMatchObject({
@@ -789,6 +814,7 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
     for (const who of [hr, accounts, exec]) {
       const file = await run<SalarySheetDownloadDto>(who, downloadSalarySheet, {
         entityId: E,
+        month: month(M),
         sheetId: sheet.sheet.id,
       });
       expect(file).toEqual({
@@ -798,6 +824,14 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
         contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });
     }
+    // Another month's address answers nothing, and puts nothing on the trail.
+    expect(
+      await failure(hr, downloadSalarySheet, {
+        entityId: E,
+        month: month(M - 1),
+        sheetId: sheet.sheet.id,
+      }),
+    ).toMatchObject({ code: 'not_found', reason: 'salary_sheet_missing' });
     const rows = await asMigrator(
       (m) => m<{ actor_principal_id: string; after_json: Record<string, unknown> }[]>`
         select actor_principal_id, after_json from audit_logs
@@ -823,6 +857,14 @@ describe('the month list', () => {
     const months = page.items.map((i) => i.month);
     expect(months).toEqual([...months].sort().reverse());
     expect(page.nextCursor).not.toBeNull();
+  });
+
+  it("begins on the 1st with the month before, the month just ended waiting for its last day's windows", async () => {
+    // This file's people joined on 1 January of its year, so its February and March are listed.
+    const newestAt = async (now: Date) =>
+      (await asPrincipal(hr, (ctx) => listSalarySheets(ctx, { entityId: E }, now))).items[0]?.month;
+    expect(await newestAt(new Date(`${dayOf(3, 1)}T23:00:00+05:30`))).toBe(month(1));
+    expect(await newestAt(new Date(`${dayOf(3, 2)}T00:00:00+05:30`))).toBe(month(2));
   });
 
   it('is refused without hr.export', async () => {

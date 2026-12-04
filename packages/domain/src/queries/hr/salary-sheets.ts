@@ -38,6 +38,7 @@ import {
   NOT_EMPLOYED_FIGURES,
   salarySheetChanges,
   salarySheetDayFigures,
+  salarySheetMonthClosed,
 } from '../../hr/salary-sheet';
 import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -465,7 +466,7 @@ export async function checkSalarySheetMonth(
     entityId: input.entityId,
     month: input.month,
     currentVersion: current?.version ?? 0,
-    monthOver: month.monthEnd < istCalendarDate(now),
+    monthOver: salarySheetMonthClosed(month.monthEnd, now),
     peopleCount: month.lines.length,
     changedCount: changed.size,
     warnings: month.warnings,
@@ -482,6 +483,8 @@ function previousMonth(month: string): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
   return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
 }
+
+const DAY_MS = 86_400_000;
 
 const MonthCursor = z.string().regex(/^\d{4}-\d{2}$/);
 
@@ -502,7 +505,9 @@ export async function listSalarySheets(
     first_day: string | null;
   }[];
   const firstMonth = first?.first_day == null ? null : monthOf(first.first_day);
-  const lastOver = previousMonth(monthOf(istCalendarDate(now)));
+  // The newest month closed for its sheet (salarySheetMonthClosed): the month before yesterday's in
+  // India, so on the 1st the month just ended waits for its last day's check-ins.
+  const lastOver = previousMonth(monthOf(istCalendarDate(new Date(now.getTime() - DAY_MS))));
   const start =
     input.cursor === null ? lastOver : previousMonth(decodeCursor(MonthCursor, input.cursor));
   const months: string[] = [];

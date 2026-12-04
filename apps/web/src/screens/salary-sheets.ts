@@ -3,7 +3,6 @@
 // route and their tests share them; a month is `YYYY-MM`, as the contracts take it.
 
 import type { Route } from 'next';
-import { monthIsOver } from './stock-valuation';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -50,11 +49,6 @@ export function salarySheetCursorParam(value: string | string[] | undefined): st
 /** Whether the address asks for the month to be checked (`?check=1`). */
 export function salarySheetCheckParam(value: string | string[] | undefined): boolean {
   return value === '1';
-}
-
-/** Whether a month's sheet may be made: the month is over in India by `current`. */
-export function salarySheetMonthOver(month: string, current: string): boolean {
-  return monthIsOver(month, current);
 }
 
 /**

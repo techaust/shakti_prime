@@ -7,6 +7,7 @@ import {
   type AttendanceShift,
 } from './attendance-day';
 import { isoWeekday } from './leave-days';
+import { istCalendarDate } from '../numbering/financial-year';
 
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1, question 9 (a)): the
 // pure arithmetic of a person's line. Every day is decided by HR2's `classifyAttendanceDay()`, and
@@ -55,21 +56,46 @@ export function scheduledWorkingDays(
   ).length;
 }
 
+/** The first day of the month after the month ending on `monthEnd` (`YYYY-MM-DD`). */
+function dayAfter(monthEnd: string): string {
+  const day = new Date(`${monthEnd}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+/**
+ * Whether the month ending on `monthEnd` is closed for its sheet at `now`: every one of HR2's day
+ * windows of its last day has ended, so no day of it is still judged as running. A day's window
+ * (`attendanceDayWindow()`) is 24 hours centred on the middle of the shift, and a shift's middle
+ * falls before 36:00 of its day (it starts before midnight and lasts at most a day), so every
+ * window of a day ends before 00:00 IST of the day after next. A month therefore closes as the 2nd
+ * of the next month begins in India, whatever the shifts; the sheet, its check and the list of
+ * months all take this one rule, and `app.salary_sheet_issue()` holds the same.
+ */
+export function salarySheetMonthClosed(monthEnd: string, now: Date): boolean {
+  return dayAfter(monthEnd) < istCalendarDate(now);
+}
+
 /** The statuses of a working day with time recorded, whose minutes beyond the shift count. */
 const WORKING = new Set<AttendanceDay['status']>(['present', 'late', 'half_day']);
 
+/** The days off whose every minute worked is time beyond the shift (brief point 4). */
+const EVERY_MINUTE = new Set<AttendanceDay['status']>(['weekly_off', 'holiday']);
+
 /**
- * The time beyond the shift on one classified day: on a working day, the minutes worked beyond the
- * shift's length; on a day off the person worked (HR2's `worked_on_day_off`: a weekly day off, a
- * holiday or a day of leave), every minute worked; otherwise none. A day without both a check-in
- * and a check-out has no minutes worked, so none beyond the shift.
+ * The time beyond the shift on one classified day (phase5 §9.1 point 4): on a working day, the
+ * minutes worked beyond the shift's length; on a weekly day off or a holiday the person worked,
+ * every minute worked; otherwise none. A day of approved leave counts none even when the person
+ * checked in: point 4 names only the weekly day off and the holiday, and HR-1 gives no rule for
+ * leave (the day still counts among the days worked on a day off, HR2's `worked_on_day_off`). A
+ * day without both a check-in and a check-out has no minutes worked, so none beyond the shift.
  */
 export function extraMinutesOfDay(
   day: Pick<AttendanceDay, 'status' | 'marks' | 'minutesWorked'>,
   shift: AttendanceShift | null,
 ): number {
   const worked = day.minutesWorked ?? 0;
-  if (day.marks.includes('worked_on_day_off')) return worked;
+  if (EVERY_MINUTE.has(day.status)) return day.marks.includes('worked_on_day_off') ? worked : 0;
   if (WORKING.has(day.status)) return Math.max(0, worked - shiftLengthMinutes(shift));
   return 0;
 }

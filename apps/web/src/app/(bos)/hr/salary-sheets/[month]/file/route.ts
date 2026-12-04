@@ -23,8 +23,9 @@ function disposition(name: string): string {
  * sheet for the CA (HR4, docs/03-roadmap-appendix/phase5.md §9.1 point 7), as the BOS stored it
  * when the version was made. `hr.salary_sheet.download` checks `hr.export` for the company and puts
  * the download on the audit trail; the bytes are then read from the store and answered as an
- * attachment that no cache keeps. A person without the grant, a version of another company, a
- * version not stored yet or a signed-out request gets no file.
+ * attachment that no cache keeps. A person without the grant, a version of another company or of
+ * another month than the address names, a version not stored yet or a signed-out request gets no
+ * file.
  */
 export async function GET(
   request: Request,
@@ -34,7 +35,8 @@ export async function GET(
   const query = new URL(request.url).searchParams;
   const entityId = companyParam(query.get('company') ?? undefined);
   const sheetId = query.get('sheet') ?? '';
-  if (salarySheetMonthParam(month) === undefined || entityId === undefined || !UUID.test(sheetId)) {
+  const validMonth = salarySheetMonthParam(month);
+  if (validMonth === undefined || entityId === undefined || !UUID.test(sheetId)) {
     return NOT_FOUND();
   }
   let principal;
@@ -52,7 +54,7 @@ export async function GET(
       principal,
       { entityIds: [entityId], requestId: meta.requestId },
       downloadSalarySheet,
-      { entityId, sheetId },
+      { entityId, month: validMonth, sheetId },
       commandOptions(meta),
     );
   } catch (e) {

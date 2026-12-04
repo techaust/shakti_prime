@@ -1207,6 +1207,7 @@ export {
   type SalarySheetColumn,
   type SalarySheetWorkbookText,
 } from './hr/salary-sheet-file';
+export { salarySheetMonthClosed } from './hr/salary-sheet';
 export {
   checkSalarySheetMonth,
   listSalarySheets,

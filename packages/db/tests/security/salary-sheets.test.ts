@@ -489,6 +489,64 @@ describe('app.salary_sheet_issue checks the people and the money in SQL', () => 
     expect(claims).toHaveLength(1);
   });
 
+  it('reads the month’s runs once: a run being made while a version is made waits, then refuses the stale lines', async () => {
+    const R = 8;
+    const erin = await staff('hr4 erin', `${month(R)}-01`);
+    const lines = await linesFor(R);
+    expect(lines.find((l) => l.employeeId === erin.employeeId)).toMatchObject({ claimCount: 0 });
+    const run = newId();
+    let made: Promise<string> | undefined;
+    let waited = false;
+    // Accounts' run for the month is being made (FN5): it holds its row until it commits.
+    await asMigrator((m) =>
+      m.begin(async (t) => {
+        await t`insert into expense_reimbursements (id, entity_id, month_end, claim_count, total, created_by)
+          values (${run}, ${E}, ${lastDay(R)}, 1, ${'64.00'}, ${hr.id})`;
+        await t`insert into expense_claims (id, entity_id, employee_id, state, total, submitted_at,
+                   manager_approved_by, manager_approved_at, approved_by, approved_at, reimbursed_at,
+                   reimbursement_id, created_by)
+          values (${newId()}, ${E}, ${erin.employeeId}, 'reimbursed', ${'64.00'},
+                  ${`${month(R)}-02T10:00:00+05:30`}, ${hr.id}, ${`${month(R)}-03T10:00:00+05:30`},
+                  ${hr.id}, ${`${month(R)}-04T10:00:00+05:30`}, ${`${month(R + 1)}-01T10:00:00+05:30`},
+                  ${run}, ${hr.id})`;
+        // HR makes the month's sheet from lines read before the run: it waits for the run.
+        made = failure(issue(R, 0, null, lines));
+        for (let tries = 0; tries < 100 && !waited; tries += 1) {
+          const [seen] = await asMigrator(
+            (w) => w<{ n: number }[]>`
+              select count(*)::int as n from pg_stat_activity
+               where wait_event_type = 'Lock' and query like '%salary_sheet_issue%'
+                 and pid <> pg_backend_pid()`,
+          );
+          waited = (seen?.n ?? 0) > 0;
+          if (!waited) await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      }),
+    );
+    expect(waited).toBe(true);
+    // Once the run is in, the lines without its claim are refused: no version takes the run
+    // without its money on a line.
+    expect(await made).toMatch(/salary_sheet_money_differs/);
+    const taken = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from salary_sheet_runs where reimbursement_id = ${run}`,
+    );
+    expect(taken[0]?.n).toBe(0);
+    // Made again from the month as it stands, the version takes the run with its claim on Erin's line.
+    const [v1] = await issue(R, 0, null, await linesFor(R));
+    const [line] = await asMigrator(
+      (m) => m<{ claim_count: number; reimbursed_amount: string }[]>`
+        select claim_count, reimbursed_amount::text as reimbursed_amount from salary_sheet_lines
+         where sheet_id = ${v1?.id ?? ''} and employee_id = ${erin.employeeId}`,
+    );
+    expect(line).toEqual({ claim_count: 1, reimbursed_amount: '64.00' });
+    const runs = await asMigrator(
+      (m) => m<{ sheet_id: string }[]>`
+        select sheet_id from salary_sheet_runs where reimbursement_id = ${run}`,
+    );
+    expect(runs).toEqual([{ sheet_id: v1?.id }]);
+  });
+
   it('refuses a month not over in India, and a payee not on the staff list', async () => {
     const now = new Date(Date.now() + 330 * 60_000);
     const running = now.toISOString().slice(0, 7);

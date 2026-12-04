@@ -67,7 +67,8 @@ export const SalarySheetLineDto = z
     undecidedDays: DaysSchema,
     /** Days off (weekly, holiday or leave) the person worked on. */
     dayOffWorkedDays: DaysSchema,
-    /** Minutes beyond the shift on working days, and every minute worked on a day off. */
+    /** Minutes beyond the shift on working days, and every minute worked on a weekly day off or a
+     * holiday; none on a day of leave. */
     extraMinutes: z.number().int().min(0).nullable(),
     /** Incentives released less withdrawn in the month; negative when more was taken back. */
     incentiveAmount: SignedMoneySchema,
@@ -162,9 +163,12 @@ export const SalarySheetFileDto = z
   .strict();
 export type SalarySheetFileDto = z.infer<typeof SalarySheetFileDto>;
 
-/** `hr.salary_sheet.download`: a version's stored workbook, by its key. */
+/**
+ * `hr.salary_sheet.download`: a version's stored workbook, by its key. `month` is the month the
+ * address names; a version of another month is not found.
+ */
 export const DownloadSalarySheetInput = z
-  .object({ entityId: EntityIdSchema, sheetId: IdSchema })
+  .object({ entityId: EntityIdSchema, month: SalarySheetMonthSchema, sheetId: IdSchema })
   .strict();
 export type DownloadSalarySheetInput = z.input<typeof DownloadSalarySheetInput>;
 

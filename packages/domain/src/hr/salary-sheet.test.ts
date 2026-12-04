@@ -1,6 +1,7 @@
 import type { AttendanceEventType, SalarySheetLineDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  attendanceDayWindow,
   attendanceTotals,
   classifyAttendanceDay,
   type AttendanceShift,
@@ -12,6 +13,7 @@ import {
   salarySheetChanges,
   salarySheetDayFigures,
   salarySheetLineChanged,
+  salarySheetMonthClosed,
   salarySheetTotals,
   scheduledWorkingDays,
   shiftLengthMinutes,
@@ -185,6 +187,20 @@ describe('extraMinutesOfDay', () => {
     expect(extraMinutesOfDay(day, DAY_SHIFT)).toBe(510);
   });
 
+  it('counts none on a day of leave the person worked, which still counts as a day off worked', () => {
+    const { days, figures } = month({
+      shift: DAY_SHIFT,
+      leave: { '2026-11-12': true },
+      checkIns: worked('2026-11-12', '10:00', '12:00'),
+    });
+    const day = dayOn(days, '2026-11-12');
+    expect(day.status).toBe('on_leave');
+    expect(day.marks).toContain('worked_on_day_off');
+    expect(extraMinutesOfDay(day, DAY_SHIFT)).toBe(0);
+    expect(figures.extraMinutes).toBe(0);
+    expect(figures.dayOffWorkedDays).toBe(1);
+  });
+
   it('on a night shift measures the shift across midnight', () => {
     // In at 22:00 on the 3rd, out at 07:30 on the 4th: 570 minutes, 90 beyond the 480 of the shift.
     const day = dayOn(
@@ -202,6 +218,36 @@ describe('extraMinutesOfDay', () => {
     expect(
       extraMinutesOfDay({ status: 'half_day', marks: ['no_check_out'], minutesWorked: null }, null),
     ).toBe(0);
+  });
+});
+
+describe('salarySheetMonthClosed', () => {
+  it('closes a month as the 2nd of the next month begins in India, not on the 1st', () => {
+    expect(salarySheetMonthClosed('2026-11-30', new Date('2026-11-30T18:29:59Z'))).toBe(false);
+    // 00:00 to 23:59 IST on 1 December: a night shift's 30 November is still running.
+    expect(salarySheetMonthClosed('2026-11-30', new Date('2026-11-30T18:30:00Z'))).toBe(false);
+    expect(salarySheetMonthClosed('2026-11-30', new Date('2026-12-01T18:29:59Z'))).toBe(false);
+    expect(salarySheetMonthClosed('2026-11-30', new Date('2026-12-01T18:30:00Z'))).toBe(true);
+    expect(salarySheetMonthClosed('2026-12-31', new Date('2027-01-01T18:30:00Z'))).toBe(true);
+    expect(salarySheetMonthClosed('2028-02-29', new Date('2028-03-01T12:00:00Z'))).toBe(false);
+  });
+
+  it("is never earlier than the end of HR2's window of the month's last day, for any shift", () => {
+    const shifts: AttendanceShift[] = [
+      DAY_SHIFT,
+      NIGHT_SHIFT,
+      { ...DAY_SHIFT, startTime: '23:59', endTime: '23:58' },
+      { ...DAY_SHIFT, startTime: '23:00', endTime: '07:00' },
+      { ...DAY_SHIFT, startTime: '00:00', endTime: '23:59' },
+    ];
+    const opens = new Date('2026-12-01T18:30:00Z');
+    for (const shift of [...shifts, null]) {
+      const window = attendanceDayWindow('2026-11-30', shift);
+      expect(window.end.getTime(), shift?.startTime ?? 'no shift').toBeLessThanOrEqual(
+        opens.getTime(),
+      );
+    }
+    expect(salarySheetMonthClosed('2026-11-30', opens)).toBe(true);
   });
 });
 

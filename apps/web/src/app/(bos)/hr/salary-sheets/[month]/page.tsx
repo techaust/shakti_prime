@@ -1,3 +1,4 @@
+import { monthEndOf, salarySheetMonthClosed } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -15,10 +16,9 @@ import { firstFailure } from '../../../../../screens/result';
 import {
   salarySheetCheckParam,
   salarySheetCursorParam,
-  salarySheetMonthOver,
   salarySheetMonthParam,
 } from '../../../../../screens/salary-sheets';
-import { istMonth, MONTH_KEYS, monthParts } from '../../../../../screens/stock-valuation';
+import { MONTH_KEYS, monthParts } from '../../../../../screens/stock-valuation';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,7 +86,7 @@ export default async function SalarySheetMonthPage({
           entityId={entityId}
           month={month}
           monthLabel={label}
-          monthOver={salarySheetMonthOver(month, istMonth(new Date()))}
+          monthOver={salarySheetMonthClosed(monthEndOf(month), new Date())}
           versions={versions.data.versions}
           check={check?.ok === true ? check.data : undefined}
           firstPage={cursor === null}

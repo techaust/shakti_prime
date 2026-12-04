@@ -122,8 +122,18 @@ test.describe('the salary sheet for the CA', () => {
     await page.getByRole('button', { name: 'Show', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`company=${String(j.entityId)}`));
     const months = dataGrid(page, "The company's months, newest first");
-    await expect(rowOf(months, j.label)).toContainText('Not made yet');
+    const monthRow = rowOf(months, j.label);
+    await expect(monthRow).toContainText('Not made yet');
+    // A month without a sheet offers to make it from the list too.
+    await expect(
+      monthRow.getByRole('button', { name: `Make the sheet for ${j.label}` }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
+    // The month's row; the list's length and the month's name move with the clock.
+    await snap(page, 'salary-sheet-months', {
+      element: monthRow,
+      mask: [monthRow.getByRole('link')],
+    });
     await rowOf(months, j.label).getByRole('link', { name: j.label }).click();
     await expect(
       page.getByRole('heading', { name: `Salary sheet for ${j.label}`, level: 1 }),
@@ -152,6 +162,17 @@ test.describe('the salary sheet for the CA', () => {
       await expect(await figure(people, row, column), column).toHaveText(value);
     }
     await expectNoAxeViolations(page);
+    // The person's figures; the joining day and the counts that follow the month's length (its
+    // working days, Sundays and the days absent) move with the clock.
+    await snap(page, 'salary-sheet-check-person', {
+      element: row,
+      mask: [
+        row.getByText(/^Joined on /),
+        await figure(people, row, 'Working days'),
+        await figure(people, row, 'Absent'),
+        await figure(people, row, 'Weekly days off'),
+      ],
+    });
 
     await (await hydrated(page.getByRole('button', { name: 'Make the sheet' }))).click();
     const dialog = page.getByRole('dialog', { name: `Make the sheet for ${j.label}` });

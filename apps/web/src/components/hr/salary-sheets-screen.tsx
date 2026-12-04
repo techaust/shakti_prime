@@ -8,15 +8,22 @@ import {
   Field,
   Select,
   StatusBadge,
+  toast,
   type DataGridColumn,
+  type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { formatCount, formatDate } from '../../screens/format';
 import { salarySheetMonthHref, salarySheetsHref } from '../../screens/salary-sheets';
 import { formText } from '../screens/form-data';
+
+const MakeSheetDialog = dynamic(() =>
+  import('./salary-sheet-dialog').then((m) => m.MakeSheetDialog),
+);
 
 /** A month of the list, with its name as the reader reads it. */
 export interface SalarySheetMonthRow extends SalarySheetMonthDto {
@@ -26,8 +33,9 @@ export interface SalarySheetMonthRow extends SalarySheetMonthDto {
 /**
  * `/hr/salary-sheets` (HR4, docs/03-roadmap-appendix/phase5.md §9.1 point 12): a company's months
  * over in India, newest first, 12 at a time, each with its current version, who made it and when,
- * the people on it and whether its file is stored. A month opens its page, where it is checked and
- * its sheet made. Every figure is the server's.
+ * the people on it and whether its file is stored. A month without a sheet offers Make the sheet,
+ * the same confirmation as its page; a month opens its page, where it is checked and its later
+ * versions made. Every figure is the server's.
  */
 export function SalarySheetsScreen({
   entityId,
@@ -47,6 +55,9 @@ export function SalarySheetsScreen({
 }) {
   const t = useTranslations('hr.salarySheets');
   const router = useRouter();
+  const [making, setMaking] = useState<
+    { month: string; label: string; returnFocusTo: ReturnFocusTo } | undefined
+  >();
 
   function choose(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -104,6 +115,25 @@ export function SalarySheetsScreen({
           <StatusBadge tone="warning">{t('fileMissing')}</StatusBadge>
         ),
     },
+    {
+      id: 'make',
+      header: <span className="sr-only">{t('columns.make')}</span>,
+      align: 'end',
+      cell: (m) =>
+        m.current === null ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t('makeLabel', { month: m.label })}
+            onClick={(e) => {
+              const button = e.currentTarget;
+              setMaking({ month: m.month, label: m.label, returnFocusTo: () => [button] });
+            }}
+          >
+            {t('make')}
+          </Button>
+        ) : null,
+    },
   ];
 
   return (
@@ -154,6 +184,26 @@ export function SalarySheetsScreen({
           )}
         </div>
       </section>
+
+      {making === undefined ? null : (
+        <MakeSheetDialog
+          entityId={entityId}
+          month={making.month}
+          monthLabel={making.label}
+          seenVersion={0}
+          returnFocusTo={making.returnFocusTo}
+          onClose={() => {
+            setMaking(undefined);
+          }}
+          onDone={(made) => {
+            const month = making.month;
+            setMaking(undefined);
+            if (made.fileStored) toast.success(t('made', { version: made.sheet.version }));
+            else toast.error(t('madeNoFile', { version: made.sheet.version }));
+            router.push(salarySheetMonthHref(entityId, month));
+          }}
+        />
+      )}
     </div>
   );
 }

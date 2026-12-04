@@ -976,7 +976,7 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     size: 1,
     sha256: 'a'.repeat(64),
   },
-  'hr.salary_sheet.download': { entityId: 1, sheetId: newId() },
+  'hr.salary_sheet.download': { entityId: 1, month: '2026-10', sheetId: newId() },
   // HR2: a correction of a day and a review of check-ins are people's alone.
   'hr.regularisation.request': {
     employeeId: newId(),

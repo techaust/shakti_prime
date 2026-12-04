@@ -7,7 +7,6 @@ import {
   salarySheetFileHref,
   salarySheetFileName,
   salarySheetMonthHref,
-  salarySheetMonthOver,
   salarySheetMonthParam,
   salarySheetsHref,
 } from './salary-sheets';
@@ -49,12 +48,6 @@ describe('the parts of the address the pages read', () => {
     expect(salarySheetCheckParam('1')).toBe(true);
     expect(salarySheetCheckParam('yes')).toBe(false);
     expect(salarySheetCheckParam(undefined)).toBe(false);
-  });
-
-  it('offers to make a sheet only for a month over in India', () => {
-    expect(salarySheetMonthOver('2026-10', '2026-11')).toBe(true);
-    expect(salarySheetMonthOver('2026-11', '2026-11')).toBe(false);
-    expect(salarySheetMonthOver('2026-12', '2026-11')).toBe(false);
   });
 });
 
