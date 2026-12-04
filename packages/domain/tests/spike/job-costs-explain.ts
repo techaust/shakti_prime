@@ -23,6 +23,7 @@ import {
   principalFor,
   tierId,
 } from '@shakti/db/testing';
+import { fileURLToPath } from 'node:url';
 import { sql, type SQL } from 'drizzle-orm';
 import { getJobCost, listJobCosts, readJobCostSummary } from '../../src/queries/finance/job-costs';
 
@@ -39,7 +40,7 @@ function print(label: string, rows: Record<string, string>[]): void {
  * Runs the query with a transaction whose every statement is first explained (and then run, so
  * the query goes on as it would), each plan printed under the label and the statement's number.
  */
-async function explainQuery(
+export async function explainQuery(
   label: string,
   who: Principal,
   reader: boolean,
@@ -71,7 +72,7 @@ async function explainQuery(
   );
 }
 
-async function remove(): Promise<void> {
+export async function remove(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -95,7 +96,7 @@ async function remove(): Promise<void> {
 }
 
 /** The made-up jobs of every company; answers one order of company 1 and its engineer. */
-async function seed(by: string, engineers: Map<number, string>): Promise<string> {
+export async function seed(by: string, engineers: Map<number, string>): Promise<string> {
   await remove();
   return asMigrator((m) =>
     m.begin(async (tx) => {
@@ -282,4 +283,6 @@ function istDaysAgo(days: number): string {
   return new Date(Date.now() + 5.5 * 3_600_000 - days * 86_400_000).toISOString().slice(0, 10);
 }
 
-await main();
+// Run as a script; imported (RP1b's `margins-explain.ts` builds its data with `seed()`), it
+// only lends its seed.
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

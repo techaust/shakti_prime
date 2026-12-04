@@ -7,6 +7,7 @@ import {
   type DispositionNextAction,
   type DocType,
   type LabelKind,
+  type HandoverWarrantyBasis,
   type LabelSize,
   type PriceTierCode,
   type PipeMaterial,
@@ -115,6 +116,23 @@ export interface WorkshopDefaults {
     // J9 visit booking
     /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
     readonly visitMinutes: number;
+    // J11 handover, warranty and the CMC register
+    readonly handover: {
+      /**
+       * What an installed serial's warranty starts from: the handover day, or the delivery day D2
+       * recorded (`HandoverWarrantyBasis`).
+       */
+      readonly warrantyStartsAt: HandoverWarrantyBasis;
+      readonly cmc: {
+        /** Years a PM Surya Ghar installation's CMC runs from its handover. At least 1. */
+        readonly termYears: number;
+        /**
+         * Days before each anniversary that the General Manager is reminded, and before the end
+         * that a term falls due. At least 1.
+         */
+        readonly reminderDaysBefore: number;
+      };
+    };
   };
   // U2 purchase orders
   readonly procurement: {
@@ -164,6 +182,14 @@ export interface WorkshopDefaults {
   readonly calling: CallingDefaults;
   readonly whatsapp: WhatsAppDefaults;
   readonly sizing: SizingDefaults;
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  readonly help: {
+    /**
+     * How many messages of feedback one person may send a day (in India), so a stuck form or a
+     * habit cannot fill the Executives' notifications.
+     */
+    readonly feedbackPerDay: number;
+  };
   // J3 customer documents and requirements
   readonly documents: {
     /**
@@ -427,6 +453,8 @@ export interface SizingDefaults {
  * calls them configurable.
  */
 export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
+  /** HP1: ten a day, the lead's figure of 30-11-2026 (the review's finding 6). For the owner to confirm. */
+  help: { feedbackPerDay: 10 },
   tax: {
     /** Design §11 q1 (CA): site state, else the state in the account's GSTIN, else the entity's. */
     placeOfSupplyOrder: ['site', 'account_gstin', 'entity'],
@@ -548,6 +576,23 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * on the board chooses the length themselves.
      */
     visitMinutes: 120,
+    // J11 handover, warranty and the CMC register
+    handover: {
+      /**
+       * Phase 4 design §10 and §9.1 (PROJ-5): an installed serial's warranty starts on the
+       * handover day, the workshop's choice between the handover and the delivery day.
+       */
+      warrantyStartsAt: 'handover',
+      cmc: {
+        /** Phase 4 design question 11 (a) and §12 question 8 (PROJ-5): five years from the handover. */
+        termYears: 5,
+        /**
+         * Phase 4 design §9.1 (PROJ-5): the General Manager is reminded 30 days before each year
+         * of maintenance starts, and a term falls due 30 days before it ends.
+         */
+        reminderDaysBefore: 30,
+      },
+    },
   },
   // U2 purchase orders
   procurement: {

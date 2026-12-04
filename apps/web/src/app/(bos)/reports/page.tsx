@@ -1,4 +1,4 @@
-import { hasGrant } from '@shakti/contracts';
+import { hasGrant, type PermissionGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
@@ -17,13 +17,17 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Reports (`reports.read`, docs/03-roadmap-appendix/phase6.md §5, BLUEPRINT §8.10): the library,
  * each report the viewer's grants read, with what it shows. A report the viewer cannot read is
- * not listed, so a person without `finance.cost.read` sees no stock valuation.
+ * not listed, so a person without `finance.cost.read` sees no stock valuation, and (RP1b) no
+ * job-cost variance, and only a reader of every payee's statement sees the incentive statements.
  */
 export default async function ReportsPage() {
   const { principal } = await screenAccess(navRequires('reports'));
   const t = await getTranslations('reports');
-  const held = REPORT_LIBRARY.filter((entry) =>
-    entry.requires.every((g) => hasGrant(principal.permissions, g.key, g.scope)),
+  const holds = (g: PermissionGrant) => hasGrant(principal.permissions, g.key, g.scope);
+  // RP1b: an entry may need one of several grants (`anyOf`), as the incentive statements do.
+  const held = REPORT_LIBRARY.filter(
+    (entry) =>
+      entry.requires.every(holds) && (entry.anyOf === undefined || entry.anyOf.some(holds)),
   );
   return (
     <Page width="detail" title={t('title')} description={t('intro')}>

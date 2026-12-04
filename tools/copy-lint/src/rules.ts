@@ -193,3 +193,33 @@ export function checkCatalogues(
   }
   return issues;
 }
+
+/**
+ * HP1: a help file in Markdown (`apps/web/help`), checked a paragraph, list item or heading at a
+ * time, so a banned phrase split over two lines is still found; each issue names the line its
+ * block starts on.
+ */
+export function checkMarkdown(source: string): Issue[] {
+  const issues: Issue[] = [];
+  let block: string[] = [];
+  let start = 0;
+  const flush = () => {
+    if (block.length > 0) {
+      issues.push(...checkString(`line ${String(start)}`, block.join(' '), 'markdown'));
+    }
+    block = [];
+  };
+  source.split(/\r?\n/).forEach((line, i) => {
+    const text = line.trim();
+    // A heading or a list item is a block of its own; a blank line ends a paragraph.
+    if (text === '' || /^(#{1,6} |- |\d+\. )/.test(text)) flush();
+    if (text === '') return;
+    if (block.length === 0) start = i + 1;
+    block.push(text);
+  });
+  flush();
+  if (issues.length === 0 && source.trim() === '') {
+    issues.push({ key: 'line 1', locale: 'markdown', reason: 'empty string' });
+  }
+  return issues;
+}

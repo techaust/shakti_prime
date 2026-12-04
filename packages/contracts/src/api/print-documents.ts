@@ -13,6 +13,8 @@ export const PDF_DOCUMENT_TYPES = [
   'company_letterhead_proof',
   // U2: a purchase order, printed from its approval on with its rates (the vendor's copy).
   'purchase_order',
+  // HP1: a role's one-page guide, its version naming the guide (`guideVersion`).
+  'role_guide',
   // J10: a PM Surya Ghar gate's DISCOM pack, printed from the project's records.
   'discom_pack',
 ] as const;

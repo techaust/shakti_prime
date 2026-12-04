@@ -10,7 +10,12 @@ import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { companyParam } from '../../../../screens/customers';
-import { isPeriodReport, REPORT_LIBRARY, reportFilters } from '../../../../screens/reports';
+import {
+  isPeriodAnswer,
+  isPeriodReport,
+  REPORT_LIBRARY,
+  reportFilters,
+} from '../../../../screens/reports';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -60,7 +65,7 @@ export default async function ReportPage({
       title={title}
       description={t(`entries.${key}.line`)}
       actions={
-        canExport && report.ok && report.data.report !== 'stock_valuation' ? (
+        canExport && report.ok && isPeriodAnswer(report.data) ? (
           <DownloadReport
             title={title}
             input={{
@@ -73,7 +78,7 @@ export default async function ReportPage({
       }
     >
       {key === 'ad_roi' ? <p className="text-text-muted text-sm">{t('noSpend')}</p> : null}
-      {report.ok && report.data.report !== 'stock_valuation' ? (
+      {report.ok && isPeriodAnswer(report.data) ? (
         <ReportScreen
           key={`${String(entityId)}/${JSON.stringify(filters)}`}
           report={report.data}

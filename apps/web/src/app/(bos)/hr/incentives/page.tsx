@@ -8,12 +8,14 @@ import {
   readIncentiveStatement,
 } from '../../../../actions/incentives';
 import { IncentivesScreen } from '../../../../components/hr/incentives-screen';
+import { StatementsDownload } from '../../../../components/reports/statements-download';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { navAnyOf, navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { companyParam } from '../../../../screens/customers';
 import { cursorParam, monthParam, payeeParam } from '../../../../screens/incentives';
+import { STATEMENT_COLUMNS } from '../../../../screens/margins';
 import { firstFailure } from '../../../../screens/result';
 import { MONTH_KEYS, monthParts } from '../../../../screens/stock-valuation';
 
@@ -104,8 +106,34 @@ export default async function IncentivesPage({
     page = listed?.data;
     statement = read?.data;
   }
+  // RP1b: the month's statements as a file, through the library's audited download, for a
+  // reader of every payee's statement who may download reports.
+  const reports = await getTranslations('reports');
+  const download =
+    month !== undefined &&
+    seesAll &&
+    can('reports.read', 'team') &&
+    can('reports.export', 'team') ? (
+      <StatementsDownload
+        entityId={entityId}
+        month={month.month}
+        labels={{
+          download: reports('download'),
+          downloaded: reports('downloaded'),
+          fileName: reports('incentiveStatements.fileName', { month: label(month.month) }),
+          headings: Object.fromEntries(
+            STATEMENT_COLUMNS.map((c) => [c, reports(`incentiveStatements.columns.${c}`)]),
+          ),
+          kinds: {
+            person: reports('incentiveStatements.kinds.person'),
+            partner: reports('incentiveStatements.kinds.partner'),
+          },
+          unnamed: reports('incentiveStatements.unnamed'),
+        }}
+      />
+    ) : undefined;
   return (
-    <Page title={t('title')} description={t('intro')}>
+    <Page title={t('title')} description={t('intro')} actions={download}>
       <IncentivesScreen
         key={`${String(entityId)}/${month?.month ?? ''}/${payee?.id ?? ''}`}
         entityId={entityId}

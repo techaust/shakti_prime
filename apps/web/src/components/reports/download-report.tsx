@@ -5,7 +5,7 @@ import { Button, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { exportReport } from '../../actions/reports';
 import { formatDate } from '../../screens/format';
-import { reportCsv, reportTable } from '../../screens/reports';
+import { isPeriodAnswer, reportCsv, reportTable } from '../../screens/reports';
 import { FailureMessage } from '../screens/failure';
 import { saveFile } from '../screens/save-file';
 import { useCommand } from '../screens/use-command';
@@ -24,7 +24,7 @@ export function DownloadReport({ input, title }: { input: ExportReportInput; tit
 
   function save() {
     download.run(input, (answer) => {
-      if (answer.report === 'stock_valuation') return;
+      if (!isPeriodAnswer(answer)) return;
       saveFile(
         t('fileName', { report: title, from: formatDate(answer.from), to: formatDate(answer.to) }),
         reportCsv(reportTable(answer, words)),
