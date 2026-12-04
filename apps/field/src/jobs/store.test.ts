@@ -115,8 +115,13 @@ describe('the store’s version 4 (F5)', () => {
     });
     expect((await old.waitingCommands()).length).toBe(1);
 
-    // The app is updated: the same store opened at version 4.
-    const after = await before.testClone({ schema: fieldSchema, migrations: fieldMigrations });
+    // The app is updated: the same store opened at version 4. The clone reads what closing the
+    // old store saved and saves nothing itself: Loki's autosave timer would keep jest running.
+    const after = await before.testClone({
+      schema: fieldSchema,
+      migrations: fieldMigrations,
+      extraLokiOptions: { autosave: false },
+    });
     const database = createDatabase(after);
     const photos = await database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
     expect(photos).toHaveLength(1);
