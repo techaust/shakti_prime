@@ -163,7 +163,7 @@ export const WHATSAPP_PURPOSE_SHAPES: Record<WhatsAppTemplatePurpose, WhatsAppTe
  * The customer milestones a company's WhatsApp number tells (PRD WA-01, docs/03-roadmap-appendix/
  * phase2.md §7.1), each through the approved template the company maps to it: a quote sent and an
  * order confirmed in Phase 2; the dispatch, the visit booked and its reminder, the installation,
- * a payment due and the handover kit join with the phases that make their events.
+ * a payment due and the handover kit (J11) join with the phases that make their events.
  */
 export const WHATSAPP_MILESTONES = [
   'quote_sent',
@@ -199,11 +199,13 @@ export const WHATSAPP_MILESTONE_VALUES: Record<WhatsAppMilestone, readonly strin
   // J9: who comes and when, in India (docs/03-roadmap-appendix/phase4.md §8.2).
   visit_booked: ['engineer_name', 'visit_date'],
   visit_reminder: ['engineer_name', 'visit_date'],
-  installed: [],
+  // J11: the order's number and the day of the installation, in India.
+  installed: ['order_no', 'installed_on'],
   // FN3: a template with a QR code takes the UPI link last; one without takes the first four
   // (`WHATSAPP_MILESTONE_PLAIN_SHAPES`).
   payment_due: ['order_no', 'payment', 'amount_due', 'due_on', 'upi_link'],
-  handover_kit: [],
+  // J11: the order's number; the kit's PDF goes as the header document.
+  handover_kit: ['order_no'],
 };
 
 /** The milestones that have an event to send them in this phase, so Settings maps only these. */
@@ -217,10 +219,13 @@ export const WHATSAPP_LIVE_MILESTONES = [
   'visit_reminder',
   // FN3 collections: a payment milestone due, then 3 and 7 days after (phase5.md §7.2).
   'payment_due',
+  // J11 handover: the system installed, then the handover kit with its PDF.
+  'installed',
+  'handover_kit',
 ] as const satisfies readonly WhatsAppMilestone[];
 
 /**
- * The live milestones sent once per quote, order, dispatch or visit (`messaging.milestone.send`); a
+ * The live milestones sent once per quote, order, dispatch, visit or (J11) project (`messaging.milestone.send`); a
  * payment's reminders go through `finance.reminder.send`.
  */
 export const WHATSAPP_SUBJECT_MILESTONES = [
@@ -231,6 +236,9 @@ export const WHATSAPP_SUBJECT_MILESTONES = [
   // J9: once per visit and confirmed time, and once per visit and day.
   'visit_booked',
   'visit_reminder',
+  // J11: once per project.
+  'installed',
+  'handover_kit',
 ] as const satisfies readonly (typeof WHATSAPP_LIVE_MILESTONES)[number][];
 
 /**
@@ -252,6 +260,9 @@ export const WHATSAPP_MILESTONE_SHAPES: Record<
   visit_booked: { header: 'none', buttons: [] },
   visit_reminder: { header: 'none', buttons: [] },
   payment_due: { header: 'image', buttons: [] },
+  // J11: the installation in words alone; the handover kit with its PDF as the header document.
+  installed: { header: 'none', buttons: [] },
+  handover_kit: { header: 'document', buttons: [] },
 };
 
 /**
@@ -276,6 +287,8 @@ export const WHATSAPP_MILESTONE_SUBJECT_OF: Record<
   dispatched: 'dispatch',
   visit_booked: 'project',
   visit_reminder: 'project',
+  installed: 'project',
+  handover_kit: 'project',
 };
 
 /** The milestones of one visit of a project, which name the visit as well as its project (J9). */

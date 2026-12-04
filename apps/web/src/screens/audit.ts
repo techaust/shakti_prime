@@ -468,6 +468,11 @@ const ACTIONS = {
   'projects.visit.offer': 'visitOffer',
   'projects.visit.propose': 'visitPropose',
   'projects.visit.remind': 'visitRemind',
+  // J11 handover, warranty and the CMC register
+  'projects.handover.kit.prepare': 'handoverKitPrepare',
+  'projects.handover.kit.attach': 'handoverKitAttach',
+  'projects.cmc.renew': 'cmcRenew',
+  'projects.cmc.remind': 'cmcRemind',
   // J2 customer loans
   'crm.loan.create': 'loanCreate',
   'crm.loan.sanction': 'loanSanction',
@@ -476,6 +481,9 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // HP1 in-app help and feedback
+  'help.feedback.submit': 'feedbackSubmit',
+  'help.guide.request': 'guideRequest',
   // DP1 privacy rights
   'privacy.request.log': 'privacyRequestLog',
   'privacy.request.start': 'privacyRequestStart',
@@ -519,6 +527,9 @@ const ACTIONS = {
   'projects.qc.reject': 'qcReject',
   'projects.cost.add': 'costAdd',
   'projects.cost.reverse': 'costReverse',
+  // AG2 the Project Orchestrator: a late step raised and marked not needed.
+  'projects.sla.alert': 'slaAlert',
+  'projects.sla.dismiss': 'slaDismiss',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -661,6 +672,8 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // HP1 in-app help and feedback
+  'help.feedback.submitted': 'feedbackSubmitted',
   // DP1 privacy rights
   'privacy.export.requested': 'privacyExportRequested',
   'privacy.files.erased': 'privacyFilesErased',
@@ -672,8 +685,14 @@ const EVENT_NAMES = {
   'projects.qc.submitted': 'qcSubmitted',
   'projects.qc.signed_off': 'qcSignedOff',
   'projects.qc.rejected': 'qcRejected',
+  // J11 handover, warranty and the CMC register
+  'projects.project.handed_over': 'projectHandedOver',
+  'projects.handover.kit_ready': 'handoverKitReady',
+  'projects.cmc.reminder_due': 'cmcReminderDue',
   // J9 visit booking
   'projects.visit.booked': 'visitBooked',
+  // AG2 the Project Orchestrator
+  'projects.sla.alerted': 'slaAlerted',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
@@ -891,6 +910,8 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // HP1: the screen feedback is about, a menu item's id.
+  'helpScreen',
   // DP1 privacy rights
   'privacyRequestKind',
   'privacySubjectKind',
@@ -904,6 +925,10 @@ const CODE_GROUPS = [
   'subsidyStage',
   'subsidyGate',
   'subsidyGateState',
+  // AG2 the Project Orchestrator
+  'slaDismissReason',
+  // J11 the CMC register
+  'cmcState',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
@@ -1513,6 +1538,9 @@ const FIELD_KINDS = [
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // HP1 feedback: its screen, and how long it was (its words are not audited).
+  ['helpScreen', 'helpScreen'],
+  ['characters', 'number'],
   // DP1 privacy rights: what was asked for and done, never what the person asked, what they were
   // told or a reason in their words, and an export's counts, never a value.
   ['requestKind', 'privacyRequestKind'],
@@ -1554,6 +1582,16 @@ const FIELD_KINDS = [
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
+  // AG2 the Project Orchestrator: a late step's days past, who was told, and why it was not needed.
+  ['daysLate', 'number'],
+  ['recipientId', 'recorded'],
+  ['dismissReason', 'slaDismissReason'],
+  // J11 the CMC register: a term's status, its years and dates, and the year last reminded.
+  ['cmcState', 'cmcState'],
+  ['cmcYears', 'number'],
+  ['cmcStartsOn', 'date'],
+  ['cmcEndsOn', 'date'],
+  ['cmcRemindedYear', 'number'],
   // F3 site surveys: the survey's status, the fields a save changed (counted, never their
   // answers) and the requirement a photo meets.
   ['surveyState', 'surveyState'],

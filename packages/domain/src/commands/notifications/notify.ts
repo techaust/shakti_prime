@@ -324,10 +324,42 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         },
       ];
     }
+    case 'help.feedback.submitted': {
+      // HP1: the company's active Executives (`help.feedback.read`) but the person who sent it;
+      // once a feedback. The notice carries no words: the centre reads them under the reader's
+      // own policies.
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_feedback_people(${input.entityId}::smallint, ${input.feedbackId}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'feedback_received',
+        subjectType: 'feedback',
+        subjectId: input.feedbackId,
+        payload: {},
+        dedupeKey: `feedback_received:${input.feedbackId}`,
+      }));
+    }
     case 'agents.action.executed': {
       // AU1: an agent ran a proposal on its own: the person the work was for, else the lead's
       // owner now; once an action. A proposal about a customer has no lead to point at and is
       // never run on its own (`REVERSALS`), so it tells no one.
+      if (input.subjectType === 'project') {
+        // AG2: the Orchestrator's work on a project: its owner, else the company's writers of
+        // projects (`app.notice_project_people()`); once an action.
+        const people = (await ctx.tx.execute(
+          sql`select user_id, account_id
+                from app.notice_project_people(${input.entityId}::smallint, ${input.subjectId}::uuid)`,
+        )) as unknown as { user_id: string; account_id: string }[];
+        return people.map((p) => ({
+          userId: p.user_id,
+          type: 'agent_acted',
+          subjectType: 'project',
+          subjectId: input.subjectId,
+          payload: { accountId: p.account_id, projectId: input.subjectId },
+          dedupeKey: `agent_acted:${input.actionId}`,
+        }));
+      }
       if (input.subjectType !== 'opportunity') return [];
       const lead = await leadNow(ctx, input.entityId, input.subjectId);
       const userId = input.assigneeId ?? lead?.ownerId ?? null;
@@ -342,6 +374,39 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           dedupeKey: `agent_acted:${input.actionId}`,
         },
       ];
+    }
+    case 'projects.sla.alerted': {
+      // AG2: a step past its days: the person the alert was raised to (the project's owner then),
+      // else the company's General Managers, while it stands; once an alert.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id, project_id
+              from app.notice_sla_people(${input.entityId}::smallint, ${input.alertId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string; project_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'project_step_late',
+        subjectType: 'project_sla_alert',
+        subjectId: input.alertId,
+        payload: { accountId: p.account_id, projectId: p.project_id },
+        dedupeKey: `project_step_late:${input.alertId}`,
+      }));
+    }
+    case 'projects.cmc.reminder_due': {
+      // J11: the CMC's company's General Managers, else its Executives
+      // (`app.notice_cmc_people()`); once a year of each CMC, the last year as its ending.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id, project_id
+              from app.notice_cmc_people(${input.entityId}::smallint, ${input.cmcId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string; project_id: string }[];
+      const type = input.last ? 'cmc_ending' : 'cmc_year_due';
+      return people.map((p) => ({
+        userId: p.user_id,
+        type,
+        subjectType: 'project',
+        subjectId: p.project_id,
+        payload: { accountId: p.account_id },
+        dedupeKey: `${type}:${input.cmcId}:${String(input.year)}`,
+      }));
     }
     case 'agents.autonomy.demoted': {
       // AU1: an action type went back to asking for approval: every Executive of the company,
@@ -393,7 +458,7 @@ async function quoteLead(
  * `notifications.event.notify`: the notices one event stands for (`crm.opportunity.assigned`,
  * `crm.duplicate.found`, `crm.enquiry.routed`, `sales.order.credit_held`, `sales.quote.accepted`,
  * `calls.missed.recorded`, `crm.loan.rejected`, a quote marked sent on WhatsApp that did not go, an Accept pressed
- * on WhatsApp on a lapsed quote, and J1's `projects.project.order_cancelled`), each for the person who acts on it in the event's company and
+ * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled` and HP1's `help.feedback.submitted`), each for the person who acts on it in the event's company and
  * once per person however often the event is delivered.
  */
 export const notifyEvent = defineCommand({

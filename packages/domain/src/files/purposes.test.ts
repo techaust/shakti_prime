@@ -30,11 +30,15 @@ describe('file purposes', () => {
         'label_sheet',
         'qc_photo',
         'purchase_order_pdf',
+        // HP1: a role's one-page guide (the render worker's, as the other printed files).
+        'role_guide',
         // F4: a check-in's selfie and an expense line's receipt.
         'attendance_selfie',
         'expense_receipt',
         'arrival_photo',
         'challan_pdf',
+        // J11: a project's handover kit.
+        'handover_kit_pdf',
         // F3: a survey's photo and the customer's signature at handover.
         'survey_photo',
         'signature',
