@@ -173,15 +173,12 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
   // production, where the app is rolled out; dev and staging may run without it (the mobile
   // routes then answer unavailable).
   problems.push(...mobileKeyProblems(env));
-  if (environment === 'production') {
-    const missingKeys = [MOBILE_KEY_ENV.private, MOBILE_KEY_ENV.public].filter(
-      (name) => (env[name] ?? '').trim() === '',
+  // One half alone is already named by mobileKeyProblems(); production refuses neither.
+  const keyNames = [MOBILE_KEY_ENV.private, MOBILE_KEY_ENV.public];
+  if (environment === 'production' && keyNames.every((name) => (env[name] ?? '').trim() === '')) {
+    problems.push(
+      `${keyNames.join(' and ')} must be set in production, or the field app cannot sign in`,
     );
-    if (missingKeys.length > 0) {
-      problems.push(
-        `${missingKeys.join(' and ')} must be set in production, or the field app cannot sign in`,
-      );
-    }
   }
   // F5: the field app's push through FCM, all three variables or none (none: phones get no push
   // until the final phase's Firebase project); the key a PEM private key. No message names a value.
