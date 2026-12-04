@@ -423,8 +423,12 @@ describe('material_dispatched: a cancelled project of the order', () => {
     const cancelled = await makeProject([crewB]);
     const account = nextId();
     await asMigrator(async (m) => {
-      await m`update projects set state = 'cancelled', cancel_reason = 'drafted again'
-               where id = ${cancelled.id}`;
+      // Past `projects_guard`, which lets only a command move a project (as dcr-loan-gates does).
+      await m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set state = 'cancelled', cancel_reason = 'drafted again'
+                 where id = ${cancelled.id}`;
+      });
       const [order] = await m<{ account_id: string }[]>`
         select account_id from sales_orders where id = ${cancelled.orderId}`;
       const live = nextId();
