@@ -328,6 +328,12 @@ export const SerialDto = z
     deliveredAt: z.string().nullable(),
     warrantyUntil: z.string().nullable(),
     supplierWarrantyUntil: z.string().nullable(),
+    // J8: a DCR item's panel, its certificate number, the item's ALMM reference and when a
+    // dispatch's gate last passed it.
+    isDcr: z.boolean(),
+    dcrCertificateNo: z.string().nullable(),
+    almmRef: z.string().nullable(),
+    dcrValidatedAt: z.string().nullable(),
     movements: z.array(StockMovementRowDto),
   })
   .strict();

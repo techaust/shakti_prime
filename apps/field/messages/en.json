@@ -32,7 +32,14 @@
     "title": "Today",
     "emptyTitle": "Nothing planned for today",
     "emptyBody": "Your visits and jobs will show here once your manager schedules them.",
-    "offline": "You're offline. You can keep working; your changes will be sent when you're back online."
+    "offline": "You're offline. You can keep working; your changes will be sent when you're back online.",
+    "visitsTitle": "Today's visits",
+    "noVisits": "No visits booked for today.",
+    "visitTime": "{start} to {end}",
+    "visitDone": "Done",
+    "otherJobs": "Your other jobs",
+    "noJobs": "No other jobs on your list.",
+    "open": "Open the job"
   },
   "settings": {
     "title": "Settings",
@@ -113,12 +120,42 @@
       "site_edit_no_fields": "This change to the site didn't say which details you changed, so it was not made. Make the change again.",
       "documents_missing": "Some documents this step needs are not filed yet. File them, then mark the step done again.",
       "photo_missing": "The photo for this change is no longer on this phone, so it was not sent. Make the change again with a new photo.",
-      "other": "This change was not accepted."
+      "other": "This change was not accepted.",
+      "survey_incomplete": "Some survey answers were missing, so it was not submitted. Answer them, then submit again.",
+      "survey_edit_no_fields": "This change to the survey did not say which answers you changed, so it was not made. Make the change again.",
+      "survey_kind_mismatch": "These answers do not fit this job, so they were not saved.",
+      "survey_project_not_active": "This job is on hold or closed, so the survey could not be changed.",
+      "survey_missing": "This job has no survey yet. Save the survey answers first.",
+      "survey_photo_file": "The photo could not be used, so it was not added. Take it again.",
+      "survey_photo_requirement": "The photo could not be marked as a site photo.",
+      "survey_photo_missing": "That survey photo is no longer there.",
+      "signature_file": "The signature could not be used, so it was not recorded. Take it again.",
+      "signature_no_handover_step": "This job has no handover step, so the signature was not recorded.",
+      "signature_project_not_active": "This job is on hold or closed, so the signature was not recorded.",
+      "dispatch_missing": "This delivery is no longer on your list.",
+      "dispatch_arrive_delivery_only": "Only a delivery to the site can be recorded as arrived.",
+      "arrival_photo_missing": "The arrival photo could not be used, so the arrival was not recorded. Take the photo again.",
+      "qc_checklist_changed": "A new version of this checklist was published. Fill it again.",
+      "qc_answers_missing": "Some checklist items were not answered. Fill the checklist again.",
+      "qc_photo_missing": "A checklist photo could not be used. Fill the checklist again.",
+      "qc_already_submitted": "This step already has a checklist waiting for sign-off, or signed off.",
+      "qc_step_closed": "This step is already closed, so its checklist was not sent.",
+      "qc_project_not_active": "This job is on hold or closed, so the checklist was not sent.",
+      "qc_no_checklist": "This step no longer has a checklist.",
+      "slot_not_started": "This visit has not started yet, so it cannot be marked done."
     },
     "commands": {
       "completeStep": "Step marked done",
       "editSite": "Site's details changed",
-      "other": "A change you made"
+      "other": "A change you made",
+      "saveSurvey": "Survey answers saved",
+      "submitSurvey": "Survey submitted",
+      "addSurveyPhoto": "Survey photo added",
+      "removeSurveyPhoto": "Survey photo removed",
+      "submitChecklist": "Checklist sent for sign-off",
+      "arrive": "Arrival of material recorded",
+      "sign": "Customer's signature",
+      "visitDone": "Visit marked done"
     },
     "fields": {
       "step": "Step",
@@ -129,12 +166,29 @@
       "district": "District",
       "pin": "PIN code",
       "stateCode": "State code",
-      "location": "Map point"
+      "location": "Map point",
+      "pumpType": "Where the pump sits",
+      "drive": "What runs the pump",
+      "pipeMaterial": "Pipe",
+      "staticLevelM": "Water level at rest, below ground (m)",
+      "drawdownM": "Drop in water level while pumping (m)",
+      "deliveryHeightM": "Outlet height above ground (m)",
+      "pipeLengthM": "Pipe length, pump to outlet (m)",
+      "pipeInnerDiameterMm": "Pipe inside width (mm)",
+      "flowLph": "Water needed (litres an hour)",
+      "monthlyUnitsKwh": "Units used a month (kWh)",
+      "roofAreaSqm": "Shade-free roof area (m²)",
+      "sanctionedLoadKw": "Sanctioned load (kW)",
+      "remarks": "Remarks"
     },
     "states": {
       "open": "Not done",
       "done": "Done",
-      "skipped": "Skipped"
+      "skipped": "Skipped",
+      "submitted": "Submitted",
+      "in_transit": "On the way",
+      "delivered": "Arrived",
+      "confirmed": "Booked"
     },
     "siteTypes": {
       "borewell": "Borewell",
@@ -223,5 +277,166 @@
       "amountInvalid": "Type each amount in rupees, like 640 or 640.50.",
       "detailsMissing": "Fill in the day and what each spend was for."
     }
+  },
+  "jobs": {
+    "missing": "This job is no longer on your list.",
+    "back": "Back",
+    "state": {
+      "active": "In progress",
+      "on_hold": "On hold",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "customer": "Customer",
+    "noCustomer": "Customer not named",
+    "phone": "Phone ending {last4}",
+    "noPhone": "No phone number on file",
+    "callOffice": "To call the customer, ask the office.",
+    "manager": "Project manager",
+    "noManager": "No project manager yet",
+    "site": "Site",
+    "noSite": "No site on file",
+    "point": "Map point {lat}, {lng}",
+    "visits": "Visits",
+    "noVisits": "No visits booked.",
+    "visitAt": "{date}, {start} to {end}",
+    "visitBooked": "Booked",
+    "visitDoneState": "Done",
+    "markVisitDone": "Mark visit done",
+    "visitDoneWaiting": "Marked done. It is sent to the office when you have signal.",
+    "steps": "Steps",
+    "stepDone": "Done",
+    "stepOpen": "Not done",
+    "stepSkipped": "Skipped",
+    "stepWaiting": "Marked done, waiting to be sent",
+    "markDone": "Mark done",
+    "work": "Work at the site",
+    "surveyButton": "Site survey",
+    "checklistButton": "Checklist: {step}",
+    "materialButton": "Material",
+    "signatureButton": "Customer's signature",
+    "stepNames": {
+      "survey": "Survey",
+      "dispatch": "Dispatch",
+      "install": "Installation",
+      "commission": "Commissioning",
+      "handover": "Handover"
+    }
+  },
+  "survey": {
+    "title": "Site survey",
+    "intro": "Fill in what you find at the site. Your answers are kept on this phone and sent when you have signal.",
+    "submitted": "This survey has been submitted and can no longer be changed.",
+    "submittedWaiting": "Submitted. It is sent to the office when you have signal.",
+    "remarks": "Remarks",
+    "save": "Save answers",
+    "saved": "Answers saved. They are sent to the office when you have signal.",
+    "nothingChanged": "Change an answer before you save.",
+    "numberInvalid": "Type a number for {field}.",
+    "photos": "Photos of the site",
+    "noPhotos": "No photos yet.",
+    "saveFirst": "Save at least one answer before you add photos.",
+    "takePhoto": "Take a photo",
+    "sitePhoto": "Counts as a site photo",
+    "photoNumber": "Photo {number}",
+    "photoWaiting": "Photo {number}, waiting to be sent",
+    "remove": "Remove",
+    "submit": "Submit survey",
+    "missing": "Answer these before you submit: {fields}.",
+    "submitConfirm": "Once submitted, the survey can no longer be changed.",
+    "fields": {
+      "pumpType": "Where the pump sits",
+      "drive": "What runs the pump",
+      "pipeMaterial": "Pipe",
+      "staticLevelM": "Water level at rest, below ground (m)",
+      "drawdownM": "Drop in water level while pumping (m)",
+      "deliveryHeightM": "Outlet height above ground (m)",
+      "pipeLengthM": "Pipe length, pump to outlet (m)",
+      "pipeInnerDiameterMm": "Pipe inside width (mm)",
+      "flowLph": "Water needed (litres an hour)",
+      "monthlyUnitsKwh": "Units used a month (kWh)",
+      "roofAreaSqm": "Shade-free roof area (m²)",
+      "sanctionedLoadKw": "Sanctioned load (kW)",
+      "remarks": "Remarks"
+    },
+    "choices": {
+      "pumpType": {
+        "submersible": "In the borewell (submersible)",
+        "surface": "On the surface"
+      },
+      "drive": {
+        "grid": "Electricity supply",
+        "solar": "Solar panels"
+      },
+      "pipeMaterial": {
+        "hdpe": "HDPE (plastic)",
+        "gi": "GI (iron)"
+      }
+    }
+  },
+  "checklist": {
+    "title": "Checklist: {step}",
+    "intro": "Answer every item. Photos are kept on this phone and sent with the checklist.",
+    "none": "This step has no checklist.",
+    "yes": "Yes",
+    "no": "No",
+    "between": "Between {min} and {max}",
+    "atLeast": "At least {min}",
+    "atMost": "At most {max}",
+    "takePhoto": "Take a photo",
+    "photos": "{count, plural, one {# photo taken} other {# photos taken}}",
+    "submit": "Send for sign-off",
+    "incomplete": "Answer every item before you send it.",
+    "sent": "Sent for sign-off. It goes to the office when you have signal.",
+    "states": {
+      "submitted": "Waiting for sign-off",
+      "signed_off": "Signed off",
+      "rejected": "Sent back"
+    },
+    "sentBack": "Sent back: {reason}",
+    "waiting": "Waiting to be sent"
+  },
+  "material": {
+    "title": "Material",
+    "intro": "The deliveries for this job that have left the store.",
+    "none": "No material has been sent for this job yet.",
+    "challan": "Challan {number}",
+    "noChallan": "Delivery {number}",
+    "inTransit": "On the way",
+    "delivered": "Arrived",
+    "arrivalWaiting": "Arrival recorded. It is sent to the office when you have signal.",
+    "left": "Left the store {time}",
+    "vehicle": "Vehicle {number}",
+    "driver": "Driver {name}",
+    "line": "{name}: {qty} {unit}",
+    "serials": "Serial numbers: {serials}",
+    "recordArrival": "Record arrival",
+    "arrivalIntro": "Take a photo of the material at the site.",
+    "units": {
+      "nos": "nos",
+      "set": "sets",
+      "metre": "m",
+      "kg": "kg",
+      "litre": "litres",
+      "kw": "kW",
+      "hour": "hours"
+    }
+  },
+  "signature": {
+    "title": "Customer's signature",
+    "intro": "Ask the customer to sign in the box with a finger, then type their name.",
+    "pad": "Signature box",
+    "name": "Customer's name",
+    "clear": "Clear",
+    "accept": "Accept",
+    "needsInk": "Ask the customer to sign in the box first.",
+    "needsName": "Type the customer's name.",
+    "noHandover": "This job has no handover step, so a signature cannot be taken.",
+    "taken": "Signed by {name} on {time}. It is sent to the office when you have signal.",
+    "earlier": "Signatures waiting to be sent"
+  },
+  "photos": {
+    "noPosition": "No position: location was off or not found. The photo is kept with its time.",
+    "position": "Taken here: {lat}, {lng}"
   }
 }

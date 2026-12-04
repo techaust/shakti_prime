@@ -39,6 +39,8 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+export * from './inventory/dcr';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
@@ -67,6 +69,8 @@ export * from './dto/list-sort';
 export * from './dto/search';
 export * from './dto/sizing';
 export * from './dto/quote';
+// AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
+export * from './dto/quote-suggestion';
 export * from './dto/sales-order';
 export * from './dto/home';
 export * from './commands/org/update-entity';
@@ -167,5 +171,7 @@ export * from './finance/index';
 export * from './projects/index';
 // J2 customer loans
 export * from './crm/loans';
+// DP1 privacy rights requests and incidents (docs/runs/phase7/dp1-privacy-rights.md).
+export * from './privacy/index';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

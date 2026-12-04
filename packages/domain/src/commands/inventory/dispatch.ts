@@ -17,6 +17,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { nextDocumentNo } from '../../numbering/next-document-no';
+import { dispatchGateFacts } from '../../queries/inventory/dispatch-gates';
 import { salesOrderRecordOf } from '../../queries/sales/order-dto';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { dispatchMachine, type DispatchRecord } from '../../state-machines/machines/dispatch';
@@ -312,7 +313,7 @@ export const recordEwayBill = defineCommand({
 /**
  * `inventory.dispatch.depart`: the dispatch leaves through the gate (NFR-07, INV-05): above the
  * threshold, an e-way bill naming the vehicle and not lapsed; FN1's payment gate for an order; J8's
- * loan and DCR guards when built. Its stock is issued. `inventory.dispatch.write`.
+ * loan gate and DCR serial check. Its stock is issued. `inventory.dispatch.write`.
  */
 export const departDispatch = defineCommand({
   name: 'inventory.dispatch.depart',
@@ -329,6 +330,8 @@ export const departDispatch = defineCommand({
       dispatchRecord(d, {
         vehicleNo: input.vehicleNo ?? null,
         paymentGateOpen: await paymentGateOpen(ctx.tx, d.salesOrderId),
+        // J8: the order's loan gate and the DCR serials.
+        gates: await dispatchGateFacts(ctx, d),
       }),
       'depart',
       { actor: personOf(ctx), now: ctx.now, params: {} },
@@ -362,7 +365,7 @@ export const departDispatch = defineCommand({
  * the state the definer moved the order from. Neither transition has a guard, so the record's
  * other facts are the neutral ones `salesOrderRecordOf()` gives.
  */
-function advanceOrder(
+export function advanceOrder(
   from: string,
   event: 'dispatch.partial' | 'dispatch.complete',
   now: Date,

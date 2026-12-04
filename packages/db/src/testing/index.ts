@@ -19,6 +19,9 @@ export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
+export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';
+export type { DcrDispatchFixture, DcrDispatchSpec, DcrModuleSpec } from './dcr-fixture';
 // FN3 collections.
 export {
   dueMilestone,
@@ -517,6 +520,9 @@ export const ENTITY_TABLES = [
   // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
   'job_cost_entries',
   'expense_reimbursements',
+  // FN6: an order's budget at cost, read only with finance.cost.read (docs/03-roadmap-appendix/
+  // phase5.md §8.2)
+  'job_budgets',
   // HR2: requests to correct a day and the decisions on check-ins under review, read by the
   // person, by hr.attendance.read for the company or for the people the caller manages, and by HR
   // (docs/03-roadmap-appendix/phase5.md §7.4)
@@ -570,6 +576,11 @@ export const ENTITY_TABLES = [
   'checklists',
   'qc_inspections',
   'project_cost_lines',
+  // F3: a project's survey, its photos and the customer's signature at handover, read with the
+  // project (docs/03-roadmap-appendix/phase4.md §8.4)
+  'surveys',
+  'survey_photos',
+  'project_signatures',
   // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
   // company (docs/03-roadmap-appendix/phase5.md §7.3)
   'stock_valuation_checks',
@@ -580,6 +591,11 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // DP1: a company's privacy requests, incidents and grievance contact, read with privacy.read for
+  // the company (docs/runs/phase7/dp1-privacy-rights.md)
+  'privacy_requests',
+  'privacy_incidents',
+  'privacy_contacts',
   // J4: a PM Surya Ghar project's application, its gates and their history, read with the project
   // (projects.read for the company, or at `own` scope by a person on it)
   // (docs/03-roadmap-appendix/phase4.md §7.1)

@@ -258,6 +258,10 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // by a person only (files_dispatch_people): the challan names the customer and the site.
   arrival_photo: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
   challan_pdf: { kind: 'all', rules: [grant('inventory.stock.read', 'own'), { kind: 'person' }] },
+  // F3: a survey's photo with projects.read (the matrix owns it); the customer's signature with it,
+  // by a person only (files_signature_people).
+  survey_photo: grant('projects.read', 'own'),
+  signature: { kind: 'all', rules: [grant('projects.read', 'own'), { kind: 'person' }] },
   // J10: a DISCOM pack's PDF, read only with its pack (files_discom_pack_read): a person who
   // reads the project and the customer; the matrix acts as the project's owner.
   discom_pack_pdf: DISCOM_PACK_READ,
@@ -407,6 +411,10 @@ const RULES: Record<MatrixTable, TableRule> = {
   // its cost line only with finance.cost.read for the company (whose holders read the project).
   checklists: { read: grant('projects.read', 'own'), leak: otherCompany },
   qc_inspections: { read: grant('projects.read', 'own'), leak: otherCompany },
+  // F3: a project's survey, its photos and the customer's signature, read with the project.
+  surveys: { read: grant('projects.read', 'own'), leak: otherCompany },
+  survey_photos: { read: grant('projects.read', 'own'), leak: otherCompany },
+  project_signatures: { read: grant('projects.read', 'own'), leak: otherCompany },
   project_cost_lines: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // J2: a company's lenders to every principal acting in it; a loan with the customer in its
   // company, as the customer's relationship there is read.
@@ -419,6 +427,10 @@ const RULES: Record<MatrixTable, TableRule> = {
   crew_members: { read: SCHEDULE_READ, leak: otherCompany },
   schedule_slots: { read: SCHEDULE_READ, leak: otherCompany },
   unavailability: { read: grant('projects.schedule.write', 'entity'), leak: otherCompany },
+  // DP1: a company's privacy requests, incidents and grievance contact with privacy.read for it.
+  privacy_requests: { read: grant('privacy.read', 'entity'), leak: otherCompany },
+  privacy_incidents: { read: grant('privacy.read', 'entity'), leak: otherCompany },
+  privacy_contacts: { read: grant('privacy.read', 'entity'), leak: otherCompany },
   // J4: a PM Surya Ghar project's application, gates and their history with the project; the
   // matrix acts as the project's owner, so `own` reads them.
   subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
@@ -459,6 +471,8 @@ const RULES: Record<MatrixTable, TableRule> = {
   // FN5: job costs only with finance.cost.read; a month's reimbursement with finance.payment.write.
   job_cost_entries: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   expense_reimbursements: { read: grant('finance.payment.write', 'entity'), leak: otherCompany },
+  // FN6: an order's budget only with finance.cost.read.
+  job_budgets: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
   // HR2: requests to correct a day and the decisions on check-ins, by ATTENDANCE_ROW.
   regularisations: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },
   attendance_event_reviews: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },

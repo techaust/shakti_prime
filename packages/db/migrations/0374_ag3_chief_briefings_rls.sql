@@ -66,8 +66,8 @@ select cron.schedule('chief-briefings-purge', '10 2 * * *',
 
 -- 3. agents.briefing.write is agent-only, as agents.note.write and projects.visit.propose are: the
 --    role editor never offers it to a staff role and the holder guard refuses it to one. Every
---    other clause is the latest definition's (J9's, with AU1's Executive-only
---    agents.promotion.signoff), unchanged.
+--    other clause is the latest definition's (DP1's, with AU1's Executive-only
+--    agents.promotion.signoff and DP1's Executive-only privacy.write), unchanged.
 create or replace function app.role_may_hold(p_role_key text, p_permission_key text) returns boolean
   language sql immutable set search_path = '' as $$
   select case
@@ -77,6 +77,7 @@ create or replace function app.role_may_hold(p_role_key text, p_permission_key t
       then p_role_key like 'agent:%'
     when p_permission_key like 'admin.%' or p_permission_key = 'integrations.dlq.replay'
       or p_permission_key = 'agents.promotion.signoff'
+      or p_permission_key = 'privacy.write'
       then p_role_key = 'executive'
     when p_permission_key = 'finance.cost.read' then p_role_key in ('executive', 'accounts')
     when p_permission_key = 'procurement.rate.read'

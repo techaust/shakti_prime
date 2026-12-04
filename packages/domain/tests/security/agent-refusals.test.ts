@@ -427,6 +427,40 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // DP1: a person's privacy requests, the incidents and the grievance contact are the
+  // Executive's (privacy.write), never an agent's.
+  'privacy.request.log': {
+    entityId: 1,
+    kind: 'grievance',
+    subject: { kind: 'lead', id: newId() },
+    receivedOn: '2026-11-30',
+    details: 'Refused request',
+  },
+  'privacy.request.start': { entityId: 1, requestId: newId() },
+  'privacy.request.answer': { entityId: 1, requestId: newId(), answer: 'Refused answer' },
+  'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
+  'privacy.request.export': { entityId: 1, requestId: newId() },
+  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
+  'privacy.incident.record': {
+    entityId: 1,
+    detectedAt: '2026-11-30T05:00:00.000Z',
+    nature: 'Refused incident',
+    recordsAffected: 1,
+  },
+  'privacy.incident.notify': {
+    entityId: 1,
+    incidentId: newId(),
+    party: 'board',
+    notifiedAt: '2026-11-30T05:00:00.000Z',
+  },
+  'privacy.incident.note': { entityId: 1, incidentId: newId(), note: 'Refused step' },
+  'privacy.incident.close': { entityId: 1, incidentId: newId(), note: 'Refused close' },
+  'privacy.contact.set': {
+    entityId: 1,
+    name: 'Refused officer',
+    email: 'refused@shakti.test',
+    phone: '9800000000',
+  },
   // J6: a project's cost lines (finance.cost.read).
   ...J6_COST_INPUTS,
   // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
@@ -560,6 +594,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // J8: a serial's DCR certificate number is corrected by a person.
+  'inventory.serial.dcr_certificate.set': {
+    entityId: 1,
+    serialIds: [newId()],
+    certificateNo: 'DCR/REFUSED/1',
+    reason: 'Refused correction',
+  },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {
@@ -989,6 +1030,41 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
   'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
+  // F3 field jobs in the app.
+  'projects.survey.save': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    answers: { roofAreaSqm: 40 },
+    editedAt: { roofAreaSqm: '2026-11-30T05:30:00.000Z' },
+  },
+  'projects.survey.submit': { entityId: 1, projectId: newId(), surveyId: newId() },
+  'projects.survey.photo.add': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+    fileId: newId(),
+  },
+  'projects.survey.photo.remove': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+  },
+  'projects.handover.sign': {
+    entityId: 1,
+    projectId: newId(),
+    signatureId: newId(),
+    fileId: newId(),
+    signerName: 'Customer at the site',
+  },
+  'inventory.dispatch.arrive': {
+    entityId: 1,
+    projectId: newId(),
+    dispatchId: newId(),
+    arrivalPhotoFileId: newId(),
+  },
   'projects.crew.save': {
     entityId: 1,
     name: 'North crew',
@@ -1003,6 +1079,22 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     kind: 'leave',
   },
   'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
+  // DP1: every privacy command but the worker's export record is a person's (the Executive's).
+  ...Object.fromEntries(
+    [
+      'privacy.request.log',
+      'privacy.request.start',
+      'privacy.request.answer',
+      'privacy.request.refuse',
+      'privacy.request.export',
+      'privacy.request.erase',
+      'privacy.incident.record',
+      'privacy.incident.notify',
+      'privacy.incident.note',
+      'privacy.incident.close',
+      'privacy.contact.set',
+    ].map((name) => [name, INPUTS[name]]),
+  ),
   // J4 PM Surya Ghar and subsidy gates.
   'projects.subsidy.open': { entityId: 1, projectId: newId() },
   'projects.subsidy.application.update': {
