@@ -1338,6 +1338,32 @@ const eventCatalogue = {
       })
       .strict(),
   },
+  // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
+  'privacy.export.requested': {
+    meaning:
+      "An Executive asked for the export of a person's records, to answer their access request.",
+    emittedBy: ['privacy.request.export'],
+    // The worker builds the export and records it on the request (`privacy.export.record`).
+    subscribed: true,
+    payload: z.object({ fileId: IdSchema }).strict(),
+  },
+  'privacy.files.erased': {
+    meaning:
+      "A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes.",
+    emittedBy: ['privacy.request.erase'],
+    // The worker deletes each file's bytes from the store in the file's own company, which may be
+    // another than the case's (`apps/web/src/workers/privacy`); the hourly files sweep takes any
+    // the store refused.
+    subscribed: true,
+    payload: z
+      .object({
+        files: z
+          .array(z.object({ id: IdSchema, entityId: EntityIdSchema }).strict())
+          .min(1)
+          .max(200),
+      })
+      .strict(),
+  },
   // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
   /**
    * A person asked a project's customer for a step's missing documents. Its worker queues the

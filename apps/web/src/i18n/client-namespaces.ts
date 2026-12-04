@@ -40,6 +40,8 @@ export const CLIENT_SCOPES = {
     'pipelineSettings',
     'playbook',
     'priceMaster',
+    // DP1 privacy rights
+    'privacy',
     'qualification',
     'quotes',
     'roles',
