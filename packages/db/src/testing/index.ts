@@ -36,6 +36,18 @@ export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
+// DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
+export {
+  privacyRowKey,
+  seedPrivacySharedCustomer,
+  seedPrivacySubjects,
+} from './privacy-subjects';
+export type {
+  PrivacyCustomer,
+  PrivacyEmployee,
+  PrivacyFixtureRows,
+  PrivacySubjectsFixture,
+} from './privacy-subjects';
 /** The seed, so a test can prove a re-run keeps what an Executive changed (docs/05-database.md §9). */
 export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
