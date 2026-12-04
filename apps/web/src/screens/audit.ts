@@ -171,9 +171,13 @@ const ACTIONS = {
   'inventory.dispatch.eway_record': 'ewayBillRecord',
   'inventory.dispatch.depart': 'dispatchDepart',
   'inventory.dispatch.deliver': 'dispatchDeliver',
+  // F3: the engineer's arrival from the field app.
+  'inventory.dispatch.arrive': 'dispatchArrive',
   'inventory.dispatch.cancel': 'dispatchCancel',
   'inventory.eway.watch': 'ewayWatch',
   'inventory.challan.pdf.attach': 'challanPdfAttach',
+  // J8 DCR gates
+  'inventory.serial.dcr_certificate.set': 'serialDcrCertificateSet',
   // Q1 labels
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
@@ -296,6 +300,10 @@ const ACTIONS = {
   'voice.session.start': 'voiceSessionStart',
   'voice.session.token': 'voiceSessionToken',
   'voice.session.record': 'voiceSessionRecord',
+  // VC1 Voice Command mode
+  'voice.command.propose': 'voiceCommandPropose',
+  'voice.command.confirm': 'voiceCommandConfirm',
+  'voice.command.discard': 'voiceCommandDiscard',
   // W2 media retention.
   'messaging.media.expire': 'whatsappMediaExpire',
   'messaging.media.record_orphans': 'whatsappMediaOrphansRecord',
@@ -378,6 +386,12 @@ const ACTIONS = {
   'hr.leave.reject': 'leaveReject',
   'hr.leave.cancel': 'leaveCancel',
   'hr.leave.adjust': 'leaveAdjust',
+  // HR2 attendance review and regularisation.
+  'hr.regularisation.request': 'regularisationRequest',
+  'hr.regularisation.approve': 'regularisationApprove',
+  'hr.regularisation.reject': 'regularisationReject',
+  'hr.regularisation.cancel': 'regularisationCancel',
+  'hr.attendance.review': 'checkInReview',
   // FN1 proformas and payment milestones.
   'finance.proforma.issue': 'proformaIssue',
   'finance.proforma.cancel': 'proformaCancel',
@@ -420,6 +434,12 @@ const ACTIONS = {
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
   'projects.unavailability.remove': 'unavailabilityRemove',
+  // F3 field jobs in the app
+  'projects.survey.save': 'surveySave',
+  'projects.survey.submit': 'surveySubmit',
+  'projects.survey.photo.add': 'surveyPhotoAdd',
+  'projects.survey.photo.remove': 'surveyPhotoRemove',
+  'projects.handover.sign': 'handoverSign',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.open': 'subsidyOpen',
   'projects.subsidy.application.update': 'subsidyApplicationUpdate',
@@ -439,6 +459,9 @@ const ACTIONS = {
   'projects.subsidy.gate.resubmit': 'subsidyGateResubmit',
   'projects.subsidy.gate.approve': 'subsidyGateApprove',
   'projects.subsidy.gate.reject': 'subsidyGateReject',
+  // J10 DISCOM packs
+  'projects.subsidy.pack.prepare': 'discomPackPrepare',
+  'projects.subsidy.pack.attach': 'discomPackAttach',
   // J9 visit booking
   'projects.visit.bind': 'visitBind',
   'projects.visit.book': 'visitBook',
@@ -453,6 +476,31 @@ const ACTIONS = {
   'crm.loan.gates.waive': 'loanGatesWaive',
   'crm.lender.create': 'lenderCreate',
   'crm.lender.update': 'lenderUpdate',
+  // DP1 privacy rights
+  'privacy.request.log': 'privacyRequestLog',
+  'privacy.request.start': 'privacyRequestStart',
+  'privacy.request.answer': 'privacyRequestAnswer',
+  'privacy.request.refuse': 'privacyRequestRefuse',
+  'privacy.request.export': 'privacyRequestExport',
+  'privacy.request.erase': 'privacyRequestErase',
+  'privacy.export.record': 'privacyExportRecord',
+  'privacy.export.expire': 'privacyExportExpire',
+  'privacy.files.purge': 'privacyFilesPurge',
+  'privacy.incident.record': 'privacyIncidentRecord',
+  'privacy.incident.notify': 'privacyIncidentNotify',
+  'privacy.incident.note': 'privacyIncidentNote',
+  'privacy.incident.close': 'privacyIncidentClose',
+  'privacy.contact.set': 'privacyContactSet',
+  // HR3 incentives
+  'hr.incentive.rule.publish': 'incentiveRulePublish',
+  'hr.incentive.rule.archive': 'incentiveRuleArchive',
+  'hr.incentive.close': 'incentiveClose',
+  'hr.incentive.release': 'incentiveRelease',
+  'hr.incentive.withdraw': 'incentiveWithdraw',
+  'hr.incentive.cancel_order': 'incentiveCancelOrder',
+  'hr.incentive.copy_partner': 'incentiveCopyPartner',
+  'hr.incentive.confirm_month': 'incentiveConfirmMonth',
+  'hr.incentive.cancel': 'incentiveCancel',
   // J7 document collection on WhatsApp
   'documents.request.create': 'documentRequestCreate',
   'documents.request.deliver': 'documentRequestDeliver',
@@ -613,6 +661,9 @@ const EVENT_NAMES = {
   'crm.loan.disbursed': 'loanDisbursed',
   'crm.loan.rejected': 'loanRejected',
   'crm.loan.gates_released': 'loanGatesReleased',
+  // DP1 privacy rights
+  'privacy.export.requested': 'privacyExportRequested',
+  'privacy.files.erased': 'privacyFilesErased',
   // J7 document collection on WhatsApp
   'documents.request.created': 'documentRequestCreated',
   'messaging.media.checked': 'whatsappMediaChecked',
@@ -627,6 +678,8 @@ const EVENT_NAMES = {
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
   'finance.order.paid': 'orderPaid',
+  // HR3
+  'finance.order.unpaid': 'orderUnpaid',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -811,8 +864,13 @@ const CODE_GROUPS = [
   'attendanceSiteKind',
   'expenseClaimState',
   'weekday',
+  // HR2 attendance review and regularisation
+  'regularisationState',
+  'checkInReview',
   // H2 reservations
   'reservationState',
+  // VC1 Voice Command mode
+  'voiceCommandState',
   // D2 dispatch
   'dispatchState',
   'dispatchKind',
@@ -833,6 +891,12 @@ const CODE_GROUPS = [
   // J5 scheduling board
   'slotState',
   'awayKind',
+  // DP1 privacy rights
+  'privacyRequestKind',
+  'privacySubjectKind',
+  'privacyRequestState',
+  // F3 site surveys
+  'surveyState',
   // J7 document collection on WhatsApp
   'documentIntakeState',
   'documentReviewReason',
@@ -1260,6 +1324,8 @@ const FIELD_KINDS = [
   // Whole paise, shown as rupees through the money formatter.
   ['costPaise', 'paise'],
   ['turns', 'number'],
+  // VC1 Voice Command mode: how many readings a spoken task was filed as (never the words).
+  ['readings', 'number'],
   // U1 vendors and supplier quotes (never a rate).
   ['vendorName', 'text'],
   ['pan', 'text'],
@@ -1366,6 +1432,14 @@ const FIELD_KINDS = [
   ['adjustReason', 'text'],
   // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
   ['rejectionReason', 'text'],
+  // HR2 attendance review and regularisation: the day, its times and the reason; a review's
+  // decision and note, never a position or a distance.
+  ['onDate', 'date'],
+  ['checkInAt', 'time'],
+  ['checkOutAt', 'time'],
+  ['askReason', 'text'],
+  ['decision', 'checkInReview'],
+  ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
   // FN1 proformas and payment milestones
@@ -1387,6 +1461,10 @@ const FIELD_KINDS = [
   ['matchRefused', 'errorCode'],
   // FN4 stock valuation reconciliation: the month checked, never a value.
   ['monthEnd', 'date'],
+  // HR3 incentives: a month's counts and a rule's slabs counted, never an amount or a rate.
+  ['accrualCount', 'number'],
+  ['releasedCount', 'number'],
+  ['slabCount', 'number'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],
@@ -1429,11 +1507,35 @@ const FIELD_KINDS = [
   ['travelMin', 'number'],
   ['overrideReason', 'text'],
   ['conflicts', 'listCount'],
+  ['confirmedAt', 'time'],
   ['doneNote', 'text'],
   ['crewName', 'text'],
   ['memberIds', 'listCount'],
   ['crewArchived', 'yesNo'],
   ['awayKind', 'awayKind'],
+  // DP1 privacy rights: what was asked for and done, never what the person asked, what they were
+  // told or a reason in their words, and an export's counts, never a value.
+  ['requestKind', 'privacyRequestKind'],
+  ['subjectKind', 'privacySubjectKind'],
+  ['receivedOn', 'date'],
+  ['requestState', 'privacyRequestState'],
+  ['exportRequestedAt', 'time'],
+  ['exportRows', 'number'],
+  ['exportParts', 'number'],
+  ['exportExpiresAt', 'time'],
+  ['exportAttached', 'yesNo'],
+  ['detectedAt', 'time'],
+  ['recordsAffected', 'number'],
+  ['boardDueAt', 'time'],
+  ['peopleDueAt', 'time'],
+  ['boardNotifiedAt', 'time'],
+  ['peopleNotifiedAt', 'time'],
+  ['incidentClosed', 'yesNo'],
+  ['stepsRecorded', 'number'],
+  ['bytesPending', 'yesNo'],
+  ['contactName', 'text'],
+  ['erasedRows', 'number'],
+  ['keptRecords', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],
@@ -1452,6 +1554,13 @@ const FIELD_KINDS = [
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
+  // F3 site surveys: the survey's status, the fields a save changed (counted, never their
+  // answers) and the requirement a photo meets.
+  ['surveyState', 'surveyState'],
+  ['surveyFields', 'listCount'],
+  ['requirementCode', 'documentRequirement'],
+  // J8 DCR gates: a panel serial's DCR certificate number.
+  ['dcrCertificateNo', 'text'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];
@@ -1482,6 +1591,10 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['payment_milestone', 'paymentMilestoneState'],
   // F4 expense claims
   ['expense_claim', 'expenseClaimState'],
+  // VC1 Voice Command mode
+  ['voice_command', 'voiceCommandState'],
+  // HR2 attendance review and regularisation
+  ['regularisation', 'regularisationState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

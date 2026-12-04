@@ -108,6 +108,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`finance.milestone.plan_confirmed`): it reads the order's facts and records the milestones
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
+    // DP1: the export of a person's records for their access request (`privacy.export.record`):
+    // it reads them through one definer, only for a request an Executive asked an export of, and
+    // records the file on the request through another; it reads no customer by a person's rule.
+    { key: 'privacy.export.build', scope: 'all' },
     // J7: a customer's WhatsApp file on a chat with an open document request
     // (`documents.intake.receive`, `.scan`, `.mask`, `.classify`): it takes the file in, keeps its
     // masked copy as the customer's document, and files it or queues it for a person through
@@ -131,6 +135,12 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // no order or customer by a person's rule. A loan-gated milestone's loan is read through
     // app.order_loan_gate() with finance.milestones.process above.
     { key: 'finance.reminders.process', scope: 'all' },
+    // HR3: each month's incentives at its close and each accrual's movement as its confirming
+    // event arrives (`hr.incentive.close`, `.release`, `.withdraw`, `.cancel_order`,
+    // `.copy_partner`): it reads R1's figures, the people and their monthly targets, an order's
+    // payment and a partner's commission and writes the ledger through definers, and reads no
+    // target, order, commission or statement by a person's rule.
+    { key: 'hr.incentives.process', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

@@ -2420,22 +2420,218 @@
     {
       "idx": 345,
       "version": "7",
-      "when": 1796170591880,
-      "tag": "0345_tc4_connector_releases",
+      "when": 1796196683911,
+      "tag": "0345_hr2_attendance_review",
       "breakpoints": true
     },
     {
       "idx": 346,
       "version": "7",
-      "when": 1796170592880,
-      "tag": "0346_tc4_connector_releases_rls",
+      "when": 1796196702058,
+      "tag": "0346_hr2_attendance_review_rls",
       "breakpoints": true
     },
     {
       "idx": 347,
       "version": "7",
-      "when": 1796170593880,
-      "tag": "0347_tc4_update_folder_unsafe",
+      "when": 1796201249841,
+      "tag": "0347_hr2_attendance_people",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1796209709731,
+      "tag": "0348_hr2_regularisation_decided_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1796209710731,
+      "tag": "0349_vc1_voice_command",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1796209711731,
+      "tag": "0350_vc1_voice_command_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1796215094535,
+      "tag": "0351_vc1_voice_command_one_confirmed",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1796215104589,
+      "tag": "0352_vc1_voice_command_group_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1796215105589,
+      "tag": "0353_j10_discom_packs",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1796215106589,
+      "tag": "0354_j10_discom_packs_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1796218358184,
+      "tag": "0355_j10_review_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1796218359184,
+      "tag": "0356_hr3_incentives",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1796218360184,
+      "tag": "0357_hr3_incentives_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1796218361184,
+      "tag": "0358_j8_dcr_certificate",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1796218362184,
+      "tag": "0359_j8_dcr_loan_gates_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1796218363184,
+      "tag": "0360_ag1_sizing_filter_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1796218364184,
+      "tag": "0361_ag1_sizing_reversal",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1796218365184,
+      "tag": "0362_fn6_job_costing",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1796218366184,
+      "tag": "0363_fn6_job_costing_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1796218367184,
+      "tag": "0364_f3_field_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1796218368184,
+      "tag": "0365_f3_field_jobs_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1796218369184,
+      "tag": "0366_dp1_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1796218370184,
+      "tag": "0367_dp1_privacy_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1796218371184,
+      "tag": "0368_dp1_privacy_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1796218372184,
+      "tag": "0369_dp1_privacy_export_sweep",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1796218373184,
+      "tag": "0370_dp1_privacy_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1796218374184,
+      "tag": "0371_dp1_erased_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1796218375184,
+      "tag": "0372_dp1_erased_files_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1796218376184,
+      "tag": "0373_tc4_connector_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1796218377184,
+      "tag": "0374_tc4_connector_releases_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1796218378184,
+      "tag": "0375_tc4_update_folder_unsafe",
       "breakpoints": true
     }
   ]

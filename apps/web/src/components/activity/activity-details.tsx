@@ -122,8 +122,13 @@ import {
   ATTENDANCE_EVENT_TYPES,
   ATTENDANCE_SITE_KINDS,
   EXPENSE_CLAIM_STATES,
+  // HR2 attendance review and regularisation
+  CHECK_IN_REVIEW_DECISIONS,
+  REGULARISATION_STATES,
   // H2 reservations
   RESERVATION_STATES,
+  // VC1 Voice Command mode
+  VOICE_COMMAND_STATE_VALUES,
   // D2 dispatch
   DISPATCH_KINDS,
   DISPATCH_STATES,
@@ -653,13 +658,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects, J5 scheduling, J4 subsidy and TC3 reconciliation: a value its catalogue does not
-      // name reads in plain words.
+      // J1 projects, J5 scheduling, J4 subsidy, TC3 reconciliation and DP1 privacy rights: a value
+      // its catalogue does not name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
+      case 'surveyState':
       case 'awayKind':
       case 'subsidyStage':
       case 'subsidyGate':
@@ -668,7 +674,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'paymentMilestoneState':
       case 'reconMethod':
       case 'reconRef':
-      case 'reconUndo': {
+      case 'reconUndo':
+      case 'privacyRequestKind':
+      case 'privacySubjectKind':
+      case 'privacyRequestState': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }
@@ -752,9 +761,22 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(EXPENSE_CLAIM_STATES, value)
           ? t(`values.expenseClaimState.${value}`)
           : wordsOf(value);
+      // HR2 attendance review and regularisation
+      case 'regularisationState':
+        return oneOf(REGULARISATION_STATES, value)
+          ? t(`values.regularisationState.${value}`)
+          : wordsOf(value);
+      case 'checkInReview':
+        return oneOf(CHECK_IN_REVIEW_DECISIONS, value)
+          ? t(`values.checkInReview.${value}`)
+          : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
+          : wordsOf(value);
+      case 'voiceCommandState':
+        return oneOf(VOICE_COMMAND_STATE_VALUES, value)
+          ? t(`values.voiceCommandState.${value}`)
           : wordsOf(value);
       case 'dispatchState':
         return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);

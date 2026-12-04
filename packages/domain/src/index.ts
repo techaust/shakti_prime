@@ -298,6 +298,9 @@ export {
   readDispatchSheet,
   resolveDispatchScan,
 } from './queries/inventory/dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
+export { readDispatchGates } from './queries/inventory/dispatch-gates';
 export {
   previewLineAvailability,
   readLineAvailability,
@@ -445,6 +448,14 @@ export {
   type VoiceSessionFacts,
 } from './queries/voice/sessions';
 export { voiceSessionPrincipal } from './auth/voice-principal';
+// VC1 Voice Command mode
+export {
+  confirmVoiceCommand,
+  discardVoiceCommand,
+  proposeVoiceCommand,
+} from './commands/voice/commands';
+export { voiceCommandTypesFor, VOICE_COMMAND_TYPES } from './commands/voice/command-types';
+export { listVoiceCommands } from './queries/voice/commands';
 export { createImportJob } from './commands/imports/create-job';
 export { mapImportJob } from './commands/imports/map-job';
 export { previewImportJob } from './commands/imports/preview-job';
@@ -889,6 +900,19 @@ export { filterTriageAnswer, noteProblem, parseTriageAnswer } from './ai/triage/
 export type { TriageDecision, TriageVerdicts } from './ai/triage/filter';
 export type { TriageFacts } from './ai/triage/facts';
 export { readTriageFacts } from './ai/triage/read-facts';
+// AG1: the Sizing & Quote agent.
+export {
+  runSizing,
+  SIZING_ACTION_TYPE,
+  SIZING_PURPOSE,
+  sizingAnswerKey,
+} from './ai/sizing/run-sizing';
+export type { SizingDeps, SizingEvent } from './ai/sizing/run-sizing';
+export { buildSizingPrompt, SIZING_SYSTEM } from './ai/sizing/prompt';
+export { checkSizingAnswer, filterSizingAnswer, parseSizingAnswer } from './ai/sizing/filter';
+export type { SizingCheck, SizingDecision } from './ai/sizing/filter';
+export type { SizingCandidate, SizingFacts } from './ai/sizing/facts';
+export { readSizingFacts, readSizingGate } from './ai/sizing/read-facts';
 export {
   copilotCeilings,
   copilotMayRun,
@@ -966,6 +990,8 @@ export {
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, listInbox } from './queries/agents/inbox';
+// AG1: a suggested quote as its Inbox card and the builder read it.
+export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
 export { loadShadowReport } from './queries/agents/shadow-report';
 export { loadCopilotPanel, loadCopilotReport } from './queries/agents/copilot';
@@ -1169,6 +1195,51 @@ export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
 export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/hr/attendance';
 export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+export { cancelIncentive, confirmIncentiveMonth } from './commands/hr/incentives';
+export { closeIncentiveMonth } from './commands/hr/incentives-close';
+export {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from './commands/hr/incentives-moves';
+export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
+export { planClose, slabAmount, splitByOrder } from './hr/incentives';
+export {
+  incentiveMonthsDue,
+  listIncentiveMonth,
+  listIncentiveMonths,
+  listIncentiveRules,
+  readIncentiveStatement,
+} from './queries/hr/incentives';
+// HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+export {
+  approveRegularisation,
+  cancelRegularisation,
+  rejectRegularisation,
+  requestRegularisation,
+} from './commands/hr/regularisations';
+export { reviewCheckIns } from './commands/hr/check-in-reviews';
+export {
+  attendanceMonthTotals,
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from './queries/hr/attendance';
+export {
+  attendanceDayWindow,
+  attendanceTotals,
+  checkInCounts,
+  classifyAttendanceDay,
+  type AttendanceDay,
+  type AttendanceDayInput,
+  type AttendanceShift,
+  type AttendanceTotals,
+} from './hr/attendance-day';
 export {
   createExpenseClaim,
   submitExpenseClaim,
@@ -1272,6 +1343,19 @@ export {
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+// F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
+export { saveSurvey, submitSurvey } from './commands/projects/survey';
+export { addSurveyPhoto, removeSurveyPhoto } from './commands/projects/survey-photos';
+export { signHandover } from './commands/projects/handover-sign';
+export { arriveDispatch } from './commands/inventory/dispatch-arrive';
+export { readJobDispatches } from './queries/inventory/job-dispatches';
+export {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from './queries/projects/field-records';
+export { surveyMachine } from './state-machines/machines/survey';
 export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
 export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
 export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
@@ -1282,6 +1366,20 @@ export {
   monthEndOf,
   readStockValuationHistory,
 } from './queries/finance/stock-valuation';
+// FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
+export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  isGstLedger,
+  marginShareBp,
+  rollupJobCost,
+  rollupJobCosts,
+  voucherTaxableValue,
+  type GroupedJob,
+  type JobCostGroup,
+  type JobCostInput,
+  type JobCostRollup,
+} from './finance/job-cost';
+export { orderSegmentSql } from './queries/sales/order-segment';
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
 export {
   cancelSlot,
@@ -1312,6 +1410,56 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
+// DP1 privacy rights requests, incidents and the grievance contact
+// (docs/runs/phase7/dp1-privacy-rights.md).
+export {
+  answerPrivacyRequest,
+  erasePrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  privacyRequestDueOn,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from './commands/privacy/requests';
+export {
+  erasedFileCompanies,
+  pendingErasedFiles,
+  purgeErasedFiles,
+} from './commands/privacy/erased-files';
+export {
+  duePrivacyExports,
+  expiredPrivacyExportCompanies,
+  expirePrivacyExports,
+  PRIVACY_EXPORT_CONTENT_TYPE,
+  privacyExportKey,
+  privacyExportRecords,
+  recordPrivacyExport,
+} from './commands/privacy/export';
+export {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from './commands/privacy/incidents';
+export { setPrivacyContact } from './commands/privacy/contact';
+export {
+  buildPrivacyExport,
+  PRIVACY_EXPORT_COLUMNS,
+  type PrivacyExportArchive,
+  type PrivacyExportCopy,
+  type PrivacyExportRecords,
+} from './privacy/export';
+export { zipArchive, type ZipEntry } from './files/zip';
+export { privacyRequestMachine } from './state-machines/machines/privacy-request';
+export {
+  findPrivacySubjects,
+  getPrivacyContact,
+  getPrivacyIncident,
+  getPrivacyRequest,
+  listPrivacyIncidents,
+  listPrivacyRequests,
+  publishedGrievanceContacts,
+} from './queries/privacy/privacy';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,
@@ -1362,3 +1510,8 @@ export {
   visitOfferLine,
   visitTimeWords,
 } from './projects/visits';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
+export { requestDiscomPack } from './projects/discom-packs';
+export { listDiscomPacks } from './queries/projects/discom-packs';
+export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

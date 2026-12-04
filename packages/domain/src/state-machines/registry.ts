@@ -14,6 +14,8 @@ import { playbookDirectiveMachine } from './machines/playbook-directive';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { purchaseOrderMachine } from './machines/purchase-order';
+// HR2 attendance review and regularisation
+import { regularisationMachine } from './machines/regularisation';
 import { qcInspectionMachine } from './machines/qc-inspection';
 import { quoteMachine } from './machines/quote';
 import { reservationMachine } from './machines/reservation';
@@ -23,12 +25,20 @@ import { serialMachine } from './machines/serial';
 // H3 stock counts
 import { stockCountMachine } from './machines/stock-count';
 import { subsidyGateMachine } from './machines/subsidy-gate';
+// F3 field jobs in the app
+import { surveyMachine } from './machines/survey';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
 // FN1 proformas and payment milestones
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// DP1 privacy rights
+import { privacyRequestMachine } from './machines/privacy-request';
+// HR3 incentives
+import { incentiveAccrualMachine } from './machines/incentive-accrual';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
 
 /**
  * Every state machine of BLUEPRINT §19 item 2, and the upload's checks, in the order the
@@ -71,6 +81,16 @@ export const MACHINES: readonly AnyMachine[] = [
   paymentMilestoneMachine,
   // H2 reservations
   reservationMachine,
+  // DP1 privacy rights
+  privacyRequestMachine,
+  // F3 field jobs in the app
+  surveyMachine,
+  // HR3 incentives
+  incentiveAccrualMachine,
+  // VC1 Voice Command mode
+  voiceCommandMachine,
+  // HR2 attendance review and regularisation
+  regularisationMachine,
 ];
 
 /**
@@ -118,11 +138,21 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   'dispatch',
   // J5 scheduling board
   'schedule_slot',
+  // DP1 privacy rights
+  'privacy_request',
+  // HR3 incentives
+  'incentive_accrual',
+  // VC1 Voice Command mode
+  'voice_command',
+  // HR2 attendance review and regularisation
+  'regularisation',
   // J7 document collection on WhatsApp
   'document_filing',
   // J4 PM Surya Ghar and subsidy gates
   'project_surya_ghar',
   'subsidy_gate',
+  // F3 field jobs in the app
+  'survey',
 ]);
 
 /** The `<machine>_transition_not_allowed` reasons; each has a sentence in the message catalogue. */

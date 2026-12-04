@@ -177,6 +177,24 @@ import {
   updateHub,
 } from '../commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// DP1 privacy rights requests, incidents and the grievance contact
+import {
+  answerPrivacyRequest,
+  erasePrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from '../commands/privacy/requests';
+import { purgeErasedFiles } from '../commands/privacy/erased-files';
+import { expirePrivacyExports, recordPrivacyExport } from '../commands/privacy/export';
+import {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from '../commands/privacy/incidents';
+import { setPrivacyContact } from '../commands/privacy/contact';
 // H3 stock counts
 import {
   cancelStockCount,
@@ -213,6 +231,8 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// J8 DCR/ALMM and loan gates on dispatch
+import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
 // Q1 labels
 import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
@@ -252,6 +272,12 @@ import {
   refreshVoiceToken,
   startVoiceSession,
 } from '../commands/voice/sessions';
+// VC1 Voice Command mode
+import {
+  confirmVoiceCommand,
+  discardVoiceCommand,
+  proposeVoiceCommand,
+} from '../commands/voice/commands';
 import { setContrast } from '../commands/profile/set-contrast';
 import { setCompositeRule } from '../commands/tax/set-composite-rule';
 import { setTaxRate } from '../commands/tax/set-tax-rate';
@@ -349,6 +375,14 @@ import { rejectQc, signoffQc, submitQc } from '../commands/projects/qc-inspectio
 import { addCostLine, reverseCostLine } from '../commands/projects/cost-lines';
 // F4 attendance and expense capture.
 import { checkIn, expireAttendanceSelfie, setAttendanceSite } from '../commands/hr/attendance';
+// HR2 attendance review and regularisation.
+import { reviewCheckIns } from '../commands/hr/check-in-reviews';
+import {
+  approveRegularisation,
+  cancelRegularisation,
+  rejectRegularisation,
+  requestRegularisation,
+} from '../commands/hr/regularisations';
 import {
   createExpenseClaim,
   submitExpenseClaim,
@@ -405,6 +439,8 @@ import {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from '../commands/projects/subsidy-gates';
+// J10 DISCOM packs.
+import { attachDiscomPack, prepareDiscomPack } from '../commands/projects/discom-packs';
 // RP1a the report library.
 import { exportReport } from '../commands/reports/export-report';
 // J9 visit booking.
@@ -413,6 +449,21 @@ import { bookVisit } from '../commands/projects/visit-book';
 import { offerVisit } from '../commands/projects/visit-offer';
 import { proposeVisit } from '../commands/projects/visit-propose';
 import { remindVisits } from '../commands/projects/visit-remind';
+// F3 field jobs in the app.
+import { arriveDispatch } from '../commands/inventory/dispatch-arrive';
+import { signHandover } from '../commands/projects/handover-sign';
+import { saveSurvey, submitSurvey } from '../commands/projects/survey';
+import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
+// HR3 incentives.
+import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeIncentiveMonth } from '../commands/hr/incentives-close';
+import {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from '../commands/hr/incentives-moves';
+import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -507,6 +558,10 @@ export const commands = Object.freeze({
   [startVoiceSession.name]: startVoiceSession,
   [refreshVoiceToken.name]: refreshVoiceToken,
   [recordVoiceSession.name]: recordVoiceSession,
+  // VC1 Voice Command mode
+  [proposeVoiceCommand.name]: proposeVoiceCommand,
+  [confirmVoiceCommand.name]: confirmVoiceCommand,
+  [discardVoiceCommand.name]: discardVoiceCommand,
   [setPrice.name]: setPrice,
   [createPriceList.name]: createPriceList,
   [approvePriceList.name]: approvePriceList,
@@ -552,6 +607,8 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
+  [setSerialDcrCertificate.name]: setSerialDcrCertificate,
   // Q1 labels
   [printLabels.name]: printLabels,
   [reprintLabels.name]: reprintLabels,
@@ -774,6 +831,12 @@ export const commands = Object.freeze({
   [updateExpenseClaim.name]: updateExpenseClaim,
   [submitExpenseClaim.name]: submitExpenseClaim,
   [expireAttendanceSelfie.name]: expireAttendanceSelfie,
+  // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+  [requestRegularisation.name]: requestRegularisation,
+  [approveRegularisation.name]: approveRegularisation,
+  [rejectRegularisation.name]: rejectRegularisation,
+  [cancelRegularisation.name]: cancelRegularisation,
+  [reviewCheckIns.name]: reviewCheckIns,
   // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
   [managerApproveExpenseClaim.name]: managerApproveExpenseClaim,
   [accountsApproveExpenseClaim.name]: accountsApproveExpenseClaim,
@@ -792,6 +855,21 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  // DP1 privacy rights requests, incidents and the grievance contact
+  [logPrivacyRequest.name]: logPrivacyRequest,
+  [startPrivacyRequest.name]: startPrivacyRequest,
+  [answerPrivacyRequest.name]: answerPrivacyRequest,
+  [refusePrivacyRequest.name]: refusePrivacyRequest,
+  [exportPrivacyRequest.name]: exportPrivacyRequest,
+  [erasePrivacyRequest.name]: erasePrivacyRequest,
+  [recordPrivacyExport.name]: recordPrivacyExport,
+  [expirePrivacyExports.name]: expirePrivacyExports,
+  [purgeErasedFiles.name]: purgeErasedFiles,
+  [recordPrivacyIncident.name]: recordPrivacyIncident,
+  [notifyPrivacyIncident.name]: notifyPrivacyIncident,
+  [notePrivacyIncident.name]: notePrivacyIncident,
+  [closePrivacyIncident.name]: closePrivacyIncident,
+  [setPrivacyContact.name]: setPrivacyContact,
   // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
   [openSubsidy.name]: openSubsidy,
   [updateSubsidyApplication.name]: updateSubsidyApplication,
@@ -811,6 +889,9 @@ export const commands = Object.freeze({
   [resubmitSubsidyGate.name]: resubmitSubsidyGate,
   [approveSubsidyGate.name]: approveSubsidyGate,
   [rejectSubsidyGate.name]: rejectSubsidyGate,
+  // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+  [prepareDiscomPack.name]: prepareDiscomPack,
+  [attachDiscomPack.name]: attachDiscomPack,
   // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
   [exportReport.name]: exportReport,
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
@@ -823,6 +904,23 @@ export const commands = Object.freeze({
   [signOffPromotion.name]: signOffPromotion,
   [checkDemotions.name]: checkDemotions,
   [noteReversal.name]: noteReversal,
+  // F3 field jobs in the app.
+  [saveSurvey.name]: saveSurvey,
+  [submitSurvey.name]: submitSurvey,
+  [addSurveyPhoto.name]: addSurveyPhoto,
+  [removeSurveyPhoto.name]: removeSurveyPhoto,
+  [signHandover.name]: signHandover,
+  [arriveDispatch.name]: arriveDispatch,
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+  [publishIncentiveRule.name]: publishIncentiveRule,
+  [archiveIncentiveRule.name]: archiveIncentiveRule,
+  [closeIncentiveMonth.name]: closeIncentiveMonth,
+  [releaseOrderIncentives.name]: releaseOrderIncentives,
+  [withdrawOrderIncentives.name]: withdrawOrderIncentives,
+  [cancelOrderIncentives.name]: cancelOrderIncentives,
+  [copyPartnerIncentive.name]: copyPartnerIncentive,
+  [confirmIncentiveMonth.name]: confirmIncentiveMonth,
+  [cancelIncentive.name]: cancelIncentive,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

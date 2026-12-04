@@ -70,7 +70,9 @@
     "forgotPassword": "Forgot your password?",
     "footerNote": "The business system of the Shakti group, Jaipur.",
     "credit": "© <yearMark>{year}</yearMark> Shakti Prime. Designed and developed by <link>TecHaust Technologies</link>.",
-    "newTab": " (opens in a new tab)"
+    "newTab": " (opens in a new tab)",
+    "privacyNotice": "Privacy notice",
+    "grievanceOfficer": "Grievance officer of {company}: {name}, {email}, {phone}"
   },
   "errors": {
     "knowledge_file_transition_not_allowed": "This file can't do that in its current status. Refresh the page to see where it stands.",
@@ -866,7 +868,87 @@
     "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
     "document_request_no_consent": "This customer has not agreed to WhatsApp messages. Record their agreement on their page first.",
     "document_request_missing": "We could not find what was asked of this customer. Refresh the page and try again.",
-    "document_intake_missing": "We could not find this document. Someone may have filed or rejected it already."
+    "document_intake_missing": "We could not find this document. Someone may have filed or rejected it already.",
+    "privacy_request_missing": "We couldn't find this privacy case. Refresh the page and try again.",
+    "privacy_subject_missing": "We couldn't find this person in this company. Check who the case is about and try again.",
+    "privacy_received_in_future": "The day a case reached us can't be later than today. Check the date and try again.",
+    "privacy_request_transition_not_allowed": "This privacy case can't do that in its current status. Refresh the page to see where it stands.",
+    "privacy_answer_missing": "Write what the person is told before you mark the case answered.",
+    "privacy_export_missing": "Prepare the copy of the person's records before you mark this case answered.",
+    "privacy_erasure_missing": "Erase the person's records before you mark this case answered.",
+    "privacy_export_not_access": "Only a case where the person asks to see their records is answered with a copy of them.",
+    "privacy_request_not_in_progress": "Start work on this case first, then try again.",
+    "privacy_incident_missing": "We couldn't find this privacy incident. Refresh the page and try again.",
+    "privacy_incident_closed": "This privacy incident is closed, so it can't change any more.",
+    "privacy_time_in_future": "This time can't be later than now. Check it and try again.",
+    "privacy_time_before_detected": "This time can't be earlier than when the incident was found. Check it and try again.",
+    "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
+    "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
+    "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
+    "regularisation_for_someone_else": "You can ask to correct only your own days. HR can ask for someone else.",
+    "regularisation_future_day": "This day has not come yet, so there is nothing to correct.",
+    "regularisation_outside_staff_days": "This person was not on the staff that day. Choose a day after they joined.",
+    "regularisation_time_outside_day": "This time does not belong to the day you chose. Check the date and the times.",
+    "regularisation_time_ahead": "This time has not come yet. Give a time that has passed.",
+    "regularisation_times_backwards": "The check-out time is before the check-in time. Check the times.",
+    "regularisation_day_off": "This is a day off, a holiday or a day of leave, so there is nothing to correct.",
+    "regularisation_needs_check_in": "There is no check-in on this day. Give the check-in time too.",
+    "regularisation_waiting": "A correction for this day is already waiting. Wait for its decision or take it back first.",
+    "regularisation_missing": "This correction is no longer on the list. Refresh the page to see the current ones.",
+    "regularisation_outside_scope": "You can decide corrections only for the people you manage.",
+    "regularisation_own_decision": "You cannot decide a correction of your own day. Someone else must decide it.",
+    "regularisation_own_request": "You asked for this correction, so someone else must decide it.",
+    "regularisation_cancel_not_yours": "Only the person who asked for this correction can take it back.",
+    "regularisation_transition_not_allowed": "This correction was already decided or taken back. Refresh the page to see it.",
+    "check_in_missing": "One of these check-ins is no longer on the list. Refresh the page to see the current ones.",
+    "check_in_not_for_review": "One of these check-ins does not need a review. Refresh the page to see the ones that do.",
+    "check_in_reviewed": "One of these check-ins was already decided. Refresh the page to see the ones still waiting.",
+    "check_in_own_review": "You cannot decide your own check-ins. Someone else must review them.",
+    "check_in_outside_scope": "You can review check-ins only for the people you manage.",
+    "voice_command_none": "Your role cannot give Shakti spoken tasks. Use Ask or Teach instead.",
+    "voice_command_session_only": "Only a Command talk with Shakti can take a spoken task. Start one from Talk to Shakti.",
+    "voice_command_not_allowed": "Your role cannot do this, so Shakti did not take it. Do it from the screen, or ask your manager.",
+    "voice_command_time_past": "That time has already passed. Say a day and time still to come.",
+    "voice_command_expired": "This was not confirmed in time, so it will not be done. Say it to Shakti again if it is still needed.",
+    "voice_command_missing": "This is no longer here. It may have been confirmed or put aside already.",
+    "voice_command_transition_not_allowed": "This has already been confirmed or put aside.",
+    "voice_command_group_hidden": "Shakti found choices for this in more than one company. Choose All companies at the top, then try again.",
+    "dcr_serials_none": "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered.",
+    "dcr_certificate_invalid": "A certificate number has up to 80 letters, numbers and the signs / _ . - with no spaces. Check the number and try again.",
+    "dcr_certificate_reason": "Say in a few words why the certificate number changes.",
+    "dcr_certificate_not_dcr_item": "This item is not a made-in-India (DCR) panel, so it takes no DCR certificate number. Check the item.",
+    "dcr_certificate_kept": "A recorded certificate number can't be removed. Record the correct number instead.",
+    "dcr_serials_count": "Choose between 1 and 200 serial numbers, each once.",
+    "dcr_certificate_missing": "A panel serial number has no DCR certificate number yet. Record the number from the panel's certificate.",
+    "dcr_serial_missing": "Some of these serial numbers are not in this company's stock records. Check the list and try again.",
+    "discom_pack_flow_ended": "The subsidy steps of this project have ended, so no new pack can be prepared.",
+    "discom_pack_mismatch": "This pack already has its document. Refresh the page to see it.",
+    "discom_pack_missing": "We couldn't find this pack. Refresh the page to see the project's packs.",
+    "incentive_month_open": "This month is not over yet. Its incentives are worked out once the month has ended.",
+    "incentive_rule_month_past": "A rule can start this month or a later one. Choose this month or a month ahead.",
+    "incentive_rule_missing": "There is no rule to stop for this role and measure. Refresh the page to see the rules.",
+    "incentive_month_not_closed": "This month's incentives are not worked out yet. Confirm it once the month has closed.",
+    "incentive_month_confirmed": "This month has already been confirmed. Refresh the page to see it.",
+    "incentive_cancel_not_settled": "Only a partner's commission on an order settled by a credit note can be cancelled here.",
+    "incentive_accrual_missing": "We couldn't find this incentive. Refresh the page to see the month's statement.",
+    "incentive_release_metric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
+    "incentive_slab_repeated": "Each slab needs its own percentage of the target. Change or remove the repeated one.",
+    "incentive_accrual_transition_not_allowed": "This incentive can't do that in its current status. Refresh the page to see where it stands.",
+    "dispatch_arrive_delivery_only": "Only a delivery to the site can be recorded as arrived here.",
+    "survey_transition_not_allowed": "This survey has already been submitted, so it can't be changed.",
+    "survey_project_not_active": "This project is on hold or closed, so its survey can't be changed now.",
+    "survey_kind_mismatch": "These answers are for another kind of job. Open the survey again from the job and fill it in.",
+    "survey_edit_no_fields": "Nothing in the survey was changed, so there was nothing to save.",
+    "survey_missing": "This job has no survey yet. Start the survey from the job first.",
+    "survey_incomplete": "Answer every question of the survey before you submit it.",
+    "survey_photo_requirement": "This photo can only be marked as a site photo.",
+    "survey_photo_file": "This photo isn't ready yet or wasn't taken by you. Wait for it to finish uploading, or take it again.",
+    "survey_photo_missing": "We couldn't find this survey photo. Refresh the job to see its photos.",
+    "signature_project_not_active": "This project is on hold or closed, so a signature can't be recorded now.",
+    "signature_no_handover_step": "This project has no handover step, so a signature can't be recorded on it.",
+    "signature_file": "The signature isn't ready yet or wasn't recorded by you. Wait for it to finish uploading, or record it again.",
+    "quote_sizing_changed": "The lead was sized again after this quote was suggested. Make the quote from the new sizing instead.",
+    "quote_lead_quoted": "Someone made a quote for this lead while this one was being worked out, so it was not made. Check that quote before you approve this one."
   },
   "auth": {
     "signIn": {
@@ -876,7 +958,8 @@
       "password": "Password",
       "submit": "Sign in",
       "working": "Signing in…",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "privacyNotice": "Privacy notice"
     },
     "setPassword": {
       "title": "Choose your password",
@@ -998,7 +1081,14 @@
     "settingsChecklists": "Quality checklists",
     "financeExpenses": "Expense claims",
     "reconciliation": "Reconciliation",
-    "projectsDocuments": "Documents to check"
+    "projectsDocuments": "Documents to check",
+    "adminPrivacy": "Privacy",
+    "hrAttendance": "My attendance",
+    "hrAttendanceTeam": "Team attendance",
+    "hrOffices": "Offices",
+    "hrIncentives": "Incentives",
+    "hrIncentiveRules": "Incentive rules",
+    "financeJobCosts": "Job costs"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1123,7 +1213,14 @@
       "settingsChecklists": "The items each step's quality check asks for",
       "financeExpenses": "Approve the expense claims waiting for you and pay each month.",
       "reconciliation": "Link the Tally records that could not be matched to their orders.",
-      "projectsDocuments": "Check and file the papers customers sent on WhatsApp"
+      "projectsDocuments": "Check and file the papers customers sent on WhatsApp",
+      "adminPrivacy": "Privacy cases, incidents and the grievance officer",
+      "hrAttendance": "Your days this month, and asking to correct one.",
+      "hrAttendanceTeam": "Your team's days, check-ins to review and corrections to decide.",
+      "hrOffices": "The offices and hubs people check in at.",
+      "hrIncentives": "What you earned each month, and for HR everyone's.",
+      "hrIncentiveRules": "What each role earns against its monthly target.",
+      "financeJobCosts": "What each job cost against its budget, and what it earned."
     },
     "progress": {
       "period": {
@@ -2577,7 +2674,47 @@
       "documentTrialSet": "Changed whether every document waits for a person",
       "documentIntakeFile": "Filed a document sent on WhatsApp",
       "documentIntakeReject": "Rejected a document sent on WhatsApp",
-      "documentIntakeView": "Opened a document sent on WhatsApp"
+      "documentIntakeView": "Opened a document sent on WhatsApp",
+      "privacyRequestLog": "Privacy case logged",
+      "privacyRequestStart": "Privacy case started",
+      "privacyRequestAnswer": "Privacy case answered",
+      "privacyRequestRefuse": "Privacy case refused",
+      "privacyRequestExport": "Copy of records asked for",
+      "privacyExportRecord": "Copy of records prepared",
+      "privacyIncidentRecord": "Privacy incident recorded",
+      "privacyIncidentNotify": "Privacy incident: who was told",
+      "privacyIncidentNote": "Privacy incident step added",
+      "privacyIncidentClose": "Privacy incident closed",
+      "privacyContactSet": "Grievance contact changed",
+      "privacyRequestErase": "Person's records erased",
+      "privacyExportExpire": "Expired copy of records removed",
+      "privacyFilesPurge": "Erased person's file removed from storage",
+      "regularisationRequest": "Correction of a day asked for",
+      "regularisationApprove": "Correction of a day approved",
+      "regularisationReject": "Correction of a day turned down",
+      "regularisationCancel": "Correction of a day taken back",
+      "checkInReview": "Check-ins reviewed",
+      "voiceCommandPropose": "Spoken task waiting to be confirmed",
+      "voiceCommandConfirm": "Spoken task confirmed",
+      "voiceCommandDiscard": "Spoken task put aside",
+      "serialDcrCertificateSet": "Panel certificate number recorded",
+      "discomPackPrepare": "Electricity company pack prepared",
+      "discomPackAttach": "Electricity company pack printed",
+      "incentiveRulePublish": "Incentive rule published",
+      "incentiveRuleArchive": "Incentive rule stopped",
+      "incentiveClose": "Month's incentives worked out",
+      "incentiveRelease": "Incentives released on payment",
+      "incentiveWithdraw": "Incentives taken back as the order owes again",
+      "incentiveCancelOrder": "Incentives cancelled with their order",
+      "incentiveCopyPartner": "Partner's commission added to the incentives",
+      "incentiveConfirmMonth": "Month's incentives confirmed",
+      "incentiveCancel": "Partner's commission cancelled",
+      "surveySave": "Survey answers saved",
+      "surveySubmit": "Survey submitted",
+      "surveyPhotoAdd": "Survey photo added",
+      "surveyPhotoRemove": "Survey photo removed",
+      "handoverSign": "Customer's signature recorded",
+      "dispatchArrive": "Arrival recorded at the site"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2701,7 +2838,10 @@
       "orderPaid": "Order fully paid",
       "documentRequestCreated": "Customer asked for documents",
       "whatsappMediaChecked": "WhatsApp file checked",
-      "documentIntakeRejected": "WhatsApp document rejected"
+      "documentIntakeRejected": "WhatsApp document rejected",
+      "privacyExportRequested": "A copy of a person's records was asked for",
+      "privacyFilesErased": "An erased person's files were removed",
+      "orderUnpaid": "Order owes again"
     },
     "sheet": {
       "title": "{action}",
@@ -3239,7 +3379,43 @@
       "confidencePct": "How sure",
       "reviewReason": "Why it waits for a person",
       "documentTrial": "Every document waits for a person",
-      "intakeRejectReason": "Why it was rejected"
+      "intakeRejectReason": "Why it was rejected",
+      "requestKind": "Asked for",
+      "subjectKind": "About",
+      "receivedOn": "Received on",
+      "requestState": "Status",
+      "exportRequestedAt": "Copy asked for at",
+      "exportRows": "Records in the copy",
+      "exportParts": "Files in the copy",
+      "exportExpiresAt": "Copy can be opened until",
+      "exportAttached": "Copy added to the case",
+      "detectedAt": "Found at",
+      "recordsAffected": "Records affected",
+      "boardDueAt": "Tell the Board by",
+      "peopleDueAt": "Tell the people affected by",
+      "boardNotifiedAt": "Board told at",
+      "peopleNotifiedAt": "People affected told at",
+      "incidentClosed": "Closed",
+      "contactName": "Grievance officer",
+      "erasedRows": "Records erased",
+      "keptRecords": "Kinds of record kept",
+      "stepsRecorded": "Steps recorded",
+      "bytesPending": "Still to be removed from storage",
+      "onDate": "Day",
+      "checkInAt": "Check-in time",
+      "checkOutAt": "Check-out time",
+      "askReason": "Reason given",
+      "decision": "Decision",
+      "reviewNote": "Note on the review",
+      "readings": "Readings offered",
+      "confirmedAt": "Visit confirmed at",
+      "dcrCertificateNo": "DCR certificate number",
+      "accrualCount": "Incentives worked out",
+      "releasedCount": "Incentives released",
+      "slabCount": "Slabs",
+      "surveyState": "Survey status",
+      "surveyFields": "Survey answers changed",
+      "requirementCode": "Counts as"
     },
     "values": {
       "percent": "{value}%",
@@ -3283,7 +3459,8 @@
         "delivery_challan": "Delivery challan",
         "handover_kit": "Handover kit",
         "company_letterhead_proof": "Proof page of the letterhead",
-        "purchase_order": "Purchase order"
+        "purchase_order": "Purchase order",
+        "discom_pack": "Pack for the electricity company"
       },
       "listSeparator": ", ",
       "channelKind": {
@@ -3397,7 +3574,8 @@
       },
       "voiceMode": {
         "teach": "Teach",
-        "ask": "Ask"
+        "ask": "Ask",
+        "command": "Command"
       },
       "hubKind": {
         "godown": "Godown",
@@ -3651,6 +3829,43 @@
         "unlinked": "Unlinked by Accounts",
         "altered": "Changed in Tally",
         "tombstoned": "Removed in Tally"
+      },
+      "privacyRequestKind": {
+        "access": "See their records",
+        "correction": "Correct their records",
+        "erasure": "Erase their records",
+        "grievance": "Complaint",
+        "consent_withdrawal": "Withdraw consent"
+      },
+      "privacySubjectKind": {
+        "lead": "A lead",
+        "contact": "A customer's person",
+        "employee": "Someone on the staff"
+      },
+      "privacyRequestState": {
+        "received": "Received",
+        "in_progress": "In progress",
+        "answered": "Answered",
+        "refused": "Refused"
+      },
+      "regularisationState": {
+        "requested": "Waiting for a decision",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "cancelled": "Taken back"
+      },
+      "checkInReview": {
+        "accepted": "Accepted",
+        "rejected": "Rejected"
+      },
+      "voiceCommandState": {
+        "proposed": "Waiting to be confirmed",
+        "confirmed": "Confirmed",
+        "discarded": "Put aside"
+      },
+      "surveyState": {
+        "open": "Being filled in",
+        "submitted": "Submitted"
       }
     }
   },
@@ -3925,6 +4140,155 @@
       "received": "Received in good condition",
       "printed": "Printed on {date}",
       "fileName": "Delivery challan {number}.pdf"
+    },
+    "discomPack": {
+      "title": "Pack for the electricity company",
+      "fileName": "Electricity company pack {project} {gate}.pdf",
+      "missing": "Not recorded yet",
+      "gap": "{group}: {fact}",
+      "project": "Project number",
+      "gate": "Approval",
+      "prepared": "Prepared on",
+      "printed": "Printed on {date}",
+      "gates": {
+        "portal_registration": "Portal registration",
+        "feasibility": "Feasibility",
+        "net_metering": "Net meter"
+      },
+      "installerHeading": "Installer",
+      "installerName": "Company",
+      "installerAddress": "Registered address",
+      "gstin": "GSTIN",
+      "customerHeading": "Customer and site",
+      "customer": "Customer",
+      "address": "Address",
+      "village": "Village",
+      "tehsil": "Tehsil",
+      "district": "District",
+      "pin": "PIN code",
+      "state": "State",
+      "siteAddress": "Site",
+      "coordinates": "Map location",
+      "coordinatesValue": "{lat}, {lng}",
+      "connectionHeading": "Electricity connection",
+      "discom": "Electricity company",
+      "consumerNo": "Consumer number",
+      "portalNo": "Portal application number",
+      "sanctionedLoad": "Sanctioned load",
+      "sanctionedLoadValue": "{kw} kW",
+      "sanctionedLoadLocked": "{kw} kW, fixed at feasibility",
+      "suppliedHeading": "System supplied",
+      "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
+      "columns": {
+        "item": "Item",
+        "details": "Details",
+        "quantity": "Quantity",
+        "document": "Document",
+        "needed": "Needed",
+        "filed": "Filed"
+      },
+      "categories": {
+        "solar_module": "Solar panels",
+        "inverter": "Inverter",
+        "structure": "Mounting structure",
+        "cable": "Cable",
+        "battery": "Battery"
+      },
+      "spec": {
+        "rating": "Rating",
+        "dcr": "Made with Indian cells (DCR)",
+        "almm": "ALMM listing",
+        "phase": "Phase",
+        "material": "Material",
+        "capacity": "Capacity",
+        "cores": "Cores",
+        "size": "Size",
+        "conductor": "Conductor",
+        "capacityAh": "Capacity",
+        "voltage": "Voltage"
+      },
+      "units": {
+        "wp": "{value} Wp",
+        "kw": "{value} kW",
+        "kwp": "{value} kWp",
+        "mm2": "{value} mm²",
+        "ah": "{value} Ah",
+        "volts": "{value} V",
+        "cores": "{value, plural, one {# core} other {# cores}}"
+      },
+      "phase": {
+        "single": "Single phase",
+        "three": "Three phase"
+      },
+      "conductor": {
+        "copper": "Copper",
+        "aluminium": "Aluminium"
+      },
+      "yes": "Yes",
+      "no": "No",
+      "sizedHeading": "System sized and supplied",
+      "sizedRecommended": "Sized for the customer",
+      "suppliedArray": "Solar panels supplied",
+      "systemValue": "{kwp} kWp, {count, plural, one {# panel} other {# panels}}",
+      "inverterValue": "{count, plural, one {{kw} kW} other {# inverters of {kw} kW each}}, {phase, select, single {single phase} three {three phase} other {phase not recorded yet}}",
+      "serialsHeading": "Installed serial numbers",
+      "noneDelivered": "No material has been delivered yet.",
+      "noSerials": "The material delivered carries no serial numbers.",
+      "documentsHeading": "Documents for {gate}",
+      "noDocuments": "This stage asks for no documents.",
+      "mandatory": "Required",
+      "optional": "Optional",
+      "filedOn": "Filed on {date}",
+      "notFiled": "Not filed yet",
+      "requirements": {
+        "electricity_bill": "Electricity bill",
+        "identity_proof": "Identity proof",
+        "property_papers": "Property papers",
+        "site_photos": "Site photos",
+        "sanctioned_load_letter": "Sanctioned load letter",
+        "agreement": "Agreement",
+        "commissioning_report": "Commissioning report",
+        "net_meter_certificate": "Net meter certificate",
+        "bank_proof": "Bank proof"
+      },
+      "missingHeading": "Not recorded yet",
+      "missingIntro": "Correct these records on the project, then prepare the pack again.",
+      "nothingMissing": "Every fact in this pack is recorded.",
+      "sldHeading": "Single-line diagram",
+      "sldNote": "Drawn from the system recorded for this project. Only the parts and ratings on record are shown.",
+      "sld": {
+        "title": "Single-line diagram of the solar system",
+        "array": "Solar array",
+        "modules": "{count, plural, one {# panel} other {# panels}} of {wp} Wp",
+        "modulesMixed": "{count, plural, one {# panel} other {# panels}}",
+        "kwp": "{kwp} kWp in all",
+        "inverterTitle": "Inverter",
+        "inverter": "{count, plural, one {{kw} kW} other {# inverters of {kw} kW each}}, {phase, select, single {single phase} three {three phase} other {phase not recorded yet}}",
+        "invertersInAll": "{count, plural, one {# inverter} other {# inverters}}, {kw} kW in all",
+        "invertersOnCover": "Each one is listed on the cover",
+        "battery": "Battery",
+        "batteries": "{count, plural, one {# battery} other {# batteries}}",
+        "meter": "Net meter",
+        "meterDetail": "Counts power taken and sent back",
+        "grid": "Electricity grid",
+        "load": "Sanctioned load {kw} kW",
+        "loadMissing": "Sanctioned load not recorded yet",
+        "earth": "Earth",
+        "dc": "DC",
+        "ac": "AC"
+      },
+      "recordedHeading": "As recorded for this project",
+      "earthingHeading": "Earthing declaration",
+      "earthingDeclaration": "We declare that the solar array, the inverter and the AC side of the system installed at this site are earthed as the single-line diagram in this pack shows.",
+      "structuralHeading": "Structural declaration",
+      "structureCapacity": "Capacity of the structure",
+      "arrayCarried": "Solar array it carries",
+      "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
+      "signFor": "For {company}",
+      "signatory": "Authorised signatory",
+      "signature": "Signature",
+      "signName": "Name",
+      "signDate": "Date"
     }
   },
   "imports": {
@@ -4802,7 +5166,9 @@
       "attendance_selfie": "Check-in photo",
       "expense_receipt": "Expense receipt",
       "arrival_photo": "Photo of the material at the site",
-      "challan_pdf": "Delivery challan"
+      "challan_pdf": "Delivery challan",
+      "privacy_export": "Copy of a person's records",
+      "discom_pack_pdf": "Pack for the electricity company"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -5276,7 +5642,8 @@
       "webhooks": "Messages from other systems",
       "messaging": "WhatsApp",
       "field": "Field app",
-      "tally": "Tally"
+      "tally": "Tally",
+      "privacy": "Privacy"
     },
     "permissions": {
       "crm_lead_read": "See leads",
@@ -5395,7 +5762,14 @@
       "projects_visit_propose": "Offer a customer times for a site visit on WhatsApp",
       "projects_reminders_process": "Remind customers of their site visit the day before",
       "finance_recon_match": "Match records from Tally to their orders",
-      "documents_classify": "Sort the documents customers send on WhatsApp"
+      "documents_classify": "Sort the documents customers send on WhatsApp",
+      "privacy_read": "See people's privacy cases and the privacy incidents",
+      "privacy_write": "Answer people's privacy cases, erase their records, and record privacy incidents",
+      "privacy_export_build": "Prepare the copy of a person's records they asked to see",
+      "hr_attendance_read": "See the attendance of their team or company",
+      "hr_incentive_read": "See incentive statements",
+      "hr_incentives_process": "Work out incentives when a month closes and release them when confirmed",
+      "inventory_dispatch_arrive": "Record the arrival of material at the site of a job"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -5995,7 +6369,16 @@
       "linesIncomplete": "Choose an item and a quantity on every line.",
       "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
       "back": "Back to the customer",
-      "made": "Quote {number} made."
+      "made": "Quote {number} made.",
+      "suggestionFilled": "Filled in from the Sizing and Quote agent's suggestion. Check the lines, then make the quote.",
+      "suggestionApprove": "Filled in from the Sizing and Quote agent's suggestion. Change what you need, then approve it: the quote is made as a draft and is not sent.",
+      "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
+      "suggestionLiveQuote": "This lead already has a quote.",
+      "suggestionSizedAgainNext": "Reject the suggestion in the Agent Inbox, then start a new quote from the new sizing.",
+      "backToInbox": "Back to the Agent Inbox",
+      "startNewQuote": "Start a new quote",
+      "approveLines": "Approve these lines",
+      "suggestionApproved": "Suggestion approved. The draft quote is made."
     },
     "page": {
       "status": "Status",
@@ -6104,12 +6487,15 @@
       "scoreAdjust": "Adjust the score of a new lead",
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
-      "templateRequest": "Send a WhatsApp follow-up"
+      "templateRequest": "Send a WhatsApp follow-up",
+      "quoteCreate": "Make a draft quote from a sizing"
     },
     "fields": {
       "dueAt": "Due",
       "title": "Note on the task",
-      "body": "Reply"
+      "body": "Reply",
+      "lines": "Quote lines",
+      "scheme": "Subsidy scheme"
     },
     "autonomy": {
       "shadow": "Shadow",
@@ -6148,7 +6534,8 @@
         "kind": "Kind of task",
         "ownerId": "Lead for",
         "templateName": "WhatsApp message",
-        "occasion": "Sent for"
+        "occasion": "Sent for",
+        "scheme": "Subsidy scheme"
       },
       "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
@@ -6289,7 +6676,13 @@
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
       "template_not_allowed": "It chose a WhatsApp message this customer may not be sent",
-      "unknown_outcome": "It named a call outcome that was not offered"
+      "unknown_outcome": "It named a call outcome that was not offered",
+      "choice_not_offered": "It named an item or kit that was not offered",
+      "quantity_out_of_bounds": "It gave a quantity outside what the sizing allows",
+      "line_out_of_sizing_bounds": "Its lines did not match the sizing",
+      "amount_in_answer": "Its answer named an amount of money",
+      "cost_in_answer": "Its answer spoke of a price, cost or discount",
+      "quote_not_possible": "The quote it proposed could not be made"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
@@ -6522,6 +6915,16 @@
     "demotionCause": {
       "unedited_share_low": "Too few of its recent actions were kept as it made them",
       "reversed": "A person undid one of its actions"
+    },
+    "quotePanel": {
+      "label": "Suggested quote",
+      "loading": "Working out the suggested quote.",
+      "sizing": "Sizing it rests on",
+      "sizedAgain": "Sized again since this was suggested. Make the quote from the new sizing instead.",
+      "liveQuote": "This lead already has a quote.",
+      "linesCaption": "Suggested lines at the customer's prices",
+      "openBuilder": "Open in quote builder",
+      "change": "Change"
     }
   },
   "knowledge": {
@@ -7748,7 +8151,9 @@
       "recordNo": "No recording",
       "answerFirst": "Answer the recording question to start.",
       "startButton": "Start talking",
-      "starting": "Starting the talk…"
+      "starting": "Starting the talk…",
+      "command": "Tell Shakti what to set up",
+      "commandHint": "Say a callback, a follow-up or who should take a lead. You confirm each one on the screen before it is done."
     },
     "live": {
       "heading": "Your talk",
@@ -7792,6 +8197,28 @@
     "recording": {
       "fileName": "Teach session {date}.wav",
       "title": "Teach session of {date}"
+    },
+    "command": {
+      "heading": "Waiting for you to confirm",
+      "intro": "Shakti set these up from what you said. Nothing is done until you tap Confirm.",
+      "cardLabel": "Spoken task",
+      "chooseLabel": "Spoken task with a choice",
+      "choose": "Which one did you mean?",
+      "chooseFirst": "Choose one, then tap Confirm.",
+      "confirmCommand": "Confirm",
+      "discard": "Discard",
+      "confirmed": "Confirmed. It is done.",
+      "discarded": "Put aside. Nothing was done.",
+      "expired": "This was not confirmed in time, so nothing was done.",
+      "callback": "A callback",
+      "followUp": "A follow-up",
+      "you": "you",
+      "unknownLead": "a lead you can no longer see",
+      "unknownPerson": "a person you can no longer see",
+      "task": "{kind} for {person} on {customer}'s lead, {day} at {time}.",
+      "taskInVillage": "{kind} for {person} on {customer}'s lead in {village}, {day} at {time}.",
+      "giveLead": "Give {customer}'s lead to {person}.",
+      "assignInVillage": "Give {customer}'s lead in {village} to {person}."
     }
   },
   "procurement": {
@@ -8189,7 +8616,10 @@
       "nothing": "Enter what came in on at least one line.",
       "submit": "Save receipt",
       "back": "Back",
-      "posted": "Goods received under {number}."
+      "posted": "Goods received under {number}.",
+      "certificate": "DCR certificate number",
+      "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page.",
+      "certificateWrongPattern": "{code} does not look like a DCR certificate number"
     },
     "receipts": {
       "title": "Goods received",
@@ -8462,7 +8892,14 @@
       "warrantyUntil": "Warranty to the customer until",
       "supplierWarrantyUntil": "Supplier's warranty until",
       "notSet": "Not set",
-      "movements": "Movements"
+      "movements": "Movements",
+      "dcrCertificate": "DCR certificate number",
+      "dcrNotRecorded": "Not recorded yet",
+      "almmRef": "ALMM reference",
+      "dcrValidatedAt": "Panel check passed",
+      "dcrNotValidated": "Not sent out on a checked dispatch yet",
+      "dcrRecord": "Add certificate number",
+      "dcrChange": "Change certificate"
     },
     "labels": {
       "printLabels": "Print labels for {name}",
@@ -9017,7 +9454,8 @@
       "subsidy": "Subsidy",
       "qc": "Quality checks",
       "costs": "Costs",
-      "documents": "Documents"
+      "documents": "Documents",
+      "survey": "Survey"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",
@@ -9167,6 +9605,32 @@
       "reverseCharge": "Reverse charge",
       "reversedToast": "Charge reversed.",
       "cut": "Showing the newest {shown} of {count} charges. The total covers every charge."
+    },
+    "survey": {
+      "empty": "No survey yet. The engineer fills it in on the field app at the site.",
+      "states": {
+        "open": "Being filled in",
+        "submitted": "Submitted"
+      },
+      "startedBy": "Started by {name}",
+      "submittedBy": "Submitted on {date} by {name}",
+      "someone": "someone",
+      "answers": "Survey answers",
+      "notAnswered": "Not answered yet",
+      "remarks": "Remarks",
+      "noRemarks": "No remarks",
+      "photos": "Site photos",
+      "noPhotos": "No photos yet.",
+      "photoNumber": "Photo {number}",
+      "sitePhoto": "Counts as a site photo",
+      "openPhoto": "Open photo",
+      "photoNotYours": "Taken by someone else"
+    },
+    "signature": {
+      "signedBy": "Signed by {signer} on {date}, recorded by {name}",
+      "someone": "someone",
+      "earlier": "{count, plural, one {# earlier signature kept} other {# earlier signatures kept}}",
+      "open": "Open signature"
     }
   },
   "projectSteps": {
@@ -9498,6 +9962,219 @@
         "saved": "Leave type saved."
       },
       "editLabel": "Change the leave type {name}"
+    },
+    "attendance": {
+      "month": "Month",
+      "company": "Company",
+      "day": "Day",
+      "dateHelper": "As DD-MM-YYYY.",
+      "show": "Show",
+      "worked": "{hours} h {minutes} min",
+      "status": {
+        "not_due": "Not due",
+        "on_leave": "On leave",
+        "holiday": "Holiday",
+        "weekly_off": "Weekly day off",
+        "waiting_review": "Waiting for review",
+        "absent": "Absent",
+        "half_day": "Half day",
+        "late": "Late",
+        "present": "Present"
+      },
+      "marks": {
+        "late": "Late",
+        "no_check_out": "No check-out",
+        "regularised": "Corrected",
+        "outside_geofence": "Away from the office",
+        "worked_on_day_off": "Worked on a day off"
+      },
+      "requestState": {
+        "requested": "Waiting for a decision",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "cancelled": "Taken back"
+      },
+      "types": {
+        "office_in": "Check-in at the office",
+        "office_out": "Check-out at the office",
+        "site_in": "Check-in at a site",
+        "site_out": "Check-out at a site"
+      },
+      "columns": {
+        "date": "Day",
+        "status": "Status",
+        "marks": "Notes",
+        "firstIn": "First in",
+        "lastOut": "Last out",
+        "worked": "Time worked",
+        "actions": "Actions",
+        "checkIn": "Check-in",
+        "checkOut": "Check-out",
+        "reason": "Reason",
+        "state": "Status",
+        "decisionNote": "Note from the decider",
+        "person": "Person",
+        "time": "Time",
+        "type": "Kind",
+        "place": "Office or site",
+        "distance": "Distance",
+        "accuracy": "Location accuracy"
+      },
+      "totals": {
+        "label": "This month in numbers",
+        "daysPresent": "Days present: {count}",
+        "late": "{count, plural, one {Late: # day} other {Late: # days}}",
+        "halfDays": "Half days: {count}",
+        "absent": "{count, plural, one {Absent: # day} other {Absent: # days}}",
+        "onLeave": "{count, plural, one {On leave: # day} other {On leave: # days}}",
+        "holidays": "Holidays: {count}",
+        "weeklyOff": "Weekly days off: {count}",
+        "waitingReview": "{count, plural, one {Waiting for review: # day} other {Waiting for review: # days}}",
+        "columns": {
+          "daysPresent": "Days present",
+          "late": "Late",
+          "halfDays": "Half days",
+          "absent": "Absent",
+          "onLeave": "On leave",
+          "holidays": "Holidays",
+          "weeklyOff": "Days off",
+          "waitingReview": "Waiting for review"
+        }
+      },
+      "mine": {
+        "title": "My attendance",
+        "intro": "Your days, how each one counted, and asking to correct one. A day changes only once your correction is approved.",
+        "photoNote": "The photo you take when you check in is seen only by you, HR and the Executive.",
+        "chooseLabel": "Choose the month",
+        "noRecord": "You are not on the staff list yet, so you have no attendance here. Ask HR to add you.",
+        "daysCaption": "Your days this month",
+        "noDays": "There are no days to show for this month.",
+        "waiting": "Correction waiting",
+        "askToCorrect": "Ask to correct",
+        "askLabel": "Ask to correct {day}",
+        "requestsTitle": "Your corrections",
+        "requestsCaption": "Your corrections, newest day first",
+        "noRequests": "You have not asked to correct a day yet.",
+        "takeBack": "Take back",
+        "takeBackLabel": "Take back the correction of {day}",
+        "takenBack": "Your correction was taken back.",
+        "nextPage": "Older corrections"
+      },
+      "ask": {
+        "title": "Correct {day}",
+        "intro": "Give the time you came in, the time you left, or both, and say why. Your manager or HR decides.",
+        "checkIn": "Check-in time",
+        "timeHelper": "As HH:MM, India time.",
+        "checkOut": "Check-out time",
+        "checkOutHelper": "As HH:MM. A time before the check-in is the next morning.",
+        "timesMissing": "Give a check-in or a check-out time, as HH:MM.",
+        "reason": "Reason",
+        "reasonHelper": "Between 3 and 300 characters. Your manager sees it.",
+        "reasonMissing": "Say why, in at least 3 characters.",
+        "submit": "Ask to correct",
+        "saved": "Your correction was sent for a decision."
+      },
+      "team": {
+        "title": "Team attendance",
+        "intro": "The days of the people you look after, check-ins away from the office to review, and corrections waiting for a decision.",
+        "chooseLabel": "Choose the company, day and month",
+        "you": "{name} (you)",
+        "reviewTitle": "Check-ins to review",
+        "reviewIntro": "These check-ins were away from the office, or the phone could not place them well. A check-in counts once it is accepted. Only HR and the Executive see the photos.",
+        "reviewCaption": "Check-ins waiting for review, oldest first",
+        "nothingToReview": "No check-ins are waiting for review.",
+        "atSite": "A site visit",
+        "noOffice": "No office set",
+        "metres": "{count, plural, one {# metre} other {# metres}}",
+        "openPhoto": "See photo",
+        "photoLabel": "See {name}'s check-in photo",
+        "acceptOne": "Accept",
+        "acceptLabel": "Accept {name}'s check-in",
+        "reject": "Reject",
+        "rejectLabel": "Reject {name}'s check-in",
+        "acceptAll": "Accept all shown",
+        "accepted": "{count, plural, one {Check-in accepted.} other {# check-ins accepted.}}",
+        "requestsTitle": "Corrections to decide",
+        "requestsCaption": "Corrections waiting for a decision, oldest day first",
+        "noRequests": "No corrections are waiting.",
+        "approve": "Approve",
+        "approveLabel": "Approve {name}'s correction",
+        "approved": "Correction approved. The day now counts with its times.",
+        "turnDown": "Turn down",
+        "turnDownLabel": "Turn down {name}'s correction",
+        "takeBack": "Take back",
+        "takeBackLabel": "Take back the correction you asked for {name}",
+        "takenBack": "Correction taken back.",
+        "dayTitle": "Who came in on {day}",
+        "dayCaption": "Each person's day, by name",
+        "monthTitle": "{month} in numbers",
+        "monthCaption": "Each person's month, by name",
+        "nobody": "There is nobody to show here.",
+        "nextPage": "Next page"
+      },
+      "reject": {
+        "checkInsTitle": "Reject {name}'s check-in",
+        "checkInsIntro": "A rejected check-in never counts. The person can still ask to correct the day.",
+        "requestTitle": "Turn down {name}'s correction of {day}",
+        "requestIntro": "The day stays as it was. The person sees your note.",
+        "note": "Note",
+        "noteHelper": "Between 3 and 300 characters. The person sees it.",
+        "noteMissing": "Write a note of at least 3 characters.",
+        "rejectSubmit": "Reject",
+        "turnDownSubmit": "Turn down",
+        "checkInsRejected": "Check-in rejected.",
+        "requestRejected": "Correction turned down."
+      },
+      "offices": {
+        "title": "Offices",
+        "intro": "The offices and hubs people check in at, each with how far from it a check-in still counts. Until an office is set, every office check-in waits for review.",
+        "chooseLabel": "Choose the company",
+        "company": "Company",
+        "show": "Show",
+        "add": "Add an office",
+        "caption": "Offices and hubs of {company}",
+        "none": "No office is set yet, so every office check-in waits for review.",
+        "metres": "{count, plural, one {# metre} other {# metres}}",
+        "point": "{lat}, {lng}",
+        "edit": "Edit",
+        "editLabel": "Edit {name}",
+        "archive": "Archive",
+        "archiveLabel": "Archive {name}",
+        "restore": "Use again",
+        "restoreLabel": "Use again: {name}",
+        "archived": "Office archived. Check-ins are no longer measured from it.",
+        "restored": "Office in use again.",
+        "columns": {
+          "name": "Name",
+          "kind": "Kind",
+          "radius": "Counts within",
+          "point": "Location",
+          "state": "Status",
+          "actions": "Actions"
+        },
+        "kinds": {
+          "office": "Office",
+          "hub": "Hub"
+        },
+        "form": {
+          "addTitle": "Add an office or hub",
+          "editTitle": "Edit {name}",
+          "intro": "A check-in farther than the distance below, or placed less precisely than it, waits for review.",
+          "name": "Name",
+          "nameMissing": "Give the office a name.",
+          "kind": "Kind",
+          "lat": "Latitude",
+          "latHelper": "As in a map app, such as 28.022900.",
+          "lng": "Longitude",
+          "lngHelper": "As in a map app, such as 73.311900.",
+          "pointInvalid": "Give the latitude (up to 90) and the longitude (up to 180) as numbers.",
+          "radius": "Counts within (metres)",
+          "radiusHelper": "From {min} to {max} metres.",
+          "radiusInvalid": "Give a whole number of metres in the range shown.",
+          "submit": "Save",
+          "saved": "Office saved."
+        }
+      }
     }
   },
   "holds": {
@@ -9836,6 +10513,158 @@
         "title": "Pay {month}",
         "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
         "submit": "Mark as paid"
+      }
+    },
+    "jobCosts": {
+      "title": "Job costs",
+      "intro": "What each sales order and its projects cost, set against the budget taken when the order was confirmed, and what the job earned without GST.",
+      "filters": "Choose what to show",
+      "company": "Company",
+      "view": "Show",
+      "views": {
+        "jobs": "Each job",
+        "segment": "Totals by business line",
+        "company": "Totals by company",
+        "engineer": "Totals by engineer"
+      },
+      "from": "Confirmed from",
+      "to": "Confirmed up to",
+      "periodHint": "Leave both dates empty to see this month.",
+      "segment": "Business line",
+      "allSegments": "Every business line",
+      "noSegment": "No business line",
+      "state": "Order status",
+      "allStates": "Every status",
+      "states": {
+        "draft": "Not confirmed yet",
+        "confirmed": "Confirmed",
+        "partially_dispatched": "Partly delivered",
+        "dispatched": "Delivered",
+        "invoiced": "Invoiced",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "apply": "Show",
+      "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>",
+      "oneEngineer": "Only the jobs one engineer visited are shown.",
+      "noEngineerJobs": "Only the jobs no engineer visited are shown.",
+      "everyJob": "Show every job",
+      "caption": "Jobs confirmed in the period, newest first",
+      "empty": "No order was confirmed in this period.",
+      "nextPage": "Next page",
+      "firstPage": "First page",
+      "columns": {
+        "order": "Order",
+        "project": "Project",
+        "customer": "Customer",
+        "segment": "Business line",
+        "budget": "Budget",
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs",
+        "cost": "Total cost",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "notes": "Notes",
+        "group": "Group",
+        "jobs": "Jobs",
+        "noRevenueJobs": "No revenue yet",
+        "budgetIncompleteJobs": "Budget incomplete"
+      },
+      "hidden": "Not shown to you",
+      "none": "None",
+      "noEngineer": "No engineer",
+      "flags": {
+        "noRevenue": "No revenue yet",
+        "budgetIncomplete": "Budget incomplete"
+      },
+      "groupsCaption": "{view} for the orders confirmed in the period",
+      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
+      "totals": "All jobs in the period",
+      "showJobs": "Show the jobs",
+      "tiles": {
+        "cost": "Total cost",
+        "budget": "Budget",
+        "variance": "Material against budget",
+        "revenue": "Revenue",
+        "margin": "Margin",
+        "share": "Margin share",
+        "jobs": "Jobs"
+      },
+      "types": {
+        "material": "Material",
+        "labour": "Labour",
+        "expense": "Expenses",
+        "warranty": "Warranty",
+        "other": "Other costs"
+      },
+      "sheet": {
+        "back": "Back to job costs",
+        "intro": "Order {order} of {customer}, confirmed on <time>{day}</time>.",
+        "introNoCustomer": "Order {order}, confirmed on <time>{day}</time>.",
+        "introNotConfirmed": "Order {order}, not confirmed yet.",
+        "figures": "Figures",
+        "byType": "Cost by kind",
+        "projects": "Projects",
+        "noProjects": "This order has no project.",
+        "engineers": "Engineers who visited",
+        "noEngineers": "No engineer has visited this job yet.",
+        "budget": {
+          "title": "Budget",
+          "taken": "Taken on <time>{day}</time>: the order's items at their cost that day.",
+          "incomplete": "Some items had no cost when the budget was taken, so it is incomplete.",
+          "none": "This order has no budget."
+        },
+        "entries": {
+          "title": "Costs",
+          "caption": "Every cost of this job, oldest first",
+          "empty": "No cost has been recorded for this job yet.",
+          "cut": "Only the oldest {count, number} costs of this job are listed here. The figures above count all of its costs.",
+          "columns": {
+            "day": "Day",
+            "type": "Kind of cost",
+            "source": "Where it came from",
+            "note": "Note",
+            "amount": "Amount"
+          }
+        },
+        "revenue": {
+          "title": "Revenue from Tally",
+          "caption": "Sales invoices and credit notes linked to this order",
+          "empty": "No sales invoice is linked to this order yet.",
+          "columns": {
+            "number": "Number",
+            "day": "Date",
+            "kind": "Kind",
+            "taxable": "Value without GST"
+          },
+          "kinds": {
+            "sales": "Sales invoice",
+            "credit_note": "Credit note"
+          },
+          "intro": "Revenue is each sales invoice's value without GST, less its credit notes."
+        }
+      },
+      "sources": {
+        "dispatch": "Goods sent on dispatch {number}",
+        "dispatchUnknown": "Goods sent on a dispatch",
+        "labour": "Labour charge",
+        "contractor": "Contractor's charge",
+        "otherDirect": "Other direct charge",
+        "reversal": "Charge taken back",
+        "expense": "Approved expense",
+        "warrantyReplacement": "Warranty replacement on claim {claim}",
+        "warrantyReplacementUnknown": "Warranty replacement",
+        "warrantyCredit": "Supplier's credit on claim {claim}",
+        "warrantyCreditUnknown": "Supplier's credit on a warranty claim"
+      },
+      "costsTab": {
+        "title": "This job's figures",
+        "intro": "The figures of this project's order with every project of it, as Job costs shows them.",
+        "open": "Open the job sheet"
       }
     }
   },
@@ -10668,7 +11497,9 @@
       "ewayBills": "E-way bills",
       "noEwayBills": "No e-way bill is recorded yet.",
       "latest": "the one in use",
-      "validUntil": "Valid until"
+      "validUntil": "Valid until",
+      "arrivalInApp": "Arrival recorded in the field app by",
+      "arrivalSomeone": "Someone on the job"
     },
     "actions": {
       "pick": "Pick",
@@ -10749,6 +11580,44 @@
       "made": "Dispatch {number} made. Pick it now.",
       "makeDelivery": "Deliver from here",
       "makeCollection": "Customer collects"
+    },
+    "gates": {
+      "title": "Checks before it leaves",
+      "loanLabel": "Customer's loan",
+      "loan": {
+        "waiting": "Waits for the customer's loan",
+        "rejected": "Waits: the lender turned the loan down",
+        "met": "The loan has reached the agreed stage",
+        "none": "No loan holds this dispatch"
+      },
+      "openLoan": "Open the order's loan",
+      "panelsLabel": "Made-in-India (DCR) panels",
+      "panels": {
+        "notRequired": "Not checked: this order's scheme does not need made-in-India panels.",
+        "ok": "Every panel is ready to go",
+        "held": "{count, plural, one {# panel problem holds this dispatch} other {# panel problems hold this dispatch}}",
+        "listLabel": "Panel problems to fix"
+      },
+      "reasons": {
+        "dcr_module_not_dcr": "{item} is not a made-in-India (DCR) panel. Send DCR panels instead.",
+        "dcr_almm_missing": "{item} has no ALMM reference in the catalogue. Ask for it to be added to the item.",
+        "dcr_module_untracked": "{item} is not tracked by serial number, so no certificate can be recorded on it.",
+        "dcr_certificate_missing": "Serial {serial} of {item} has no DCR certificate number yet.",
+        "dcr_serials_none": "No panel has gone out to this site yet."
+      },
+      "record": "Add certificate number",
+      "certificate": {
+        "title": "Add a DCR certificate number",
+        "intro": "Type or scan the number from the panel's DCR certificate. It is kept on every serial you choose here.",
+        "serials": "Serial numbers",
+        "oneSerial": "Serial {serial}",
+        "number": "Certificate number",
+        "numberHelper": "Letters, numbers and the signs / _ . - with no spaces, as printed on the certificate.",
+        "reason": "Why you are recording it",
+        "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
+        "submit": "Save number",
+        "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
+      }
     }
   },
   "reports": {
@@ -11116,5 +11985,674 @@
     "findHint": "As printed on the order or proforma, such as its company code, year and number.",
     "find": "Find",
     "findNone": "No order or proforma of this company has that number."
+  },
+  "privacyExport": {
+    "archiveName": "Records {date}.zip",
+    "noteName": "Read me.txt",
+    "note": {
+      "title": "A copy of your records",
+      "intro": "This is a copy of the records we hold about you, made on {date}. Each file below opens in a spreadsheet.",
+      "part": "{file}: {rows, plural, one {# record} other {# records}}",
+      "none": "We hold no other records about you.",
+      "masked": "To keep your details safe in this copy, phone numbers and identity numbers show only their last four digits, and Aadhaar numbers are never shown. Prices are the ones you were quoted.",
+      "questions": "If anything here is wrong, tell us and we will correct it."
+    },
+    "yes": "Yes",
+    "no": "No",
+    "files": {
+      "people": "People.csv",
+      "phones": "Phone numbers.csv",
+      "customers": "Customer records.csv",
+      "sites": "Sites and addresses.csv",
+      "consents": "Consents.csv",
+      "leads": "Enquiries.csv",
+      "timeline": "Notes and history.csv",
+      "calls": "Calls.csv",
+      "tasks": "Follow-ups.csv",
+      "quotes": "Quotes.csv",
+      "orders": "Orders.csv",
+      "messages": "WhatsApp messages.csv",
+      "warranty_claims": "Warranty claims.csv",
+      "projects": "Projects.csv",
+      "employee": "Staff record.csv",
+      "leave": "Leave.csv",
+      "qualifications": "Enquiry details.csv",
+      "sizings": "Pump and solar sizing.csv",
+      "payments": "Payments.csv",
+      "loans": "Loans.csv",
+      "media": "WhatsApp files.csv",
+      "serials": "Products with serial numbers.csv"
+    },
+    "headers": {
+      "people": {
+        "name": "Name",
+        "email": "Email",
+        "language": "Language",
+        "addedAt": "Added on"
+      },
+      "phones": {
+        "person": "Person",
+        "phone": "Phone number",
+        "primary": "Main number",
+        "whatsapp": "On WhatsApp",
+        "dnd": "On the do-not-disturb list"
+      },
+      "customers": {
+        "name": "Name",
+        "type": "Type",
+        "gstin": "GSTIN",
+        "addedAt": "Added on"
+      },
+      "sites": {
+        "type": "Site",
+        "address": "Address",
+        "village": "Village",
+        "tehsil": "Tehsil",
+        "district": "District",
+        "stateCode": "State code",
+        "pin": "PIN code",
+        "latitude": "Latitude",
+        "longitude": "Longitude"
+      },
+      "consents": {
+        "person": "Person",
+        "channel": "How we contact you",
+        "purpose": "What for",
+        "source": "How you agreed",
+        "textVersion": "Wording agreed to",
+        "givenAt": "Agreed on",
+        "withdrawnAt": "Withdrawn on"
+      },
+      "leads": {
+        "stage": "Stage",
+        "state": "Status",
+        "source": "How you reached us",
+        "createdAt": "Started on",
+        "qualifiedAt": "Qualified on",
+        "anonymisedAt": "Details removed on"
+      },
+      "timeline": {
+        "type": "What happened",
+        "note": "Note",
+        "at": "When"
+      },
+      "calls": {
+        "direction": "Call",
+        "outcome": "Outcome",
+        "startedAt": "When",
+        "seconds": "Length in seconds"
+      },
+      "tasks": {
+        "kind": "Follow-up",
+        "title": "Details",
+        "dueAt": "Due",
+        "state": "Status"
+      },
+      "quotes": {
+        "number": "Quote number",
+        "state": "Status",
+        "total": "Total in rupees",
+        "createdAt": "Made on",
+        "validUntil": "Valid until"
+      },
+      "orders": {
+        "number": "Order number",
+        "state": "Status",
+        "total": "Total in rupees",
+        "createdAt": "Made on"
+      },
+      "messages": {
+        "direction": "Sent or received",
+        "kind": "Kind",
+        "text": "Message",
+        "at": "When"
+      },
+      "warranty_claims": {
+        "number": "Claim number",
+        "state": "Status",
+        "fault": "Fault reported",
+        "createdAt": "Raised on"
+      },
+      "projects": {
+        "number": "Project number",
+        "state": "Status",
+        "segment": "Kind of work",
+        "createdAt": "Started on",
+        "handedOverAt": "Handed over on"
+      },
+      "employee": {
+        "name": "Name",
+        "phone": "Phone number",
+        "office": "Office",
+        "joinedOn": "Joined on",
+        "leftOn": "Left on"
+      },
+      "leave": {
+        "type": "Leave",
+        "fromDate": "From",
+        "toDate": "To",
+        "days": "Days",
+        "state": "Status",
+        "note": "Note",
+        "decisionNote": "Decision note",
+        "askedAt": "Asked on"
+      },
+      "qualifications": {
+        "pumpDepthFt": "Pump depth (feet)",
+        "requiredHp": "Pump power (HP)",
+        "monthlyBill": "Monthly electricity bill in rupees",
+        "roofAreaSqFt": "Roof area (square feet)",
+        "sanctionedLoadKw": "Sanctioned load (kW)",
+        "consumerNo": "Electricity consumer number"
+      },
+      "sizings": {
+        "kind": "Sizing",
+        "inputs": "What was entered",
+        "withinLimits": "Within limits",
+        "at": "When"
+      },
+      "payments": {
+        "order": "Order number",
+        "label": "Payment",
+        "amount": "Amount in rupees",
+        "paid": "Paid in rupees",
+        "state": "Status",
+        "dueOn": "Due on"
+      },
+      "loans": {
+        "lender": "Lender",
+        "amount": "Amount asked in rupees",
+        "sanctioned": "Amount sanctioned in rupees",
+        "state": "Status",
+        "createdAt": "Applied on"
+      },
+      "media": {
+        "at": "Sent on",
+        "file": "File in this archive"
+      },
+      "serials": {
+        "product": "Product",
+        "serialNo": "Serial number",
+        "deliveredAt": "Delivered on",
+        "warrantyUntil": "Warranty until"
+      }
+    },
+    "mediaFile": "WhatsApp files/{n}-{date}.{ext}"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "intro": "What people ask about their own records, privacy incidents, and who people can complain to.",
+    "caption": "Privacy cases",
+    "companiesLabel": "Company",
+    "viewsLabel": "Which cases",
+    "views": {
+      "open": "Open ({shown})",
+      "all": "All ({shown})"
+    },
+    "incidentsLink": "Incidents",
+    "emptyOpen": "No open cases. A case appears here when you log one.",
+    "empty": "No cases yet. Log one when someone asks about their records.",
+    "back": "All cases",
+    "overdue": "Overdue",
+    "receivedOn": "Received {date}",
+    "personHidden": "Not shown to you",
+    "personErased": "Details erased",
+    "columns": {
+      "case": "Case",
+      "person": "About",
+      "due": "Due by",
+      "state": "Status"
+    },
+    "contact": {
+      "title": "Grievance officer",
+      "missing": "{company} has not named its grievance officer yet, so the privacy notice shows no one to contact. Add the person the company has named.",
+      "shown": "{name}, {email}, {phone}. Shown on the privacy notice and the home page.",
+      "addOfficer": "Add grievance officer",
+      "editOfficer": "Change"
+    },
+    "kinds": {
+      "access": "See their records",
+      "correction": "Correct their records",
+      "erasure": "Erase their records",
+      "grievance": "Complaint",
+      "consent_withdrawal": "Withdraw consent"
+    },
+    "subjects": {
+      "lead": "A lead",
+      "contact": "A customer's person",
+      "employee": "Someone on the staff"
+    },
+    "states": {
+      "received": "Received",
+      "in_progress": "In progress",
+      "answered": "Answered",
+      "refused": "Refused"
+    },
+    "kept": {
+      "customer": "The customer's name, GSTIN and billing state, which the kept orders, projects, warranty claims, loans or products name",
+      "sites": "The sites named on the kept orders, projects or warranty claims",
+      "quotes": "The quotes that became the kept orders",
+      "orders": "Orders that were dispatched, invoiced or paid",
+      "proformas": "Proformas issued for those orders",
+      "payments": "Payments received",
+      "loans": "Loans for the customer's orders",
+      "projects": "Projects",
+      "warranty_claims": "Warranty claims",
+      "serials": "Products with serial numbers delivered to the customer",
+      "consents": "Records of consent",
+      "audit_trail": "The record of who did what, without personal details",
+      "staff_record": "The staff record",
+      "leave": "Leave records"
+    },
+    "why": {
+      "tax_records": "tax and accounting records the law requires us to keep",
+      "payments": "payment records the law requires us to keep",
+      "warranty": "needed to honour the warranty",
+      "stock_ledger": "part of the stock records",
+      "consent_proof": "proof of what the person agreed to and when they withdrew",
+      "audit_trail": "the law requires a record of changes",
+      "staff_records": "employment records the law requires us to keep"
+    },
+    "parts": {
+      "people": "People",
+      "phones": "Phone numbers",
+      "customers": "Customer records",
+      "sites": "Sites and addresses",
+      "consents": "Consents",
+      "leads": "Enquiries",
+      "timeline": "Notes and history",
+      "calls": "Calls",
+      "tasks": "Follow-ups",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "messages": "WhatsApp messages",
+      "warranty_claims": "Warranty claims",
+      "projects": "Projects",
+      "employee": "Staff record",
+      "leave": "Leave",
+      "qualifications": "Enquiry details",
+      "sizings": "Pump and solar sizing",
+      "payments": "Payments",
+      "loans": "Loans",
+      "media": "WhatsApp files",
+      "serials": "Products with serial numbers"
+    },
+    "erased": {
+      "notes": "{count, plural, one {# note} other {# notes}}",
+      "phones": "{count, plural, one {# phone number} other {# phone numbers}}",
+      "messages": "{count, plural, one {# WhatsApp message} other {# WhatsApp messages}}",
+      "people": "{count, plural, one {# person's name and email} other {# people's names and emails}}",
+      "sites": "{count, plural, one {# site address} other {# site addresses}}",
+      "customers": "{count, plural, one {# customer record} other {# customer records}}",
+      "leads": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "files": "{count, plural, one {# file: a quote not kept, a WhatsApp file or a call recording} other {# files: quotes not kept, WhatsApp files and call recordings}}",
+      "qualifications": "{count, plural, one {# set of enquiry details (consumer number and bill)} other {# sets of enquiry details (consumer numbers and bills)}}",
+      "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}"
+    },
+    "case": {
+      "title": "{kind}",
+      "receivedBy": "Received {date} by {company}",
+      "started": "Work on this case has started.",
+      "person": "About",
+      "due": "Due by",
+      "details": "What they asked",
+      "handledBy": "Handled by",
+      "notTaken": "No one yet",
+      "answerShown": "What they were told",
+      "refusedReason": "Why it was refused",
+      "dueNote": "The due date is a working period the company has set until its legal adviser confirms it.",
+      "correctionNote": "Make each correction on the person's own record, then mark this case answered with what you changed.",
+      "markAnswered": "Mark answered",
+      "refuseCase": "Refuse",
+      "startWork": "Start work"
+    },
+    "copy": {
+      "title": "Copy of their records",
+      "none": "No copy yet. Prepare one, then download it and send it to the person.",
+      "startFirst": "Start work on this case to prepare a copy.",
+      "expired": "The last copy could be opened until {date} and has been removed. Prepare a new one if you need it.",
+      "preparing": "Being prepared since {at}. This takes a minute or two.",
+      "ready": "Ready to download until {until}. Phone and identity numbers show only their last four digits.",
+      "part": "{part}: {count, plural, one {# record} other {# records}}",
+      "asked": "The copy is being prepared.",
+      "checkAgain": "Check again",
+      "prepareCopy": "Prepare a copy",
+      "prepareNewCopy": "Prepare a new copy",
+      "downloadCopy": "Download the copy"
+    },
+    "erasure": {
+      "title": "Erasing their records",
+      "notYet": "Their records are not erased yet. Records the law requires us to keep stay, and the answer lists them.",
+      "startFirst": "Start work on this case to erase their records.",
+      "done": "Erased on {at}.",
+      "erasedTitle": "What was erased",
+      "nothingErased": "Nothing could be erased: every record is one the law requires us to keep.",
+      "keptTitle": "What was kept, and why",
+      "keptLine": "{record}: {why}",
+      "eraseRecords": "Erase their records"
+    },
+    "dialogs": {
+      "logTitle": "Log a privacy case",
+      "logIntro": "Record what the person asked for as it reached the company: by letter, email, phone or in person.",
+      "kind": "They ask to",
+      "subjectKind": "The person is",
+      "find": "Find the person",
+      "findHelper": {
+        "lead": "Type the customer's name.",
+        "contact": "Type their name or the last digits of their phone.",
+        "employee": "Type their name."
+      },
+      "findButton": "Find",
+      "subjectMissing": "Find the person and choose them from the list.",
+      "noMatches": "No one matches. Check the spelling, or try the last digits of their phone.",
+      "matches": "Choose the person",
+      "phoneEnding": "phone ending {digits}",
+      "receivedOn": "Reached us on",
+      "receivedOnHelper": "The day it arrived. The due date follows from it.",
+      "receivedOnMissing": "Enter the day it reached us.",
+      "details": "What they asked",
+      "detailsHelper": "In your own words. Leave out identity numbers.",
+      "detailsInvalid": "Write between 3 and 2,000 characters.",
+      "logSubmit": "Log case",
+      "logged": "Case logged.",
+      "answerTitle": "Mark this case answered",
+      "answerIntro": "Write what the person was told, and what was done.",
+      "answerLabel": "What they were told",
+      "answerInvalid": "Write between 3 and 2,000 characters.",
+      "answerSubmit": "Mark answered",
+      "answered": "Case answered.",
+      "refuseTitle": "Refuse this case",
+      "refuseIntro": "Write the reason as the person is told it.",
+      "refuseLabel": "Why it is refused",
+      "refuseInvalid": "Write the reason in a few words, up to five hundred characters.",
+      "refuseSubmit": "Refuse case",
+      "refused": "Case refused.",
+      "eraseTitle": "Erase this person's records",
+      "eraseIntro": "This erases the records we hold about {person}.",
+      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company.",
+      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
+      "eraseFinal": "This can't be undone.",
+      "eraseConfirmLabel": "Confirm",
+      "eraseConfirm": "I understand the records can't be brought back.",
+      "eraseConfirmMissing": "Tick the box to confirm.",
+      "eraseSubmit": "Erase records",
+      "erased": "Their records are erased.",
+      "contactTitle": "Grievance officer",
+      "contactIntro": "The person {company} has named for privacy complaints. They appear on the privacy notice and the home page.",
+      "contactName": "Name",
+      "contactNameInvalid": "Enter their name.",
+      "contactEmail": "Email",
+      "contactEmailInvalid": "Enter an email address such as name@company.com.",
+      "contactPhone": "Phone",
+      "contactPhoneInvalid": "Enter a phone number with at least 10 digits.",
+      "contactSubmit": "Save",
+      "contactSaved": "Grievance officer saved.",
+      "incidentTitle": "Record a privacy incident",
+      "incidentIntro": "Record a leak or loss of personal details as soon as it is found.",
+      "detectedAt": "Found at",
+      "detectedAtInvalid": "Enter the day and time it was found.",
+      "nature": "What happened",
+      "natureHelper": "What was exposed, how, and to whom.",
+      "natureInvalid": "Write between 3 and 2,000 characters.",
+      "recordsAffected": "Records affected",
+      "recordsInvalid": "Enter a whole number, 0 or more.",
+      "incidentSubmit": "Record incident",
+      "incidentRecorded": "Incident recorded.",
+      "told": {
+        "board": "When was the Board told?",
+        "people": "When were the people affected told?"
+      },
+      "toldIntro": "Enter when it happened. This can't be changed afterwards.",
+      "toldAt": "Told at",
+      "toldAtInvalid": "Enter the day and time.",
+      "toldSubmit": "Save",
+      "toldSaved": "Saved.",
+      "stepTitle": "Add a step",
+      "stepIntro": "Record what was done, so anyone can follow it later.",
+      "closeTitle": "Close this incident",
+      "closeIntro": "Record the last step. A closed incident can't change.",
+      "step": "What was done",
+      "stepInvalid": "Write between 3 and 1,000 characters.",
+      "stepSubmit": "Add step",
+      "closeSubmit": "Close incident",
+      "stepSaved": "Step added.",
+      "closed": "Incident closed."
+    },
+    "incidents": {
+      "title": "Privacy incidents",
+      "intro": "Leaks or losses of personal details, who has been told, and every step taken.",
+      "caption": "Privacy incidents",
+      "companiesLabel": "Company",
+      "casesLink": "Back to privacy cases",
+      "record": "Record incident",
+      "deadlinesNote": "The times to tell the Data Protection Board and the people affected are working periods the company has set until its legal adviser confirms them.",
+      "empty": "No privacy incidents recorded.",
+      "columns": {
+        "found": "Found",
+        "records": "Records",
+        "board": "Board",
+        "people": "People affected",
+        "state": "Status"
+      },
+      "toldAt": "Told {at}",
+      "toldBy": "Tell by {at}",
+      "late": "Late",
+      "open": "Open",
+      "closed": "Closed",
+      "back": "All incidents",
+      "tellBoard": "Board told",
+      "tellPeople": "People told",
+      "addStep": "Add step",
+      "close": "Close incident",
+      "pageTitle": "Privacy incident",
+      "foundAt": "Found {at} at {company}",
+      "fields": {
+        "nature": "What happened",
+        "records": "Records affected",
+        "board": "Data Protection Board",
+        "people": "People affected"
+      },
+      "stepsTitle": "Steps taken",
+      "noSteps": "No steps recorded yet.",
+      "stepBy": "{at}, {name}"
+    },
+    "logCase": "Log a case"
+  },
+  "privacyNotice": {
+    "metaTitle": "Privacy notice · Shakti Prime",
+    "title": "Privacy notice",
+    "intro": "This notice explains how the companies of the Shakti group (Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF) use the personal details of customers, people who contact us and staff, and how you can use your rights under India's Digital Personal Data Protection Act, 2023.",
+    "sections": {
+      "collect": {
+        "heading": "What we collect",
+        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; and when you agreed to be contacted. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+      },
+      "why": {
+        "heading": "Why we use it",
+        "body": "To answer your enquiry, prepare quotes, deliver and install what you buy, handle payments, subsidies, loans and warranty, and keep the records the law requires. We call or message you only for what you agreed to, and we stop when you ask."
+      },
+      "who": {
+        "heading": "Who sees it",
+        "body": "Only our staff who need it for their work, each seeing only what their role allows. Service providers store our records in India, send our messages and connect our calls, and help our staff with AI tools; some of these providers are outside India. Before any text reaches an AI tool, phone numbers, identity numbers and bank details are taken out of it. We do not sell your details."
+      },
+      "keep": {
+        "heading": "How long we keep it",
+        "items": {
+          "tax": "Bills, orders that were dispatched or invoiced, proformas and payments: 8 years.",
+          "kyc": "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents: for the life of the project and 8 years after it.",
+          "recordings": "Recordings of calls: 12 months. The written transcript and summary of a call stay after its recording is removed.",
+          "media": "Photos and documents you send on WhatsApp: 3 years. The text of the messages stays.",
+          "enquiries": "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you.",
+          "audit": "The record of who changed what, and when: 8 years."
+        }
+      },
+      "rights": {
+        "heading": "Your rights",
+        "body": "You can ask us to show you the records we hold about you, to correct them, or to erase them, apart from records the law requires us to keep. You can withdraw your consent at any time, and you can complain to us. We reply to you in writing."
+      },
+      "how": {
+        "heading": "How to use them",
+        "withContact": "Write to or call the grievance officer of the company you deal with, named below. We may ask you to show who you are before we act.",
+        "withoutContact": "Tell any of our staff, who will pass it on to the right person. We may ask you to show who you are before we act."
+      },
+      "board": {
+        "heading": "If you are not satisfied",
+        "body": "If you are not satisfied with our reply, you can complain to the Data Protection Board of India."
+      },
+      "breach": {
+        "heading": "If your details are put at risk",
+        "body": "If a leak or loss puts your details at risk, we tell you and the Data Protection Board, and say what we are doing about it."
+      }
+    },
+    "contactsHeading": "Grievance officers",
+    "contactLine": "{company}: {name}, {email}, {phone}",
+    "home": "Shakti Prime home"
+  },
+  "discomPacks": {
+    "title": "Packs for the electricity company",
+    "empty": "No pack has been prepared for this approval yet.",
+    "requested": "{reason, select, submitted {Prepared when sent} resubmitted {Prepared when sent again} other {Prepared by hand}} by {name}, <time>{date}</time>",
+    "preparing": "Being prepared",
+    "slow": "This pack is taking longer than usual. Prepare it again, or check back later.",
+    "prepared": "The pack is being prepared.",
+    "preparePack": "Prepare the pack",
+    "openPack": "Open the pack",
+    "prepareAgain": "Prepare again"
+  },
+  "incentives": {
+    "title": "Incentives",
+    "intro": "What each person and referral partner earned in a month that has closed, and what has been released for payment.",
+    "filters": "Choose the month",
+    "company": "Company",
+    "month": "Month",
+    "apply": "Show",
+    "noMonths": "No month has been worked out yet. A month's incentives are worked out the day after it ends, once the company has an incentive rule.",
+    "confirmed": "HR has confirmed this month.",
+    "notConfirmed": "HR has not confirmed this month yet.",
+    "confirmMonth": "Confirm the month",
+    "confirmTitle": "Confirm {month}",
+    "confirmIntro": "This releases the month's incentives that wait for HR, such as those for calls and leads qualified. It cannot be undone.",
+    "submit": "Confirm",
+    "confirmDone": "{month} confirmed. {count, plural, =0 {Nothing was waiting for it.} one {# incentive released.} other {# incentives released.}}",
+    "payeesCaption": "What each person and partner earned in {month}",
+    "columns": {
+      "name": "Name",
+      "earned": "Earned",
+      "released": "Released",
+      "waiting": "Waiting",
+      "withdrawn": "Taken back"
+    },
+    "partner": "Referral partner",
+    "unnamed": "Name not shown",
+    "noPayees": "Nobody earned an incentive in this month.",
+    "nextPage": "Next page",
+    "firstPage": "First page",
+    "statement": {
+      "title": "Statement for {name}",
+      "own": "Your statement for {month}",
+      "of": "{month}",
+      "leftOn": "Left on {date}",
+      "phone": "Phone {phone}",
+      "phoneEnding": "Phone ending {digits}",
+      "totals": "Earned {earned}. Released {released}. Waiting {waiting}. Taken back {withdrawn}.",
+      "caption": "What each line earned",
+      "empty": "You earned no incentive in this month.",
+      "emptyPayee": "Nothing was earned in this month.",
+      "columns": {
+        "what": "For",
+        "order": "Order",
+        "target": "Monthly target",
+        "actual": "Done",
+        "slab": "Slab reached",
+        "rate": "Rate",
+        "units": "Counted",
+        "amount": "Amount",
+        "state": "Status"
+      },
+      "commission": "Referral commission",
+      "noTarget": "No monthly target was set, so nothing was earned.",
+      "belowSlab": "The month did not reach the first slab, so nothing was earned.",
+      "slab": "From {pct} %",
+      "settledByCreditNote": "Settled with a credit note",
+      "releaseOn": {
+        "order_paid": "Released when the order is paid in full",
+        "month_confirmed": "Released when HR confirms the month"
+      },
+      "cancelCommission": "Cancel",
+      "cancelTitle": "Cancel this commission",
+      "cancelIntro": "A credit note settled this order, so no payment will release this commission. Say why you are cancelling it.",
+      "reason": "Reason",
+      "reasonMissing": "Say why you are cancelling this commission.",
+      "cancelSubmit": "Cancel commission",
+      "cancelDone": "Commission cancelled."
+    },
+    "state": {
+      "accrued": "Waiting",
+      "released": "Released",
+      "withdrawn": "Taken back",
+      "cancelled": "Cancelled"
+    },
+    "metric": {
+      "calls": "Calls",
+      "qualified": "Leads qualified",
+      "orders": "Orders",
+      "kw": "kW sold"
+    },
+    "rules": {
+      "title": "Incentive rules",
+      "intro": "What each role earns for calls, leads qualified, orders or kW against each person's monthly target, and when it is released.",
+      "empty": "No incentive rule is set yet. Rules are added once the company's incentive policy is given.",
+      "caption": "The company's incentive rules, newest first",
+      "columns": {
+        "role": "Role",
+        "metric": "Counts",
+        "mode": "How slabs pay",
+        "release": "Released",
+        "from": "From",
+        "version": "Version",
+        "slabs": "Slabs"
+      },
+      "stopped": "Stopped",
+      "slab": "From {pct} %: {rate} each",
+      "mode": {
+        "flat": "The slab reached pays every unit",
+        "stepped": "Each slab pays the units inside it"
+      },
+      "release": {
+        "order_paid": "When the order is paid in full",
+        "month_confirmed": "When HR confirms the month"
+      },
+      "newRule": "New rule",
+      "publishTitle": "Publish a rule",
+      "publishIntro": "A rule pays a role for one measure against each person's monthly target. It starts on the first day of the month you choose, this month or later, and replaces that role's rule for the measure from then on.",
+      "role": "Role",
+      "metric": "Counts",
+      "modeLabel": "How slabs pay",
+      "releaseOn": "Released",
+      "fromMonth": "From month",
+      "fromYear": "Year",
+      "slabs": "Slabs",
+      "slabFrom": "From % of target",
+      "slabRate": "Rupees each",
+      "addSlab": "Add a slab",
+      "remove": "Remove",
+      "removeNamed": "Remove slab {number}",
+      "slabsInvalid": "Give each slab a percentage of the target and an amount in rupees, and each percentage once.",
+      "releaseMetric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
+      "monthPast": "Choose this month or a later one.",
+      "submit": "Publish",
+      "publishDone": "Rule published.",
+      "stop": "Stop",
+      "stopTitle": "Stop this rule",
+      "stopIntro": "From the month you choose, this rule pays nothing. Months already worked out keep what they earned.",
+      "stopSubmit": "Stop rule",
+      "stopDone": "Rule stopped."
+    }
+  },
+  "fieldPhotos": {
+    "taken": "Taken {time} at {lat}, {lng}, within {metres} metres",
+    "takenAt": "Taken {time} at {lat}, {lng}",
+    "noPosition": "Taken {time}, with no position recorded",
+    "noPlace": "No place or time recorded"
   }
 }

@@ -30,6 +30,7 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'inventory.stock.adjust': 'Adjust stock with a reason',
   'inventory.count.record': 'Count stock',
   'inventory.dispatch.write': 'Create and update dispatches',
+  'inventory.dispatch.arrive': 'Record the arrival of material at the site of a job',
   'inventory.eway.write': 'Enter e-way bill details',
   'inventory.warranty.write': 'Handle warranty claims',
   'procurement.po.write': 'Create purchase orders',
@@ -59,12 +60,16 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'finance.expense.verify': 'Give the final Accounts approval of expense claims',
   'hr.employee.write': 'Maintain employee records',
   'hr.attendance.manage': 'Manage attendance',
+  // HR2 attendance review.
+  'hr.attendance.read': 'See the attendance of their team or company',
   // F4 attendance and expense capture.
   'hr.attendance.record': 'Check in and out for themselves',
   'hr.leave.approve': 'Approve leave',
   // HR1 people and leave.
   'hr.leave.request': 'Ask for their own leave',
   'hr.incentive.manage': 'Manage incentives',
+  // HR3 incentives.
+  'hr.incentive.read': 'See incentive statements',
   'hr.export': 'Export salary and incentive sheets',
   'knowledge.vault.read.staff': 'Search staff knowledge',
   'knowledge.vault.read.management': 'Search management knowledge',
@@ -126,6 +131,11 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'projects.draft': 'Start a project when an order that needs installing is confirmed',
   // FN1 payment milestones.
   'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // DP1 privacy rights.
+  'privacy.read': "See people's privacy cases and the privacy incidents",
+  'privacy.write':
+    "Answer people's privacy cases, erase their records, and record privacy incidents",
+  'privacy.export.build': "Prepare the copy of a person's records they asked to see",
   // J7 document collection on WhatsApp.
   'documents.classify': 'File a document a customer sends on WhatsApp, or keep it for a person',
   // J9 visit booking.
@@ -138,6 +148,9 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'agents.autonomy.demote': 'Return agents to approval when their record slips',
   // FN3 collections.
   'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
+  // HR3 incentives.
+  'hr.incentives.process':
+    'Work out incentives when a month closes and release them when confirmed',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

@@ -53,6 +53,8 @@ import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+// HR3 incentives
+import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
@@ -65,6 +67,8 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
 // D2 dispatch.
 import { ensureDispatchJourneys } from './dispatch';
+// J8 DCR/ALMM and loan gates on dispatch
+import { ensureDispatchGateJourneys } from './dispatch-gates';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
@@ -72,21 +76,33 @@ import { ensureStockJourneys } from './stock';
 import { ensureStockCountJourneys } from './stock-counts';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
+// DP1 privacy rights
+import { ensurePrivacyJourneys } from './privacy';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
 import { ensureExpenseApprovalJourneys } from './expense-approval';
+// HR2 attendance review
+import { ensureAttendanceJourneys } from './attendance';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
+// J10 DISCOM packs
+import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
+// F3 field jobs in the app
+import { ensureFieldJobJourneys } from './field-jobs';
+// FN6 job costing
+import { ensureJobCostJourneys } from './job-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
 import { ensureVisitJourneys } from './visits';
+// VC1 Voice Command mode
+import { ensureVoiceCommandJourneys } from './voice-command';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -95,6 +111,8 @@ import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
 // AU1 the sign-off journey.
 import { ensureAutonomyJourney } from './autonomy';
+// AG1 the Sizing & Quote agent's suggested quotes.
+import { ensureSizingAgentJourneys } from './sizing-agent';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -939,6 +957,10 @@ const quotes = await ensureQuoteJourneys(ids.executive ?? '');
 progress('the vendors and their quotes');
 await ensureProcurementJourneys(ids.executive ?? '');
 
+// AG1: the Sizing & Quote agent's suggested quotes, priced from the quote journeys' items.
+progress('the sizing agent’s suggested quotes');
+await ensureSizingAgentJourneys(ids.executive ?? '', ids.converter ?? '');
+
 progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
@@ -954,6 +976,13 @@ const reconciliation = await ensureReconciliationJourneys(ids.executive ?? '', i
 // FN3: the collections journeys' orders, and the reminder job run twice on the seed's clock.
 progress('the collections journeys');
 const collections = await ensureCollectionsJourneys(
+  ids.executive ?? '',
+  ids.converter ?? '',
+  ids.accounts ?? '',
+);
+// HR3: the incentive journeys' closed months, one order waiting and one released.
+progress('the incentive journeys');
+const incentives = await ensureIncentiveJourneys(
   ids.executive ?? '',
   ids.converter ?? '',
   ids.accounts ?? '',
@@ -977,6 +1006,10 @@ await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
 // R3 warranty claims
 progress('the warranty journeys');
 await ensureWarrantyJourneys(ids.executive ?? '');
+
+// DP1 privacy rights
+progress('the privacy journeys');
+await ensurePrivacyJourneys(ids.executive ?? '');
 
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');
@@ -1024,16 +1057,52 @@ await ensureSubsidyJourneys({
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',
 });
+// J8: the loan-gated and DCR-gated orders and the DCR panels to receive, after the stock,
+// purchase order and dispatch journeys.
+progress('the dispatch gate journeys');
+await ensureDispatchGateJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
+// J10 DISCOM packs
+progress('the DISCOM pack journeys');
+await ensureDiscomPackJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
 // J6 QC checklists and cost lines
 progress('the quality check and cost journeys');
 await ensureQcJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
 });
+// F3 field jobs in the app
+progress('the field job journeys');
+await ensureFieldJobJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// FN6: one job of company 1 with every kind of cost, its budget, revenue and a visit.
+progress('the job cost journeys');
+await ensureJobCostJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
 // FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
 // the projects.
 progress('the expense approval journeys');
 await ensureExpenseApprovalJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
+});
+// HR2: the asker's days to review and correct, after the staff list.
+progress('the attendance journeys');
+const attendance = await ensureAttendanceJourneys({
   executive: ids.executive ?? '',
   teleCaller: ids.teleCaller ?? '',
   teamLead: ids.teamLead ?? '',
@@ -1051,6 +1120,12 @@ const visits = await ensureVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// VC1: the Command journeys' spoken requests, filed as the Executive's and the GM's sessions.
+progress('the voice command journeys');
+const voiceCommands = await ensureVoiceCommandJourneys({
+  executive: ids.executive ?? '',
+  gm: ids.gm ?? '',
 });
 // F1: the phones of Team members › Phones, one owner per project in company 1.
 progress('the field app phones');
@@ -1294,13 +1369,16 @@ const seeded: SeededUsers = {
   orders,
   finance,
   reconciliation,
+  incentives,
   collections,
   uat,
   reservations,
   recordings,
   hr,
+  attendance,
   loans,
   visits,
+  voiceCommands,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));
 await writePrintPages();

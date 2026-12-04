@@ -4,7 +4,7 @@ One file per slice, `docs/runs/phase3/<slug>.md`, kept as [the Phase 2 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `d2-dispatch` and H4 (no branch yet): wave 3 (STATUS has each one's state).
+- H4 (no branch yet): wave 3 (STATUS has each one's state).
 
 ## Merged
 - [Alert counts at every time of day](alert-counts-midnight.md) (#282).
@@ -21,3 +21,5 @@ Each run file is on its slice's branch until the slice merges.
 - [U2 Purchase orders and goods receipt](u2-purchase-orders.md) (#311).
 - [R3 Warranty claims and supplier returns](r3-warranty.md) (#317).
 - [`h3-stock-counts`](h3-stock-counts.md) (#343): wave 2, stock counts
+- [D2 Dispatch, challans and the e-way bill gate](d2-dispatch.md) (#347).
+- [The menu out of the shared pages' JavaScript](shell-menu-budget.md) (#352).

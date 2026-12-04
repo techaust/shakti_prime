@@ -61,6 +61,8 @@ export const DISPATCH_REFUSALS = [
   'payment_milestone_open',
   'arrival_photo_missing',
   'stock_dispatch_only',
+  // F3: the field engineer records the arrival of a delivery only, never a transfer or a collection.
+  'dispatch_arrive_delivery_only',
 ] as const;
 export type DispatchRefusal = (typeof DISPATCH_REFUSALS)[number];
 
@@ -208,6 +210,21 @@ export const DeliverDispatchInput = z
   .object({ entityId: EntityIdSchema, dispatchId: IdSchema, arrivalPhotoFileId: IdSchema })
   .strict();
 export type DeliverDispatchInput = z.input<typeof DeliverDispatchInput>;
+
+/**
+ * F3 (docs/03-roadmap-appendix/phase4.md §8.4): the material of a delivery for the engineer's own
+ * job arrived, with the photo they took at the site. `projectId` names the job whose order the
+ * dispatch delivers, so the phone's later commands of that job wait behind it.
+ */
+export const ArriveDispatchInput = z
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    dispatchId: IdSchema,
+    arrivalPhotoFileId: IdSchema,
+  })
+  .strict();
+export type ArriveDispatchInput = z.input<typeof ArriveDispatchInput>;
 
 /** Cancel a dispatch not yet gone, with why; its picked stock goes back. */
 export const CancelDispatchInput = z

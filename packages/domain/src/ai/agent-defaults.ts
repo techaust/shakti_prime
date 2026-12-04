@@ -280,6 +280,26 @@ export const AGENT_DEFAULTS = {
      * (flagged for the owner, docs/03-roadmap-appendix/phase2.md §10).
      */
     speechPaisePerMinute: 50,
+    // --- VC1 Voice Command mode (docs/03-roadmap-appendix/phase6.md §5) ---------------------------
+    /**
+     * Command mode (question 8 (a)), each value flagged for the owner to confirm:
+     * - `choicesOffered`: a request that reads as up to three proposals (three leads named alike,
+     *   or two people of one name) is filed as a choice on screen; more is `too_many`, and the
+     *   person is asked to say more of the name or the village;
+     * - `confirmMinutes`: a proposal can be confirmed for 15 minutes after it is filed, a
+     *   session's longest, after which it shows as expired and never runs
+     *   (`app.voice_command_confirm_minutes()` holds the same number, `voice-commands.test.ts`);
+     * - `historyTurns`: the earlier turns the model sees, enough for a question back and its
+     *   answer;
+     * - `maxTokens`: a tool turn's answer, a short sentence and one tool call.
+     */
+    command: {
+      choicesOffered: 3,
+      confirmMinutes: 15,
+      historyTurns: 6,
+      maxTokens: 600,
+    },
+    // --- End of VC1 -------------------------------------------------------------------------------
   },
 
   // --- J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5) ------------
@@ -426,5 +446,29 @@ export const AGENT_DEFAULTS = {
     answerTtlSeconds: 60 * 60,
     promptVersion: 'concierge-3',
     visitOffer: { days: 7, expiresHours: 48 },
+  },
+
+  // --- AG1: the Sizing & Quote agent (docs/03-roadmap-appendix/phase6.md §5) ---------------------
+  /**
+   * The Sizing & Quote agent. It starts at Suggest (no `startingAutonomy` entry) and calls no model
+   * until an Executive sets its daily spend cap on Admin › Agents. Each value is flagged for the
+   * owner to confirm:
+   * - `model` (Sonnet 5.5, question 1 (a) of the Phase 6 design) at `effort` low, thinking left
+   *   adaptive, with `maxTokens` for the answer, thinking included, and `totalTimeoutMs` for the
+   *   call, every attempt included, inside the event route's minute;
+   * - `candidatesOffered`: the most items and kits of the price list one prompt lists, the sized
+   *   parts first;
+   * - `answerTtlSeconds`: how long the model's answer for one sizing event is kept for a
+   *   redelivery (an hour, the hosted redelivery window, as the Triage agent keeps its own);
+   * - `promptVersion`: named on every eval run, changed with any change of the prompt.
+   */
+  sizing: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 2_000,
+    totalTimeoutMs: 40_000,
+    candidatesOffered: 60,
+    answerTtlSeconds: 60 * 60,
+    promptVersion: 'sizing-1',
   },
 } as const;

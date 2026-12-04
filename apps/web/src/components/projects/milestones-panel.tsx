@@ -4,6 +4,7 @@ import type { ProjectMilestoneDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { completeMilestone } from '../../actions/projects';
 import { formatDate } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
@@ -21,6 +22,7 @@ export function MilestonesPanel({
   milestones,
   names,
   canStep,
+  stepExtras,
 }: {
   entityId: number;
   projectId: string;
@@ -28,6 +30,8 @@ export function MilestonesPanel({
   /** The people the steps name, by id. */
   names: Readonly<Record<string, string>>;
   canStep: boolean;
+  /** F3: what a step shows under its status, by the step's key (the handover's signature). */
+  stepExtras?: Readonly<Record<string, ReactNode>>;
 }) {
   const t = useTranslations('projects.milestones');
   const stepName = useStepName();
@@ -68,6 +72,7 @@ export function MilestonesPanel({
                         ? t('next')
                         : t('open')}
                 </span>
+                {stepExtras?.[m.key]}
               </div>
               {m.state === 'done' ? (
                 <StatusBadge tone="success">{t('doneBadge')}</StatusBadge>

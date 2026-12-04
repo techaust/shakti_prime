@@ -89,6 +89,12 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
+    // HR2 attendance review
+    /**
+     * What a working day with a check-in and no check-out counts as until a regularisation gives
+     * the time (HR-1 replaces it): marked `no_check_out` beside the status.
+     */
+    readonly missingCheckOut: 'half_day';
     /** Leave types and holidays: none until HR-2 answers. */
     readonly leaveTypes: readonly [];
     readonly holidays: readonly [];
@@ -134,6 +140,12 @@ export interface WorkshopDefaults {
     readonly reminderDays: readonly number[];
     /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
     readonly ageingBucketDays: readonly [number, number, number];
+    // FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, question 10 (a)).
+    /**
+     * The words that name a GST ledger in Tally (matched as whole words, in any case): a sales
+     * voucher's or credit note's taxable value is its amount less its entries on those ledgers.
+     */
+    readonly gstLedgerWords: readonly string[];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -185,6 +197,11 @@ export interface WorkshopDefaults {
     readonly syncCursorDays: number;
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
+    /**
+     * F3: days ahead a booked visit reaches the engineer's phone, so the days they may work
+     * offline are covered (PROJ-4).
+     */
+    readonly visitDaysAhead: number;
   };
   // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
   readonly attendance: {
@@ -271,6 +288,20 @@ export interface WorkshopDefaults {
      * keeps equal to this). At least 1.
      */
     readonly agentTraceDays: number;
+  };
+  /**
+   * DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): every period here is a named
+   * default pending legal advice, never presented as the law's number.
+   */
+  readonly privacy: {
+    /** Days after it was received by which a person's rights request is due to be answered. */
+    readonly requestDueDays: number;
+    /** Days an access request's export can be opened after it was built; then it expires. */
+    readonly exportExpiryDays: number;
+    /** Hours after an incident was found by which the Data Protection Board is to be told. */
+    readonly incidentBoardHours: number;
+    /** Hours after an incident was found by which the people affected are to be told. */
+    readonly incidentPeopleHours: number;
   };
 }
 
@@ -478,6 +509,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
+    // HR2 attendance review
+    missingCheckOut: 'half_day',
     leaveTypes: [],
     holidays: [],
   },
@@ -562,6 +595,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
     reminderDays: [0, 3, 7],
     ageingBucketDays: [30, 60, 90],
+    // FN6: the lead's decision of 01-12-2026 (point 14 (a)), the names Tally's GST set-up gives
+    // its duty ledgers; the Tally visit (workshop FIN-1) confirms the company's ledger names.
+    gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
   },
   crm: {
     /**
@@ -825,6 +861,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncPageLimit: 500,
     syncCursorDays: 30,
     finishedProjectDays: 7,
+    // F3: two weeks of booked visits, more than the 5 days offline (PROJ-4).
+    visitDaysAhead: 14,
   },
   // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
   // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.
@@ -874,5 +912,13 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
      */
     agentTraceDays: 30,
+  },
+  // DP1 privacy rights: named defaults pending legal advice (the brief, point 1), for the owner and
+  // the client's legal adviser to confirm; none is the law's number.
+  privacy: {
+    requestDueDays: 30,
+    exportExpiryDays: 7,
+    incidentBoardHours: 72,
+    incidentPeopleHours: 72,
   },
 };

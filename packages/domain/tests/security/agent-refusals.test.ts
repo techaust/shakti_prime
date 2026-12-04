@@ -434,6 +434,40 @@ const INPUTS: Record<string, unknown> = {
   ...U1_QUOTE_INPUTS,
   // J2: a company's lenders are kept by the Executive (admin.entities.write).
   ...J2_LENDER_INPUTS,
+  // DP1: a person's privacy requests, the incidents and the grievance contact are the
+  // Executive's (privacy.write), never an agent's.
+  'privacy.request.log': {
+    entityId: 1,
+    kind: 'grievance',
+    subject: { kind: 'lead', id: newId() },
+    receivedOn: '2026-11-30',
+    details: 'Refused request',
+  },
+  'privacy.request.start': { entityId: 1, requestId: newId() },
+  'privacy.request.answer': { entityId: 1, requestId: newId(), answer: 'Refused answer' },
+  'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
+  'privacy.request.export': { entityId: 1, requestId: newId() },
+  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
+  'privacy.incident.record': {
+    entityId: 1,
+    detectedAt: '2026-11-30T05:00:00.000Z',
+    nature: 'Refused incident',
+    recordsAffected: 1,
+  },
+  'privacy.incident.notify': {
+    entityId: 1,
+    incidentId: newId(),
+    party: 'board',
+    notifiedAt: '2026-11-30T05:00:00.000Z',
+  },
+  'privacy.incident.note': { entityId: 1, incidentId: newId(), note: 'Refused step' },
+  'privacy.incident.close': { entityId: 1, incidentId: newId(), note: 'Refused close' },
+  'privacy.contact.set': {
+    entityId: 1,
+    name: 'Refused officer',
+    email: 'refused@shakti.test',
+    phone: '9800000000',
+  },
   // J6: a project's cost lines (finance.cost.read).
   ...J6_COST_INPUTS,
   // FN4: the monthly stock valuation check is Accounts', behind finance.cost.read.
@@ -567,6 +601,13 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // J8: a serial's DCR certificate number is corrected by a person.
+  'inventory.serial.dcr_certificate.set': {
+    entityId: 1,
+    serialIds: [newId()],
+    certificateNo: 'DCR/REFUSED/1',
+    reason: 'Refused correction',
+  },
   // Q1 labels: printing a sheet of labels is a person's work at the hub.
   'inventory.label.print': { entityId: 1, labelKind: 'bin', ids: [newId()] },
   'inventory.label.reprint': {
@@ -640,6 +681,18 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'notifications.push.unsubscribe': { endpoint: 'https://fcm.googleapis.com/fcm/send/refused' },
   // Talk to Shakti is started by the person who speaks (docs/03-roadmap-appendix/phase2.md §7.5).
   'voice.session.start': { mode: 'ask', consentRecording: true },
+  // VC1: a spoken request is filed by the person's own Command session, and confirmed or
+  // discarded only by the person at the screen.
+  'voice.command.propose': {
+    actionType: 'crm.task.create',
+    lead: 'Refused lead',
+    person: 'self',
+    kind: 'callback',
+    date: '2097-03-10',
+    time: '10:00',
+  },
+  'voice.command.confirm': { commandId: newId() },
+  'voice.command.discard': { groupId: newId() },
   // Merges and decisions on duplicates (SECURITY §3.3: an agent only suggests a candidate).
   'crm.customer.merge': { entityId: 1, keptAccountId: newId(), mergedAccountId: newId() },
   'crm.customer.unmerge': { entityId: 1, mergeId: newId() },
@@ -943,6 +996,35 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.submit': { id: newId(), entityId: 1 },
   // FN5: no agent takes any step of a claim's approval or pays a month.
   ...FN5_INPUTS,
+  // HR3: incentive rules, a month's confirmation and a cancel by hand are HR's.
+  'hr.incentive.rule.publish': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    mode: 'flat',
+    releaseOn: 'order_paid',
+    effectiveFrom: '2099-01',
+    slabs: [{ fromPct: '100', perUnit: '1.00' }],
+  },
+  'hr.incentive.rule.archive': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    effectiveFrom: '2099-01',
+  },
+  'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
+  'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
+  // HR2: a correction of a day and a review of check-ins are people's alone.
+  'hr.regularisation.request': {
+    employeeId: newId(),
+    onDate: '2031-03-03',
+    checkInAt: '2031-03-03T04:00:00.000Z',
+    reason: 'Forgot to check in',
+  },
+  'hr.regularisation.approve': { id: newId() },
+  'hr.regularisation.reject': { id: newId(), note: 'Was on leave' },
+  'hr.regularisation.cancel': { id: newId() },
+  'hr.attendance.review': { eventIds: [newId()], decision: 'accepted' },
   // J5: the Orchestrator only proposes a visit; confirming, moving, cancelling and recording one
   // done, the crews and people's time away are people's.
   'projects.slot.confirm': { entityId: 1, slotId: newId() },
@@ -955,6 +1037,41 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
   'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
+  // F3 field jobs in the app.
+  'projects.survey.save': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    answers: { roofAreaSqm: 40 },
+    editedAt: { roofAreaSqm: '2026-11-30T05:30:00.000Z' },
+  },
+  'projects.survey.submit': { entityId: 1, projectId: newId(), surveyId: newId() },
+  'projects.survey.photo.add': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+    fileId: newId(),
+  },
+  'projects.survey.photo.remove': {
+    entityId: 1,
+    projectId: newId(),
+    surveyId: newId(),
+    photoId: newId(),
+  },
+  'projects.handover.sign': {
+    entityId: 1,
+    projectId: newId(),
+    signatureId: newId(),
+    fileId: newId(),
+    signerName: 'Customer at the site',
+  },
+  'inventory.dispatch.arrive': {
+    entityId: 1,
+    projectId: newId(),
+    dispatchId: newId(),
+    arrivalPhotoFileId: newId(),
+  },
   'projects.crew.save': {
     entityId: 1,
     name: 'North crew',
@@ -969,6 +1086,22 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     kind: 'leave',
   },
   'projects.unavailability.remove': { entityId: 1, unavailabilityId: newId() },
+  // DP1: every privacy command but the worker's export record is a person's (the Executive's).
+  ...Object.fromEntries(
+    [
+      'privacy.request.log',
+      'privacy.request.start',
+      'privacy.request.answer',
+      'privacy.request.refuse',
+      'privacy.request.export',
+      'privacy.request.erase',
+      'privacy.incident.record',
+      'privacy.incident.notify',
+      'privacy.incident.note',
+      'privacy.incident.close',
+      'privacy.contact.set',
+    ].map((name) => [name, INPUTS[name]]),
+  ),
   // J4 PM Surya Ghar and subsidy gates.
   'projects.subsidy.open': { entityId: 1, projectId: newId() },
   'projects.subsidy.application.update': {
@@ -1000,6 +1133,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
+  // J10: a gate's pack for the electricity company is prepared by a person.
+  'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },
   // J9: booking a visit in one save (propose, then confirm) is a person's; an agent only proposes.
   'projects.visit.book': {
     entityId: 1,
@@ -1597,6 +1732,12 @@ describe("agent principals cannot run the platform's own work: the file checks, 
     'projects.visit.remind': { entityId: 1 },
     // AU1: the nightly demotion check, the platform's alone.
     'agents.autonomy.demote_check': { entityId: 1 },
+    // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
+    'hr.incentive.close': { entityId: 1, month: '2026-01' },
+    'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.withdraw': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.cancel_order': { entityId: 1, orderId: newId(), eventId: newId() },
+    'hr.incentive.copy_partner': { entityId: 1, commissionAccrualId: newId(), eventId: newId() },
   };
 
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {
@@ -1826,6 +1967,8 @@ describe('a voice session (SECURITY §3.4)', () => {
         'knowledge.file.add',
         // ... and uploads that recording first (§7.5); no agent begins an upload (J3).
         'files.upload.begin',
+        // VC1: a Command session files a spoken request as proposals; only the person confirms.
+        'voice.command.propose',
       ].sort(),
     );
     for (const command of PEOPLE_ONLY.filter((c) => c.voiceSession !== true)) {

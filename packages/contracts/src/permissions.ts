@@ -34,6 +34,9 @@ export const PERMISSION_KEYS = [
   // H3: counting stock blind, item by item in each bin, without moving it (owner, 28-11-2026).
   'inventory.count.record',
   'inventory.dispatch.write',
+  // F3: recording the arrival of the material of the engineer's own job (docs/03-roadmap-appendix/
+  // phase4.md §4).
+  'inventory.dispatch.arrive',
   'inventory.eway.write',
   'inventory.warranty.write',
   'procurement.po.write',
@@ -65,6 +68,8 @@ export const PERMISSION_KEYS = [
   'finance.expense.verify',
   'hr.employee.write',
   'hr.attendance.manage',
+  // HR2: a team's or a company's attendance (docs/03-roadmap-appendix/phase5.md §4, §7.4).
+  'hr.attendance.read',
   // F4: a person records their own check-in and check-out (docs/03-roadmap-appendix/phase4.md
   // §8.5), as every staff role asks for its own leave.
   'hr.attendance.record',
@@ -73,6 +78,9 @@ export const PERMISSION_KEYS = [
   // role submits its own expense claims.
   'hr.leave.request',
   'hr.incentive.manage',
+  // HR3: a person reads their own incentive statement; HR and the Executive every person's and
+  // partner's of the company (docs/03-roadmap-appendix/phase5.md §8.3).
+  'hr.incentive.read',
   'hr.export',
   'knowledge.vault.read.staff',
   'knowledge.vault.read.management',
@@ -206,6 +214,13 @@ export const PERMISSION_KEYS = [
   // (docs/03-roadmap-appendix/phase5.md §6.1): held only by the platform's worker principal, which
   // reads the order's facts and records its milestones through two narrow definers, nothing more.
   'finance.milestones.process',
+  // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the register of a person's
+  // rights requests and the privacy incidents, read by the Executive and the General Manager and
+  // written by the Executive alone; the export of a person's records is built by the platform's
+  // worker principal alone (`privacy.export.build`), through one definer that reads them.
+  'privacy.read',
+  'privacy.write',
+  'privacy.export.build',
   // J7: a customer's document from WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): held only by
   // the platform's worker principal, which takes in a file sent on a chat with an open request,
   // keeps its masked copy, and files it or queues it for a person through narrow definers, nothing
@@ -235,6 +250,11 @@ export const PERMISSION_KEYS = [
   // only by the platform's worker principal, which reads the due milestones and queues each
   // reminder through narrow definers, nothing more.
   'finance.reminders.process',
+  // HR3: each month's incentives worked out at its close, and each accrual released, withdrawn,
+  // cancelled or copied as its confirming event arrives (docs/03-roadmap-appendix/phase5.md §8.3):
+  // held only by the platform's worker principal, which reads R1's figures and writes the ledger
+  // through narrow definers, nothing more.
+  'hr.incentives.process',
 ] as const;
 
 export const PermissionKeySchema = z.enum(PERMISSION_KEYS);
@@ -296,6 +316,9 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'crm.sources.write',
   // U2: approving a purchase order commits the company's money (phase3 question 5 (a)).
   'procurement.po.approve',
+  // DP1: a person's rights requests, their export and erasure, and the privacy incidents.
+  'privacy.read',
+  'privacy.write',
   // J6: a project's cost lines are a person's charges (phase4 §7.3, question 1 (a)).
   'projects.cost.write',
 ] as const satisfies readonly PermissionKey[];
@@ -341,6 +364,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'projects.draft',
   // FN1 payment milestones.
   'finance.milestones.process',
+  // DP1 the export of a person's records.
+  'privacy.export.build',
   // J7 document collection on WhatsApp.
   'documents.classify',
   // J9 visit reminders.
@@ -351,6 +376,8 @@ export const PLATFORM_ONLY_PERMISSIONS: readonly string[] = [
   'agents.autonomy.demote',
   // FN3 collections.
   'finance.reminders.process',
+  // HR3 incentives.
+  'hr.incentives.process',
 ];
 
 export function isPlatformOnlyPermission(key: string): boolean {
@@ -386,6 +413,8 @@ export const EXECUTIVE_ONLY_PERMISSIONS = [
   'admin.integrations.write',
   'admin.flags.write',
   'integrations.dlq.replay',
+  // DP1: answering a person's rights request, erasing their records and the incident register.
+  'privacy.write',
   // AU1: the sign-off that moves an action type to Automatic (phase6 §5, the brief's point 2).
   'agents.promotion.signoff',
 ] as const satisfies readonly PermissionKey[];
@@ -456,6 +485,7 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'inventory.stock.adjust': ['entity', 'all'],
   'inventory.count.record': ['own', 'entity', 'all'],
   'inventory.dispatch.write': ['entity', 'all'],
+  'inventory.dispatch.arrive': ['own', 'entity', 'all'],
   'inventory.eway.write': ['entity', 'all'],
   'inventory.warranty.write': ['entity', 'all'],
   'procurement.po.write': ['entity', 'all'],
@@ -483,12 +513,16 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'finance.expense.verify': ['entity', 'all'],
   'hr.employee.write': ['all'],
   'hr.attendance.manage': ['all'],
+  // HR2 attendance review.
+  'hr.attendance.read': ['team', 'entity', 'all'],
   // F4 attendance and expense capture.
   'hr.attendance.record': ['own'],
   'hr.leave.approve': ['team', 'entity', 'all'],
   // HR1 people and leave.
   'hr.leave.request': ['own'],
   'hr.incentive.manage': ['all'],
+  // HR3 incentives.
+  'hr.incentive.read': ['own', 'all'],
   'hr.export': ['all'],
   'knowledge.vault.read.staff': ['all'],
   'knowledge.vault.read.management': ['all'],
@@ -554,6 +588,10 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'projects.draft': ['all'],
   // FN1 payment milestones.
   'finance.milestones.process': ['all'],
+  // DP1 privacy rights.
+  'privacy.read': ['entity', 'all'],
+  'privacy.write': ['all'],
+  'privacy.export.build': ['all'],
   // J7 document collection on WhatsApp.
   'documents.classify': ['all'],
   // J9: the Concierge's visit tool, for the one chat its run is bound to.
@@ -566,6 +604,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'agents.autonomy.demote': ['all'],
   // FN3 collections.
   'finance.reminders.process': ['all'],
+  // HR3 incentives.
+  'hr.incentives.process': ['all'],
 };
 
 export function permissionModule(key: PermissionKey): string {

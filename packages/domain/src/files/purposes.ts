@@ -18,11 +18,23 @@ import type { PermissionByInput, Requirement } from '../command/define-command';
  * the provider call it is the transcript of, under its lead's rule (`files_call_transcript_read`);
  * `document` reads it with the customer document that names it, under the documents' rule (a
  * sensitive one only with `documents.sensitive.read`), and its uploader until it is filed
- * (`files_customer_document_read`); null hides it from every request.
+ * (`files_customer_document_read`); `pack` reads it with the DISCOM pack that names it, under the
+ * pack's rule, the project's (`files_discom_pack_read`, J10); `privacy_request` reads it with
+ * `privacy.read` for the company while the request it answers keeps it and it has not expired
+ * (`files_privacy_export_read`); null hides it from every request.
  */
 export interface FilePurposeRule {
   write: Requirement | null;
-  read: PermissionKey | 'company' | 'vault' | 'thread' | 'call' | 'document' | null;
+  read:
+    | PermissionKey
+    | 'company'
+    | 'vault'
+    | 'thread'
+    | 'call'
+    | 'document'
+    | 'pack'
+    | 'privacy_request'
+    | null;
 }
 
 const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
@@ -32,9 +44,18 @@ const needs = (permission: PermissionKey, minScope: Scope): Requirement => ({
 
 export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> = {
   job_photo: { write: null, read: null },
-  survey_photo: { write: null, read: null },
+  // F3: a survey's photo and the customer's signature at handover, taken by whoever writes the
+  // project (the engineer on it at `own` scope) and read with the project; a signature never by an
+  // agent or a voice session (`files_signature_people`) (docs/03-roadmap-appendix/phase4.md §8.4).
+  survey_photo: {
+    write: { ...needs('projects.write', 'own'), peopleOnly: true },
+    read: 'projects.read',
+  },
   receipt: { write: null, read: null },
-  signature: { write: null, read: null },
+  signature: {
+    write: { ...needs('projects.write', 'own'), peopleOnly: true },
+    read: 'projects.read',
+  },
   selfie: { write: null, read: null },
   // J3: a customer's document, uploaded for a customer the uploader may file documents for, masked
   // before it is kept, and read with its document (docs/03-roadmap-appendix/phase4.md §6.3).
@@ -83,6 +104,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // read with finance.read (a holder for the company reads every one; a narrower holder reads it
   // with the proforma, `files_proforma_pdf_read`).
   proforma_pdf: { write: needs('files.process', 'entity'), read: 'finance.read' },
+  // DP1: a person's export is stored by the worker alone (as `files.process`, recording it with
+  // `privacy.export.record`), never uploaded, and read with its request until it expires.
+  privacy_export: { write: null, read: 'privacy_request' },
   // F4: a check-in's selfie, uploaded and read by the person who took it (nobody holds the grant
   // wider than their own), and by HR through `files_attendance_selfie_hr_read`; kept 90 days.
   attendance_selfie: {
@@ -97,11 +121,17 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // D2: the photo of a dispatch's material at the site, uploaded by whoever records its arrival
   // (question 7 (a)), and the delivery challan's PDF, stored by the render worker; both read with
   // the stock.
+  // F3: whoever records an arrival takes the photo, the Field Engineer for their own jobs
+  // (`inventory.dispatch.arrive`, which every holder of inventory.dispatch.write holds for the
+  // company).
   arrival_photo: {
-    write: needs('inventory.dispatch.write', 'entity'),
+    write: needs('inventory.dispatch.arrive', 'own'),
     read: 'inventory.stock.read',
   },
   challan_pdf: { write: needs('files.process', 'entity'), read: 'inventory.stock.read' },
+  // J10: a PM Surya Ghar gate's DISCOM pack, stored by the render worker alone and read with its
+  // pack, by the project's readers (docs/03-roadmap-appendix/phase4.md §8.3).
+  discom_pack_pdf: { write: needs('files.process', 'entity'), read: 'pack' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */
@@ -111,7 +141,9 @@ export function filePurposeGrant(purpose: FilePurpose, access: 'write' | 'read')
     return rule.read === 'vault' ||
       rule.read === 'thread' ||
       rule.read === 'call' ||
-      rule.read === 'document'
+      rule.read === 'document' ||
+      rule.read === 'pack' ||
+      rule.read === 'privacy_request'
       ? null
       : rule.read;
   }

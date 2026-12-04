@@ -188,6 +188,9 @@ describe('app_user role (docs/05-database.md §3)', () => {
     copilot_notes: { i: true, u: false },
     // Written only through the voice definers (0190): app_user reads it and nothing more.
     voice_sessions: { i: false, u: false },
+    // VC1: a proposal is filed by its person's Command session and changes only its decision
+    // (state, decided_at and result_id, column grants); nobody removes one but the anonymisation.
+    voice_commands: { i: true, u: false },
     // U1: a vendor and an item link change only their own columns (column grants); contacts are
     // replaced as a set and a link removed when the vendor stops supplying the item; a supplier
     // quote is written once and changes only its withdrawal (column grants).
@@ -220,6 +223,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // the claim's definers (warranty.test.ts).
     warranty_claims: { i: true, u: false },
     warranty_claim_costs: { i: false, u: false },
+    // DP1: a request and an incident change only their step columns, a grievance contact only its
+    // own (column grants; privacy.test.ts).
+    privacy_requests: { i: true, u: false },
+    privacy_incidents: { i: true, u: false },
+    privacy_contacts: { i: true, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
@@ -258,6 +266,18 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // FN5: job costs and a month's reimbursements are written by their definers alone.
     job_cost_entries: { i: false, u: false },
     expense_reimbursements: { i: false, u: false },
+    // FN6: a budget is written by its trigger alone.
+    job_budgets: { i: false, u: false },
+    // HR3: rules, closed months and the incentive ledger are written by the HR3 definers alone,
+    // and never changed but a month's confirmation (incentives.test.ts).
+    incentive_rules: { i: false, u: false },
+    incentive_rule_slabs: { i: false, u: false },
+    incentive_closes: { i: false, u: false },
+    incentive_accruals: { i: false, u: false },
+    // HR2: a request changes column by column (its decision), so it keeps its person, day, times
+    // and reason; a decision on a check-in is append-only.
+    regularisations: { i: true, u: false },
+    attendance_event_reviews: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
     // app.record_order_milestones() and change only their waiver (column grants).
@@ -315,8 +335,16 @@ describe('app_user role (docs/05-database.md §3)', () => {
     subsidy_applications: { i: false, u: false },
     subsidy_gates: { i: false, u: false },
     subsidy_gate_events: { i: false, u: false },
+    // J10: a pack is added only by app.request_discom_pack() and made ready only by
+    // app.attach_discom_pack() (discom-packs.test.ts).
+    discom_packs: { i: false, u: false },
     // J9: an offer is made by the Concierge's tool and picked only through its definer.
     visit_offers: { i: true, u: false },
+    // F3: a survey changes only in its answers and state, a photo only in its removal (column
+    // grants); a signature is append-only (field-jobs tests).
+    surveys: { i: true, u: false },
+    survey_photos: { i: true, u: false },
+    project_signatures: { i: true, u: false },
   };
 
   /**
@@ -622,6 +650,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',
+      // HR2: the approved leave days, a person's or the lists' people's facts, whether a team reader
+      // manages a person (the check-ins', requests' and reviews' policies) and the team roster.
+      'app.attendance_leave_days(uuid[],date,date)',
+      'app.attendance_manages(uuid)',
+      'app.attendance_people(uuid[])',
+      'app.attendance_person(uuid)',
+      'app.attendance_roster(smallint,text,uuid,integer,date)',
       // A customer's opt-out by the dial rules, for the queue, the leads list and Show number (E1).
       'app.call_opt_out(uuid)',
       // A caller profile is read by its person and by whoever manages them, and the converters
@@ -639,6 +674,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
+      // J10: a pack for the electricity company, the render worker's print loader.
+      'app.discom_pack_for_print(uuid)',
+      // J8: a dispatch's DCR serial check for its sheet, for its stock readers and dispatchers.
+      'app.dispatch_dcr_problems(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
@@ -647,13 +686,19 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
       'app.documents_missing(smallint,uuid,uuid,text,text)',
+      // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
+      'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
       'app.entity_bank_envelope(smallint)',
+      // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
+      'app.erased_file_entities()',
       // FN5: whether a team approver manages a claim's person (the claims' read policy), and the
       // person behind each claim the caller reads (the approvers' lists).
       'app.expense_claimants(uuid[])',
       'app.expense_managed_employees()',
       'app.expense_manages(uuid)',
+      // DP1: the companies holding a privacy export to remove, the worker principal's only.
+      'app.expired_privacy_export_entities()',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).
       'app.file_is_filed(uuid)',
@@ -664,11 +709,19 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
+      // HR3: what a statement shows of the accruals the reader reads, and the payees it names.
+      'app.incentive_accrual_details(smallint,uuid[])',
+      // HR3: the months the daily close still owes, read on the read-only pool for the platform
+      // (hr.incentives.process, checked inside).
+      'app.incentive_months_due(smallint,integer)',
+      'app.incentive_payees(smallint,uuid[],uuid[])',
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
+      // F3: the deliveries of the caller's own jobs, with what was issued on each.
+      'app.job_dispatches(uuid[])',
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
@@ -688,19 +741,30 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
       // (finance.reminders.process, checked inside).
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
+      // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
+      'app.pending_erased_files(smallint,integer,uuid[])',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
+      // DP1: a person's records for their export, the worker principal's only.
+      'app.privacy_export_records(smallint,uuid,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
       // project read policies ask, and the documents a step still needs.
+      // F3: the customer's phone's last four digits and the manager's name.
+      'app.project_contacts(uuid[])',
       'app.project_customers(uuid[])',
+      // J8: a project's DCR serial check for `material.delivered`, for the project's readers.
+      'app.project_dcr_problems(uuid)',
       'app.project_is_mine(uuid)',
       'app.project_missing_documents(uuid,text)',
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
+      // DP1: the grievance contacts the client published, for the public notice and landing page,
+      // asked with no principal.
+      'app.published_grievance_contacts()',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).

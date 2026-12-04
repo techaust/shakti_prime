@@ -40,6 +40,8 @@ export const CLIENT_SCOPES = {
     'pipelineSettings',
     'playbook',
     'priceMaster',
+    // DP1 privacy rights
+    'privacy',
     'qualification',
     'quotes',
     'roles',
@@ -69,10 +71,12 @@ export const CLIENT_SCOPES = {
   // H1 stock ledger
   // D2 dispatch: the sheet's dialogs, the arrival photo's uploader and the picking screen's scan.
   // R3: the warranty claims' screens, and Raise a claim on a serial's page.
+  // F3: the sheet shows a photo's place and time when the arrival was recorded in the app.
   '/inventory': [
     'catalogue',
     'common',
     'dispatch',
+    'fieldPhotos',
     'files',
     'holds',
     'inventory',
@@ -80,7 +84,8 @@ export const CLIENT_SCOPES = {
     'warranty',
   ],
   // HR1 people and leave
-  '/hr': ['common', 'hr'],
+  // HR3: the incentive statements and rules.
+  '/hr': ['common', 'hr', 'incentives'],
   // F4: My expenses, with the receipt uploader's words.
   '/expenses': ['expenses', 'files'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -123,7 +128,8 @@ export const CLIENT_SCOPES = {
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
-  '/inbox': ['activity', 'agents', 'common', 'customers'],
+  // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do.
+  '/inbox': ['activity', 'agents', 'common', 'customers', 'holds', 'quotes'],
   '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
@@ -132,8 +138,20 @@ export const CLIENT_SCOPES = {
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.
-  // J7: the Documents tab and the documents waiting for a person.
-  '/projects': ['common', 'documents', 'files', 'projects', 'schedule', 'subsidy'],
+  // J7: the Documents tab and the documents waiting for a person. F3: the Survey tab reads the
+  // sizing form's labels, and a photo's place and time. J10: the gate cards' packs for the
+  // electricity company.
+  '/projects': [
+    'common',
+    'discomPacks',
+    'documents',
+    'fieldPhotos',
+    'files',
+    'projects',
+    'schedule',
+    'sizing',
+    'subsidy',
+  ],
   '/quotes': ['common', 'files', 'holds', 'orders', 'quotes'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
   // their own names.

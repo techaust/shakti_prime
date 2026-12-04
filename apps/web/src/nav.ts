@@ -34,6 +34,8 @@ import {
   MessageCircle,
   ListChecks,
   ListTodo,
+  // DP1 privacy rights
+  LockKeyhole,
   MessageCircleQuestion,
   Landmark,
   MessageSquareText,
@@ -57,6 +59,13 @@ import {
   Workflow,
   // TC3 reconciliation
   Link2,
+  // FN6 job costing
+  PiggyBank,
+  // HR3 incentives
+  SlidersHorizontal,
+  // HR2 attendance review
+  CalendarCheck,
+  MapPin,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -92,7 +101,9 @@ export interface NavItem {
  * The single list of BOS screens (docs/08-design-system.md §5, BLUEPRINT §11.1): the sidebar, the phone menu,
  * the command palette's "Go to" group and the home shortcuts all read it. An item is shown when
  * the principal's own grants allow it, never by role name; the screen and the command behind it
- * check again, so hiding an item is a courtesy, not the guard.
+ * check again, so hiding an item is a courtesy, not the guard. It is read on the server: the shell
+ * receives only the entries a person may open (`shellNav()`) and draws their icons from one sprite
+ * (`menu-icons.ts`), so a new item adds nothing to the JavaScript of every staff page.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', href: '/home', label: 'home', icon: House, group: 'work', requires: [] },
@@ -418,6 +429,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
   },
+  // FN6: Finance › Job costs (docs/03-roadmap-appendix/phase5.md §8.2): each job's cost, budget,
+  // revenue and margin, read with finance.cost.read and finance.read for the company.
+  {
+    id: 'finance-job-costs',
+    href: '/finance/job-costs',
+    label: 'financeJobCosts',
+    icon: PiggyBank,
+    group: 'work',
+    requires: [
+      { key: 'finance.cost.read', scope: 'entity' },
+      { key: 'finance.read', scope: 'entity' },
+    ],
+  },
   // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5): each report also checks its
   // own data grant, and the library lists only the reports the viewer reads.
   {
@@ -474,6 +498,48 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // HR2 attendance review (docs/03-roadmap-appendix/phase5.md §7.4): My attendance for every staff
+  // role (its own days), Team attendance for the holders of hr.attendance.read (a team or a
+  // company).
+  {
+    id: 'hr-attendance',
+    href: '/hr/attendance',
+    label: 'hrAttendance',
+    icon: CalendarCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.record', scope: 'own' }],
+  },
+  {
+    id: 'hr-attendance-team',
+    href: '/hr/attendance/team',
+    label: 'hrAttendanceTeam',
+    icon: ClipboardCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.read', scope: 'team' }],
+  },
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): a person's own statement, and for
+  // HR and the Executive everyone's (the ledger's policies decide the rows); the rules with
+  // hr.incentive.manage.
+  {
+    id: 'hr-incentives',
+    href: '/hr/incentives',
+    label: 'hrIncentives',
+    icon: HandCoins,
+    group: 'work',
+    requires: [],
+    anyOf: [
+      { key: 'hr.incentive.read', scope: 'own' },
+      { key: 'hr.incentive.manage', scope: 'all' },
+    ],
+  },
+  {
+    id: 'hr-incentive-rules',
+    href: '/hr/incentive-rules',
+    label: 'hrIncentiveRules',
+    icon: SlidersHorizontal,
+    group: 'work',
+    requires: [{ key: 'hr.incentive.manage', scope: 'all' }],
   },
   // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
   // claims its own expenses.
@@ -597,6 +663,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },
+  // HR2: the offices and hubs people check in at (F4's hr.attendance.site.set).
+  {
+    id: 'hr-offices',
+    href: '/hr/offices',
+    label: 'hrOffices',
+    icon: MapPin,
+    group: 'admin',
+    requires: [{ key: 'hr.employee.write', scope: 'all' }],
+  },
   {
     id: 'settings-whatsapp-templates',
     href: '/settings/whatsapp-templates',
@@ -694,6 +769,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     requires: [{ key: 'admin.entities.write', scope: 'all' }],
   },
+  // DP1 privacy rights: a person's privacy cases, the incidents and the grievance contact, read
+  // with privacy.read and written with privacy.write, the Executive's alone.
+  {
+    id: 'admin-privacy',
+    href: '/admin/privacy',
+    label: 'adminPrivacy',
+    icon: LockKeyhole,
+    group: 'admin',
+    requires: [{ key: 'privacy.read', scope: 'entity' }],
+  },
   { id: 'design', href: '/design', label: 'design', icon: Palette, group: 'more', requires: [] },
 ];
 
@@ -713,14 +798,4 @@ export function navAnyOf(id: string): readonly PermissionGrant[] {
   const item = NAV_ITEMS.find((i) => i.id === id);
   if (item === undefined) throw new Error(`no menu item ${id}`);
   return item.anyOf ?? [];
-}
-
-/** The menu item a path belongs to: the longest matching `href`, so `/leads/new` is not Leads. */
-export function activeNavId(pathname: string, items: readonly NavItem[]): string | undefined {
-  let best: NavItem | undefined;
-  for (const item of items) {
-    const matches = pathname === item.href || pathname.startsWith(`${item.href}/`);
-    if (matches && (best === undefined || item.href.length > best.href.length)) best = item;
-  }
-  return best?.id;
 }

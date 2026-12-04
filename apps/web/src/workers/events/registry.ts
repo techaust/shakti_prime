@@ -16,6 +16,7 @@ import { handleProjectDraft } from '../projects/draft-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 import { handleTriageEvent } from '../triage/triage-event';
+import { handleSizingEvent } from '../sizing/sizing-event';
 import { handleBriefEvent, handleCallSummaryEvent } from '../copilot/copilot-event';
 import { handleConciergeEvent } from '../concierge/concierge-event';
 import { labelsJobOf, purchaseOrderSentJobOf, renderJobOf } from '../pdf/job';
@@ -168,6 +169,14 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       await handleTriageEvent(event, ctx);
     },
   },
+  // AG1: the Sizing & Quote agent on each sizing a person records: at Suggest it files the draft
+  // quote it proposes in the lead owner's inbox. A repeat records nothing twice.
+  'crm.sizing.recorded': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleSizingEvent(event, ctx);
+    },
+  },
   // A queued WhatsApp message (docs/06-api.md §6). Hosted, the publisher sends this type to the
   // messaging route as a `MessagingSendJob` (`EVENT_JOB_ROUTES`); without a queue it is checked and
   // sent here. A message is taken once, so a repeat never sends it twice.
@@ -236,6 +245,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       const project = await Promise.allSettled([handleOrderCancelled(event, ctx)]);
       await handleOrderCancelledFinance(event, ctx);
       if (project[0].status === 'rejected') throw project[0].reason;
+      // HR3: the order's incentives not released are cancelled; safe to repeat.
+      const { handleOrderCancelledIncentives } = await import('../hr/incentives');
+      await handleOrderCancelledIncentives(event, ctx);
     },
   },
   // A quote's Accept or Talk to us pressed on WhatsApp (§7.1): checked and answered by the
@@ -330,6 +342,11 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'crm.loan.sanctioned': { ordering: 'every', handle: loanMoved },
   'crm.loan.disbursed': { ordering: 'every', handle: loanMoved },
   'crm.loan.gates_released': { ordering: 'every', handle: loanMoved },
+  // DP1: the export of a person's records for their access request. The file's id makes a repeat
+  // harmless: a file already recorded is not built again.
+  'privacy.export.requested': { ordering: 'every', handle: privacyExport },
+  // DP1: the bytes of the files an erasure marked deleted; a repeat deletes nothing more.
+  'privacy.files.erased': { ordering: 'every', handle: privacyErasedFiles },
   // J7: a project's ask for documents sent on WhatsApp once; a customer's checked WhatsApp file
   // taken in, classified and filed or left for a person; a rejected document's copy deleted.
   'documents.request.created': { ordering: 'every', handle: documentsEvent('requested') },
@@ -338,7 +355,41 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // TC3: the company's waiting Tally vouchers reconciled after a batch or a snapshot.
   'tally.batch.ingested': { ordering: 'every', handle: tallyVouchers },
   'tally.vouchers.tombstoned': { ordering: 'every', handle: tallyVouchers },
+  // HR3: an order's incentives released on its payment and withdrawn when it owes again, and a
+  // partner's commission copied into the incentive ledger; each reads the order as it stands.
+  'finance.order.paid': { ordering: 'every', handle: incentives('paid') },
+  'finance.order.unpaid': { ordering: 'every', handle: incentives('unpaid') },
+  'sales.commission.accrued': { ordering: 'every', handle: incentives('commission') },
 };
+
+/** DP1: an erasure's files lose their bytes. */
+async function privacyErasedFiles(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  const { deleteErasedFiles } = await import('../privacy/erased-files-event');
+  await deleteErasedFiles(event, { requestId: ctx.requestId, store: requireFileStore() });
+}
+
+/** DP1: a person's export, built and recorded by the worker principal of the request's company. */
+async function privacyExport(event: DeliveredEvent, ctx: EventHandlerContext): Promise<void> {
+  // Loaded on first use, so the export's catalogue stays out of every other worker's start.
+  const { buildPrivacyExportJob } = await import('../privacy/export-event');
+  await buildPrivacyExportJob(event, {
+    principal: ctx.principal,
+    requestId: ctx.requestId,
+    // No store on a hosted runtime without S3: `integration_unavailable`, delivered again.
+    store: requireFileStore(),
+    hosted: hostedRuntime(),
+  });
+}
+
+/** HR3: the incentive worker of an order's payment, its undoing, or a partner's commission. */
+function incentives(kind: 'paid' | 'unpaid' | 'commission'): EventHandler {
+  return async (event, ctx) => {
+    const worker = await import('../hr/incentives');
+    if (kind === 'paid') await worker.handleOrderPaidIncentives(event, ctx);
+    else if (kind === 'unpaid') await worker.handleOrderUnpaidIncentives(event, ctx);
+    else await worker.handleCommissionAccrued(event, ctx);
+  };
+}
 
 /** J7's handlers, loaded on first use so the PDF drawing stays out of every other worker's start. */
 function documentsEvent(kind: 'requested' | 'media' | 'rejected'): EventHandler {

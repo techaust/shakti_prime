@@ -219,7 +219,8 @@ const eventCatalogue = {
     meaning:
       'A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not.',
     emittedBy: ['crm.sizing.record'],
-    subscribed: false,
+    // AG1: the Sizing & Quote agent proposes a quote from the sizing.
+    subscribed: true,
     payload: z
       .object({
         opportunityId: IdSchema,
@@ -440,7 +441,8 @@ const eventCatalogue = {
   'inventory.dispatch.delivered': {
     meaning:
       "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched.",
-    emittedBy: ['inventory.dispatch.deliver'],
+    // F3: the engineer's arrival from the app, the same event.
+    emittedBy: ['inventory.dispatch.deliver', 'inventory.dispatch.arrive'],
     subscribed: false,
     payload: z
       .object({
@@ -635,6 +637,10 @@ const eventCatalogue = {
       // D2: a dispatch's delivery challan, numbered when it is ready to leave.
       'inventory.dispatch.ready',
       'finance.order.settle_cancelled',
+      // J10: a gate's DISCOM pack, when the gate is sent or sent again, and by hand.
+      'projects.subsidy.gate.submit',
+      'projects.subsidy.gate.resubmit',
+      'projects.subsidy.pack.prepare',
     ],
     subscribed: true,
     payload: z
@@ -1000,7 +1006,8 @@ const eventCatalogue = {
     meaning:
       "A referral partner's commission was recorded on a confirmed order by the partner's rule in force that day.",
     emittedBy: ['sales.order.confirm'],
-    subscribed: false,
+    // HR3: the platform copies the commission into the incentive ledger.
+    subscribed: true,
     payload: z.object({ orderId: IdSchema, partnerId: IdSchema, ruleId: IdSchema }).strict(),
   },
   // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3): ids and codes only,
@@ -1323,6 +1330,32 @@ const eventCatalogue = {
       })
       .strict(),
   },
+  // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
+  'privacy.export.requested': {
+    meaning:
+      "An Executive asked for the export of a person's records, to answer their access request.",
+    emittedBy: ['privacy.request.export'],
+    // The worker builds the export and records it on the request (`privacy.export.record`).
+    subscribed: true,
+    payload: z.object({ fileId: IdSchema }).strict(),
+  },
+  'privacy.files.erased': {
+    meaning:
+      "A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes.",
+    emittedBy: ['privacy.request.erase'],
+    // The worker deletes each file's bytes from the store in the file's own company, which may be
+    // another than the case's (`apps/web/src/workers/privacy`); the hourly files sweep takes any
+    // the store refused.
+    subscribed: true,
+    payload: z
+      .object({
+        files: z
+          .array(z.object({ id: IdSchema, entityId: EntityIdSchema }).strict())
+          .min(1)
+          .max(200),
+      })
+      .strict(),
+  },
   // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
   /**
    * A person asked a project's customer for a step's missing documents. Its worker queues the
@@ -1469,7 +1502,16 @@ const eventCatalogue = {
     meaning:
       "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
     emittedBy: ['finance.recon.match', 'finance.recon.link'],
-    subscribed: false,
+    // HR3: the platform releases the order's incentives confirmed by its payment.
+    subscribed: true,
+    payload: z.object({ voucherId: IdSchema }).strict(),
+  },
+  // HR3: an undone receipt left owing again an order receipts had paid in full.
+  'finance.order.unpaid': {
+    meaning:
+      "A reconciled voucher's link was undone and left owing again an order that owed nothing; the platform withdraws the incentives its payment had released.",
+    emittedBy: ['finance.recon.match', 'finance.recon.unlink'],
+    subscribed: true,
     payload: z.object({ voucherId: IdSchema }).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;
