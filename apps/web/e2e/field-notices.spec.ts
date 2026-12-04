@@ -48,16 +48,18 @@ test.describe('a visit confirmed for a Field Engineer', () => {
     const bell = engineer.getByRole('button', {
       name: /^Notifications, (\d+|more than 99) unread$/,
     });
-    const link = engineer.locator(
-      `[role="dialog"] a[href="/projects/${String(FIELD_NOTICES_JOURNEY.entityId)}/${projectId}"]`,
-    );
+    const href = `/projects/${String(FIELD_NOTICES_JOURNEY.entityId)}/${projectId}`;
+    const centre = engineer.getByRole('dialog', { name: 'Notifications' });
+    const link = centre.locator(`a[href="${href}"]`);
     await expect(async () => {
       await engineer.reload();
       await (await hydrated(bell)).click({ timeout: 2_000 });
       await expect(link.first()).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 45_000 });
-    const centre = engineer.getByRole('dialog', { name: 'Notifications' });
-    const notice = centre.getByRole('listitem').filter({ has: link }).first();
+    const notice = centre
+      .getByRole('listitem')
+      .filter({ has: engineer.locator(`a[href="${href}"]`) })
+      .first();
     await expect(notice.getByRole('link', { name: 'A visit was booked for you' })).toBeVisible();
     await expect(notice.getByText('Not read yet')).toBeVisible();
     await expectNoAxeViolations(engineer, { include: '[role="dialog"]' });

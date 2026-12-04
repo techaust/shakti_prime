@@ -2,8 +2,9 @@
 // owner, afresh each run: per journey project, in company 1, a project with its five standard
 // steps, the Field Engineer on it, and a visit proposed for them on the journey's day from 09:00
 // to 10:00 IST, which the journey's Project Manager confirms. Fixed ids, so a run replaces the
-// last; the notices an earlier run filed stay, each naming its own visit. Every name here is a
-// test value for this journey alone.
+// last, and the notices an earlier run filed for these projects go first (the notice is filed
+// once per visit and time, so a run on the same database would otherwise find the last one). Every
+// name here is a test value for this journey alone.
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { FIELD_NOTICES_JOURNEY, PROJECTS } from '../support/users';
 
@@ -25,6 +26,7 @@ export async function ensureFieldNoticeJourneys(people: {
     m.begin(async (tx) => {
       const like = `${P}%`;
       const projects = tx`select id from projects where id::text like ${like}`;
+      await tx`delete from notifications where subject_type = 'project' and subject_id in (${projects})`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
