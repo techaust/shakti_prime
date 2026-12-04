@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
 | Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high); built to done 03-12 to 04-12-2026 by build lanes in the lead's cloud VM, the last resumed after a VM restart (Opus 5.5 at high) |
-| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026) |
+| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026) |
 | Next step | the lead reads the fix round, then integrates (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
 
 ## Brief
@@ -414,6 +414,78 @@ Opus 5.5 at high, a prep lane. It took `main` `42c7617c0` (J8 #371) into the bra
 - The desktop-dark `salary-sheet-versions` picture shows People 4 and desktop-light's 1. Each project's journey makes its own month, and both values held from update to verify.
 
 **Final tree** of the commit before this report (`5f6c26a35`): `60e6ce64161f04e17e9c346543f54e7144431bd3`. The report commit after it changes only this file.
+
+### Integration prep (clash check on the chain tip), 04-12-2026, the lead's cloud VM (worktree on Postgres 54331, app on 3031)
+Opus 5.5 at high, a prep lane, on the scratch branch `early/hr4-ca-export` (made from `feat/hr4-ca-export` at `0e971b291`, which is untouched). A clash check on the chain's furthest prepped head, not the final prep: the journeys and the Linux baselines were skipped as the lane's note says (no `fresh-db.sh`, no `e2e:snap`); the final re-take after F5 and DP1b makes them.
+
+**The two merges** (slice-integration §5 and §10, each with the merge helpers)
+- `f545793f0`, `chore: merge main (AG1, FN6, F3, DP1, #378) into hr4-ca-export; its migrations move to 0373 to 0377`: `main` `de62def1f` taken in.
+  - `merge-json.py` (no key changed on both sides) and `merge-copylint.py`. By hand: `contract-values.ts` (HR4's reason limits and F3's survey fields, both kept), `files.ts` (`privacy_export` and `salary_sheet`), `files.test.ts` (F3's and DP1's purposes and HR4's `salary_sheet` and `NOT_THE_WORKER`), `unmasked-fields.test.ts` (both SHA-256 fields), PRD §13 (HR4's own HR-04 row and `main`'s RPT-01) and DATABASE (both sides' definer rows; the `files` row takes `main`'s with `discom_pack_pdf` and `salary_sheet` kept).
+  - `docs/data/*`, the journal and snapshots and 15 conflicting baselines taken from `main`; `pnpm install --offline --frozen-lockfile`; `renumber-migrations.mjs origin/main 0e971b291`; `pnpm db:generate`: "No schema changes"; `pnpm db:docs`.
+- `ecf5d7e8c`, `chore: merge the chain tip prep/rp1b-margins (HP1, J11, AG2, RP1b) into hr4-ca-export; its migrations move to 0384 to 0388`: `origin/prep/rp1b-margins` `0530bd165` taken in.
+  - `merge-json.py` (no key changed on both sides). `merge-copylint.py` matches only a `>>>>>>> origin/main` hunk, so its own code was run with the tip's marker: 454 button keys, none twice. By hand: `files.ts` (the tip's list with `salary_sheet` last), `purposes.ts` (J11's `handover_kit_pdf` and HR4's `salary_sheet`), PRD §13 (HR4's rows and the tip's RPT-01 and RPT-02) and DATABASE's `files` row (the tip's with `discom_pack_pdf` and `salary_sheet`).
+  - `js-budget.json` merged without a marker: the tip's file plus HR4's two pages (`/hr/salary-sheets` 233, `/hr/salary-sheets/[month]` 234); no raise of the slice's was dropped.
+  - `docs/data/*`, the journal and snapshots and 4 conflicting baselines taken from the tip; `pnpm install`; `renumber-migrations.mjs origin/prep/rp1b-margins f545793f0`; `pnpm db:generate`: "No schema changes"; `pnpm db:docs`.
+- Baselines taken from the other side, which the final re-take remakes with HR4's menu entry and home card: from `main` desktop-dark `admin/design`, `agents/admin-agents`, `integrations/integration-health`, `pipelines/settings-pipelines`, `targets/home-accounts`, `targets/home-executive`; desktop-light the same six and `finance/finance-order-payments-accounts`; phone `targets/home-accounts`, `targets/home-executive`; from the tip `hr/hr-leave-types` and `hr/hr-shifts` in both desktop themes. HR4's own `salary-sheet.spec.ts` pictures are unchanged.
+
+**The migrations' new numbers** (after the tip's last, `0383_ag2_orchestrator_rls`; journal times after its `1796316429166`)
+
+| As built | After `main` | After the tip |
+|---|---|---|
+| 0360_hr4_salary_sheets | 0373 | 0384_hr4_salary_sheets |
+| 0361_hr4_salary_sheets_rls | 0374 | 0385_hr4_salary_sheets_rls |
+| 0362_hr4_salary_sheet_claims | 0375 | 0386_hr4_salary_sheet_claims |
+| 0363_hr4_salary_sheet_months | 0376 | 0387_hr4_salary_sheet_months |
+| 0364_hr4_salary_sheet_issue_window | 0377 | 0388_hr4_salary_sheet_issue_window |
+
+- 0386 to 0388 are byte for byte the slice's own (`cmp`). 0384 and 0385 differ only by the two redefinitions below, made after the last renumbering (§10). DATABASE §4.1's seven definer rows and §5's three tables now cite 0384 to 0388; no code cites a number.
+
+**Redefinitions against the tip's latest bodies** (extracted and compared with `diff`)
+- `files_purpose_check`: the tip's latest is J11's 0377 (HP1's 0375 with `handover_kit_pdf`). HR4's check (as built on J10's) dropped `privacy_export`, `role_guide` and `handover_kit_pdf`. **Fixed** in 0384: J11's list whole, with `salary_sheet` last; it equals 0377's but for that one purpose.
+- `app.file_purpose_grant()`: the tip's latest is J11's 0378 (HP1's 0376 plus J11). HR4's body (J10's) lacked F3's `survey_photo` and `signature` (write and read), the later `arrival_photo` write (`inventory.dispatch.arrive:own`), HP1's `role_guide` (write and read) and J11's `handover_kit_pdf` write. **Fixed** in 0385: J11's body whole plus HR4's one read line (`when 'salary_sheet' then 'hr.export'`); the `diff` against 0378 is that line and its comment. The comment above it now names J11's definition.
+- The notice type checks (AG2's 0382, 27 kinds), `app.platform_only_permissions()` (DP1's 0367) and `agent_note_reversal` (AU1's 0321 and AG1's case): HR4's migrations touch none of them (`grep`) and add no permission or notice kind, so the tip's definitions stand.
+- Foreign keys: HR4's keys point at `entities`, `principals`, `employees`, `expense_reimbursements`, `files` and its own tables. No migration of `main` or the tip deletes rows of those tables (DP1's erasure included), so no key of HR4's blocks one.
+- The policies on `files`: HR4's two restrictive ones (`files_salary_sheet_only`, `files_salary_sheet_no_insert`) have names no other migration uses. The other restrictive ones (D2's dispatch, F3's signature, J3's documents, H1's opening cost) each name their own purposes.
+- Shared lists, checked for a key used twice: `en.json`, `copy-lint.config.json` and `js-budget.json` (parsed for duplicate keys), the e2e users' `key`s, the command registry, the contracts, domain, schema and testing indexes, the permissions and the event catalogue. Each holds the same repeats as the tip and no new one.
+- `pnpm typecheck` right after the second merge (through `heavy.sh`): 12 of 12 tasks.
+
+**What the merge broke, fixed**
+- `b75625cbe`, `docs(help): the Salary sheet for the CA screen's help, which HP1's registry asks of every menu screen`: HP1's registry test failed on HR4's menu item (`hr-salary-sheets` has no help file). `apps/web/help/hr-salary-sheets.md` is written only from HR4's own screen copy in `en.json` (the intro, the month rule, versions, the payee refusal, the waiting check-ins, the activity log), with one link, to People. The help tests (12), `copy-lint` and Prettier pass on it. It is new user-facing copy no review has read.
+- `32db3586a`, `fix(test): RP1b's margins fixture takes the next free incentive rule version, beside HR4's rule in company 4`: both RP1b files (`margins.test.ts`, `reports-margins-export.test.ts`) failed in `beforeAll` on `incentive_rules_version_unique`. HR4's db security suite (`salary-sheets.test.ts`, company 4, run before the domain suite) leaves a `tele_caller_lc` `calls` rule, and RP1b's fixture inserted version 1 of the same rule in company 4. The fixture now takes `coalesce(max(version), 0) + 1`, as HR3's and HR4's suites do; its clean-up removes the rule by its drawn year, unchanged. This edits RP1b's file; the lead may prefer to move HR4's db test to another company instead.
+
+**`integrate.sh`** (each part through `heavy.sh`, in the background, on a fresh Postgres on 54340, `urls_not_on_54340=0`)
+
+| Part | At | Verdict line | Steps |
+|---|---|---|---|
+| install lint format copylint generated typecheck | `ecf5d7e8c` | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0 |
+| unit | `b75625cbe` | `=== INTEGRATION PARTIAL (unit)` | rc=0 (the first run, at `ecf5d7e8c`, failed on the help registry: 2 tests) |
+| security dbverify | `32db3586a` | `=== INTEGRATION PARTIAL (security dbverify)` | rc=0; "db: every migration is applied as it is on disk" (the first run, at `b75625cbe`, failed on the two margins files; the whole suite was run again) |
+| audit build jsbudget gitleaks | `32db3586a` | `=== INTEGRATION FAILED` | audit rc=0 ("5 ignored: 5 moderate", all reviewed); build rc=0 (2 of 2 tasks); **jsbudget rc=1**; gitleaks rc=0 ("187 commits scanned", "no leaks found") |
+
+- Part 1 ran before the two fix commits; each was checked on its own (the help file: help tests, `copy-lint`, Prettier; the fixture: the domain typecheck, `eslint packages/domain/tests/fixtures --max-warnings 0`, Prettier), not by a whole-repository lint.
+- Unit counts: copy-lint 20, tokens 146, ui 107, voice 51, voice-agent 36, contracts 355, db 207, tally-connector 68 (1 skipped), domain 3991 and web 1548 (1 skipped, 212 files).
+- Security counts: db 3109 (99 files), domain 2458 (162 files) and web 634 (2 skipped, 59 files).
+
+**The JavaScript budget: five pages over, stopped here for the lead** (`js-budget.json` not edited). 118 pages ok, 5 over, each by 0.1 kB or less:
+
+| Page | Gzip kB | Budget kB |
+|---|---|---|
+| `/admin/integrations` | 252.1 | 252 |
+| `/admin/users` | 246.1 | 246 |
+| `/projects/cmc` | 219.0 | 219 |
+| `/projects/subsidy` | 195.0 | 195 |
+| `/reports` | 195.0 | 195 |
+
+- HR4 touches none of these pages; its only page files are its two salary-sheet pages. `/admin/integrations` is still over (252.1 against the tip's 252), the same measure TC4's clash check found on the tip, so HR4 adds nothing measurable to it. The other four sit at their budgets' edge; whether HR4's menu entry (shared by every staff page) or the tip alone puts them over is not measured here.
+- HR4's own pages are within budget: `/hr/salary-sheets` 231.6 (233) and `/hr/salary-sheets/[month]` 231.7 (234), up from 222.2 and 222.3 with HP1's help panel (as RP1b's prep found on every staff page); their entries' "Measured" lines are now stale.
+
+**For the lead**
+- The five pages over their budgets (above): the lead's raise.
+- The help file and the RP1b fixture change, each a new line no review has read.
+- DATABASE's `files` row on the tip lists no `handover_kit_pdf` (J11's purpose is in the schema and the check); not a merge break, left as it is.
+- The 19 baselines listed above wait for the final re-take.
+
+**Final tree** of the commit before this report (`32db3586a`): `7d023cc4eca4b40da8fa9034efe5e73bc5e769b6`. The report commit after it changes only this file.
 
 ## Review
 
