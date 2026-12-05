@@ -65,6 +65,8 @@ function signed(
     connector?: string;
     idempotencyKey?: string;
     tamper?: boolean;
+    /** The caller's address, as Vercel records it (G5's cap tests). */
+    from?: string;
   } = {},
 ): Request {
   const body = options.body === undefined ? '' : JSON.stringify(options.body);
@@ -83,6 +85,7 @@ function signed(
     'content-type': 'application/json',
   });
   if (options.idempotencyKey !== undefined) headers.set('idempotency-key', options.idempotencyKey);
+  if (options.from !== undefined) headers.set('x-forwarded-for', options.from);
   return new Request(`${ORIGIN}${pathWithQuery}`, {
     method,
     headers,
@@ -412,6 +415,44 @@ describe('the release route and a runtime with no cipher', () => {
       expect(response.headers.get('retry-after')).toBe(String(rule.window));
     }
   });
+
+  // G5 (docs/runs/phase5/g5-phase5-exit.md point 6): the connector's own cap counts verified calls
+  // only, so a caller who knows its id but not its key cannot lock the office computer out.
+  it('counts forged calls under their address only, never the connector’s cap', async () => {
+    const store = memoryKeyValue();
+    const capDeps = { ...deps(), keyValue: store };
+    const forger = '203.0.113.7';
+    const forged = () =>
+      signed('GET', cursorPath(), { secret: newConnectorKey().key, from: forger });
+    for (let i = 0; i < 300; i += 1) {
+      expect((await tallyCursorRoute(forged(), capDeps)).status).toBe(401);
+    }
+    // More forged calls than the connector's cap allows, and the real one still passes elsewhere.
+    expect(300).toBeGreaterThan(TALLY_CAPS.perConnector.max);
+    const real = await tallyCursorRoute(
+      signed('GET', cursorPath(), { from: '198.51.100.20' }),
+      capDeps,
+    );
+    expect(real.status).toBe(200);
+    // The forger's address reaches its own cap: refused there, before the body or the database.
+    const address = addressKey(clientMeta(forged().headers).ip ?? undefined);
+    const { window, max } = TALLY_CAPS.perAddress;
+    for (let i = 300; i < max; i += 1) await store.incr(`cap:tally:address:${address}`, window);
+    const flood = await tallyCursorRoute(forged(), capDeps);
+    expect(flood.status).toBe(429);
+    expect(flood.headers.get('retry-after')).toBe(String(window));
+  });
+
+  it('refuses the connector’s verified call past its cap in a minute, saying when to try again', async () => {
+    const capDeps = { ...deps(), keyValue: memoryKeyValue() };
+    const { window, max } = TALLY_CAPS.perConnector;
+    for (let i = 0; i < max; i += 1) {
+      expect((await tallyCursorRoute(signed('GET', cursorPath()), capDeps)).status).toBe(200);
+    }
+    const over = await tallyCursorRoute(signed('GET', cursorPath()), capDeps);
+    expect(over.status).toBe(429);
+    expect(over.headers.get('retry-after')).toBe(String(window));
+  }, 60_000);
 });
 
 describe('the snapshot and heartbeat routes', () => {

@@ -47,7 +47,8 @@ import { CONNECTOR_HEADERS, verifyConnectorRequest } from './signature';
  * order, before anything is written:
  * - the three headers well formed with a timestamp within five minutes (401), before the body is
  *   read or the database asked;
- * - the caps per connector id and per address in the shared store (429);
+ * - the cap per address in the shared store (429), which every call counts, a forged one too;
+ * - an id this instance found unknown in the last minute (401);
  * - a body within the route's cap (400);
  * - the signature under the connector's current key or, during a rotation, its next one, over the
  *   path and query exactly as they arrived (a space as `+`, as the connector's `URLSearchParams`
@@ -56,6 +57,8 @@ import { CONNECTOR_HEADERS, verifyConnectorRequest } from './signature';
  *   transaction; otherwise, during a rotation, or after a refused signature once that reading is
  *   ten seconds old, the connector is read again, as itself, through `app.tally_connector_auth()`
  *   (an unknown or revoked one: 401, and an unknown id is not read again for a minute);
+ * - only then the cap per connector id (429), counted for verified calls alone, so a caller who
+ *   knows a connector's id but not its key cannot spend the office computer's calls (G5);
  * - the contract (400);
  * - the Tally company mapped to it, under the company code the body names (403).
  * Then one command or query runs as the connector's own principal in that one company; it reaches
@@ -132,25 +135,19 @@ async function openedKeys(
   return keys;
 }
 
-/** The caps per connector id and per address; a response when either is passed. */
+/** One of the caps in the shared store (`TALLY_CAPS`); a response when it is passed. */
 async function capped(
-  request: Request,
-  connectorId: string,
+  key: string,
+  rule: CapRule,
   requestId: string,
   deps: TallyRouteDeps,
 ): Promise<Response | undefined> {
-  const address = addressKey(clientMeta(request.headers).ip ?? undefined);
   try {
-    for (const [key, rule] of [
-      [`tally:connector:${connectorId}`, TALLY_CAPS.perConnector],
-      [`tally:address:${address}`, TALLY_CAPS.perAddress],
-    ] as const) {
-      const counted = await countRequest(deps.keyValue, key, rule);
-      if (!counted.allowed) {
-        return apiFailure('rate_limited', requestId, undefined, {
-          'retry-after': String(counted.retryAfter),
-        });
-      }
+    const counted = await countRequest(deps.keyValue, key, rule);
+    if (!counted.allowed) {
+      return apiFailure('rate_limited', requestId, undefined, {
+        'retry-after': String(counted.retryAfter),
+      });
     }
   } catch (error) {
     logger.log('error', 'tally.cap_failed', { requestId, error });
@@ -160,8 +157,9 @@ async function capped(
 }
 
 /**
- * Checks the headers, the caps, the body's size and the signature of the connector the header
- * names, in that order (see the top of this file).
+ * Checks the headers, the address's cap, the unknown ids, the body's size, the signature of the
+ * connector the header names and then the connector's own cap, in that order (see the top of this
+ * file).
  */
 async function verified(
   request: Request,
@@ -184,8 +182,14 @@ async function verified(
   if (!isConnectorTimestampFresh(headers.data[CONNECTOR_HEADERS.timestamp], nowSeconds)) {
     return refused('stale_timestamp', connectorId);
   }
-  const cap = await capped(request, connectorId, requestId, deps);
-  if (cap !== undefined) return { ok: false, response: cap };
+  const address = addressKey(clientMeta(request.headers).ip ?? undefined);
+  const addressCap = await capped(
+    `tally:address:${address}`,
+    TALLY_CAPS.perAddress,
+    requestId,
+    deps,
+  );
+  if (addressCap !== undefined) return { ok: false, response: addressCap };
   if (isUnknownConnector(connectorId)) return refused('unknown_connector', connectorId);
   const body = await readBytesWithin(request, maxBytes).catch(() => undefined);
   if (body === undefined) {
@@ -204,14 +208,23 @@ async function verified(
       deps.now(),
     );
 
+  // G5: the connector's own cap counts only calls signed with its key.
+  const passed = async (auth: TallyConnectorAuth): Promise<Verified> => {
+    const cap = await capped(
+      `tally:connector:${connectorId}`,
+      TALLY_CAPS.perConnector,
+      requestId,
+      deps,
+    );
+    return cap === undefined ? { ok: true, connectorId, auth, body } : { ok: false, response: cap };
+  };
+
   // What this instance read of the connector in the last minute. A rotation under way is read
   // again on every call, so a key turned off stops verifying at once.
   const warm = knownConnector(connectorId);
   if (warm !== undefined) {
     const verdict = signedBy(warm.keys);
-    if (verdict.ok && warm.auth.sealedKeys.length === 1) {
-      return { ok: true, connectorId, auth: warm.auth, body };
-    }
+    if (verdict.ok && warm.auth.sealedKeys.length === 1) return passed(warm.auth);
     if (!verdict.ok && Date.now() - warm.readAt < READ_AGAIN_AFTER_MS) {
       return refused(verdict.problem, connectorId);
     }
@@ -247,7 +260,7 @@ async function verified(
   rememberConnector(connectorId, { auth, keys });
   const verdict = signedBy(keys);
   if (!verdict.ok) return refused(verdict.problem, connectorId);
-  return { ok: true, connectorId, auth, body };
+  return passed(auth);
 }
 
 /** The company a call names: mapped to this connector, under the company code the body gives. */
