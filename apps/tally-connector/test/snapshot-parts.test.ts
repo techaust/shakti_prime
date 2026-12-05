@@ -12,10 +12,6 @@ const [SS] = COMPANIES as [(typeof COMPANIES)[number]];
 const DEFAULT_BOUND = 4_000_000;
 let h: Harness;
 
-afterEach(async () => {
-  await h.close();
-});
-
 const parsed = (body: string) => JSON.parse(body) as ConnectorSnapshotRequest;
 /** The snapshot bodies the stub received, in order (a resend counts again). */
 const snapshotBodiesSent = () =>
@@ -44,7 +40,12 @@ async function inParts(vouchers: number, bound: number): Promise<void> {
 }
 
 describe('snapshotBodies', () => {
-  const head = { company: SS.name, entityCode: 'SS', asOf: DAY_1.toISOString(), fromDate: '2026-04-01' };
+  const head = {
+    company: SS.name,
+    entityCode: 'SS',
+    asOf: DAY_1.toISOString(),
+    fromDate: '2026-04-01',
+  };
   const guids = Array.from({ length: 300 }, (_, i) => `guid-${String(i).padStart(6, '0')}`);
   const balances = [
     { guid: 'ledger-1', name: 'Kisan Agro Traders', closingBalance: '-100.00', asOf: '2026-11-27' },
@@ -59,7 +60,13 @@ describe('snapshotBodies', () => {
   });
 
   it('cuts a larger one into numbered parts under the bound, the balances first, nothing lost', () => {
-    const cut = snapshotBodies(head, guids, balances, 1_500, () => 'b0a4e5c2-6d7f-4a8b-9c0d-1e2f3a4b5c6d');
+    const cut = snapshotBodies(
+      head,
+      guids,
+      balances,
+      1_500,
+      () => 'b0a4e5c2-6d7f-4a8b-9c0d-1e2f3a4b5c6d',
+    );
     expect(cut.kind).toBe('parts');
     if (cut.kind !== 'parts') return;
     const parts = cut.bodies.map(parsed);
@@ -86,6 +93,10 @@ describe('snapshotBodies', () => {
 });
 
 describe('a snapshot in parts', () => {
+  afterEach(async () => {
+    await h.close();
+  });
+
   it('sends 200,000 GUIDs in parts, each under the bound, and the BOS compares once', async () => {
     h = await harness({
       companies: [SS],
@@ -181,7 +192,11 @@ describe('a snapshot in parts', () => {
     expect(h.bos.compared).toHaveLength(1);
     expect(h.bos.compared[0]?.snapshotId).not.toBe(older);
     expect(h.outbox.depth()).toBe(0);
-    expect(logged().filter((l) => l.event === 'snapshot_read').at(-1)).toMatchObject({
+    expect(
+      logged()
+        .filter((l) => l.event === 'snapshot_read')
+        .at(-1),
+    ).toMatchObject({
       replaced: unsent,
     });
   });
