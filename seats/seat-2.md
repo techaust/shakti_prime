@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 04-12-2026 20:25 UTC
+updated: 05-12-2026 03:38 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -203,3 +203,11 @@ run_file: docs/runs/phase3/test-flakes.md
 wait_for: report: test-flakes done
 done_when: review: test-flakes done
 note: Tier B review of seat 1's build (tests only: duplicates.test.ts's crossed pairs and click-to-dial :92 and :140). Check that each fix removes its cause, not the symptom (no retry, timeout or skip added), that every assertion the tests had is kept, and that the reproductions in the report hold up (rerun the forced collision; run the duplicates file several times on your database). Write findings into the Review section. Usage reading is stale: at most 2 agents on this seat.
+
+lane: 385
+role: build
+branch: fix/inbox-identity-mask
+run_file: docs/runs/phase3/inbox-identity-mask.md
+wait_for: none
+done_when: report: inbox-identity-mask done
+note: Tier A, no early check. The brief is final (c968f55a1): mask typed identity numbers in webhook deliveries before webhook_inbox stores them, per provider's free-text paths only (never a phone number, wa_id, id or amount). Found by G4's identity sweep. The branch is from main 4628e32d7; take origin/fix/glob-advisory in by a merge commit first if #385 has not merged (CI's audit needs it). Change no checks file and add no package. At most 1 agent on this seat (this account must last until Mon 07-12 15:00 UTC).
