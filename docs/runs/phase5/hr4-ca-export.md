@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
 | Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high); built to done 03-12 to 04-12-2026 by build lanes in the lead's cloud VM, the last resumed after a VM restart (Opus 5.5 at high) |
-| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026); ahead-prepped on R2's prep head on `prep/hr4-ca-export`, blocked at 16 pages over their budgets, then (after the lead's raise) at the `/leads` document budget, 53.9 kB of 53; ahead-prepped after the lead's two raises, every check, journey and Linux baseline passing on the final tree `5b99a36b` (Integration ahead-prep, 05-12-2026) |
+| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026); ahead-prepped on R2's prep head on `prep/hr4-ca-export`, blocked at 16 pages over their budgets, then (after the lead's raise) at the `/leads` document budget, 53.9 kB of 53; ahead-prepped after the lead's two raises, every check, journey and Linux baseline passing on `5b99a36b`; on R2's final head with HR4's two budget sentences, part 4 and the leads journeys passing on the final tree `94ee9522` (Integration ahead-prep, 05-12-2026) |
 | Next step | the lead reads the fix round, then integrates (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
 
 ## Brief
@@ -634,6 +634,16 @@ Opus 5.5 at high, a prep lane, on the scratch branch `prep/hr4-ca-export` (made 
 **Merge commits on this branch:** `2a341c229` (`main` `4628e32d7`), `60c4de9a1` (`fix/glob-advisory` `231ca4cb6`), `fddb5c03f` (`prep/r2-returns-surplus` `3d14f1e69`), `8ee0d10e9` (`fbc082bef`), `da141f8aa` (`3f58b248e`) and `c37e78f2c` (`5bc6a6a4a`). The migrations are `0392_hr4_salary_sheets` to `0396_hr4_salary_sheet_issue_window`, as above.
 
 **Final tree** of the commit before this report (`bba88d692`): `5b99a36bb39679c7f8b3d50130cee57da59439e3`. The report commit after it changes only this file.
+
+**On R2's final head** (lane 383): R2's tip is still `5bc6a6a4a` ("report: r2-returns-surplus ahead-prepped"), already taken in by `c37e78f2c`, so no further merge was made.
+- `32a1ee577`, `chore(budget): HR4's measures beside R2's reasons for the delivered sheet and the leads list's document`. At the lead's word, two entries of `js-budget.json` now end with HR4's sentence after R2's reason, at the same figures; no other entry was touched:
+  - `/inventory/dispatch/[id]` (225): "With HR4's menu entry, 224.7 kB on R2's head, under the same 225."
+  - `documents./leads` (54): "With HR4's eight error sentences and the shell's Salary sheet for the CA entry, 53.9 kB on the desktop-light run on R2's head, under the same 54."
+  - The JSON parses, and Prettier's check passes on the file.
+- Part 4 again at `32a1ee577`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit rc=0 ("6 ignored: 6 moderate"), build rc=0, jsbudget rc=0 ("Every page is within its budget (131 pages)"; `/inventory/dispatch/[id]` 224.7 of 225, the salary-sheet pages 231.7 of 233 and 231.8 of 234), gitleaks rc=0 ("171 commits scanned", "no leaks found").
+- `leads.spec.ts` on each project, each on a fresh database (`fresh-db.sh shakti-pg-hr4-ca-export 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project> e2e/leads.spec.ts`, no update): desktop-light, desktop-dark and phone each 29 passed, with the `/leads` document check among them, and no picture written. No picture or code changed, so the full journeys were not run again.
+
+**Final tree** of the commit before this report (`32a1ee577`): `94ee95229976f84a3b241e9812ec40e063fbee43`. The report commit after it changes only this file.
 
 ## Review
 
