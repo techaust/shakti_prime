@@ -20,6 +20,7 @@ import {
   memoryKeyValue,
   memoryLogger,
   readFieldAlertCounts,
+  SYNC_OVERLAP_MS,
   WORKSHOP_DEFAULTS,
 } from '@shakti/domain';
 import { performance } from 'node:perf_hooks';
@@ -150,6 +151,7 @@ export async function measurePull(options: {
   try {
     await seedCompanyVolumes(fx.office.id);
     const { phone, jobs, slots, surveys } = await workingSet(fx, options.field);
+    const madeAt = Date.now();
     const first = await pullAll(options.baseUrl, phone.token);
     const collections = await collectionsOf(options.baseUrl, phone.token);
     const fullMs: number[] = [];
@@ -159,9 +161,17 @@ export async function measurePull(options: {
       fullMs.push(run.totalMs);
       fullPageMs.push(...run.pageMs);
     }
+    // A round reads again what changed in the SYNC_OVERLAP_MS before the last round's start, so the
+    // phone's last pull before the hour's work starts that long after the set was made; otherwise
+    // the whole new set would count as changed.
+    const settle = madeAt + SYNC_OVERLAP_MS + 30_000 - Date.now();
+    if (settle > 0) {
+      console.error(`waiting ${String(Math.ceil(settle / 1_000))} s past the pull's overlap`);
+      await new Promise((r) => setTimeout(r, settle));
+    }
+    const since = (await pullAll(options.baseUrl, phone.token, first.cursor)).cursor;
     // An hour's work at the office since the phone's last pull: six visits moved, two steps done,
     // a survey's answer changed.
-    const since = first.cursor;
     await new Promise((r) => setTimeout(r, 1_100));
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -501,10 +511,11 @@ export async function measureBoard(options: {
         if (response === null) throw new Error('the board did not answer');
         const timing = response.request().timing();
         ttfb.push(timing.responseStart);
+        // The board draws its rows twice, a grid and a list for small screens, one of them hidden.
         await (
           last === undefined
             ? page.getByRole('heading', { name: 'Visit schedule', level: 1 })
-            : page.getByText(last, { exact: true }).first()
+            : page.getByText(last, { exact: true }).filter({ visible: true }).first()
         ).waitFor({ state: 'visible' });
         visible.push(performance.now() - started);
         if (round === 0) {
