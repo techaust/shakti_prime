@@ -582,3 +582,34 @@ Reviewed `feat/g6-phase6-exit` at `bb4df1c9d` against `origin/main...HEAD` (78 f
 - `pnpm build` and `js-budget` were not rerun.
 - No eval script was run against the live model.
 
+### Re-check, 05-12-2026, slice reviewer (cloud session, Opus 5.5 at high)
+
+Re-checked the fix round, `157a666f3..9fbb1d374` (commits `b9de5f303`, `47e649256` and `9fbb1d374`), against the ten findings above. Nine are fixed. Finding 2 stays open as the lead's prep. The fix leaves one new low finding (11). Nothing blocks the merge except finding 2.
+
+| # | State | Evidence |
+|---|---|---|
+| 1 | Fixed | `checks_path` gains the same four lines in `automerge.yml` and `checks-ok-lapse.yml`, and the two definitions are identical (17 lines each, compared with `diff`). I ran `jq` on the branch's own `MERGE_RULE`, with the evals passed and no label. Each of the seven paths gives `skip: changes the checks (<path>); waits for the owner's checks-ok label`: `packages/contracts/src/agent-evals.ts`, `apps/voice-agent/scripts/eval-command.ts`, `apps/voice-agent/src/command-sets.ts`, `apps/voice-agent/src/prompts.ts`, `packages/voice/src/claude-stream.ts`, `packages/contracts/src/commands/voice/commands.ts` and `apps/voice-agent/src/responders.ts`. Unwatched files still merge on CI alone (`packages/contracts/src/commands/voice/sessions.ts` and `apps/voice-agent/src/main.ts` give `merge`). All 32 tracked files that match `EVAL_PATHS` are also checks paths. TESTING §6 names them in both paragraphs. |
+| 2 | Open (the lead's prep) | `apps/web/js-budget.json` is unchanged. The six new routes still have no budget, so CI's `js-budget` fails until the lead adds them. |
+| 3 | Fixed | `packages/contracts/src/commands/voice/commands.ts` and `apps/voice-agent/src/responders.ts` are in `agent-evals.yml`'s `pull_request` paths and in `EVAL_PATHS`, in the same order (the gate test's equality case passes), and in `checks_path` (finding 1). `merge-evals-gate.test.ts` now asserts that both are watched. |
+| 4 | Fixed | The `alert` job runs on `if: failure() && github.ref == 'refs/heads/main'`. A schedule run and a dispatch on `main` have that ref. A `pull_request` run (`refs/pull/<n>/merge`) and the merge workflow's dispatches on a branch (`refs/heads/<branch>`) do not, so neither raises `agents.eval_failed`. The workflow's comments, DEPLOY §1 step 8 and TESTING §6 say "a failed run on `main`". |
+| 5 | Fixed | INCIDENTS §21 step 2: once the key is set, re-run each open pull request's failed *Agent evals* run (`gh run rerun <id>` or **Re-run jobs**), because a run on `main` does not count for a pull request. The owner's list in the done report says that no pull request touching an eval path merges before the key exists and a run on its head passes, `fix/chief-filter-imperatives` included. |
+| 6 | Fixed | §21 calls `run` "the number at the end of the run's address (not the run number #n the Actions list shows)". Step 1 opens the run by that number, and the artifact is `agent-evals-<run>`, which matches `agent-evals-${{ github.run_id }}`. |
+| 7 | Fixed | §21 step 2 and DEPLOY step 8: a run stopped at its 90-minute limit shows as `setup`, and a key the vendor refuses fails every agent at once (the alert names all seven). |
+| 8 | Fixed | The owner's ceiling counts up to ₹350 for each push to a pull request that touches the eval paths and for each time the merge workflow takes `main` into it: N × ₹350 per merge to `main` with N such pull requests open. |
+| 9 | Fixed, for the case cited | `shadowActionsSql()` selects `ms.title`. The alert's draft carries `stepTitle`, and `stepName()` shows the title first. `phase6-shadow.test.ts` covers a step of the Executive's own (`survey_custom`, "Second site survey") and a standard step (`stepTitle: null`). Finding 11 is what is left. |
+| 10 | Fixed | The done report is under `## Report` (line 336), before the fix round. The review's text is unchanged (compared with `diff` against `157a666f3`). |
+
+**New finding:**
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | |
+|---|---|---|---|---|---|---|
+| 11 | Low | `apps/web/src/components/agents/shadow-review-sheet.tsx`, `stepName()` | Past the title, the sheet names only the five standard steps (`projects.defaultSteps`). Any other key falls back to its own words with spaces for underscores. A documents request's step, and a late alert on a Surya Ghar step with no title, are among the fixed keys of `DOCUMENT_STEP_KEYS.surya_ghar` (`load_enhancement`, `portal_registration` and so on), which `en.json` already names ("Load increase", "Portal registration"). | An Executive reviewing the Orchestrator's sample for a Surya Ghar project reads "load enhancement" instead of "Load increase". | Name the Surya Ghar keys from the catalogue's existing step names before falling back to the key's words. A follow-up, not a block. | confirmed |
+
+**Tests run here** (each through `heavy.sh`, with log files of my own; slot database on 54332 as I left it):
+- `merge-evals-gate.test.ts` and `merge-workflows.test.ts`: 2 files, 23 passed. The jq cases ran (jq 1.7).
+- `web` unit tests: 217 files, 1,576 passed and 1 skipped (the OCR test).
+- Domain security, `tests/queries/phase6-shadow.test.ts` and `reader-parity.test.ts`: 2 files, 14 passed.
+- Typecheck: `@shakti/contracts` and `web` clean.
+
+**Not rechecked:** the journeys, `pnpm build` and `js-budget` (finding 2), and the whole security suite. The fix changed one column and the alert draft's shape, which the tests above cover.
+
