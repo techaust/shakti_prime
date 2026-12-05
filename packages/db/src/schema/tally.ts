@@ -148,6 +148,12 @@ export const tallyCursors = pgTable(
       .references(() => entities.id),
     tallyCompany: text('tally_company').notNull(),
     lastAlterId: bigint('last_alter_id', { mode: 'number' }).notNull().default(0),
+    /**
+     * G5: the reading the company is on. `tally.company.read_again` starts a new one (the cursor
+     * back to 0) after Tally was restored from a backup; a row sent in a later reading replaces the
+     * stored one whatever its AlterID.
+     */
+    generation: integer('generation').notNull().default(0),
     /** The connector that moved it last. */
     connectorId: uuid('connector_id')
       .notNull()
@@ -158,6 +164,7 @@ export const tallyCursors = pgTable(
   (t) => [
     unique('tally_cursors_company_unique').on(t.entityId, t.tallyCompany),
     check('tally_cursors_alter_id_check', sql`${t.lastAlterId} >= 0`),
+    check('tally_cursors_generation_check', sql`${t.generation} >= 0`),
     index('tally_cursors_connector_idx').on(t.connectorId),
   ],
 );
@@ -175,6 +182,8 @@ function voucherColumns() {
       .references(() => tallyConnectors.id),
     guid: text('guid').notNull(),
     alterId: bigint('alter_id', { mode: 'number' }).notNull(),
+    /** G5: the company's reading (`tally_cursors.generation`) the row was last sent in. */
+    generation: integer('generation').notNull().default(0),
     type: text('type').notNull(),
     typeName: text('type_name').notNull(),
     voucherNo: text('voucher_no').notNull(),
@@ -247,6 +256,8 @@ export const tallyLedgers = pgTable(
       .references(() => tallyConnectors.id),
     guid: text('guid').notNull(),
     alterId: bigint('alter_id', { mode: 'number' }).notNull(),
+    /** G5: the company's reading (`tally_cursors.generation`) the row was last sent in. */
+    generation: integer('generation').notNull().default(0),
     name: text('name').notNull(),
     /** Tally's group the ledger sits under (Sundry Debtors, Sundry Creditors). */
     parent: text('parent').notNull(),

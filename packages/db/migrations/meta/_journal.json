@@ -2794,6 +2794,20 @@
       "when": 1796464642989,
       "tag": "0421_g5_finance_alert_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1796465649775,
+      "tag": "0422_g5_tally_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1796465664737,
+      "tag": "0423_g5_tally_read_again",
+      "breakpoints": true
     }
   ]
 }

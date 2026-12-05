@@ -341,6 +341,8 @@ import {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from '../commands/tally/connectors';
+// G5 Tally restored from a backup: a new reading (docs/runs/phase5/g5-phase5-exit.md, question a).
+import { readTallyCompanyAgain } from '../commands/tally/read-again';
 // U2 purchase orders and goods receipt.
 import {
   approvePurchaseOrder,
@@ -798,6 +800,7 @@ export const commands = Object.freeze({
   [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
   [retireTallyConnectorKey.name]: retireTallyConnectorKey,
   [revokeTallyConnector.name]: revokeTallyConnector,
+  [readTallyCompanyAgain.name]: readTallyCompanyAgain,
   // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
   [createPurchaseOrder.name]: createPurchaseOrder,
   [updatePurchaseOrder.name]: updatePurchaseOrder,

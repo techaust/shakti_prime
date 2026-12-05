@@ -1220,6 +1220,7 @@ export {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from './commands/tally/connectors';
+export { readTallyCompanyAgain } from './commands/tally/read-again';
 export {
   findTallyConnector,
   listHeldTallySnapshots,

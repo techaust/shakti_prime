@@ -99,6 +99,13 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
   'tally.connector.retire_key': { connectorId: newId() },
   'tally.connector.revoke': { connectorId: newId() },
+  // G5: Tally restored from a backup.
+  'tally.company.read_again': {
+    connectorId: newId(),
+    entityId: 1,
+    tallyCompany: 'Tally company',
+    reason: 'Tally was restored',
+  },
 };
 
 /**

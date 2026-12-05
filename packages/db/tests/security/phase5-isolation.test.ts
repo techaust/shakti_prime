@@ -1081,6 +1081,7 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
         'app.tally_snapshot_write',
         'app.tally_tombstone',
         'app.tally_vouchers_known',
+        'app.tally_vouchers_reread',
         'app.tally_vouchers_write',
       ].sort(),
     );

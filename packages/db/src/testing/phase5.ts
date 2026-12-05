@@ -629,6 +629,13 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: TALLY_ADMIN,
   },
+  // G5 question a: an Executive reads a Tally company again after a restored backup.
+  'app.tally_company_read_again(smallint,text)': {
+    slice: 'G5',
+    kind: 'definer',
+    pools: APP,
+    callers: TALLY_ADMIN,
+  },
   'app.tally_require_admin()': { slice: 'TC2', kind: 'definer', pools: APP, callers: TALLY_ADMIN },
   'app.tally_require_connector(smallint,text)': {
     slice: 'TC2',
@@ -674,6 +681,13 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.tally_ledgers_write(smallint,text,jsonb)': {
     slice: 'TC2',
+    kind: 'definer',
+    pools: APP,
+    callers: CONNECTOR,
+  },
+  // G5 question a: which stored vouchers of an earlier reading a batch changed.
+  'app.tally_vouchers_reread(smallint,text,jsonb)': {
+    slice: 'G5',
     kind: 'definer',
     pools: APP,
     callers: CONNECTOR,
