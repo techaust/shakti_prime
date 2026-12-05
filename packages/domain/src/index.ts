@@ -1265,6 +1265,29 @@ export {
   listIncentiveRules,
   readIncentiveStatement,
 } from './queries/hr/incentives';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export {
+  downloadSalarySheet,
+  issueSalarySheet,
+  recordSalarySheetFile,
+  salarySheetKey,
+} from './commands/hr/salary-sheets';
+export {
+  SALARY_SHEET_CLAIM_COLUMNS,
+  SALARY_SHEET_COLUMNS,
+  salarySheetWorkbook,
+  type SalarySheetClaimColumn,
+  type SalarySheetColumn,
+  type SalarySheetWorkbookText,
+} from './hr/salary-sheet-file';
+export { salarySheetMonthClosed } from './hr/salary-sheet';
+export {
+  checkSalarySheetMonth,
+  listSalarySheets,
+  listSalarySheetVersions,
+  readSalarySheet,
+  readSalarySheetContent,
+} from './queries/hr/salary-sheets';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export {
   approveRegularisation,

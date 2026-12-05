@@ -57,6 +57,8 @@ export * from './hr/attendance';
 export * from './hr/incentives';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export * from './hr/attendance-review';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export * from './hr/salary-sheets';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';

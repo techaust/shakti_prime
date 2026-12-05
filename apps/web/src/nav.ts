@@ -65,6 +65,8 @@ import {
   SlidersHorizontal,
   // HR2 attendance review
   CalendarCheck,
+  // HR4 the monthly sheet for the CA
+  FileSpreadsheet,
   MapPin,
   type LucideIcon,
 } from 'lucide-react';
@@ -581,6 +583,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: SlidersHorizontal,
     group: 'work',
     requires: [{ key: 'hr.incentive.manage', scope: 'all' }],
+  },
+  // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1): made, read and
+  // downloaded with hr.export for the company (the Executive, Accounts and the HR Admin).
+  {
+    id: 'hr-salary-sheets',
+    href: '/hr/salary-sheets',
+    label: 'hrSalarySheets',
+    icon: FileSpreadsheet,
+    group: 'work',
+    requires: [{ key: 'hr.export', scope: 'all' }],
   },
   // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
   // claims its own expenses.

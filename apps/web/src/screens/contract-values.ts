@@ -1077,6 +1077,8 @@ export const FILE_PURPOSES = [
   'handover_kit_pdf',
   // J10: a gate's DISCOM pack.
   'discom_pack_pdf',
+  // HR4: a month's salary sheet for the CA.
+  'salary_sheet',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1838,6 +1840,11 @@ export const INCENTIVE_ROLE_KEYS = [
 export const INCENTIVE_SLABS_MAX = 12;
 export const INCENTIVE_SLAB_PCT_MAX = 1000;
 export const INCENTIVE_REASON_MAX = 500;
+
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+/** Why a version after the first replaces the one before it (`SALARY_SHEET_REASON_MIN`, `_MAX`). */
+export const SALARY_SHEET_REASON_MIN = 3;
+export const SALARY_SHEET_REASON_MAX = 300;
 
 // F3 field jobs in the app: the fields a survey of each kind answers, in the order the Survey tab
 // shows them, and a survey's states.
