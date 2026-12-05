@@ -6,10 +6,12 @@
 import { newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { SQL } from 'drizzle-orm';
 import { AGENT_PRINCIPAL_SEED } from '../../seeds/principals';
-import { AGENT_MATRIX, grantsForRole } from '../../seeds/role-permissions';
+import { AGENT_MATRIX } from '../../seeds/role-permissions';
 import { ROLE_SEED } from '../../seeds/roles';
 import { rawDb, readerDb } from '../client';
 import { withRequestContext, type RequestContext } from '../context';
+// The index re-exports this module; principalFor is read only when a sweep calls sweepPrincipals.
+import { principalFor } from './index';
 
 /** The two request pools: `app_user` for commands and reads, `app_reader` for reads only. */
 export const SWEEP_POOLS = ['app_user', 'app_reader'] as const;
@@ -53,14 +55,8 @@ export function sweepPrincipals(
   entityId: number,
   voiceRoles: readonly RoleKey[] = ['executive', 'project_manager', 'field_engineer'],
 ): SweepPrincipal[] {
-  const acting = (roleKey: RoleKey, overrides: Partial<Principal> = {}): Principal => ({
-    id: newId(),
-    kind: roleKey.startsWith('agent:') ? 'agent' : roleKey.startsWith('system:') ? 'system' : 'user',
-    roleKey,
-    entityIds: [entityId],
-    permissions: grantsForRole(roleKey),
-    ...overrides,
-  });
+  const acting = (roleKey: RoleKey, overrides: Partial<Principal> = {}): Principal =>
+    principalFor(roleKey, [entityId], overrides);
   const people = ROLE_SEED.filter(
     (r) => !r.key.startsWith('agent:') && !r.key.startsWith('system:'),
   ).map((r) => ({ label: r.key, principal: acting(r.key) }));

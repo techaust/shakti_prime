@@ -294,9 +294,11 @@ describe('the sweep covers every Phase 4 table, definer and view (completeness g
   });
 
   it('no agent principal holds documents.sensitive.read or finance.cost.read', () => {
-    for (const [agent, row] of Object.entries(AGENT_MATRIX)) {
-      expect(Object.keys(row), agent).not.toContain('documents.sensitive.read');
-      expect(Object.keys(row), agent).not.toContain('finance.cost.read');
+    for (const [agent, grants] of Object.entries(AGENT_MATRIX)) {
+      const keys = grants.map((g) => g.key);
+      expect(keys.length, agent).toBeGreaterThan(0);
+      expect(keys, agent).not.toContain('documents.sensitive.read');
+      expect(keys, agent).not.toContain('finance.cost.read');
     }
   });
 });
