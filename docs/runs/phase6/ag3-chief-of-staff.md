@@ -594,3 +594,54 @@ A clash check on the scratch branch `early/ag3-chief-of-staff`, not the final pr
 - `audit build jsbudget gitleaks`: rc=0, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit found 5 moderate findings, all already ignored; every page is within its JavaScript budget (121 pages), and `js-budget.json` is the tip's, unchanged; gitleaks scanned 184 commits and found no leaks.
 
 Nothing outside the merge needed a fix, and no Prettier finding came up. The tree of the merge commit `d3bd26852` is `d6b54a31f43feecb211a14bf53660aa0a2c5d40b`; the commits after it change only this run file.
+
+### 04-12-2026, the lead's cloud VM (worktree `ag3-prep`, Postgres 54331): Integration prep, ahead of DP1b
+The ahead-prep on the scratch branch `prep/ag3-chief-of-staff`, from the clash check `cdfe04f78`, whose redefinition fixes stand. Nothing went to `feat/ag3-chief-of-staff`.
+
+**Merges.** Three merge commits, with the merge helpers:
+- `73cfdbcb4`: `main` `4628e32d7` (AG2 #380, RP1b #381, F5 #382 and #383; last migration 0385). Conflicts: `packages/db/src/schema/notifications.ts`'s notice kinds (F5's 31, then `chief_briefing`); `en.json` (`merge-json.py`: no key changed on both sides); the three `notification-settings` pictures (the slice's side, remade below); the journal and snapshots (`main`'s, before `renumber-migrations.mjs`); `docs/data/` (regenerated).
+- `4e938cfc7`: `origin/prep/dp1b-privacy-coverage` `50bc9632e` (DP1b on F5's head; last migration 0386). Conflicts: the journal, the 0386 snapshot and `docs/data/` only.
+- `dbc94aa39`: `origin/prep/dp1b-privacy-coverage` `f19283236`, seat 4's later push (its dark and phone pictures and its report), fetched again before the journeys. No conflict.
+
+**Migrations.** `0384_ag3_chief_briefings` and `0385_ag3_chief_briefings_rls` moved to 0386 and 0387 after `main` (`renumber-migrations.mjs origin/main cdfe04f78`). Then they moved to `0387_ag3_chief_briefings` and `0388_ag3_chief_briefings_rls` after DP1b's `0386_dp1b_privacy_coverage` (`renumber-migrations.mjs origin/prep/dp1b-privacy-coverage 73cfdbcb4`). Their journal times are 1796377813981 and 1796377814981, after DP1b's 1796377812981. `pnpm db:generate` reported "No schema changes" after each merge. DATABASE's `chief_briefings` row cites 0387, and `docs/data/` is regenerated.
+
+**Redefinitions against the latest bodies on DP1b's head.** Each now keeps every value of the latest body:
+- `notifications_type_check` and `notification_preferences_type_check`: the latest is F5's 0384 (31 kinds each, adding `visit_assigned`, `visit_cancelled`, `qc_rejected` and `material_dispatched`). The moved migration had 28 and had lost F5's four. I fixed it after the renumbering, in `73cfdbcb4`, to F5's 31 plus `chief_briefing` (32 each, `NOT VALID` as in F5's). The two lines now equal F5's with `chief_briefing` added.
+- `notifications_subject_type_check`: the latest is AG2's 0382 (13). The slice has those 13 plus `chief_briefing` (14). None is lost, and none appears twice.
+- `agent_runs_filter_reason_check`: the latest is AG2's 0382 (27). The slice has those 27 plus `text_has_other_script` (28). `amount_in_answer` and `cost_in_answer` appear once each.
+- `app.role_may_hold()`: the latest is DP1's 0367, unchanged on `main` and on DP1b's head. AG3's 0388 differs from it only by `agents.briefing.write` in the agent-only list, and DP1's `privacy.write` is kept.
+- DP1b's 0386 redefines `app.erase_privacy_subject()`, `app.erase_privacy_people()`, `app.erase_privacy_projects()`, `app.erase_privacy_finance()`, `app.erase_privacy_logistics()` and `app.privacy_export_records()`, and no check. AG3 touches none of them, so DP1b's bodies stand. F5's 0384 and 0385, AG2's 0382 and DP1's 0367 are byte-identical on `main` and on DP1b's head.
+- Not redefined by the slice, so the latest bodies stand: `app.platform_only_permissions()` (DP1 0367) and `app.notice_executives()` (AU1 0323). The slice's own `app.purge_chief_briefings()`, `app.notice_briefing_people()`, foreign keys (to `entities`, `principals` and `agent_runs (id, entity_id)`) and cron name `chief-briefings-purge` clash with nothing.
+- Shared lists: `en.json` and `copy-lint.config.json` have no duplicate key. None of the 263 `as const` lists in the 141 TypeScript files either merge touched holds a value twice.
+- Typecheck right after each merge: 12 of 12 tasks.
+
+**DP1b's privacy register** (a fix the merge requires: the guard names every unclassified table, and `narrative` is a person-data column name). `chief_briefings` goes into `PRIVACY_COVERAGE` (`packages/contracts/src/privacy/coverage.ts`) after `checklists`, in name order. It has no side, with `holds` set to "a company's morning briefing to its Executives and General Managers: counts by check", and `narrative` is listed under `keeps`. The reasons:
+- No column refers to a person by id: `created_by` is `agent:chief`, and `agent_run_id` is a run.
+- The narrative may name staff whose work it counts, never a customer. A staff member's records are kept in any case (DP1's assumption 8).
+- The rows go by the table's own 90-day purge.
+
+This follows `privacy_incidents` and `project_sla_alerts`, which also have no side. A staff side (`staffRecord`) or an own rule would need a fixture row in `seedPrivacySubjects` for the domain coverage test, and the table holds no row that an employee subject reaches. The register's unit tests pass (13), and so do both coverage suites (db 8, domain 8) in part 3. `facts_json` (check keys and counts) is not person-shaped, so the guard does not name it.
+
+**`integrate.sh`, in four parts through the lock:**
+- `install lint format copylint generated typecheck`: every step rc=0, `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`. No Prettier finding.
+- `unit`: rc=0, `=== INTEGRATION PARTIAL (unit)`. Tests passed: tokens 146, copy-lint 20, ui 107, voice 51, voice-agent 36, contracts 369, db 208, tally-connector 68 (1 skipped), field 148, domain 4,057, web 1,553 (1 skipped).
+- `security dbverify`: rc=0, `=== INTEGRATION PARTIAL (security dbverify)`. Tests passed: db 3,106 (101 files), domain 2,483 (165 files), web 649 (2 skipped, 61 files). `db:verify`: "every migration is applied as it is on disk". No test was rerun.
+- `audit build jsbudget gitleaks`: rc=0, `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. The audit found 5 moderate findings, all already ignored. Every page is within its JavaScript budget (121 pages), and `js-budget.json` is DP1b's, unchanged. Gitleaks scanned 55 commits and found no leaks.
+
+**Journeys and Linux baselines.** Each project ran on a fresh database (`fresh-db.sh shakti-pg-ag3-prep 54331`) for its update and again for its verify, on the build from part 4. Seat 4's later push changed only pictures and its run file.
+
+| Project | Update (`--update-snapshots=changed`) | Pictures written | Verify | Written on verify |
+|---|---|---|---|---|
+| desktop-light | 388 passed, 2 skipped | 5 | 388 passed, 2 skipped | 0 |
+| desktop-dark | 369 passed, 21 skipped | 5 | 369 passed, 21 skipped | 0 |
+| phone | 370 passed, 20 skipped | 4 | 370 passed, 20 skipped | 0 |
+
+No journey failed or was retried. I opened every picture written. Each now shows `main`'s and DP1b's screens with the slice's additions, and measured against DP1b's head each grows by exactly AG3's part:
+- `admin-agents`: "What Chief of Staff may do" now comes after AG1's Sizing and Quote and AG2's Project Orchestrator sections. Desktop is 3952 px on DP1b's head and 4130 px now (+178); phone is 6648 to 6848 px.
+- `notification-settings`: "Your morning briefing is ready" now sits among F5's four new kinds and the Shakti Field note. Desktop is 2046 to 2084 px (+38); phone is 3547 to 3624 px.
+- `home-executive` (desktop 4265 to 4465 px; phone 10380 to 10608 px) and `home-general-manager` (desktop 2681 to 2881 px; phone 6416 to 6644 px): the "This morning" card above RP1b's and `main`'s cards.
+- `integration-health`, desktop only: 2940 px as before. It changes from the slice's old picture by `main`'s third header button and the menu mask's length. The "Remove morning briefings after 90 days" row stays. The phone picture is unchanged: its top 1,500 px equal `main`'s, and the upkeep row is the slice's.
+
+The pictures are in `4ecc27ab2` (desktop-light), `f868320b2` (desktop-dark) and `a15ae7853` (phone). Each was committed before its verify run, and each verify then passed with nothing written.
+
+**Trees.** The tree of `a15ae7853`, the last commit before this entry, is `650d72f795a52a6b1931faa46cfc0ee6eed66be2`. The commit after it changes only this run file.
