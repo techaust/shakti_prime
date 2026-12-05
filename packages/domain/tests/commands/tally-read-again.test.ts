@@ -6,7 +6,13 @@ import {
   type TallyLedger,
   type TallyVoucher,
 } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  testGstin,
+  testTag,
+} from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
 import {
@@ -35,6 +41,9 @@ let exec: Principal;
 let accounts: Principal;
 let gm: Principal;
 let connector: TallyConnectorDto;
+/** A dealer of company 1 whose Tally ledger the connector sends, by its GSTIN. */
+const DEALER = newId();
+const DEALER_GSTIN = testGstin('08').gstin;
 
 const guidBase = newId();
 const guid = (n: number): string => `${guidBase}-${n.toString(16)}`;
@@ -74,7 +83,7 @@ function ledger(alterId: number, closingBalance: string): TallyLedger {
     alterId,
     name: 'Kisan Agro Traders',
     parent: 'Sundry Debtors',
-    gstin: null,
+    gstin: DEALER_GSTIN,
     openingBalance: '0.00',
     closingBalance,
     asOf: '2026-09-28',
@@ -142,6 +151,14 @@ beforeAll(async () => {
   exec = await createTestPrincipal('executive', [1, 2, 3, 4]);
   accounts = await createTestPrincipal('accounts', [1]);
   gm = await createTestPrincipal('general_manager', [1]);
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, gstin, created_by)
+        values (${DEALER}, 'dealer', ${`G5 read again dealer ${RUN}`}, ${DEALER_GSTIN}, ${exec.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${DEALER}, 1, ${exec.id}, ${exec.id})`;
+    }),
+  );
   connector = await executeCommand(
     exec,
     { entityIds: [1, 2, 3, 4] },
@@ -229,6 +246,39 @@ describe('tally.company.read_again', () => {
       lastAlterId: 0,
       reason: 'Tally was restored from the backup of last Monday',
     });
+  });
+
+  it("still counts the company as synced before the new reading's first batch, so the dealer's outstanding stays Tally's", async () => {
+    expect(await cursorOf(COMPANY)).toEqual({ lastAlterId: 0, generation: 1 });
+    // Company 1 is synced by other suites' connectors too: within this transaction, rolled back,
+    // theirs are set aside, so only this run's company read again answers.
+    const seen = await asMigrator(async (m) => {
+      let answer: { synced: boolean; fromTally: boolean; outstanding: string } | undefined;
+      await m
+        .begin(async (tx) => {
+          await tx`update tally_cursors set last_alter_id = 0, generation = 0
+                    where entity_id = 1 and tally_company <> ${COMPANY}`;
+          await tx`select set_config('app.user_id', ${accounts.id}, true),
+                          set_config('app.entity_ids', '{1}', true),
+                          set_config('app.role', 'accounts', true)`;
+          const [row] = await tx<{ synced: boolean; from_tally: boolean; outstanding: string }[]>`
+            select app.tally_company_synced(1::smallint) as synced,
+                   app.dealer_outstanding_from_tally(1::smallint, ${DEALER}::uuid) as from_tally,
+                   p.outstanding::numeric(14, 2)::text as outstanding
+              from app.dealer_credit_position(1::smallint, ${DEALER}::uuid, null) p`;
+          answer =
+            row === undefined
+              ? undefined
+              : { synced: row.synced, fromTally: row.from_tally, outstanding: row.outstanding };
+          throw new Error('rolled back');
+        })
+        .catch((e: unknown) => {
+          if (!(e instanceof Error) || e.message !== 'rolled back') throw e;
+        });
+      return answer;
+    });
+    // Tally's ledger balance of -5,000 is what the dealer owes.
+    expect(seen).toEqual({ synced: true, fromTally: true, outstanding: '5000.00' });
   });
 
   it('replaces what is read again whatever its AlterID, and reverses only what changed', async () => {

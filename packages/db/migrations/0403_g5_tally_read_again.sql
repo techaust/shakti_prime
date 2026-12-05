@@ -270,3 +270,18 @@ $$;
 revoke execute on function app.tally_company_read_again(smallint, text) from public, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.tally_company_read_again(smallint, text) to app_user;
+--> statement-breakpoint
+
+-- 5. TC3's app.tally_company_synced() (0400's text, G5): a company read again still counts as
+--    synced while its cursor stands at 0 under the new reading, so its dealers' outstanding stays
+--    Tally's until the first batch of that reading arrives. Here rather than in 0400, since the
+--    `generation` column comes in 0402. Grants stay as they were (`create or replace` keeps them).
+create or replace function app.tally_company_synced(p_entity smallint) returns boolean
+  language sql stable security definer set search_path = '' as $$
+  select app.user_id() is not null
+     and p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))
+     -- G5: a Tally connector executes only its routes' definers.
+     and coalesce(pg_catalog.current_setting('app.role', true), '') <> 'system:tally_connector'
+     and exists (select 1 from public.tally_cursors c
+                  where c.entity_id = p_entity and (c.last_alter_id > 0 or c.generation > 0))
+$$;
