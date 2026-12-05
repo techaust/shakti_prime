@@ -36,10 +36,16 @@ export interface FieldFixture {
   nextId(): string;
   /** A person of the company with a staff record (for a check-in), not yet with a phone. */
   person(roleKey: StaffRoleKey, name: string): Promise<{ userId: string }>;
+  /**
+   * A confirmed order of a new customer (or of `accountId`, a customer the company already knows)
+   * with its project: a farmer pump's standard one, or a PM Surya Ghar rooftop with `surya_ghar`.
+   */
   job(options: {
     assignees: readonly string[];
     steps: readonly string[];
     state?: 'active' | 'on_hold';
+    accountId?: string;
+    flow?: 'standard' | 'surya_ghar';
   }): Promise<FieldJob>;
   assign(job: FieldJob, personId: string): Promise<void>;
   unassign(job: FieldJob, personId: string): Promise<void>;
@@ -76,6 +82,13 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
         await tx`set local session_replication_role = replica`;
         const orders = tx`select id from sales_orders where price_list_id = ${priceList}`;
         const projects = tx`select id from projects where sales_order_id in (${orders})`;
+        await tx`delete from document_intakes where project_id in (${projects})`;
+        await tx`delete from document_requests where project_id in (${projects})`;
+        await tx`delete from discom_packs where project_id in (${projects})`;
+        await tx`delete from subsidy_gate_events where project_id in (${projects})`;
+        await tx`delete from subsidy_gates where project_id in (${projects})`;
+        await tx`delete from subsidy_applications where project_id in (${projects})`;
+        await tx`delete from project_handovers where project_id in (${projects})`;
         await tx`delete from survey_photos where project_id in (${projects})`;
         await tx`delete from surveys where project_id in (${projects})`;
         await tx`delete from project_signatures where project_id in (${projects})`;
@@ -88,6 +101,10 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
         await tx`delete from projects where sales_order_id in (${orders})`;
         await tx`delete from sales_orders where price_list_id = ${priceList}`;
         await tx`delete from customer_sites where id::text like ${`${prefix}%`}`;
+        const accounts = tx`select id from accounts where id::text like ${`${prefix}%`}`;
+        await tx`delete from identity_documents where account_id in (${accounts})`;
+        await tx`delete from documents where account_id in (${accounts})`;
+        await tx`delete from files where account_id in (${accounts})`;
         await tx`delete from account_entities where account_id::text like ${`${prefix}%`}`;
         await tx`delete from accounts where id::text like ${`${prefix}%`}`;
         await tx`delete from price_lists where id = ${priceList}`;
@@ -126,8 +143,9 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
       );
       return { userId: user.id };
     },
-    async job({ assignees, steps, state = 'active' }) {
-      const account = nextId();
+    async job({ assignees, steps, state = 'active', accountId, flow = 'standard' }) {
+      const account = accountId ?? nextId();
+      const rooftop = flow === 'surya_ghar';
       const site = nextId();
       const order = nextId();
       const project = nextId();
@@ -135,12 +153,14 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
       const by = office.id;
       await asMigrator((m) =>
         m.begin(async (tx) => {
-          await tx`insert into accounts (id, type, name, created_by)
-            values (${account}, 'farm', 'g4 field customer', ${by})`;
-          await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
-            values (${nextId()}, ${account}, ${entityId}, ${by}, ${teamId}, ${by})`;
+          if (accountId === undefined) {
+            await tx`insert into accounts (id, type, name, created_by)
+              values (${account}, 'farm', 'g4 field customer', ${by})`;
+            await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+              values (${nextId()}, ${account}, ${entityId}, ${by}, ${teamId}, ${by})`;
+          }
           await tx`insert into customer_sites (id, account_id, type, village, pin, created_by)
-            values (${site}, ${account}, 'borewell', 'g4 field village', '302001', ${by})`;
+            values (${site}, ${account}, ${rooftop ? 'rooftop' : 'borewell'}, 'g4 field village', '302001', ${by})`;
           await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
                      price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
                      tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
@@ -150,7 +170,8 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
           await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
                      segment, scheme, flow, state, owner_id, created_by)
             values (${project}, ${entityId}, ${`G4/PRJ/2098-99/${inLetters(project.slice(-6))}`}, '2098-99',
-                    ${order}, ${account}, ${site}, 'farmer_pumps', 'none', 'standard', ${state}, ${by}, ${by})`;
+                    ${order}, ${account}, ${site}, ${rooftop ? 'residential_rooftop' : 'farmer_pumps'},
+                    ${rooftop ? 'pm_surya_ghar' : 'none'}, ${flow}, ${state}, ${by}, ${by})`;
           for (const [i, key] of steps.entries()) {
             await tx`insert into project_milestones (id, entity_id, project_id, position, key)
               values (${ids[key] ?? ''}, ${entityId}, ${project}, ${i + 1}, ${key})`;
@@ -191,7 +212,9 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
     async survey(job, engineerId) {
       const id = nextId();
       await asMigrator(
-        (m) => m`insert into surveys (id, entity_id, project_id, kind, engineer_id, answers_json, created_by)
+        (
+          m,
+        ) => m`insert into surveys (id, entity_id, project_id, kind, engineer_id, answers_json, created_by)
           values (${id}, ${entityId}, ${job.id}, 'pump', ${engineerId}, '{}'::jsonb, ${office.id})`,
       );
       return id;
@@ -199,7 +222,9 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
     async checklist(version) {
       const id = newId();
       await asMigrator(
-        (m) => m`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
+        (
+          m,
+        ) => m`insert into checklists (id, entity_id, segment, step_key, version, items_json, published_by)
           values (${id}, ${entityId}, 'farmer_pumps', ${qcStep}, ${version},
                   '[{"key": "earthing", "label": "Earthing done", "kind": "yes_no", "min": null, "max": null}]'::jsonb,
                   ${office.id})`,
@@ -210,7 +235,9 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
       // An id of its own, since the outbox keeps every earlier run's events.
       const id = newId();
       await asMigrator(
-        (m) => m`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
+        (
+          m,
+        ) => m`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
                    state, consignment_value, departed_at, driver_name, created_by)
           values (${id}, ${entityId}, ${700_000 + ((serial += 1) % 100_000)}, 'delivery', ${job.orderId}, ${hub},
                   'in_transit', 0, now(), 'G4 field driver', ${office.id})`,
