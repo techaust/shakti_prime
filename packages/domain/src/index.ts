@@ -332,6 +332,13 @@ export {
   readStockOnHand,
 } from './queries/inventory/reports';
 export { searchSerials } from './queries/inventory/serial-search';
+// G3's Phase 3 alerts: the counts and the ledger check the hourly jobs check reads (g3-phase3-exit).
+export {
+  readStockAlertCounts,
+  readStockLedgerMismatches,
+  type StockAlertCounts,
+  type StockLedgerMismatch,
+} from './queries/platform/stock-alert-counts';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
 export { readDispatchGates } from './queries/inventory/dispatch-gates';

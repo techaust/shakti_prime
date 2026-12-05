@@ -49,6 +49,12 @@ export const ALERT_NAMES = [
   'ai.spend_high',
   'ai.provider_failing',
   'voice.spend_high',
+  // G3's Phase 3 alerts (g3-phase3-exit): dispatches in transit on a lapsed e-way bill, holds
+  // ending in bulk, backorders waiting 14 days, and the nightly ledger check finding a difference.
+  'stock.eway_lapsed',
+  'stock.reservations_lapsing',
+  'stock.backorder_old',
+  'stock.ledger_mismatch',
   // TC2: a Tally connector silent for thirty minutes, or holding rows it could not send.
   'tally.connector.silent',
   'tally.connector.rows_held',
