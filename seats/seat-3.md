@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 05-12-2026 02:41 UTC
+updated: 05-12-2026 04:29 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -266,3 +266,11 @@ run_file: docs/runs/phase5/hr4-ca-export.md
 wait_for: report: hr4-ca-export ahead-prepped
 done_when: report: hr4-ca-export ahead-prepped on R2's final head
 note: After lane 382 reports, and once prep/r2-returns-surplus has "report: r2-returns-surplus ahead-prepped" (seat 1, lane 383), take R2's final head in by a merge commit. R2's later commits are a budget change (1a0cd4b3f: /inventory/dispatch/[id] 225, documents./leads 54, the picking page back to main's 215) and its run file only. js-budget.json will conflict on /inventory/dispatch/[id] and documents./leads, where you and R2 raised the same entries. Resolve each to R2's reason with your raise's sentence after it, at the higher figure: dispatch 225 (your 224.7 is under it: say "with HR4's menu entry, 224.7 kB on R2's head, under the same 225"), /leads 54 (your 53.9 under the same 54). Check the JSON parses and Prettier passes. Then run part 4 again, plus leads.spec.ts on each project on a fresh database (no pictures change: the merge is budget and documents only; if any picture or code changed, run the full journeys again). Add to the Integration entry, the final tree, then "report: hr4-ca-export ahead-prepped on R2's final head", pushed to prep/hr4-ca-export only. At most 1 agent on this seat.
+
+lane: 387
+role: review
+branch: fix/inbox-identity-mask
+run_file: docs/runs/phase3/inbox-identity-mask.md
+wait_for: report: inbox-identity-mask done
+done_when: review: inbox-identity-mask done
+note: Tier A review of seat 2's build (another seat's work). Read the brief and the report, then the diff from origin/main (the pnpm-workspace.yaml lines are #385's glob entry, merged in). Check hardest: (1) nothing a worker reads is masked: wa_id, from, message ids, phone and email answers, timestamps and amounts, and a 12-digit Indian mobile (91 followed by ten digits) that passes the Verhoeff check is never touched outside a typed-text path; (2) every free-text path the workers read is covered (read the WhatsApp worker and the two lead importers yourself, not only the report's list), including message types the worker ignores; (3) the signature check, the sha256 and the event id still read the raw delivery; (4) Process again and the importers work on the masked payload; (5) no log line, Sentry event or audit row carries payload text; (6) Exotel and LiveKit really carry no typed text. Run pnpm test:security and the web unit tests on your own Postgres, through heavy.sh. Write the findings table into the Review section and commit "review: inbox-identity-mask done". At most 1 agent on this seat.
