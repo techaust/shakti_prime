@@ -36,6 +36,8 @@ export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
+// G3: the registry of restricted reads, which the Phase 3 isolation sweep reads.
+export * from './restricted-reads';
 // DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
 export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
 export type {
@@ -47,6 +49,17 @@ export type {
 /** The seed, so a test can prove a re-run keeps what an Executive changed (docs/05-database.md §9). */
 export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
+// G4: a phase's isolation sweep, shared with G3's and G5's.
+export {
+  SWEEP_POOLS,
+  asPrincipalOn,
+  forbiddenFields,
+  isPersonOwn,
+  sweepPrincipals,
+  withoutContextOn,
+  type SweepPool,
+  type SweepPrincipal,
+} from './sweep';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
