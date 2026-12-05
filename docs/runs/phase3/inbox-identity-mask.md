@@ -137,6 +137,15 @@ Tier A review of seat 2's build: the brief, the report and `git diff origin/main
 
 **Tests.** The unit file's whole-delivery equality and its byte-for-byte identity cases can fail. The web case was checked failing by the builder with the mask removed. The Lead Ads web case (`lead-ingest.test.ts`) asserts that an ids-only delivery lacks digits it never held, and that the note is masked, which the runner already did before this slice: it would pass with Lead Ads' `maskText` removed. That `maskText` is proven only by the unit test. This is not a defect, since the delivery has no answers to mask.
 
-**Checks run.** Pending: written before the suites, so this section survives a VM restart.
+**Checks run** (on the slot's own Postgres, 54331, recreated empty before the review, each through `heavy.sh`, one at a time):
+- `pnpm test:security`, first run: db `Test Files 1 failed | 98 passed (99)`, `Tests 1 failed | 3088 passed (3089)`. The failure was `fail-closed.test.ts > pin_codes returns zero rows when the context has an empty entity scope` (`expected 0 to be greater than 0`). Turbo then stopped before domain and web.
+  - The test expects a shared table to hold rows, but on a fresh database `pin_codes` has none until another file leaves some. The slice touches nothing in `packages/db`, so this is an order-dependent test on `main`, not this slice's defect.
+  - The file alone afterwards: `376 passed (376)`. The db suite again: `Test Files 99 passed (99)`, `Tests 3089 passed (3089)`.
+  - For the lead: the test fails on a freshly created database whenever it runs before a file that inserts a PIN code.
+- Domain and web security suites (`turbo run test:security --continue --filter=@shakti/domain --filter=web`): domain `Test Files 162 passed (162)`, `Tests 2445 passed (2445)`; web `Test Files 61 passed (61)`, `Tests 646 passed | 2 skipped (648)`; `Tasks: 3 successful, 3 total`.
+- Web unit tests (`pnpm --filter web exec vitest run`): `Test Files 213 passed (213)`, `Tests 1566 passed | 1 skipped (1567)`.
+- Finding 1's proof: the `node` script described in that row, kept in the session's scratchpad. It is not part of the slice.
+
+**Verdict.** Finding 1 (high) blocks the merge until the lead decides the checksum's form, since the brief prescribed the plain hash. Findings 2 to 4 are follow-ups.
 
 **Not checked.** No journeys: the slice has no screen or journey spec, and none can sign in in this session. I did not check Meta's real byte layout against a live delivery for finding 1: the proof used the fixture's shape, compact as `JSON.stringify` writes it.
