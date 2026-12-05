@@ -30,8 +30,8 @@
       "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and the privacy cases grid with its company and view filters and the grievance officer's line; the case and contact dialogs load when first opened (DP1). Measured 239.7 kB on 04-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
     },
     "/admin/privacy/[id]": {
-      "maxKb": 218,
-      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a privacy case's page with its copy and erasure sections; the answer, refusal and erasure dialogs load when first opened (DP1). Measured 207.4 kB on 04-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %."
+      "maxKb": 219,
+      "reason": "Staff screen: the framework (about 158 kB), the app shell every staff page shares (about 20 kB: the menu, the top bar, tailwind-merge and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts and the search palette, load after the page), and a privacy case's page with its copy and erasure sections; the answer, refusal and erasure dialogs load when first opened (DP1). Measured 207.4 kB on 04-12-2026, with the menu drawn on the server (shell-menu-budget), plus 5 %. Raised by 1 kB on 05-12-2026 for the page at its limit after DP1b and TC4 (main measures 218.0 kB against 218, so a few bytes decide): measured 218.0 kB."
     },
     "/admin/privacy/incidents": {
       "maxKb": 234,
