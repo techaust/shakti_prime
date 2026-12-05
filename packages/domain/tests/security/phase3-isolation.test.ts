@@ -260,7 +260,10 @@ beforeAll(async () => {
   ids.tracked = await freshItem(w, true);
 
   // A supplier's quote, a receipt at its rate, and stock gained at a cost of its own.
-  const today = new Date().toISOString().slice(0, 10);
+  // Valid from today in India for a week: a quote valid for the UTC day alone has already ended
+  // once India's day has turned (after 18:30 UTC).
+  const today = todayIst();
+  const weekOn = new Date(Date.parse(today) + 7 * 86_400_000).toISOString().slice(0, 10);
   ids.quote = (
     await act<{ id: string }>(manager, recordVendorQuote, {
       vendorId: vendor,
@@ -268,7 +271,7 @@ beforeAll(async () => {
       entityId: E,
       rate: QUOTE_RATE,
       validFrom: today,
-      validUntil: today,
+      validUntil: weekOn,
     })
   ).id;
   const received = await receivedOrder(w, [{ itemId: ids.pump, qty: '3', rate: RECEIPT_RATE }]);
