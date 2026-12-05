@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 04-12-2026 21:15 UTC
+updated: 05-12-2026 01:21 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 279
@@ -235,3 +235,11 @@ run_file: docs/runs/phase7/dp1b-privacy-coverage.md
 wait_for: chore(budget): dp1b-privacy-coverage's three pages on F5's head
 done_when: report: dp1b-privacy-coverage ahead-prepped
 note: Continue lane 371's ahead-prep from where it blocked; do not merge again. The lead raised the three budgets on the branch (3664470b4: /admin/integrations 253, /admin/users 247, /projects/cmc 220, each with its measure). Pull the branch, run part 4 again, then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database), and write the Integration entry naming both merge commits, the migration number, each redefinition checked, the pictures changed and the final tree. The home-executive picture's "AI spending today" changes across IST midnight (18:30 UTC); it is past that now, so a failure there is real: report it. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
+
+lane: 380
+role: build
+branch: feat/g4-phase4-exit
+run_file: docs/runs/phase4/g4-phase4-exit.md
+wait_for: none
+done_when: report: g4-phase4-exit done
+note: Tier A (sweeps, alerts, migrations). Every Phase 4 slice has merged (J8, J10, J11, F3, F5 included), so the build lane is open. First take origin/main into the branch by a merge commit (never a rebase), then fetch origin/fix/glob-advisory and merge it too if #385 has not merged yet (CI's audit fails without it). Read each Phase 4 run file on main and build on the merged names (say in the report wherever a name differs from the brief). The lead's answers, final: (1) no leftovers follow-on or other pushable stock command is queued in this push, so point 2 takes its stated fallback (stock_insufficient through answerFailure() in the domain suite; the end-to-end case is a row in exit-gate-actions; nothing added to SYNC_REGISTRY). (2) G3 merges after G4 (it waits for H4 and R2), so G4 writes the sweep helpers in the shape G3 and G5 reuse and takes the next INCIDENTS and exit-gate-actions section numbers on main; G3 numbers after it. (3) Every other "lead to confirm" stands as the lead confirmed on 01-12. Number migrations after main's last (0386 is DP1b's in the queue; use 0392+ so the lead's renumbering is simple). A page over its js-budget: report the measures, the lead raises them. Journeys: seats can sign in now (DECISIONS 28-11); run the journeys you write and touch on a fresh database, but no Linux baselines (the lead's ahead-prep does those). Early check after the sweeps' first suite. Usage reading is stale: at most 2 agents on this seat. The review will be on seat 2.
