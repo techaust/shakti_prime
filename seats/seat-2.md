@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 05-12-2026 05:17 UTC
+updated: 05-12-2026 06:25 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -224,3 +224,11 @@ note: Fix round on seat 3's review (all four findings). The lead's decisions, fi
 (3) Low: walk every string of a Flow's parsed answers at any depth except the top-level flow_token, with a nested case.
 (4) Low: align with the command runner's rule: a number written after a "+" is a phone and stays unmasked in a lead-form answer; a bare 12-digit run that passes the check is masked as now. Test both. Record it under the run file's decisions, not as an assumption.
 Then pnpm typecheck, the folder's lint, the web unit tests, pnpm test:security, format:check, the documents (SECURITY §5, DATABASE's webhook_inbox cell: the checksum is of the masked payload), commit "report: inbox-identity-mask fixes" and push. At most 1 agent on this seat.
+
+lane: 391
+role: build
+branch: feat/g4-phase4-exit
+run_file: docs/runs/phase4/g4-phase4-exit.md
+wait_for: none
+done_when: report: g4-phase4-exit done
+note: Taking over G4's build from seat 4 (lane 380, taken back by the lead: no push since its early check at 03:36 UTC). Start from origin/feat/g4-phase4-exit (ad0c60a6e, "report: g4-phase4-exit early check"). Read the brief, lane 380's answers (below) and the early-check report (what is built, the open schedule_slots plan, the observations), and carry on to done. If seat 4 later pushes "wip: g4-phase4-exit stopped by the lead", fetch it and take it in by a merge commit, keeping the better of each file where you both changed it. Lane 380's answers, final: (1) no pushable stock command is queued, so point 2 takes its fallback; (2) G3 merges after G4, so G4's sweep helpers are shaped for G3 and G5, and G4 takes the next INCIDENTS and exit-gate-actions section numbers; (3) every other "lead to confirm" stands as confirmed on 01-12. Before going on, take origin/main in by a merge commit (DP1b, AG3 and H4 are landing; renumber your migrations after main's last, journal times after its). The webhook_inbox observation is being fixed in fix/inbox-identity-mask (your own lane, done): G4 does not test the inbox. A page over its js-budget: report the measures. Journeys you write or touch: run them on a fresh database; no Linux baselines. Push after every commit. At most 1 agent on this seat (the account must last until Mon 07-12 15:00 UTC); the review will be on another seat.
