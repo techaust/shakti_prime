@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 05-12-2026 06:09 UTC
+updated: 05-12-2026 07:21 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -203,3 +203,11 @@ run_file: docs/runs/phase6/g6-phase6-exit.md
 wait_for: none
 done_when: report: g6-phase6-exit done
 note: Tier A. Every Phase 6 slice has merged (AU1, RP1a, RP1b, AG1, AG2, AG3 #386, VC1), so the build lane is open; point 0 does not arise (RP1b is on main). First take origin/main into the branch by a merge commit (never a rebase). Read each Phase 6 run file on main and build on the merged names (say in the report wherever a name differs from the brief). Every "lead to confirm" stands as the lead confirmed on 01-12 (the run file's header), each with its first option. G6 changes checks files (agent-evals.yml, automerge.yml, the live eval scripts, the agents' sets): keep each change exactly as the brief describes, since the owner's checks-ok reads them; no other checks file. Number migrations after main's last (DP1b, AG3 and the chain's slices are landing: use 0400+, the lead renumbers). No live vendor call in a test; the live evals run only in their workflow. A page over its js-budget: report the measures. Journeys: run those you write or touch on a fresh database; no Linux baselines (the lead's ahead-prep). Early check after the refusal sweep and the injection sets. At most 2 agents on this seat. The review will be on another seat.
+
+lane: 393
+role: build
+branch: feat/g6-phase6-exit
+run_file: docs/runs/phase6/g6-phase6-exit.md
+wait_for: none
+done_when: report: g6-phase6-exit done
+note: continue. The lead read the early check (9f69fa3af) and both workflow diffs: they stand as pushed (the key only in the eval step, SENTRY_DSN only in the alert job's last step, no cache in either secret job, no fork run, SHAs pinned; the gate after the checks-ok and update rules). Decisions 1 to 7 are accepted as you took them, including the alert as a job of its own, starting the evals on a branch whose evals never ran, the 90-minute timeout and the guard test limited to the Phase 6 action types. The Chief's filter finding (point 8) takes option (a): the lead builds a follow-up, fix/chief-filter-imperatives, which changes AG3's filter (refusing imperatives, and matching name words against whole names). G6 does not touch the filter: keep CHIEF_OPEN_FINDINGS exactly as pushed, and whichever of the two merges second drops those entries at its integration (the lead does it). Points 10 and 11 stand as confirmed on 01-12 (the header): build both, with EXPLAIN (ANALYZE) under RLS for their lists and help files if a page needs one (no new menu entry). Then points 12 to 14. The spend ceiling (₹350 a night) goes to the owner in the PR body, not in code beyond AGENT_EVAL_RULE. Journeys you write or touch: run them on a fresh database; no Linux baselines. Number any migration 0410+. A page over its js-budget: report the measures. Push after every commit. At most 2 agents on this seat; the review will be on another seat.
