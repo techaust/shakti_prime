@@ -223,17 +223,20 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 ### B5. Stock and dispatch (STOCK) — needed before Phase 3
 
 **STOCK-1 · Stock in Tally and valuation practice** — Accounts, CA
+- *Today:* stock reports flag an item held with no movement for 180 days, and the Inventory overview counts such items; the number can be changed.
 - *Needed:* whether stock is kept in Tally for each company, how it is valued today, and who does the month-end count.
 
 **STOCK-2 · Negative average cost** — Accounts, CA
 - *Context:* stock cost is worked out as a moving average. After a return while the stock count is below zero, the average can come out negative.
 - *Options:* allow it and correct it at the next purchase; or stop the movement until stock is corrected; or hold the last positive average.
 - *Today:* the cost fields accept any value, including a negative one, until this is decided.
+- *Also needed:* when goods go back to a supplier after a receipt, whether they should leave stock at the receipt's purchase rate or at the average cost (today: at the average cost, which the return leaves as it was).
 
 **STOCK-3 · E-way bill practice and threshold** — Accounts
 - *Context:* a dispatch above the e-way bill threshold cannot leave "ready" until the e-way bill number, validity and vehicle are entered.
 - *Today:* the threshold is ₹50,000 and can be changed; the people who sent a dispatch and the Inventory Managers are warned 6 hours before its e-way bill lapses on the road, and again once it has lapsed.
 - *Needed:* confirmation of the threshold, who generates e-way bills (in Tally or on the portal), whether e-invoicing applies to any company, and whether a stock transfer between the company's own godowns counts its value with GST for the threshold (today a transfer is counted at the stock's average cost, without GST).
+- *Today, goods back to a supplier:* a supplier return above the threshold needs its e-way bill and vehicle too, its value worked out at the receipt's rate with GST.
 
 **STOCK-4 · How long stock is held for an order** — Accounts, Owner
 - *Context:* when a sales order is confirmed, stock is set aside for its lines. A hold on an order that is never dispatched should end, so the stock can be sold to someone else.

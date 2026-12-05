@@ -601,6 +601,56 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // R2 returns and leftover stock: making, receiving, deciding, sending and cancelling a return,
+  // and logging, using, putting back and writing off leftovers, are people's work at the hub.
+  'inventory.return.create': {
+    entityId: 1,
+    kind: 'customer',
+    dispatchId: newId(),
+    reason: 'Refused return',
+    lines: [{ sourceLineId: newId(), qty: '1' }],
+  },
+  'inventory.return.update': {
+    entityId: 1,
+    returnId: newId(),
+    kind: 'supplier',
+    reason: 'Refused return',
+  },
+  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.dispose': {
+    entityId: 1,
+    returnId: newId(),
+    lineId: newId(),
+    decision: 'scrapped',
+    qty: '1',
+    note: 'Refused write-off',
+  },
+  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.cancel': {
+    entityId: 1,
+    returnId: newId(),
+    kind: 'customer',
+    reason: 'Refused cancel',
+  },
+  'inventory.surplus.log': {
+    entityId: 1,
+    source: 'dispatch',
+    dispatchId: newId(),
+    lines: [{ itemId: newId(), qty: '1' }],
+  },
+  'inventory.surplus.reuse': {
+    entityId: 1,
+    dispatchId: newId(),
+    lineId: newId(),
+    lots: [{ lotId: newId(), qty: '1' }],
+  },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.scrap': {
+    entityId: 1,
+    lotId: newId(),
+    qty: '1',
+    reason: 'Refused write-off',
+  },
   // J8: a serial's DCR certificate number is corrected by a person.
   'inventory.serial.dcr_certificate.set': {
     entityId: 1,
@@ -924,6 +974,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // RP1a: a report's audited download.
   'reports.report.export': { report: 'funnel', entityId: 1, filters: {} },
+  // H4: a stock report's audited download.
+  'inventory.report.export': { report: 'backorders', entityId: 1, filters: {} },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
@@ -1017,6 +1069,17 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
+  // HR4: the monthly sheet for the CA is made, recorded and downloaded by people alone.
+  'hr.salary_sheet.issue': { entityId: 1, month: '2026-01', seenVersion: 0 },
+  'hr.salary_sheet.file.record': {
+    entityId: 1,
+    sheetId: newId(),
+    bucket: 'test',
+    name: 'sheet.xlsx',
+    size: 1,
+    sha256: 'a'.repeat(64),
+  },
+  'hr.salary_sheet.download': { entityId: 1, month: '2026-10', sheetId: newId() },
   // HR2: a correction of a day and a review of check-ins are people's alone.
   'hr.regularisation.request': {
     employeeId: newId(),
@@ -2017,6 +2080,65 @@ describe('the Caller Co-pilot’s commands', () => {
     }
     expect(held).not.toContain('calls.dial');
     expect(held).not.toContain('calls.recording.listen');
+  });
+});
+
+/**
+ * The Chief of Staff's briefing (AG3, docs/runs/phase6/ag3-chief-of-staff.md points 3 and 7): only
+ * the Chief records a briefing (`agents.briefing.write`, its alone), and only for a run it recorded
+ * itself; every other agent and the workers are refused. The Chief holds `reports.read` and its
+ * agent-only write beside its declared reads, and never `finance.read`, a cost or a rate grant.
+ */
+describe('the Chief of Staff’s briefing', () => {
+  const byName = commands as Record<string, AnyCommand>;
+  const BRIEFING = {
+    entityId: 1,
+    briefingDate: '2000-01-02',
+    narrative: 'Nothing is waiting this morning.',
+    facts: {},
+    agentRunId: newId(),
+  };
+
+  it('has a valid input, and is registered', () => {
+    expect(byName['agents.briefing.record']?.input.safeParse(BRIEFING).success).toBe(true);
+  });
+
+  for (const role of SERVICES) {
+    it(`${role} is refused a briefing of a run it did not record`, async () => {
+      const command = byName['agents.briefing.record'];
+      if (command === undefined) throw new Error('agents.briefing.record is not registered');
+      const error: unknown = await asPrincipal(principalFor(role, [1]), (context) =>
+        runCommand(command, { context, audit, outbox }, BRIEFING),
+      ).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect({ role, error }).toMatchObject({ role, error: { code: 'forbidden' } });
+    });
+  }
+
+  it('gives agents.briefing.write to the Chief alone, and the Chief none of the forbidden grants', () => {
+    for (const role of SERVICES) {
+      const holds = grantsOf(role).some((g) => g.key === 'agents.briefing.write');
+      expect({ role, holds }).toEqual({ role, holds: role === 'agent:chief' });
+    }
+    const held = AGENT_MATRIX['agent:chief'].map((g) => `${g.key}:${g.scope}`).sort();
+    expect(held).toEqual(
+      [
+        'agents.briefing.write:entity',
+        'crm.account.read:entity',
+        'crm.lead.read:entity',
+        'inventory.stock.read:entity',
+        'projects.read:entity',
+        'reports.read:entity',
+      ].sort(),
+    );
+    for (const key of AGENT_MATRIX['agent:chief'].map((g) => g.key)) {
+      expect({ key, forbidden: isRestricted(key) }).toEqual({ key, forbidden: false });
+    }
+    for (const key of ['finance.read', 'finance.cost.read', 'procurement.rate.read'] as const) {
+      expect(AGENT_MATRIX['agent:chief'].some((g) => g.key === key)).toBe(false);
+    }
   });
 });
 

@@ -23,6 +23,8 @@ export const ACTION_TYPE_NAMES: Readonly<Record<string, ActionTypeNameKey>> = {
   // The Caller Co-pilot (A2).
   'crm.lead.qualification.set': 'qualificationSet',
   'messaging.template.request': 'templateRequest',
+  // AG3: the Chief of Staff's morning briefing.
+  'agents.briefing.compose': 'briefingCompose',
   // AG1: the Sizing & Quote agent.
   'sales.quote.create': 'quoteCreate',
   // AG2 the Project Orchestrator.

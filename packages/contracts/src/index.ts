@@ -8,6 +8,8 @@ export * from './agent-principals';
 export * from './agents';
 export * from './triage';
 export * from './copilot';
+// AG3: the Chief of Staff's morning briefing.
+export * from './chief';
 export * from './concierge';
 // G2 shadow review pack
 export * from './shadow-pack';
@@ -37,6 +39,10 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// R2 returns and the surplus pool
+export * from './inventory/returns';
+// H4 the Inventory home, stock reports and serials in ⌘K
+export * from './inventory/reports';
 // J8 DCR/ALMM and loan gates on dispatch
 export * from './inventory/dcr';
 export * from './catalogue/serial-pattern';
@@ -51,6 +57,8 @@ export * from './hr/attendance';
 export * from './hr/incentives';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export * from './hr/attendance-review';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export * from './hr/salary-sheets';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
@@ -175,5 +183,7 @@ export * from './crm/loans';
 export * from './help';
 // DP1 privacy rights requests and incidents (docs/runs/phase7/dp1-privacy-rights.md).
 export * from './privacy/index';
+// DP1b: the privacy coverage register (docs/runs/phase7/dp1b-privacy-coverage.md).
+export * from './privacy/coverage';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

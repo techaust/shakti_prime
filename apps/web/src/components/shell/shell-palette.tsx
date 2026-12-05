@@ -144,6 +144,16 @@ export function ShellPalette({
           icon: <ShoppingCart aria-hidden />,
           onSelect: go,
         };
+      // H4: a serial by its last characters, drawn with the stock screen's own menu icon.
+      case 'serial':
+        return {
+          id: entry.id,
+          label: entry.hit.serialNo,
+          hint: t('paletteSerial', { item: entry.hit.itemName }),
+          keywords: [entry.hit.serialNo],
+          icon: <MenuIcon sprite={iconSprite} id="inventory-stock" />,
+          onSelect: go,
+        };
       case 'person':
         return {
           id: entry.id,

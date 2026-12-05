@@ -110,6 +110,7 @@ describe('GET /api/v1/admin/integrations (docs/06-api.md §3.7)', () => {
       'ask-conversations-purge',
       'audit-logs-detach',
       'audit-logs-partitions',
+      'chief-briefings-purge',
       'idempotency-keys-purge',
       'outbox-events-purge',
       'whatsapp-messages-partitions',

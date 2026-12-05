@@ -148,6 +148,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     inbox_items: { i: true, u: false },
     // AU1: a run's trace is written once and never changed; only the daily sweep removes it.
     agent_run_traces: { i: true, u: false },
+    // AG3: written once by the Chief, never changed.
+    chief_briefings: { i: true, u: false },
     // A vault file changes only its state (indexed again or archived, a column grant, 0123); its
     // chunks are written only by the index job's definer (knowledge.test.ts).
     knowledge_files: { i: true, u: false },
@@ -280,6 +282,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // HR2: a request changes column by column (its decision), so it keeps its person, day, times
     // and reason; a decision on a check-in is append-only.
     regularisations: { i: true, u: false },
+    // HR4: a version, its lines and the runs it took are written by the HR4 definers alone and never
+    // changed but a version's file being recorded, once (salary-sheets.test.ts).
+    salary_sheets: { i: false, u: false },
+    salary_sheet_lines: { i: false, u: false },
+    salary_sheet_runs: { i: false, u: false },
     attendance_event_reviews: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
@@ -307,6 +314,12 @@ describe('app_user role (docs/05-database.md §3)', () => {
     delivery_challans: { i: false, u: false },
     eway_bills: { i: false, u: false },
     dispatch_costs: { i: false, u: false },
+    // R2: returns and leftover stock are written by the return and leftover definers alone
+    // (returns.test.ts).
+    stock_returns: { i: false, u: false },
+    stock_return_lines: { i: false, u: false },
+    stock_return_serials: { i: false, u: false },
+    surplus_pool: { i: false, u: false },
     // J1: a project and its steps are made only by app.create_project() and change only in their
     // state columns (column grants); the people on a project are added and removed as a set; a
     // published checklist never changes (projects.test.ts).
@@ -675,6 +688,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).
       'app.copilot_brief_started_at(smallint,uuid,timestamp with time zone,interval)',
+      // R2: what of an item stays with a customer of an order or dispatch, the one bound of a
+      // return and a leftover, read by the return source's screen.
+      'app.customer_item_left(uuid,uuid,uuid)',
       'app.customer_search_ids(text,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',
@@ -738,6 +754,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',
+      // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
+      // delivered still with the customer), the order page's Cancel order.
+      'app.order_dispatch_active(uuid)',
       // FN1: whether a reader reads an order's money (the proforma and milestone policies), and the
       // dispatch's payment gate.
       'app.order_dispatch_payment_gate(uuid)',
@@ -786,6 +805,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.recon_candidates(smallint,text,text)',
       // The catalogue and GST rates screens ask it before they offer a change (0072).
       'app.request_covers_group()',
+      // HR4: a month's people, attendance facts and money for the sheet for the CA, a version's
+      // claims and where the months begin, each with hr.export for the company, checked inside.
+      'app.salary_sheet_attendance(smallint,date)',
+      'app.salary_sheet_claims(uuid)',
+      'app.salary_sheet_first_month(smallint)',
+      'app.salary_sheet_money(smallint,date)',
+      'app.salary_sheet_people(smallint,date)',
       // J5: when the people on a visit are busy, and where the board's projects are.
       'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)',
       'app.schedule_site_points(uuid[])',

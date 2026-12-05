@@ -1,6 +1,6 @@
 {
-  "id": "7bc94623-24e1-46e5-9de5-89dd9020d578",
-  "prevId": "842c0515-c4b2-40f1-9892-9a39bcb9ad9d",
+  "id": "9747b607-6296-4289-9ea5-4fb458a83817",
+  "prevId": "3d0e10c1-93d7-4616-b2d5-8089f9df47eb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1980,7 +1980,7 @@
         },
         "agent_runs_filter_reason_check": {
           "name": "agent_runs_filter_reason_check",
-          "value": "\"agent_runs\".\"filter_reason\" in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours', 'choice_not_offered', 'quantity_out_of_bounds', 'line_out_of_sizing_bounds', 'amount_in_answer', 'cost_in_answer', 'quote_not_possible', 'unknown_slot')"
+          "value": "\"agent_runs\".\"filter_reason\" in ('unreadable_answer', 'unknown_pipeline', 'score_out_of_bounds', 'unknown_candidate', 'unknown_person', 'text_has_phone', 'text_has_identity_number', 'text_has_instruction', 'text_too_long', 'fact_out_of_bounds', 'task_outside_hours', 'template_not_allowed', 'unknown_outcome', 'reply_too_long', 'link_not_allowed', 'fact_not_grounded', 'text_has_promise', 'unknown_directive', 'reply_not_fixed_form', 'callback_outside_hours', 'choice_not_offered', 'quantity_out_of_bounds', 'line_out_of_sizing_bounds', 'amount_in_answer', 'cost_in_answer', 'quote_not_possible', 'unknown_slot', 'text_has_other_script')"
         },
         "agent_runs_filtered_check": {
           "name": "agent_runs_filtered_check",
@@ -4620,6 +4620,152 @@
         "checklists_items_check": {
           "name": "checklists_items_check",
           "value": "jsonb_typeof(\"checklists\".\"items_json\") = 'array' and jsonb_array_length(\"checklists\".\"items_json\") <= 40"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.chief_briefings": {
+      "name": "chief_briefings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "briefing_date": {
+          "name": "briefing_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "narrative": {
+          "name": "narrative",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "facts_json": {
+          "name": "facts_json",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "agent_run_id": {
+          "name": "agent_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "chief_briefings_created_idx": {
+          "name": "chief_briefings_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "chief_briefings_entity_id_entities_id_fk": {
+          "name": "chief_briefings_entity_id_entities_id_fk",
+          "tableFrom": "chief_briefings",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chief_briefings_created_by_principals_id_fk": {
+          "name": "chief_briefings_created_by_principals_id_fk",
+          "tableFrom": "chief_briefings",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chief_briefings_run_fk": {
+          "name": "chief_briefings_run_fk",
+          "tableFrom": "chief_briefings",
+          "tableTo": "agent_runs",
+          "columnsFrom": [
+            "agent_run_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "chief_briefings_entity_date_unique": {
+          "name": "chief_briefings_entity_date_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "entity_id",
+            "briefing_date"
+          ]
+        },
+        "chief_briefings_run_unique": {
+          "name": "chief_briefings_run_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "agent_run_id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chief_briefings_narrative_check": {
+          "name": "chief_briefings_narrative_check",
+          "value": "char_length(\"chief_briefings\".\"narrative\") between 1 and 600"
+        },
+        "chief_briefings_facts_check": {
+          "name": "chief_briefings_facts_check",
+          "value": "jsonb_typeof(\"chief_briefings\".\"facts_json\") = 'object' and pg_column_size(\"chief_briefings\".\"facts_json\") <= 2000"
         }
       },
       "isRLSEnabled": false
@@ -20580,7 +20726,7 @@
       "checkConstraints": {
         "notification_preferences_type_check": {
           "name": "notification_preferences_type_check",
-          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched')"
+          "value": "\"notification_preferences\".\"type\" is null or \"notification_preferences\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing')"
         },
         "notification_preferences_quiet_check": {
           "name": "notification_preferences_quiet_check",
@@ -20779,11 +20925,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched')"
+          "value": "\"notifications\".\"type\" in ('lead_assigned', 'duplicate_found', 'call_due', 'quote_expiring', 'first_call_late', 'enquiry_routed', 'order_credit_held', 'whatsapp_reply_waiting', 'quote_accepted', 'whatsapp_quote_expired', 'whatsapp_quote_not_sent', 'missed_call', 'enquiry_attached', 'loan_rejected', 'project_order_cancelled', 'reservation_expiring', 'payments_not_planned', 'reorder_drafted', 'po_mail_not_sent', 'eway_bill_lapsing', 'eway_bill_lapsed', 'agent_acted', 'agent_demoted', 'feedback_received', 'cmc_year_due', 'cmc_ending', 'project_step_late', 'visit_assigned', 'visit_cancelled', 'qc_rejected', 'material_dispatched', 'chief_briefing')"
         },
         "notifications_subject_type_check": {
           "name": "notifications_subject_type_check",
-          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert')"
+          "value": "\"notifications\".\"subject_type\" in ('opportunity', 'duplicate_candidate', 'task', 'quote', 'inbox_item', 'sales_order', 'whatsapp_thread', 'project', 'purchase_order', 'dispatch', 'agent_config', 'feedback', 'project_sla_alert', 'chief_briefing')"
         },
         "notifications_payload_check": {
           "name": "notifications_payload_check",
@@ -37746,178 +37892,6 @@
         "tally_connector_companies_name_check": {
           "name": "tally_connector_companies_name_check",
           "value": "char_length(\"tally_connector_companies\".\"tally_company\") between 1 and 120 and \"tally_connector_companies\".\"tally_company\" = btrim(\"tally_connector_companies\".\"tally_company\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.tally_connector_releases": {
-      "name": "tally_connector_releases",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "download_url": {
-          "name": "download_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "signature": {
-          "name": "signature",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "published_by": {
-          "name": "published_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "tally_connector_releases_published_by_idx": {
-          "name": "tally_connector_releases_published_by_idx",
-          "columns": [
-            {
-              "expression": "published_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "tally_connector_releases_published_by_principals_id_fk": {
-          "name": "tally_connector_releases_published_by_principals_id_fk",
-          "tableFrom": "tally_connector_releases",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "published_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "tally_connector_releases_version_unique": {
-          "name": "tally_connector_releases_version_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "version"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "tally_connector_releases_version_check": {
-          "name": "tally_connector_releases_version_check",
-          "value": "\"tally_connector_releases\".\"version\" ~ '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$'"
-        },
-        "tally_connector_releases_url_check": {
-          "name": "tally_connector_releases_url_check",
-          "value": "\"tally_connector_releases\".\"download_url\" = 'https://github.com/techaust/shakti_prime/releases/download/tally-connector-v'\n            || \"tally_connector_releases\".\"version\" || '/shakti-tally-connector.exe'"
-        },
-        "tally_connector_releases_sha256_check": {
-          "name": "tally_connector_releases_sha256_check",
-          "value": "\"tally_connector_releases\".\"sha256\" ~ '^[0-9a-f]{64}$'"
-        },
-        "tally_connector_releases_signature_check": {
-          "name": "tally_connector_releases_signature_check",
-          "value": "\"tally_connector_releases\".\"signature\" ~ '^[A-Za-z0-9+/]{86}==$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.tally_connector_update_reports": {
-      "name": "tally_connector_update_reports",
-      "schema": "",
-      "columns": {
-        "connector_id": {
-          "name": "connector_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "problem": {
-          "name": "problem",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "tally_connector_update_reports_connector_id_tally_connectors_id_fk": {
-          "name": "tally_connector_update_reports_connector_id_tally_connectors_id_fk",
-          "tableFrom": "tally_connector_update_reports",
-          "tableTo": "tally_connectors",
-          "columnsFrom": [
-            "connector_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "tally_connector_update_reports_version_check": {
-          "name": "tally_connector_update_reports_version_check",
-          "value": "\"tally_connector_update_reports\".\"version\" ~ '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$'"
-        },
-        "tally_connector_update_reports_problem_check": {
-          "name": "tally_connector_update_reports_problem_check",
-          "value": "\"tally_connector_update_reports\".\"problem\" in ('bad_url', 'bad_signature', 'download_failed', 'too_large', 'wrong_hash',\n                           'folder_unsafe', 'failed_to_start', 'no_heartbeat', 'rolled_back')"
         }
       },
       "isRLSEnabled": false

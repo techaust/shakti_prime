@@ -24,6 +24,7 @@ describe('the QStash schedules of an environment', () => {
       'project-reminders-production',
       'agent-demotion-production',
       'eway-watch-production',
+      'chief-briefing-production',
       'orchestrator-scan-production',
       'incentive-close-production',
     ]);
@@ -66,6 +67,7 @@ describe('the QStash schedules of an environment', () => {
       'project-reminders': 3,
       'agent-demotion': 3,
       'eway-watch': 0,
+      'chief-briefing': 3,
       'orchestrator-scan': 3,
       'incentive-close': 3,
     });

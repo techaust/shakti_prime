@@ -140,6 +140,10 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   // J11: a project's handover kit, stored by the render worker and read only with its handover, by
   // whoever reads the project (docs/03-roadmap-appendix/phase4.md §9.1).
   handover_kit_pdf: { write: needs('files.process', 'entity'), read: 'handover' },
+  // HR4: a company's month of salary inputs for the CA: made by the BOS and recorded through
+  // app.salary_sheet_attach_file() alone (no request uploads it), read only with hr.export
+  // (docs/03-roadmap-appendix/phase5.md §9.1).
+  salary_sheet: { write: null, read: 'hr.export' },
 };
 
 /** The answer `app.file_purpose_grant(purpose, access)` gives, in its own shape. */

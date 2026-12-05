@@ -1,4 +1,4 @@
-import { newId, type Principal, type RoleKey } from '@shakti/contracts';
+import { INVENTORY_HOME_FIGURES, newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
@@ -40,6 +40,8 @@ import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/co
 // G2 shadow review pack
 import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readBriefingCard } from '../../src/queries/agents/briefing-card';
+import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
 import { readSizingFacts, readSizingGate } from '../../src/ai/sizing/read-facts';
 import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
@@ -279,6 +281,14 @@ import {
   listIncentiveRules,
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
+// HR4 the monthly sheet for the CA
+import {
+  checkSalarySheetMonth,
+  listSalarySheets,
+  listSalarySheetVersions,
+  readSalarySheet,
+  readSalarySheetContent,
+} from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
   readStockValuationHistory,
@@ -298,6 +308,24 @@ import {
   resolveDispatchScan,
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+// R2 returns and leftover stock
+import {
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from '../../src/queries/inventory/returns';
+// H4 the Inventory home, the stock reports and serials in ⌘K
+import { readInventoryHome } from '../../src/queries/inventory/home';
+import {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from '../../src/queries/inventory/reports';
+import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
 import {
   cmcRegisterCounts,
@@ -576,6 +604,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
+  readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
+  readChiefFacts: (ctx) => readChiefFacts(ctx, { entityId: 1, now: new Date(NOW) }),
   // AU1 the promotion report.
   loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
@@ -644,9 +675,28 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listDispatches: (ctx) => listDispatches(ctx, { entityId: 1, view: 'to_pick', limit: 20 }),
   listLapsingDispatches: (ctx) => listLapsingDispatches(ctx, { entityId: 1 }, new Date(NOW)),
   readDispatchSheet: (ctx) => readDispatchSheet(ctx, { entityId: 1, dispatchId: newId() }),
+  // H4: the home's every figure, each report's first page, and serials by their last characters.
+  readInventoryHome: (ctx) =>
+    readInventoryHome(ctx, { entityId: 1, figures: [...INVENTORY_HOME_FIGURES] }, new Date(NOW)),
+  readStockOnHand: (ctx) => readStockOnHand(ctx, { entityId: 1, belowReorder: true }),
+  readMovements: (ctx) =>
+    readMovements(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }, new Date(NOW)),
+  readStockAgeing: (ctx) => readStockAgeing(ctx, { entityId: 1, limit: 20 }, new Date(NOW)),
+  readBackorders: (ctx) => readBackorders(ctx, { entityId: 1 }),
+  readPurchaseOrderReport: (ctx) =>
+    readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
+  searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
+  // R2: the returns list and sheet, a return's dispatch or receipt, leftover stock and the
+  // leftovers suggested for a dispatch's items.
+  listReturns: (ctx) => listReturns(ctx, { entityId: 1, view: 'open', limit: 20 }),
+  readReturnSheet: (ctx) => readReturnSheet(ctx, { entityId: 1, returnId: newId() }),
+  readReturnSource: (ctx) =>
+    readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
+  listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
+  listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
   // J11: the handover kit's print loader (the render worker's definer).
   loadHandoverKitForPrint: (ctx) => loadHandoverKitForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
@@ -757,6 +807,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       payeeId: ctx.principal.id,
     }),
   listIncentiveRules: (ctx) => listIncentiveRules(ctx, { entityId: 1 }),
+  // HR4: a company's months and its versions, and the matrix's version of a
+  // month no suite makes (2098-01, the entity matrix's own) a page at a time and in full.
+  listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
+  listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
+  readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
+  readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
@@ -925,6 +981,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   scheduleCrewBoard: (ctx) =>
     scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 1, view: 'crew' }),
   scheduleQueue: (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so
+  // listed here rather than among the exported `list…` and `read…` queries).
+  checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
   checkScheduleVisit: (ctx) =>
     checkScheduleVisit(ctx, {
       entityId: 1,

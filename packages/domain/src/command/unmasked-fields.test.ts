@@ -131,6 +131,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // J7: the masked copy of a customer's WhatsApp document, kept as their document.
   'documents.intake.mask': { 'stored.sha256': HEX },
   'files.document.record': { sha256: HEX },
+  // HR4: the stored workbook's SHA-256, recorded with a version of the sheet for the CA.
+  'hr.salary_sheet.file.record': { sha256: HEX },
   // DP1: a person's export, its stored archive's SHA-256.
   'privacy.export.record': { sha256: HEX },
   // The provider's id of a call and a copied recording's SHA-256.
@@ -173,6 +175,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
+  // R2: a supplier return's e-way bill number, twelve digits by law.
+  'inventory.return.send': { ewbNo: AADHAAR },
   // J8: a manufacturer's DCR certificate number is a reference, typed at receipt or corrected.
   'inventory.serial.dcr_certificate.set': { certificateNo: AADHAAR },
   'procurement.grn.post': { 'lines.dcrCertificateNo': AADHAAR },
