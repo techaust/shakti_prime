@@ -1,5 +1,7 @@
 import {
+  compareSemver,
   ConnectorHealth,
+  SemverSchema,
   DomainError,
   HeldTallySnapshotDto,
   HeldTallyVoucherDto,
@@ -142,20 +144,39 @@ export function shouldAlertHeldRows(
   );
 }
 
+/** True when the connector runs a version older than the latest release; false when either is unknown. */
+function isOlder(running: string | null, latest: string | null): boolean {
+  if (running === null || latest === null) return false;
+  if (!SemverSchema.safeParse(running).success || !SemverSchema.safeParse(latest).success) {
+    return false;
+  }
+  return compareSemver(running, latest) < 0;
+}
+
 /**
  * Integration health's Tally rows (`admin.integrations.write`), under the viewer's own policies:
  * each live connector's mapped companies of the request with the connector's last heartbeat,
- * version, outbox depth and held rows, the company's cursor and Tally's own last AlterID.
+ * version, outbox depth and held rows, the company's cursor and Tally's own last AlterID; and
+ * (TC4) the latest release, whether the connector runs an older one, and its last update that
+ * failed.
  */
 export async function readTallyConnectorHealth(ctx: Ctx, now: Date): Promise<ConnectorHealth[]> {
   const rows = (await ctx.tx.execute(sql`
     select c.id as connector_id, c.name, c.connector_version, c.last_heartbeat_at, c.queue_depth,
            c.held_rows, m.entity_id, m.tally_company, m.reachable, m.tally_last_alter_id,
-           m.problem, cur.last_alter_id, cur.updated_at as last_batch_at
+           m.problem, cur.last_alter_id, cur.updated_at as last_batch_at,
+           latest.version as latest_version, u.version as failed_version,
+           u.problem as failed_problem, u.reported_at as failed_at
       from tally_connectors c
       join tally_connector_companies m on m.connector_id = c.id
       left join tally_cursors cur on cur.entity_id = m.entity_id
                                  and cur.tally_company = m.tally_company
+      -- TC4: the latest release and the connector's last update that failed.
+      left join tally_connector_update_reports u on u.connector_id = c.id
+      left join lateral (
+        select r.version from tally_connector_releases r
+         order by string_to_array(r.version, '.')::int[] desc
+         limit 1) latest on true
      where c.revoked_at is null
      order by c.name, m.entity_id, m.tally_company`)) as unknown as {
     connector_id: string;
@@ -171,6 +192,10 @@ export async function readTallyConnectorHealth(ctx: Ctx, now: Date): Promise<Con
     problem: string | null;
     last_alter_id: string | number | null;
     last_batch_at: string | Date | null;
+    latest_version: string | null;
+    failed_version: string | null;
+    failed_problem: string | null;
+    failed_at: string | Date | null;
   }[];
   return rows.map((r) => {
     const heartbeat = dateOrUndefined(r.last_heartbeat_at);
@@ -182,7 +207,16 @@ export async function readTallyConnectorHealth(ctx: Ctx, now: Date): Promise<Con
       entityId: r.entity_id,
       company: r.tally_company,
       connectorVersion: r.connector_version,
-      updateAvailable: false,
+      latestVersion: r.latest_version,
+      updateAvailable: isOlder(r.connector_version, r.latest_version),
+      updateFailed:
+        r.failed_version === null || r.failed_at === null
+          ? null
+          : {
+              version: r.failed_version,
+              problem: r.failed_problem,
+              reportedAt: new Date(r.failed_at).toISOString(),
+            },
       lastHeartbeatAt: heartbeat?.toISOString() ?? null,
       lastBatchAt: dateOrUndefined(r.last_batch_at)?.toISOString() ?? null,
       queueDepth: r.queue_depth ?? 0,

@@ -723,6 +723,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.expense_manages(uuid)',
       // DP1: the companies holding a privacy export to remove, the worker principal's only.
       'app.expired_privacy_export_entities()',
+      // G4: the hourly jobs check's counts for the Phase 4 alerts, the workers principal's only.
+      'app.field_alert_counts(timestamp with time zone,integer)',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).
       'app.file_is_filed(uuid)',
@@ -825,6 +827,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.stale_upload_entities(integer)',
       // STATUS: the chat's customer's own quotes and orders, read by the platform (S3).
       'app.status_summary(uuid)',
+      // G3: the hourly jobs check's counts for the Phase 3 alerts, the workers principal's only.
+      'app.stock_alert_counts(integer,integer)',
       // H3: a stock count's sheet for its counter, its progress, and its review for the Inventory
       // Manager, each checking its grant (stock-counts.test.ts).
       'app.stock_count_bins(uuid)',
@@ -844,6 +848,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.tally_connector_alerts()',
       'app.tally_connector_auth(uuid)',
       'app.tally_cursor(smallint,text)',
+      // TC4: the latest connector release, which the release and heartbeat routes read as a query.
+      'app.tally_release_latest()',
       'app.tally_vouchers_known(smallint,text,text[])',
       // The targets' progress: a caller's own figures, a team lead's team's (0125).
       'app.target_actuals(smallint,timestamp with time zone,timestamp with time zone,uuid[])',

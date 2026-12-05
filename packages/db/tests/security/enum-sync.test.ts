@@ -188,6 +188,8 @@ import {
   TALLY_SNAPSHOT_STATES,
   TALLY_VOUCHER_STATES,
   TALLY_VOUCHER_TYPES,
+  // TC4 the connector's update reports
+  TALLY_UPDATE_PROBLEMS,
   // U2 purchase orders
   GOODS_RECEIPT_STATES,
   PURCHASE_ORDER_SENT_VIA,
@@ -512,6 +514,8 @@ const PAIRS: Record<string, readonly string[]> = {
   tally_refused_rows_kind_check: ['voucher', 'ledger'],
   tally_refused_rows_reason_check: TALLY_REVIEW_REASONS,
   tally_snapshots_compared_check: ['receiving'],
+  // TC4: why a connector kept the version it runs.
+  tally_connector_update_reports_problem_check: TALLY_UPDATE_PROBLEMS,
   // U2: an order's state, source and way of sending; an order is approved past its draft (or
   // cancelled before), carries its sending once sent, its reason once cancelled or closed; a
   // receipt's state and its reversal.

@@ -18,8 +18,8 @@ export const SyncEngineProvider = SyncContext.Provider;
 export function sessionTransport(api: Api, session: Pick<Session, 'withBearer'>): SyncTransport {
   const signedOut = { ok: false as const, reason: 'unauthorized' };
   return {
-    pull: async (since, limit) =>
-      (await session.withBearer((token) => api.syncPull(token, since, limit))) ?? signedOut,
+    pull: async (since, limit, status) =>
+      (await session.withBearer((token) => api.syncPull(token, since, limit, status))) ?? signedOut,
     push: async (batchKey, commands) =>
       (await session.withBearer((token) => api.syncPush(token, batchKey, commands))) ?? signedOut,
   };
