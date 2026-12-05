@@ -8,6 +8,7 @@ import {
   checkMetaSignature,
   type CheckResult,
 } from './checks';
+import { maskedAnswer, maskedText, maskTextAt, updateAt, type TextPath } from './typed-text';
 
 /** Meta batches messages and statuses into one delivery, up to a few hundred kilobytes. */
 export const META_BODY_MAX_BYTES = 256 * 1024;
@@ -40,6 +41,12 @@ export interface WebhookVerifier<S> {
   payload(delivery: Delivery, check: { ref?: string }): unknown;
   /** The provider's event id, or undefined to key the row on the body's SHA-256. */
   eventId(payload: unknown): string | undefined;
+  /**
+   * The payload as it is stored: the identity numbers a person typed in it masked, at the paths
+   * this provider's text is (`typed-text.ts`). Run after the event id and the checksum are taken;
+   * a provider whose deliveries carry no typed text has none.
+   */
+  maskText?(payload: unknown): unknown;
 }
 
 const set = (value: string | undefined): string | undefined =>
@@ -66,6 +73,67 @@ function firstString(value: unknown, ...path: (string | number)[]): string | und
   return found === undefined || found === '' ? undefined : found;
 }
 
+/** Within a WhatsApp change's `value`. */
+const WHATSAPP_VALUE = ['entry', '*', 'changes', '*', 'value'] as const;
+/** Within each message of a `messages` change. */
+const WHATSAPP_MESSAGE = [...WHATSAPP_VALUE, 'messages', '*'] as const;
+/** A shared contact card, within a `contacts` message. */
+const WHATSAPP_CARD = [...WHATSAPP_MESSAGE, 'contacts', '*'] as const;
+
+/**
+ * Where a WhatsApp delivery carries text a person typed, from Meta's message object as the
+ * worker's types describe it (`WhatsAppInboundMessage`), the types the worker does not read
+ * included: the sender's profile name, a text's body, a file's caption and name, a location's name
+ * and address, a quick reply's text, the titles and description of a button or list reply, a
+ * Flow's reply (its answers by `maskFlowAnswers()`), an order's note, and a shared contact card's names, addresses, emails, company
+ * and links. Never a `from`, a `wa_id`, a card's phone, an id, a time or a status: those reach the
+ * worker as they came. A `system` message's text is WhatsApp's own (a number changed) and stays.
+ */
+export const WHATSAPP_TYPED_TEXT: readonly TextPath[] = [
+  [...WHATSAPP_VALUE, 'contacts', '*', 'profile', 'name'],
+  [...WHATSAPP_MESSAGE, 'text', 'body'],
+  ...['image', 'video', 'document', 'audio', 'sticker'].flatMap((media) => [
+    [...WHATSAPP_MESSAGE, media, 'caption'],
+    [...WHATSAPP_MESSAGE, media, 'filename'],
+  ]),
+  [...WHATSAPP_MESSAGE, 'location', 'name'],
+  [...WHATSAPP_MESSAGE, 'location', 'address'],
+  [...WHATSAPP_MESSAGE, 'button', 'text'],
+  [...WHATSAPP_MESSAGE, 'interactive', 'button_reply', 'title'],
+  [...WHATSAPP_MESSAGE, 'interactive', 'list_reply', 'title'],
+  [...WHATSAPP_MESSAGE, 'interactive', 'list_reply', 'description'],
+  [...WHATSAPP_MESSAGE, 'interactive', 'nfm_reply', 'body'],
+  [...WHATSAPP_MESSAGE, 'order', 'text'],
+  [...WHATSAPP_CARD, 'name', '*'],
+  [...WHATSAPP_CARD, 'addresses', '*', '*'],
+  [...WHATSAPP_CARD, 'emails', '*', 'email'],
+  [...WHATSAPP_CARD, 'org', '*'],
+  [...WHATSAPP_CARD, 'urls', '*', 'url'],
+];
+
+/**
+ * A WhatsApp Flow's answers (`nfm_reply.response_json`), JSON in a string: each answer masked and
+ * its `flow_token`, the sender's own reference, kept; the string as it came when nothing changed,
+ * and text that is no JSON object masked as text.
+ */
+function maskFlowAnswers(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  let answers: unknown;
+  try {
+    answers = JSON.parse(value) as unknown;
+  } catch {
+    return maskedText(value);
+  }
+  const object = asObject(answers);
+  if (object === undefined) return maskedText(value);
+  const keys = Object.keys(object).filter((key) => key !== 'flow_token');
+  const masked = maskTextAt(
+    object,
+    keys.flatMap((key) => [[key], [key, '*']]),
+  );
+  return masked === object ? value : JSON.stringify(masked);
+}
+
 const metaWhatsApp: WebhookVerifier<{ appSecret: string; verifyToken: string }> = {
   maxBytes: META_BODY_MAX_BYTES,
   secrets: (env) => {
@@ -80,7 +148,42 @@ const metaWhatsApp: WebhookVerifier<{ appSecret: string; verifyToken: string }> 
   payload: (d) => jsonOrText(d.text),
   // A delivery batches messages and statuses; each is made idempotent by its own id downstream.
   eventId: () => undefined,
+  maskText: (payload) =>
+    updateAt(
+      maskTextAt(payload, WHATSAPP_TYPED_TEXT),
+      [...WHATSAPP_MESSAGE, 'interactive', 'nfm_reply', 'response_json'],
+      maskFlowAnswers,
+    ),
 };
+
+/**
+ * Each answer of a lead form's `answers` (an array of objects at `path`), masked as
+ * `maskedAnswer()` says: `isContact` tells a phone or email question by the answer's object, and
+ * `value` names where its typed text is within it.
+ */
+function maskLeadAnswers(
+  payload: unknown,
+  path: TextPath,
+  isContact: (answer: Readonly<Record<string, unknown>>) => boolean,
+  value: TextPath,
+): unknown {
+  return updateAt(payload, [...path, '*'], (answer) => {
+    const object = asObject(answer);
+    if (object === undefined) return answer;
+    const contact = isContact(object);
+    return updateAt(object, value, (text) =>
+      typeof text === 'string' ? maskedAnswer(text, contact) : text,
+    );
+  });
+}
+
+/** A Lead Ads question whose answer is the person's phone or email, by Meta's standard keys. */
+const META_CONTACT_QUESTIONS = new Set([
+  'phone_number',
+  'email',
+  'work_phone_number',
+  'work_email',
+]);
 
 const metaLeadgen: WebhookVerifier<{ appSecret: string; verifyToken: string }> = {
   ...metaWhatsApp,
@@ -96,7 +199,20 @@ const metaLeadgen: WebhookVerifier<{ appSecret: string; verifyToken: string }> =
     const changes = asArray(asObject(payload)?.entry).flatMap((e) => asArray(asObject(e)?.changes));
     return changes.length === 1 ? firstString(changes[0], 'value', 'leadgen_id') : undefined;
   },
+  // Meta's delivery carries only ids: the worker reads the answers from the Graph API, and the
+  // command runner masks them before the lead keeps them. Should Meta add the answers
+  // (`field_data`, as the Graph API gives them), they are masked as Google's are.
+  maskText: (payload) =>
+    maskLeadAnswers(
+      payload,
+      ['entry', '*', 'changes', '*', 'value', 'field_data'],
+      (answer) => typeof answer.name === 'string' && META_CONTACT_QUESTIONS.has(answer.name),
+      ['values', '*'],
+    ),
 };
+
+/** A Google lead form column whose answer is the person's phone or email. */
+const GOOGLE_CONTACT_COLUMNS = new Set(['PHONE_NUMBER', 'WORK_PHONE', 'EMAIL', 'WORK_EMAIL']);
 
 const googleLeadform: WebhookVerifier<{ key: string }> = {
   maxBytes: WEBHOOK_BODY_MAX_BYTES,
@@ -114,7 +230,21 @@ const googleLeadform: WebhookVerifier<{ key: string }> = {
     return Object.fromEntries(Object.entries(object).filter(([key]) => key !== 'google_key'));
   },
   eventId: (payload) => firstString(payload, 'lead_id'),
+  // Every answer the person typed (`string_value`), but a phone or email column's; a column's id
+  // and name are the form's own.
+  maskText: (payload) =>
+    maskLeadAnswers(
+      payload,
+      ['user_column_data'],
+      (column) =>
+        typeof column.column_id === 'string' && GOOGLE_CONTACT_COLUMNS.has(column.column_id),
+      ['string_value'],
+    ),
 };
+
+// Exotel's and LiveKit's deliveries carry no text a person typed: call states, numbers, times,
+// ids, the BOS's own call reference, the IVR key a caller pressed, and room and participant
+// events. They are stored as they came, with no `maskText`.
 
 const exotelStatus: WebhookVerifier<{ secret: string }> = {
   maxBytes: WEBHOOK_BODY_MAX_BYTES,

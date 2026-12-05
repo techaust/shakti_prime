@@ -138,7 +138,8 @@ export interface ReceiveOptions {
  * 3. the provider's check, else `401 unauthorized`, counted per provider and hour in the
  *    key-value store, and nothing stored;
  * 4. the delivery stored once as `webhook_receiver` (`app.webhook_receive()`), keyed on the
- *    provider's event id or the body's SHA-256, else `503` so the provider delivers it again;
+ *    provider's event id or the body's SHA-256, with the identity numbers a person typed in it
+ *    masked (`WebhookVerifier.maskText`), else `503` so the provider delivers it again;
  * 5. a new row published to the worker with its id as the deduplication id (a failed publish is
  *    logged and the sweep publishes the row later), or, with no queue (locally and in CI),
  *    processed in this process after the answer; a repeat is answered and not published again;
@@ -192,9 +193,12 @@ export function receiveWebhook<S>(
     const sha256 = createHash('sha256').update(raw).digest('hex');
     const own = verify.eventId(payload);
     const eventId = own !== undefined && own.length <= EVENT_ID_MAX ? own : sha256;
+    // The identity numbers a person typed are masked only now, after the check, the checksum and
+    // the event id were taken from the delivery as it came, so a repeat is still the same row.
+    const kept = verify.maskText === undefined ? payload : verify.maskText(payload);
     let stored: Awaited<ReturnType<typeof storeWebhookDelivery>>;
     try {
-      stored = await within(deps.store(provider, eventId, payload, sha256), STORE_BUDGET_MS);
+      stored = await within(deps.store(provider, eventId, kept, sha256), STORE_BUDGET_MS);
     } catch (error) {
       logger.log('error', 'webhooks.store_failed', { requestId, provider, error });
       return refuse('integration_unavailable', requestId);

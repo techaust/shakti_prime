@@ -1,7 +1,10 @@
 import { newId, type WebhookProvider } from '@shakti/contracts';
+import { verhoeffCheckDigit } from '@shakti/contracts/masking';
 import { memoryKeyValue } from '@shakti/domain';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import whatsappInbound from '../integrations/whatsapp/fixtures/inbound-text.json';
+import googleLeadform from './fixtures/google-leadform.json';
 import type { QStashConfig } from '../workers/qstash';
 import { WEBHOOK_BODY_MAX_BYTES, WEBHOOK_VERIFIERS, type WebhookEnv } from './providers';
 import { metaHandshake, receiveWebhook, type WebhookDeps } from './receive';
@@ -160,6 +163,63 @@ describe('receiveWebhook', () => {
     expect(row?.payload).toHaveProperty('lead_id');
     const raw = await d.request().text();
     expect(row?.sha256).toBe(createHash('sha256').update(raw).digest('hex'));
+  });
+
+  it('masks an identity number a person typed before storing, keyed and hashed on the bytes as they came', async () => {
+    // Made up, its last digit the Verhoeff check digit as a real Aadhaar number's is.
+    const aadhaar = `23456789012${verhoeffCheckDigit('23456789012')}`;
+    const masked = `XXXXXXXX${aadhaar.slice(8)}`;
+    const typed = JSON.stringify(whatsappInbound)
+      .replace('5 HP submersible ka rate batao', `Aadhaar ${aadhaar}, 5 HP ka rate batao`)
+      .replace(/"wamid\.[^"]+"/, `"wamid.${newId()}"`);
+    const h = harness();
+    const whatsapp = whatsappDelivery(newId(), JSON.parse(typed));
+    expect((await call(whatsapp, h)).status).toBe(200);
+    const raw = await whatsapp.request().text();
+    expect(raw).toContain(aadhaar);
+    const [row] = [...h.rows.values()];
+    expect(row?.sha256).toBe(createHash('sha256').update(raw).digest('hex'));
+    expect(row?.eventId).toBe(row?.sha256);
+    const stored = JSON.stringify(row?.payload);
+    expect(stored).toContain(`Aadhaar ${masked}, 5 HP ka rate batao`);
+    expect(stored).not.toContain(aadhaar.slice(0, 8));
+    // Everything else as it came: the sender's number, the ids and the times.
+    expect(stored).toBe(raw.replace(aadhaar, masked));
+    // Delivered again, it is the same row.
+    await call(whatsapp, h);
+    expect(h.rows.size).toBe(1);
+
+    const leadId = newId();
+    const lead = {
+      ...googleLeadform,
+      lead_id: leadId,
+      google_key: TEST_WEBHOOK_ENV.GOOGLE_LEADFORM_KEY,
+      user_column_data: [
+        ...googleLeadform.user_column_data,
+        { column_id: 'what_do_you_need', string_value: `Aadhaar ${aadhaar}` },
+      ],
+    };
+    const g = harness();
+    const answer = await route(
+      'google_leadform',
+      g,
+    )(
+      new Request(`${TEST_ORIGIN}/api/v1/webhooks/google/leadform`, {
+        method: 'POST',
+        body: JSON.stringify(lead),
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    expect(answer.status).toBe(200);
+    const [google] = [...g.rows.values()];
+    expect(google?.eventId).toBe(leadId);
+    expect(JSON.stringify(google?.payload)).not.toContain(aadhaar.slice(0, 8));
+    expect(google?.payload).toMatchObject({
+      user_column_data: [
+        ...googleLeadform.user_column_data,
+        { column_id: 'what_do_you_need', string_value: `Aadhaar ${masked}` },
+      ],
+    });
   });
 
   it('keeps the signed call reference beside Exotel’s fields, over any the body names', async () => {
