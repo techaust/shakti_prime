@@ -5,7 +5,7 @@
 | Branch | `feat/g4-phase4-exit` on GitHub, from `main` `31e56c06` (the brief only); the build lane first takes `main` in by a merge commit once every Phase 4 slice has merged (below) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the isolation sweep over row security, sensitive documents, cost lines and agent principals; a definer for the workers principal; identity digits |
-| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `g4-phase4-exit`, Postgres 54334), Opus 5.5 at high |
+| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `g4-phase4-exit`, Postgres 54334), Opus 5.5 at high; build lane from 04-12-2026 on seat 1 (worktree `g4-phase4-exit`, Postgres 54331, app 3031), Opus 5.5 at high |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
 | Next step | the build lane opens once every Phase 4 slice has merged |
 
@@ -239,5 +239,94 @@ Not in the queue yet, and named above: **J8** (`feat/j8-dcr-loan-gates`), **J10*
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `ALERT_NAMES`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, the testing lists, `nav.ts`, `turbo.json` and `.env.example`.
 
 ## Report
+
+### 05-12-2026, seat 1: early check
+
+Built on `feat/g4-phase4-exit` after `main` (`4628e32d7`) and `fix/glob-advisory` were merged in (the lead's merges; `pnpm-workspace.yaml`'s glob entry comes from `231ca4cb6`, not from G4). Skills loaded: `add-table` and `add-command` (read as checklists for the columns, the definer and their tests; G4 adds no table and no command). Every check ran on this worktree's Postgres (54331).
+
+**What is committed**
+
+- Migrations (numbered after `main`'s last as the lane notes say; the lead renumbers them):
+  - `0392_g4_field_sync`: `mobile_devices`' sync columns (`last_synced_at`, `sync_failures`, `sync_failing_since`, `photos_waiting`, `oldest_photo_at`, `commands_waiting`, `status_reported_at`) with their two checks, and the partial indexes `files_field_checking_idx` and `files_field_refused_idx`.
+  - `0393_g4_field_sync_rls`: `select` on the sync columns for `app_user` and `app_reader` (no update; `auth_service` writes them), and `app.field_alert_counts()`, callable only with `platform.jobs.check:all` (the workers principal), answering ids, codes, counts and ages only.
+  - `0394_g4_sweep_fixes`: the three leaks below, each from `main`'s latest definition, changing only the leak.
+- The recorder: `apps/web/src/auth/mobile-sync-record.ts` (`withSyncRecord`, `pushRefusedForNow`), `DeviceStore.recordSync` in `mobile-devices.ts`, and the two sync routes behind it (`apps/web/src/sync/routes.ts`); the header's contract `packages/contracts/src/api/field-status.ts` (`x-field-status`, `parseFieldStatus`, `formatFieldStatus`).
+- The alerts: `apps/web/src/workers/phase4-alerts.ts` (`PHASE4_ALERT_THRESHOLDS`, `field.sync_failing`, `field.uploads_pending`, `projects.reminders_failing`, `job.problem` `late` for `project-reminders`), its block in `jobs-check.ts`, the last finished run kept by `project-reminders.ts`, the Phase 4 lines of `ALERT_NAMES`, and `readFieldAlertCounts` in `packages/domain/src/queries/platform/field-alert-counts.ts`. The reminders run's own `job.failing` on its third failed call was already on `main` (`nightlyWorkerRoute` with `job: 'project-reminders'`).
+- The sweep helpers, in a shape G3 and G5 can reuse: `packages/db/src/testing/sweep.ts` (`sweepPrincipals`, `SWEEP_POOLS`, `asPrincipalOn`, `withoutContextOn`, `forbiddenFields`, `isPersonOwn`), `packages/domain/tests/security/command-inputs.ts` (the refusal inputs, moved out of `agent-refusals.test.ts` and shared with the domain sweep), `apps/web/tests/support/field-phone.ts` (the scripted phone), `field-fixture.ts` (a company's field records under one id prefix) and `identity-scan.ts` (the identity search, moved out of `customer-documents.test.ts`).
+
+**Tests added** (counts are cases; every file passes on 54331)
+
+| File | Cases | What it holds |
+|---|---|---|
+| `packages/db/tests/security/phase4-sweep.test.ts` | 67 run (15 written, two pools and each principal) | Every Phase 4 table as every seeded role, agent principal, the workers principal and voice sessions on both pools: fail closed, nothing of company 2, sensitive files and last four digits only with `documents.sensitive.read`, cost lines only with `finance.cost.read`, the Field Engineer on project A only; every definer naming a Phase 4 table refuses or answers nothing; the sync columns are read without any secret. Guards: tables, definers, views, and no agent holding either grant. |
+| `packages/db/tests/security/field-alert-counts.test.ts` | 3 | `app.field_alert_counts()`: only the request roles hold it, every person, agent, voice session and context-less call is refused, and it counts phones, photos and unsent reminders as ids and counts only. |
+| `packages/domain/tests/security/phase4-sweep.test.ts` | 34 run (12 written) | Every Phase 4 command (over 80) refused at the guard to each principal that does not hold it, each service command held only by its declared agents and the workers principal; a Field Engineer refused every command on project A's records (never at the input stage); 14 Phase 4 reads on both pools as every principal (no cost key, no last four, no sensitive id, nothing of company 2 without the grant) with positive controls; events, audit values and notices carry no cost, identity number or personal key; the stock fallback (below). |
+| `apps/web/tests/phase4-sweep.test.ts` | 13 | The 12 route files under `auth/mobile`, `me`, `sync`, `attendance`, `expenses`, `workers/projects` and the bearer paths of `files`: missing, another person's, forged, signed-out bearer and the old app, and the reminders route without QStash's signature, each answered with an error alone; the token and refresh routes; an engineer's pull holds nothing of another project or company and no cost or last-four key. Guards: route files and collections. |
+| `apps/web/tests/phase4-identity.test.ts` | 6 (1 needs OCR) | Identity digits nowhere (below). |
+| `apps/web/tests/sync-exit.test.ts` | 1 (about 27 s) | The scripted sync test (below). |
+| `apps/web/tests/mobile-sync-record.test.ts` | 6 | The recorder: the real pull's answer and the phone's report kept; failures counted from the first (5xx, a throw, a push refused for now) and not for 400, 403, 409 or 422; at most one success a minute, the first after a failure always; a signed-out phone left alone; a record that cannot be kept logged and the answer unchanged; `pushRefusedForNow`. |
+| `apps/web/tests/jobs-check.test.ts` | +2 | A Phase 4 read that fails or hangs is told once a day as `phase4-alerts` `failed`, after the jobs' and Phase 2's alerts, and the check still answers. |
+| `apps/web/src/workers/phase4-alerts.test.ts` | 12 | Each check fires at its threshold and is silent below it, once a day per subject; `late` past 26 hours and never for a run never seen; every alert in `ALERT_NAMES`, only its listed fields, each a count, id or code, unchanged by the Sentry scrubber. |
+| `packages/contracts/src/api/field-status.test.ts` | 3 | The header's form, both ways, and what is ignored. |
+
+`agent-refusals.test.ts` keeps its 76 cases on the moved inputs.
+
+**Completeness guards, each proved with a temporary change, then restored** (`git checkout` after each run):
+- db: dropping `lenders` from the table rules failed "has a rule for every table"; dropping `app.attach_discom_pack` from the definer rules failed the definer guard. (The view guard reads the live list: Phase 4 made no view, and the list must equal it.)
+- domain: dropping `projects.visit.remind` from the service commands failed the command guard; declaring it held by nobody failed the holders guard.
+- web: dropping the token route from the route map failed the route guard; dropping `material_issues` failed the collection guard.
+
+**Identity digits nowhere** (`phase4-identity.test.ts`). A made-up Aadhaar number on a base of the suite's own (Verhoeff check digit), as a generated photo and an image-only PDF, goes through:
+- J3: the Project Manager's upload (with the number in the file name), the file checks with the real masking step, and the filing as an identity paper (last four kept);
+- J7: the customer's WhatsApp photo, delivered through `whatsappHandler` with the number typed in its caption too, its checks, and `takeInWhatsAppDocument` with a stand-in model that keeps every request;
+- J10: the PM Surya Ghar pack of the customer whose identity paper is filed, printed through `renderPdfJob` with a stand-in Chromium that keeps the page;
+- J11: a scan carrying the number uploaded as the commissioning report. The masking step finds the number, so filing it as a certificate is refused (`document_identity_kind`) and it is filed as an identity paper, which the kit never prints (the kit prints the certificate as not recorded);
+- the engineer's sync pull of both projects.
+
+Afterwards a search of every text, character and JSON column of every table in `public` and `messaging_partitions` (the partitions themselves; positive controls on `projects` and a chat partition prove it reads through row security), the outbox, the captured log lines, console output and Sentry calls, the key-value store's writes, the file store's keys, the printed pages, the pull and the model's requests finds neither the number, its spaced form nor its first eight digits; and OCR reads no eight of its digits off any kept copy, any picture the model was shown or any picture a page printed. Run with the OCR model (`@tesseract.js-data/eng` 1.0.0, the checksum CI pins, unpacked into the scratchpad as CI does): 6 passed. Without it the stand-in masker runs and the OCR case is skipped: 5 passed, 1 skipped.
+
+**The scripted sync test** (`sync-exit.test.ts`): two phones (E1, E2) through the real routes, 5 days offline (`WORKSHOP_DEFAULTS.field.offlineDays`), E1 pushing 500 commands in batches of 100 with the third batch's answer lost and sent again. Answers: `applied`, or `replayed` for the re-sent batch; `state_changed` with the server's record for the project put on hold; `field_newer_on_server` for the office's later field; `record_removed` for E2's step on the project they left; `held` for the same record's later command. Counts: each applied command's rows and events once (events counted from the run's start), the survey holds each field's newest kept edit, and the left project's steps and slot as the office left them. Then the office resumes the project, the held commands are sent again and apply once, "Send mine again" re-dated applies, and each phone holds exactly what a fresh pull answers.
+
+**The short stock movement** (lane answer 1): no pushable stock command exists, so the case is proved one level down in the domain sweep: an Inventory Manager's `adjust_loss` past on-hand meets the ledger's own `stock_insufficient`, `answerFailure(e, 'stock', true)` answers it `stock_short` (the `none` rule a rejection), and on-hand is unchanged. A guard asserts that no `SYNC_REGISTRY` command uses the stock rule yet, so the end-to-end case is written once one does. Nothing is added to `SYNC_REGISTRY`; the exit-gate-actions row comes after `continue`.
+
+**The leak list** (fixed in `0394_g4_sweep_fixes`, each tested by the db sweep's definer cases):
+1. **Low.** `app.project_qc_signed_off(project, step)` told any holder of `projects.read` in the company whether a step's QC was signed off, so a Field Engineer learned it of a project they are not on. Now only a caller who reads the project (from 0337).
+2. **Low.** `app.file_is_filed(file)` and `app.file_is_sensitive(file)` answered for a file of any company. Each now looks only at the request's companies' documents (from 0293).
+3. **Low, defence in depth.** `app.document_intake_file_by_person()` and `app.document_intake_reject()` let any principal with `projects.write` and `documents.write` act at the database, the Project Orchestrator's agent principal among them; only people-only commands call them. Each now refuses a request that is not a person's (from 0344 and 0343).
+
+The db sweep's agent guard read `AGENT_MATRIX` as keys while it holds lists of grants, so it passed whatever the grants were; it now reads each grant's key and requires a non-empty list.
+
+**`EXPLAIN (ANALYZE)` of `app.field_alert_counts()`'s parts** (54331, test volumes: 387 files, 43 phones, 4 visits):
+- stuck photos: `Index Scan using files_field_checking_idx`, 0.067 ms; abandoned photos: `Index Scan using files_field_refused_idx`, filter on the reject reason, 0.022 ms;
+- phones: a sequential scan of `mobile_devices` (one row per phone signed in), 0.040 ms;
+- unsent visit reminders: a sequential scan of `schedule_slots` at 4 rows; with sequential scans off the planner takes `schedule_slots_milestone_idx`, not a range of `schedule_slots_entity_starts_idx`, because the read names no company. **Open:** at volume this read should range over each company's `(entity_id, starts_at)`; I will rewrite it to join `entities` first and show the plan at volume in the measures (point 6);
+- CMC terms: a sequential scan of `cmc_register` (one row per CMC), 0.108 ms;
+- the whole call as the migrator with no context is refused (`platform.jobs.check:all is required`).
+
+**Checks** (each through `heavy.sh`):
+- `pnpm --filter web typecheck`, `pnpm --filter @shakti/domain typecheck`, `pnpm --filter @shakti/db typecheck`: clean.
+- `pnpm exec eslint --max-warnings 0` over `apps/web/src`, `apps/web/tests`, `packages/db/tests`, `packages/domain/tests` and `packages/domain/src/index.ts`: clean.
+- `pnpm format:check`: "All matched files use Prettier code style!" (twelve of G4's files were reformatted first).
+- Unit: `apps/web` `src/workers/phase4-alerts.test.ts`, `src/workers/jobs-check*`, `src/sync`, `src/auth`: 10 files, 96 passed; `@shakti/contracts` `src/api/field-status.test.ts`: 3 passed.
+- `pnpm test:security`: SECURITY_SUITE_RESULT
+
+**Observations for the lead** (behaviour on `main`, outside G4's files; the test follows `main` and names each):
+- Taking an engineer off a project leaves their confirmed visit on it theirs, and they can still mark it done; the script has the office cancel the visit too.
+- A cancelled visit's "done" is answered `state_changed` with no server record, not `record_removed`.
+- The survey merge stamps a field with the time its edit reached the server, so between two phones the first to arrive is kept and the other's later offline edit is answered `field_newer_on_server`; the brief's "for the office's later field only" does not hold for two phones.
+- A `state_changed` conflict holds the same record's later commands, not the project's (the brief's step 5 says the project's).
+- A Field Engineer cannot edit sites (`crm.account.write` is the office's), so E1 records no site edit.
+- J5's board answers another company's visit id inside a conflict (`conflicts[i].slotId` with no project number), by design; the domain sweep allows exactly that path.
+- A number typed into a WhatsApp text or caption is masked in `whatsapp_messages`, but `webhook_inbox` keeps Meta's delivery as received until its purge. This is not a document path, so G4 does not test the inbox; the masking of an inbox payload, or a shorter keep for WhatsApp deliveries, is for the lead (and perhaps the owner) to decide.
+- A page on which the masking step finds the word "Aadhaar" but cannot place the number is refused (`file_mask_failed`), which is safe; the identity test uses the masking step's own test wording.
+
+**Name differences from the brief:** `material_issues` is a sync collection over dispatches, not a table. The lane notes' answers settled the stock fallback and the section numbers.
+
+**Assumptions:**
+- The fixtures are company 1 (`...0000e5`, `...0000e7`) and company 2 (`...0000e4`, `...0000e6`), each removed by its own prefix, so the suites run again on the same database.
+- `field-fixture.ts`'s `job()` takes a known customer (`accountId`) and a PM Surya Ghar flow, for J7 and J10.
+- The identity search reads `relkind = 'r'` tables, so each partitioned row is read once, from its partition.
+
+**Not yet done (after `continue`):** the `x-field-status` line in F2's engine and the read of F5's queue; the Phones lines; the five INCIDENTS sections; `tests/measures/g4.ts`, `field.md` and its readme row; the exit-gate-actions sections and owner rows (with the stock row); `eas.json`'s profiles; DEPLOY's fourth Sentry rule and the other document lines; `pnpm db:docs`; `pnpm build`, `js-budget` and the journeys (I will stop for a fresh database on 54331 before the journeys); the reminders read rewritten for volume (above). Real OCR ran here only through the scratchpad model; CI runs the same.
 
 ## Review
