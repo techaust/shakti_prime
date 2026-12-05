@@ -132,6 +132,11 @@ import {
   // D2 dispatch
   DISPATCH_KINDS,
   DISPATCH_STATES,
+  // R2 returns and the surplus pool
+  RETURN_DECISIONS,
+  RETURN_KINDS,
+  RETURN_STATES,
+  SURPLUS_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -794,6 +799,16 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);
       case 'dispatchKind':
         return oneOf(DISPATCH_KINDS, value) ? t(`values.dispatchKind.${value}`) : wordsOf(value);
+      case 'returnState':
+        return oneOf(RETURN_STATES, value) ? t(`values.returnState.${value}`) : wordsOf(value);
+      case 'returnKind':
+        return oneOf(RETURN_KINDS, value) ? t(`values.returnKind.${value}`) : wordsOf(value);
+      case 'returnDecision':
+        return oneOf(RETURN_DECISIONS, value)
+          ? t(`values.returnDecision.${value}`)
+          : wordsOf(value);
+      case 'surplusState':
+        return oneOf(SURPLUS_STATES, value) ? t(`values.surplusState.${value}`) : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);
       case 'loanDispatchGate':

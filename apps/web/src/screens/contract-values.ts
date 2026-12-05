@@ -1,4 +1,9 @@
 import type {
+  // R2 returns and the surplus pool
+  ReturnDecision,
+  ReturnKind,
+  ReturnState,
+  SurplusState,
   // F3 field jobs in the app
   SurveyKind,
   SurveyState,
@@ -1464,6 +1469,34 @@ export const DISPATCH_STATES = [
   'delivered',
   'cancelled',
 ] as const satisfies readonly DispatchState[];
+
+// R2 returns and the surplus pool
+/** A return's kinds: from a customer after a delivery, or to a supplier after a receipt. */
+export const RETURN_KINDS = ['customer', 'supplier'] as const satisfies readonly ReturnKind[];
+
+/** A return's states. */
+export const RETURN_STATES = [
+  'draft',
+  'received',
+  'closed',
+  'sent',
+  'cancelled',
+] as const satisfies readonly ReturnState[];
+
+/** What is decided of a customer return's goods. */
+export const RETURN_DECISIONS = [
+  'storage',
+  'surplus',
+  'scrapped',
+] as const satisfies readonly ReturnDecision[];
+
+/** A lot of leftover stock's states. */
+export const SURPLUS_STATES = [
+  'available',
+  'held',
+  'reused',
+  'scrapped',
+] as const satisfies readonly SurplusState[];
 
 /** A line's availability: in stock, partly in stock, or on order. */
 export const AVAILABILITY_STATUSES = [

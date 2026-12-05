@@ -159,6 +159,12 @@ import {
   DISPATCH_STATES,
   EWAY_ALERT_STAGES,
   EWAY_LINKED_REF_TYPES,
+  // R2 returns and the surplus pool
+  RETURN_DECISIONS,
+  RETURN_KINDS,
+  RETURN_STATES,
+  SURPLUS_SOURCE_KINDS,
+  SURPLUS_STATES,
   // H3 stock counts
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
@@ -578,6 +584,30 @@ const PAIRS: Record<string, readonly string[]> = {
   dispatches_cancel_check: ['cancelled'],
   dispatches_eway_alert_check: EWAY_ALERT_STAGES,
   eway_bills_ref_type_check: EWAY_LINKED_REF_TYPES,
+  // R2: a return's kind and state; a customer return comes from a dispatch and is received and
+  // closed, a supplier return from a receipt and is sent; the stamp of each state; only a supplier
+  // return carries a vehicle and an e-way bill; a serial's decision; a lot's source and state
+  // (held and reused name the dispatch line; reused and scrapped the movement that took it out).
+  stock_returns_kind_check: RETURN_KINDS,
+  stock_returns_state_check: RETURN_STATES,
+  stock_returns_source_check: [
+    'customer',
+    'supplier',
+    'customer',
+    'draft',
+    'sent',
+    'cancelled',
+    'supplier',
+    'draft',
+    'received',
+    'closed',
+    'cancelled',
+  ],
+  stock_returns_stamps_check: ['received', 'closed', 'closed', 'sent', 'cancelled', 'cancelled'],
+  stock_returns_eway_kind_check: ['supplier'],
+  stock_return_serials_decision_check: RETURN_DECISIONS,
+  surplus_pool_source_check: [...SURPLUS_SOURCE_KINDS, 'count', 'adjustment'],
+  surplus_pool_state_check: [...SURPLUS_STATES, 'held', 'reused', 'reused', 'scrapped'],
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,

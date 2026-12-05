@@ -233,6 +233,21 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// R2 returns and the surplus pool
+import {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from '../commands/inventory/returns';
+import {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from '../commands/inventory/surplus';
 // H4 the stock reports' audited download
 import { exportInventoryReport } from '../commands/inventory/report-export';
 // J8 DCR/ALMM and loan gates on dispatch
@@ -618,6 +633,17 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // R2 returns and the surplus pool
+  [createReturn.name]: createReturn,
+  [updateReturn.name]: updateReturn,
+  [receiveReturn.name]: receiveReturn,
+  [disposeReturn.name]: disposeReturn,
+  [sendReturn.name]: sendReturn,
+  [cancelReturn.name]: cancelReturn,
+  [logSurplus.name]: logSurplus,
+  [reuseSurplus.name]: reuseSurplus,
+  [unholdSurplus.name]: unholdSurplus,
+  [scrapSurplus.name]: scrapSurplus,
   // H4 the stock reports' audited download
   [exportInventoryReport.name]: exportInventoryReport,
   // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).

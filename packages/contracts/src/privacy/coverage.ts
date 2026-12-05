@@ -754,6 +754,15 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'stock_counts', holds: STOCK },
   { table: 'stock_movement_costs', holds: STOCK },
   { table: 'stock_movements', holds: STOCK },
+  // R2: a return's lines and serials, and the returns themselves, about no person: the customer a
+  // return comes from is reached only through its dispatch (kept with the `dispatches` entry), and
+  // its reasons are the staff's words about the goods.
+  { table: 'stock_return_lines', holds: 'the items, quantities and decisions of a return' },
+  { table: 'stock_return_serials', holds: 'the serial numbers of a return and their decisions' },
+  {
+    table: 'stock_returns',
+    holds: 'goods coming back from a customer’s dispatch or going back to a supplier',
+  },
   { table: 'stock_valuation_checks', holds: STOCK },
   {
     table: 'subsidy_applications',
@@ -765,6 +774,8 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     customer: kept('subsidy', 'government_records', out('internal_note')),
   },
   { table: 'subsidy_gates', customer: kept('subsidy', 'government_records', part('subsidy')) },
+  // R2: leftover stock at zero value, by item, bin and source; its note is the staff's own.
+  { table: 'surplus_pool', holds: STOCK },
   {
     table: 'survey_photos',
     customer: kept('site_photos', 'government_records', part('site_photos'), BY_SCHEME),
@@ -915,6 +926,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   { table: 'app.stock_reason_grants', holds: SETTING },
   { table: 'app.stock_reason_moves', holds: SETTING },
+  {
+    table: 'app.surplus_posting_scope',
+    holds: 'the transactions that may post leftover stock, within one transaction (R2)',
+  },
 ];
 
 /** A file's fate follows its purpose: one entry per value of `FILE_PURPOSES`. */

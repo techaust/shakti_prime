@@ -25,6 +25,7 @@ import { quoteMachine } from './machines/quote';
 import { salesOrderMachine } from './machines/sales-order';
 import { scheduleSlotMachine } from './machines/schedule-slot';
 import { reservationMachine } from './machines/reservation';
+import { stockReturnMachine } from './machines/stock-return';
 import { serialMachine } from './machines/serial';
 import { stockCountMachine } from './machines/stock-count';
 import { surveyMachine } from './machines/survey';
@@ -89,6 +90,17 @@ const FIXTURES: Fixture[] = [
     machine: purchaseOrderMachine,
     record: { lineCount: 2, linesComplete: true, grandTotalPaise: 100_000n, draftedBy: newId() },
     params: { reason: 'The vendor cannot supply' },
+  },
+  // R2: a customer return with part of a line still to decide; it closes when nothing is left, a
+  // supplier return is sent, and a cancel says why.
+  {
+    machine: stockReturnMachine,
+    record: { kind: 'customer', undecidedAfter: 1 },
+    params: { reason: 'Customer kept the goods' },
+    events: {
+      close: { record: { undecidedAfter: 0 } },
+      send: { record: { kind: 'supplier' } },
+    },
   },
   // H2: an active reservation not yet extended; a person's change says why.
   {

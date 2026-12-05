@@ -253,12 +253,14 @@ type LineValue = (
 
 /**
  * A live count's values (`finance.cost.read`, read under the viewer's own grant): each variance
- * at the item's moving average now; null for an item with no average.
+ * at the item's moving average now; null for an item with no average. A line in a surplus bin is
+ * worth nothing, as its posting will be (R2: leftover stock is at zero value).
  */
 async function valuesNow(
   ctx: Ctx,
   entityId: number,
   itemIds: readonly string[],
+  binIds: readonly string[],
 ): Promise<LineValue> {
   const rows = (await ctx.tx.execute(sql`
     select item_id as "itemId", moving_avg_cost::numeric(14, 4)::text as cost
@@ -268,8 +270,15 @@ async function valuesNow(
     itemId: string;
     cost: string;
   }[];
+  const surplus = (await ctx.tx.execute(sql`
+    select id from bins
+     where kind = 'surplus' and id = any(${`{${binIds.join(',')}}`}::uuid[])`)) as unknown as {
+    id: string;
+  }[];
+  const atZero = new Set(surplus.map((b) => b.id));
   const costs = new Map(rows.map((r) => [r.itemId, r.cost]));
   return (line, variance) => {
+    if (atZero.has(line.binId)) return valueOf(variance, '0');
     const cost = costs.get(line.itemId);
     return cost === undefined ? null : valueOf(variance, cost);
   };
@@ -354,7 +363,7 @@ export async function getStockCountReview(
       ? () => null
       : count.state === 'posted'
         ? await postedValues(ctx, count)
-        : await valuesNow(ctx, count.entityId, itemIds);
+        : await valuesNow(ctx, count.entityId, itemIds, binIds);
 
   const values: string[] = [];
   const reviewLines: StockCountReviewLineDto[] = lines.map((l) => {

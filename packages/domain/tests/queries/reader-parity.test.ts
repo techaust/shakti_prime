@@ -299,6 +299,14 @@ import {
   resolveDispatchScan,
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+// R2 returns and leftover stock
+import {
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from '../../src/queries/inventory/returns';
 // H4 the Inventory home, the stock reports and serials in ⌘K
 import { readInventoryHome } from '../../src/queries/inventory/home';
 import {
@@ -672,6 +680,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
+  // R2: the returns list and sheet, a return's dispatch or receipt, leftover stock and the
+  // leftovers suggested for a dispatch's items.
+  listReturns: (ctx) => listReturns(ctx, { entityId: 1, view: 'open', limit: 20 }),
+  readReturnSheet: (ctx) => readReturnSheet(ctx, { entityId: 1, returnId: newId() }),
+  readReturnSource: (ctx) =>
+    readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
+  listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
+  listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
   // J11: the handover kit's print loader (the render worker's definer).
   loadHandoverKitForPrint: (ctx) => loadHandoverKitForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
