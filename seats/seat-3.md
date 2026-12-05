@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 05-12-2026 06:03 UTC
+updated: 05-12-2026 06:58 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -282,3 +282,11 @@ run_file: docs/runs/phase3/inbox-identity-mask.md
 wait_for: report: inbox-identity-mask fixes
 done_when: review: inbox-identity-mask re-checked
 note: Re-check of seat 2's fix round on your four findings (the diff since your review commit). Check hardest finding 1: the stored checksum and WhatsApp's fallback event id are sha256 of the stored (masked) payload text, one serialisation for both; a repeat delivery with a typed number finds its row; your oracle script, run against the new rows, finds no candidate; nothing else stored or logged is derived from the raw bytes. Then 2 to 4 as the lead decided (echo and history paths; nested Flow answers; a "+" number in a lead-form answer kept, a bare 12-digit run masked). Run pnpm test:security and the web unit tests through heavy.sh on a fresh database. Add a "Re-check" heading under Review with each finding's state and evidence, and commit "review: inbox-identity-mask re-checked". At most 1 agent on this seat.
+
+lane: 392
+role: build
+branch: feat/g3-phase3-exit
+run_file: docs/runs/phase3/g3-phase3-exit.md
+wait_for: none
+done_when: report: g3-phase3-exit done
+note: Tier A. Every Phase 3 slice has merged (D2, H4 #387, R2 #388 at 648b965f9), so the build lane is open. First take origin/main into the branch by a merge commit (never a rebase). Read the Phase 3 run files on main (D2, H4, R2) and build on the merged names; say in the report wherever a name differs from the brief. Every "lead to confirm" stands as confirmed on 01-12 (the run file's header), each with its first option. G4 merges before G3 (it is building on seat 2, lane 391): shape G3's sweep helpers like G4's where both touch them, take the INCIDENTS and exit-gate-actions section numbers after G4's, and say in the report which files both slices may touch. procurement.spec.ts:33's axe flake is fixed on main (#378): not G3's. Number migrations after main's last (HR4 and TC4 are landing: use 0410+, the lead renumbers). No live vendor or hosted call in a test. A page over its js-budget: report the measures. Journeys you write or touch: run them on a fresh database; no Linux baselines (the lead's prep). Early check after the stock audit sweep. Push after every commit. At most 1 agent on this seat; the review will be on another seat.
