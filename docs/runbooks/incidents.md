@@ -271,7 +271,7 @@ Labels for bins and serials are printed from the app as a sheet, one label a pag
 1. Check the printer's power, paper and its connection to the computer; print the printer's own test label.
 2. Keep working without labels: posting a receipt, moving stock and counting do not wait for a label. A serial or a bin code typed into the scan field finds it as a scanned label would.
 3. Write the serial number on the goods' tag by hand where a picker needs it.
-4. Once the printer works, print what is missing: a hub's bin labels with **Print labels for** (the hub) on **Inventory › Hubs and bins**, a bin's with **Print the label** in its row menu, and a serial's with **Print the label** on its page. A sheet opened before the printer failed counts as printed: use **Print the label again**, with a reason such as "the printer was down".
+4. Once the printer works, print what is missing: a hub's bin labels with **Print labels for** (the hub) on **Inventory › Hubs and bins**, a bin's with **Print the label** in its row menu, and a serial's with **Print the label** on its page. A sheet that never came out of the printer is simply printed again the same way; **Print the label again** is for a label lost or damaged after it was stuck on.
 - **Meanwhile:** customers are not affected. Serials received meanwhile have no label until step 4; the receipt screen has no button that prints a whole receipt's serial labels, so each serial's label is printed from its own page.
 - **When it is back:** a printed label scanned into the scan field opens its serial or bin.
 
