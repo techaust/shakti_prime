@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
 | Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high); built to done 03-12 to 04-12-2026 by build lanes in the lead's cloud VM, the last resumed after a VM restart (Opus 5.5 at high) |
-| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026); ahead-prepped on R2's prep head on `prep/hr4-ca-export`, blocked at 16 pages over their budgets, then (after the lead's raise) at the `/leads` document budget, 53.9 kB of 53 (Integration ahead-prep, 05-12-2026) |
+| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026); ahead-prepped on R2's prep head on `prep/hr4-ca-export`, blocked at 16 pages over their budgets, then (after the lead's raise) at the `/leads` document budget, 53.9 kB of 53; ahead-prepped after the lead's two raises, every check, journey and Linux baseline passing on the final tree `5b99a36b` (Integration ahead-prep, 05-12-2026) |
 | Next step | the lead reads the fix round, then integrates (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
 
 ## Brief
@@ -582,6 +582,58 @@ Opus 5.5 at high, a prep lane, on the scratch branch `prep/hr4-ca-export` (made 
 - Stopped here: no verify run, no desktop-dark or phone run. The update run rewrote ten desktop-light pictures (the nine above and `inventory/stock-hubs`). They are left uncommitted in the worktree, since no verify run has passed; the next run remakes them.
 
 **Final tree** of the commit before this report (`8ee0d10e9`): `502ce3c0d6db5eff38544572252856443b76348e`. The report commit after it changes only this file.
+
+**Continued after the lead's `/leads` raise** (`3c126cef0`, `documents./leads` to 54 kB): ahead-prepped
+- Two more merges of R2's head, each by a merge commit:
+  - `da141f8aa`, `chore: merge prep/r2-returns-surplus (3f58b248e: R2's pictures) into hr4-ca-export`: 12 phone pictures, which were seat 1's unverified wip ("before verify") at that point, and nothing else. This prep's own phone runs verified them on the merged tree.
+  - `c37e78f2c`, `chore: merge prep/r2-returns-surplus (5bc6a6a4a: R2's budgets and report) into hr4-ca-export`: R2's report, after which every one of its pictures was verified on its side. `js-budget.json` conflicted on two entries, both at the same figure on each side: `/inventory/dispatch/[id]` (225) and `documents./leads` (54). I took R2's entry whole for each, as the lane's note says. R2 also took `/inventory/dispatch/[id]/pick` from 216 down to 215 (measured here 214.9). Every other entry is as the lead left it: the 15 shell raises and HR4's two pages.
+- Since that merge changed a budget, parts 1 to 4 were run again, through `heavy.sh` in the background, at `c37e78f2c` on a fresh Postgres on 54340 (`urls_not_on_54340=0`):
+
+| Part | Verdict line | Steps |
+|---|---|---|
+| install lint format copylint generated typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0 |
+| unit | `=== INTEGRATION PARTIAL (unit)` | rc=0, 12 of 12 tasks |
+| security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | rc=0; "db: every migration is applied as it is on disk" |
+| audit build jsbudget gitleaks | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` | audit rc=0 ("6 ignored: 6 moderate", all reviewed); build rc=0; jsbudget rc=0, "Every page is within its budget (131 pages)"; gitleaks rc=0 ("169 commits scanned", "no leaks found") |
+
+  - Unit counts: tokens 146, copy-lint 20, ui 107, voice 51, voice-agent 36, contracts 369, db 208, tally-connector 68 (1 skipped), domain 4201 and web 1579 (1 skipped).
+  - Security counts: db 3155 (102 files), domain 2547 (169 files) and web 650 (2 skipped, 61 files). No known flake fired.
+  - Budget measures: `/hr/salary-sheets` 231.7 (233), `/hr/salary-sheets/[month]` 231.8 (234), `/inventory/dispatch/[id]` 224.7 (225), `/inventory/dispatch/[id]/pick` 214.9 (215).
+
+**Journeys and Linux baselines** (every journey in the Linux image; before each run `fresh-db.sh shakti-pg-hr4-ca-export 54331`, then `heavy.sh pnpm --filter web e2e:snap -- --project=<project>`; the build is part 4's)
+
+| Project | Update (`--update-snapshots=changed`) | Verify (no update) |
+|---|---|---|
+| desktop-light (at `da141f8aa`) | 404 passed, 2 skipped | 404 passed, 2 skipped; nothing written, no failure, nothing flaky |
+| desktop-dark (at `c37e78f2c`) | 378 passed, 21 skipped, 1 failed (below) | 385 passed, 21 skipped; nothing written, no failure, nothing flaky |
+| phone (at `c37e78f2c`) | 386 passed, 20 skipped | 386 passed, 20 skipped; nothing written, no failure, nothing flaky |
+
+- The `/leads` document check (54 kB) passed in all six runs. On the earlier desktop-light run it measured 53.9 kB.
+- desktop-light ran before the `c37e78f2c` merge. That merge changed only `js-budget.json` and R2's run file, so the desktop-light pictures stand on the final tree.
+- The desktop-dark update run's one failure was R2's `returns.spec.ts:41` "records a customer return, receives it into quarantine and decides each serial":
+  - The second serial's Write off dialog stayed open with "This serial number can't be returned here", and the retry timed out on the same journey's data.
+  - The journey clicks `Decide <pump>` again right after the first serial's dialog closes, so it can reach the row already decided before the list refreshes.
+  - HR4 changes no return, serial or dispatch file. The journey passed in the desktop-dark verify run on a fresh database and in both phone runs, so I treated it as a timing flake of R2's journey and fixed nothing. It is R2's to look at.
+- Pictures HR4 changes. Before each update run I deleted them, so each is remade exactly; I opened each one and compared it with the old one:
+  - The menu entry (Salary sheets), in desktop-light and desktop-dark: `admin/design`, `agents/admin-agents`, `finance/finance-order-payments-accounts`, `hr/hr-leave-types`, `hr/hr-shifts`, `integrations/integration-health`, `inventory/stock-hubs` (new to this list: H4's and R2's menu now shows it to that role) and `pipelines/settings-pipelines`. In each picture the only difference is the menu's mask growing by one 223 × 34 px row (7,582 pixels).
+  - The home card "Salary sheet for the CA" under "Where to go", in all three projects:
+    - desktop `targets/home-accounts`: 1834 to 1922 px tall;
+    - desktop `targets/home-executive`: 4655 to 4763 px;
+    - phone `targets/home-accounts`: 4526 to 4636 px;
+    - phone `targets/home-executive`: 11002 to 11112 px.
+    The cards after it move one place along.
+  - HR4's own `salary-sheet.spec.ts` pictures and every other picture held, unchanged, in each verify run.
+- Commits, each made after its verify run passed: `190d47cd4` (desktop-light), `98d8996ea` (desktop-dark) and `bba88d692` (phone), each "test(e2e): hr4-ca-export's Linux baselines".
+- R2's head was fetched again before the desktop-dark and phone runs and after them, and is still `5bc6a6a4a`.
+
+**For the lead**
+- The privacy register question above (DP1b's point 5 row for HR4: a `salary_sheets` record kept for `pay_records`, and a staff copy part) stays open; it is not built here.
+- The help file `apps/web/help/hr-salary-sheets.md` is new copy for your reading.
+- R2's returns journey flake (above).
+
+**Merge commits on this branch:** `2a341c229` (`main` `4628e32d7`), `60c4de9a1` (`fix/glob-advisory` `231ca4cb6`), `fddb5c03f` (`prep/r2-returns-surplus` `3d14f1e69`), `8ee0d10e9` (`fbc082bef`), `da141f8aa` (`3f58b248e`) and `c37e78f2c` (`5bc6a6a4a`). The migrations are `0392_hr4_salary_sheets` to `0396_hr4_salary_sheet_issue_window`, as above.
+
+**Final tree** of the commit before this report (`bba88d692`): `5b99a36bb39679c7f8b3d50130cee57da59439e3`. The report commit after it changes only this file.
 
 ## Review
 
