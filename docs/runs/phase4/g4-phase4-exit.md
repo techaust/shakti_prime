@@ -5,7 +5,7 @@
 | Branch | `feat/g4-phase4-exit` on GitHub, from `main` `31e56c06` (the brief only); the build lane first takes `main` in by a merge commit once every Phase 4 slice has merged (below) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the isolation sweep over row security, sensitive documents, cost lines and agent principals; a definer for the workers principal; identity digits |
-| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `g4-phase4-exit`, Postgres 54334), Opus 5.5 at high; build lane from 04-12-2026 on seat 1 (worktree `g4-phase4-exit`, Postgres 54331, app 3031), Opus 5.5 at high |
+| Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (worktree `g4-phase4-exit`, Postgres 54334), Opus 5.5 at high; build lane from 04-12-2026 on seat 1 (worktree `g4-phase4-exit`, Postgres 54331, app 3031), Opus 5.5 at high; done lane 05-12-2026 in the same worktree, taken over from seat 4, Opus 5.5 at high to the end |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
 | Next step | the build lane opens once every Phase 4 slice has merged |
 
@@ -329,5 +329,75 @@ The db sweep's agent guard read `AGENT_MATRIX` as keys while it holds lists of g
 - The identity search reads `relkind = 'r'` tables, so each partitioned row is read once, from its partition.
 
 **Not yet done (after `continue`):** the `x-field-status` line in F2's engine and the read of F5's queue; the Phones lines; the five INCIDENTS sections; `tests/measures/g4.ts`, `field.md` and its readme row; the exit-gate-actions sections and owner rows (with the stock row); `eas.json`'s profiles; DEPLOY's fourth Sentry rule and the other document lines; `pnpm db:docs`; `pnpm build`, `js-budget` and the journeys (I will stop for a fresh database on 54331 before the journeys); the reminders read rewritten for volume (above). Real OCR ran here only through the scratchpad model; CI runs the same.
+
+### 05-12-2026, seat 1 (the lead's cloud VM, worktree `g4-phase4-exit`, Postgres 54331, app 3031): done
+
+Taken over from seat 4 at `ad0c60a6e`, with the lane's answers: no pushable stock command is queued (point 2's fallback stands); G3 merges after G4 (G4's sweep helpers are shaped for G3 and G5, and G4 takes the next INCIDENTS and exit-gate-actions numbers); every other "lead to confirm" is confirmed. No skill was invoked in this lane (the early check loaded `add-table` and `add-command`). Every check ran on this worktree's Postgres (54331), each heavy one through `heavy.sh`.
+
+**`main` taken in** (`84abc76a2`, a merge commit, slice-integration §5 and §10): DP1b and AG3. G4's migrations move to `0389_g4_field_sync`, `0390_g4_field_sync_rls` and `0391_g4_sweep_fixes`; the folder and the journal agree; `pnpm db:generate` reported no changes; `pnpm db:docs` regenerated; `main`'s 0386 to 0388 redefine none of the functions, checks or keys G4's migrations redefine. The counted list the merge changed: AG3's `app.notice_briefing_people(smallint)` names `projects.read` (a grant, which the sweep's word match reads as the table), so the db sweep's definer guard failed until it was listed (`22031763b`). No checks file was edited.
+
+**What this lane built**
+- **The phone's report (point 3):** F2's engine sends `x-field-status` on each page of a pull (`apps/field/src/sync/engine.ts`: `phoneStatus()`, the owner's unsent commands, and photos from F5's queue through the new `photosWaiting` option, read once per pull and capped at the contract's `FIELD_STATUS_MAX_WAITING` and `FIELD_STATUS_MAX_AGE_MINUTES`); `apps/field/src/auth/api.ts` (`syncPull` sends the header only when given a status), `src/sync/sync-context.tsx`, and `app/_layout.tsx` (F5's `uploader.refreshStatus()` and `getStatus()`, read only).
+- **The Phones lines (point 4):** `MobileDeviceDto` gains `lastSyncedAt`, `syncFailures`, `syncFailingSince` and `waiting` (`packages/contracts/src/commands/field/devices.ts`), read by `packages/domain/src/queries/field/devices.ts`; `phones-sheet.tsx` shows "Last synced …" or "Not synced yet", the failing tries in the danger colour, and "Waiting on the phone at …: n changes, n photos (the oldest taken …)"; five `users.phones` keys in `en.json`.
+- **The reminders read at volume:** `app.field_alert_counts()`'s visits part now ranges over each company's `(entity_id, starts_at)` (in `0390`, not on `main`), the early check's open point.
+- **The measures (point 6):** `apps/web/tests/measures/g4.ts` with `field-measures.ts` and `field-volumes.ts`; `browser.ts` exports `newContext` and `signIn`; `apps/web/tests/support/field-phone.ts` takes the issuer; `@shakti/domain` exports `classifyPictures`. Results in the new record [field](../../04-architecture-appendix/field.md), its readme row, and the reports in `docs/04-architecture-appendix/results/g4-2026-12-05/`.
+- **Runbooks (point 5):** INCIDENTS §19 to §23 (a lost or stolen phone; a phone's work not reaching the office; a subsidy step the electricity company returned; a document filed wrongly; a visit missed), with the contents lines and a field-work paragraph. Each step names a screen, command or setting on `main`, checked against `en.json`.
+- **exit-gate-actions (points 7 and 9):** the owner's actions 21 to 30 in §2 (none presented as done; action 22 notes it is already on STATUS's QStash list), §8 the Phase 4 exit gate (engineering and final-phase items, each with its state and evidence, and the stock row waiting on F3's point 10), §9 the final-phase checklist (the pilot's row as the brief gives it).
+- **Documents (point 11):** design §9.3's "Built (G4)" lines; SECURITY §11 items 1, 2, 3, 7 and 8; TESTING §3's rows; DEPLOY §1 step 8's fourth rule and the thresholds; DATABASE's `mobile_devices` sync record, `app.field_alert_counts()` and the three fixed definers' rows; `docs/data` regenerated.
+- **EAS (point 10):** `apps/field/eas.json` gains `preview` (internal APK, staging's API), `production` (an App Bundle, `https://shaktiprime.com/api/v1`, `autoIncrement`) with `appVersionSource: remote`, and `submit.production.android` to the internal track as a draft. No project id, no credentials; nothing ran EAS.
+
+**Tests added in this lane**
+
+| File | Cases | What it holds |
+|---|---|---|
+| `apps/field/src/sync/field-status.test.ts` (jest) | 3 | Each pull page carries the phone's status (unsent commands before the push, none after); no uploader or an empty queue reports nothing waiting; the API sends `x-field-status` only when given a status. |
+| `packages/domain/tests/queries/phones-sync.test.ts` | 1 | The Phones list carries the sync record, and `waiting` only when the phone has reported. |
+| `apps/web/e2e/field-phones.spec.ts` | 2 assertions in the existing journey | "Last synced …" and "Waiting on the phone at …: 3 changes, 2 photos (the oldest taken …)" on the seeded phone (`e2e/setup/field.ts`, `e2e/support/users.ts`). |
+| `packages/db/tests/security/phase4-sweep.test.ts` | 67 (unchanged count) | AG3's definer listed; `document_intakes`' row rule corrected (below). |
+
+**Measured (G4)**, 05-12-2026, this VM (4 processors, Intel Xeon at 2.1 GHz, 16 GB), product code as at `09bc6ea1b`, `next start` of this branch's build; NFR-01's 300 ms p95 for reads:
+
+| Measure | Figures | Target |
+|---|---|---|
+| Full pull at the working set (179 records, one page) in a company of 20,069 projects | p50 94 ms, p95 122 ms; 66 KB raw, 4.7 KB gzip | met |
+| An hour's changes (9 records) | p50 82 ms, p95 94 ms; 3.9 KB raw, 0.7 KB gzip | met |
+| Push of 500 commands in batches of 100 | a batch p50 4,351 ms, p95 5,415 ms; the whole push p50 22.0 s; 1,500 applied, none lost | none set |
+| The board, 30 engineers × 7 days × 6 visits | first byte p50 31 ms, p95 80 ms; visible p50 972 ms; 248 KB gzip of script | met (first byte) |
+| Masking (real OCR) | a picture p50 1,209 ms; a PDF page drawn 46 ms, masked 1,213 ms (p95 1,378 ms) | none set |
+| Classification on the stand-in | p50 9.5 ms (the path alone) | the model's time waits for dev |
+| `app.field_alert_counts()` at 25,000 visits | p50 3.8 ms, p95 48 ms (the first call) | met |
+
+Waiting for a hosted run with the owner's go-ahead: pull and board on dev (a pilot phone's bearer, a Project Manager's sign-in), and the classifier on dev's AI key. Push never runs on a hosted site.
+
+**`EXPLAIN (ANALYZE)`**: `app.field_alert_counts()`'s visits read at the company-sized set: `Index Scan using schedule_slots_entity_starts_idx` on the next day's starts, 417 rows set aside by state and time, execution 0.604 ms (in `results/g4-2026-12-05/alerts.json`). The early check's plans of the other parts stand (`files_field_checking_idx` 0.067 ms, `files_field_refused_idx` 0.022 ms, `mobile_devices` 0.040 ms, `cmc_register` 0.108 ms). The Phones list adds columns only to F1's read of one person's phones, with no new filter.
+
+**Checks**
+- `pnpm test:security --continue` (through the lock): db "1 failed | 3175 passed (3176)"; domain "167 passed (167)", "2518 passed (2518)"; web "65 passed (65)", "676 passed | 3 skipped (679)" (the three skipped are the OCR cases, with no `OCR_LANG_PATH` in the suite's run; the identity file ran with the model in the early check). The db failure is G2's `alert-counts.test.ts`: its `agent_configs` insert for `agent:copilot` in company 3 met the journeys' seed row `0199e2e0-…a002` on this database, which the measures' `e2e:seed` put there; run alone afterwards, with that row gone, "8 passed (8)". CI's suites run with no journey seed. `phase4-sweep.test.ts` alone after its fix: "67 passed (67)".
+- Unit: `web` (`src/workers`, `src/sync`, `src/auth`, `src/components/users`, `scripts/measures`) "372 passed | 1 skipped (373)"; `@shakti/contracts` "372 passed (372)"; `@shakti/domain` `src` "4057 passed (4057)"; `apps/field` jest over `src/sync`, `src/auth`, `src/uploads`: 12 suites, 81 passed.
+- `pnpm typecheck --concurrency=1`: "12 successful, 12 total". `pnpm lint` (the whole repository, the final check): exit 0. `pnpm format:check`: "All matched files use Prettier code style!". `pnpm copy-lint`: "catalogues, templates and help files are clean".
+- `pnpm build`: exit 0. `pnpm --filter web js-budget`: "Every page is within its budget (121 pages)", `/admin/users` 246.3 of 247 KB, `/projects/schedule` 226.4 of 227 KB; no budget raised.
+- `python3 tools/integration/check-doc-links.py`: no line names a file G4 touched (the 67 left are other run files' and the help guides' paths).
+- Journey `e2e/field-phones.spec.ts` on this slot's database (not a fresh one; this lane may not run `fresh-db.sh`): 22 passed, 3 failed, each the `team-member-phones` screenshot, which the two new lines change as intended. Its Linux baselines are the lead's to remake on a fresh database.
+
+**Notes for the lead**
+- I edited `0390_g4_field_sync_rls.sql` after this database had applied it, so I re-applied the function by hand and set its row's hash in `drizzle.__drizzle_migrations` to the file's (this database only). A fresh database applies the file as it stands; nothing hosted has it.
+- The sweep's row rule for `document_intakes` was stricter than the design: J7's queue shows an intake to whoever files (`projects.write`) and opens the masked copy of an identity paper only with `documents.sensitive.read` (design §7.5). The rule failed once J7's own suite left sensitive intakes on the database. The row now counts as a queue line, and the sweep's file case reads each sensitive intake's masked copy (two here) and passed for every principal.
+- The measures leave no rows of their own (each removes its prefix), but `board` needs the journeys' seed, so a database the measures ran on needs `fresh-db.sh` before the journeys or the baselines.
+
+**Decisions the brief did not settle**
+- The Phones lines needed F1's DTO and list read extended (`devices.ts` in contracts and domain), beyond `phones-sheet.tsx`.
+- `eas.json`: `appVersionSource: remote` (EAS keeps the version code, as `autoIncrement` needs), and the internal track's release as a draft.
+- `classifyPictures` exported from `@shakti/domain`, and `newContext` and `signIn` from `tests/measures/browser.ts`, for the measures.
+- A fifth measure, `alerts`, gives the volume plan of the reminders read that the early check left open.
+- `board` signs in as the journeys' Project Manager on this machine (it needs `e2e:seed`) and puts its week in 2099 so no seeded visit falls in it.
+- The pull's "hour's changes" is pulled with the cursor of a round that started more than `SYNC_OVERLAP_MS` after the set was made; without that wait it reads the whole new set again, as the design intends.
+- The pull's working set holds no QC inspection, signature or expense claim (F2's fixture makes none); each would add rows to the same page.
+
+**Gaps (the runbooks name what staff do instead)**
+- The alerts name a phone by its record's id only; no screen maps it to a person, so the developer reads it (INCIDENTS §20).
+- No message reaches the customer on a returned subsidy step or a cancelled visit; the Project Manager tells them (INCIDENTS §21, §23).
+- The push takes about 44 ms a command; 500 at once (a phone offline for days) takes about 22 seconds in five batches. No target is set.
+
+**Unfinished:** nothing in the brief. The pilot, the EAS builds and the hosted measures are the final phase's and the owner's, as exit-gate-actions §8 and §9 say.
 
 ## Review
