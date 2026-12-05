@@ -9,6 +9,8 @@ import {
   type WhatsAppWebhook,
 } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
+import { closeWebhookDb } from '@shakti/db/webhooks';
+import { createHmac } from 'node:crypto';
 import {
   asMigrator,
   asOutboxPublisher,
@@ -106,6 +108,10 @@ const { handleFileUploaded } = await import('../src/workers/files/handle-file-up
 const { vaultMasker } = await import('../src/workers/ocr/vault-masker');
 const { renderMaskedPages } = await import('../src/workers/files/pdf-pages');
 const { whatsappHandler } = await import('../src/workers/webhooks/whatsapp');
+const { receiveWebhook } = await import('../src/webhooks/receive');
+const { WEBHOOK_VERIFIERS } = await import('../src/webhooks/providers');
+const { TEST_ORIGIN, TEST_WEBHOOK_ENV } = await import('../src/webhooks/signed-deliveries');
+const { processWebhook } = await import('../src/workers/webhooks/process');
 const { renderJobOf } = await import('../src/workers/pdf/job');
 const { renderPdfJob } = await import('../src/workers/pdf/render-job');
 
@@ -180,6 +186,7 @@ afterAll(async () => {
   vi.restoreAllMocks();
   await fx.remove();
   await closeOutboxDb();
+  await closeWebhookDb();
   await closeDb();
 });
 
@@ -433,7 +440,10 @@ describe('an identity number through every Phase 4 path (SECURITY §11 item 8)',
       store,
       logger: logs,
     });
-    await handle(
+    // Meta's delivery reaches the WhatsApp route as it does live: signed, stored once in
+    // `webhook_inbox` as `webhook_receiver` (`app.webhook_receive()`), then processed from the
+    // inbox, here by the handler above (its media download the stand-in's).
+    const body = JSON.stringify(
       delivery({
         messages: [
           {
@@ -449,8 +459,39 @@ describe('an identity number through every Phase 4 path (SECURITY §11 item 8)',
           },
         ],
       }),
-      { inboxId: newId(), requestId: newId(), attempts: 1 },
     );
+    const processing: Promise<unknown>[] = [];
+    const receive = receiveWebhook('meta_whatsapp', WEBHOOK_VERIFIERS.meta_whatsapp, {
+      deps: {
+        env: TEST_WEBHOOK_ENV,
+        qstash: () => undefined,
+        later: (task) => {
+          processing.push(task());
+        },
+        process: (inboxId, options) =>
+          processWebhook(inboxId, { ...options, handlers: { meta_whatsapp: handle } }),
+      },
+    });
+    const answer = await receive(
+      new Request(`${TEST_ORIGIN}/api/v1/webhooks/meta/whatsapp`, {
+        method: 'POST',
+        body,
+        headers: {
+          'content-type': 'application/json',
+          'x-hub-signature-256': `sha256=${createHmac('sha256', TEST_WEBHOOK_ENV.WHATSAPP_APP_SECRET).update(body).digest('hex')}`,
+        },
+      }),
+    );
+    expect(answer.status).toBe(200);
+    await Promise.all(processing);
+    expect(processing).toHaveLength(1);
+    // Stored once in the inbox, with the caption's words, and processed from it.
+    const inbox = await asMigrator(
+      (m) => m<{ processed: boolean }[]>`
+        select processed_at is not null as processed from webhook_inbox
+         where provider = 'meta_whatsapp' and payload_json::text like ${`%${MARKER}%`}`,
+    );
+    expect(inbox).toEqual([{ processed: true }]);
     const [message] = await asMigrator(
       (m) => m<{ file_id: string | null }[]>`
         select file_id from whatsapp_messages
