@@ -729,6 +729,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J3: a file any document named as sensitive stays sensitive (files_customer_document_read,
       // documents.document.file).
       'app.file_is_sensitive(uuid)',
+      // G5: the hourly jobs check's counts for the Phase 5 alerts, the workers principal's only.
+      'app.finance_alert_counts()',
       // HR1: whether an employee's manager is the caller, for the employees policy.
       // J11: the handover kit's print loader of the render worker.
       'app.handover_kit_for_print(uuid)',
