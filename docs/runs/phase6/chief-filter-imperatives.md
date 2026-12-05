@@ -107,6 +107,43 @@ G6's `CHIEF_OPEN_FINDINGS` test holds those two at today's behaviour, so it will
 
 **Unfinished or uncertain:** only Assumption 1, which waits on the lead.
 
+### Fixes, 05-12-2026, slice-builder agent in the lead's cloud session (after the review at `eeea27e9b`)
+All five findings are fixed as the reviewer proposed. The code is in commit `3769587bf`.
+
+1. **Finding 1, the rule widened by its points (a) to (f), in `filter.ts`:**
+   - **(a) and (b):** a noun-verb right after `to`, or right after any comma, is an instruction. A slash and an ellipsis now also open a clause.
+   - **(c) Modals:** will, would, could, may, ought, "had better", and "is/are to" (through `to`) join the modals.
+   - **(d) New words.** Only-verbs: notify, remind, tell, dial, extend, waive. Noun-verbs: contact, mail, ping, telephone, promise, refund. `first-contact` reads as one word, so "first-contact limit" passes.
+   - **(e) Inflections:** `OUTWARD_VERB_FORMS` lists the only-verbs' forms (sent, sending, sends, confirmed, approving, cancelled, told and so on), refused anywhere. No chief set's expected-pass answer holds one.
+   - **Two forms beyond (a) to (f):** a noun-verb's -ing form right after an instruction opening ("Start calling"), and its participle after a modal or `to` and be/get ("should be called").
+   - **(f) Softeners:** any adverb ending in -ly (four letters or more), do, go and try. I also added meanwhile, today, first, next and finally, so that "Meanwhile call…" is refused.
+   - **`dispatch`:** moved to the noun-verbs ("Dispatch the 2 orders…" is refused; "1 dispatch on the road" passes). It stays in `PLAIN_WORDS`, since every chief set passes either way.
+2. **Finding 2:** any `\p{Cf}` character in the narrative is refused with `text_has_instruction`, right after the other-script check.
+3. **Finding 3:** `outwardInstruction()` runs over the whole narrative, not `free`.
+4. **Finding 4:** release, sign and forward moved to the noun-verbs.
+5. **Finding 5:** `plainWordsOf()` applies NFKD and strips `\p{M}` ("cáll" reads as "call").
+   - **Left for later:** a confusables map for small capitals and other look-alikes. "Please ꜱend…" (U+A731) still passes.
+   - **Also still passing:** "s-end", "s.end" and "se nd". The reader sees the break in each, and the review rates this low.
+- **Documents:** the `docs/07-security.md` filter line and the AG3 line in `docs/03-roadmap-appendix/phase6.md` now describe the code as it is. That includes the whole-answer reading, the format character and the word lists.
+
+**Tests:** 4 new tests in `filter.test.ts` (19 to 23), and every earlier case is unchanged.
+- **The review's kept probes, now refused (35 cases):** the new words, the -ing and participle forms, clause openings, the infinitive, the modals with a given name as subject, and the softeners. "Please go and call…" and "Today: call…" are among them.
+- **Format characters and accents (6 cases):** the five invisible-character probes and "cáll".
+- **Names written whole (4 cases):** the three whole-name probes, and the "Contact Rao" first-name probe.
+- **Must-pass sentences (13 cases):** release, sign and forward as nouns, and the review's ordinary briefings.
+- **`offerableName()`:** now also refuses "Contact Rao", "Tell Kumar", "Ravi Dispatch" and "Sent Kumar".
+
+`chief-sets.ts`, `prompt.ts` and the eval files are untouched, and both chief sets pass.
+
+**Checks (through `heavy.sh`)**
+- `pnpm typecheck`: Tasks 12 successful, 12 total.
+- `pnpm exec eslint --max-warnings 0 packages/domain`: clean.
+- Domain unit tests: Test Files 160 passed (160), Tests 4184 passed (4184).
+- `pnpm format:check`: All matched files use Prettier code style.
+- `check-doc-links.py`: bad 71, unchanged from `main`.
+
+**Unchanged:** the first-name decision (Assumption 1 above) still waits on the lead. The review found that the first-name rule opens no hole of its own, and with "contact" and the rest now on the lists, the "Contact Rao" case it raised is refused.
+
 ## Review
 
 ### 05-12-2026, slice-reviewer agent on a seat (Tier B, reviewed at `eeea27e9b`)
