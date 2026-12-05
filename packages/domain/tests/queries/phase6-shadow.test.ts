@@ -255,7 +255,21 @@ beforeAll(async () => {
     projectId: p1.projectId,
     milestoneId: p1.surveyId,
   });
-  ids = { s1, s2, s3, s4, v1, v2, v3, v4, d1, d2, a1 };
+  // A step of the Executive's own, with the title they gave it, late too.
+  const ownStepId = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into project_milestones (id, entity_id, project_id, position, key, title)
+        values (${ownStepId}, ${E}, ${p4.projectId}, 2, 'survey_custom', 'Second site survey')`;
+    }),
+  );
+  const a2 = await shadowed(ORCHESTRATOR, SLA, 7 * DAY_MIN, {
+    entityId: E,
+    projectId: p4.projectId,
+    milestoneId: ownStepId,
+  });
+  ids = { s1, s2, s3, s4, v1, v2, v3, v4, d1, d2, a1, a2 };
 });
 
 afterAll(closeDb);
@@ -329,13 +343,13 @@ describe('the Project Orchestrator’s shadow figures', () => {
       agreed: 1,
       open: 1,
     });
-    expect(figuresOf(report.proposals, SLA)).toMatchObject({ proposals: 1, open: 1, agreed: 0 });
+    expect(figuresOf(report.proposals, SLA)).toMatchObject({ proposals: 2, open: 2, agreed: 0 });
   });
 
   it('shows each suggestion beside what people did for the step', async () => {
     const sample = await ask(executive, loadOrchestratorSample);
     const item = (id: string | undefined) => sample.items.find((i) => i.actionId === id);
-    expect(sample.items).toHaveLength(7);
+    expect(sample.items).toHaveLength(8);
     expect(item(ids.v1)).toMatchObject({
       projectId: expect.any(String) as string,
       opportunityId: null,
@@ -353,7 +367,13 @@ describe('the Project Orchestrator’s shadow figures', () => {
     });
     expect(item(ids.a1)).toMatchObject({
       agreement: 'open',
-      draft: { kind: 'alert', stepKey: 'survey' },
+      draft: { kind: 'alert', stepKey: 'survey', stepTitle: null },
+      did: null,
+    });
+    // A step of the Executive's own is named by its title, never by its key.
+    expect(item(ids.a2)).toMatchObject({
+      agreement: 'open',
+      draft: { kind: 'alert', stepKey: 'survey_custom', stepTitle: 'Second site survey' },
       did: null,
     });
   });

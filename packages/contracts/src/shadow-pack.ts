@@ -157,7 +157,14 @@ export const ShadowSampleDraftDto = z.discriminatedUnion('kind', [
     })
     .strict(),
   z.object({ kind: z.literal('documents'), stepKey: z.string().nullable() }).strict(),
-  z.object({ kind: z.literal('alert'), stepKey: z.string().nullable() }).strict(),
+  // The step's key, and the title an Executive gave a step of their own (null for a standard one).
+  z
+    .object({
+      kind: z.literal('alert'),
+      stepKey: z.string().nullable(),
+      stepTitle: z.string().nullable(),
+    })
+    .strict(),
 ]);
 export type ShadowSampleDraftDto = z.infer<typeof ShadowSampleDraftDto>;
 

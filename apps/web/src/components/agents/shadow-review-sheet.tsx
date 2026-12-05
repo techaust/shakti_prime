@@ -103,9 +103,13 @@ function QuoteLines({ lines, w }: { lines: readonly SampleQuoteLineDto[]; w: Wor
   );
 }
 
-/** G6: a step by its standard name, else the words of its key, else that it is not known. */
-function stepName(w: Words, key: string | null): string {
+/**
+ * G6: a step by the title an Executive gave it, else its standard name, else the words of its key,
+ * else that it is not known.
+ */
+function stepName(w: Words, key: string | null, title: string | null = null): string {
   if (key === null) return w.t('unknownStep');
+  if (title !== null) return title;
   return isOneOf(STEPS, key) ? w.steps(key) : key.replaceAll('_', ' ');
 }
 
@@ -150,7 +154,7 @@ function Draft({ draft, w }: { draft: ShadowSampleDraftDto; w: Words }) {
     case 'documents':
       return <span>{w.t('documentsFor', { step: stepName(w, draft.stepKey) })}</span>;
     case 'alert':
-      return <span>{w.t('alertFor', { step: stepName(w, draft.stepKey) })}</span>;
+      return <span>{w.t('alertFor', { step: stepName(w, draft.stepKey, draft.stepTitle) })}</span>;
   }
 }
 

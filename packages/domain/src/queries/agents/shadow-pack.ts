@@ -226,7 +226,7 @@ export function shadowActionsSql(
            qt.created_at as quote_at, qt.lines as quote_lines,
            vs.created_at as visit_at, vs.starts_at as visit_starts_at,
            vs.engineer_name as visit_engineer, vs.crew_name as visit_crew,
-           dr.requested_at as documents_at, ms.key as step_key
+           dr.requested_at as documents_at, ms.key as step_key, ms.title as step_title
            ${texts},
            case
              when a.state = 'approved' then case when a.edited then 'edited' else 'agree' end
@@ -635,6 +635,7 @@ interface SampleRow {
   visit_crew: string | null;
   documents_at: Date | string | null;
   step_key: string | null;
+  step_title: string | null;
   proposed_lines: unknown;
   proposed_engineer: string | null;
   proposed_crew: string | null;
@@ -788,7 +789,7 @@ function sampleItem(row: SampleRow): ShadowSampleItemDto | null {
       break;
     }
     case SLA: {
-      draft = { kind: 'alert', stepKey: row.step_key };
+      draft = { kind: 'alert', stepKey: row.step_key, stepTitle: row.step_title };
       break;
     }
     default:
