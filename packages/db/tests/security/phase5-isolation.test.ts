@@ -146,10 +146,7 @@ function principals(entityId: number): Who[] {
 }
 
 /** The sweep's principals: everyone in company 1, the staff roles in company 2 as well. */
-const sweepWho = (): Who[] => [
-  ...principals(1),
-  ...principals(2).filter((w) => !w.restrictedNone),
-];
+const sweepWho = (): Who[] => [...principals(1), ...principals(2).filter((w) => !w.restrictedNone)];
 
 // ---- the rows each table holds -------------------------------------------------------------------
 
@@ -263,7 +260,11 @@ const expectedViewKeys = (who: Principal, entityId: number): string[] =>
 beforeAll(async () => {
   fx = await entityMatrixFixture();
   // The sweep's principals are named before the fixture is written (its ids are fixed).
-  expect({ owner: fx.ownerId, other: fx.otherUserId, teams: [fx.teamIds[1], fx.teamIds[2]] }).toEqual({
+  expect({
+    owner: fx.ownerId,
+    other: fx.otherUserId,
+    teams: [fx.teamIds[1], fx.teamIds[2]],
+  }).toEqual({
     owner: PHASE5_RECORDS.owner,
     other: PHASE5_RECORDS.otherUser,
     teams: [ownerTeamOf(1), ownerTeamOf(2)],
@@ -339,7 +340,9 @@ function functionsOfPhase5Migrations(): string[] {
   const names = new Set<string>();
   for (const file of readdirSync(MIGRATIONS).filter((f) => PHASE5_MIGRATION.test(f))) {
     const text = readFileSync(`${MIGRATIONS}${file}`, 'utf8');
-    for (const m of text.matchAll(/create\s+(?:or\s+replace\s+)?function\s+app\.([a-z0-9_]+)\s*\(/gi)) {
+    for (const m of text.matchAll(
+      /create\s+(?:or\s+replace\s+)?function\s+app\.([a-z0-9_]+)\s*\(/gi,
+    )) {
       if (m[1] !== undefined) names.add(`app.${m[1]}`);
     }
   }
@@ -354,8 +357,8 @@ const purposeGaps = (purposes: readonly string[]): string[] =>
 describe('the inventory holds every Phase 5 object (completeness guards)', () => {
   it('lists every table, view and app. function of the stems, and each it lists exists', async () => {
     expect(await asMigrator((m) => inventoryGaps(m))).toEqual({ relations: [], functions: [] });
-    const present = await asMigrator(
-      (m) => m.unsafe<{ fn: string }[]>(
+    const present = await asMigrator((m) =>
+      m.unsafe<{ fn: string }[]>(
         `select p.oid::regprocedure::text as fn from pg_proc p
            join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app'`,
       ),
@@ -406,12 +409,14 @@ describe('the inventory holds every Phase 5 object (completeness guards)', () =>
 
   it('lists every Phase 5 event and file purpose of the catalogue, and fails on one left out', () => {
     expect(eventGaps(EVENT_TYPES)).toEqual([]);
-    expect(Object.keys(PHASE5_EVENTS).filter((t) => !(EVENT_TYPES as string[]).includes(t))).toEqual(
-      [],
-    );
+    expect(
+      Object.keys(PHASE5_EVENTS).filter((t) => !(EVENT_TYPES as string[]).includes(t)),
+    ).toEqual([]);
     expect(purposeGaps(FILE_PURPOSES)).toEqual([]);
     expect(
-      Object.keys(PHASE5_FILE_PURPOSES).filter((p) => !(FILE_PURPOSES as readonly string[]).includes(p)),
+      Object.keys(PHASE5_FILE_PURPOSES).filter(
+        (p) => !(FILE_PURPOSES as readonly string[]).includes(p),
+      ),
     ).toEqual([]);
     // A catalogue with one more of each fails.
     expect(eventGaps([...EVENT_TYPES, 'finance.refund.recorded', 'hr.payslip.sent'])).toEqual([
@@ -481,13 +486,32 @@ describe.each(SWEEP_POOLS)('every Phase 5 table and view on the %s pool', (pool)
             problems.push({ ...seen, line: `a ${restricted} row to ${who.label}` });
           }
         }
-        if (isView && who.restrictedNone && seen.keys.some((k) => viewRows.find((r) => r.key === k)?.restricted)) {
+        if (
+          isView &&
+          who.restrictedNone &&
+          seen.keys.some((k) => viewRows.find((r) => r.key === k)?.restricted)
+        ) {
           problems.push({ ...seen, line: `a purchase's rate to ${who.label}` });
         }
       }
       expect(problems).toEqual([]);
     },
   );
+});
+
+describe('the findings that wait for a decision still hold (PHASE5_PENDING_FINDINGS)', () => {
+  it('voicePay: an Executive’s voice session reads the pay tables; fixed, this fails and the entry goes', async () => {
+    const voice = asVoiceSession(owner('executive', 1), newId());
+    const seen = await observe(voice, 'app_user', 1);
+    const read = seen
+      .filter((x) =>
+        (PHASE5_PENDING_FINDINGS.voicePay.tables as readonly string[]).includes(x.table),
+      )
+      .filter((x) => x.keys.length > 0)
+      .map((x) => x.table)
+      .sort();
+    expect(read).toEqual([...PHASE5_PENDING_FINDINGS.voicePay.tables].sort());
+  });
 });
 
 describe('the rules hold the design’s lines (point 2)', () => {
@@ -527,45 +551,49 @@ describe('the rules hold the design’s lines (point 2)', () => {
     const others = fx.rows.incentive_accruals.find((r) => r.hr === 'managed');
     if (others === undefined) throw new Error('no accrual of another person');
     const accruals = PHASE5_TABLES.incentive_accruals;
-    expect(STAFF_ROLE_KEYS.filter((r) => ruleHolds(owner(r, 1), accruals.readRow(others)))).toEqual([
-      'executive',
-      'hr_admin',
-    ]);
+    expect(STAFF_ROLE_KEYS.filter((r) => ruleHolds(owner(r, 1), accruals.readRow(others)))).toEqual(
+      ['executive', 'hr_admin'],
+    );
   });
 });
 
 describe('readonly_reporter reads no Phase 5 row (point 2)', () => {
-  it('each table and the view is refused or answers nothing, with or without settings', async () => {
-    const problems: unknown[] = [];
-    for (const table of [...PHASE5_TABLE_NAMES, 'unlinked_vouchers']) {
-      for (const settings of [false, true]) {
-        const outcome = await asMigrator(async (m) => {
-          try {
-            return await m.begin(async (tx) => {
-              await tx.unsafe('set local role readonly_reporter');
-              if (settings) {
-                await tx.unsafe(
-                  `select set_config('app.user_id', $1, true), set_config('app.entity_ids', '{1,2,3,4}', true),
-                          set_config('app.role', 'executive', true),
-                          set_config('app.permissions', 'finance.read:entity,finance.cost.read:entity,procurement.rate.read:entity,hr.export:all,hr.incentive.manage:all', true)`,
-                  [fx.ownerId],
-                );
-              }
-              const [row] = await tx.unsafe<{ n: number }[]>(
-                `select count(*)::int as n from (select 1 from "${table}") t`,
-              );
-              return { rows: row?.n ?? 0 };
-            });
-          } catch (e) {
-            return { refused: codeOf(e) };
-          }
-        });
-        if (!('refused' in outcome && outcome.refused === '42501') && !('rows' in outcome && outcome.rows === 0)) {
-          problems.push({ table, settings, outcome });
-        }
-      }
-    }
-    expect(problems).toEqual([]);
+  // The migrator may not take the role (`set role` is refused to it on the Supabase image), so
+  // the catalogue is read: where the role may select at all, row security is forced and no policy
+  // is for it (or for `public`), so it reads no row.
+  it('each table and the view is closed to it, or forced row security gives it no policy', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ name: string; select: boolean; force: boolean; policies: string[] }[]>`
+        select c.relname as name,
+               has_any_column_privilege('readonly_reporter', c.oid, 'SELECT') as select,
+               c.relforcerowsecurity as force,
+               coalesce((select array_agg(p.policyname::text) from pg_policies p
+                          where p.schemaname = 'public' and p.tablename = c.relname
+                            and p.cmd in ('SELECT', 'ALL')
+                            and (p.roles && array['readonly_reporter', 'public']::name[])), '{}') as policies
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = 'public' and c.relname = any(${[...PHASE5_TABLE_NAMES, 'unlinked_vouchers']})`,
+    );
+    expect(rows.length).toBe(PHASE5_TABLE_NAMES.length + 1);
+    const open = rows.filter((r) => r.select && (!r.force || r.policies.length > 0));
+    expect(open).toEqual([]);
+    // The tables it may select from: FN1's, FN3's and TC3's, each forced and with no policy for it.
+    expect(
+      rows
+        .filter((r) => r.select)
+        .map((r) => r.name)
+        .sort(),
+    ).toEqual(
+      [
+        'payment_milestone_templates',
+        'payment_milestones',
+        'payment_reminders',
+        'payments',
+        'proforma_lines',
+        'proformas',
+        'reconciliation_links',
+      ].sort(),
+    );
   });
 });
 
@@ -604,7 +632,12 @@ describe('no request role writes beyond a table’s own insert rule (point 2)', 
         delete: listed.delete === true,
         truncate: false,
       };
-      const got = { insert: row.insert, update: row.update, delete: row.delete, truncate: row.truncate };
+      const got = {
+        insert: row.insert,
+        update: row.update,
+        delete: row.delete,
+        truncate: row.truncate,
+      };
       if (JSON.stringify(got) !== JSON.stringify(expected)) {
         problems.push({ table: row.name, role: row.role, expected, got });
       }
@@ -667,6 +700,13 @@ describe('no request role writes beyond a table’s own insert rule (point 2)', 
 
 // ---- point 3: definers --------------------------------------------------------------------------
 
+/** A listed function's entry (the guards above prove every one exists). */
+function fnOf(fn: string): Phase5Function {
+  const f = PHASE5_FUNCTIONS[fn];
+  if (f === undefined) throw new Error(`${fn} is not in the inventory`);
+  return f;
+}
+
 interface FunctionRow {
   fn: string;
   definer: boolean;
@@ -700,18 +740,23 @@ describe('every Phase 5 function is the kind the inventory says (point 3)', () =
 
   it('each has an empty search path', () => {
     expect(rows.length).toBe(Object.keys(PHASE5_FUNCTIONS).length);
-    expect(rows.filter((r) => !(r.config ?? []).includes('search_path=""')).map((r) => r.fn)).toEqual(
-      [],
-    );
+    expect(
+      rows.filter((r) => !(r.config ?? []).includes('search_path=""')).map((r) => r.fn),
+    ).toEqual([]);
   });
 
   it('each definer is security definer, closed to public and readonly_reporter, on the pools listed', () => {
     const problems: unknown[] = [];
     for (const row of rows) {
-      const f = PHASE5_FUNCTIONS[row.fn] as Phase5Function;
+      const f = fnOf(row.fn);
       const pools = f.pools ?? [];
       const expected = {
-        definer: f.kind === 'definer' || f.kind === 'internal' ? true : f.kind === 'trigger' ? row.definer : false,
+        definer:
+          f.kind === 'definer' || f.kind === 'internal'
+            ? true
+            : f.kind === 'trigger'
+              ? row.definer
+              : false,
         trigger: f.kind === 'trigger',
         app: f.kind === 'trigger' ? row.app : pools.includes('app_user'),
         reader: f.kind === 'trigger' ? row.reader : pools.includes('app_reader'),
@@ -728,7 +773,8 @@ describe('every Phase 5 function is the kind the inventory says (point 3)', () =
         reporter: row.reporter,
         others: row.others,
       };
-      if (JSON.stringify(got) !== JSON.stringify(expected)) problems.push({ fn: row.fn, expected, got });
+      if (JSON.stringify(got) !== JSON.stringify(expected))
+        problems.push({ fn: row.fn, expected, got });
       if (f.kind === 'definer' && f.callers === undefined && f.open === undefined) {
         problems.push({ fn: row.fn, line: 'a definer without its callers' });
       }
@@ -737,7 +783,10 @@ describe('every Phase 5 function is the kind the inventory says (point 3)', () =
   });
 
   it('the trigger functions public may execute are the five listed, each of which returns trigger', () => {
-    const open = rows.filter((r) => r.public && r.trigger).map((r) => r.fn).sort();
+    const open = rows
+      .filter((r) => r.public && r.trigger)
+      .map((r) => r.fn)
+      .sort();
     expect(open).toEqual([
       'app.attendance_event_reviews_check()',
       'app.expense_claims_guard()',
@@ -957,7 +1006,7 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     async (_label, who) => {
       const found: unknown[] = [];
       for (const shape of shapes) {
-        const f = PHASE5_FUNCTIONS[shape.fn] as Phase5Function;
+        const f = fnOf(shape.fn);
         if (f.open !== undefined) continue;
         if (ruleHolds(who.principal, f.callers)) continue;
         for (const pool of poolsOf(shape.fn)) {
@@ -1029,7 +1078,8 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     for (const shape of routes) {
       const outcome = await call(shape, stranger, 'app_user');
       if (outcome.kind === 'refused' && outcome.code === '42501') refusedToStranger.push(shape.fn);
-      else if (outcome.kind === 'answered' && isNothing(outcome.answer)) refusedToStranger.push(shape.fn);
+      else if (outcome.kind === 'answered' && isNothing(outcome.answer))
+        refusedToStranger.push(shape.fn);
     }
     expect(refusedToStranger.sort()).toEqual(routes.map((s) => s.fn).sort());
   });
@@ -1038,7 +1088,7 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     const everyone = principals(1);
     const unreached: unknown[] = [];
     for (const shape of shapes) {
-      const f = PHASE5_FUNCTIONS[shape.fn] as Phase5Function;
+      const f = fnOf(shape.fn);
       if (f.reach !== undefined) continue;
       const rule: SweepRule | undefined = f.open !== undefined ? { kind: 'context' } : f.callers;
       const named = everyone.filter((w) => ruleHolds(w.principal, rule));
@@ -1086,7 +1136,10 @@ function definitionsOf(name: string): { file: string; body: string }[] {
   const files = readdirSync(MIGRATIONS)
     .filter((f) => f.endsWith('.sql'))
     .sort();
-  const start = new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+app\\.${name}\\s*\\(`, 'gi');
+  const start = new RegExp(
+    `create\\s+(?:or\\s+replace\\s+)?function\\s+app\\.${name}\\s*\\(`,
+    'gi',
+  );
   for (const file of files) {
     const text = readFileSync(`${MIGRATIONS}${file}`, 'utf8');
     for (const m of text.matchAll(start)) {

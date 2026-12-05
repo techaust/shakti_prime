@@ -50,18 +50,7 @@ export const hasPhase5Stem = (name: string): boolean => PHASE5_STEMS.some((s) =>
 
 /** The Phase 5 slices, and F4 (Phase 4) for its tables' Phase 5 policies. */
 export type Phase5Slice =
-  | 'TC2'
-  | 'TC3'
-  | 'FN1'
-  | 'FN3'
-  | 'FN4'
-  | 'FN5'
-  | 'FN6'
-  | 'HR1'
-  | 'HR2'
-  | 'HR3'
-  | 'HR4'
-  | 'F4';
+  'TC2' | 'TC3' | 'FN1' | 'FN3' | 'FN4' | 'FN5' | 'FN6' | 'HR1' | 'HR2' | 'HR3' | 'HR4' | 'F4';
 
 /**
  * Who a row, or a function's answer, is for. The same shape as the role × company matrix's rules
@@ -541,7 +530,10 @@ const RECONCILER = anyOf(
   allOf(PERSON, grant('finance.recon.write', 'entity')),
 );
 /** HR3's ledger worker (`app.incentive_caller()`): the platform, or a person who manages it. */
-const INCENTIVE_WORKER = anyOf(grant('hr.incentives.process', 'all'), allOf(PERSON, INCENTIVE_MANAGE));
+const INCENTIVE_WORKER = anyOf(
+  grant('hr.incentives.process', 'all'),
+  allOf(PERSON, INCENTIVE_MANAGE),
+);
 /** HR4's sheet (`app.salary_sheet_caller()`): a person, never a voice session, with hr.export. */
 const SHEET_MAKER = allOf(PERSON, HR_EXPORT);
 const FILES = grant('files.process', 'entity');
@@ -958,7 +950,8 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: BOTH,
     callers: grant('hr.leave.approve', 'team'),
     with: { p_manager: 'ownEmployee' },
-    caller: 'whether an employee record is the caller’s own: a helper of the leave policies, which read the row’s company first',
+    caller:
+      'whether an employee record is the caller’s own: a helper of the leave policies, which read the row’s company first',
   },
   'app.hr_own_manager_name(uuid)': {
     slice: 'HR1',
@@ -1204,21 +1197,20 @@ export const PHASE5_SHARED_FRAGMENTS: Readonly<
       "raise exception 'progress is answered for yourself, or for your team to a team lead'",
     ],
   },
-  'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])':
-    {
-      of: 'T1 (0127): the four figures, moved by HR3 into this helper and the orders it counts',
-      in: [
-        'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
-        'app.target_counted_orders(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
-      ],
-      fragments: [
-        'from public.calls ca',
-        "a.payload_json ->> 'toStageKey' = 'qualified'",
-        "so.state <> 'cancelled'",
-        "'recommendedKwp'",
-        "'standardKw'",
-      ],
-    },
+  'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])': {
+    of: 'T1 (0127): the four figures, moved by HR3 into this helper and the orders it counts',
+    in: [
+      'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
+      'app.target_counted_orders(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
+    ],
+    fragments: [
+      'from public.calls ca',
+      "a.payload_json ->> 'toStageKey' = 'qualified'",
+      "so.state <> 'cancelled'",
+      "'recommendedKwp'",
+      "'standardKw'",
+    ],
+  },
 };
 
 // ---- the records a sweep's calls name --------------------------------------------------------
@@ -1313,16 +1305,17 @@ export const isPhase5EventType = (type: string): boolean =>
   /^(finance|hr|tally)\./.test(type) || hasPhase5Stem(type.replaceAll('.', '_'));
 
 /** Every file purpose of the stems, with who reads it (`app.file_purpose_grant()` and policies). */
-export const PHASE5_FILE_PURPOSES: Readonly<Record<string, { slice: Phase5Slice; read: SweepRule }>> =
-  {
-    // FN1: a proforma's PDF, with finance.read; stored by the render worker alone.
-    proforma_pdf: { slice: 'FN1', read: FINANCE_READ },
-    // HR4: a month's sheet for the CA, with hr.export alone; never by the file checks.
-    salary_sheet: { slice: 'HR4', read: HR_EXPORT },
-    // F4 (Phase 4): a selfie by its person and HR; a receipt by its person, and FN5's approvers.
-    attendance_selfie: {
-      slice: 'F4',
-      read: anyOf(grant('hr.attendance.record', 'own'), grant('hr.attendance.manage', 'all')),
-    },
-    expense_receipt: { slice: 'F4', read: grant('finance.expense.submit', 'own') },
-  };
+export const PHASE5_FILE_PURPOSES: Readonly<
+  Record<string, { slice: Phase5Slice; read: SweepRule }>
+> = {
+  // FN1: a proforma's PDF, with finance.read; stored by the render worker alone.
+  proforma_pdf: { slice: 'FN1', read: FINANCE_READ },
+  // HR4: a month's sheet for the CA, with hr.export alone; never by the file checks.
+  salary_sheet: { slice: 'HR4', read: HR_EXPORT },
+  // F4 (Phase 4): a selfie by its person and HR; a receipt by its person, and FN5's approvers.
+  attendance_selfie: {
+    slice: 'F4',
+    read: anyOf(grant('hr.attendance.record', 'own'), grant('hr.attendance.manage', 'all')),
+  },
+  expense_receipt: { slice: 'F4', read: grant('finance.expense.submit', 'own') },
+};
