@@ -116,7 +116,9 @@ test.describe('returns and leftover stock', () => {
       await (
         await hydrated(leftovers.getByRole('button', { name: `Use leftover stock for ${panel}` }))
       ).click();
+      // The dialog loads on first use, so it is checked once it shows.
       const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await dialog.getByLabel('Lot of 1').fill('1');
       await dialog.getByRole('button', { name: 'Use leftover stock' }).click();
