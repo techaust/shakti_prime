@@ -218,4 +218,12 @@ Read: the fix-round entry and `git diff 9b219ef59..89f9a9986`.
 
 The changed form of the checksum means a delivery stored before the deploy and delivered again after it gets a second row, once. The fix-round report records this, and the worker's per-message idempotency absorbs it.
 
-**Checks run.** Pending: written before the suites, so this section survives a VM restart.
+**Checks run** (the slot's Postgres, 54331, recreated empty for the re-check, each through `heavy.sh`, one at a time):
+- `pnpm test:security --continue`: db `Test Files 99 passed (99)`, `Tests 3089 passed (3089)`; domain `Test Files 162 passed (162)`, `Tests 2445 passed (2445)`; web `Test Files 61 passed (61)`, `Tests 646 passed | 2 skipped (648)`; `Tasks: 4 successful, 4 total`. The `pin_codes` order test passed this time.
+- Web unit tests (`pnpm --filter web exec vitest run`): `Test Files 213 passed (213)`, `Tests 1568 passed | 1 skipped (1569)`.
+- **Finding 1's oracle against the new rows.** After the suites, a read-only `node` script (in the session's scratchpad, not in the slice) took the one masked WhatsApp row the web suite stored (`webhook-identity.test.ts`'s text and caption).
+  - It rebuilt the row's text in the key order the route serialised it, and the stored `payload_sha256` equalled that masked text's SHA-256. So the checksum is of the masked payload, and `provider_event_id` equals it.
+  - It then wrote every Aadhaar-valid candidate (first digit 2 to 9, the kept last four, 8,000,000 candidates) back into both masked spans in their own forms (spaced and compact) and hashed each. None matched the checksum or the event id (`found: 0`).
+  - The same search found the number against a raw-bytes hash in the first review, and `receive.test.ts`'s control does the same, so the search itself works.
+
+**Verdict.** Findings 1 to 4 are fixed, finding 4 as the lead decided. Nothing blocks the merge. Finding 5 (low) is a one-line fix in the phase 2 design, for the lead to make at integration or as a follow-up.
