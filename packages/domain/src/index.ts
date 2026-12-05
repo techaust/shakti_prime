@@ -458,6 +458,8 @@ export { fieldAppProfile } from './queries/field/me';
 export { syncPull, SYNC_OVERLAP_MS, type SyncPullOutcome, type SyncPullRequest } from './sync/pull';
 export { syncPush, type SyncPushOptions } from './sync/push';
 export { SYNC_REGISTRY, pushableCommand, type SyncCollectionSpec } from './sync/collections';
+// G4: what a push refused for now is, for the phones' sync record.
+export { RETRY_LATER_CODES, RETRY_LATER_REASONS } from './sync/conflicts';
 export { replayDeadLetter } from './commands/integrations/replay-dead-letter';
 export { runDeliveryProbe } from './commands/platform/run-probe';
 export { requestPrintProof } from './commands/print/request-proof';
@@ -587,6 +589,9 @@ export { readOutboxHealth } from './queries/platform/outbox-health';
 export { readWebhookHealth, type StoredWebhookHealth } from './queries/platform/webhook-health';
 // G2's Phase 2 alerts: the counts the hourly jobs check reads (g2-alerts).
 export { readAlertCounts, type AlertCounts } from './queries/platform/alert-counts';
+// G4: the Phase 4 alerts' counts, and J7's classification for the document measure.
+export { readFieldAlertCounts, type FieldAlertCounts } from './queries/platform/field-alert-counts';
+export { classifyPictures } from './ai/documents/evaluate';
 export {
   JOB_RUN_LIMIT_MINUTES,
   readScheduledJobs,

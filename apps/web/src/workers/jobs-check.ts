@@ -4,6 +4,7 @@ import {
   istCalendarDate,
   readScheduledJobs,
   type AlertCounts,
+  type FieldAlertCounts,
   type KeyValue,
 } from '@shakti/domain';
 import { defaultAuthDeps } from '../auth/deps';
@@ -12,6 +13,7 @@ import { sentryAlertSink, type AlertSink } from '../observability/alerts';
 import { BACKUP_JOB, backupProblem, configuredBackupCheck, type BackupListing } from './backup-age';
 import { systemWorkersPrincipal } from './events/system-principal';
 import { PHASE2_ALERTS_JOB, PHASE2_ALERTS_TIMEOUT_MS, runPhase2Alerts } from './phase2-alerts';
+import { PHASE4_ALERTS_JOB, PHASE4_ALERTS_TIMEOUT_MS, runPhase4Alerts } from './phase4-alerts';
 import { runTallyAlerts, TALLY_ALERTS_JOB } from './tally-alerts';
 
 /** How long one alert for a job's problem stands before the check raises it again. */
@@ -28,6 +30,10 @@ export interface JobsCheckOptions {
   readAlertCounts?: () => Promise<AlertCounts>;
   /** How long the Phase 2 alerts may take; `PHASE2_ALERTS_TIMEOUT_MS` by default (tests). */
   phase2TimeoutMs?: number;
+  /** G4: the Phase 4 alerts' counts; by default `app.field_alert_counts()` (tests). */
+  readFieldAlertCounts?: (remindersRunAt: Date | null) => Promise<FieldAlertCounts>;
+  /** G4: how long the Phase 4 alerts may take; `PHASE4_ALERTS_TIMEOUT_MS` by default (tests). */
+  phase4TimeoutMs?: number;
 }
 
 /**
@@ -143,10 +149,46 @@ export async function runJobsCheck(options: JobsCheckOptions): Promise<JobsCheck
   } finally {
     clearTimeout(timer);
   }
+  // G4's Phase 4 alerts (g4-phase4-exit), after the Phase 2 alerts, under a time limit of their
+  // own and told as a problem of their own when they fail (`phase4-alerts`, `failed`), as theirs.
+  let phase4Failed = false;
+  let phase4Timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeoutMs = options.phase4TimeoutMs ?? PHASE4_ALERTS_TIMEOUT_MS;
+    const phase4 = await Promise.race([
+      runPhase4Alerts({
+        requestId,
+        keyValue,
+        alerts,
+        now,
+        ...(options.readFieldAlertCounts === undefined
+          ? {}
+          : { readCounts: options.readFieldAlertCounts }),
+      }),
+      new Promise<never>((_resolve, reject) => {
+        phase4Timer = setTimeout(() => {
+          reject(new Error(`the Phase 4 alerts took longer than ${String(timeoutMs)} ms`));
+        }, timeoutMs);
+      }),
+    ]);
+    alerted += phase4.alerted;
+  } catch (error) {
+    phase4Failed = true;
+    logger.log('warn', 'jobs.problem', {
+      requestId,
+      job: PHASE4_ALERTS_JOB,
+      state: 'failed',
+      error,
+    });
+    await tell(PHASE4_ALERTS_JOB, 'failed', istCalendarDate(now));
+  } finally {
+    clearTimeout(phase4Timer);
+  }
   const jobs = reports.length + (backups === null || backups === undefined ? 0 : 1);
   return JobsCheckWorkerResponse.parse({
     jobs,
-    problems: problems.length + (phase2Failed ? 1 : 0) + (tallyFailed ? 1 : 0),
+    problems:
+      problems.length + (phase2Failed ? 1 : 0) + (tallyFailed ? 1 : 0) + (phase4Failed ? 1 : 0),
     alerted,
   });
 }

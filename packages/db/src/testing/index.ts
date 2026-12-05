@@ -47,6 +47,37 @@ export type {
 /** The seed, so a test can prove a re-run keeps what an Executive changed (docs/05-database.md §9). */
 export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
+// G4: a phase's isolation sweep, shared with G3's and G5's.
+export {
+  DEFAULT_ARGUMENT_NAMES,
+  OWN_COMPANY,
+  OWN_CUSTOMER,
+  REFUSED,
+  SWEEP_POOLS,
+  argumentFor,
+  asPrincipalOn,
+  callDefiner,
+  definerShapes,
+  definersNaming,
+  forbiddenFields,
+  isNothing,
+  isPersonOwn,
+  observeTables,
+  ownProject,
+  sweepPrincipals,
+  withoutContextOn,
+  type SweepArgumentNames,
+  type SweepDefinerRow,
+  type SweepDefinerShape,
+  type SweepObserved,
+  type SweepOutcome,
+  type SweepOwnRule,
+  type SweepParam,
+  type SweepPool,
+  type SweepPrincipal,
+  type SweepRecords,
+  type SweepTable,
+} from './sweep';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {

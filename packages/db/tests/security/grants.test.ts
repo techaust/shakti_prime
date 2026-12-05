@@ -723,6 +723,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.expense_manages(uuid)',
       // DP1: the companies holding a privacy export to remove, the worker principal's only.
       'app.expired_privacy_export_entities()',
+      // G4: the hourly jobs check's counts for the Phase 4 alerts, the workers principal's only.
+      'app.field_alert_counts(timestamp with time zone,integer)',
       // J3: a customer document is read by its uploader until it is filed
       // (files_customer_document_read).
       'app.file_is_filed(uuid)',
