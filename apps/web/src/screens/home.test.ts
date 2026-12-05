@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  hasInventoryTab,
   homeSections,
   meterPercent,
   metricNumber,
@@ -19,12 +20,21 @@ describe('homeSections', () => {
     expect(homeSections(['general_manager'])).toEqual(['manager']);
     expect(homeSections(['accounts'])).toEqual(['accounts']);
     expect(homeSections(['executive'])).toEqual(['executive']);
+    // H4: the Inventory Manager's section is the Inventory home's figures.
+    expect(homeSections(['inventory_manager'])).toEqual(['inventory']);
+  });
+
+  it('offers the Inventory view to the General Manager and the Executive who read stock (H4)', () => {
+    expect(hasInventoryTab(['manager'], 1)).toBe(true);
+    expect(hasInventoryTab(['executive'], 2)).toBe(true);
+    expect(hasInventoryTab(['executive'], 0)).toBe(false);
+    expect(hasInventoryTab(['inventory'], 1)).toBe(false);
+    expect(hasInventoryTab(['caller', 'accounts'], 1)).toBe(false);
   });
 
   it('gives a role with no section none, so only the shortcuts show', () => {
     for (const role of [
       'store_manager',
-      'inventory_manager',
       'project_manager',
       'field_engineer',
       'hr_admin',

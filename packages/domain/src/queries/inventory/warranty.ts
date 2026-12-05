@@ -126,6 +126,12 @@ function toClaimDto(row: ClaimRow): WarrantyClaimDto {
   });
 }
 
+// H4: the list's claims in one state (`?state=`), over the alias `c`, shared with the Inventory
+// home's figure for that state, so each figure counts exactly the rows the list shows.
+export function claimInState(state: WarrantyClaimState): SQL {
+  return sql`c.state = ${state}`;
+}
+
 /**
  * `/inventory/warranty`: one company's claims, in one state or all, newest first (keyset on the
  * time raised and id, by `warranty_claims_list_idx`), with how many stand in each state.
@@ -137,7 +143,7 @@ export async function listWarrantyClaims(
   const input = parseQueryInput(ListWarrantyClaimsInput, rawInput, 'inventory.warranty.list');
   readGuard(ctx, input.entityId);
   const where: SQL[] = [sql`c.entity_id = ${input.entityId}`];
-  if (input.state !== undefined) where.push(sql`c.state = ${input.state}`);
+  if (input.state !== undefined) where.push(claimInState(input.state));
   if (input.cursor !== undefined) {
     const [at, id] = decodeCursor(ListCursor, input.cursor);
     where.push(sql`(c.created_at, c.id) < (${at}::timestamptz, ${id}::uuid)`);

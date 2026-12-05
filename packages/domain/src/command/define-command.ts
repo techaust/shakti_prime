@@ -6,6 +6,22 @@ import type { CommandContext } from './context';
 export interface Requirement {
   permission: PermissionKey;
   minScope: Scope;
+  /**
+   * This requirement is a person's work: the guard refuses an agent, a voice session and a system
+   * principal whatever they hold, as `Command.peopleOnly` does (`people_only`). Honoured for a
+   * permission by input and in `alsoRequires` (J6: a quality check's photo, which an agent holding
+   * `projects.write` would otherwise pass).
+   */
+  peopleOnly?: true;
+}
+
+/**
+ * Any one of several requirements (RP1b: the incentive statements' `hr.incentive.read` or
+ * `hr.incentive.manage` for every company). The guard passes when one holds, and otherwise
+ * refuses as the first one refuses.
+ */
+export interface AnyOfRequirement {
+  anyOf: readonly [Requirement, ...Requirement[]];
 }
 
 /**
@@ -32,6 +48,17 @@ export interface Command<I extends z.ZodType, O extends z.ZodType> {
   minScope?: Scope;
   /** Further permissions the command needs, each at its own narrowest scope (AUDIT L9). */
   alsoRequires?: readonly Requirement[];
+  /**
+   * Further permissions the input names, checked by the guard as `alsoRequires` is: a download of
+   * several kinds of report, each read with its own data grant. The guard runs before a key is
+   * claimed or its answer given back, so a caller without the grant is never answered from a
+   * stored call. An entry may be any one of several requirements (`AnyOfRequirement`). `keys`
+   * lists every permission it can name, for the agent refusal sweep.
+   */
+  alsoRequiresByInput?: {
+    keys: readonly PermissionKey[];
+    of: (input: z.output<I>) => readonly (Requirement | AnyOfRequirement)[];
+  };
   /**
    * Only people may run it: the guard refuses an agent, a voice session and the system principal
    * (`people_only`) before it checks the permission, whatever they hold (docs/07-security.md §3.3),

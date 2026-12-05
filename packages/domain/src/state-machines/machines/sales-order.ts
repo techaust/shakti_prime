@@ -22,7 +22,11 @@ export type SalesOrderEvent =
   | 'dispatch.complete'
   | 'invoice'
   | 'close'
-  | 'cancel';
+  | 'uninvoice'
+  | 'reopen'
+  | 'cancel'
+  | 'return'
+  | 'return_all';
 
 export interface SalesOrderRecord {
   state: SalesOrderMachineState | null;
@@ -34,7 +38,10 @@ export interface SalesOrderRecord {
   creditHeld: boolean;
   /** `credit_release_by` and its reason, set by the `credit.release` event. */
   creditRelease: CreditRelease | null;
-  /** A dispatch of this order exists that is not cancelled. */
+  /**
+   * A dispatch of this order is in draft, ready or in transit, or something delivered stays with
+   * the customer (`app.order_dispatch_active()`, R2: cancellation after dispatch).
+   */
   hasActiveDispatch: boolean;
   /** A Tally sales voucher is linked to the order. */
   voucherLinked: boolean;
@@ -94,8 +101,23 @@ const paymentsSettled: G = {
       : { code: 'conflict', reason: 'order_payments_outstanding' },
 };
 
+const voucherUnlinked: G = {
+  description: 'no Tally sales voucher is linked any more',
+  check: (record) =>
+    record.voucherLinked ? { code: 'conflict', reason: 'order_voucher_linked' } : undefined,
+};
+
+const notSettled: G = {
+  description: 'payments are no longer settled, or no Tally sales voucher is linked any more',
+  check: (record) =>
+    toPaise(record.balanceDue) !== 0n || !record.voucherLinked
+      ? undefined
+      : { code: 'conflict', reason: 'order_still_settled' },
+};
+
 const nothingDispatched: G = {
-  description: 'nothing is dispatched (no dispatch other than a cancelled one)',
+  description:
+    'no dispatch is in draft, ready or in transit, and nothing delivered stays with the customer (every delivered quantity returned: `app.order_dispatch_active()`)',
   check: (record) =>
     record.hasActiveDispatch ? { code: 'conflict', reason: 'order_already_dispatched' } : undefined,
 };
@@ -124,7 +146,7 @@ export const salesOrderMachine = defineMachine<
   ],
   states: SALES_ORDER_STATES,
   initial: 'draft',
-  terminal: ['closed', 'cancelled'],
+  terminal: ['cancelled'],
   stored: { table: 'sales_orders', stateColumn: 'state', changedAtColumn: 'state_changed_at' },
   stateNotes: {
     partially_dispatched: 'Some lines delivered; backorders stay open.',
@@ -220,6 +242,24 @@ export const salesOrderMachine = defineMachine<
       note: 'Driven by the dispatch machine when the last line is delivered.',
     },
     {
+      from: ['partially_dispatched', 'dispatched'],
+      event: 'return',
+      to: 'partially_dispatched',
+      permission: null,
+      system: true,
+      proposed: true,
+      note: 'R2: a customer return is received and something delivered stays with the customer; the returned quantity is back on order.',
+    },
+    {
+      from: ['partially_dispatched', 'dispatched'],
+      event: 'return_all',
+      to: 'confirmed',
+      permission: null,
+      system: true,
+      proposed: true,
+      note: 'R2: a customer return is received and nothing delivered stays with the customer; the order may then be cancelled (BLUEPRINT §16), with no reservation restored to it.',
+    },
+    {
       from: ['dispatched'],
       event: 'invoice',
       to: 'invoiced',
@@ -233,7 +273,29 @@ export const salesOrderMachine = defineMachine<
       event: 'close',
       to: 'closed',
       permission: 'sales.order.confirm',
+      system: true,
       guard: paymentsSettled,
+      note: 'The platform closes an invoiced order as its last payment is reconciled (TC3).',
+    },
+    {
+      from: ['invoiced'],
+      event: 'uninvoice',
+      to: 'dispatched',
+      permission: null,
+      system: true,
+      guard: voucherUnlinked,
+      note: 'Its last sales voucher was unlinked, or changed or removed in Tally (TC3).',
+      proposed: true,
+    },
+    {
+      from: ['closed'],
+      event: 'reopen',
+      to: 'invoiced',
+      permission: null,
+      system: true,
+      guard: notSettled,
+      note: 'A payment or the sales voucher it was closed on was undone (TC3); the platform then takes it back further when the voucher went.',
+      proposed: true,
     },
     {
       from: ['draft', 'confirmed'],
