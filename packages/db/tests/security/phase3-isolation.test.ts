@@ -1,4 +1,10 @@
-import { hasGrant, newId, type PermissionKey, type Principal } from '@shakti/contracts';
+import {
+  COST_PERMISSIONS,
+  hasGrant,
+  newId,
+  type PermissionKey,
+  type Principal,
+} from '@shakti/contracts';
 import { getTableName, is, sql, type SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -131,8 +137,23 @@ afterAll(async () => {
   await closeDb();
 });
 
-/** Every principal of the sweep acting in company 1, and the same acting in companies 1 and 2. */
-const ONE: SweepPrincipal[] = sweepPrincipals(1);
+/**
+ * Every principal of the sweep acting in company 1, and the same acting in companies 1 and 2. A
+ * voice session holds its person's grants without either cost permission, as the domain's
+ * `voiceSessionPrincipal` builds it (SECURITY §3.4); `sweepPrincipals` keeps the person's grants.
+ */
+const ONE: SweepPrincipal[] = sweepPrincipals(1).map(({ label, principal }) => ({
+  label,
+  principal:
+    principal.kind === 'voice_session'
+      ? {
+          ...principal,
+          permissions: principal.permissions.filter(
+            (g) => !(COST_PERMISSIONS as readonly string[]).includes(g.key),
+          ),
+        }
+      : principal,
+}));
 const TWO: SweepPrincipal[] = ONE.map((p) => ({
   label: `${p.label} in companies 1 and 2`,
   principal: { ...p.principal, entityIds: [1, 2] },
