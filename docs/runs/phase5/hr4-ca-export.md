@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
 | Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high); built to done 03-12 to 04-12-2026 by build lanes in the lead's cloud VM, the last resumed after a VM restart (Opus 5.5 at high) |
-| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026); ahead-prepped on R2's prep head on `prep/hr4-ca-export`, blocked at 16 pages over their budgets (Integration ahead-prep, 05-12-2026) |
+| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026); ahead-prepped on R2's prep head on `prep/hr4-ca-export`, blocked at 16 pages over their budgets, then (after the lead's raise) at the `/leads` document budget, 53.9 kB of 53 (Integration ahead-prep, 05-12-2026) |
 | Next step | the lead reads the fix round, then integrates (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
 
 ## Brief
@@ -572,6 +572,16 @@ Opus 5.5 at high, a prep lane, on the scratch branch `prep/hr4-ca-export` (made 
 **R2's head moved during the run:** `origin/prep/r2-returns-surplus` is now `fbc082bef` (from `3d14f1e69`). The new commits change only pictures and H4's run file (`git diff --name-only`), no code or budget, so they are not taken in here; the next prep takes them with any budget raise.
 
 **Final tree** of the commit before this report (`a5844231d`): `b3bbe6a273865152a17910eb02eec957a3f42495`. The report commit after it changes only this file.
+
+**Continued after the lead's budget raise** (`0dad29648`, the 15 shell pages by 1 kB each and `/inventory/dispatch/[id]` to 225): blocked again, at the `/leads` document budget
+- Part 4 again at `0dad29648`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`. Audit rc=0 ("6 ignored: 6 moderate"), build rc=0, jsbudget rc=0 ("Every page is within its budget (131 pages)"; `/inventory/dispatch/[id]` 224.7 of 225, `/hr/salary-sheets` 231.7 of 233, `/hr/salary-sheets/[month]` 231.8 of 234), gitleaks rc=0 ("162 commits scanned", "no leaks found").
+- `8ee0d10e9`, `chore: merge prep/r2-returns-surplus (fbc082bef: R2's and H4's pictures, H4's report) into hr4-ca-export`: R2's head `fbc082bef` taken in without a conflict. It changes 73 pictures and `docs/runs/phase3/h4-inventory-home.md` only, no code or budget, so parts 1 to 4 were not run again. Its desktop-dark pictures are seat 1's unverified wip ("before verify"); this prep's own runs remake what differs.
+- desktop-light, on a fresh database (`fresh-db.sh shakti-pg-hr4-ca-export 54331`), with `--update-snapshots=changed` after deleting the nine desktop pictures HR4's menu entry and home card change (`admin/design`, `agents/admin-agents`, `finance/finance-order-payments-accounts`, `hr/hr-leave-types`, `hr/hr-shifts`, `integrations/integration-health`, `pipelines/settings-pipelines`, `targets/home-accounts`, `targets/home-executive`): 403 passed, 2 skipped, **1 failed**, the same on its retry:
+  - `leads.spec.ts:66` "the leads list sends only the words its screen uses, within its weight (WEB-1)": "/leads sends 53.9 kB of HTML (gzip), over its document budget of 53 kB" (`js-budget.json`'s `documents./leads`).
+  - The first-visit HTML carries the shell's words and every staff page's error sentences, so HR4's menu entry and its sentences add to it, on top of what the chain's earlier slices added since the last raise. `js-budget.json` is not edited; the raise is the lead's.
+- Stopped here: no verify run, no desktop-dark or phone run. The update run rewrote ten desktop-light pictures (the nine above and `inventory/stock-hubs`). They are left uncommitted in the worktree, since no verify run has passed; the next run remakes them.
+
+**Final tree** of the commit before this report (`8ee0d10e9`): `502ce3c0d6db5eff38544572252856443b76348e`. The report commit after it changes only this file.
 
 ## Review
 
