@@ -20,7 +20,14 @@ export function visibleActions(grants: readonly PermissionGrant[]): PaletteActio
   return PALETTE_ACTIONS.filter((a) => a.requires.every((g) => hasGrant(grants, g.key, g.scope)));
 }
 
-/** Whether these grants can search anything: leads, or team members for a user administrator. */
+/**
+ * Whether these grants can search anything: leads, team members for a user administrator, or
+ * (H4) serials for whoever opens a serial's page.
+ */
 export function canSearch(grants: readonly PermissionGrant[]): boolean {
-  return hasGrant(grants, 'crm.lead.read', 'own') || hasGrant(grants, 'admin.users.write', 'all');
+  return (
+    hasGrant(grants, 'crm.lead.read', 'own') ||
+    hasGrant(grants, 'admin.users.write', 'all') ||
+    hasGrant(grants, 'inventory.stock.read', 'entity')
+  );
 }

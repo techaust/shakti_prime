@@ -147,6 +147,21 @@ function istDayStart(now: Date): Date {
   return new Date(midnight - 5.5 * HOUR_MS);
 }
 
+// H4: the list's predicates, shared with the Inventory home's figures (to pick, ready; e-way bills
+// lapsing read `lapsingDispatchWhere` below), so each figure counts exactly the rows its list
+// shows. Each reads the alias `d`.
+
+/** The rows of one section of the dispatch list. */
+export function dispatchSection(view: ListDispatchesInput['view'], now: Date): SQL {
+  return view === 'to_pick'
+    ? sql`d.state = 'draft'`
+    : view === 'ready'
+      ? sql`d.state = 'ready'`
+      : view === 'in_transit'
+        ? sql`d.state = 'in_transit'`
+        : sql`d.state = 'delivered' and d.delivered_at >= ${istDayStart(now).toISOString()}::timestamptz`;
+}
+
 /**
  * `inventory.dispatch.list`: one company's dispatches in one section, newest first, a page at a
  * time by `(created_at, id)`: to pick (draft), ready, in transit, or delivered since the start of
@@ -159,14 +174,7 @@ export async function listDispatches(
 ): Promise<DispatchListDto> {
   const input = parseQueryInput(ListDispatchesInput, rawInput, 'inventory.dispatch.list');
   requireCompany(ctx, input.entityId);
-  const section: SQL =
-    input.view === 'to_pick'
-      ? sql`d.state = 'draft'`
-      : input.view === 'ready'
-        ? sql`d.state = 'ready'`
-        : input.view === 'in_transit'
-          ? sql`d.state = 'in_transit'`
-          : sql`d.state = 'delivered' and d.delivered_at >= ${istDayStart(now).toISOString()}::timestamptz`;
+  const section = dispatchSection(input.view, now);
   const after =
     input.after === undefined
       ? sql`true`

@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-132 types, 62 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+139 types, 62 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -112,10 +112,10 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`inventory.stock.moved`](#inventorystockmoved) | Stock moved in a company: up to 200 movements of the batch with their items, bins, quantities and reasons (never a cost), and how many it held. | `inventory.stock.transfer`, `inventory.stock.adjust`, `inventory.stock.reverse`, `imports.job.commit_batch`, `inventory.count.post`, `inventory.warranty.replace`, `inventory.warranty.rma_raise`, `procurement.grn.post`, `procurement.grn.reverse`, `inventory.dispatch.pick`, `inventory.dispatch.depart`, `inventory.dispatch.deliver`, `inventory.dispatch.cancel` | `POST /api/v1/workers/outbox/inventory.stock.moved` (QStash URL group `evt-inventory.stock.moved`) |
+| [`inventory.stock.moved`](#inventorystockmoved) | Stock moved in a company: up to 200 movements of the batch with their items, bins, quantities and reasons (never a cost), and how many it held. | `inventory.stock.transfer`, `inventory.stock.adjust`, `inventory.stock.reverse`, `imports.job.commit_batch`, `inventory.count.post`, `inventory.warranty.replace`, `inventory.warranty.rma_raise`, `procurement.grn.post`, `procurement.grn.reverse`, `inventory.dispatch.pick`, `inventory.dispatch.depart`, `inventory.dispatch.deliver`, `inventory.dispatch.cancel`, `inventory.return.receive`, `inventory.return.dispose`, `inventory.return.send`, `inventory.surplus.log`, `inventory.surplus.scrap` | `POST /api/v1/workers/outbox/inventory.stock.moved` (QStash URL group `evt-inventory.stock.moved`) |
 | [`inventory.reservation.filled`](#inventoryreservationfilled) | Stock that arrived went to backorders of an item in a company, in order of confirmation: the orders that took some (up to 200) and how many they were; never a quantity. | `inventory.reservation.fill` | none |
 | [`inventory.reservation.extended`](#inventoryreservationextended) | A person held an order's reservation longer, once, with a reason. | `inventory.reservation.extend` | none |
-| [`inventory.reservation.released`](#inventoryreservationreleased) | An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue. | `inventory.reservation.release`, `sales.order.cancel` | `POST /api/v1/workers/outbox/inventory.reservation.released` (QStash URL group `evt-inventory.reservation.released`) |
+| [`inventory.reservation.released`](#inventoryreservationreleased) | An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue. | `inventory.reservation.release`, `sales.order.cancel`, `inventory.surplus.reuse` | `POST /api/v1/workers/outbox/inventory.reservation.released` (QStash URL group `evt-inventory.reservation.released`) |
 | [`inventory.reservation.moved`](#inventoryreservationmoved) | A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations. | `inventory.reservation.move` | `POST /api/v1/workers/outbox/inventory.reservation.moved` (QStash URL group `evt-inventory.reservation.moved`) |
 | [`inventory.reservation.lapsed`](#inventoryreservationlapsed) | The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.lapsed` (QStash URL group `evt-inventory.reservation.lapsed`) |
 | [`inventory.reservation.expiring`](#inventoryreservationexpiring) | An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.expiring` (QStash URL group `evt-inventory.reservation.expiring`) |
@@ -123,6 +123,13 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched. | `inventory.dispatch.deliver`, `inventory.dispatch.arrive` | none |
 | [`inventory.eway.alert`](#inventoryewayalert) | A dispatch on the road has an e-way bill lapsing within the warning hours, or lapsed: the dispatch's maker and the company's Inventory Managers are told, once a stage of each bill (INV-05). | `inventory.eway.watch` | `POST /api/v1/workers/outbox/inventory.eway.alert` (QStash URL group `evt-inventory.eway.alert`) |
 | [`inventory.dispatch.cancelled`](#inventorydispatchcancelled) | A dispatch not yet gone was cancelled; its picked stock went back to its bins. | `inventory.dispatch.cancel` | none |
+| [`inventory.return.received`](#inventoryreturnreceived) | A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell and the quantity is back on order. | `inventory.return.receive` | none |
+| [`inventory.return.closed`](#inventoryreturnclosed) | Every line of a customer return is decided: to storage, to leftover stock or written off. | `inventory.return.dispose`, `inventory.return.receive` | none |
+| [`inventory.return.sent`](#inventoryreturnsent) | Goods went back to the supplier from a receipt; the purchase order's received quantity fell. | `inventory.return.send` | none |
+| [`inventory.return.cancelled`](#inventoryreturncancelled) | A draft return was cancelled; nothing had moved. | `inventory.return.cancel` | none |
+| [`inventory.surplus.logged`](#inventorysurpluslogged) | Leftover stock entered a hub's surplus bin at zero value, from a dispatch, an order or a return. | `inventory.surplus.log`, `inventory.return.dispose`, `inventory.return.receive` | none |
+| [`inventory.surplus.reused`](#inventorysurplusreused) | A draft dispatch's line took leftover stock; the same quantity of its reservation was freed. | `inventory.surplus.reuse` | none |
+| [`inventory.surplus.scrapped`](#inventorysurplusscrapped) | Leftover stock was written off out of its surplus bin. | `inventory.surplus.scrap` | none |
 | [`inventory.warranty.raised`](#inventorywarrantyraised) | A warranty claim was raised on a customer, or on the serial they reported. | `inventory.warranty.raise` | none |
 | [`inventory.warranty.serial_identified`](#inventorywarrantyserial_identified) | A warranty claim's failed serial was identified, in warranty. | `inventory.warranty.identify_serial` | none |
 | [`inventory.warranty.replaced`](#inventorywarrantyreplaced) | A replacement was given from stock on a warranty claim; its cost stays on the claim, restricted. | `inventory.warranty.replace` | none |
@@ -555,6 +562,63 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `dispatchId` | id |
 | `salesOrderId` | id or null |
 
+### inventory.return.received
+
+| Field | Type |
+|---|---|
+| `returnId` | id |
+| `dispatchId` | id |
+| `salesOrderId` | id |
+| `qty` | text matching `^\d{1,9}\.\d{3}$` |
+
+### inventory.return.closed
+
+| Field | Type |
+|---|---|
+| `returnId` | id |
+| `qtyToStorage` | text matching `^\d{1,9}\.\d{3}$` |
+| `qtyToSurplus` | text matching `^\d{1,9}\.\d{3}$` |
+| `qtyScrapped` | text matching `^\d{1,9}\.\d{3}$` |
+
+### inventory.return.sent
+
+| Field | Type |
+|---|---|
+| `returnId` | id |
+| `goodsReceiptId` | id |
+| `purchaseOrderId` | id |
+| `qty` | text matching `^\d{1,9}\.\d{3}$` |
+
+### inventory.return.cancelled
+
+| Field | Type |
+|---|---|
+| `returnId` | id |
+| `kind` | one of `customer`, `supplier` |
+
+### inventory.surplus.logged
+
+| Field | Type |
+|---|---|
+| `source` | one of `dispatch`, `order`, `return` |
+| `sourceId` | id |
+| `qty` | text matching `^\d{1,9}\.\d{3}$` |
+
+### inventory.surplus.reused
+
+| Field | Type |
+|---|---|
+| `dispatchId` | id |
+| `lineId` | id |
+| `qty` | text matching `^\d{1,9}\.\d{3}$` |
+
+### inventory.surplus.scrapped
+
+| Field | Type |
+|---|---|
+| `lotId` | id |
+| `qty` | text matching `^\d{1,9}\.\d{3}$` |
+
 ### catalogue.kit.created
 
 | Field | Type |
@@ -658,7 +722,7 @@ No fields apart from `v`.
 
 | Field | Type |
 |---|---|
-| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf` |
+| `purpose` | one of `job_photo`, `survey_photo`, `qc_photo`, `receipt`, `signature`, `selfie`, `customer_document`, `import`, `quote_pdf`, `signed_quote`, `entity_logo`, `letterhead`, `print_proof`, `knowledge`, `consent_evidence`, `call_recording`, `whatsapp_media`, `call_transcript`, `vendor_quote`, `label_sheet`, `purchase_order_pdf`, `proforma_pdf`, `role_guide`, `privacy_export`, `attendance_selfie`, `expense_receipt`, `arrival_photo`, `challan_pdf`, `handover_kit_pdf`, `discom_pack_pdf`, `salary_sheet` |
 | `maskedPages` | whole number from 1 to 12 (optional) |
 
 ### print.document.requested

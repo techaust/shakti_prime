@@ -34,7 +34,13 @@ describe('workshop defaults', () => {
       credit: { exposureCountsConfirmedOrders: true },
       dispatch: { ewayBillThresholdPaise: 5_000_000n, ewayWarningHours: 6 },
       // H1 stock ledger
-      stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
+      stock: {
+        reversalDays: 7,
+        reservationHoldDays: 15,
+        reservationReminderDays: 2,
+        // H4: the days without a movement after which an item counts as not moving.
+        noMovementDays: 180,
+      },
       // U2 purchase orders
       procurement: { poApprovalFromRupees: 200_000, overdueAfterDays: 7 },
       // HR1 people and leave: HR-1's answer of 02-11-2026.

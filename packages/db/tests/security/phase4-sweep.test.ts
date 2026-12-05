@@ -214,7 +214,14 @@ async function recordsOf(projectId: string): Promise<ProjectRecords> {
   });
 }
 /** Company 1's two projects: the owner's (project A, the member engineer on it) and project B. */
-let ids: { member: string; projectA: string; projectB: string; sensitiveFiles: string[] };
+let ids: {
+  member: string;
+  projectA: string;
+  projectB: string;
+  sensitiveFiles: string[];
+  /** Company 1's salary sheet (HR4), which `app.salary_sheet_claims()` is called on. */
+  sheet: string;
+};
 
 beforeAll(async () => {
   fx = await entityMatrixFixture();
@@ -230,11 +237,18 @@ beforeAll(async () => {
       select i.masked_file_id::text from document_intakes i
        where i.sensitive and i.masked_file_id is not null`,
   );
+  const [sheet] = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select x.id::text as id from salary_sheets x
+       where x.entity_id = 1 and x.created_by = ${fx.ownerId} limit 1`,
+  );
+  if (sheet === undefined) throw new Error('no salary sheet of company 1 in the fixture');
   ids = {
     member: fx.otherUserId,
     projectA,
     projectB,
     sensitiveFiles: sensitive.map((s) => s.file),
+    sheet: sheet.id,
   };
   records = { A: await recordsOf(projectA), B: await recordsOf(projectB) };
 });
@@ -738,6 +752,16 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       by: 'owner:project_manager',
       refused: { code: '23514', message: /the project has no handover/ },
     },
+  },
+  // HR4's month for the CA: the attendance it counts and the claims a version took, read only by a
+  // person with `hr.export` in the company (`app.salary_sheet_caller()`), never an agent or a voice
+  // session.
+  'app.salary_sheet_attendance(smallint,date)': { of: 'HR4', people: true },
+  'app.salary_sheet_claims(uuid)': {
+    of: 'HR4',
+    people: true,
+    // A sheet that is not there is refused as its check refuses, so the call names company 1's.
+    args: () => ({ 0: sql`${ids.sheet}::uuid` }),
   },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',

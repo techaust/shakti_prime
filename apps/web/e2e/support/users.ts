@@ -1503,6 +1503,118 @@ export interface VoiceCommandJourneySeed {
 }
 
 /**
+ * R2's returns and leftover stock journeys (returns.spec.ts), written by the seed
+ * (`e2e/setup/returns.ts`) per journey project in company 1, in the stock journeys' godown: a
+ * delivered dispatch of two pumps by serial and three panels (its order wholly dispatched), a
+ * confirmed order of two panels held in the godown (its dispatch takes leftover stock), a delivered
+ * dispatch of one panel whose order is wholly returned and cancelled, and a posted receipt of five
+ * cables against a received purchase order. Every name and number is a test value for these
+ * journeys alone.
+ */
+export const RETURNS_JOURNEY = {
+  entityId: 1,
+  customer: 'Journey returns farm',
+  quarantineBin: 'JQ-01',
+  surplusBin: 'JS-01',
+  pump: {
+    'desktop-light': { sku: 'JRN-RTN-PMP-L', name: 'Journey return pump, light' },
+    'desktop-dark': { sku: 'JRN-RTN-PMP-D', name: 'Journey return pump, dark' },
+    phone: { sku: 'JRN-RTN-PMP-P', name: 'Journey return pump, phone' },
+  },
+  panel: {
+    'desktop-light': { sku: 'JRN-RTN-PNL-L', name: 'Journey return panel, light' },
+    'desktop-dark': { sku: 'JRN-RTN-PNL-D', name: 'Journey return panel, dark' },
+    phone: { sku: 'JRN-RTN-PNL-P', name: 'Journey return panel, phone' },
+  },
+  cable: {
+    'desktop-light': { sku: 'JRN-RTN-CBL-L', name: 'Journey return cable, light' },
+    'desktop-dark': { sku: 'JRN-RTN-CBL-D', name: 'Journey return cable, dark' },
+    phone: { sku: 'JRN-RTN-CBL-P', name: 'Journey return cable, phone' },
+  },
+  /** The two serials the customer sends back, by project. */
+  serials: {
+    'desktop-light': ['JRT-0101', 'JRT-0102'],
+    'desktop-dark': ['JRT-0201', 'JRT-0202'],
+    phone: ['JRT-0301', 'JRT-0302'],
+  },
+  /** The delivered dispatches' numbers: the first order's, and the wholly returned order's. */
+  dispatchNo: { 'desktop-light': 98101, 'desktop-dark': 98201, phone: 98301 },
+  returnedDispatchNo: { 'desktop-light': 98102, 'desktop-dark': 98202, phone: 98302 },
+  orderNo: {
+    'desktop-light': 'JRN/SO/2098-99/R001',
+    'desktop-dark': 'JRN/SO/2098-99/R002',
+    phone: 'JRN/SO/2098-99/R003',
+  },
+  reuseNo: {
+    'desktop-light': 'JRN/SO/2098-99/R011',
+    'desktop-dark': 'JRN/SO/2098-99/R012',
+    phone: 'JRN/SO/2098-99/R013',
+  },
+  returnedNo: {
+    'desktop-light': 'JRN/SO/2098-99/R021',
+    'desktop-dark': 'JRN/SO/2098-99/R022',
+    phone: 'JRN/SO/2098-99/R023',
+  },
+  poNo: {
+    'desktop-light': 'JRN/PO/2098-99/R031',
+    'desktop-dark': 'JRN/PO/2098-99/R032',
+    phone: 'JRN/PO/2098-99/R033',
+  },
+  grnNo: {
+    'desktop-light': 'JRN/GRN/2098-99/R041',
+    'desktop-dark': 'JRN/GRN/2098-99/R042',
+    phone: 'JRN/GRN/2098-99/R043',
+  },
+} as const;
+
+const returnsId = (n: number) =>
+  `0199e2e0-0000-7000-8000-0000000a2${n.toString(16).padStart(3, '0')}`;
+
+/** The fixed ids of R2's journey fixtures; each project's from its own block of 0x40. */
+export const RETURNS_IDS = {
+  account: returnsId(0x001),
+  link: returnsId(0x002),
+  site: returnsId(0x003),
+  project: (project: ProjectName, n: number): string =>
+    returnsId(0x040 * (PROJECTS.indexOf(project) + 1) + n),
+} as const;
+
+/**
+ * H4's Inventory home journeys (inventory-home.spec.ts), written by the seed
+ * (`e2e/setup/inventory-home.ts`): per project a godown of company 1 with two storage bins and a
+ * quarantine bin, a cable with 25 metres in the first bin, 5 in the second and 3 in quarantine,
+ * below its reorder level of 100, a pump with one serial in the second bin, and a live count of the
+ * first bin, put back to that state every run. Every quantity is a test value for these journeys
+ * alone.
+ */
+export const INVENTORY_HOME_JOURNEY = {
+  entityId: 1,
+  bins: { counted: 'IH-01', open: 'IH-02', quarantine: 'IH-Q1' },
+  cableQty: { counted: 25, open: 5, quarantine: 3 },
+  reorderLevel: 100,
+  projects: {
+    'desktop-light': {
+      hub: { code: 'JIH-DL', name: 'Home store, light' },
+      cable: { sku: 'JIH-CBL-DL', name: 'Home cable, light' },
+      pump: { sku: 'JIH-PMP-DL', name: 'Home pump, light' },
+      serial: 'JIHDL-KSB-D7Q4',
+    },
+    'desktop-dark': {
+      hub: { code: 'JIH-DD', name: 'Home store, dark' },
+      cable: { sku: 'JIH-CBL-DD', name: 'Home cable, dark' },
+      pump: { sku: 'JIH-PMP-DD', name: 'Home pump, dark' },
+      serial: 'JIHDD-KSB-K7Q4',
+    },
+    phone: {
+      hub: { code: 'JIH-PH', name: 'Home store, phone' },
+      cable: { sku: 'JIH-CBL-PH', name: 'Home cable, phone' },
+      pump: { sku: 'JIH-PMP-PH', name: 'Home pump, phone' },
+      serial: 'JIHPH-KSB-P7Q4',
+    },
+  },
+} as const;
+
+/**
  * F5's journey (`e2e/field-notices.spec.ts`), seeded by `e2e/setup/field-notices.ts`: per journey
  * project, in company 1, a project the Field Engineer is on, with a visit proposed for them on the
  * journey's own day from 09:00 to 10:00 IST, which the Project Manager confirms.

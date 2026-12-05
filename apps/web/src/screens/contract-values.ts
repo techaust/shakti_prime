@@ -1,4 +1,9 @@
 import type {
+  // R2 returns and the surplus pool
+  ReturnDecision,
+  ReturnKind,
+  ReturnState,
+  SurplusState,
   // F3 field jobs in the app
   SurveyKind,
   SurveyState,
@@ -190,6 +195,10 @@ import type {
   PrivacyRequestState,
   PrivacySubjectKind,
   AgeingKind,
+  // H4 the Inventory home and stock reports
+  InventoryHomeFigure,
+  InventoryReport,
+  PurchaseOrderReportView,
 } from '@shakti/contracts';
 
 // The contract values that code running in the browser reads, copied here because every module
@@ -1068,6 +1077,8 @@ export const FILE_PURPOSES = [
   'handover_kit_pdf',
   // J10: a gate's DISCOM pack.
   'discom_pack_pdf',
+  // HR4: a month's salary sheet for the CA.
+  'salary_sheet',
 ] as const satisfies readonly FilePurpose[];
 
 /** The types an upload may be, each with its short name under `files.types`. */
@@ -1461,6 +1472,34 @@ export const DISPATCH_STATES = [
   'cancelled',
 ] as const satisfies readonly DispatchState[];
 
+// R2 returns and the surplus pool
+/** A return's kinds: from a customer after a delivery, or to a supplier after a receipt. */
+export const RETURN_KINDS = ['customer', 'supplier'] as const satisfies readonly ReturnKind[];
+
+/** A return's states. */
+export const RETURN_STATES = [
+  'draft',
+  'received',
+  'closed',
+  'sent',
+  'cancelled',
+] as const satisfies readonly ReturnState[];
+
+/** What is decided of a customer return's goods. */
+export const RETURN_DECISIONS = [
+  'storage',
+  'surplus',
+  'scrapped',
+] as const satisfies readonly ReturnDecision[];
+
+/** A lot of leftover stock's states. */
+export const SURPLUS_STATES = [
+  'available',
+  'held',
+  'reused',
+  'scrapped',
+] as const satisfies readonly SurplusState[];
+
 /** A line's availability: in stock, partly in stock, or on order. */
 export const AVAILABILITY_STATUSES = [
   'covered',
@@ -1802,6 +1841,11 @@ export const INCENTIVE_SLABS_MAX = 12;
 export const INCENTIVE_SLAB_PCT_MAX = 1000;
 export const INCENTIVE_REASON_MAX = 500;
 
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+/** Why a version after the first replaces the one before it (`SALARY_SHEET_REASON_MIN`, `_MAX`). */
+export const SALARY_SHEET_REASON_MIN = 3;
+export const SALARY_SHEET_REASON_MAX = 300;
+
 // F3 field jobs in the app: the fields a survey of each kind answers, in the order the Survey tab
 // shows them, and a survey's states.
 export const SURVEY_FIELDS_WEB = {
@@ -1880,3 +1924,42 @@ export const REPORT_ROWS_MAX = {
   job_cost_variance: 500,
   incentive_statements: 500,
 } as const satisfies Record<ReportKey, number>;
+// H4 the Inventory home and stock reports
+/** The home's figures, in the home's order (`INVENTORY_HOME_FIGURES`). */
+export const INVENTORY_HOME_FIGURES = [
+  'toPick',
+  'ready',
+  'ewayLapsing',
+  'reorderAlerts',
+  'awaitingApproval',
+  'overdueOrders',
+  'receiptsToday',
+  'countsOpen',
+  'countsCounting',
+  'countsInReview',
+  'claimsRaised',
+  'claimsSerialIdentified',
+  'claimsReplacementIssued',
+  'supplierClaims',
+  'belowReorder',
+  'noMovement',
+  'inQuarantine',
+] as const satisfies readonly InventoryHomeFigure[];
+/** The stock reports (`INVENTORY_REPORTS`). */
+export const INVENTORY_REPORTS = [
+  'stock_on_hand',
+  'movements',
+  'ageing',
+  'backorders',
+  'purchase_orders',
+] as const satisfies readonly InventoryReport[];
+/** The purchase order report's views (`PURCHASE_ORDER_REPORT_VIEWS`). */
+export const PURCHASE_ORDER_REPORT_VIEWS = [
+  'vendors',
+  'overdue',
+  'reorder_alerts',
+  'awaiting_approval',
+  'received_today',
+] as const satisfies readonly PurchaseOrderReportView[];
+/** The most rows one download carries (`INVENTORY_EXPORT_ROWS_MAX`). */
+export const INVENTORY_EXPORT_ROWS_MAX = 10_000;

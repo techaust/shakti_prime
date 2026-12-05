@@ -724,6 +724,19 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'retention_runs', holds: 'the runs of the retention jobs, with counts' },
   { table: 'role_permissions', holds: SETTING },
   { table: 'roles', holds: SETTING, checked: { name: 'a role’s name' } },
+  // HR4: a month's salary sheet for the CA. Each person's line holds their pay inputs (days,
+  // incentives and reimbursed claims), kept with their staff record; the copy lists the
+  // attendance, claims and incentives the line is drawn from, never the line or the workbook.
+  {
+    table: 'salary_sheet_lines',
+    keeps: { name: 'the person’s name as the month’s sheet froze it, kept with the pay record' },
+    staff: staffRecord(out('work_record'), 'a month’s pay inputs, as sent to the CA'),
+  },
+  { table: 'salary_sheet_runs', holds: 'the reimbursement runs each salary sheet took' },
+  {
+    table: 'salary_sheets',
+    holds: 'a company’s salary sheet for a month: its version, people count and workbook',
+  },
   { table: 'sales_order_lines', holds: 'the items and prices of an order' },
   { table: 'sales_orders', customer: kept('orders', 'tax_records', part('orders')) },
   {
@@ -754,6 +767,15 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'stock_counts', holds: STOCK },
   { table: 'stock_movement_costs', holds: STOCK },
   { table: 'stock_movements', holds: STOCK },
+  // R2: a return's lines and serials, and the returns themselves, about no person: the customer a
+  // return comes from is reached only through its dispatch (kept with the `dispatches` entry), and
+  // its reasons are the staff's words about the goods.
+  { table: 'stock_return_lines', holds: 'the items, quantities and decisions of a return' },
+  { table: 'stock_return_serials', holds: 'the serial numbers of a return and their decisions' },
+  {
+    table: 'stock_returns',
+    holds: 'goods coming back from a customer’s dispatch or going back to a supplier',
+  },
   { table: 'stock_valuation_checks', holds: STOCK },
   {
     table: 'subsidy_applications',
@@ -765,6 +787,8 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     customer: kept('subsidy', 'government_records', out('internal_note')),
   },
   { table: 'subsidy_gates', customer: kept('subsidy', 'government_records', part('subsidy')) },
+  // R2: leftover stock at zero value, by item, bin and source; its note is the staff's own.
+  { table: 'surplus_pool', holds: STOCK },
   {
     table: 'survey_photos',
     customer: kept('site_photos', 'government_records', part('site_photos'), BY_SCHEME),
@@ -915,6 +939,10 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   { table: 'app.stock_reason_grants', holds: SETTING },
   { table: 'app.stock_reason_moves', holds: SETTING },
+  {
+    table: 'app.surplus_posting_scope',
+    holds: 'the transactions that may post leftover stock, within one transaction (R2)',
+  },
 ];
 
 /** A file's fate follows its purpose: one entry per value of `FILE_PURPOSES`. */
@@ -995,6 +1023,12 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
   {
     purpose: 'discom_pack_pdf',
     customer: kept('subsidy', 'government_records', out('no_personal_value')),
+  },
+  {
+    // HR4: the month's workbook for the CA, every person's pay inputs in one file; kept with the
+    // staff records and never in a copy.
+    purpose: 'salary_sheet',
+    staff: staffRecord(out('work_record'), 'every person’s month in one workbook, never in a copy'),
   },
 ];
 

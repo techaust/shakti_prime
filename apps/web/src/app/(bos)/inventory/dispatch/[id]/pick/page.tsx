@@ -4,8 +4,10 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 import { readDispatchSheet } from '../../../../../../actions/dispatch';
+import { listSurplusSuggestions } from '../../../../../../actions/returns';
 import type { ActionResult } from '../../../../../../actions/result';
 import { PickingScreen } from '../../../../../../components/dispatch/picking-screen';
+import { LeftoverStock } from '../../../../../../components/returns/leftover-stock';
 import { FailureMessage } from '../../../../../../components/screens/failure';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
@@ -53,12 +55,43 @@ export default async function PickPage({ params }: { params: Promise<{ id: strin
   if (dispatch.state !== 'draft' || !hasGrant(grants, 'inventory.dispatch.write', 'entity')) {
     redirect(dispatchHref(dispatch.id));
   }
+  // R2: leftover stock of the lines' items, which a line may take in place of picked stock.
+  const suggestions =
+    dispatch.kind !== 'transfer' && dispatch.lines.length > 0
+      ? await listSurplusSuggestions({
+          entityId: dispatch.entityId,
+          itemIds: [...new Set(dispatch.lines.map((l) => l.itemId))],
+          dispatchId: dispatch.id,
+        })
+      : undefined;
   return (
     <Page
       title={t('picking.heading', { number: dispatch.dispatchNo })}
       description={t('picking.intro')}
     >
-      <PickingScreen entityId={dispatch.entityId} dispatchId={dispatch.id} lines={dispatch.lines} />
+      {suggestions?.ok === true ? (
+        <div className="mx-auto w-full max-w-md">
+          <LeftoverStock
+            entityId={dispatch.entityId}
+            dispatchId={dispatch.id}
+            lines={dispatch.lines.map((l) => ({
+              id: l.id,
+              itemId: l.itemId,
+              itemName: l.itemName,
+              open: Number(l.qty) - Number(l.qtyPicked),
+            }))}
+            suggestions={suggestions.data}
+            canUse
+          />
+        </div>
+      ) : null}
+      <PickingScreen
+        // R2: a fresh screen when leftover stock changes a line, so its quantity starts from what is left.
+        key={dispatch.lines.map((l) => l.qtyPicked).join(',')}
+        entityId={dispatch.entityId}
+        dispatchId={dispatch.id}
+        lines={dispatch.lines}
+      />
     </Page>
   );
 }

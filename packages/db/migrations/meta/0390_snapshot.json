@@ -1,6 +1,6 @@
 {
-  "id": "bfc502fd-7afc-46d2-9aa5-7e44497b453b",
-  "prevId": "37ccfb13-eb8e-410e-857f-0ccbcefe4507",
+  "id": "c458b283-3869-4e7e-96d2-fa060e3e6039",
+  "prevId": "6c5a91d6-541f-4c3b-975c-c3b41fdd3d48",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -36133,6 +36133,27 @@
           "columns": [
             {
               "expression": "batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_movements_entity_moved_idx": {
+          "name": "stock_movements_entity_moved_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "moved_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

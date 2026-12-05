@@ -298,6 +298,40 @@ export {
   readDispatchSheet,
   resolveDispatchScan,
 } from './queries/inventory/dispatch';
+// R2 returns and the surplus pool
+export {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from './commands/inventory/returns';
+export {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from './commands/inventory/surplus';
+export {
+  findDeliveredDispatch,
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from './queries/inventory/returns';
+// H4 the Inventory home, the stock reports and their download, serials in ⌘K
+export { exportInventoryReport } from './commands/inventory/report-export';
+export { readInventoryHome } from './queries/inventory/home';
+export {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from './queries/inventory/reports';
+export { searchSerials } from './queries/inventory/serial-search';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
 export { readDispatchGates } from './queries/inventory/dispatch-gates';
@@ -748,6 +782,7 @@ export type { QuoteParams, QuoteRecord } from './state-machines/machines/quote';
 export { salesOrderMachine } from './state-machines/machines/sales-order';
 export type { SalesOrderParams, SalesOrderRecord } from './state-machines/machines/sales-order';
 export { dispatchMachine, needsEwayBill } from './state-machines/machines/dispatch';
+export { stockReturnMachine } from './state-machines/machines/stock-return';
 export type { DispatchParams, DispatchRecord } from './state-machines/machines/dispatch';
 export {
   projectStandardMachine,
@@ -1235,6 +1270,29 @@ export {
   listIncentiveRules,
   readIncentiveStatement,
 } from './queries/hr/incentives';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export {
+  downloadSalarySheet,
+  issueSalarySheet,
+  recordSalarySheetFile,
+  salarySheetKey,
+} from './commands/hr/salary-sheets';
+export {
+  SALARY_SHEET_CLAIM_COLUMNS,
+  SALARY_SHEET_COLUMNS,
+  salarySheetWorkbook,
+  type SalarySheetClaimColumn,
+  type SalarySheetColumn,
+  type SalarySheetWorkbookText,
+} from './hr/salary-sheet-file';
+export { salarySheetMonthClosed } from './hr/salary-sheet';
+export {
+  checkSalarySheetMonth,
+  listSalarySheets,
+  listSalarySheetVersions,
+  readSalarySheet,
+  readSalarySheetContent,
+} from './queries/hr/salary-sheets';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export {
   approveRegularisation,

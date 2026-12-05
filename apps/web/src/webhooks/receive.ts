@@ -80,8 +80,20 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** The longest provider event id kept; a longer one is keyed on the body's SHA-256 instead. */
+/** The longest provider event id kept; a longer one is keyed on the stored payload's checksum. */
 const EVENT_ID_MAX = 200;
+
+/**
+ * The checksum a delivery is stored with, and keyed on when its provider gives no event id of its
+ * own: the hex SHA-256 of the payload as stored, `JSON.stringify()` of it, the very text
+ * `storeWebhookDelivery()` hands to `app.webhook_receive()`. Never of the raw bytes: they hold the
+ * digits the masking hid, and an unkeyed hash of them beside the masked text would let those digits
+ * be found by trying each. The same delivery parses and masks to the same text, so a repeat still
+ * finds its row.
+ */
+export function storedChecksum(payload: unknown): string {
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+}
 
 /**
  * Postgres keeps no NUL character in JSON text; a provider string that carries one would make
@@ -137,8 +149,10 @@ export interface ReceiveOptions {
  * 2. the body read once, up to the provider's cap, else `400 validation_failed`;
  * 3. the provider's check, else `401 unauthorized`, counted per provider and hour in the
  *    key-value store, and nothing stored;
- * 4. the delivery stored once as `webhook_receiver` (`app.webhook_receive()`), keyed on the
- *    provider's event id or the body's SHA-256, else `503` so the provider delivers it again;
+ * 4. the delivery stored once as `webhook_receiver` (`app.webhook_receive()`), with the identity
+ *    numbers a person typed in it masked (`WebhookVerifier.maskText`) and the checksum of what is
+ *    stored (`storedChecksum()`), keyed on the provider's event id or that checksum, else `503` so
+ *    the provider delivers it again;
  * 5. a new row published to the worker with its id as the deduplication id (a failed publish is
  *    logged and the sweep publishes the row later), or, with no queue (locally and in CI),
  *    processed in this process after the answer; a repeat is answered and not published again;
@@ -189,12 +203,15 @@ export function receiveWebhook<S>(
     }
 
     const payload = withoutNul(verify.payload(delivery, check));
-    const sha256 = createHash('sha256').update(raw).digest('hex');
-    const own = verify.eventId(payload);
+    // The identity numbers a person typed are masked once the check has read the raw bytes, and
+    // before anything is kept: the checksum and the event id are taken from the masked payload.
+    const kept = verify.maskText === undefined ? payload : verify.maskText(payload);
+    const sha256 = storedChecksum(kept);
+    const own = verify.eventId(kept);
     const eventId = own !== undefined && own.length <= EVENT_ID_MAX ? own : sha256;
     let stored: Awaited<ReturnType<typeof storeWebhookDelivery>>;
     try {
-      stored = await within(deps.store(provider, eventId, payload, sha256), STORE_BUDGET_MS);
+      stored = await within(deps.store(provider, eventId, kept, sha256), STORE_BUDGET_MS);
     } catch (error) {
       logger.log('error', 'webhooks.store_failed', { requestId, provider, error });
       return refuse('integration_unavailable', requestId);
