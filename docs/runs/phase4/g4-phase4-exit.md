@@ -484,3 +484,20 @@ Reviewed `ca29c8275` (the done report and its fresh-database note) against `orig
 - The OCR cases (`phase4-identity` 1, `customer-documents` 2): no `OCR_LANG_PATH` here, so the masking ran on the stand-in.
 - The journey `e2e/field-phones.spec.ts` (I cannot sign in on this seat), read only: its two new text checks are sound. The `team-member-phones` screenshot changes in all three projects and no baseline exists for the new lines, so the layout of the two lines (point 7 of the review) waits for the lead's Linux baselines.
 - `pnpm build`, `js-budget` and lint: not re-run (the builder's are in the report).
+
+### 05-12-2026, re-check (slice-reviewer, Opus 5.5 at high; worktree `g4-phase4-exit`, Postgres 54332): in progress
+
+Re-checked the diff `a0f16ba09..e829d410f`: the fixes (`9e7b447cf`, `bf0175388`, `134ad4e65`, `034d573da`) apart from the merge of `main` (`a4c7e74ad`, H4, R2, HR4, #391, #392). Code reading done; the security suite on a fresh 54332 follows.
+
+| # | State | Evidence |
+|---|---|---|
+| 1 | Fixed (reading) | `0398_g4_field_sync_rls.sql`: the visits part ranges only over live companies with `visit_reminder` mapped and on, and counts a visit only when the customer's chosen chat (picked as `app.whatsapp_queue_milestone()` picks it with no thread named) is not opted out and its number has live WhatsApp consent, the queue's own joins; held sends are set aside by their recorded row; an archived company's CMC terms are left out too. `field-alert-counts.test.ts` has a control (two reachable visits counted) and one case per reason (archived, unmapped, switched off: 0; no chat, opted out, no consent: 1 of 2). DEPLOY step 8, INCIDENTS §23 and DATABASE name what is set aside. |
+| 2 | Fixed (reading) | `record()` writes a readable report on every answer; only `last_synced_at` is held to once a minute, and an answer with no report inside the minute writes nothing. New case: pull, a real `syncPushRoute`, pull inside one minute keeps the last report (10:34) beside the kept sync (10:30). |
+| 3 | Fixed (reading) | The J7 case signs Meta's delivery and sends it through `receiveWebhook()` (stored by `app.webhook_receive()`), then `processWebhook()` takes it from the inbox; it checks one processed inbox row. The scan sets nothing aside; #391 (on `main`, merged in) masks typed numbers before the inbox stores them, and SECURITY §11 item 8 now says so. |
+| 4 | Fixed | INCIDENTS line 14 names "the fourth alert rule (`Phase 4 alerts`)". |
+| 5 | Fixed | `inventory.serial.dcr_certificate.set` is in `PHASE4_OTHERS`. |
+| 6 | Fixed (reading) | `refusedOrNothing()` takes only `42501`, or a code the rule names with its reason (one: `app.dispatch_arrive`'s `23514`). The control case calls every listed definer as the principal it is for: 53 must be answered, 21 must be refused past their check with a named SQLSTATE and message (none with the bare permission message). |
+| 7 | Fixed | `sweep.ts` exports `observeTables`, `definersNaming`, `definerShapes`, `argumentFor`, `callDefiner`, `isNothing`, `REFUSED` and the table rule types, taking the lists and rules as arguments. |
+| 8 | Fixed | `field.md` and the appendix readme record the pull as met on a smaller set, with the four collections waiting. |
+| 9 | Fixed (reading) | G4's migrations are 0397 to 0399 after `main`'s 0396; 400 files and 400 journal entries, times rising. No refusal input of `main`'s `agent-refusals.test.ts` was lost (every key is in that file or `command-inputs.ts`; 31 cases each side). HR4's `app.salary_sheet_attendance` and `app.salary_sheet_claims` have rules (people only). |
+| 10 | Fixed (reading) | `sweepPrincipals` builds each voice session without `COST_PERMISSIONS`, as `voiceSessionPrincipal()` does; a new case holds it for every voice session. |
