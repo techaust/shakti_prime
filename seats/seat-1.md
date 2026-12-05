@@ -1,7 +1,7 @@
 seat: 1
 max_agents: 2
-updated: 05-12-2026 07:38 UTC
-note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
+updated: 05-12-2026 07:55 UTC
+note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
 lane: 272
 role: brief
