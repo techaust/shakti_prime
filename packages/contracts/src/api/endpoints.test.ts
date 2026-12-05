@@ -119,6 +119,8 @@ describe('the /api/v1 endpoint catalogue', () => {
         // A website's retry of the same enquiry acts once (I1).
         'ingest.leads',
         'sync.push',
+        // VC1: the voice worker's retry of a turn's spoken request files nothing twice.
+        'voice.command',
       ].sort(),
     );
   });

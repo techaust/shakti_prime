@@ -35,6 +35,9 @@ export const AGENT_MATRIX: Record<AgentRoleKey, readonly PermissionGrant[]> = {
     { key: 'documents.write', scope: 'own' },
     // A3: an in-window reply it drafts; a person sends it (docs/03-roadmap-appendix/phase2.md §4).
     { key: 'messaging.send', scope: 'own' },
+    // J9: its visit tool, which offers free times and records the customer's pick as a proposed
+    // visit a person confirms (docs/03-roadmap-appendix/phase4.md §8.2).
+    { key: 'projects.visit.propose', scope: 'own' },
   ],
   'agent:copilot': [
     { key: 'crm.lead.read', scope: 'entity' },
@@ -47,6 +50,10 @@ export const AGENT_MATRIX: Record<AgentRoleKey, readonly PermissionGrant[]> = {
     { key: 'pricing.read', scope: 'entity' },
     { key: 'inventory.stock.read', scope: 'entity' },
     { key: 'sales.quote.create', scope: 'entity' },
+    // AG1: the lead it quotes and the lead's customer, which the quote reads with the lead
+    // (docs/03-roadmap-appendix/phase6.md §4, ADR 0008, ADR 0020).
+    { key: 'crm.lead.read', scope: 'entity' },
+    { key: 'crm.account.read', scope: 'entity' },
   ],
   'agent:orchestrator': [
     { key: 'projects.read', scope: 'entity' },
@@ -59,5 +66,10 @@ export const AGENT_MATRIX: Record<AgentRoleKey, readonly PermissionGrant[]> = {
     { key: 'crm.account.read', scope: 'entity' },
     { key: 'projects.read', scope: 'entity' },
     { key: 'inventory.stock.read', scope: 'entity' },
+    // AG3: the report and service figures it counts (phase6 §4, RP1a point 2) and its own
+    // morning briefing (docs/runs/phase6/ag3-chief-of-staff.md points 3 and 7); never
+    // `finance.read`, a cost or a rate permission.
+    { key: 'reports.read', scope: 'entity' },
+    { key: 'agents.briefing.write', scope: 'entity' },
   ],
 };

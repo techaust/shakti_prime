@@ -96,6 +96,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // lapses reservations past their hold and finds those due a reminder through definers, and
     // reads no stock, order or reservation by a person's rule.
     { key: 'inventory.reservations.process', scope: 'all' },
+    // D2: the hourly e-way bill watch (`inventory.eway.watch`): it finds the dispatches in transit
+    // whose e-way bill lapses within the warning hours or has lapsed through one definer, and reads
+    // no dispatch, order or stock by a person's rule.
+    { key: 'inventory.eway.watch', scope: 'all' },
     // J1: a project drafted from a confirmed order of an install segment with a site
     // (`projects.project.draft`): it reads the order's facts and makes the project with its copied
     // checklist through two definers, and reads no order or customer by a person's rule.
@@ -104,11 +108,39 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // (`finance.milestone.plan_confirmed`): it reads the order's facts and records the milestones
     // through two definers, and reads no order, customer or price by a person's rule.
     { key: 'finance.milestones.process', scope: 'all' },
+    // DP1: the export of a person's records for their access request (`privacy.export.record`):
+    // it reads them through one definer, only for a request an Executive asked an export of, and
+    // records the file on the request through another; it reads no customer by a person's rule.
+    { key: 'privacy.export.build', scope: 'all' },
+    // J7: a customer's WhatsApp file on a chat with an open document request
+    // (`documents.intake.receive`, `.scan`, `.mask`, `.classify`): it takes the file in, keeps its
+    // masked copy as the customer's document, and files it or queues it for a person through
+    // definers, and reads no document, project or chat by a person's rule.
+    { key: 'documents.classify', scope: 'all' },
+    // J9: the visit reminder the day before (`projects.visit.remind`): it finds the confirmed
+    // visits starting the next day in India through one definer and queues the company's template
+    // through the milestones' own (`messaging.process`), and reads no visit or customer by a
+    // person's rule.
+    { key: 'projects.reminders.process', scope: 'all' },
+    // TC3: Tally vouchers reconciled (`finance.recon.match`): it reads the waiting vouchers and the
+    // orders they may belong to, links, applies and undoes through definers, and reads no voucher,
+    // order or customer by a person's rule.
+    { key: 'finance.recon.match', scope: 'all' },
+    // AU1: the nightly demotion check (`agents.autonomy.demote_check`): it reads each Automatic
+    // action type's last seven days and demotes one under the rule through one definer, and reads
+    // no agent action, run or setting by a person's rule.
+    { key: 'agents.autonomy.demote', scope: 'all' },
     // FN3: the daily payment reminders (`finance.reminder.send`): it reads the company's due
     // milestones and queues each reminder on the customer's chat through three definers, and reads
     // no order or customer by a person's rule. A loan-gated milestone's loan is read through
     // app.order_loan_gate() with finance.milestones.process above.
     { key: 'finance.reminders.process', scope: 'all' },
+    // HR3: each month's incentives at its close and each accrual's movement as its confirming
+    // event arrives (`hr.incentive.close`, `.release`, `.withdraw`, `.cancel_order`,
+    // `.copy_partner`): it reads R1's figures, the people and their monthly targets, an order's
+    // payment and a partner's commission and writes the ledger through definers, and reads no
+    // target, order, commission or statement by a person's rule.
+    { key: 'hr.incentives.process', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

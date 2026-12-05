@@ -1,13 +1,21 @@
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { listTeamQueues } from '../../../actions/calling';
+import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
+  homeAgents,
+  homeBriefing,
   homeCaller,
+  homeCash,
   homeCredit,
   homePipeline,
   homeResponseTimes,
   homeSales,
+  homeSalesBySegment,
+  homeSlas,
+  // RP1b
+  homeMargins,
 } from '../../../actions/home';
 import { myProgress, teamProgress } from '../../../actions/targets';
 import {
@@ -17,6 +25,14 @@ import {
   LeadSection,
   ManagerSection,
 } from '../../../components/home/sections';
+import {
+  AgentsBlock,
+  CashBlock,
+  SalesBySegmentBlock,
+  ServiceBlock,
+} from '../../../components/home/report-sections';
+import { BriefingCard } from '../../../components/home/briefing-card';
+import { MarginsBlock } from '../../../components/home/margins';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import type { RoleNameKey } from '../../../i18n/types';
@@ -81,16 +97,59 @@ async function LeadPart({
   );
 }
 
-/** The General Manager's first-call response times and pipeline. */
+/** The General Manager's first-call response times, what waits on the team, and the pipeline. */
 async function ManagerPart({ companies }: { companies: Companies }) {
-  const [response, pipelines] = await Promise.all([homeResponseTimes(), homePipeline('manager')]);
+  const [response, pipelines, slas] = await Promise.all([
+    homeResponseTimes(),
+    homePipeline('manager'),
+    homeSlas(),
+  ]);
   if (!response.ok || !pipelines.ok) {
     return <FailureMessage failure={firstFailure(response, pipelines)} />;
   }
   return (
-    <ManagerSection response={response.data} pipelines={pipelines.data} companies={companies} />
+    <>
+      <ManagerSection response={response.data} pipelines={pipelines.data} companies={companies} />
+      {slas.ok ? (
+        <ServiceBlock
+          slas={slas.data}
+          companies={companies}
+          reservationDays={WORKSHOP_DEFAULTS.stock.reservationReminderDays}
+          overdueDays={WORKSHOP_DEFAULTS.procurement.overdueAfterDays}
+        />
+      ) : (
+        <FailureMessage failure={firstFailure(slas)} />
+      )}
+    </>
   );
 }
+
+/**
+ * AG3: the Chief of Staff's morning card, at the top of the Executive's and the General Manager's
+ * sections; each check links to its list where the person's menu opens it.
+ */
+async function BriefingPart({
+  companies,
+  links,
+}: {
+  companies: Companies;
+  links: React.ComponentProps<typeof BriefingCard>['links'];
+}) {
+  const cards = await homeBriefing();
+  if (!cards.ok) return <FailureMessage failure={firstFailure(cards)} />;
+  return cards.data.length === 0 ? null : (
+    <BriefingCard cards={cards.data} companies={companies} links={links} />
+  );
+}
+
+/** Each check's list, by its menu entry (`nav.ts`). */
+const CHECK_LISTS = {
+  leads_unassigned: 'leads',
+  quotes_expiring: 'quotes',
+  orders_credit_held: 'orders',
+  eway_lapsing: 'inventory-dispatch',
+  vouchers_waiting: 'reconciliation',
+} as const;
 
 /** Accounts' dealer credit. */
 async function AccountsPart({ companies }: { companies: Companies }) {
@@ -99,13 +158,54 @@ async function AccountsPart({ companies }: { companies: Companies }) {
   return <AccountsSection credit={credit.data} companies={companies} />;
 }
 
-/** The Executive's quotes, orders and pipeline. */
+/**
+ * The Executive's quotes, orders and pipeline, then sales by business line, money to come in and
+ * the agents (RP1a); each of the last three shows its own failure in its place, and is left out
+ * where the person holds its grant in no company.
+ */
 async function ExecutivePart({ companies }: { companies: Companies }) {
-  const [sales, pipelines] = await Promise.all([homeSales(), homePipeline('executive')]);
+  const [sales, pipelines, segments, cash, agents] = await Promise.all([
+    homeSales(),
+    homePipeline('executive'),
+    homeSalesBySegment(),
+    homeCash(),
+    homeAgents(),
+  ]);
   if (!sales.ok || !pipelines.ok) {
     return <FailureMessage failure={firstFailure(sales, pipelines)} />;
   }
-  return <ExecutiveSection sales={sales.data} pipelines={pipelines.data} companies={companies} />;
+  return (
+    <>
+      <ExecutiveSection sales={sales.data} pipelines={pipelines.data} companies={companies} />
+      {/* A block whose grant the person holds in no company is left out (null). */}
+      {!segments.ok ? (
+        <FailureMessage failure={firstFailure(segments)} />
+      ) : segments.data === null ? null : (
+        <SalesBySegmentBlock sales={segments.data} companies={companies} />
+      )}
+      {!cash.ok ? (
+        <FailureMessage failure={firstFailure(cash)} />
+      ) : cash.data === null ? null : (
+        <CashBlock cash={cash.data} companies={companies} />
+      )}
+      {!agents.ok ? (
+        <FailureMessage failure={firstFailure(agents)} />
+      ) : agents.data === null ? null : (
+        <AgentsBlock agents={agents.data} companies={companies} />
+      )}
+    </>
+  );
+}
+
+/**
+ * RP1b: the Executive's margin on jobs and project margins, only where the person holds
+ * `finance.cost.read` and `finance.read` (null leaves the part out: no tile and no refusal).
+ */
+async function MarginsPart({ companies }: { companies: Companies }) {
+  const margins = await homeMargins();
+  if (!margins.ok) return <FailureMessage failure={firstFailure(margins)} />;
+  if (margins.data === null) return null;
+  return <MarginsBlock margins={margins.data} companies={companies} />;
 }
 
 /**
@@ -138,6 +238,13 @@ export default async function HomePage({
   const period = periodParam(query.period);
   const metricParam = typeof query.metric === 'string' ? query.metric : undefined;
   const metric = TARGET_METRICS.find((m) => m === metricParam) ?? 'calls';
+  // AG3: the morning card shows once, before the first of the Executive's and the Manager's parts.
+  const briefingAt = held.find((s) => s === 'executive' || s === 'manager');
+  const links: Partial<Record<keyof typeof CHECK_LISTS, Route>> = {};
+  for (const [check, id] of Object.entries(CHECK_LISTS) as [keyof typeof CHECK_LISTS, string][]) {
+    const item = shortcuts.find((s) => s.id === id);
+    if (item !== undefined) links[check] = item.href;
+  }
   const part: Record<HomeSection, React.ReactNode> = {
     caller: <CallerPart companies={companies} />,
     lead: (
@@ -150,7 +257,13 @@ export default async function HomePage({
     ),
     manager: <ManagerPart companies={companies} />,
     accounts: <AccountsPart companies={companies} />,
-    executive: <ExecutivePart companies={companies} />,
+    executive: (
+      <>
+        <ExecutivePart companies={companies} />
+        {/* RP1b: margin on jobs and project margins, beside RP1a's blocks. */}
+        <MarginsPart companies={companies} />
+      </>
+    ),
   };
   return (
     <Page
@@ -172,6 +285,7 @@ export default async function HomePage({
     >
       {held.map((section) => (
         <div key={section} className="flex flex-col gap-6">
+          {section === briefingAt ? <BriefingPart companies={companies} links={links} /> : null}
           {part[section]}
         </div>
       ))}

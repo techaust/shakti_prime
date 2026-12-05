@@ -1,0 +1,17 @@
+# Stock counts
+
+Count what a hub holds, and settle any difference with the records.
+
+## What you can do
+
+- Start a count of a whole hub, of chosen bins or of chosen items.
+- Count each bin item by item: enter what you see on the shelf, or scan each serial number.
+- Add an item you find that is not listed, then send the count for review.
+- Review a count: see what the records held, what moved during the count and what differs, and ask for an item to be counted again.
+- Post a count with a note, or cancel it, and print its sheet to be signed.
+
+## Good to know
+
+- Counters see the bins and items, never what the records expect.
+- Posting turns each difference into a stock movement, so the records then match what was counted.
+- A count can be posted once every item is counted and nothing is waiting to be counted again.

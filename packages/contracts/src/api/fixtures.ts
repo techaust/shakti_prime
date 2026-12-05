@@ -199,6 +199,10 @@ export const API_FIXTURES: Record<
     request: {},
     response: { revoked: true, deviceId: IDS.device },
   },
+  'auth.mobile.push_token': {
+    request: { pushToken: 'fcm-registration-token-of-this-phone' },
+    response: { registered: true },
+  },
   me: {
     response: {
       principal: {
@@ -313,6 +317,18 @@ export const API_FIXTURES: Record<
   'voice.recording.complete': {
     request: { fileId: IDS.audio },
     response: { fileId: IDS.audio, knowledgeFileId: IDS.knowledgeFile, linked: true },
+  },
+  // VC1: a callback heard in a Command session, filed as two readings.
+  'voice.command': {
+    request: {
+      actionType: 'crm.task.create',
+      lead: 'Ramesh Patel',
+      person: 'self',
+      kind: 'callback',
+      date: '2026-12-02',
+      time: '10:00',
+    },
+    response: { outcome: 'filed', groupId: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8d01', choices: 2 },
   },
   'sync.pull': {
     query: { since: 'c_2026-09-26T18:30:00.000000Z_0199a0c4', limit: '500' },
@@ -454,7 +470,7 @@ export const API_FIXTURES: Record<
           spentOn: '2026-09-26',
           amount: '640.00',
           description: 'Diesel for the site visit to Nokha',
-          receiptFileIds: [IDS.receipt],
+          receiptFileId: IDS.receipt,
         },
       ],
     },
