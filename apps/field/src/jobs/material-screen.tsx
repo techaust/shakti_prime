@@ -3,6 +3,7 @@ import type { Position } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { Body, Button, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
+import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine } from '../sync/sync-context';
 import { recordArrival } from './job-actions';
 import { istDay, istTime, useJobRecords, waitingFor } from './job-records';
@@ -74,8 +75,12 @@ export function MaterialScreen({
       <Body muted>{t('material.intro')}</Body>
       {deliveries.length === 0 ? <Body>{t('material.none')}</Body> : null}
       {deliveries.map((d) => {
-        const waiting =
-          waitingFor(records, 'inventory.dispatch.arrive', (w) => w.recordId === d.id).length > 0;
+        const arrival = waitingFor(
+          records,
+          'inventory.dispatch.arrive',
+          (w) => w.recordId === d.id,
+        )[0];
+        const waiting = arrival !== undefined;
         return (
           <Card key={d.id}>
             <Body>
@@ -112,6 +117,8 @@ export function MaterialScreen({
               </Body>
             ))}
             {waiting ? <Notice tone="info">{t('material.arrivalWaiting')}</Notice> : null}
+            {/* F5: where the arrival photo stands. */}
+            {arrival?.photos[0] === undefined ? null : <PhotoState photoId={arrival.photos[0]} />}
             {d.state === 'in_transit' && !waiting && project?.state === 'active' ? (
               <Button
                 label={t('material.recordArrival')}

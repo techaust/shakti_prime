@@ -2913,7 +2913,8 @@
       "projectHandedOver": "Project handed over",
       "handoverKitReady": "Handover kit ready",
       "cmcReminderDue": "Maintenance year coming up",
-      "feedbackSubmitted": "Feedback sent"
+      "feedbackSubmitted": "Feedback sent",
+      "visitCancelled": "Confirmed site visit cancelled"
     },
     "sheet": {
       "title": "{action}",
@@ -7219,7 +7220,11 @@
       "project_step_late": "A project step is late",
       "cmc_year_due": "A year of maintenance starts soon on an installation",
       "cmc_ending": "A maintenance contract ends soon",
-      "feedback_received": "Feedback sent about a screen"
+      "feedback_received": "Feedback sent about a screen",
+      "visit_assigned": "A visit was booked for you",
+      "visit_cancelled": "A visit of yours was cancelled",
+      "qc_rejected": "A quality check you sent was turned down",
+      "material_dispatched": "Material for your project is on its way"
     },
     "settings": {
       "title": "Notification settings",
@@ -7248,7 +7253,8 @@
       "turnOnPush": "Turn on alerts",
       "turnOffPush": "Turn off alerts",
       "pushOnDone": "Alerts are on for this browser.",
-      "pushOffDone": "Alerts are off for this browser."
+      "pushOffDone": "Alerts are off for this browser.",
+      "fieldApp": "The Shakti Field app on your phone follows the same choices and quiet hours for visits, quality checks and material on their way."
     },
     "agentLine": "{agent}: {action}, in {company}",
     "projectLine": "Project {projectNo}",
@@ -7481,6 +7487,22 @@
     "feedback_received": {
       "title": "New feedback",
       "body": "A team member sent feedback about a screen. Open your notifications to read it."
+    },
+    "visit_assigned": {
+      "title": "Visit booked",
+      "body": "A visit was booked for you, or moved to a new time. Tap to open the project."
+    },
+    "visit_cancelled": {
+      "title": "Visit cancelled",
+      "body": "A visit you were on was cancelled. Tap to open the project."
+    },
+    "qc_rejected": {
+      "title": "Quality check turned down",
+      "body": "A quality check you sent was turned down. Tap to open the project and see what to put right."
+    },
+    "material_dispatched": {
+      "title": "Material on its way",
+      "body": "Material for a project of yours has left the store. Tap to open the project."
     }
   },
   "orders": {

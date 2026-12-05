@@ -104,6 +104,8 @@ import { ensureFieldJobJourneys } from './field-jobs';
 import { ensureJobCostJourneys } from './job-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
+// F5 a visit's notice to its engineer
+import { ensureFieldNoticeJourneys } from './field-notices';
 import { ensureVisitJourneys } from './visits';
 // AG2 the Project Orchestrator.
 import { ensureOrchestratorJourneys } from './orchestrator';
@@ -1125,6 +1127,13 @@ await ensureSalarySheetJourneys({ executive: ids.executive ?? '' });
 // J5 scheduling board
 progress('the scheduling journeys');
 await ensureScheduleJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// F5: a visit proposed for the Field Engineer, which the journey confirms.
+progress('the field notice journeys');
+await ensureFieldNoticeJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
