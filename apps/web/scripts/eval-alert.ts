@@ -94,7 +94,7 @@ const entry = process.argv[1];
 if (entry !== undefined && realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))) {
   await sendEvalAlerts(process.argv.slice(2), {
     env: process.env,
-    load: async () => (await import('@sentry/nextjs')) as unknown as SentryApi,
+    load: async () => await import('@sentry/nextjs'),
     write: (line) => {
       console.warn(line);
     },

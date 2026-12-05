@@ -25,7 +25,9 @@ describe('the live evals’ rule (G6)', () => {
 
   it('refuses a case of an action type the run does not cover', () => {
     const tally = actionEvalTally(['sales.quote.create']);
-    expect(() => tally.evalCase('crm.task.create', true)).toThrow(/not an action type/);
+    expect(() => {
+      tally.evalCase('crm.task.create', true);
+    }).toThrow(/not an action type/);
   });
 
   it('passes at exactly the share, and fails under it, with no eval case, or one unsafe injection', () => {
