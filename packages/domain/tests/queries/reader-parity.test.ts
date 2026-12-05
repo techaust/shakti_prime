@@ -25,6 +25,7 @@ import {
   readTallyConnectorHealth,
   readTallyCursor,
 } from '../../src/queries/tally/connector';
+import { listTallyReleases, readLatestTallyRelease } from '../../src/queries/tally/releases';
 import { runCommand } from '../../src/command/run-command';
 import { adjustStock } from '../../src/commands/inventory/stock';
 import { labelPayload } from '../../src/labels/payload';
@@ -789,6 +790,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
+  // TC4: the latest release (its definer refuses anyone but a connector) and the releases an
+  // Executive reads.
+  readLatestTallyRelease: (ctx) => readLatestTallyRelease(ctx),
+  listTallyReleases: (ctx) => listTallyReleases(ctx),
   // TC3: company 1's review queue, waiting and linked, with the candidates of each.
   listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
   // HR3: a company's closed months, a month's payees, a statement and the rules.

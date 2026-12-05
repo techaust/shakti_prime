@@ -10,7 +10,10 @@ import { istClock } from './settings';
  */
 
 declare const logIdBrand: unique symbol;
-/** A string checked to have the shape of an id: a GUID, a company code, an error code or a name in code. */
+/**
+ * A string checked to have the shape of an id: a GUID, a company code, an error code, a name in code
+ * or a version.
+ */
 export type LogId = string & { readonly [logIdBrand]: true };
 
 export type LogValue = number | boolean | LogId | null;
@@ -24,6 +27,8 @@ const ID_SHAPES = [
   // An error code, reason or field name (`cursor_mismatch`, `partyGstin`, `ECONNREFUSED`).
   /^[a-z][A-Za-z0-9_]{0,59}$/,
   /^[A-Z][A-Z0-9_]{0,59}$/,
+  // A connector version (`0.2.0`).
+  /^\d{1,4}\.\d{1,4}\.\d{1,6}$/,
 ];
 
 /** The value when it has an id's shape, else the word `withheld`, so a slip never logs data. */

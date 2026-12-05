@@ -5,6 +5,7 @@ import {
   connectorSigningString,
   isConnectorTimestampFresh,
   type ConnectorBatchResponse,
+  type ConnectorReleaseResponse,
 } from '@shakti/contracts';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -70,6 +71,8 @@ export class StubBos {
   readonly batches: { company: string; from: number; to: number; key: string }[] = [];
   readonly snapshots: ConnectorSnapshotRequest[] = [];
   readonly heartbeats: ConnectorHeartbeatRequest[] = [];
+  /** TC4: the latest release `GET release` answers; none until a test sets one. */
+  latestRelease: ConnectorReleaseResponse | undefined;
   readonly refusedSignatures: string[] = [];
   /** Every raw body the stub received, to check what leaves the PC. */
   readonly bodies: string[] = [];
@@ -213,6 +216,10 @@ export class StubBos {
         });
         return;
       }
+      case 'GET /api/v1/connector/tally/release':
+        if (this.latestRelease === undefined) refuse(404, 'not_found', 'tally_no_release');
+        else send(200, this.latestRelease);
+        return;
       case 'POST /api/v1/connector/tally/batches': {
         const company = (JSON.parse(body) as { company?: string }).company ?? '';
         const refusal = this.knobs.refuseBatchesOf.get(company);
