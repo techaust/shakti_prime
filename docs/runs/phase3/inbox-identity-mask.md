@@ -111,7 +111,7 @@ No backfill, as the brief says.
 **Unfinished or uncertain.** None. When G4's identity scan (`apps/web/tests/support/identity-scan.ts`) merges, `webhook-identity.test.ts` can use it in place of its own search.
 
 ### 05-12-2026, fix round (seat, cloud VM, worktree `inbox-identity-mask`, Postgres 54331), of `9b219ef59`
-**State: every finding is fixed, but `pnpm test:security` is not green on this database.** The slot's database needs recreating (by the lead) before the security suite can be run green and recorded; see "Checks" below. Commits: `f967f8047` (code and tests), `4fefe2440` (documents), and this report.
+**State: every finding is fixed, and `pnpm test:security` is green on the recreated slot database** (see "Security suite on the recreated database" below). Commits: `f967f8047` (code and tests), `4fefe2440` (documents), and this report.
 
 **Decisions (the lead's, 05-12-2026, on the review's findings).**
 1. **The checksum is of the masked payload (finding 1, high).**
@@ -152,7 +152,14 @@ No backfill, as the brief says.
 - **My mistake, then:** I ran `pnpm exec turbo run test:security --continue` without the root script's `--concurrency=1`. The db, domain and web suites ran at once on the one database and left rows that break the fixtures of unrelated files. For example, `projects.test.ts`'s set-up now fails with `update or delete on table "bins" violates foreign key constraint "stock_balances_bin_fk"`.
   - `pnpm test:security --continue` run afterwards still shows that pollution: db 9 files failed (projects, subsidy, schedule, job costs, handover, DISCOM packs, DCR loan gates, the role-entity matrix, project QC costs); domain 3 files (`reconciliation`, `crm-pipelines`, `projects`); web 3 files (`projects`, `orchestrator-scan`, `sync`).
   - None of these touches the webhook code, `webhook_inbox` or anything this slice changed. I did not try to repair the data by hand.
-- **For the lead:** recreate the slot's database (`fresh-db.sh` on 54331) and run `pnpm test:security` once. If the db suite stops on the `pin_codes` order test again, run the domain and web suites as the review did (`turbo run test:security --continue --concurrency=1 --filter=@shakti/domain --filter=web`).
+
+**Security suite on the recreated database.** The lead recreated the slot database (`fresh-db.sh` on 54331). Then `bash tools/integration/heavy.sh pnpm test:security` ran once, the root script, which migrates, seeds and keeps `--concurrency=1`, on the slice at `89f9a9986`:
+- db: `Test Files 99 passed (99)`, `Tests 3089 passed (3089)`;
+- domain: `Test Files 162 passed (162)`, `Tests 2445 passed (2445)`;
+- web: `Test Files 61 passed (61)`, `Tests 646 passed | 2 skipped (648)`;
+- `Tasks: 4 successful, 4 total`.
+
+No failure, so the separate domain and web run was not needed; the `fail-closed` `pin_codes` order test passed in this run. The failures listed above were all the polluted database's.
 
 **Documents.**
 - SECURITY §5 "Webhook deliveries": the checksum is of the masked payload; echoes and history; Flow answers at any depth; the `+` rule; the search test.
