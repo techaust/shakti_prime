@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 05-12-2026 07:55 UTC
+updated: 05-12-2026 10:08 UTC
 note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
 lane: 272
@@ -227,3 +227,11 @@ run_file: docs/runs/phase3/g3-phase3-exit.md
 wait_for: report: g3-phase3-exit done
 done_when: review: g3-phase3-exit done
 note: Tier A review of G3 (built by seat 3). Follow the run file's Review checklist and .claude/agents/slice-reviewer.md: the sweep's completeness over every Phase 3 table, definer, route, event and file purpose (D2, H4 and R2 as merged), the stock audit sweep, the runbooks and exit-gate items against main, shared helpers identical to G4's. Run pnpm test:security and the touched packages' unit tests through heavy.sh on a fresh database of your slot. Write ranked findings under Review, commit "review: g3-phase3-exit done". Change no code. Start it when lane 394 has finished (at most 2 agents: G6's build and one review).
+
+lane: 401
+role: fix
+branch: feat/g6-phase6-exit
+run_file: docs/runs/phase6/g6-phase6-exit.md
+wait_for: none
+done_when: report: g6-phase6-exit fixes
+note: Fix round on seat 2's review (review: g6-phase6-exit done, 157a666f3). Your second agent beside lane 396 (G3's review). Fix: (1) HIGH, add the five paths (packages/contracts/src/agent-evals.ts, apps/voice-agent/scripts/eval-*.ts, apps/voice-agent/src/command-sets.ts, apps/voice-agent/src/prompts.ts, packages/voice/src/claude-stream.ts) and finding 3's two to checks_path in automerge.yml and checks-ok-lapse.yml, identical (merge-workflows.test.ts keeps them equal), and to TESTING §6's list; extend merge-evals-gate.test.ts so each of the seven gives "skip: changes the checks" without the label. (3) add packages/contracts/src/commands/voice/commands.ts and apps/voice-agent/src/responders.ts to agent-evals.yml's pull_request paths and EVAL_PATHS, and change the gate test that asserts responders.ts is unwatched. (4) the alert job: if: failure() && github.ref == 'refs/heads/main'. (5) INCIDENTS §21 step 2: once the key is set, re-run the pull request's failed run (gh run rerun <id>); add to the report's owner list that, after G6 merges, a pull request touching an eval path waits until the key exists and a run passes. (6) and (7) INCIDENTS §21 wording as the review says (the run's address; a refused key fails every agent at once, a timeout shows as setup). (8) the ceiling for the owner counts each push and each main-into-branch run of such a pull request. (9) shadowActionsSql() selects ms.title and the sheet shows it, the standard name as fallback, with a test. (10) move your done report under ## Report. Leave finding 2 (js-budget.json) to the lead's prep, which measures on main as merged then; do not take main in (the lead's integration does). Keep every workflow change exactly as small as the finding: the owner's checks-ok reads the diff. Run the touched packages' unit tests, the merge-workflows and merge-evals-gate tests, typecheck and eslint on the folders touched through heavy.sh. Push after every commit. Report "report: g6-phase6-exit fixes". Seat 2 re-checks findings 1, 3 and 4.
