@@ -39,6 +39,10 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// R2 returns and the surplus pool
+export * from './inventory/returns';
+// H4 the Inventory home, stock reports and serials in ⌘K
+export * from './inventory/reports';
 // J8 DCR/ALMM and loan gates on dispatch
 export * from './inventory/dcr';
 export * from './catalogue/serial-pattern';

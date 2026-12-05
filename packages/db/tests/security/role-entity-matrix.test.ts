@@ -153,6 +153,14 @@ const INTAKE_COPY_READ: Rule = {
  * own whatever their role; someone they manage with hr.leave.approve at team scope; anyone of the
  * company with it for the company, or with hr.employee.write (docs/03-roadmap-appendix/phase5.md §5).
  */
+/** R2: a return with the stock; a supplier return also by whoever sends it back. */
+const RETURN_ROW = (row: MatrixRow): Rule =>
+  row.supplierReturn === true
+    ? {
+        kind: 'any',
+        rules: [grant('inventory.stock.read', 'entity'), grant('procurement.grn.write', 'entity')],
+      }
+    : grant('inventory.stock.read', 'entity');
 const HR_ROW = (row: MatrixRow): Rule =>
   row.hr === 'managed'
     ? { kind: 'any', rules: [grant('hr.employee.write', 'all'), grant('hr.leave.approve', 'team')] }
@@ -403,6 +411,21 @@ const RULES: Record<MatrixTable, TableRule> = {
   eway_bills: { read: DISPATCH_READ, leak: otherCompany },
   // A transfer's value is a cost: finance.cost.read only, never through the order or the stock.
   dispatch_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
+  // R2: a company's customer return with inventory.stock.read for the company, its lines and
+  // serials with it; leftover stock with inventory.stock.read (docs/03-roadmap-appendix/phase3.md
+  // §9.1).
+  stock_returns: {
+    read: grant('inventory.stock.read', 'entity'),
+    readRow: RETURN_ROW,
+    leak: otherCompany,
+  },
+  stock_return_lines: {
+    read: grant('inventory.stock.read', 'entity'),
+    readRow: RETURN_ROW,
+    leak: otherCompany,
+  },
+  stock_return_serials: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  surplus_pool: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },

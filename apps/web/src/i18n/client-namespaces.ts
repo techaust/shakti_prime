@@ -79,6 +79,8 @@ export const CLIENT_SCOPES = {
     'files',
     'holds',
     'inventory',
+    // R2: the return and leftover stock screens, and leftover stock on the dispatch screens.
+    'returns',
     'scan',
     'warranty',
   ],

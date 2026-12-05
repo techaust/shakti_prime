@@ -24,7 +24,9 @@ export type SalesOrderEvent =
   | 'close'
   | 'uninvoice'
   | 'reopen'
-  | 'cancel';
+  | 'cancel'
+  | 'return'
+  | 'return_all';
 
 export interface SalesOrderRecord {
   state: SalesOrderMachineState | null;
@@ -36,7 +38,10 @@ export interface SalesOrderRecord {
   creditHeld: boolean;
   /** `credit_release_by` and its reason, set by the `credit.release` event. */
   creditRelease: CreditRelease | null;
-  /** A dispatch of this order exists that is not cancelled. */
+  /**
+   * A dispatch of this order is in draft, ready or in transit, or something delivered stays with
+   * the customer (`app.order_dispatch_active()`, R2: cancellation after dispatch).
+   */
   hasActiveDispatch: boolean;
   /** A Tally sales voucher is linked to the order. */
   voucherLinked: boolean;
@@ -111,7 +116,8 @@ const notSettled: G = {
 };
 
 const nothingDispatched: G = {
-  description: 'nothing is dispatched (no dispatch other than a cancelled one)',
+  description:
+    'no dispatch is in draft, ready or in transit, and nothing delivered stays with the customer (every delivered quantity returned: `app.order_dispatch_active()`)',
   check: (record) =>
     record.hasActiveDispatch ? { code: 'conflict', reason: 'order_already_dispatched' } : undefined,
 };
@@ -234,6 +240,24 @@ export const salesOrderMachine = defineMachine<
       permission: null,
       system: true,
       note: 'Driven by the dispatch machine when the last line is delivered.',
+    },
+    {
+      from: ['partially_dispatched', 'dispatched'],
+      event: 'return',
+      to: 'partially_dispatched',
+      permission: null,
+      system: true,
+      proposed: true,
+      note: 'R2: a customer return is received and something delivered stays with the customer; the returned quantity is back on order.',
+    },
+    {
+      from: ['partially_dispatched', 'dispatched'],
+      event: 'return_all',
+      to: 'confirmed',
+      permission: null,
+      system: true,
+      proposed: true,
+      note: 'R2: a customer return is received and nothing delivered stays with the customer; the order may then be cancelled (BLUEPRINT §16), with no reservation restored to it.',
     },
     {
       from: ['dispatched'],

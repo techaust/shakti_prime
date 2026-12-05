@@ -176,6 +176,17 @@ const ACTIONS = {
   'inventory.dispatch.cancel': 'dispatchCancel',
   'inventory.eway.watch': 'ewayWatch',
   'inventory.challan.pdf.attach': 'challanPdfAttach',
+  // R2 returns and the surplus pool
+  'inventory.return.create': 'returnCreate',
+  'inventory.return.update': 'returnUpdate',
+  'inventory.return.receive': 'returnReceive',
+  'inventory.return.dispose': 'returnDispose',
+  'inventory.return.send': 'returnSend',
+  'inventory.return.cancel': 'returnCancel',
+  'inventory.surplus.log': 'surplusLog',
+  'inventory.surplus.reuse': 'surplusReuse',
+  'inventory.surplus.unhold': 'surplusUnhold',
+  'inventory.surplus.scrap': 'surplusScrap',
   // J8 DCR gates
   'inventory.serial.dcr_certificate.set': 'serialDcrCertificateSet',
   // Q1 labels
@@ -414,6 +425,8 @@ const ACTIONS = {
   'finance.ageing.export': 'ageingExport',
   // RP1a the report library.
   'reports.report.export': 'reportExport',
+  // H4 a stock report downloaded.
+  'inventory.report.export': 'inventoryReportExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -655,6 +668,14 @@ const EVENT_NAMES = {
   'inventory.eway.alert': 'ewayAlert',
   'inventory.dispatch.delivered': 'dispatchDelivered',
   'inventory.dispatch.cancelled': 'dispatchCancelled',
+  // R2 returns and the surplus pool
+  'inventory.return.received': 'returnReceived',
+  'inventory.return.closed': 'returnClosed',
+  'inventory.return.sent': 'returnSent',
+  'inventory.return.cancelled': 'returnCancelled',
+  'inventory.surplus.logged': 'surplusLogged',
+  'inventory.surplus.reused': 'surplusReused',
+  'inventory.surplus.scrapped': 'surplusScrapped',
   // J1 projects
   'projects.project.drafted': 'projectDrafted',
   'projects.project.milestone_completed': 'milestoneCompleted',
@@ -897,6 +918,11 @@ const CODE_GROUPS = [
   // D2 dispatch
   'dispatchState',
   'dispatchKind',
+  // R2 returns and the surplus pool
+  'returnState',
+  'returnKind',
+  'returnDecision',
+  'surplusState',
   // J2 customer loans
   'loanState',
   'loanDispatchGate',
@@ -911,6 +937,9 @@ const CODE_GROUPS = [
   // RP1a: which report a download was, and how it was grouped.
   'reportKey',
   'reportGroup',
+  // H4: which stock report a download was, and which view of purchase orders.
+  'inventoryReport',
+  'poReportView',
   // J5 scheduling board
   'slotState',
   'awayKind',
@@ -1132,6 +1161,14 @@ const FIELD_KINDS = [
   ['ewayBillNo', 'text'],
   ['ewayValidUntil', 'time'],
   ['alerted', 'number'],
+  // Returns and leftover stock (R2)
+  ['returnState', 'returnState'],
+  ['returnKind', 'returnKind'],
+  ['returnNo', 'number'],
+  ['returnReason', 'text'],
+  ['returnDecision', 'returnDecision'],
+  ['surplusState', 'surplusState'],
+  ['scrapReason', 'text'],
   // QR labels printed (Q1)
   ['labelKind', 'labelKind'],
   ['labelCount', 'number'],
@@ -1144,6 +1181,14 @@ const FIELD_KINDS = [
   ['from', 'date'],
   ['to', 'date'],
   ['groupBy', 'reportGroup'],
+  // H4: a stock report downloaded, with its filters and whether values were in it.
+  ['inventoryReport', 'inventoryReport'],
+  ['hubId', 'recorded'],
+  ['belowReorder', 'yesNo'],
+  ['noMovement', 'yesNo'],
+  ['movementReason', 'stockReason'],
+  ['ordersView', 'poReportView'],
+  ['withValues', 'yesNo'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -1637,6 +1682,8 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['voice_command', 'voiceCommandState'],
   // HR2 attendance review and regularisation
   ['regularisation', 'regularisationState'],
+  // R2 returns
+  ['stock_return', 'returnState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */

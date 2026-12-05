@@ -24,6 +24,8 @@ import { scheduleSlotMachine } from './machines/schedule-slot';
 import { serialMachine } from './machines/serial';
 // H3 stock counts
 import { stockCountMachine } from './machines/stock-count';
+// R2 returns and the surplus pool
+import { stockReturnMachine } from './machines/stock-return';
 import { subsidyGateMachine } from './machines/subsidy-gate';
 // F3 field jobs in the app
 import { surveyMachine } from './machines/survey';
@@ -93,6 +95,8 @@ export const MACHINES: readonly AnyMachine[] = [
   voiceCommandMachine,
   // HR2 attendance review and regularisation
   regularisationMachine,
+  // R2 returns and the surplus pool
+  stockReturnMachine,
   // J11 handover, warranty and the CMC register
   cmcMachine,
 ];
@@ -155,6 +159,8 @@ export const MACHINES_IN_USE: ReadonlySet<string> = new Set([
   // J4 PM Surya Ghar and subsidy gates
   'project_surya_ghar',
   'subsidy_gate',
+  // R2 returns and the surplus pool
+  'stock_return',
   // J11 handover, warranty and the CMC register
   'cmc',
   // F3 field jobs in the app

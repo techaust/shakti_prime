@@ -67,6 +67,8 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
 // D2 dispatch.
 import { ensureDispatchJourneys } from './dispatch';
+// R2 returns and the surplus pool.
+import { ensureReturnsJourneys } from './returns';
 // J8 DCR/ALMM and loan gates on dispatch
 import { ensureDispatchGateJourneys } from './dispatch-gates';
 import { ensureScreenPopJourneys } from './screen-pop';
@@ -74,6 +76,8 @@ import { ensureShadowPackJourney } from './shadow-pack';
 import { ensureStockJourneys } from './stock';
 // H3 stock counts
 import { ensureStockCountJourneys } from './stock-counts';
+// H4 the Inventory home
+import { ensureInventoryHomeJourneys } from './inventory-home';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
 // DP1 privacy rights
@@ -1007,6 +1011,10 @@ await ensureStockJourneys(ids.executive ?? '');
 progress('the stock count journeys');
 await ensureStockCountJourneys(ids.executive ?? '');
 
+// H4 the Inventory home
+progress('the Inventory home journeys');
+await ensureInventoryHomeJourneys(ids.executive ?? '');
+
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');
 await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
@@ -1026,6 +1034,10 @@ await ensurePurchaseOrderJourneys(ids.executive ?? '');
 // D2: the orders the dispatch journeys send, with their stock held, after the hubs.
 progress('the dispatches');
 await ensureDispatchJourneys(ids.executive ?? '');
+
+// R2: the delivered dispatches, the order and the receipt the returns journeys take back from.
+progress('the returns');
+await ensureReturnsJourneys(ids.executive ?? '');
 
 // HR1 people and leave
 progress('the staff and leave journeys');

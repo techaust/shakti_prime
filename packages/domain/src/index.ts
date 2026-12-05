@@ -298,6 +298,40 @@ export {
   readDispatchSheet,
   resolveDispatchScan,
 } from './queries/inventory/dispatch';
+// R2 returns and the surplus pool
+export {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from './commands/inventory/returns';
+export {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from './commands/inventory/surplus';
+export {
+  findDeliveredDispatch,
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from './queries/inventory/returns';
+// H4 the Inventory home, the stock reports and their download, serials in ⌘K
+export { exportInventoryReport } from './commands/inventory/report-export';
+export { readInventoryHome } from './queries/inventory/home';
+export {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from './queries/inventory/reports';
+export { searchSerials } from './queries/inventory/serial-search';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
 export { readDispatchGates } from './queries/inventory/dispatch-gates';
@@ -743,6 +777,7 @@ export type { QuoteParams, QuoteRecord } from './state-machines/machines/quote';
 export { salesOrderMachine } from './state-machines/machines/sales-order';
 export type { SalesOrderParams, SalesOrderRecord } from './state-machines/machines/sales-order';
 export { dispatchMachine, needsEwayBill } from './state-machines/machines/dispatch';
+export { stockReturnMachine } from './state-machines/machines/stock-return';
 export type { DispatchParams, DispatchRecord } from './state-machines/machines/dispatch';
 export {
   projectStandardMachine,

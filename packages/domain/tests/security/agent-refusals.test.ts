@@ -594,6 +594,56 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     arrivalPhotoFileId: newId(),
   },
   'inventory.dispatch.cancel': { entityId: 1, dispatchId: newId(), reason: 'Refused cancel' },
+  // R2 returns and leftover stock: making, receiving, deciding, sending and cancelling a return,
+  // and logging, using, putting back and writing off leftovers, are people's work at the hub.
+  'inventory.return.create': {
+    entityId: 1,
+    kind: 'customer',
+    dispatchId: newId(),
+    reason: 'Refused return',
+    lines: [{ sourceLineId: newId(), qty: '1' }],
+  },
+  'inventory.return.update': {
+    entityId: 1,
+    returnId: newId(),
+    kind: 'supplier',
+    reason: 'Refused return',
+  },
+  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.dispose': {
+    entityId: 1,
+    returnId: newId(),
+    lineId: newId(),
+    decision: 'scrapped',
+    qty: '1',
+    note: 'Refused write-off',
+  },
+  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.cancel': {
+    entityId: 1,
+    returnId: newId(),
+    kind: 'customer',
+    reason: 'Refused cancel',
+  },
+  'inventory.surplus.log': {
+    entityId: 1,
+    source: 'dispatch',
+    dispatchId: newId(),
+    lines: [{ itemId: newId(), qty: '1' }],
+  },
+  'inventory.surplus.reuse': {
+    entityId: 1,
+    dispatchId: newId(),
+    lineId: newId(),
+    lots: [{ lotId: newId(), qty: '1' }],
+  },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.scrap': {
+    entityId: 1,
+    lotId: newId(),
+    qty: '1',
+    reason: 'Refused write-off',
+  },
   // J8: a serial's DCR certificate number is corrected by a person.
   'inventory.serial.dcr_certificate.set': {
     entityId: 1,
@@ -917,6 +967,8 @@ const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // RP1a: a report's audited download.
   'reports.report.export': { report: 'funnel', entityId: 1, filters: {} },
+  // H4: a stock report's audited download.
+  'inventory.report.export': { report: 'backorders', entityId: 1, filters: {} },
   'finance.terms.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
