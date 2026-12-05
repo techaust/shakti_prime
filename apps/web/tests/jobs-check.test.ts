@@ -217,7 +217,12 @@ describe('a fault in the Phase 2 alerts never silences the jobs’ own (the lead
     const refused = () =>
       executeQuery(principalFor('general_manager', [1]), { requestId: 'refused' }, readAlertCounts);
     await expect(refused()).rejects.toThrow();
-    const options = { keyValue, alerts, now, backups: null, readAlertCounts: refused };
+    // G3: the Phase 3 alerts, which run after these, read nothing here, so the fault stays last.
+    const quiet = {
+      readStockAlertCounts: () => Promise.resolve({ companies: [] }),
+      readStockLedger: () => Promise.resolve([]),
+    };
+    const options = { keyValue, alerts, now, backups: null, readAlertCounts: refused, ...quiet };
     const first = await runJobsCheck({ requestId: 'phase2-fault-1', ...options });
     const jobProblems = alerts.alerts.filter(
       (a) => a.name === 'job.problem' && a.fields.job !== 'phase2-alerts',
