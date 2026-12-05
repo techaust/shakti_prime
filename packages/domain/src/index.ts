@@ -593,6 +593,10 @@ export {
   type FinanceAlertCounts,
 } from './queries/platform/finance-alert-counts';
 export {
+  readTallyConnectorStretches,
+  type TallyConnectorStretch,
+} from './queries/platform/tally-connector-stretches';
+export {
   JOB_RUN_LIMIT_MINUTES,
   readScheduledJobs,
   scheduledJobHealth,

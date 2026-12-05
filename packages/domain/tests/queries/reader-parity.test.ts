@@ -187,6 +187,7 @@ import { readScheduledJobs } from '../../src/queries/platform/scheduled-jobs';
 import { readWebhookHealth } from '../../src/queries/platform/webhook-health';
 import { readAlertCounts } from '../../src/queries/platform/alert-counts';
 import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
+import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
 import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
@@ -586,6 +587,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAlertCounts: (ctx) => readAlertCounts(ctx),
   // The hourly jobs check's counts for the Phase 5 alerts (G5), the workers principal's only.
   readFinanceAlertCounts: (ctx) => readFinanceAlertCounts(ctx),
+  readTallyConnectorStretches: (ctx) => readTallyConnectorStretches(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),

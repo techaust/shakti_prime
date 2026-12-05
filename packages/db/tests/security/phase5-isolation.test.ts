@@ -1229,6 +1229,54 @@ describe('app.finance_alert_counts() answers the jobs check alone, with counts (
   });
 });
 
+describe('app.tally_connector_alerts() gives the jobs check depths and company codes (point 8)', () => {
+  interface Answer {
+    queue_depth: number | null;
+    companies: Record<string, unknown>[];
+  }
+  const read = async (pool: SweepPool): Promise<Answer | undefined> =>
+    asPrincipalOn(owner('system:workers', 1), pool, async ({ tx }) => {
+      const rows = (await tx.execute(
+        sql`select queue_depth, companies from app.tally_connector_alerts()
+             where connector_id = ${PHASE5_RECORDS.connector}`,
+      )) as unknown as Answer[];
+      return rows[0];
+    });
+  const codes = async (): Promise<Map<number, string>> =>
+    new Map(
+      (
+        await asMigrator((m) => m<{ id: number; code: string }[]>`select id, code from entities`)
+      ).map((e) => [e.id, e.code]),
+    );
+
+  it.each(SWEEP_POOLS)(
+    'answers the outbox depth and each company’s code with whether Tally went back (%s)',
+    async (pool) => {
+      const byId = await codes();
+      const company = tallyCompanyOf(2);
+      await asMigrator(
+        (m) => m`update tally_connector_companies set problem = 'tally_behind_bos'
+                  where connector_id = ${PHASE5_RECORDS.connector} and tally_company = ${company}`,
+      );
+      try {
+        const answer = await read(pool);
+        // Codes and a yes or no only: never a Tally company's name.
+        for (const c of answer?.companies ?? []) {
+          expect(Object.keys(c).sort()).toEqual(['code', 'wentBack']);
+        }
+        expect(answer?.companies).toContainEqual({ code: byId.get(2), wentBack: true });
+        expect(answer?.companies).toContainEqual({ code: byId.get(1), wentBack: false });
+        expect(JSON.stringify(answer)).not.toContain(company);
+      } finally {
+        await asMigrator(
+          (m) => m`update tally_connector_companies set problem = null
+                    where connector_id = ${PHASE5_RECORDS.connector} and tally_company = ${company}`,
+        );
+      }
+    },
+  );
+});
+
 describe('the functions of other phases that Phase 5 redefined keep every earlier line (point 3)', () => {
   it('app.platform_only_permissions() holds every key it ever held, and the contracts’ list', async () => {
     const [row] = await asMigrator(

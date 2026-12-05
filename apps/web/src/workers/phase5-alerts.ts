@@ -2,7 +2,7 @@ import {
   executeQuery,
   istCalendarDate,
   readFinanceAlertCounts,
-  readTallyConnectorAlerts,
+  readTallyConnectorStretches,
   type FinanceAlertCounts,
   type KeyValue,
 } from '@shakti/domain';
@@ -74,7 +74,7 @@ export interface Phase5DueAlert {
 
 const DAY_SECONDS = 24 * 60 * 60;
 
-/** What the connector alerts read of each live connector (`readTallyConnectorAlerts`, G5's columns). */
+/** What the connector alerts read of each live connector (`readTallyConnectorStretches`). */
 export interface ConnectorAlertFacts {
   connectorId: string;
   /** The outbox depth its last heartbeat reported; null before its first. */
@@ -180,17 +180,13 @@ const readCountsAsWorkers = (requestId: string) => () =>
   });
 
 /** The live connectors' facts as `system:workers`, through `app.tally_connector_alerts()`. */
-const readConnectorsAsWorkers = (requestId: string) => async () =>
-  (
-    await executeQuery(
-      systemWorkersPrincipal(null),
-      { entityIds: [], requestId },
-      readTallyConnectorAlerts,
-      {
-        name: 'readTallyConnectorAlerts',
-      },
-    )
-  ).map((c) => ({ connectorId: c.connectorId, queueDepth: c.queueDepth, companies: c.companies }));
+const readConnectorsAsWorkers = (requestId: string) => () =>
+  executeQuery(
+    systemWorkersPrincipal(null),
+    { entityIds: [], requestId },
+    readTallyConnectorStretches,
+    { name: 'readTallyConnectorStretches' },
+  );
 
 export interface Phase5AlertOptions {
   requestId: string;
