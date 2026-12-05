@@ -800,6 +800,14 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'tags', holds: SETTING, checked: { name: 'a tag’s name' } },
   { table: 'tally_connector_companies', holds: 'the Tally companies a connector reads' },
   {
+    table: 'tally_connector_releases',
+    holds: 'the Tally connector’s releases: version, download address, hash and signature',
+  },
+  {
+    table: 'tally_connector_update_reports',
+    holds: 'a connector’s last failed self-update, by version and code',
+  },
+  {
     table: 'tally_connectors',
     holds: 'the Tally connectors and their state',
     checked: { name: 'a connector’s name' },

@@ -343,6 +343,8 @@ import {
 } from '../commands/tally/connectors';
 // G5 Tally restored from a backup: a new reading (docs/runs/phase5/g5-phase5-exit.md, question a).
 import { readTallyCompanyAgain } from '../commands/tally/read-again';
+// TC4 the connector's releases.
+import { publishTallyRelease } from '../commands/tally/releases';
 // U2 purchase orders and goods receipt.
 import {
   approvePurchaseOrder,
@@ -801,6 +803,8 @@ export const commands = Object.freeze({
   [retireTallyConnectorKey.name]: retireTallyConnectorKey,
   [revokeTallyConnector.name]: revokeTallyConnector,
   [readTallyCompanyAgain.name]: readTallyCompanyAgain,
+  // TC4 the connector's releases
+  [publishTallyRelease.name]: publishTallyRelease,
   // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
   [createPurchaseOrder.name]: createPurchaseOrder,
   [updatePurchaseOrder.name]: updatePurchaseOrder,

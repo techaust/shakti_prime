@@ -1,6 +1,6 @@
 {
-  "id": "08f12c52-927b-46ff-be2d-98333d8288c8",
-  "prevId": "31096ff2-50c6-4f3a-af8c-6444328efab9",
+  "id": "318c0bc3-7de7-4e2b-9a2a-dde4a05e875e",
+  "prevId": "433baf45-ba04-4c38-a01a-d6afe950d517",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -40050,11 +40050,183 @@
       "checkConstraints": {
         "tally_connector_companies_problem_check": {
           "name": "tally_connector_companies_problem_check",
-          "value": "\"tally_connector_companies\".\"problem\" is null or \"tally_connector_companies\".\"problem\" in ('no_books_from', 'tally_behind_bos', 'waiting_on_bos', 'snapshot_too_large')"
+          "value": "\"tally_connector_companies\".\"problem\" is null or \"tally_connector_companies\".\"problem\" in ('no_books_from', 'tally_behind_bos', 'waiting_on_bos')"
         },
         "tally_connector_companies_name_check": {
           "name": "tally_connector_companies_name_check",
           "value": "char_length(\"tally_connector_companies\".\"tally_company\") between 1 and 120 and \"tally_connector_companies\".\"tally_company\" = btrim(\"tally_connector_companies\".\"tally_company\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.tally_connector_releases": {
+      "name": "tally_connector_releases",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "download_url": {
+          "name": "download_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tally_connector_releases_published_by_idx": {
+          "name": "tally_connector_releases_published_by_idx",
+          "columns": [
+            {
+              "expression": "published_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tally_connector_releases_published_by_principals_id_fk": {
+          "name": "tally_connector_releases_published_by_principals_id_fk",
+          "tableFrom": "tally_connector_releases",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "published_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "tally_connector_releases_version_unique": {
+          "name": "tally_connector_releases_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "tally_connector_releases_version_check": {
+          "name": "tally_connector_releases_version_check",
+          "value": "\"tally_connector_releases\".\"version\" ~ '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$'"
+        },
+        "tally_connector_releases_url_check": {
+          "name": "tally_connector_releases_url_check",
+          "value": "\"tally_connector_releases\".\"download_url\" = 'https://github.com/techaust/shakti_prime/releases/download/tally-connector-v'\n            || \"tally_connector_releases\".\"version\" || '/shakti-tally-connector.exe'"
+        },
+        "tally_connector_releases_sha256_check": {
+          "name": "tally_connector_releases_sha256_check",
+          "value": "\"tally_connector_releases\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "tally_connector_releases_signature_check": {
+          "name": "tally_connector_releases_signature_check",
+          "value": "\"tally_connector_releases\".\"signature\" ~ '^[A-Za-z0-9+/]{86}==$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.tally_connector_update_reports": {
+      "name": "tally_connector_update_reports",
+      "schema": "",
+      "columns": {
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "problem": {
+          "name": "problem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "tally_connector_update_reports_connector_id_tally_connectors_id_fk": {
+          "name": "tally_connector_update_reports_connector_id_tally_connectors_id_fk",
+          "tableFrom": "tally_connector_update_reports",
+          "tableTo": "tally_connectors",
+          "columnsFrom": [
+            "connector_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "tally_connector_update_reports_version_check": {
+          "name": "tally_connector_update_reports_version_check",
+          "value": "\"tally_connector_update_reports\".\"version\" ~ '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$'"
+        },
+        "tally_connector_update_reports_problem_check": {
+          "name": "tally_connector_update_reports_problem_check",
+          "value": "\"tally_connector_update_reports\".\"problem\" in ('bad_url', 'bad_signature', 'download_failed', 'too_large', 'wrong_hash',\n                           'folder_unsafe', 'failed_to_start', 'no_heartbeat', 'rolled_back')"
         }
       },
       "isRLSEnabled": false
@@ -40303,13 +40475,6 @@
           "notNull": true,
           "default": 0
         },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "connector_id": {
           "name": "connector_id",
           "type": "uuid",
@@ -40392,10 +40557,6 @@
         "tally_cursors_alter_id_check": {
           "name": "tally_cursors_alter_id_check",
           "value": "\"tally_cursors\".\"last_alter_id\" >= 0"
-        },
-        "tally_cursors_generation_check": {
-          "name": "tally_cursors_generation_check",
-          "value": "\"tally_cursors\".\"generation\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -40439,13 +40600,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "name": {
           "name": "name",
@@ -40627,13 +40781,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "type": {
           "name": "type",
@@ -41530,13 +41677,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "type": {
           "name": "type",

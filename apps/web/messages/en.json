@@ -1007,7 +1007,8 @@
     "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return.",
     "inventory_report_too_large": "This report has more than 10,000 rows to download. Narrow the filters, then try again.",
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
-    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold."
+    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
+    "tally_release_not_newer": "A version as new as this one, or newer, is already published. Check the version on the release page."
   },
   "auth": {
     "signIn": {
@@ -2859,7 +2860,8 @@
       "surplusUnhold": "Leftover stock taken off a dispatch",
       "surplusScrap": "Leftover stock written off",
       "inventoryReportExport": "Stock report downloaded",
-      "chiefBriefingRecord": "Morning briefing written"
+      "chiefBriefingRecord": "Morning briefing written",
+      "tallyReleasePublish": "New Tally connector version published"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3603,7 +3605,10 @@
       "withValues": "Values included",
       "briefingDate": "Briefing for",
       "checks": "Checks read",
-      "narrativeLength": "Length of the summary"
+      "narrativeLength": "Length of the summary",
+      "releaseVersion": "Version",
+      "downloadUrl": "Download address",
+      "sha256": "Check code"
     },
     "values": {
       "percent": "{value}%",
@@ -5383,7 +5388,9 @@
         "behind": "Changes still to arrive",
         "waiting": "Waiting on the office computer",
         "setAside": "Set aside",
-        "problem": "Reading"
+        "problem": "Reading",
+        "lastSync": "Last records received",
+        "version": "Connector version"
       },
       "health": {
         "ok": "On time",
@@ -5396,6 +5403,19 @@
         "tally_behind_bos": "Tally's records went back to an earlier copy. An Executive can read this company again from the start on the Tally connector page.",
         "waiting_on_bos": "Waiting for the system to accept earlier records",
         "snapshot_too_large": "Tally's daily list of records is too large to send, so records removed in Tally are not seen. Tell the developer."
+      },
+      "updateWaiting": "Version {version} is waiting to be installed",
+      "updateFailed": "Version {version} was not installed.",
+      "updateProblem": {
+        "bad_url": "Its download address is not on the release page.",
+        "bad_signature": "Its signature did not check out, so it was not trusted.",
+        "download_failed": "The download failed. The computer tries again the next day, three tries in all.",
+        "too_large": "The file was larger than a connector can be.",
+        "wrong_hash": "The file did not match its check code.",
+        "folder_unsafe": "The connector’s folder on the office computer is open to other accounts. Lock it as the setup guide says, and the computer tries again the next day.",
+        "failed_to_start": "The new version did not start, so the computer kept the version it runs.",
+        "no_heartbeat": "The new version did not reach the system, so the computer kept the version it runs.",
+        "rolled_back": "The new version stopped working, so the last good version was put back."
       }
     }
   },
@@ -13853,5 +13873,25 @@
     "download": "Download file",
     "fileName": "{report} {date}.csv",
     "downloaded": "The file is saved in your downloads."
+  },
+  "tallyReleases": {
+    "heading": "Connector versions",
+    "intro": "A new version of the connector is built and signed when it is released. Publish it here with the four values from the version’s release page, and each office computer installs it within a day. A computer installs a version only when its signature checks out, so a wrong value is never installed.",
+    "none": "No version is published yet. The office computer keeps the version it was set up with.",
+    "listLabel": "Versions published",
+    "version": "Version {version}",
+    "publishedOn": "Published on <time>{when}</time> by {who}.",
+    "someone": "a person no longer listed",
+    "latest": "Latest",
+    "newHeading": "Publish a new version",
+    "newIntro": "Copy each value from the notes on the version’s release page.",
+    "versionLabel": "Version",
+    "versionHelper": "Three numbers with dots, such as 0.2.0. It must be newer than every version published.",
+    "url": "Download address",
+    "sha256": "Check code",
+    "signature": "Signature",
+    "signatureHelper": "The long code ending in two equals signs.",
+    "publish": "Publish version",
+    "published": "Version {version} is published. Each office computer installs it within a day."
   }
 }

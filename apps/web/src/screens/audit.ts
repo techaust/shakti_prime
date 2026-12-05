@@ -361,6 +361,8 @@ const ACTIONS = {
   'tally.connector.record_alert': 'tallyConnectorRecordAlert',
   // G5: Tally restored from a backup, the company read again.
   'tally.company.read_again': 'tallyCompanyReadAgain',
+  // TC4 the connector's releases.
+  'tally.release.publish': 'tallyReleasePublish',
   // U2 purchase orders and goods receipt.
   'procurement.po.create': 'purchaseOrderCreate',
   'procurement.po.update': 'purchaseOrderUpdate',
@@ -1465,6 +1467,10 @@ const FIELD_KINDS = [
   ['alert', 'tallyAlert'],
   // G5: the reading of a Tally company (`tally.company.read_again`).
   ['generation', 'number'],
+  // TC4 the connector's releases
+  ['releaseVersion', 'text'],
+  ['downloadUrl', 'text'],
+  ['sha256', 'text'],
   // U2 purchase orders and goods receipt (never a rate or an amount).
   ['poNo', 'text'],
   ['expectedAt', 'date'],
