@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 05-12-2026 02:09 UTC
+updated: 05-12-2026 02:27 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -250,3 +250,11 @@ run_file: docs/runs/phase5/hr4-ca-export.md
 wait_for: chore(budget): hr4-ca-export's 15 shell pages and R2's delivered sheet on R2's head
 done_when: report: hr4-ca-export ahead-prepped
 note: Continue lane 379. The lead raised your 16 pages to their measures on prep/hr4-ca-export (0dad29648): the 15 shell pages by 1 kB each, and /inventory/dispatch/[id] to 225 (R2's page, 224.7 on R2's head). Pull it, run part 4 again, then fetch prep/r2-returns-surplus and take seat 1's later pushes in by a merge commit (seat 1 is on its baselines; if it raised /inventory/dispatch/[id] too, keep its entry, or the higher of the two figures, in a clean merge). If that merge changed any code or budget (not only pictures and the run file), run parts 1 to 4 again. Then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database), the Integration entry (merge commits, migration numbers, each redefinition checked, pictures changed, final tree), "report: hr4-ca-export ahead-prepped", pushed to prep/hr4-ca-export only. Another page over its budget: stop and report the measures. At most 1 agent on this seat.
+
+lane: 382
+role: ahead
+branch: prep/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: chore(budget): the leads list's document on HR4's prep head
+done_when: report: hr4-ca-export ahead-prepped
+note: Continue lane 381. The lead raised documents./leads to 54 kB (3c126cef0; measured 53.9 on your desktop-light run). Pull it (a budget-only change: parts 1 to 4 need not run again), then the journeys and the Linux baselines for all three projects on fresh databases, as lane 381 says. If the phone or desktop-dark run measures /leads above 54, stop and report the measure. Then the Integration entry and "report: hr4-ca-export ahead-prepped". At most 1 agent on this seat.
