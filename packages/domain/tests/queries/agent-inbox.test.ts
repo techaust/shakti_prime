@@ -260,8 +260,20 @@ describe('loadAgentSettings', () => {
         stopped: false,
         effective: { autonomy: 'suggest', source: 'default' },
         groupCapPaise: null,
-        actionTypes: [],
       });
+      // AG3: the Chief of Staff's one kind, its morning briefing, which proposes nothing and so
+      // stays in Shadow whatever is set, with no sign-off.
+      expect(
+        settings.agents
+          .find((a) => a.agent === 'agent:chief')
+          ?.actionTypes.map((t) => ({
+            actionType: t.actionType,
+            shadowOnly: t.shadowOnly,
+            automaticAvailable: t.automaticAvailable,
+          })),
+      ).toEqual([
+        { actionType: 'agents.briefing.compose', shadowOnly: true, automaticAvailable: false },
+      ]);
     } finally {
       await drop(group);
       await drop(company);

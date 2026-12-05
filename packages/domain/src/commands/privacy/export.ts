@@ -61,6 +61,12 @@ export const recordPrivacyExport = defineCommand({
   minScope: 'entity',
   input: RecordPrivacyExportInput,
   output: PrivacyExportRecordedDto,
+  // Each part's rows under a key the audit redaction does not read as personal: as the input
+  // names them, a part called `phones` would be recorded as stars (DP1's review R3, taken in DP1b).
+  auditInput: ({ counts, ...rest }) => ({
+    ...rest,
+    partRows: Object.entries(counts).map(([part, rows]) => ({ part, rows })),
+  }),
   auditFields: ['exportRows', 'exportParts', 'exportExpiresAt', 'exportAttached'],
   unmaskedFields: [
     // The stored archive's SHA-256 in hexadecimal, as the store holds it.

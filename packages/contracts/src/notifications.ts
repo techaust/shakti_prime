@@ -64,6 +64,8 @@ const Count = z.number().int().min(0);
  * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
  *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
  *   Inventory Managers, once a stage of each bill (D2, INV-05).
+ * - `chief_briefing`: the morning briefing of a company is ready on the home page, for each of its
+ *   Executives and General Managers, once a briefing (AG3).
  * - `project_step_late`: a step of a project you run has run past its days (AG2), raised by the
  *   Project Orchestrator or a person; the company's General Managers when the project has no owner.
  * - `cmc_year_due`, `cmc_ending`: a year of a PM Surya Ghar installation's maintenance contract
@@ -110,6 +112,8 @@ export const NOTICE_TYPES = [
   // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
   'eway_bill_lapsing',
   'eway_bill_lapsed',
+  // AG3: the morning briefing is ready.
+  'chief_briefing',
   // AG2: a project's step past its days.
   'project_step_late',
   // J11: a year of a CMC starts soon; a CMC ends soon.
@@ -159,6 +163,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'agent_config',
   // D2.
   'dispatch',
+  // AG3: a company's morning briefing.
+  'chief_briefing',
   // AG2: the alert of a late step, which Not needed dismisses.
   'project_sla_alert',
 ] as const;
@@ -411,6 +417,8 @@ export const NOTICE_EVENT_TYPES = [
   'agents.autonomy.demoted',
   // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
   'inventory.eway.alert',
+  // AG3: a company's morning briefing was recorded.
+  'agents.briefing.recorded',
   // AG2: a project's step past its days.
   'projects.sla.alerted',
   // J11: a year of a CMC starts soon, or the CMC ends.
@@ -691,6 +699,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       configId: IdSchema,
       agent: AgentRoleKeySchema,
       actionType: AgentActionTypeSchema,
+    })
+    .strict(),
+  // AG3: every Executive and General Manager of the company, once a briefing.
+  z
+    .object({
+      event: z.literal('agents.briefing.recorded'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      briefingId: IdSchema,
     })
     .strict(),
 ]);

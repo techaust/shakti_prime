@@ -81,6 +81,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'messaging.templates.write': 'Keep the list of WhatsApp message templates',
   'knowledge.ask': 'Ask the Business',
   'agents.note.write': 'Write call briefs and call summaries',
+  // AG3: the Chief of Staff's own (AGENT_MATRIX), no person's role.
+  'agents.briefing.write': 'Write the morning briefing',
   'agents.inbox.act': 'Act on Agent Inbox items',
   'agents.autonomy.write': 'Change agent autonomy',
   'agents.killswitch': 'Pause agents',

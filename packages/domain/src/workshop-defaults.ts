@@ -314,6 +314,20 @@ export interface WorkshopDefaults {
      * keeps equal to this). At least 1.
      */
     readonly agentTraceDays: number;
+    /**
+     * AG3: days a company's morning briefing is kept, then the database's daily sweep removes it
+     * (`chief-briefings-purge`, whose days a security test keeps equal to this). At least 1.
+     */
+    readonly chiefBriefingDays: number;
+  };
+  /** AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md). */
+  readonly briefing: {
+    /**
+     * The money received in the last seven days in India below which a company's cash check
+     * fires, in whole rupees, by company id. A company with none shows its figure with no limit
+     * set, and the check never fires. The client's figure: empty until the owners give it.
+     */
+    readonly cashFloorRupeesByCompany: Readonly<Partial<Record<number, number>>>;
   };
   /**
    * DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): every period here is a named
@@ -957,6 +971,15 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
      */
     agentTraceDays: 30,
+    /**
+     * AG3: 90 days, as Ask the Business keeps its conversations; a briefing holds staff names and
+     * counts only (docs/runs/phase6/ag3-chief-of-staff.md point 7). For the owner to confirm.
+     */
+    chiefBriefingDays: 90,
+  },
+  // AG3: no floor until the client names one (point 2, check 6).
+  briefing: {
+    cashFloorRupeesByCompany: {},
   },
   // DP1 privacy rights: named defaults pending legal advice (the brief, point 1), for the owner and
   // the client's legal adviser to confirm; none is the law's number.

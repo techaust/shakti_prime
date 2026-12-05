@@ -409,7 +409,10 @@ describe('workshop defaults', () => {
         callRecordingMonths: 12,
         projectYears: 8,
         agentTraceDays: 30,
+        chiefBriefingDays: 90,
       },
+      // AG3: no cash floor until the client names one.
+      briefing: { cashFloorRupeesByCompany: {} },
       // DP1 privacy rights: named defaults pending legal advice.
       privacy: {
         requestDueDays: 30,

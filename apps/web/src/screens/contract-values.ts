@@ -182,6 +182,7 @@ import type {
   // Q1 labels
   LabelKind,
   // DP1 privacy rights
+  PrivacyErasedRecord,
   PrivacyExportSection,
   PrivacyKeptReason,
   PrivacyKeptRecord,
@@ -598,13 +599,15 @@ export const AGENT_FILTER_REASON_VALUES = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
-  // AG1: the Sizing & Quote agent's filter.
+  // AG1: the Sizing & Quote agent's filter (AG3's Chief of Staff uses the amount and cost ones too).
   'choice_not_offered',
   'quantity_out_of_bounds',
   'line_out_of_sizing_bounds',
   'amount_in_answer',
   'cost_in_answer',
   'quote_not_possible',
+  // AG3: the Chief of Staff's narrative.
+  'text_has_other_script',
   // AG2: the Orchestrator chose a visit time it was not offered.
   'unknown_slot',
 ] as const satisfies readonly AgentFilterReason[];
@@ -1642,6 +1645,26 @@ export const PRIVACY_KEPT_RECORDS = [
   'audit_trail',
   'staff_record',
   'leave',
+  // DP1b: the records of the modules merged after DP1.
+  'surveys',
+  'site_photos',
+  'signatures',
+  'handover',
+  'documents',
+  'visits',
+  'subsidy',
+  'inspections',
+  'job_costs',
+  'dispatches',
+  'payment_reminders',
+  'reconciliation',
+  'accounts',
+  'credit',
+  'commissions',
+  'privacy_requests',
+  'attendance',
+  'expenses',
+  'incentives',
 ] as const satisfies readonly PrivacyKeptRecord[];
 export const PRIVACY_KEPT_REASONS = [
   'tax_records',
@@ -1651,6 +1674,11 @@ export const PRIVACY_KEPT_REASONS = [
   'consent_proof',
   'audit_trail',
   'staff_records',
+  'government_records',
+  'pay_records',
+  'job_costs',
+  'reconciliation',
+  'handover_proof',
 ] as const satisfies readonly PrivacyKeptReason[];
 /** The parts of an access case's copy. */
 export const PRIVACY_EXPORT_SECTIONS = [
@@ -1674,8 +1702,20 @@ export const PRIVACY_EXPORT_SECTIONS = [
   'warranty_claims',
   'serials',
   'projects',
+  'surveys',
+  'site_photos',
+  'signatures',
+  'documents',
+  'visits',
+  'subsidy',
+  'dispatches',
+  'handover',
   'employee',
   'leave',
+  'attendance',
+  'expenses',
+  'incentives',
+  'feedback',
 ] as const satisfies readonly PrivacyExportSection[];
 /** What an erasure removed, by kind. */
 export const PRIVACY_ERASED_RECORDS = [
@@ -1689,7 +1729,11 @@ export const PRIVACY_ERASED_RECORDS = [
   'leads',
   'qualifications',
   'sizings',
-] as const;
+  'documents',
+  'intakes',
+  'visit_offers',
+  'notices',
+] as const satisfies readonly PrivacyErasedRecord[];
 // FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
 // limits.
 export const STOCK_CHECK_TALLY_SOURCES = [

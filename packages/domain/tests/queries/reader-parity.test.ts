@@ -39,6 +39,8 @@ import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/co
 // G2 shadow review pack
 import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readBriefingCard } from '../../src/queries/agents/briefing-card';
+import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
 import { readSizingFacts, readSizingGate } from '../../src/ai/sizing/read-facts';
 import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
@@ -579,6 +581,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
+  readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
+  readChiefFacts: (ctx) => readChiefFacts(ctx, { entityId: 1, now: new Date(NOW) }),
   // AU1 the promotion report.
   loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>

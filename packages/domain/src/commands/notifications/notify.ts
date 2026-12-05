@@ -489,6 +489,21 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `agent_demoted:${input.eventId}`,
       }));
     }
+    case 'agents.briefing.recorded': {
+      // AG3: a company's morning briefing is ready: every Executive and General Manager there,
+      // once a briefing. The notice names the briefing only, never its words.
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_briefing_people(${input.entityId}::smallint)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'chief_briefing',
+        subjectType: 'chief_briefing',
+        subjectId: input.briefingId,
+        payload: {},
+        dedupeKey: `chief_briefing:${input.briefingId}`,
+      }));
+    }
   }
 }
 

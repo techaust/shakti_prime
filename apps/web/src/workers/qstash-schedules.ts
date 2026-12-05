@@ -15,6 +15,7 @@ import {
   PROCUREMENT_REORDER_PATH,
   PROJECT_REMINDERS_PATH,
   EWAY_WATCH_PATH,
+  CHIEF_BRIEFING_PATH,
   INCENTIVE_CLOSE_PATH,
 } from './qstash';
 import { JOB_SCHEDULES, type ScheduledRoute } from './schedules';
@@ -77,6 +78,8 @@ const ROUTES: Record<ScheduledRoute, { path: string; retries: number; timeout: n
   'orchestrator-scan': { path: ORCHESTRATOR_SCAN_PATH, retries: 3, timeout: 60 },
   // D2: the hourly e-way bill watch; the next hour's call covers a missed one.
   'eway-watch': { path: EWAY_WATCH_PATH, retries: 0, timeout: 60 },
+  // AG3: the morning briefing; a retry records nothing twice (keyed by the company and the day).
+  'chief-briefing': { path: CHIEF_BRIEFING_PATH, retries: 3, timeout: 60 },
   // HR3 the daily incentive close.
   'incentive-close': { path: INCENTIVE_CLOSE_PATH, retries: 3, timeout: 60 },
 };

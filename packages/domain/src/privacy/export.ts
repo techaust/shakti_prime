@@ -143,6 +143,10 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['paid', 'money'],
     ['state', 'code'],
     ['dueOn', 'date'],
+    // DP1b: a payment received (its day and how it came), and a reminder sent.
+    ['paidOn', 'date'],
+    ['source', 'code'],
+    ['remindedOn', 'date'],
   ],
   loans: [
     ['lender', 'name'],
@@ -181,6 +185,71 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['createdAt', 'time'],
     ['handedOverAt', 'time'],
   ],
+  // DP1b (docs/runs/phase7/dp1b-privacy-coverage.md, point 7): the records of the person's
+  // projects and orders. Each part's `entry` says which kind of row a line is.
+  surveys: [
+    ['kind', 'code'],
+    ['state', 'code'],
+    ['submittedAt', 'time'],
+    ['answers', 'text'],
+  ],
+  site_photos: [
+    ['requirement', 'code'],
+    ['addedAt', 'time'],
+    ['takenAt', 'time'],
+    ['latitude', 'number'],
+    ['longitude', 'number'],
+  ],
+  signatures: [
+    ['signer', 'name'],
+    ['at', 'time'],
+  ],
+  documents: [
+    ['entry', 'code'],
+    ['kind', 'code'],
+    ['step', 'code'],
+    ['state', 'code'],
+    ['sent', 'yesNo'],
+    // An identity paper's last four characters, as the screens show them; never the whole number.
+    ['lastFour', 'name'],
+    ['at', 'time'],
+  ],
+  visits: [
+    ['entry', 'code'],
+    ['startsAt', 'time'],
+    ['endsAt', 'time'],
+    ['chosen', 'yesNo'],
+    ['state', 'code'],
+  ],
+  subsidy: [
+    ['entry', 'code'],
+    ['gate', 'code'],
+    ['state', 'code'],
+    ['discom', 'name'],
+    ['consumerNo', 'identity'],
+    ['portalNo', 'identity'],
+    ['sanctionedLoadKw', 'number'],
+    ['at', 'time'],
+    ['decidedAt', 'time'],
+  ],
+  dispatches: [
+    ['number', 'name'],
+    ['state', 'code'],
+    ['departedAt', 'time'],
+    ['deliveredAt', 'time'],
+  ],
+  // DP1b at J11's merge: the project's handover (the kit by its day, never the PDF) and each
+  // maintenance contract term's dates and state.
+  handover: [
+    ['entry', 'code'],
+    ['at', 'time'],
+    ['warrantyBasis', 'code'],
+    ['kitReadyAt', 'time'],
+    ['startsOn', 'date'],
+    ['endsOn', 'date'],
+    ['termYears', 'number'],
+    ['state', 'code'],
+  ],
   employee: [
     ['name', 'name'],
     ['phone', 'phone'],
@@ -197,6 +266,47 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['note', 'text'],
     ['decisionNote', 'text'],
     ['askedAt', 'time'],
+  ],
+  // DP1b: their own check-ins (the place, never the selfie), corrections, decisions and time away.
+  attendance: [
+    ['entry', 'code'],
+    ['type', 'code'],
+    ['at', 'time'],
+    ['latitude', 'number'],
+    ['longitude', 'number'],
+    ['accuracyM', 'number'],
+    ['withinSite', 'yesNo'],
+    ['onDate', 'date'],
+    ['checkIn', 'time'],
+    ['checkOut', 'time'],
+    ['reason', 'text'],
+    ['state', 'code'],
+    ['until', 'time'],
+  ],
+  // Their expense claims and lines, never the receipt or the policy's limit.
+  expenses: [
+    ['entry', 'code'],
+    ['state', 'code'],
+    ['total', 'money'],
+    ['submittedAt', 'time'],
+    ['approvedAt', 'time'],
+    ['reimbursedAt', 'time'],
+    ['category', 'code'],
+    ['spentOn', 'date'],
+    ['amount', 'money'],
+    ['description', 'text'],
+  ],
+  incentives: [
+    ['month', 'date'],
+    ['kind', 'code'],
+    ['state', 'code'],
+    ['amount', 'money'],
+  ],
+  // DP1b at HP1's merge: their own words about a help page, and the page.
+  feedback: [
+    ['screen', 'name'],
+    ['words', 'text'],
+    ['at', 'time'],
   ],
 };
 
