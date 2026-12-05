@@ -233,6 +233,8 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// H4 the stock reports' audited download
+import { exportInventoryReport } from '../commands/inventory/report-export';
 // J8 DCR/ALMM and loan gates on dispatch
 import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
 // Q1 labels
@@ -616,6 +618,8 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // H4 the stock reports' audited download
+  [exportInventoryReport.name]: exportInventoryReport,
   // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
   [setSerialDcrCertificate.name]: setSerialDcrCertificate,
   // Q1 labels

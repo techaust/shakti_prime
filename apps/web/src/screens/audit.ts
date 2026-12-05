@@ -414,6 +414,8 @@ const ACTIONS = {
   'finance.ageing.export': 'ageingExport',
   // RP1a the report library.
   'reports.report.export': 'reportExport',
+  // H4 a stock report downloaded.
+  'inventory.report.export': 'inventoryReportExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -911,6 +913,9 @@ const CODE_GROUPS = [
   // RP1a: which report a download was, and how it was grouped.
   'reportKey',
   'reportGroup',
+  // H4: which stock report a download was, and which view of purchase orders.
+  'inventoryReport',
+  'poReportView',
   // J5 scheduling board
   'slotState',
   'awayKind',
@@ -1144,6 +1149,14 @@ const FIELD_KINDS = [
   ['from', 'date'],
   ['to', 'date'],
   ['groupBy', 'reportGroup'],
+  // H4: a stock report downloaded, with its filters and whether values were in it.
+  ['inventoryReport', 'inventoryReport'],
+  ['hubId', 'recorded'],
+  ['belowReorder', 'yesNo'],
+  ['noMovement', 'yesNo'],
+  ['movementReason', 'stockReason'],
+  ['ordersView', 'poReportView'],
+  ['withValues', 'yesNo'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],

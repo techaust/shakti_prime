@@ -1,4 +1,4 @@
-import { newId, type Principal, type RoleKey } from '@shakti/contracts';
+import { INVENTORY_HOME_FIGURES, newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
@@ -299,6 +299,16 @@ import {
   resolveDispatchScan,
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+// H4 the Inventory home, the stock reports and serials in ⌘K
+import { readInventoryHome } from '../../src/queries/inventory/home';
+import {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from '../../src/queries/inventory/reports';
+import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
 import {
   cmcRegisterCounts,
@@ -648,6 +658,17 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listDispatches: (ctx) => listDispatches(ctx, { entityId: 1, view: 'to_pick', limit: 20 }),
   listLapsingDispatches: (ctx) => listLapsingDispatches(ctx, { entityId: 1 }, new Date(NOW)),
   readDispatchSheet: (ctx) => readDispatchSheet(ctx, { entityId: 1, dispatchId: newId() }),
+  // H4: the home's every figure, each report's first page, and serials by their last characters.
+  readInventoryHome: (ctx) =>
+    readInventoryHome(ctx, { entityId: 1, figures: [...INVENTORY_HOME_FIGURES] }, new Date(NOW)),
+  readStockOnHand: (ctx) => readStockOnHand(ctx, { entityId: 1, belowReorder: true }),
+  readMovements: (ctx) =>
+    readMovements(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }, new Date(NOW)),
+  readStockAgeing: (ctx) => readStockAgeing(ctx, { entityId: 1, limit: 20 }, new Date(NOW)),
+  readBackorders: (ctx) => readBackorders(ctx, { entityId: 1 }),
+  readPurchaseOrderReport: (ctx) =>
+    readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
+  searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),

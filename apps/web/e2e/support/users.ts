@@ -1496,6 +1496,41 @@ export interface VoiceCommandJourneySeed {
 }
 
 /**
+ * H4's Inventory home journeys (inventory-home.spec.ts), written by the seed
+ * (`e2e/setup/inventory-home.ts`): per project a godown of company 1 with two storage bins and a
+ * quarantine bin, a cable with 25 metres in the first bin, 5 in the second and 3 in quarantine,
+ * below its reorder level of 100, a pump with one serial in the second bin, and a live count of the
+ * first bin, put back to that state every run. Every quantity is a test value for these journeys
+ * alone.
+ */
+export const INVENTORY_HOME_JOURNEY = {
+  entityId: 1,
+  bins: { counted: 'IH-01', open: 'IH-02', quarantine: 'IH-Q1' },
+  cableQty: { counted: 25, open: 5, quarantine: 3 },
+  reorderLevel: 100,
+  projects: {
+    'desktop-light': {
+      hub: { code: 'JIH-DL', name: 'Home store, light' },
+      cable: { sku: 'JIH-CBL-DL', name: 'Home cable, light' },
+      pump: { sku: 'JIH-PMP-DL', name: 'Home pump, light' },
+      serial: 'JIHDL-KSB-D7Q4',
+    },
+    'desktop-dark': {
+      hub: { code: 'JIH-DD', name: 'Home store, dark' },
+      cable: { sku: 'JIH-CBL-DD', name: 'Home cable, dark' },
+      pump: { sku: 'JIH-PMP-DD', name: 'Home pump, dark' },
+      serial: 'JIHDD-KSB-K7Q4',
+    },
+    phone: {
+      hub: { code: 'JIH-PH', name: 'Home store, phone' },
+      cable: { sku: 'JIH-CBL-PH', name: 'Home cable, phone' },
+      pump: { sku: 'JIH-PMP-PH', name: 'Home pump, phone' },
+      serial: 'JIHPH-KSB-P7Q4',
+    },
+  },
+} as const;
+
+/**
  * F5's journey (`e2e/field-notices.spec.ts`), seeded by `e2e/setup/field-notices.ts`: per journey
  * project, in company 1, a project the Field Engineer is on, with a visit proposed for them on the
  * journey's own day from 09:00 to 10:00 IST, which the Project Manager confirms.

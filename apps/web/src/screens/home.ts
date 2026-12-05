@@ -2,7 +2,15 @@ import type { StaffRoleKey, TargetMetric, TargetPeriod } from '@shakti/contracts
 import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
 
 /** The parts of the home page a role adds to the shortcuts (docs/03-roadmap-appendix/phase1.md §9). */
-export const HOME_SECTIONS = ['caller', 'lead', 'manager', 'accounts', 'executive'] as const;
+// H4: the Inventory Manager's section, the Inventory home's figures.
+export const HOME_SECTIONS = [
+  'caller',
+  'lead',
+  'manager',
+  'accounts',
+  'executive',
+  'inventory',
+] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 const SECTION_OF_ROLE: Partial<Record<StaffRoleKey, HomeSection>> = {
@@ -12,12 +20,14 @@ const SECTION_OF_ROLE: Partial<Record<StaffRoleKey, HomeSection>> = {
   general_manager: 'manager',
   accounts: 'accounts',
   executive: 'executive',
+  // H4
+  inventory_manager: 'inventory',
 };
 
 /**
  * The sections of the home page for the roles a person holds in the companies being viewed, in the
  * page's order: a person with several roles sees the sections of each, once. A role with no
- * section of its own (Store, Inventory, Project, Field, HR) adds none and keeps the shortcuts.
+ * section of its own (Store, Project, Field, HR) adds none and keeps the shortcuts.
  */
 export function homeSections(roles: readonly StaffRoleKey[]): HomeSection[] {
   const held = new Set(roles.map((role) => SECTION_OF_ROLE[role]));
@@ -34,6 +44,17 @@ export function sectionEntities(
   section: HomeSection,
 ): number[] {
   return roles.filter((r) => SECTION_OF_ROLE[r.roleKey] === section).map((r) => r.entityId);
+}
+
+/**
+ * H4: whether a person's home offers the Inventory view beside their own (the General Manager's
+ * and the Executive's, where they read stock in a company viewed).
+ */
+export function hasInventoryTab(
+  sections: readonly HomeSection[],
+  inventoryCompanies: number,
+): boolean {
+  return inventoryCompanies > 0 && sections.some((s) => s === 'manager' || s === 'executive');
 }
 
 /** The period the team view is on, from the address; the day when it is missing or unknown. */

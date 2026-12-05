@@ -73,6 +73,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `stock.reversalDays` | 7 |
 | `stock.reservationHoldDays` | 15 |
 | `stock.reservationReminderDays` | 2 |
+| `stock.noMovementDays` | 180 |
 | `hr.workdayStart` | 09:30 |
 | `hr.workdayEnd` | 18:00 |
 | `hr.lunchMinutes` | 30 |

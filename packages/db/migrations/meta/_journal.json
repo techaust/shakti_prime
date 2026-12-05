@@ -2724,6 +2724,13 @@
       "when": 1796377814981,
       "tag": "0388_ag3_chief_briefings_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1796377815981,
+      "tag": "0389_h4_inventory_reports",
+      "breakpoints": true
     }
   ]
 }

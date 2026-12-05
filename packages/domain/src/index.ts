@@ -298,6 +298,17 @@ export {
   readDispatchSheet,
   resolveDispatchScan,
 } from './queries/inventory/dispatch';
+// H4 the Inventory home, the stock reports and their download, serials in ⌘K
+export { exportInventoryReport } from './commands/inventory/report-export';
+export { readInventoryHome } from './queries/inventory/home';
+export {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from './queries/inventory/reports';
+export { searchSerials } from './queries/inventory/serial-search';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
 export { readDispatchGates } from './queries/inventory/dispatch-gates';
