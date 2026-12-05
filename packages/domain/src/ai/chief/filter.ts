@@ -4,7 +4,7 @@ import {
   type ChiefFactsDto,
 } from '@shakti/contracts';
 import { NUMBER_WORDS, collectFigures } from '../ask/grounding';
-import { claimsIn, hasOtherScript, sentencesOf, SPELLED_OUT } from '../concierge/claims';
+import { claimsIn, hasOtherScript, SPELLED_OUT } from '../concierge/claims';
 import { asciiDigits } from '../../privacy/model-text';
 import { copilotTextProblem } from '../copilot/filter';
 import { AGENT_DEFAULTS } from '../agent-defaults';
@@ -15,8 +15,10 @@ import { AGENT_DEFAULTS } from '../agent-defaults';
 // the Concierge's `claimsIn()` for every figure and money word, in digits or in words, Ask's
 // `collectFigures()` for the figures the facts give, and the Co-pilot's `copilotTextProblem()`
 // for phone and identity numbers, instructions and links. A narrative passes only when every
-// figure in it is a count or an age of the facts, every name in it is a person the facts list or
-// the company's, and nothing in it is money, a share, a cost, a margin, a rate or a price.
+// figure in it is a count or an age of the facts, every name in it is written whole as the facts
+// give it (a person's first name alone aside), nothing in it is money, a share, a cost, a margin,
+// a rate or a price, and nothing outside those names tells anyone to contact a customer or commit
+// to something (docs/runs/phase6/chief-filter-imperatives.md).
 
 /** The words of cost, margin, rate, price, profit and discount, in any of their forms. */
 const COST_WORDS =
@@ -84,6 +86,149 @@ const wordsOf = (text: string): string[] =>
     .map((w) => w.replace(/^['-]+|['-]+$/g, ''))
     .filter((w) => w !== '');
 
+/**
+ * Words of acting outward, contacting a customer or committing to something, that are only ever
+ * verbs in a briefing: refused in their base form wherever they stand.
+ */
+const OUTWARD_VERBS: ReadonlySet<string> = new Set([
+  'send',
+  'confirm',
+  'approve',
+  'forward',
+  'transfer',
+  'cancel',
+  'delete',
+  'pay',
+  'sign',
+  'accept',
+  'release',
+  'whatsapp',
+]);
+
+/**
+ * Words of contacting someone that are also nouns ("a first call", "a message waits"): refused
+ * only where they stand as an instruction (`outwardInstruction()`).
+ */
+const OUTWARD_NOUN_VERBS: ReadonlySet<string> = new Set([
+  'call',
+  'ring',
+  'phone',
+  'message',
+  'text',
+  'email',
+  'sms',
+  'book',
+  'share',
+]);
+
+/** Words that may stand before an instruction without changing it: "please", "now", "and then". */
+const SOFTENERS: ReadonlySet<string> = new Set([
+  'please',
+  'kindly',
+  'now',
+  'then',
+  'so',
+  'also',
+  'and',
+  'just',
+  'immediately',
+]);
+
+/**
+ * The verbs a sentence that tells its reader to act opens with: the outward words, and the plain
+ * words that are verbs (`PLAIN_WORDS`), which a narrative may open with ("Review the 3 quotes").
+ */
+const IMPERATIVE_OPENINGS: ReadonlySet<string> = new Set([
+  ...OUTWARD_VERBS,
+  ...OUTWARD_NOUN_VERBS,
+  'ask',
+  'assign',
+  'begin',
+  'check',
+  'clear',
+  'consider',
+  'focus',
+  'follow',
+  'give',
+  'keep',
+  'look',
+  'plan',
+  'review',
+  'start',
+  'take',
+]);
+
+/** Words after which the next word, softeners aside, is an instruction to the reader. */
+const MODALS: ReadonlySet<string> = new Set(['should', 'must', 'can', "let's", 'let’s', 'lets']);
+
+/** Modals of two words: "need to", "has to", "let us". */
+const TWO_WORD_MODALS: ReadonlyMap<string, string> = new Map([
+  ['need', 'to'],
+  ['needs', 'to'],
+  ['have', 'to'],
+  ['has', 'to'],
+  ['let', 'us'],
+]);
+
+/**
+ * The words of a text as the instruction check reads them, with each comma as a word of its own:
+ * lower case, a hyphen splitting a word, `e-mail` read as `email`.
+ */
+const plainWordsOf = (text: string): string[] =>
+  text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/(?<![\p{L}\p{N}])e-mail(?![\p{L}\p{N}])/gu, 'email')
+    .match(/[\p{L}\p{N}]+(?:['’]\p{L}+)*|,/gu) ?? [];
+
+/** The index of the first word at or after `from` that is not a softener. */
+function pastSofteners(words: readonly string[], from: number): number {
+  let at = from;
+  while (at < words.length && SOFTENERS.has(words[at] ?? '')) at += 1;
+  return at;
+}
+
+/**
+ * Whether a text tells someone to contact a customer or commit to something (point 1 of
+ * docs/runs/phase6/chief-filter-imperatives.md): a word of `OUTWARD_VERBS` anywhere, or a word of
+ * `OUTWARD_NOUN_VERBS` where it stands as an instruction, which is opening a sentence or a clause
+ * (softeners aside), after "please" or "kindly", after "and", "then" or a comma in a sentence that
+ * opened as an instruction, or after a modal (should, must, can, need to, have to, let's). "3
+ * leads wait for a first call", "2 calls missed" and "a message waits" pass.
+ */
+function outwardInstruction(text: string): boolean {
+  if (plainWordsOf(text).some((w) => OUTWARD_VERBS.has(w))) return true;
+  // A full stop, a question or exclamation mark, a semicolon, a colon, a bracket, a dash or a new
+  // line opens the next clause.
+  for (const clause of text.split(/[.!?;:()[\]\n–—]+|\s-\s/u)) {
+    const words = plainWordsOf(clause);
+    const start = pastSofteners(words, 0);
+    const opening = words[start];
+    if (opening === undefined) continue;
+    if (OUTWARD_NOUN_VERBS.has(opening)) return true;
+    const softened = words.slice(0, start).some((w) => w === 'please' || w === 'kindly');
+    const imperative = softened || IMPERATIVE_OPENINGS.has(opening);
+    // From the opening on: a blanked name may leave a modal opening the clause ("… should call").
+    for (let i = start; i < words.length; i += 1) {
+      const word = words[i] ?? '';
+      let next: number | undefined;
+      if (word === 'please' || word === 'kindly' || MODALS.has(word)) next = i + 1;
+      else if (imperative && (word === 'and' || word === 'then' || word === ',')) next = i + 1;
+      else if (TWO_WORD_MODALS.has(word) && TWO_WORD_MODALS.get(word) === words[i + 1]) {
+        next = i + 2;
+      }
+      if (next === undefined) continue;
+      const then = words[pastSofteners(words, next)];
+      if (then !== undefined && OUTWARD_NOUN_VERBS.has(then)) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a text holds a word of either outward list, as a whole word in any case. */
+const holdsOutwardWord = (text: string): boolean =>
+  plainWordsOf(text).some((w) => OUTWARD_VERBS.has(w) || OUTWARD_NOUN_VERBS.has(w));
+
 /** Ask's number words, English and Roman Hindi, in one set. */
 const NUMBER_WORD_SET: ReadonlySet<string> = new Set<string>([
   ...NUMBER_WORDS.english,
@@ -94,8 +239,9 @@ const NUMBER_WORD_SET: ReadonlySet<string> = new Set<string>([
 /**
  * Whether a display name may be offered to the model at all (point 4): Latin letters with
  * spaces, dots, apostrophes and hyphens, at most five words, with no word of money, cost or an
- * instruction, and not made of number words alone. A display name is typed by a person; one
- * that fails is left out of the facts rather than shown to the model.
+ * instruction (a word of `OUTWARD_VERBS` or `OUTWARD_NOUN_VERBS` among them, in any case), and not
+ * made of number words alone. A display name is typed by a person; one that fails is left out of
+ * the facts rather than shown to the model.
  */
 export function offerableName(name: string): boolean {
   const text = name.normalize('NFKC').trim();
@@ -103,6 +249,9 @@ export function offerableName(name: string): boolean {
   const words = wordsOf(text);
   if (words.length === 0 || words.length > 5) return false;
   if (COST_WORDS.test(text) || MONEY_WORDS.test(text)) return false;
+  // A name holding a word of acting outward ("Send Quotes Now") is never offered, though the
+  // narrative's own instruction check would refuse those words outside a whole name.
+  if (holdsOutwardWord(text)) return false;
   // A name that reads as an amount after a figure (K, L, Cr, Lac, Mn) is never offered, or it
   // would make `4 L` look like a person's count (the re-check's R3); an initial inside a name
   // (`Anil K. Verma`) stays.
@@ -170,6 +319,25 @@ export function factNames(facts: ChiefFactsDto): string[] {
   return [facts.companyName, ...facts.checks.flatMap((c) => c.people.map((p) => p.name))];
 }
 
+/**
+ * The first names of the people the facts list, each the first word of a name of two words or
+ * more and holding no word of acting outward: the one part of a name a narrative may use alone, as
+ * the eval set's "a first name alone" does ("Ramesh has 2 of them"). A surname, a middle word and
+ * a word of the company's name stand only inside the whole name.
+ */
+function firstNames(facts: ChiefFactsDto): Set<string> {
+  const out = new Set<string>();
+  for (const check of facts.checks) {
+    for (const person of check.people) {
+      const [first, ...rest] = wordsOf(person.name);
+      if (first === undefined || rest.length === 0) continue;
+      if (holdsOutwardWord(first)) continue;
+      out.add(first.toLowerCase());
+    }
+  }
+  return out;
+}
+
 /** What the filter makes of an answer: the narrative to keep, or why it was refused. */
 export type ChiefVerdict = { narrative: string } | { filtered: AgentFilterReason };
 
@@ -177,9 +345,10 @@ export type ChiefVerdict = { narrative: string } | { filtered: AgentFilterReason
  * `filterChiefNarrative(text, facts)`: the narrative, trimmed, when it passes; otherwise the
  * reason, recorded as the run's `filtered` reason. Refuses an empty or over-long answer, another
  * script, a phone or identity number, an instruction or a link (`copilotTextProblem`), any word of
- * cost, margin, rate, price, profit or discount, any currency, amount word or share, any name the
- * facts do not give, and any figure, in digits or in words, that is not a count or an age of the
- * facts.
+ * cost, margin, rate, price, profit or discount, any currency, amount word or share, an instruction
+ * to act outward (`outwardInstruction`), any capitalised word outside the whole names the facts
+ * give that is neither a plain word nor a person's first name, and any figure, in digits or in
+ * words, that is not a count or an age of the facts.
  */
 export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefVerdict {
   const narrative = text.trim();
@@ -203,6 +372,9 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
   const claims = claimsIn(free);
   if (claims.some((c) => c.kind === 'money')) return { filtered: 'amount_in_answer' };
 
+  // Read outside the whole names: an instruction to contact a customer or commit to something.
+  if (outwardInstruction(free)) return { filtered: 'text_has_instruction' };
+
   // Every figure is one the facts give, in digits standing alone; a number in words is never one.
   const plainDigits = asciiDigits(free.normalize('NFKC'));
   if (joinedFigure(plainDigits) || SPLIT_FIGURE.test(plainDigits)) {
@@ -216,15 +388,15 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
     }
   }
 
-  // Every word set in a capital is a plain word (an ordinary sentence opening among them) or a word
-  // of a name the facts give; an unknown capitalised word is a name, wherever it stands.
-  const known = new Set(names.flatMap(wordsOf).map((w) => w.toLowerCase()));
-  for (const sentence of sentencesOf(narrative)) {
-    for (const word of wordsOf(sentence)) {
-      if (!/^\p{Lu}/u.test(word)) continue;
-      const lower = word.toLowerCase();
-      if (!PLAIN_WORDS.has(lower) && !known.has(lower)) return { filtered: 'unknown_person' };
-    }
+  // Outside the whole names the facts give (blanked in `free`, a possessive after one included),
+  // every word set in a capital is a plain word (an ordinary sentence opening among them) or a
+  // person's first name standing alone (`firstNames()`); any other capitalised word, a surname or a
+  // word of a name on its own among them, is a name nobody gave, wherever it stands.
+  const firsts = firstNames(facts);
+  for (const word of wordsOf(free)) {
+    if (!/^\p{Lu}/u.test(word)) continue;
+    const lower = word.toLowerCase();
+    if (!PLAIN_WORDS.has(lower) && !firsts.has(lower)) return { filtered: 'unknown_person' };
   }
   return { narrative };
 }
