@@ -110,6 +110,56 @@ No backfill, as the brief says.
 
 **Unfinished or uncertain.** None. When G4's identity scan (`apps/web/tests/support/identity-scan.ts`) merges, `webhook-identity.test.ts` can use it in place of its own search.
 
+### 05-12-2026, fix round (seat, cloud VM, worktree `inbox-identity-mask`, Postgres 54331), of `9b219ef59`
+**State: every finding is fixed, but `pnpm test:security` is not green on this database.** The slot's database needs recreating (by the lead) before the security suite can be run green and recorded; see "Checks" below. Commits: `f967f8047` (code and tests), `4fefe2440` (documents), and this report.
+
+**Decisions (the lead's, 05-12-2026, on the review's findings).**
+1. **The checksum is of the masked payload (finding 1, high).**
+   - `payload_sha256`, and every event id that falls back to it (WhatsApp's always, Lead Ads' batches, any id over 200 characters), is the SHA-256 of the payload as stored. It is computed by one helper, `storedChecksum()` in `apps/web/src/webhooks/receive.ts`: the SHA-256 of `JSON.stringify()` of the masked payload. That is the very text `storeWebhookDelivery()` sends to `app.webhook_receive()` (`JSON.stringify(payload)::text::jsonb`). It is not the text `jsonb` later prints, which reorders keys.
+   - The signature check still reads the raw bytes. No HMAC and no new secret.
+   - A retry of the same delivery parses and masks to the same text, so it finds its row.
+   - **The checksum form changed.** A delivery stored before this change and delivered again after the deploy is stored as a new row, once. The WhatsApp worker's per-message idempotency absorbs that, as does the lead forms' keying on their own ids. WhatsApp is not connected in production, so nothing there is affected.
+2. **Echo and history messages are masked (finding 2).** The message paths apply under `value.messages[*]`, `value.message_echoes[*]` (`smb_message_echoes`) and `value.history[*].threads[*].messages[*]`, from one list (`WHATSAPP_MESSAGE_LISTS` × `MESSAGE_TYPED_TEXT`). A Flow's answers are masked in all three lists.
+3. **A Flow's answers are masked at any depth (finding 3).** Every string is masked, except the top-level `flow_token` (`maskEveryString()` in `typed-text.ts`).
+4. **A lead-form answer written after a `+` is a phone (finding 4), as the command runner keeps a phone.** It stays unmasked whatever its digits. This replaces the first report's Assumption 1 for numbers written with a `+`:
+   - a bare answer that reads as a phone stays only when its digits are not a valid Aadhaar number;
+   - a bare twelve-digit run that passes the check is masked, as before;
+   - phone and email questions stay exempt by key.
+
+**Code.**
+- `apps/web/src/webhooks/receive.ts`: masking runs straight after the check and `withoutNul`. Then come `storedChecksum(kept)` and `eventId(kept)`, and the store.
+- `apps/web/src/webhooks/providers.ts`: the WhatsApp message lists, `MESSAGE_TYPED_TEXT`, `WHATSAPP_FLOW_ANSWERS`, the any-depth `maskFlowAnswers()`, and comments.
+- `apps/web/src/webhooks/typed-text.ts`: `maskEveryString()`, and `maskedAnswer()` with the `+` rule.
+- `packages/db/src/webhook-client.ts`: its comment only ("the checksum of the payload as stored"); no code changed.
+
+**Tests (changed and added).**
+- `apps/web/src/webhooks/receive.test.ts` (19 cases):
+  - The Google case shows the checksum is of the stored payload and differs from that of the raw bytes.
+  - The WhatsApp case with a typed number: the checksum equals the SHA-256 of the stored JSON and differs from that of the raw bytes; the event id equals the checksum; a repeat delivery is still one row, published once.
+  - **New, the reviewer's search as a test.** It tries 1,001 candidates for the hidden digits: every Aadhaar-valid number with the four kept digits whose first eight lie within 5,000 of the real ones, the real number among them. Each is written back into the stored text, compact or spaced, hashed, and compared with the stored checksum and event id; none matches, and the stored payload holds none of their first eight digits. A control shows the same search does find the number against a checksum of the raw bytes, so the search itself works.
+- `apps/web/src/webhooks/typed-text.test.ts` (15 cases): the WhatsApp delivery now also carries a `smb_message_echoes` change and a `history` change in the message shape, and a Flow reply with nested answers (an array of objects, an array in an array, an object two levels down). New cases test the `+` rule both ways and `maskEveryString()`.
+- `apps/web/tests/webhook-identity.test.ts`: the row is found by its message id, not by a hash. Its checksum differs from the SHA-256 of the raw bytes, its event id equals the checksum, and a repeat delivery is still one row. The event id and the checksum join the columns searched for the number.
+
+**Checks.**
+- `pnpm typecheck`: `Tasks: 12 successful, 12 total`.
+- `pnpm exec eslint apps/web/src/webhooks apps/web/tests packages/db/src --max-warnings 0`: clean.
+- `pnpm --filter web exec vitest run`: `Test Files 213 passed (213)`, `Tests 1568 passed | 1 skipped (1569)`.
+- `pnpm format:check`: `All matched files use Prettier code style!`
+- `check-doc-links.py`: no new bad link (66 before and after, all elsewhere).
+- The web-suite files this slice touches, on real Postgres (`webhook-identity`, `lead-ingest`, `webhooks`): `Test Files 3 passed (3)`, `Tests 28 passed (28)`.
+- `pnpm test:security`, first run: db `Test Files 1 failed | 98 passed (99)`, `Tests 1 failed | 3088 passed (3089)`, and Turbo stopped before domain and web.
+  - The one failure is `fail-closed.test.ts > pin_codes returns zero rows when the context has an empty entity scope`, the same order-dependent test on `main` that the review recorded on this database (recreated empty for the review). Alone it passes: `Tests 376 passed (376)`.
+- **My mistake, then:** I ran `pnpm exec turbo run test:security --continue` without the root script's `--concurrency=1`. The db, domain and web suites ran at once on the one database and left rows that break the fixtures of unrelated files. For example, `projects.test.ts`'s set-up now fails with `update or delete on table "bins" violates foreign key constraint "stock_balances_bin_fk"`.
+  - `pnpm test:security --continue` run afterwards still shows that pollution: db 9 files failed (projects, subsidy, schedule, job costs, handover, DISCOM packs, DCR loan gates, the role-entity matrix, project QC costs); domain 3 files (`reconciliation`, `crm-pipelines`, `projects`); web 3 files (`projects`, `orchestrator-scan`, `sync`).
+  - None of these touches the webhook code, `webhook_inbox` or anything this slice changed. I did not try to repair the data by hand.
+- **For the lead:** recreate the slot's database (`fresh-db.sh` on 54331) and run `pnpm test:security` once. If the db suite stops on the `pin_codes` order test again, run the domain and web suites as the review did (`turbo run test:security --continue --concurrency=1 --filter=@shakti/domain --filter=web`).
+
+**Documents.**
+- SECURITY §5 "Webhook deliveries": the checksum is of the masked payload; echoes and history; Flow answers at any depth; the `+` rule; the search test.
+- DATABASE `webhook_inbox`: `payload_sha256` is "the SHA-256 of the payload as stored … never of the raw bytes", and `provider_event_id` falls back to `payload_sha256`.
+- API §3.4 pipeline: WhatsApp's event id.
+- The phase 2 design §5.1: the Built note, and P5's decision 10 on the fallback.
+
 ## Review
 
 ### 05-12-2026, reviewer seat (cloud VM, worktree `inbox-identity-mask`, Postgres 54331), of `8066928fc`
