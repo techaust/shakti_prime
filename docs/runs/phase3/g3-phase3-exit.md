@@ -5,7 +5,7 @@
 | Branch | `feat/g3-phase3-exit` on GitHub, from `main` `31e56c06` (the brief only; the build takes `main` in once D2, H4 and R2 have merged) |
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the cost and rate isolation sweep (the exit gate's second item), the ledger check, a definer fix in R3's import undo |
-| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `g3-phase3-exit`, Postgres 54333), Opus 5.5 at high, 01-12-2026 14:45 UTC |
+| Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `g3-phase3-exit`, Postgres 54333), Opus 5.5 at high, 01-12-2026 14:45 UTC; built on seat 1 (worktree `g3-phase3-exit`, Postgres 54331, app 3031), Opus 5.5 (`claude-opus-5-5`) at high, from 05-12-2026 07:00 UTC |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
 | Next step | the build lane opens once D2, H4 and R2 have merged; the staging rehearsal waits for the owner's yes |
 
@@ -255,5 +255,67 @@ Review checklist:
 Shared registration points take one line or one block each, kept together under a comment naming your slice; the lead merges them. They are `en.json`, `WORKSHOP_DEFAULTS`, the permission catalogue and seed, the event catalogue and worker registry, the state machine registry, the import kinds' registry, the print document registry, the testing lists, `nav.ts`, `turbo.json`, `.env.example`, `js-budget.json`, the audit field labels and `ALERT_NAMES`.
 
 ## Report
+
+### 05-12-2026, seat 1: early check (cloud VM, worktree `g3-phase3-exit`, Postgres 54331, app 3031)
+`origin/main` at `648b965f9` (D2, H4 #387 and R2 #388 merged) taken in by the merge commit `831e3145` before any code. Skills loaded: `add-table` and `add-command` read as checklists (no table and no command is added). Model and effort: Opus 5.5 (`claude-opus-5-5`) at high.
+
+**Built so far (the early check's list):**
+- **The registry** `packages/db/src/testing/restricted-reads.ts`, exported from the testing index under a G3 comment:
+  - `PHASE3_TABLES`: the 35 Phase 3 tables by slice;
+  - `RESTRICTED_TABLES`, `RESTRICTED_COLUMNS` (`stock_count_lines.expected_qty`), `REVIEWED_COLUMNS` (`dispatches.consignment_value`, `dispatch_lines.value`, `po_lines.tax_rate_id`, `po_lines.tax_rate_pct`, each with its reason);
+  - `RESTRICTED_DEFINERS` (24, each with what it reads, what it checks and how it answers: nothing, gated or closed), `WORKERS_RATE_EXCEPTION` (`app.purchase_order_for_print()`), `RESTRICTED_VIEWS` (`unlinked_vouchers`) and `RESTRICTED_FIELD_KEYS`.
+- **The db sweep** `packages/db/tests/security/phase3-isolation.test.ts` (142 tests):
+  - the guard: the tables equal the Phase 3 schema modules' tables; restricted tables force row security; every column whose name says cost, rate, value, amount, price or margin is restricted or reviewed; the definers reading a registry word equal `RESTRICTED_DEFINERS`, each `reads` matches its body, the closed ones are executable by no request role; views are `security_invoker`; every read policy of a restricted table checks its permission; `expected_qty` is selectable by neither `app_user` nor `app_reader`;
+  - rows: every principal of `sweepPrincipals(1)` (each seeded role as a person on nothing, each agent, `system:workers`, three voice sessions), acting in company 1 and in companies 1 and 2, on both pools: no other company's rows, a non-holder reads none, a holder reads some (the view's restricted rows counted too);
+  - columns: `expected_qty` refused to every principal;
+  - definers: each callable one called with the fixture's real company-1 records, with no context and as every principal, in an undone transaction; a forbidden key outside the definer's `openPaths` is a leak; positive controls for H3's review and U2's print definer.
+- **The domain sweep** `packages/domain/tests/security/phase3-isolation.test.ts` (10 tests):
+  - sentinels: a quote's rate (3,907.53), a receipt rate (4,817.29), a gain's cost (6,203.11, which moves the average to 5,163.745), a replacement's cost (7,314.67) and a supplier's credit (5,129.83); the transfer's value follows from the average. The flows, once each in company 2: a quote, a receipt, an adjustment, a bin transfer, an order reserved, picked and delivered, a customer return received and put away, a supplier return sent, a transfer to the other hub delivered, a count recorded blind by a Store Manager and posted, and a warranty claim through replacement, RMA and credit. Every rate and cost is then read back from the restricted tables, in its stored, two-decimal, truncated and Indian-grouped forms;
+  - every Phase 3 query (55; a guard fails on a read a Phase 3 query module exports that is neither called nor listed with why) as every principal of the sweep: no answer holds a rate without `procurement.rate.read` or a cost without `finance.cost.read` (agents and the workers principal hold neither; the workers' purchase order print is the one rate exception); positive controls show the figures do reach their holders;
+  - every command answer of the flows, against its caller's grants;
+  - every outbox event, every audit row's input, before and after, and every notice written in company 2 since the flows began: none holds a figure (the flows' own events no restricted key either);
+  - agents: every `inventory.*`, `procurement.*` and `catalogue.*` command is for people only, needs a restricted grant, or needs only platform permissions; no agent holds a Phase 3 grant beyond `inventory.stock.read`.
+- **The alerts:**
+  - the migration `packages/db/migrations/0410_g3_phase3_exit.sql` (number for the lead to move): `app.stock_alert_counts(lapsing days, backorder days)` under `platform.jobs.check:all`, codes, counts and ages only; `app.installed_base_remove()` with R3's latest body and only its skip widened;
+  - `packages/domain/src/queries/platform/stock-alert-counts.ts`: `readStockAlertCounts` and `checkStockLedger` (H1's `app.stock_balance_check()` counted per company, with a statement limit of its own);
+  - `apps/web/src/workers/phase3-alerts.ts`: `PHASE3_ALERT_THRESHOLDS`, the four alerts, the ledger check once a day from the first jobs check at 02:00 IST, raised once a day per company through G2's `raiseOnce`;
+  - `ALERT_NAMES` (`sentry-on.ts`) and one block of `jobs-check.ts`, each under a G3 comment.
+- **Tests of the alerts:** `packages/db/tests/security/stock-alert-counts.test.ts` (5: only the request roles may call it; refused to every person, agent, voice session and call with no context, the workers principal alone reads, keys only, negative days refused; the counts on synthetic rows as deltas; and H1's ledger check on a synthetic difference, with only the workers principal running it), `apps/web/src/workers/phase3-alerts.test.ts` (16, on synthetic counts: each alert at and below its threshold, once a day, companies kept apart, a failed read, the allowed fields, unchanged by the scrubber) and `apps/web/tests/phase3-alerts.test.ts` (2, on Postgres: the real reads as the workers principal, and a synthetic difference told once by its company's code); one line in `grants.test.ts` and one entry in `reader-parity.test.ts`.
+- **Follow-ups (point 7):**
+  - `app.installed_base_remove()` keeps a serial a count line, a pick, a dispatch serial, a return serial or a leftover lot names: `packages/db/tests/security/installed-base-remove.test.ts` (2; one checks that every foreign key to `serials` is named in the body);
+  - microsecond cursors: H3's `listStockCounts`, D2's `listDispatches` and R2's `listReturns` and `listSurplus`, each a change under a G3 comment, with `packages/domain/tests/queries/phase3-cursors.test.ts` (4, each failing without its fix);
+  - `catalogue-fixture.ts`: the price list versions take numbers of their own (9001).
+
+**Holes found:** none. No cost, rate or expected quantity reached a non-holder on a row, column, view, definer, query answer, command answer, event, audit value or notice, on either pool, as any role, agent, voice session or the workers principal.
+
+**Found on the way, for the lead:**
+- G4's `sweepPrincipals` (`packages/db/src/testing/sweep.ts`, shared) builds each voice session with its person's grants, both cost permissions included, where `voiceSessionPrincipal` drops them (SECURITY §3.4). G3 maps its voice sessions to the real shape in both its sweeps, without changing the shared file; G4's own sweep may count a voice Executive as a cost holder. The lead decides whether the helper changes in G4.
+- My own fault, fixed before this report: the ledger check ran on the reader pool, and H1 grants `app.stock_balance_check()` to `app_user` alone. `checkStockLedger` now runs on `app_user` (`pool: 'app_user'`), and the Postgres test above fails without it.
+
+**Names that differ from the brief:**
+- The cursor helper on `main` is `microsecondText()` in `packages/domain/src/queries/cursor-time.ts` (commit `b72bb32f`). H1's stock card, U2's order and receipt lists and H4's reports already used it, so G3 changed only the four lists above.
+- The roles: the sweeps read as G4's `sweepPrincipals` (every role of `ROLE_SEED`, every agent of `AGENT_MATRIX`, `system:workers` and three voice sessions) rather than `STAFF_ROLE_KEYS` and `AGENT_ROLE_KEYS`; the set is the same or wider.
+- R2's definers check their grant through `app.stock_return_grant()` (a customer's return `inventory.stock.adjust`, a supplier's `procurement.grn.write`); the registry records that.
+- The hub pairing limit follow-up was closed by #326: the lead can drop it.
+
+**Files G3 and G4 both touch:** `apps/web/src/workers/jobs-check.ts` (one block and the problems sum each, which will conflict), `apps/web/src/observability/sentry-on.ts` (G3's names sit after `'voice.spend_high'`, apart from G4's), `packages/db/src/testing/sweep.ts` (identical to G4's) and `packages/db/src/testing/index.ts` (G4's export block identical; G3's own line apart), `packages/db/tests/security/grants.test.ts`, `packages/domain/tests/queries/reader-parity.test.ts` and `packages/domain/src/index.ts` (one block each, apart from G4's). After "continue": `docs/runbooks/incidents.md`, `docs/13-client-packs/exit-gate-actions.md`, `docs/runbooks/deploy.md` (§1 step 8), `docs/04-architecture-appendix/readme.md`, and the SECURITY, TESTING and DATABASE lines. G3 leaves `agent-refusals.test.ts` alone, since G4 rewrites it.
+
+**Decisions the brief did not settle:**
+- The domain sweep reads the queries on `app_user` only: `reader-parity.test.ts` proves each answers the same on the reader pool.
+- A sentinel is a figure of 100 or more with paise, so whole and small numbers that other rows share are not mistaken for one; costs that equal a rate count as rates, since an Inventory Manager holds the rate grant and not the cost one.
+- The platform's own commands (`inventory.reservation.fill`, `inventory.reservation.scan`, `inventory.eway.watch`, `inventory.challan.pdf.attach`, `procurement.reorder.draft`) count as covered: they need only platform permissions no agent holds.
+- The ledger check runs inside the jobs check's 5-second share for the Phase 3 alerts, with a 4.5-second statement limit; if the measure at 2 million movements (point 5) misses it, the check needs a schedule of its own, which is the lead's call.
+- The ledger check's day is kept in the key-value store only after it finished, so a failed check runs again at the next hour.
+
+**Checks run (seat 1, on `0b5a169f` and later):**
+- `pnpm --filter @shakti/db exec vitest run --config vitest.security.config.ts tests/security/phase3-isolation.test.ts`: 142 passed;
+- the same for `stock-alert-counts`, `installed-base-remove` and `grants`: 419 passed (3 files);
+- `pnpm --filter @shakti/domain exec vitest run --config vitest.security.config.ts tests/security/phase3-isolation.test.ts`: 10 passed; `tests/queries/reader-parity.test.ts`: 8 passed; `tests/queries/phase3-cursors.test.ts` and `tests/security/agent-refusals.test.ts`: passed;
+- `pnpm --filter web exec vitest run src/workers/phase3-alerts.test.ts`: 16 passed; `apps/web/tests/phase3-alerts.test.ts` on the security config: 2 passed (2 failed with the ledger check on the reader pool);
+- `pnpm --filter @shakti/domain typecheck`, `pnpm --filter @shakti/db typecheck` and `pnpm --filter web typecheck`: no error;
+- `pnpm exec eslint --max-warnings 0` over each folder touched: no problem; Prettier on each file touched: clean;
+- SECURITY_SUITE_LINE
+
+**Not yet done (after "continue"):** the routes and exports test (`apps/web/tests/phase3-isolation.test.ts`), the rehearsal script and `stock-audit.md`, the INCIDENTS sections, the measures in `stock.md` with the spike, exit-gate-actions §8 and §9, DEPLOY §1 step 8, the documents and the final checks (whole-repository lint, build, js-budget, `format:check`, the link check).
 
 ## Review
