@@ -1,0 +1,843 @@
+import { hasGrant, newId, type Principal } from '@shakti/contracts';
+import { getTableName, is, sql, type SQL } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import * as attendanceExpenses from '../../src/schema/attendance-expenses';
+import * as discomPacks from '../../src/schema/discom-packs';
+import * as documentCollection from '../../src/schema/document-collection';
+import * as documents from '../../src/schema/documents';
+import * as featureFlags from '../../src/schema/feature-flags';
+import * as fieldJobs from '../../src/schema/field-jobs';
+import * as handover from '../../src/schema/handover';
+import * as loans from '../../src/schema/loans';
+import * as mobileDevices from '../../src/schema/mobile-devices';
+import * as projectQc from '../../src/schema/project-qc';
+import * as projects from '../../src/schema/projects';
+import * as schedule from '../../src/schema/schedule';
+import * as subsidy from '../../src/schema/subsidy';
+import * as visitOffers from '../../src/schema/visit-offers';
+import {
+  AGENT_MATRIX,
+  SWEEP_POOLS,
+  asMigrator,
+  asPrincipalOn,
+  closeDb,
+  entityMatrixFixture,
+  forbiddenFields,
+  removeEntityMatrixFixture,
+  sweepPrincipals,
+  withoutContextOn,
+  type EntityMatrixFixture,
+  type SweepPool,
+  type SweepPrincipal,
+} from '../../src/testing/index';
+
+// G4's isolation sweep over Phase 4's tables, views and definers under row security (SECURITY §11
+// items 1 to 3, 7 and 8; docs/runs/phase4/g4-phase4-exit.md point 1). It reads, on both request
+// pools, as every seeded role acting in company 1 as a person on nothing, every agent principal,
+// the workers principal and voice sessions, and as a Field Engineer on one project of company 1.
+// It holds four lines over every Phase 4 table: nothing of another company; a sensitive document,
+// its file and an identity document's last four digits only with documents.sensitive.read; a cost
+// line only with finance.cost.read, never by an agent; and a Field Engineer reads only their own
+// projects' records. With no settings every table answers nothing and every definer refuses or
+// answers nothing. The rows are the role × company matrix's fixture (entity-matrix-fixture.ts),
+// which this file reuses rather than copies: in each company the owner's project (a Field
+// Engineer, the fixture's second person, is on it) and a PM Surya Ghar project nobody else is on.
+// Completeness guards fail when a Phase 4 table, a definer naming one, or a view is left out.
+
+/** The Phase 4 schema modules (docs/03-roadmap-appendix/phase4.md §3), in slice order. */
+const PHASE4_MODULES = {
+  projects, // J1
+  loans, // J2
+  documents, // J3
+  mobileDevices, // F1
+  featureFlags, // F1
+  subsidy, // J4
+  schedule, // J5
+  projectQc, // J6
+  documentCollection, // J7
+  visitOffers, // J9
+  discomPacks, // J10
+  fieldJobs, // F3
+  attendanceExpenses, // F4
+  handover, // J11
+} as const;
+
+/** The tables the modules declare, read through their exports. */
+function moduleTables(): string[] {
+  const names = new Set<string>();
+  for (const module of Object.values(PHASE4_MODULES)) {
+    for (const value of Object.values(module)) {
+      if (is(value, PgTable)) names.add(getTableName(value));
+    }
+  }
+  return [...names].sort();
+}
+
+/**
+ * How each Phase 4 table is held for a Field Engineer's `own` scope:
+ * - `project`: a project's record (by `column`): only their own projects' rows;
+ * - `customer`: a customer's record, read at `own` scope as the customer's owner, which no
+ *   engineer of the sweep is: none;
+ * - `person`: a person's own record (the predicate over `x`, given the person's id): only theirs;
+ * - `company`: the company's set-up (templates, crews, offices, lenders, flags), read by whoever
+ *   acts in it.
+ * `entity` is the company column (null where the table has none: the phones, read through their
+ * person); `sensitive` the rows only documents.sensitive.read reads; `cost` a table only
+ * finance.cost.read reads.
+ */
+type OwnRule =
+  | { kind: 'project'; column: string }
+  | { kind: 'customer' }
+  | { kind: 'person'; mine: (person: string) => SQL }
+  | { kind: 'company' };
+interface SweepTable {
+  own: OwnRule;
+  entity?: string | null;
+  sensitive?: SQL;
+  cost?: true;
+}
+const project = (column = 'project_id'): OwnRule => ({ kind: 'project', column });
+const COMPANY: OwnRule = { kind: 'company' };
+const CUSTOMER: OwnRule = { kind: 'customer' };
+const employeeOf = (person: string) =>
+  sql`x.employee_id in (select e.id from employees e where e.user_id = ${person}::uuid)`;
+
+const TABLES: Readonly<Record<string, SweepTable>> = {
+  // J1
+  project_flow_templates: { own: COMPANY },
+  projects: { own: project('id') },
+  project_assignments: { own: project() },
+  project_milestones: { own: project() },
+  // J2
+  lenders: { own: COMPANY },
+  customer_loans: { own: CUSTOMER },
+  // J3
+  document_requirements: { own: COMPANY },
+  documents: { own: CUSTOMER, sensitive: sql`x.sensitive` },
+  identity_documents: { own: CUSTOMER, sensitive: sql`true` },
+  // F1
+  mobile_devices: {
+    own: { kind: 'person', mine: (p) => sql`x.user_id = ${p}::uuid` },
+    entity: null,
+  },
+  feature_flags: { own: COMPANY },
+  // J4
+  subsidy_applications: { own: project() },
+  subsidy_gates: { own: project() },
+  subsidy_gate_events: { own: project() },
+  // J5
+  crews: { own: COMPANY },
+  crew_members: { own: COMPANY },
+  schedule_slots: { own: project() },
+  unavailability: { own: { kind: 'person', mine: (p) => sql`x.person_id = ${p}::uuid` } },
+  // J6
+  checklists: { own: COMPANY },
+  qc_inspections: { own: project() },
+  project_cost_lines: { own: project(), cost: true },
+  // J7
+  document_requests: { own: project() },
+  document_intakes: { own: project(), sensitive: sql`x.sensitive` },
+  document_settings: { own: COMPANY },
+  // J9
+  visit_offers: { own: project() },
+  // J10
+  discom_packs: { own: project() },
+  // F3
+  surveys: { own: project() },
+  survey_photos: { own: project() },
+  project_signatures: { own: project() },
+  // F4
+  attendance_sites: { own: COMPANY },
+  attendance_events: { own: { kind: 'person', mine: employeeOf } },
+  expense_claims: { own: { kind: 'person', mine: employeeOf } },
+  expense_lines: {
+    own: {
+      kind: 'person',
+      mine: (p) =>
+        sql`x.claim_id in (select c.id from expense_claims c
+                            where c.employee_id in (select e.id from employees e
+                                                     where e.user_id = ${p}::uuid))`,
+    },
+  },
+  // J11
+  project_handovers: { own: project() },
+  cmc_register: { own: project() },
+};
+
+/**
+ * The Phase 4 file purposes only a person reads (`app.file_purpose_grant()` and their own
+ * policies): a customer's signature, a DISCOM pack and a handover kit (each naming the customer),
+ * and a person's own selfie and receipt. An agent reads a survey or quality photo, or a masked
+ * customer document that is not sensitive, only as its project grants give (the matrix's rules);
+ * a sensitive one never (the test above).
+ */
+const PEOPLE_ONLY_FILE_PURPOSES = [
+  'signature',
+  'discom_pack_pdf',
+  'handover_kit_pdf',
+  'attendance_selfie',
+  'expense_receipt',
+] as const;
+
+let fx: EntityMatrixFixture;
+
+/** A project's own records, which the definers' arguments name (none: a fresh id). */
+interface ProjectRecords {
+  project: string;
+  account: string | null;
+  order: string | null;
+  slot: string | null;
+  gate: string | null;
+  cmc: string | null;
+  intake: string | null;
+  dispatch: string | null;
+  /** A file filed on the project's customer, sensitive where one is. */
+  file: string | null;
+}
+let records: { A: ProjectRecords; B: ProjectRecords };
+
+async function recordsOf(projectId: string): Promise<ProjectRecords> {
+  return asMigrator(async (m) => {
+    const [r] = await m<Omit<ProjectRecords, 'project'>[]>`
+      select p.account_id::text as account, p.sales_order_id::text as "order",
+             (select s.id::text from schedule_slots s where s.project_id = p.id limit 1) as slot,
+             (select g.id::text from subsidy_gates g where g.project_id = p.id limit 1) as gate,
+             (select c.id::text from cmc_register c where c.project_id = p.id limit 1) as cmc,
+             (select i.id::text from document_intakes i where i.project_id = p.id limit 1) as intake,
+             (select d.id::text from dispatches d where d.sales_order_id = p.sales_order_id
+               limit 1) as dispatch,
+             (select d.file_id::text from documents d
+               where d.account_id = p.account_id and d.entity_id = p.entity_id
+                 and d.file_id is not null
+               order by d.sensitive desc limit 1) as file
+        from projects p where p.id = ${projectId}`;
+    if (r === undefined) throw new Error(`no project ${projectId}`);
+    return { project: projectId, ...r };
+  });
+}
+/** Company 1's two projects: the owner's (project A, the member engineer on it) and project B. */
+let ids: { member: string; projectA: string; projectB: string; sensitiveFiles: string[] };
+
+beforeAll(async () => {
+  fx = await entityMatrixFixture();
+  const per = (offset: number) =>
+    `${fx.ownerId.slice(0, -4)}${((1 << 8) | offset).toString(16).padStart(4, '0')}`;
+  const projectA = per(0x90);
+  const projectB = per(0xd8);
+  const sensitive = await asMigrator(
+    (m) => m<{ file: string }[]>`
+      select d.file_id::text as file from documents d
+       where d.sensitive and d.file_id is not null
+      union
+      select i.masked_file_id::text from document_intakes i
+       where i.sensitive and i.masked_file_id is not null`,
+  );
+  ids = {
+    member: fx.otherUserId,
+    projectA,
+    projectB,
+    sensitiveFiles: sensitive.map((s) => s.file),
+  };
+  records = { A: await recordsOf(projectA), B: await recordsOf(projectB) };
+});
+
+afterAll(async () => {
+  await removeEntityMatrixFixture();
+  await closeDb();
+});
+
+const PRINCIPALS: SweepPrincipal[] = sweepPrincipals(1);
+
+/** A Field Engineer of company 1 on the owner's project only (the fixture's second person). */
+const memberEngineer = (): SweepPrincipal => {
+  const engineer = PRINCIPALS.find((p) => p.label === 'field_engineer');
+  if (engineer === undefined) throw new Error('no field engineer');
+  return {
+    label: 'field_engineer on project A',
+    principal: { ...engineer.principal, id: ids.member },
+  };
+};
+
+const holds = (principal: Principal, key: Parameters<typeof hasGrant>[1]) =>
+  hasGrant(principal.permissions, key, 'own');
+const isAgent = (principal: Principal) => principal.kind === 'agent';
+
+describe('the sweep covers every Phase 4 table, definer and view (completeness guards)', () => {
+  it('has a rule for every table a Phase 4 schema module declares', () => {
+    expect(Object.keys(TABLES).sort()).toEqual(moduleTables());
+  });
+
+  it('lists every security-definer function that names a Phase 4 table, or it is closed to the request roles', async () => {
+    const named = await definersNamingPhase4Tables();
+    const open = named.filter((d) => d.app || d.reader).map((d) => d.fn);
+    expect(open.filter((fn) => !(fn in DEFINERS))).toEqual([]);
+    expect(Object.keys(DEFINERS).filter((fn) => !open.includes(fn))).toEqual([]);
+  });
+
+  it('lists every view in public (Phase 4 made none; a new one must join the sweep)', async () => {
+    const views = await withoutContextOn<{ name: string }>(
+      'app_user',
+      sql`select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind in ('v', 'm') order by 1`,
+    );
+    expect(views.map((v) => v.name)).toEqual(Object.keys(VIEWS));
+    for (const pool of SWEEP_POOLS) {
+      for (const view of Object.keys(VIEWS)) {
+        const [row] = await withoutContextOn<{ n: number }>(
+          pool,
+          sql`select count(*)::int as n from ${sql.identifier(view)}`,
+        );
+        expect({ view, pool, rows: row?.n }).toEqual({ view, pool, rows: 0 });
+      }
+    }
+  });
+
+  it('no agent principal holds documents.sensitive.read or finance.cost.read', () => {
+    for (const [agent, row] of Object.entries(AGENT_MATRIX)) {
+      expect(Object.keys(row), agent).not.toContain('documents.sensitive.read');
+      expect(Object.keys(row), agent).not.toContain('finance.cost.read');
+    }
+  });
+});
+
+/**
+ * Every view in public, with the phase whose sweep reads it. Phase 4 made none; each must answer
+ * nothing with no settings.
+ */
+const VIEWS: Readonly<Record<string, { phase: number; of: string }>> = {
+  // TC3's review queue of the Tally vouchers no payment links, `security_invoker` (G5's sweep).
+  unlinked_vouchers: { phase: 5, of: 'TC3' },
+};
+
+interface Observed {
+  table: string;
+  total: number;
+  otherCompany: number;
+  sensitive: number;
+  outsideOwn: number;
+}
+
+/** What `who` sees of every Phase 4 table on `pool`, against the four lines. */
+async function observe(who: SweepPrincipal, pool: SweepPool): Promise<Observed[]> {
+  const { principal } = who;
+  return asPrincipalOn(principal, pool, async ({ tx }) => {
+    const mine = await tx.execute(
+      sql`select coalesce(array_agg(p.id::text), '{}') as ids from projects p
+           where app.project_is_mine(p.id)`,
+    );
+    const myProjects = ((mine as unknown as { ids: string[] }[])[0]?.ids ?? []).join(',');
+    const out: Observed[] = [];
+    for (const [table, rule] of Object.entries(TABLES)) {
+      const t = sql.identifier(table);
+      const entity = rule.entity === undefined ? 'entity_id' : rule.entity;
+      const otherCompany =
+        entity === null
+          ? sql`0`
+          : sql`count(*) filter (where x.${sql.identifier(entity)} is not null
+                                   and x.${sql.identifier(entity)} <> all(${`{${principal.entityIds.join(',')}}`}::int[]))`;
+      const sensitive =
+        rule.sensitive === undefined ? sql`0` : sql`count(*) filter (where ${rule.sensitive})`;
+      const own = rule.own;
+      const outsideOwn =
+        own.kind === 'project'
+          ? sql`count(*) filter (where x.${sql.identifier(own.column)} is null
+                  or not (x.${sql.identifier(own.column)}::text = any(string_to_array(${myProjects}, ','))))`
+          : own.kind === 'customer'
+            ? sql`count(*)`
+            : own.kind === 'person'
+              ? sql`count(*) filter (where not (${own.mine(principal.id)}))`
+              : sql`0`;
+      const [row] = (await tx.execute(sql`
+        select ${table}::text as table, count(*)::int as total, (${otherCompany})::int as "otherCompany",
+               (${sensitive})::int as sensitive, (${outsideOwn})::int as "outsideOwn"
+          from ${t} x`)) as unknown as Observed[];
+      if (row === undefined) throw new Error(`no answer for ${table}`);
+      out.push({ ...row, table });
+    }
+    return out;
+  });
+}
+
+describe.each(SWEEP_POOLS)('every Phase 4 table on the %s pool', (pool) => {
+  it('answers nothing with no settings at all (fail closed)', async () => {
+    for (const table of Object.keys(TABLES)) {
+      const [row] = await withoutContextOn<{ n: number }>(
+        pool,
+        sql`select count(*)::int as n from ${sql.identifier(table)}`,
+      );
+      expect({ table, rows: row?.n }).toEqual({ table, rows: 0 });
+    }
+  });
+
+  it.each(PRINCIPALS.map((p) => [p.label, p] as const))(
+    'as %s acting in company 1: nothing of another company, no sensitive document or cost line without its grant',
+    async (_label, who) => {
+      const problems: unknown[] = [];
+      for (const seen of await observe(who, pool)) {
+        const rule = TABLES[seen.table];
+        if (seen.otherCompany !== 0) problems.push({ ...seen, line: 'another company' });
+        const sensitiveOk =
+          holds(who.principal, 'documents.sensitive.read') && !isAgent(who.principal);
+        if (seen.sensitive !== 0 && !sensitiveOk) {
+          problems.push({ ...seen, line: 'sensitive without documents.sensitive.read' });
+        }
+        const costOk = holds(who.principal, 'finance.cost.read') && !isAgent(who.principal);
+        if (rule?.cost === true && seen.total !== 0 && !costOk) {
+          problems.push({ ...seen, line: 'cost line without finance.cost.read' });
+        }
+      }
+      expect(problems).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['a Field Engineer on no project', () => PRINCIPALS.find((p) => p.label === 'field_engineer')],
+    ['a Field Engineer on project A', memberEngineer],
+    ['a Field Engineer in a voice session', () =>
+      PRINCIPALS.find((p) => p.label === 'voice:field_engineer')],
+  ] as const)('%s reads only their own projects, customers and records', async (_label, of) => {
+    const who = of();
+    if (who === undefined) throw new Error('no such principal');
+    const problems = (await observe(who, pool)).filter((s) => s.outsideOwn !== 0);
+    expect(problems).toEqual([]);
+  });
+
+  it('the Field Engineer on project A reads project A and nothing of project B', async () => {
+    const who = memberEngineer();
+    const seen = await asPrincipalOn(who.principal, pool, async ({ tx }) => {
+      const rows = (await tx.execute(sql`
+        select (select count(*)::int from projects where id = ${ids.projectA}) as a,
+               (select count(*)::int from projects where id = ${ids.projectB}) as b,
+               (select count(*)::int from project_milestones where project_id = ${ids.projectA}) as "aSteps",
+               (select count(*)::int from subsidy_gates where project_id = ${ids.projectB}) as "bGates",
+               (select count(*)::int from cmc_register where project_id = ${ids.projectB}) as "bCmc",
+               (select count(*)::int from discom_packs where project_id = ${ids.projectB}) as "bPacks"`)) as unknown as Record<
+        string,
+        number
+      >[];
+      return rows[0];
+    });
+    expect(seen).toEqual({ a: 1, b: 0, aSteps: 1, bGates: 0, bCmc: 0, bPacks: 0 });
+  });
+
+  it('a sensitive customer document’s file is read only with documents.sensitive.read, never by an agent', async () => {
+    expect(ids.sensitiveFiles.length).toBeGreaterThan(0);
+    const problems: unknown[] = [];
+    for (const who of [...PRINCIPALS, memberEngineer()]) {
+      const seen = await asPrincipalOn(who.principal, pool, async ({ tx }) => {
+        const rows = (await tx.execute(sql`
+          select count(*)::int as n from files
+           where id::text = any(string_to_array(${ids.sensitiveFiles.join(',')}, ','))`)) as unknown as {
+          n: number;
+        }[];
+        return rows[0]?.n ?? 0;
+      });
+      // The workers principal reads every upload's record to check and mask it (`files.process`,
+      // ADR 0020): the record, never a document's row nor its last four digits.
+      const ok =
+        (holds(who.principal, 'documents.sensitive.read') && !isAgent(who.principal)) ||
+        holds(who.principal, 'files.process');
+      if (seen !== 0 && !ok) problems.push({ who: who.label, files: seen });
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('no agent reads a Phase 4 file only people read: a signature, a pack, a kit, a selfie, a receipt', async () => {
+    const problems: unknown[] = [];
+    for (const who of PRINCIPALS.filter((p) => isAgent(p.principal))) {
+      const seen = await asPrincipalOn(who.principal, pool, async ({ tx }) => {
+        const rows = (await tx.execute(sql`
+          select purpose, count(*)::int as n from files
+           where purpose = any(${`{${PEOPLE_ONLY_FILE_PURPOSES.join(',')}}`}::text[])
+           group by purpose`)) as unknown as { purpose: string; n: number }[];
+        return rows;
+      });
+      if (seen.length > 0) problems.push({ who: who.label, seen });
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('mobile_devices: the phones’ sync columns and their secrets', () => {
+  it('app_user and app_reader read the sync columns and never a token, a hash or the push token', async () => {
+    const rows = await withoutContextOn<{ column: string; app: boolean; reader: boolean; update: boolean }>(
+      'app_user',
+      sql`select a.attname as column,
+                 has_column_privilege('app_user', 'mobile_devices', a.attname, 'SELECT') as app,
+                 has_column_privilege('app_reader', 'mobile_devices', a.attname, 'SELECT') as reader,
+                 has_column_privilege('app_user', 'mobile_devices', a.attname, 'UPDATE') as update
+            from pg_attribute a
+           where a.attrelid = 'public.mobile_devices'::regclass and a.attnum > 0
+             and not a.attisdropped
+           order by 1`,
+    );
+    const by = new Map(rows.map((r) => [r.column, r]));
+    for (const column of [
+      'last_synced_at',
+      'sync_failures',
+      'sync_failing_since',
+      'photos_waiting',
+      'oldest_photo_at',
+      'commands_waiting',
+      'status_reported_at',
+    ]) {
+      expect(by.get(column), column).toEqual({ column, app: true, reader: true, update: false });
+    }
+    for (const column of [
+      'refresh_token_hash',
+      'previous_refresh_token_hash',
+      'refresh_family_id',
+      'push_token',
+    ]) {
+      expect(by.get(column), column).toEqual({ column, app: false, reader: false, update: false });
+    }
+  });
+});
+
+// ---- definers ----------------------------------------------------------------------------------
+
+interface DefinerRow {
+  fn: string;
+  app: boolean;
+  reader: boolean;
+}
+
+const PHASE4_TABLE_NAMES = () => Object.keys(TABLES);
+
+async function definersNamingPhase4Tables(): Promise<DefinerRow[]> {
+  const tables = PHASE4_TABLE_NAMES();
+  return withoutContextOn<DefinerRow>(
+    'app_user',
+    sql`select p.oid::regprocedure::text as fn,
+               has_function_privilege('app_user', p.oid, 'EXECUTE') as app,
+               has_function_privilege('app_reader', p.oid, 'EXECUTE') as reader
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where p.prosecdef and n.nspname in ('app', 'public')
+           and p.prorettype <> 'trigger'::regtype
+           and exists (select 1 from unnest(${`{${tables.join(',')}}`}::text[]) t(name)
+                        where p.prosrc ~ ('\\m' || t.name || '\\M'))
+         order by 1`,
+  );
+}
+
+/**
+ * Every security-definer function a request role may call whose body names a Phase 4 table, with
+ * what it is for. Each is called by the sweep with arguments naming company 1's records (by its
+ * parameters' names), and must refuse or answer nothing with no settings, to a Field Engineer
+ * on none of those records, to a person acting only in company 2, and (where `people`) to every
+ * agent and voice session. A definer whose answer is the same to every caller (no record of a
+ * project, customer or person in it) says so in `open`, with its reason.
+ */
+interface DefinerRule {
+  /** The slice it came with, or what it is. */
+  of: string;
+  /** Read by people only: every agent and voice session is refused or answered nothing. */
+  people?: true;
+  /** An answer that names no record: the reason it may answer anyone in the company. */
+  open?: string;
+  /**
+   * A policy's helper that answers yes or no of a record of the request's companies (the policy
+   * that calls it has already read the row's company): held across companies and with no
+   * settings, with its reason.
+   */
+  helper?: string;
+}
+const DEFINERS: Readonly<Record<string, DefinerRule>> = {
+  'app.agent_note_reversal(smallint,text,uuid,timestamp with time zone)': { of: 'AU1' },
+  'app.attach_discom_pack(smallint,uuid,uuid)': { of: 'J10, the render worker' },
+  'app.attach_handover_kit(smallint,uuid,uuid)': { of: 'J11, the render worker' },
+  'app.cancel_order_project(smallint,uuid,text,timestamp with time zone)': { of: 'J1' },
+  'app.cmc_reminders_run(smallint,date,integer,uuid,integer)': { of: 'J11' },
+  'app.create_project(uuid,smallint,uuid,text,text,text,text,uuid,jsonb,boolean)': { of: 'J1' },
+  'app.discom_pack_for_print(uuid)': { of: 'J10', people: true },
+  'app.dispatch_arrive(uuid,uuid)': { of: 'F3' },
+  'app.document_intake_classified(uuid,text,numeric,text,text,uuid,numeric)': { of: 'J7' },
+  'app.document_intake_facts(uuid)': { of: 'J7' },
+  'app.document_intake_file_by_person(uuid,text,text,uuid)': { of: 'J7', people: true },
+  'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': { of: 'J7' },
+  'app.document_intake_receive(uuid)': { of: 'J7' },
+  'app.document_intake_reject(uuid,text)': { of: 'J7', people: true },
+  'app.document_intake_scanned(uuid,boolean)': { of: 'J7' },
+  'app.documents_missing(smallint,uuid,uuid,text,text)': { of: 'J3' },
+  'app.documents_request_check(uuid)': { of: 'J7' },
+  'app.documents_request_deliver(uuid,jsonb)': { of: 'J7' },
+  'app.erase_privacy_subject(smallint,uuid)': { of: 'DP1' },
+  'app.expense_claim_cost_entries(uuid)': { of: 'FN5' },
+  'app.expense_claimants(uuid[])': { of: 'FN5' },
+  'app.expense_reimburse_month(smallint,date)': { of: 'FN5' },
+  'app.field_alert_counts(timestamp with time zone,integer)': { of: 'G4, the jobs check' },
+  'app.file_is_filed(uuid)': {
+    of: 'J3',
+    helper: 'whether a file of the company is filed, for the files policy (its uploader reads it until then)',
+  },
+  'app.file_is_sensitive(uuid)': {
+    of: 'J3',
+    helper: 'whether a file of the company was filed as an identity or bank paper, for the files policy',
+  },
+  'app.forget_phone_push_tokens(smallint,text[])': { of: 'F5, the notify worker' },
+  'app.handover_kit_for_print(uuid)': { of: 'J11', people: true },
+  'app.job_dispatches(uuid[])': { of: 'F3' },
+  'app.next_document_no(smallint,text,text,text)': {
+    of: 'the numbering',
+    open: 'the next number of a series, read by whoever issues one in the company',
+  },
+  'app.notice_cmc_people(smallint,uuid)': { of: 'J11, the notify worker' },
+  'app.notice_dispatch_project_people(smallint,uuid)': { of: 'F5, the notify worker' },
+  'app.notice_loan_owner(smallint,uuid)': { of: 'J2, the notify worker' },
+  'app.notice_phone_targets(smallint,uuid[])': { of: 'F5, the notify worker' },
+  'app.notice_project_people(smallint,uuid)': { of: 'J1, the notify worker' },
+  'app.notice_qc_submitter(smallint,uuid)': { of: 'F5, the notify worker' },
+  'app.notice_sla_people(smallint,uuid)': { of: 'AG2, the notify worker' },
+  'app.notice_visit_people(smallint,uuid)': { of: 'F5, the notify worker' },
+  'app.open_subsidy_flow(uuid,uuid)': { of: 'J4' },
+  'app.order_cancelled_project(smallint,uuid)': { of: 'J1' },
+  'app.order_loan_gate(uuid)': { of: 'J2' },
+  'app.privacy_export_records(smallint,uuid,uuid)': { of: 'DP1' },
+  'app.project_contacts(uuid[])': { of: 'F3' },
+  'app.project_customers(uuid[])': { of: 'J1' },
+  'app.project_dcr_problems(uuid)': { of: 'J8' },
+  'app.project_handover_serials(uuid)': { of: 'J11' },
+  'app.project_is_mine(uuid)': { of: 'J1' },
+  'app.project_milestone_sends(uuid)': { of: 'J11' },
+  'app.project_missing_documents(uuid,text)': { of: 'J1, J3' },
+  'app.project_order_facts(smallint,uuid)': { of: 'J1' },
+  'app.project_qc_signed_off(uuid,text)': { of: 'J6' },
+  'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': { of: 'AG2' },
+  'app.recon_link(jsonb)': { of: 'TC3' },
+  'app.recon_ref_order(smallint,text,uuid)': { of: 'TC3' },
+  'app.record_project_handover(uuid,text,integer,timestamp with time zone)': { of: 'J11' },
+  'app.renew_cmc(uuid,integer,date)': { of: 'J11' },
+  'app.request_discom_pack(uuid,text)': { of: 'J10' },
+  'app.request_handover_kit(smallint,uuid,timestamp with time zone)': { of: 'J11' },
+  'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': { of: 'J5' },
+  'app.schedule_site_points(uuid[])': { of: 'J5' },
+  'app.slot_assign_people(uuid)': { of: 'F3' },
+  'app.status_summary(uuid)': { of: 'J1, the STATUS reply' },
+  'app.subsidy_module_lines(uuid)': { of: 'J4' },
+  'app.sync_project_sites(uuid[])': { of: 'F2' },
+  'app.visit_offer_bind(uuid,uuid)': { of: 'J9' },
+  'app.visit_offer_busy(uuid,timestamp with time zone,timestamp with time zone)': { of: 'J9' },
+  'app.visit_offer_choose(uuid,uuid,integer,text)': { of: 'J9' },
+  'app.visit_project_open(uuid,uuid)': { of: 'J9' },
+  'app.visit_projects()': { of: 'J9' },
+  'app.visit_reminders_due(smallint,timestamp with time zone,uuid,integer)': { of: 'J9' },
+  'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)': { of: 'S3, J9, J11' },
+  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
+    { of: 'S3, J9, J11' },
+};
+
+interface Param {
+  name: string;
+  type: string;
+}
+interface DefinerShape {
+  fn: string;
+  name: string;
+  params: Param[];
+  set: boolean;
+  volatile: boolean;
+  reader: boolean;
+}
+
+async function definerShapes(): Promise<DefinerShape[]> {
+  const rows = await withoutContextOn<{
+    fn: string;
+    name: string;
+    names: string[] | null;
+    types: string[];
+    set: boolean;
+    volatile: boolean;
+    reader: boolean;
+  }>(
+    'app_user',
+    sql`select p.oid::regprocedure::text as fn, n.nspname || '.' || p.proname as name,
+               p.proargnames as names,
+               array(select format_type(t, null) from unnest(p.proargtypes::oid[]) t) as types,
+               p.proretset as set, p.provolatile = 'v' as volatile,
+               has_function_privilege('app_reader', p.oid, 'EXECUTE') as reader
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+         where p.oid::regprocedure::text = any(${`{${Object.keys(DEFINERS)
+           .map((f) => `"${f}"`)
+           .join(',')}}`}::text[])`,
+  );
+  return rows.map((r) => ({
+    fn: r.fn,
+    name: r.name,
+    params: r.types.map((type, i) => ({ name: r.names?.[i] ?? `p${String(i)}`, type })),
+    set: r.set,
+    volatile: r.volatile,
+    reader: r.reader,
+  }));
+}
+
+/** An argument naming one of company 1's records, by the parameter's name and type. */
+function argumentFor(param: Param, record: ProjectRecords): SQL {
+  const n = param.name.toLowerCase();
+  const id = (value: string | null) => sql`${value ?? newId()}::uuid`;
+  switch (param.type) {
+    case 'uuid':
+      if (n.includes('project')) return id(record.project);
+      if (/account|customer/.test(n)) return id(record.account);
+      if (/slot|visit/.test(n)) return id(record.slot);
+      if (n.includes('gate')) return id(record.gate);
+      if (n.includes('cmc')) return id(record.cmc);
+      if (n.includes('order')) return id(record.order);
+      if (n.includes('intake')) return id(record.intake);
+      if (n.includes('dispatch')) return id(record.dispatch);
+      if (/file|document/.test(n)) return id(record.file);
+      if (/user|person|subject/.test(n)) return id(fx.ownerId);
+      return id(null);
+    case 'uuid[]':
+      return sql`${`{${record.project}}`}::uuid[]`;
+    case 'smallint':
+      return sql`1::smallint`;
+    case 'integer':
+      return sql`1`;
+    case 'numeric':
+      return sql`1::numeric`;
+    case 'boolean':
+      return sql`false`;
+    case 'text':
+      return /kind|milestone/.test(n) ? sql`'project'` : sql`'survey'`;
+    case 'text[]':
+      return sql`'{}'::text[]`;
+    case 'date':
+      return sql`current_date`;
+    case 'timestamp with time zone':
+      return sql`now()`;
+    case 'jsonb':
+      return sql`'{}'::jsonb`;
+    default:
+      throw new Error(`no argument for ${param.type}`);
+  }
+}
+
+/** Nothing: no row, or a value with nothing in it (null, false, 0, '', [], {}, all empty). */
+function isNothing(value: unknown): boolean {
+  if (value === null || value === undefined || value === false || value === 0 || value === '') {
+    return true;
+  }
+  if (Array.isArray(value)) return value.every(isNothing);
+  if (typeof value === 'object') return Object.values(value).every(isNothing);
+  return false;
+}
+
+class Undo extends Error {
+  constructor(readonly answer: unknown) {
+    super('undo');
+  }
+}
+
+type Outcome = { kind: 'refused' } | { kind: 'answered'; answer: unknown };
+
+/** Calls the definer as `who` (or with no context), in a transaction that is always undone. */
+async function call(
+  shape: DefinerShape,
+  who: Principal | null,
+  pool: SweepPool,
+  record: ProjectRecords,
+): Promise<Outcome> {
+  const args = sql.join(
+    shape.params.map((p) => argumentFor(p, record)),
+    sql`, `,
+  );
+  const fn = sql.raw(shape.name);
+  const statement = shape.set
+    ? sql`select coalesce(json_agg(r), '[]'::json) as answer from ${fn}(${args}) r`
+    : sql`select to_json(${fn}(${args})) as answer`;
+  try {
+    if (who === null) {
+      const db = pool;
+      const rows = await withoutContextOn<{ answer: unknown }>(db, statement);
+      return { kind: 'answered', answer: rows[0]?.answer ?? null };
+    }
+    await asPrincipalOn(who, pool, async ({ tx }) => {
+      const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
+      throw new Undo(rows[0]?.answer ?? null);
+    });
+  } catch (e) {
+    if (e instanceof Undo) return { kind: 'answered', answer: e.answer };
+    return { kind: 'refused' };
+  }
+  return { kind: 'refused' };
+}
+
+describe('every definer naming a Phase 4 table refuses or answers nothing to whoever may not read', () => {
+  let shapes: DefinerShape[];
+  beforeAll(async () => {
+    shapes = await definerShapes();
+    expect(shapes.map((s) => s.fn).sort()).toEqual(Object.keys(DEFINERS).sort());
+  });
+
+  const leaks = async (
+    who: Principal | null,
+    record: ProjectRecords,
+    which: (rule: DefinerRule) => boolean = (rule) => rule.helper === undefined,
+  ) => {
+    const found: unknown[] = [];
+    for (const shape of shapes) {
+      const rule = DEFINERS[shape.fn];
+      if (rule === undefined || rule.open !== undefined || !which(rule)) continue;
+      for (const pool of shape.reader ? SWEEP_POOLS : (['app_user'] as const)) {
+        const outcome = await call(shape, who, pool, record);
+        if (outcome.kind === 'answered' && !isNothing(outcome.answer)) {
+          found.push({ fn: shape.fn, pool, answer: outcome.answer });
+        }
+      }
+    }
+    return found;
+  };
+
+  it('with no settings at all', async () => {
+    expect(await leaks(null, records.A, () => true)).toEqual([]);
+  });
+
+  it('to a Field Engineer on no project, for project A', async () => {
+    const engineer = PRINCIPALS.find((p) => p.label === 'field_engineer');
+    if (engineer === undefined) throw new Error('no field engineer');
+    expect(await leaks(engineer.principal, records.A)).toEqual([]);
+  });
+
+  it('to the Field Engineer on project A, for project B', async () => {
+    expect(await leaks(memberEngineer().principal, records.B)).toEqual([]);
+  });
+
+  it('to a Project Manager acting only in company 2, for company 1’s project', async () => {
+    const manager = sweepPrincipals(2).find((p) => p.label === 'project_manager');
+    if (manager === undefined) throw new Error('no project manager');
+    expect(await leaks(manager.principal, records.A, () => true)).toEqual([]);
+  });
+
+  it('to every agent and voice session, for a definer people alone read', async () => {
+    const found: unknown[] = [];
+    for (const who of PRINCIPALS.filter(
+      (p) => p.principal.kind === 'agent' || p.principal.kind === 'voice_session',
+    )) {
+      const seen = await leaks(who.principal, records.A, (r) => r.people === true);
+      if (seen.length > 0) found.push({ who: who.label, seen });
+    }
+    expect(found).toEqual([]);
+  });
+
+  it('answers no cost or identity digits to anyone without its grant', async () => {
+    const found: unknown[] = [];
+    const costKeys = ['cost', 'unitCost', 'unitCostPaise', 'costPaise', 'rate', 'margin', 'valuePaise'];
+    for (const who of PRINCIPALS) {
+      if (holds(who.principal, 'finance.cost.read') && !isAgent(who.principal)) continue;
+      for (const shape of shapes) {
+        if (DEFINERS[shape.fn]?.open !== undefined) continue;
+        const outcome = await call(shape, who.principal, 'app_user', records.A);
+        if (outcome.kind !== 'answered') continue;
+        const keys = forbiddenFields(outcome.answer, {
+          keys: [
+            ...costKeys,
+            ...(holds(who.principal, 'documents.sensitive.read') ? [] : ['last4', 'lastFour']),
+          ],
+        });
+        if (keys.length > 0) found.push({ who: who.label, fn: shape.fn, keys });
+      }
+    }
+    expect(found).toEqual([]);
+  });
+});
