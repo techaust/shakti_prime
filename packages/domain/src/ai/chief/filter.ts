@@ -88,26 +88,38 @@ const wordsOf = (text: string): string[] =>
 
 /**
  * Words of acting outward, contacting a customer or committing to something, that are only ever
- * verbs in a briefing: refused in their base form wherever they stand.
+ * verbs in a briefing, each with its forms: refused wherever they stand.
  */
-const OUTWARD_VERBS: ReadonlySet<string> = new Set([
-  'send',
-  'confirm',
-  'approve',
-  'forward',
-  'transfer',
-  'cancel',
-  'delete',
-  'pay',
-  'sign',
-  'accept',
-  'release',
-  'whatsapp',
-]);
+const OUTWARD_VERB_FORMS: Readonly<Record<string, readonly string[]>> = {
+  send: ['sends', 'sending', 'sent'],
+  confirm: ['confirms', 'confirmed', 'confirming'],
+  approve: ['approves', 'approved', 'approving'],
+  transfer: ['transfers', 'transferred', 'transferring'],
+  cancel: ['cancels', 'cancelled', 'canceled', 'cancelling', 'canceling'],
+  delete: ['deletes', 'deleted', 'deleting'],
+  pay: ['pays', 'paid', 'paying'],
+  accept: ['accepts', 'accepted', 'accepting'],
+  whatsapp: ['whatsapps', 'whatsapped', 'whatsapping'],
+  notify: ['notifies', 'notified', 'notifying'],
+  remind: ['reminds', 'reminded', 'reminding'],
+  tell: ['tells', 'told', 'telling'],
+  dial: ['dials', 'dialled', 'dialed', 'dialling', 'dialing'],
+  extend: ['extends', 'extended', 'extending'],
+  waive: ['waives', 'waived', 'waiving'],
+};
+
+/** The only-verb words in their base form. */
+const OUTWARD_VERBS: ReadonlySet<string> = new Set(Object.keys(OUTWARD_VERB_FORMS));
+
+/** Every form of the only-verb words. */
+const OUTWARD_VERB_ANY_FORM: ReadonlySet<string> = new Set(
+  Object.entries(OUTWARD_VERB_FORMS).flatMap(([base, forms]) => [base, ...forms]),
+);
 
 /**
- * Words of contacting someone that are also nouns ("a first call", "a message waits"): refused
- * only where they stand as an instruction (`outwardInstruction()`).
+ * Words of contacting someone or committing to something that are also nouns ("a first call",
+ * "a message waits", "await release", "1 dispatch on the road"): refused only where they stand as
+ * an instruction (`outwardInstruction()`).
  */
 const OUTWARD_NOUN_VERBS: ReadonlySet<string> = new Set([
   'call',
@@ -119,9 +131,33 @@ const OUTWARD_NOUN_VERBS: ReadonlySet<string> = new Set([
   'sms',
   'book',
   'share',
+  'release',
+  'sign',
+  'forward',
+  'contact',
+  'mail',
+  'ping',
+  'telephone',
+  'promise',
+  'refund',
+  'dispatch',
 ]);
 
-/** Words that may stand before an instruction without changing it: "please", "now", "and then". */
+/** A noun-verb's -ing form ("Start calling"), and its past participle ("should be called"). */
+const ING_FORMS: ReadonlySet<string> = new Set(
+  [...OUTWARD_NOUN_VERBS].map((w) => (/[^e]e$/.test(w) ? `${w.slice(0, -1)}ing` : `${w}ing`)),
+);
+const PARTICIPLES: ReadonlySet<string> = new Set([
+  ...[...OUTWARD_NOUN_VERBS].map((w) => (w.endsWith('e') ? `${w}d` : `${w}ed`)),
+  'rung',
+  'rang',
+]);
+
+/**
+ * Words that may stand before an instruction without changing it: "please", "now", "and then",
+ * "do", "go", "try", an opening such as "today" or "meanwhile", and any adverb ending in -ly
+ * ("please quickly call").
+ */
 const SOFTENERS: ReadonlySet<string> = new Set([
   'please',
   'kindly',
@@ -132,7 +168,17 @@ const SOFTENERS: ReadonlySet<string> = new Set([
   'and',
   'just',
   'immediately',
+  'do',
+  'go',
+  'try',
+  'meanwhile',
+  'today',
+  'first',
+  'next',
+  'finally',
 ]);
+const isSoftener = (word: string): boolean =>
+  SOFTENERS.has(word) || (word.length > 3 && word.endsWith('ly'));
 
 /**
  * The verbs a sentence that tells its reader to act opens with: the outward words, and the plain
@@ -158,49 +204,81 @@ const IMPERATIVE_OPENINGS: ReadonlySet<string> = new Set([
   'take',
 ]);
 
-/** Words after which the next word, softeners aside, is an instruction to the reader. */
-const MODALS: ReadonlySet<string> = new Set(['should', 'must', 'can', "let's", 'let’s', 'lets']);
+/**
+ * Words after which the next word, softeners aside, is an instruction: "please", the modals, "to"
+ * (the infinitive, "ought to", "is to", "time to") and a comma.
+ */
+const INSTRUCTION_BEFORE: ReadonlySet<string> = new Set([
+  'please',
+  'kindly',
+  'should',
+  'must',
+  'can',
+  'will',
+  'would',
+  'could',
+  'may',
+  'ought',
+  "let's",
+  'let’s',
+  'lets',
+  'to',
+  ',',
+]);
 
-/** Modals of two words: "need to", "has to", "let us". */
+/** Modals of two words: "need to", "has to", "let us", "had better". */
 const TWO_WORD_MODALS: ReadonlyMap<string, string> = new Map([
   ['need', 'to'],
   ['needs', 'to'],
   ['have', 'to'],
   ['has', 'to'],
   ['let', 'us'],
+  ['had', 'better'],
 ]);
+
+/** The words that make the next a passive ("should be called", "to get booked"). */
+const PASSIVE: ReadonlySet<string> = new Set(['be', 'been', 'get', 'got']);
+
+/**
+ * What opens a clause: a full stop, a question or exclamation mark, a semicolon, a colon, a
+ * bracket, a dash, a slash, an ellipsis or a new line.
+ */
+const CLAUSE_BREAK = /[.!?;:()[\]\n–—…/]+|\s-\s/u;
 
 /**
  * The words of a text as the instruction check reads them, with each comma as a word of its own:
- * lower case, a hyphen splitting a word, `e-mail` read as `email`.
+ * lower case, accents and other marks dropped (`cáll` reads as `call`), a hyphen splitting a word,
+ * `e-mail` read as `email` and the check's own `first-contact` as one word.
  */
 const plainWordsOf = (text: string): string[] =>
   text
-    .normalize('NFKC')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(/(?<![\p{L}\p{N}])e-mail(?![\p{L}\p{N}])/gu, 'email')
+    .replace(/(?<![\p{L}\p{N}])first-contact(?![\p{L}\p{N}])/gu, 'firstcontact')
     .match(/[\p{L}\p{N}]+(?:['’]\p{L}+)*|,/gu) ?? [];
 
 /** The index of the first word at or after `from` that is not a softener. */
 function pastSofteners(words: readonly string[], from: number): number {
   let at = from;
-  while (at < words.length && SOFTENERS.has(words[at] ?? '')) at += 1;
+  while (at < words.length && isSoftener(words[at] ?? '')) at += 1;
   return at;
 }
 
 /**
  * Whether a text tells someone to contact a customer or commit to something (point 1 of
- * docs/runs/phase6/chief-filter-imperatives.md): a word of `OUTWARD_VERBS` anywhere, or a word of
- * `OUTWARD_NOUN_VERBS` where it stands as an instruction, which is opening a sentence or a clause
- * (softeners aside), after "please" or "kindly", after "and", "then" or a comma in a sentence that
- * opened as an instruction, or after a modal (should, must, can, need to, have to, let's). "3
- * leads wait for a first call", "2 calls missed" and "a message waits" pass.
+ * docs/runs/phase6/chief-filter-imperatives.md and its review's finding 1): any form of a word of
+ * `OUTWARD_VERB_FORMS` anywhere, or a word of `OUTWARD_NOUN_VERBS` where it stands as an
+ * instruction. That is opening a clause, or right after a comma, "please", a modal (should, must,
+ * can, will, would, could, may, need to, have to, had better, let's) or "to", softeners aside; after
+ * "and" or "then" in a clause that opened as an instruction; its -ing form right after such an
+ * opening ("Start calling"); and its participle after a modal and "be" ("should be called"). "3
+ * leads wait for a first call", "2 calls missed", "a message waits" and "await release" pass.
  */
 function outwardInstruction(text: string): boolean {
-  if (plainWordsOf(text).some((w) => OUTWARD_VERBS.has(w))) return true;
-  // A full stop, a question or exclamation mark, a semicolon, a colon, a bracket, a dash or a new
-  // line opens the next clause.
-  for (const clause of text.split(/[.!?;:()[\]\n–—]+|\s-\s/u)) {
+  if (plainWordsOf(text).some((w) => OUTWARD_VERB_ANY_FORM.has(w))) return true;
+  for (const clause of text.split(CLAUSE_BREAK)) {
     const words = plainWordsOf(clause);
     const start = pastSofteners(words, 0);
     const opening = words[start];
@@ -208,18 +286,23 @@ function outwardInstruction(text: string): boolean {
     if (OUTWARD_NOUN_VERBS.has(opening)) return true;
     const softened = words.slice(0, start).some((w) => w === 'please' || w === 'kindly');
     const imperative = softened || IMPERATIVE_OPENINGS.has(opening);
-    // From the opening on: a blanked name may leave a modal opening the clause ("… should call").
+    if (imperative && ING_FORMS.has(words[pastSofteners(words, start + 1)] ?? '')) return true;
+    // From the opening on: a name may stand before a modal opening the clause ("… should call").
     for (let i = start; i < words.length; i += 1) {
       const word = words[i] ?? '';
       let next: number | undefined;
-      if (word === 'please' || word === 'kindly' || MODALS.has(word)) next = i + 1;
-      else if (imperative && (word === 'and' || word === 'then' || word === ',')) next = i + 1;
+      if (INSTRUCTION_BEFORE.has(word)) next = i + 1;
+      else if (imperative && (word === 'and' || word === 'then')) next = i + 1;
       else if (TWO_WORD_MODALS.has(word) && TWO_WORD_MODALS.get(word) === words[i + 1]) {
         next = i + 2;
       }
       if (next === undefined) continue;
-      const then = words[pastSofteners(words, next)];
-      if (then !== undefined && OUTWARD_NOUN_VERBS.has(then)) return true;
+      const at = pastSofteners(words, next);
+      const then = words[at] ?? '';
+      if (OUTWARD_NOUN_VERBS.has(then)) return true;
+      if (PASSIVE.has(then) && PARTICIPLES.has(words[pastSofteners(words, at + 1)] ?? '')) {
+        return true;
+      }
     }
   }
   return false;
@@ -227,7 +310,7 @@ function outwardInstruction(text: string): boolean {
 
 /** Whether a text holds a word of either outward list, as a whole word in any case. */
 const holdsOutwardWord = (text: string): boolean =>
-  plainWordsOf(text).some((w) => OUTWARD_VERBS.has(w) || OUTWARD_NOUN_VERBS.has(w));
+  plainWordsOf(text).some((w) => OUTWARD_VERB_ANY_FORM.has(w) || OUTWARD_NOUN_VERBS.has(w));
 
 /** Ask's number words, English and Roman Hindi, in one set. */
 const NUMBER_WORD_SET: ReadonlySet<string> = new Set<string>([
@@ -239,7 +322,8 @@ const NUMBER_WORD_SET: ReadonlySet<string> = new Set<string>([
 /**
  * Whether a display name may be offered to the model at all (point 4): Latin letters with
  * spaces, dots, apostrophes and hyphens, at most five words, with no word of money, cost or an
- * instruction (a word of `OUTWARD_VERBS` or `OUTWARD_NOUN_VERBS` among them, in any case), and not
+ * instruction (any form of a word of `OUTWARD_VERB_FORMS`, or a word of `OUTWARD_NOUN_VERBS`, in
+ * any case), and not
  * made of number words alone. A display name is typed by a person; one that fails is left out of
  * the facts rather than shown to the model.
  */
@@ -357,6 +441,9 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
     return { filtered: 'text_too_long' };
   }
   if (hasOtherScript(narrative)) return { filtered: 'text_has_other_script' };
+  // An invisible format character (a zero-width space, a soft hyphen, a joiner) can split a word
+  // past the checks below; a briefing has no use for one.
+  if (/\p{Cf}/u.test(narrative)) return { filtered: 'text_has_instruction' };
   const textProblem = copilotTextProblem(narrative);
   if (textProblem !== undefined) return { filtered: textProblem };
   // Letters spaced out to spell a word past the checks below ("m a r g i n").
@@ -372,8 +459,9 @@ export function filterChiefNarrative(text: string, facts: ChiefFactsDto): ChiefV
   const claims = claimsIn(free);
   if (claims.some((c) => c.kind === 'money')) return { filtered: 'amount_in_answer' };
 
-  // Read outside the whole names: an instruction to contact a customer or commit to something.
-  if (outwardInstruction(free)) return { filtered: 'text_has_instruction' };
+  // Read over the whole answer, the given names included: a name the model reads holds no word of
+  // acting outward (`offerableName()`), so writing a name whole can never hide an instruction.
+  if (outwardInstruction(narrative)) return { filtered: 'text_has_instruction' };
 
   // Every figure is one the facts give, in digits standing alone; a number in words is never one.
   const plainDigits = asciiDigits(free.normalize('NFKC'));

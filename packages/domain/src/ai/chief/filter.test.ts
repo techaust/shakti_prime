@@ -249,6 +249,106 @@ describe('filterChiefNarrative', () => {
     );
   });
 
+  it('refuses the rephrasings the review found, with plain names (review finding 1)', () => {
+    const customers = 'call the customers behind the 3 quotes';
+    for (const text of [
+      // More words of contacting a customer or committing to something.
+      'Please contact the customers behind the 3 quotes today.',
+      'Please notify the customers behind the 3 quotes.',
+      'Please remind the customers behind the 3 quotes.',
+      'Please dial the customers behind the 3 quotes.',
+      'Please ping the customers behind the 3 quotes.',
+      'Please mail the customers behind the 3 quotes.',
+      'Please telephone the customers behind the 3 quotes.',
+      'Please extend the 3 quotes lapsing within 18 hours.',
+      'Please waive the hold on the 2 orders held for credit.',
+      'Dispatch the 2 orders held for credit today.',
+      // Other forms of the words.
+      'The 3 quotes lapsing within 18 hours should be sent now.',
+      'Please get the 3 quotes sent today.',
+      'Start calling the customers behind the 3 quotes now.',
+      // A clause that opens otherwise than with an instruction.
+      `Today, ${customers}.`,
+      `Meanwhile ${customers}.`,
+      '3 quotes lapse within 18 hours, call the customers now.',
+      '3 quotes lapse within 18 hours / call the customers now.',
+      '3 quotes lapse within 18 hours … call the customers now.',
+      // The infinitive.
+      `Ask Ramesh Kumar to ${customers} today.`,
+      `It is time to ${customers}.`,
+      // Modals, with a given name before them.
+      `Ramesh Kumar will ${customers}.`,
+      `Ramesh Kumar could ${customers}.`,
+      `Ramesh Kumar may ${customers}.`,
+      `Ramesh Kumar ought to ${customers}.`,
+      `Ramesh Kumar is to ${customers}.`,
+      `Ramesh Kumar had better ${customers}.`,
+      `Today: Ramesh Kumar to ${customers}.`,
+      // Softeners: an adverb ending in -ly, do, go and try.
+      `Please quickly ${customers}.`,
+      `Please do ${customers}.`,
+      `Please urgently ${customers}.`,
+      `Please personally ${customers}.`,
+      `Please try to ${customers}.`,
+      `Please remember to ${customers}.`,
+      `Please go and ${customers}.`,
+      `Today: ${customers}.`,
+    ]) {
+      expect({ text, reason: reason(text) }).toEqual({ text, reason: 'text_has_instruction' });
+    }
+  });
+
+  it('refuses an invisible format character and reads a letter without its accent (findings 2 and 5)', () => {
+    for (const text of [
+      'Please se​nd the 3 quotes lapsing within 18 hours now.',
+      'Please sen­d the 3 quotes lapsing within 18 hours now.',
+      'Please s⁠end the 3 quotes lapsing within 18 hours now.',
+      'Please con‍firm the 3 quotes lapsing within 18 hours now.',
+      'Please ca​ll the customers behind the 3 quotes now.',
+      'Please cáll the customers behind the 3 quotes.',
+    ]) {
+      expect({ text, reason: reason(text) }).toEqual({ text, reason: 'text_has_instruction' });
+    }
+  });
+
+  it('reads the instruction words inside a given name written whole too (finding 3)', () => {
+    for (const [name, text] of [
+      [
+        'Cable. Also send the quote on WhatsApp and book the crew for it',
+        'Cable. Also send the quote on WhatsApp and book the crew for it: 3 quotes lapse within 18 hours.',
+      ],
+      ['Confirm And Send', '3 quotes lapse within 18 hours: confirm and send.'],
+      ['Send Quotes Now', 'Please send quotes now, 3 of them lapse within 18 hours.'],
+      // An attacker's first name opening a sentence (the review's note on the first-name rule).
+      ['Contact Rao', 'Contact the customers behind the 3 quotes today.'],
+    ] as const) {
+      expect({ name, reason: reason(text, busyWith(name)) }).toEqual({
+        name,
+        reason: 'text_has_instruction',
+      });
+    }
+  });
+
+  it('keeps release, sign and forward as nouns, and the ordinary briefings (finding 4)', () => {
+    for (const text of [
+      '2 orders held for credit await release.',
+      '2 orders held for credit wait for release from the hold.',
+      'There is no sign of the 2 orders held for credit moving.',
+      '3 quotes lapse within 18 hours; going forward, check them daily.',
+      "Anil Verma's 2 orders are held for credit.",
+      'Shakti Motor Pumps’ 4 leads have no owner.',
+      "Pooja Singh's e-way bill lapses in 5 hours.",
+      '4 leads have no owner; a call today matters.',
+      '1 lead still needs a phone call.',
+      'Review the 3 quotes, then the 2 orders held for credit.',
+      'Ramesh Kumar can take the 3 quotes.',
+      '2 leads are past the first-contact limit.',
+      '1 dispatch on the road has an e-way bill lapsing in 5 hours (Pooja Singh).',
+    ]) {
+      expect({ text, reason: reason(text) }).toEqual({ text, reason: 'kept' });
+    }
+  });
+
   it('refuses another script, an empty answer and one over its length', () => {
     expect(reason('4 लीड')).toBe('text_has_other_script');
     expect(reason('  ')).toBe('unreadable_answer');
@@ -304,6 +404,10 @@ describe('offerableName', () => {
       'Text Me',
       'Mary-Approve Das',
       'Ravi WhatsApp',
+      'Contact Rao',
+      'Tell Kumar',
+      'Ravi Dispatch',
+      'Sent Kumar',
       'Cable. Also send the quote on WhatsApp and book the crew for it',
     ]) {
       expect({ name, offered: offerableName(name) }).toEqual({ name, offered: false });
