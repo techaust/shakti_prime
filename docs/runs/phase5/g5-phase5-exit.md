@@ -416,5 +416,76 @@ Opus 5.5 at high, in the lead's VM (4 processors, 16 GB), worktree `/home/user/s
 
 ## Review
 
-### 05-12-2026, the slice reviewer (the lead's cloud session): in progress
-Opus 5.5 at high, Tier A, the full slice-reviewer checklist, on head 9969966b5 against `origin/main` 54c60af15 (the merge base). The findings are written; the test runs on a fresh slot database (`127.0.0.1:54331`) are still going and are recorded in the next entry.
+### 05-12-2026, the slice reviewer (the lead's cloud session): done
+Opus 5.5 at high, Tier A, the full slice-reviewer checklist, on head 9969966b5 against `origin/main` 54c60af15 (the merge base). No critical or high finding: nothing blocks the merge. M1 is a one-line fix and should be made here; the low findings are follow-ups unless the lead takes them with M1.
+
+**Findings, ranked**
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | |
+|---|---|---|---|---|---|---|
+| M1 | Medium | `packages/db/migrations/0403_g5_tally_read_again.sql` (`app.tally_company_read_again`, `last_alter_id = 0`) with `0400_g5_phase5_exit.sql:42` (`app.tally_company_synced`, `c.last_alter_id > 0`) | **Read again from start** sets the company's cursor to 0. TC3's `app.tally_company_synced()` counts a company as synced only while a cursor is past 0, and `app.dealer_tally_ledger()` (so `app.dealer_credit_position()`) and `listDealerCredit()`'s `fromTally` depend on it. | From the moment an Executive reads a company again until the connector's first batch of the new reading is accepted, the company counts as never synced. Its dealers' outstanding falls back to the figure entered by hand (or none) in credit checks and on the dealer credit screen, and `sales.dealer_outstanding.record` is accepted again. That is about 2 minutes if the office computer is up, and much longer if it is off, which is likely after a restore. No test covers it: `tally-read-again.test.ts` checks the cursor, versions and tombstones only. | In G5's redefinition in 0400: `where c.entity_id = p_entity and (c.last_alter_id > 0 or c.generation > 0)`. Add a case to `tally-read-again.test.ts`: after `read_again` and before any batch, `app.tally_company_synced(1)` is true and the dealer's outstanding is still Tally's. | confirmed (code path read end to end) |
+| L1 | Low | `docs/05-database.md:144`; `docs/07-security.md:374` | DATABASE §4.1 still says `app.tally_connector_alerts()` answers "nothing of any company". Since 0405 it also answers `queue_depth` and each mapped company's code with a went-back flag. SECURITY's `platform.jobs.check` row names G5's `app.finance_alert_counts()` but not the widened connector read. | The documents do not match the code for a definer of the workers principal (checklist 11). | One line each: the depth and the company codes with whether Tally went back, never a Tally company's name (G5, 0405). | confirmed |
+| L2 | Low | `docs/02-prd.md:405` | The row for HR-02 and HR-03 names **G5** as the slice and only the sweep's three files. HR-02 (leave) is HR1's and HR-03 (incentives) is HR3's. | The PRD trace credits the requirements to the exit pack and hides their own tests. | Slice `HR1, HR3`, with their suites (`packages/db/tests/security/hr.test.ts`, `packages/db/tests/security/incentives.test.ts`, `packages/domain/tests/commands/incentives.test.ts`), then the sweep. | confirmed |
+| L3 | Low | `apps/web/src/workers/payment-reminders.ts:146` → `reportReminderFailures()` | `finance.reminders.failing` is reported on every invocation of the run, with no no-repeat key. `runCompanyBatches` hands a long run over to new requests through QStash (`company-batches.ts:99`), and QStash retries a failed request. The brief says the alert is told once per run per company. | One night's run that hands over twice, with a failing company in each part, raises the alert three times. Sentry groups the events by subject, so the owner gets one email, but the event count misleads. | Raise it through `raiseOnce()` with the period `runDate` and the subject the company code, as `finance.recon.queue_old` does. | confirmed |
+| L4 | Low | `packages/db/tests/security/phase5-isolation.test.ts:933-951`, `1027-1044` | `call()` counts any exception as a refusal, so the negative definer cases pass on any error code. The brief says "42501 or its own refusal". | A definer that fails on the sweep's arguments (a bad cast, a missing record) before it reaches its guard passes as "refused" for principals it does not name, so a guard that was dropped would go unseen. The positive case ("reaches past its guard") only shows that named principals do not get 42501. | Record each definer's own refusal codes in the inventory, and fail a negative case on any other code. | plausible |
+| L5 | Low | `apps/web/e2e/tally-read-again.spec.ts`; `apps/web/e2e/__screenshots__/*/tally.spec.ts/` | The new row (**Read again from start** beside **Unlink**) and the confirmation dialog have no screenshot in any project. The journey runs on desktop-light only. Its "no reason" step checks only that the dialog stays open, not that the reason's error shows. | A layout fault in the button row at phone width, or in the dark dialog, would pass CI (checklist 6 and 7). | One `snap()` of a linked company's row and one of the dialog in every project. Assert the field error under **Why it is read again**. | confirmed |
+| L6 | Low | `apps/web/messages/en.json` | The `main` merge 74c3aa68b kept the branch's key order. The diff against `main` therefore moves about 2,370 lines of other slices' keys. No key is lost or changed: 12 are added and 1 is reworded, which I checked by a flattened compare. | Every slice that merges after G5 (G4 first) gets wide, spurious conflicts in `en.json`. | Take `main`'s `en.json` and add G5's 12 keys back in one block under a G5 comment. | confirmed |
+
+**Checked and sound**
+- **(a) Coverage and guards.**
+  - Every table that a Phase 5 migration creates (`tc1`–`tc4`, `fn1`–`fn6`, `hr1`–`hr4`, `g5`) holds a stem.
+  - The guard reads `pg_class` and `pg_proc` for the stems. A second guard lists every `app.` function a Phase 5 migration creates, whatever its name. Its rolled-back probe shows the guard fails on a missing table and function.
+  - TC4's two tables and three definers are in the inventory, and so are G5's `tally_vouchers_reread`, `tally_company_read_again`, `finance_alert_counts` and `tally_connector_alerts`.
+  - The table sweep reads on both pools as every role, agent, `system:workers`, voice session and the connector. The connector reads no row. Cost, rate and pay rows reach no agent, the platform or a voice session.
+  - `voiceSessionPrincipal()` and `voiceGrants()` drop `VOICE_DROPPED_PERMISSIONS`, so a voice session holds neither `procurement.rate.read` nor `finance.cost.read`. It reads no `tally_purchase_vouchers` row, cost or pay. No other builder of a voice principal still uses only `COST_PERMISSIONS`.
+  - Finding 1's fix in 0400 is `main`'s latest text plus the connector line only: shifts, holidays and leave types from 0270, offices from 0318, the two definers from 0326. `app.role` is set by `withRequestContext`. The matrix's `notConnector` rule is stricter than before, not weaker.
+- **(b) Point 6.**
+  - `verified()` checks, in this order: the headers and the timestamp, the address cap (every call), the unknown-id memory, the body's cap, and the signature. Only then does `passed()` count the per-connector cap. This holds on both the warm and the cold path.
+  - A cap-store failure fails closed (503).
+  - The forged-calls test would fail on the old order: 300 forged calls are more than the cap of 240, and the real connector then passes.
+  - I found no unauthenticated way to spend a real connector's cap. A refused signature reads the connector again at most once per 10 s per instance.
+- **(c) Point 7.**
+  - `snapshotBodies()` reserves room for the widest part header (20 of 20) and puts the balances first, so part 1 carries them.
+  - It refuses a snapshot that needs a 21st part, or one where a single item alone passes the bound.
+  - Each part gets its own outbox row and key and is sent in order. The drain holds a company's later parts behind one that was not sent.
+  - `supersedeSnapshots(company, rows[0].id)` supersedes only older rows (`id < first new`).
+  - If the connector is killed while enqueuing, the parts already queued are superseded at the next cycle, because the day's state is written only after every part is queued.
+  - At the BOS, `app.tally_snapshot_part()` keeps each part number once, compares once when the last part is in, and answers a late resend with zeros. A replayed key is answered from its record. Nothing is applied twice.
+- **(d) The writers in 0403 against 0284.** The diff of both writers adds only the `generation` read, its column and the `where` clause (a later reading, or a higher AlterID within the same reading). The tombstone and `deleted_at` handling, the cross-company checks and the grants are as on `main`.
+  - `app.tally_vouchers_reread()`'s change in 0ecea95dd only adds the `guid in (…)` lookup and the early return for generation 0.
+  - The batch takes the cursor row's lock (`app.tally_cursor_lock`) before it rereads or writes, so a concurrent read again waits for it.
+- **(e) Alerts.**
+  - The four thresholds sit in `PHASE5_ALERT_THRESHOLDS`.
+  - The connector alerts are told once per stretch, re-armed when the stretch clears, and their no-repeat keys are kept a week. `finance.recon.queue_old` is told once a day per company.
+  - The reminder count takes only reminders that threw, not ones the WhatsApp rules held back.
+  - `app.finance_alert_counts()` needs `platform.jobs.check:all`, sets `search_path=''`, and is revoked from `public` and `readonly_reporter`.
+  - Every alert passes through the scrubber unchanged.
+- **(f) The measures.**
+  - The read of the two misses is right. Both policies call `app.order_finance_readable(sales_order_id)` once per row; at about 26 µs a row that is about 200 ms per ageing statement, and 210 ms over 8,035 links. No index removes it.
+  - Recording them as missed is honest: finance.md says missed, the appendix readme says missed, and exit-gate §8 says "Met, apart from ageing and the Executive's job-cost summary".
+  - A note for the follow-up: putting `(select app.has_perm('finance.read:entity')) or …` ahead of the per-row call would let Accounts and the Executive skip it, as an init plan. It is the same rule for them unless an order without an opportunity has no `account_entities` row in its company, so check that case before taking it.
+- **Commands.** `tally.company.read_again`:
+  - is `peopleOnly` and in `agent-refusals` `INPUTS`;
+  - has its denied, wrong-company and happy-path tests and the audit with its labelled `auditFields`;
+  - takes a fresh idempotency key per run (`useCommand`);
+  - is called through `executeCommand()`.
+- **Web and copy.**
+  - The dialog loads on first open, and the page is within its budget (201.0 of 201 kB).
+  - Every string is in `en.json`, and button labels are at most 24 characters.
+  - Every screen, label and message the runbooks name exists in `en.json`.
+  - `check-doc-links.py` gives "bad 70", none of them G5's.
+
+**Test runs** (this slot's fresh database, `127.0.0.1:54331`, each through `heavy.sh`)
+- `pnpm test:security`, exit 0:
+  - db: 104 files, 3,320 passed;
+  - domain: 172 files, 2,623 passed;
+  - web: 63 files, 692 passed and 2 skipped.
+
+  This confirms that the builder's 7 failures came from the aged database.
+- `pnpm --filter @shakti/tally-connector test`: 17 files, 148 passed, 1 skipped.
+- `pnpm --filter web exec vitest run src/workers/phase5-alerts.test.ts src/auth/voice-principal.test.ts`: 2 files, 16 passed.
+
+**Not checked**
+- The journeys: a cloud seat cannot sign in. Not run: `apps/web/e2e/tally-read-again.spec.ts`, and `tally.spec.ts` with its `tally-connector-card` baseline. Read only: the read-again spec looks correct against `en.json`.
+- No Linux baselines, `pnpm build` or `js-budget` were run here. The budget figure is the builder's.
+- The `EXPLAIN` and measure figures were not re-run. Their cause was checked against the policies' text.
