@@ -1,6 +1,7 @@
 import {
   AGENT_FORBIDDEN_PERMISSIONS,
   FILE_PURPOSES,
+  hasGrant,
   newId,
   PLATFORM_ONLY_PERMISSIONS,
   SYSTEM_ROLE_KEYS,
@@ -19,6 +20,7 @@ import {
   SYSTEM_MATRIX,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
+import { AGENT_ACTION_TYPES, personOnly } from '../../src/ai/action-types';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { commands } from '../../src/command/registry';
@@ -2117,3 +2119,267 @@ describe('a voice session (SECURITY §3.4)', () => {
     expect(PEOPLE_ONLY.length).toBeGreaterThan(20);
   });
 });
+
+// --- G6: the refusal sweep for Phase 6 (docs/runs/phase6/g6-phase6-exit.md point 7, phase6 §4) ---
+
+/** Cost, rate and sensitive document permissions, besides the restricted set above. */
+const NEVER_AN_AGENTS: readonly PermissionKey[] = [
+  'finance.cost.read',
+  'procurement.rate.read',
+  'documents.sensitive.read',
+];
+
+/**
+ * Whether a principal holding `grants` passes `command`'s guard for some input: never for a
+ * command for people only; its own permission at its scope (for a permission named by the input,
+ * any one of its keys); every `alsoRequires` at its scope, none for people only. What an input may
+ * add (`alsoRequiresByInput`) is left out, so the list is the widest the grants may reach.
+ */
+function passesGuard(command: AnyCommand, grants: readonly PermissionGrant[]): boolean {
+  if (command.peopleOnly === true) return false;
+  const own =
+    typeof command.permission === 'string'
+      ? hasGrant(grants, command.permission, command.minScope ?? 'own')
+      : command.permission.keys.some((key) => hasGrant(grants, key, 'own'));
+  if (!own) return false;
+  return (command.alsoRequires ?? []).every(
+    (r) => r.peopleOnly !== true && hasGrant(grants, r.permission, r.minScope),
+  );
+}
+
+/** A refused or failed call's error, or undefined when the call passed. */
+async function errorOf(
+  principal: ReturnType<typeof principalFor>,
+  command: AnyCommand,
+  input: unknown,
+): Promise<unknown> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, input),
+  ).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+}
+
+describe('G6: every action type an agent may propose', () => {
+  it('names a registered command, or is a shadow-only kind with none', () => {
+    const byName = commands as Record<string, AnyCommand>;
+    for (const type of Object.values(AGENT_ACTION_TYPES)) {
+      if (type.command === undefined) {
+        expect({ type: type.name, registered: Object.hasOwn(byName, type.name) }).toEqual({
+          type: type.name,
+          registered: false,
+        });
+      } else {
+        expect({ type: type.name, command: byName[type.name] }).toEqual({
+          type: type.name,
+          command: type.command,
+        });
+      }
+    }
+  });
+
+  it('needs no forbidden, cost, rate or sensitive document permission', () => {
+    for (const type of Object.values(AGENT_ACTION_TYPES)) {
+      const keys = [
+        ...type.requirements.map((r) => r.permission),
+        ...(type.command === undefined ? [] : needs(type.command)),
+      ];
+      const forbidden = keys.filter((k) => isRestricted(k) || NEVER_AN_AGENTS.includes(k));
+      expect({ type: type.name, forbidden }).toEqual({ type: type.name, forbidden: [] });
+    }
+  });
+});
+
+/**
+ * The Phase 6 action types, each with a valid input in company 1. Every agent that does not take
+ * one, and the workers, are refused at the guard; the agent that takes it passes the guard (the
+ * command may refuse it for its own reasons, here a record that does not exist, never as
+ * forbidden). A type for people only (`documents.request.create`) is refused to every service
+ * principal, its own agent too: a person approves it and it runs as them.
+ */
+const PHASE6_ACTION_INPUTS: Record<string, unknown> = {
+  'sales.quote.create': {
+    entityId: 1,
+    opportunityId: newId(),
+    scheme: 'none',
+    lines: [{ itemId: newId(), qty: '1' }],
+  },
+  'projects.slot.propose': {
+    entityId: 1,
+    projectId: newId(),
+    milestoneId: newId(),
+    engineerId: newId(),
+    crewId: null,
+    startsAt: '2031-04-08T04:00:00.000Z',
+    endsAt: '2031-04-08T06:00:00.000Z',
+  },
+  'projects.sla.alert': { entityId: 1, projectId: newId(), milestoneId: newId() },
+  'documents.request.create': PEOPLE_ONLY_INPUTS['documents.request.create'],
+};
+
+describe('G6: the Phase 6 action types, refused to every agent that does not take them', () => {
+  it('has a valid input for each Phase 6 action type that runs a command', () => {
+    const phase6 = Object.values(AGENT_ACTION_TYPES)
+      .filter((t) => t.command !== undefined)
+      .filter((t) =>
+        t.agents.some((a) => ['agent:sizing', 'agent:orchestrator', 'agent:chief'].includes(a)),
+      )
+      .map((t) => t.name)
+      .sort();
+    expect(phase6).toEqual(Object.keys(PHASE6_ACTION_INPUTS).sort());
+    for (const [name, input] of Object.entries(PHASE6_ACTION_INPUTS)) {
+      // Valid as a proposal and as the command's own input.
+      const type = AGENT_ACTION_TYPES[name];
+      expect({
+        name,
+        proposal: type?.input.safeParse(input).success,
+        command: type?.command?.input.safeParse(input).success,
+      }).toEqual({ name, proposal: true, command: true });
+    }
+  });
+
+  for (const role of SERVICES) {
+    it(`${role}: refused at the guard unless it takes the action type, and passed by it if it does`, async () => {
+      for (const [name, input] of Object.entries(PHASE6_ACTION_INPUTS)) {
+        const type = AGENT_ACTION_TYPES[name];
+        if (type?.command === undefined) throw new Error(`${name} runs no command`);
+        const takes = (type.agents as readonly string[]).includes(role);
+        const error = await errorOf(principalFor(role, [1]), type.command, input);
+        const stage = failureOf(error)?.stage;
+        if (takes && !personOnly(type)) {
+          // Refused past the guard for its own reasons (no such lead or project here), so
+          // nothing is written.
+          expect({ role, name, stage }).toEqual({ role, name, stage: 'handler' });
+          expect({ role, name, code: (error as { code?: string } | undefined)?.code }).not.toEqual(
+            { role, name, code: 'forbidden' },
+          );
+        } else {
+          expect({ role, name, error }).toMatchObject({ role, name, error: { code: 'forbidden' } });
+          expect({ role, name, stage }).toEqual({ role, name, stage: 'guard' });
+          if (personOnly(type)) {
+            expect({ role, name, error }).toMatchObject({
+              role,
+              name,
+              error: { details: { reason: 'people_only' } },
+            });
+          }
+        }
+      }
+    });
+  }
+});
+
+/**
+ * Each new agent's allow-list: the registered commands whose guard its grants pass, worked out
+ * from the registry and the matrix (`passesGuard`), written out here. A new grant or a new command
+ * that widens it fails until this list is changed in review.
+ */
+const PHASE6_ALLOW_LISTS: Record<'agent:sizing' | 'agent:orchestrator' | 'agent:chief', string[]> = {
+  // Its run record, and a draft quote (a fresh one, or a requote of its own draft).
+  'agent:sizing': ['agents.run.record', 'sales.quote.create', 'sales.quote.requote'],
+  // Its run record, a proposed visit, a late step's alert, and a document upload's completion
+  // for a purpose its `documents.write` covers (the purposes the command names by input).
+  'agent:orchestrator': [
+    'agents.run.record',
+    'files.upload.complete',
+    'projects.sla.alert',
+    'projects.slot.propose',
+  ],
+  // Its run record and its own briefing.
+  'agent:chief': ['agents.briefing.record', 'agents.run.record'],
+};
+
+describe('G6: each new agent’s allow-list', () => {
+  for (const [agent, expected] of Object.entries(PHASE6_ALLOW_LISTS)) {
+    it(`${agent} passes the guard of exactly its listed commands`, () => {
+      const grants = AGENT_MATRIX[agent as AgentRoleKey];
+      const allowed = Object.values(commands as Record<string, AnyCommand>)
+        .filter((command) => passesGuard(command, grants))
+        .map((command) => command.name)
+        .sort();
+      expect(allowed).toEqual([...expected].sort());
+    });
+  }
+
+  it('reads the guard as the runner does for a command of each kind', () => {
+    const byName = commands as Record<string, AnyCommand>;
+    const pick = (name: string): AnyCommand => {
+      const command = byName[name];
+      if (command === undefined) throw new Error(`${name} is not registered`);
+      return command;
+    };
+    // People only: never, whatever the grants.
+    expect(
+      passesGuard(pick('agents.promotion.signoff'), [
+        { key: 'agents.promotion.signoff', scope: 'all' },
+      ]),
+    ).toBe(false);
+    // A scope too narrow for the command's own.
+    expect(
+      passesGuard(pick('projects.slot.propose'), [{ key: 'projects.schedule.write', scope: 'own' }]),
+    ).toBe(false);
+    expect(
+      passesGuard(pick('projects.slot.propose'), [
+        { key: 'projects.schedule.write', scope: 'entity' },
+      ]),
+    ).toBe(true);
+  });
+});
+
+/**
+ * The commands for people only that Phase 6 added (AU1, RP1a, AG2 and VC1; AG1, AG3 and RP1b
+ * added none), each in the people-only block above with a valid input, and refused to every
+ * agent and to the workers at the guard with the people rule.
+ */
+const PHASE6_PEOPLE_ONLY = [
+  'agents.promotion.signoff',
+  'agents.reversal.note',
+  'reports.report.export',
+  'projects.sla.dismiss',
+  'voice.command.propose',
+  'voice.command.confirm',
+  'voice.command.discard',
+] as const;
+
+describe('G6: the Phase 6 commands for people only', () => {
+  it('are each in the people-only block, with a valid input', () => {
+    const names = PEOPLE_ONLY.map((c) => c.name);
+    for (const name of PHASE6_PEOPLE_ONLY) {
+      expect({ name, peopleOnly: names.includes(name) }).toEqual({ name, peopleOnly: true });
+      expect({ name, input: Object.hasOwn(PEOPLE_ONLY_INPUTS, name) }).toEqual({
+        name,
+        input: true,
+      });
+    }
+  });
+
+  for (const role of SERVICES) {
+    it(`${role} is refused each at the guard, even with every grant it needs`, async () => {
+      for (const name of PHASE6_PEOPLE_ONLY) {
+        const command = PEOPLE_ONLY.find((c) => c.name === name);
+        if (command === undefined) throw new Error(`${name} is not for people only`);
+        const base = principalFor(role, [1]);
+        const principal = {
+          ...base,
+          permissions: [
+            ...base.permissions,
+            ...needs(command).map((key) => ({ key, scope: 'all' as const })),
+          ],
+        };
+        const error = await errorOf(principal, command, PEOPLE_ONLY_INPUTS[name]);
+        expect({ role, name, error }).toMatchObject({
+          role,
+          name,
+          error: { code: 'forbidden', details: { reason: 'people_only' } },
+        });
+        expect({ role, name, stage: failureOf(error)?.stage }).toEqual({
+          role,
+          name,
+          stage: 'guard',
+        });
+      }
+    });
+  }
+});
+// --- End of G6 -------------------------------------------------------------------------------------
