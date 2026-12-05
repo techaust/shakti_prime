@@ -405,6 +405,46 @@ Waiting for a hosted run with the owner's go-ahead: pull and board on dev (a pil
 
 **Unfinished:** nothing in the brief. The pilot, the EAS builds and the hosted measures are the final phase's and the owner's, as exit-gate-actions §8 and §9 say.
 
+### 05-12-2026, seat 1 (the lead's cloud VM, worktree `g4-phase4-exit`, Postgres 54331, app 3031): fixes
+
+The one fix round on the review above, from `a0f16ba09` on a fresh slot database (migrated and seeded by this lane only; no journey or measure seed). #391 merged while the security suite ran, so `main` (`82937e560`) was taken in afterwards and finding 9 was done too. The security suite on the merged tree is still to run: it needs a fresh slot database (see the end).
+
+**Each finding**
+1. **The reminders alert** (`9e7b447cf`). `app.field_alert_counts()`'s visits part now sets aside, in `app.whatsapp_queue_milestone()`'s order, a visit whose company is archived, whose company's `visit_reminder` milestone is unmapped or switched off, whose customer has no chat with a `wa_id`, whose chosen chat (latest inbound first, as the queue picks it) is opted out, and whose chosen chat's number has no live WhatsApp consent. The migration is now `0398_g4_field_sync_rls.sql`. `field-alert-counts.test.ts` rewrites the inline case so that a reachable customer's two visits are the ones counted, and adds one case per reason with a control (it went from 3 to 10 tests). DEPLOY §1 step 8, INCIDENTS §23 and DATABASE name what is set aside.
+2. **Every report is kept** (`9e7b447cf`). `mobile-sync-record.ts` writes the reported `x-field-status` whenever the header is readable. Only `last_synced_at` is throttled to once a minute; a failure always counts. `DeviceStore.recordSync` takes `{ outcome: 'synced' | 'answered' | 'failed', status }`. New case: pull, push (a real `syncPushRoute`), pull inside one minute keeps the last report (`reportedAt` 10:34, `lastSyncedAt` 10:30). `mobile-sync-record.test.ts` went from 6 to 7 tests.
+3. **J7 through the real receive path** (`034d573da`; item 8 reworded at the merge). The J7 case signs Meta's delivery and sends it through `receiveWebhook()`, which stores it with `app.webhook_receive()`. `processWebhook()` then processes it from the inbox with the test's handler. The case checks the 200 and one processed inbox row. The identity scan sets nothing aside. Before #391 it failed on `public.webhook_inbox` alone (the pre-merge suite below). With #391 the inbox holds no number. SECURITY §11 item 8 says so.
+4. **INCIDENTS line 14** (`9e7b447cf`) now reads "the fourth alert rule (`Phase 4 alerts`)".
+5. **`inventory.serial.dcr_certificate.set`** is in the domain sweep's `PHASE4_OTHERS` (`bf0175388`).
+6. **Refusals by SQLSTATE, a control each** (`bf0175388`). The db sweep counts as refused only `42501`, or a code a rule names with its reason (`app.dispatch_arrive`'s `23514` `dispatch_missing`). A new case gives each definer its control: the principal it is for (the Executive by default, `system:workers`, the concierge, or `owner:<role>`, the fixture's owner in that role) is answered on company 1's project A, or is refused past its permission check with a named SQLSTATE and message. Where the default arguments do not reach the check, a rule gives its own (`args`).
+7. **Shared prober** (`bf0175388`). `packages/db/src/testing/sweep.ts` now holds `observeTables`, `definersNaming(tables)`, `definerShapes`, `argumentFor`, `callDefiner`, `isNothing` and `REFUSED`, with the table rule types (`SweepTable`, `ownProject`, `OWN_COMPANY`, `OWN_CUSTOMER`). They take the table list and the rules as arguments, and `testing/index.ts` exports them.
+8. **The pull** (`134ad4e65`). `field.md` records the pull as met on a smaller set than the brief's. The QC inspections, customer signatures, attendance sites and expense claims wait, and the appendix readme's row says the same.
+9. **The merge** (`a4c7e74ad`). G4's migrations moved to 0397 to 0399 with `renumber-migrations.mjs`. `pnpm db:generate` reports no changes. The folder and the journal agree (400 each, times rising). `main`'s new migrations redefine nothing G4 defines, and none names G4's five definers, `mobile_devices` or `app.platform_only_permissions()`. R2's and HR4's refusal inputs (and H4's `inventory.report.export`) moved into `command-inputs.ts`, and `agent-refusals.test.ts` is G4's version. HR4's two definers that name Phase 4 tables have db sweep rules, both people only: `app.salary_sheet_attendance` (`attendance_events`) and `app.salary_sheet_claims` (`expense_claims`). The claims one is called on company 1's fixture sheet, since a missing sheet is refused with the same 42501 as its check. DATABASE cites the new numbers, and `pnpm db:docs` is rerun.
+10. **Voice sessions as `voiceSessionPrincipal()` builds them** (`bf0175388`). `sweepPrincipals` drops `COST_PERMISSIONS` from each voice session, and a new case holds that. No Phase 4 expectation changed: the voice Executive now holds no `finance.cost.read`, so the sweep requires it to see no cost line, and it passes.
+
+**Tests added or changed:** db `field-alert-counts` 3 → 10; db `phase4-sweep` 67 → 69 (the control case and the voice case; two HR4 rules added after the merge); web `mobile-sync-record` 6 → 7; web `phase4-identity` 6 (the J7 case through the receive path); domain `phase4-sweep` 34 (one more command swept).
+
+**Checks before the merge** (each through `heavy.sh`, with `OCR_LANG_PATH` set, so the OCR cases ran)
+- `pnpm test:security --continue`: db "Test Files 103 passed (103)", "Tests 3185 passed (3185)"; domain "Test Files 167 passed (167)", "Tests 2518 passed (2518)"; web "Test Files 1 failed | 64 passed (65)", "Tests 1 failed | 679 passed (680)". The one failure was `phase4-identity` › "keeps neither the number nor its first eight digits anywhere afterwards": `expected [ 'public.webhook_inbox' ] to deeply equal []`, the case waiting on #391. G4's files: db `phase4-sweep` 69, `field-alert-counts` 10; domain `phase4-sweep` 34, `phones-sync` 1; web `phase4-sweep` 13, `sync-exit` 1, `mobile-sync-record` 7, `jobs-check` 12, `phase4-identity` 6 (5 passed).
+- Unit: `web` "Test Files 214 passed (214)", "Tests 1565 passed | 1 skipped (1566)"; `@shakti/db` "16 passed (16)", "208 passed (208)"; `@shakti/domain` "160 passed (160)", "4057 passed (4057)".
+- `pnpm format:check` "All matched files use Prettier code style!"; `pnpm typecheck --concurrency=1` "Tasks: 12 successful, 12 total"; `pnpm lint` exit 0.
+
+**Checks after the merge** (`a4c7e74ad`)
+- Unit: `web` "Test Files 219 passed (219)", "Tests 1608 passed | 1 skipped (1609)"; `@shakti/db` "16 passed (16)", "208 passed (208)"; `@shakti/domain` "162 passed (162)", "4201 passed (4201)"; `@shakti/contracts` "31 passed (31)", "372 passed (372)".
+- `pnpm format:check` clean; `pnpm typecheck --concurrency=1` "Tasks: 12 successful, 12 total"; `pnpm lint` (the final whole-repository run) exit 0.
+- **Not run: `pnpm test:security` on the merged tree.** The slot database applied G4's migrations as 0389 to 0391 with later journal times, so the migrator would skip `main`'s 0389 to 0396. It needs a fresh database, which this lane may not make. On it, the suite should show `phase4-identity` 6 passed, and the db sweep's definer guard and control cases passing with the two HR4 rules. Those rules and the merged inputs are checked only by typecheck and lint so far.
+
+**Notes for the lead**
+- Before the merge, this database had applied `0390_g4_field_sync_rls.sql` (now 0398) before finding 1's edit. I re-applied the file as the migrator and set its `drizzle.__drizzle_migrations` hash to the file's, on 54331 only. A fresh database applies the file as it stands.
+- Another agent of this session wrote a log with the same scratch name (`sec.log`) during my suite run. The summary lines above are my run's, matched by its turbo header and its 21m44s time.
+
+**Decisions the brief did not settle**
+- The alert also leaves out an archived company's CMC terms, since the run skips that company too.
+- "The chosen chat" is the one the queue picks: the customer's latest inbound chat with a `wa_id` in the company, latest first, then by id. A customer whose latest chat is opted out is set aside even when an older chat is not, because the queue sends nothing then either.
+- A sync answer within the minute writes the report alone and leaves `last_synced_at`, the failure count and its start as they were. An answer with no readable header writes nothing.
+- The definer controls accept a named refusal past the permission check where company 1's fixture has no record the definer can act on. Each such refusal is listed in its rule with its SQLSTATE and message.
+
+**Unfinished:** `pnpm test:security` on the merged tree, waiting on a fresh slot database. The journeys and the Linux baselines are the lead's, as before.
+
 ## Review
 
 ### 05-12-2026, review (slice-reviewer, Opus 5.5 at high; worktree `g4-phase4-exit`, Postgres 54332, app 3032): changes needed
