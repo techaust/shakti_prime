@@ -79,3 +79,24 @@ export function sampleQuery(
     periodProblem(from, to) === undefined;
   return valid ? { entityId, from, to } : { entityId, ...defaultShadowPeriod(now) };
 }
+
+/** A day an address gives as `YYYY-MM-DD`, else nothing (G6). */
+export function dayParam(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' &&
+    DAY.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+    ? value
+    : undefined;
+}
+
+/**
+ * What is wrong with the period a report's form sent in the address, if it sent one the report
+ * would refuse (G6, the Sizing agent's and the Orchestrator's reports): the page then shows the
+ * form with the message on its fields and no figures. Nothing when the address names no period.
+ */
+export function askedPeriodProblem(
+  params: Record<string, string | string[] | undefined>,
+): PeriodProblem | undefined {
+  if (params.from === undefined && params.to === undefined) return undefined;
+  return periodProblem(dayParam(params.from), dayParam(params.to));
+}

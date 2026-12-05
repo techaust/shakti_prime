@@ -1,4 +1,4 @@
-import { Button } from '@shakti/ui';
+import { Button, DateInput, Field, Select } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { orchestratorReport, sizingReport } from '../../actions/agent-runs';
@@ -6,7 +6,7 @@ import { navRequires } from '../../nav';
 import { companyNames, screenAccess } from '../../screens/access';
 import { formatDate } from '../../screens/format';
 import { firstFailure } from '../../screens/result';
-import { sampleHref, sampleQuery } from '../../screens/shadow-report';
+import { askedPeriodProblem, dayParam, sampleHref, sampleQuery } from '../../screens/shadow-report';
 import { FailureMessage } from '../screens/failure';
 import { Page } from '../shell/page';
 import { ProposalFigures, SpendPerLead } from './shadow-pack-figures';
@@ -27,8 +27,9 @@ const INTRO = {
 
 /**
  * Admin › Agents › the Sizing & Quote agent's or the Orchestrator's shadow report (G6,
- * docs/runs/phase6/g6-phase6-exit.md point 11): for the company and period the address names,
- * else the viewer's company and the last 30 days in India, its suggestions per kind compared with
+ * docs/runs/phase6/g6-phase6-exit.md point 11): for the company and period chosen on its form
+ * (sent in the address, so the page needs no script of its own), else the viewer's company and the
+ * last 30 days in India, its suggestions per kind compared with
  * what the team did, what the checks refused, the Sizing agent's spending per lead, and the way to
  * its suggestions to review. Opened, as Admin › Agents is, with either agent control.
  */
@@ -41,17 +42,31 @@ export async function AgentShadowReportPage({
 }) {
   const { access, activeEntityId } = await screenAccess(navRequires('admin-agents'));
   const t = await getTranslations('agents.phase6Report');
+  const filters = await getTranslations('agents.shadow.filters');
   const companies = companyNames(access);
+  const params = await searchParams;
   const query = sampleQuery(
-    await searchParams,
+    params,
     access.entities.map((e) => e.entityId),
     activeEntityId ?? access.entities[0]?.entityId,
     new Date(),
   );
   const { entityId } = query;
+  const problem = askedPeriodProblem(params);
+  const fromProblem =
+    problem === 'periodTooLong' ||
+    (problem === 'periodMissing' && dayParam(params.from) === undefined);
+  const toProblem =
+    problem === 'periodTooLong' ||
+    problem === 'periodReversed' ||
+    (problem === 'periodMissing' && dayParam(params.from) !== undefined);
+  const message = problem === undefined ? undefined : filters(problem);
   const read = agent === 'sizing' ? sizingReport : orchestratorReport;
   const report =
-    entityId === undefined ? undefined : await read({ entityId, from: query.from, to: query.to });
+    entityId === undefined || problem !== undefined
+      ? undefined
+      : await read({ entityId, from: query.from, to: query.to });
+  const formId = `phase6-${agent}`;
   return (
     <Page
       title={t(PHASE6_REPORT_TITLE[agent])}
@@ -62,6 +77,48 @@ export async function AgentShadowReportPage({
         </Button>
       }
     >
+      {entityId === undefined ? null : (
+        <form
+          method="get"
+          className="border-border bg-surface grid gap-3 rounded-lg border p-4 sm:grid-cols-3 lg:items-start"
+          noValidate
+        >
+          <Field id={`${formId}-company`} label={filters('company')}>
+            <Select name="company" defaultValue={String(entityId)}>
+              {Object.entries(companies).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field
+            id={`${formId}-from`}
+            label={filters('from')}
+            helper={filters('dateHelper')}
+            error={fromProblem ? message : undefined}
+          >
+            <DateInput
+              name="from"
+              defaultValue={dayParam(params.from) ?? query.from}
+              invalid={fromProblem ? true : undefined}
+            />
+          </Field>
+          <Field
+            id={`${formId}-to`}
+            label={filters('to')}
+            helper={filters('dateHelper')}
+            error={toProblem ? message : undefined}
+            actions={<Button type="submit">{filters('apply')}</Button>}
+          >
+            <DateInput
+              name="to"
+              defaultValue={dayParam(params.to) ?? query.to}
+              invalid={toProblem ? true : undefined}
+            />
+          </Field>
+        </form>
+      )}
       {report === undefined || entityId === undefined ? null : report.ok ? (
         <div className="flex flex-col gap-6" data-testid="phase6-report">
           <section aria-labelledby="report-period" className="flex flex-col gap-2">
