@@ -31,7 +31,7 @@ const sizing = () => agentPrincipal('agent:sizing', E);
 
 /** The Sizing agent records one run its filter refused, with the trace given, in company 4. */
 function recordRefused(trace?: { prompt: string; answer: string }): Promise<AgentRunDto> {
-  return asPrincipal(sizing(), (context) =>
+  return asPrincipal<AgentRunDto>(sizing(), (context) =>
     runCommand(
       recordAgentRun,
       { context, audit, outbox },
@@ -52,7 +52,7 @@ function recordRefused(trace?: { prompt: string; answer: string }): Promise<Agen
           : { trace: [{ model: 'claude-haiku-5-5', system: 'The fixed instructions', ...trace }] }),
       },
     ),
-  ) as Promise<AgentRunDto>;
+  );
 }
 
 const read = <T>(
