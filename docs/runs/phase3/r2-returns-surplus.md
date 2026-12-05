@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
 | Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end); fix round in the same VM (slot Postgres 54332), Opus 5.5 at high, 03-12-2026 (start and end); fix round 2 after J8 in the same VM (slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end) |
-| State | prepped after J8 (04-12-2026): `main` `42c7617c0` held, R2's migrations at 0360 and 0361; the labels journey and `/leads`'s document budget fixed; every `integrate.sh` part, the journeys and the Linux baselines of the three projects pass; `checks-ok` needed (`js-budget.json`); clash-checked on the chain tip (`prep/rp1b-margins`) on `early/r2-returns-surplus` (04-12-2026): F3's delivery body taken, help files added, blocked on js-budget (five pages; see the Report); ahead-prepped on H4's prep head on `prep/r2-returns-surplus` (05-12-2026): R2's migrations at 0390 and 0391, `integrate.sh` parts 1 to 3 pass, blocked on js-budget (ten pages; see the Report) |
+| State | prepped after J8 (04-12-2026): `main` `42c7617c0` held, R2's migrations at 0360 and 0361; the labels journey and `/leads`'s document budget fixed; every `integrate.sh` part, the journeys and the Linux baselines of the three projects pass; `checks-ok` needed (`js-budget.json`); clash-checked on the chain tip (`prep/rp1b-margins`) on `early/r2-returns-surplus` (04-12-2026): F3's delivery body taken, help files added, blocked on js-budget (five pages; see the Report); ahead-prepped on H4's prep head on `prep/r2-returns-surplus` (05-12-2026): R2's migrations at 0390 and 0391, `integrate.sh` parts 1 to 3 pass, blocked on js-budget (ten pages; see the Report); continued (05-12-2026): the picking page's dialog loads on first use (226.1 to 214.8 kB), every journey and the Linux baselines of the three projects pass but `/leads`'s document; two budgets left for the lead, `/inventory/dispatch/[id]` (224.6 of 224) and `/leads`'s document (53.7 of 53) |
 | Next step | the lead's integration: the pull request, with the owner's `checks-ok` |
 
 ## Brief
@@ -491,6 +491,71 @@ Opus 5.5 at high, on the scratch branch `prep/r2-returns-surplus`, from the clas
 
 **Commits:** `6bb6c12f2`, `c4e7c02f7` and `1cf335a1e` (the three merges), `dc96c30f4` (the privacy register), and this entry ("report: r2-returns-surplus ahead-prep blocked"). All pushed to `prep/r2-returns-surplus` only.
 **Final tree** of `dc96c30f4`, on which every part ran: `b9d2d140ab90d74f3c8f29dd098298a9fb73f111`.
+
+### Integration ahead-prep on H4's prep head, continued after the lead's budgets, 05-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031; integrate.sh on 54340): two budgets left
+Opus 5.5 at high, on `prep/r2-returns-surplus`, from the lead's `e9d18e9bb` (the eight shell pages raised). The entry above holds the merges up to `dc96c30f4`, the renumbering (0390 and 0391), the redefinitions checked and parts 1 to 3; none of them changed since.
+
+**The picking page's extra 11 kB, found and fixed** (`d0d1a8f1d`, R2's own files)
+- I compared the picking page's first-load chunks with the dispatch list's (`.next/diagnostics/route-bundle-stats.json`), each chunk gzipped on its own. Two chunks rode only on the picking page because of R2:
+  - Radix's Dialog (about 9.3 kB gzip, `DialogOverlayImpl` and the rest);
+  - D2's `dispatch-actions.tsx` with the uploader's words (about 10.4 kB gzip).
+- The cause: `components/returns/leftover-stock.tsx` imported `FormDialog` from D2's `dispatch-actions.tsx` eagerly, for the Use leftover stock dialog. That pulled the whole module and the Radix dialog into the picking page, which on `main` has neither. The dispatch sheet already carries both for D2's own dialogs, which is why only the picking page jumped.
+- The fix: the dialog moved into `components/returns/use-leftovers-dialog.tsx`. `LeftoverStock` loads it with `next/dynamic` on first use, as `order-loan-panel.tsx` does its dialogs. The section keeps only Put back, so the picking screen carries neither module until the dialog opens.
+- Saved: `/inventory/dispatch/[id]/pick` went from **226.1 to 214.8 kB** (raw 726.1 to 693.1 kB, 20 to 18 chunks). That is under R2's budget of 216 and under `main`'s 215, so the lead may take the budget back to 215. `/inventory/dispatch/[id]` went from 224.9 to 224.6 kB.
+- Checks: `pnpm --filter web typecheck` passes, `eslint apps/web/src/components/returns --max-warnings 0` is clean, and the web unit tests pass (216 files, 1,571 passed and 1 skipped).
+- The journey that opens the dialog then ran axe before the dialog had loaded ("No elements found for include"). In `3d14f1e69`, `returns.spec.ts` now waits for the dialog to show before its axe check. Nothing else in the step changed, and the spec's Prettier and lint are clean.
+
+**Merges of seat 3's later pushes**, each a merge commit with no conflict, of pictures and documents only:
+- `5148c6f9b`: `origin/prep/h4-inventory-home` `6cd03b285` (AG3's report, H4's desktop pictures);
+- `0213a1013`: `a9d2e4090` (H4's phone pictures and report), fetched before the desktop-dark run. A fetch before the phone run found nothing new.
+
+**Part 4 again** ("audit build jsbudget gitleaks", on `3f58b248e`; log `/home/user/shakti-wt/r2-prep-int4c.log`): `=== INTEGRATION FAILED` on `jsbudget` alone. Audit rc=0 (6 moderate, already reviewed and ignored). Build rc=0. Gitleaks rc=0 (128 commits scanned, no leaks found). Every page but one is within its budget.
+
+**Two budgets for the lead** (I did not edit `js-budget.json`)
+- **`/inventory/dispatch/[id]`: 224.6 kB against 224** (19 chunks, raw 720.8 kB). HP1's raise measured 223.4 kB before R2. The 1.2 kB is R2's own and needed:
+  - the leftover stock section on a draft dispatch (its list, Put back and the loader of the dialog);
+  - the Record a return and Log leftovers buttons on a delivered one, and their words.
+  - The dialog already loads on first use, and its Radix and D2 code are D2's own on this page.
+- **`/leads`'s document: 53.6 kB on desktop-light and phone, 53.7 kB on desktop-dark, against 53.** `leads.spec.ts:66` fails on every project for this alone. The page carries R2's sentences and its two menu entries on top of HP1's 52.8 kB measure.
+- No picture depends on either number. Once both are raised, part 4 and `leads.spec.ts` are the only checks to run again.
+
+**Journeys and Linux baselines** (`e2e:snap`, one project at a time; each run on a fresh database from `fresh-db.sh shakti-pg-r2-prep 54331`; logs `/home/user/shakti-wt/r2-prep-snap-<project>-<update|verify>.log`)
+- **desktop-light**:
+  - The first update run failed on the returns journey's dialog check, above. Its serial group's retry then failed `returns.spec.ts:41`, because the first attempt had already made the return.
+  - After the spec fix, update: 399 passed, 2 skipped, 1 failed (`/leads`).
+  - Verify on another fresh database: 399 passed, 2 skipped, 1 failed (`/leads`), nothing written.
+- **desktop-dark**: update 380 passed, 21 skipped, 1 failed (`/leads`). Verify the same, nothing written.
+- **phone**: update 381 passed, 20 skipped, 1 failed (`/leads`). Verify the same, nothing written.
+- No flake was rerun. Every other journey passed first time.
+
+**Pictures changed.** I opened each one side by side with its old one, and measured each difference.
+- On each desktop project 32 pictures changed, the same files on both projects. Against H4's pictures, the changes are R2's:
+  - The menu's mask grows by R2's two entries (Returns, Leftover stock) beside Dispatch, a strip at x 8 to 231 and nothing else. This covers 18 pictures: `design`, `admin-agents`, `dispatch-gates-loan`, `dispatch-gates-panels`, `serial-dcr`, `dispatch-list`, `documents-to-check`, `finance-order-payments-accounts`, `imports-identity-left-out`, `imports-job`, `integration-health`, `inventory-home`, `settings-pipelines`, `procurement-vendors`, `count-to-count`, `subsidy-tab`, `warranty-list` and, with its taller page, `stock-hubs`.
+  - `dispatch-sheet` and `field-arrival` gain R2's Record a return and Log leftovers buttons on a delivered dispatch.
+  - `dispatch-picking` moves its lines down by the gap of R2's empty leftover stock wrapper. It matches R2's own J8-prep picture exactly, apart from HP1's Help button in the top bar.
+  - `tax-rates` and `tax-rates-one-company` gain R2's seed items' rates. `price-master-executive` and `price-master-read-only` widen the Item column by a few pixels for R2's longer item names.
+  - `stock-hubs` gains the godown's JQ-01 and JS-01 bins.
+  - `home-accounts`, `home-executive`, `home-general-manager` and `inventory-home-gm-view` gain the Returns and Leftover stock cards in "Where to go".
+  - `returns-list`, `returns-sheet-received` and `surplus-list` (R2's own) gain HP1's Help button in the top bar.
+- Phone: 12 pictures changed, each taller and nothing else:
+  - `catalogue-items`, `catalogue-read-only`, `price-master-executive` and `price-master-read-only` (+2,304 px for R2's nine seed items);
+  - `tax-rates` and `tax-rates-one-company` (+1,830 px for their rates);
+  - `field-arrival` (+68, the two buttons) and `stock-hubs` (+144, the two bins);
+  - `home-accounts`, `home-executive`, `home-general-manager` and `inventory-home-gm-view` (+220, the two cards).
+  - The sizes agree with R2's own J8-prep pictures on top of H4's.
+
+**For the lead**
+- On a draft dispatch with no leftover stock, the picking page keeps an empty wrapper of R2's above the lines, about 19 px of gap. It was there in R2's reviewed pictures, and I left it, since the merge did not cause it.
+- The notes in the entry above stand.
+
+**Commits since the entry above:**
+- fixes: `d0d1a8f1d` (the dialog) and `3d14f1e69` (the journey);
+- merges: `5148c6f9b` and `0213a1013`;
+- pictures, each committed before its verify run: `69453acdf`, `fbc082bef` and `3f58b248e`; all three verified with nothing left to commit;
+- and this entry ("report: r2-returns-surplus ahead-prep blocked").
+
+All are pushed to `prep/r2-returns-surplus` only.
+**Final tree** of `3f58b248e`, on which part 4 and the verify runs ran: `a29bec61a0943c654b6f01687ce838127cfd29ad`.
 
 ## Review
 
