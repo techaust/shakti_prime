@@ -5,6 +5,7 @@ import {
   ErrorEnvelope,
   type ApiEndpointId,
   type ConnectorBatchAnswer,
+  type ConnectorReleaseAnswer,
   type ConnectorCursorResponse,
   type ConnectorHeartbeatRequest,
   type ConnectorHeartbeatResponse,
@@ -15,8 +16,8 @@ import type { Settings } from './settings';
 import { signedHeaders } from './signing';
 
 /**
- * The connector's calls to the BOS (docs/06-api.md §3.5): `cursor`, `batches`, `snapshot` and
- * `heartbeat`, each signed with the connector's key. A batch and a snapshot carry the
+ * The connector's calls to the BOS (docs/06-api.md §3.5): `cursor`, `batches`, `snapshot`,
+ * `heartbeat` and `release`, each signed with the connector's key. A batch and a snapshot carry the
  * `Idempotency-Key` stored with them in the outbox, so a resend after a lost answer is applied once.
  * A call that fails on the network, times out, meets a server error or gets an answer it cannot
  * read is retried briefly with a doubling wait; after that the BOS counts as not answering until
@@ -123,6 +124,19 @@ export class BosClient {
 
   sendSnapshot(row: { body: string; idempotencyKey: string }): Promise<ConnectorSnapshotResponse> {
     return this.call('connector.snapshot', ConnectorAnswers.snapshot, row);
+  }
+
+  /**
+   * TC4: the latest release the BOS names, or undefined before the first (`tally_no_release`). The
+   * caller trusts none of it until the signature verifies.
+   */
+  async release(): Promise<ConnectorReleaseAnswer | undefined> {
+    try {
+      return await this.call('connector.release', ConnectorAnswers.release, {});
+    } catch (error) {
+      if (error instanceof BosRefused && error.reason === 'tally_no_release') return undefined;
+      throw error;
+    }
   }
 
   private async call<T>(

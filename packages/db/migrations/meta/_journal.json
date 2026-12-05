@@ -2780,6 +2780,27 @@
       "when": 1796377822981,
       "tag": "0396_hr4_salary_sheet_issue_window",
       "breakpoints": true
+    },
+    {
+      "idx": 397,
+      "version": "7",
+      "when": 1796377823981,
+      "tag": "0397_tc4_connector_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 398,
+      "version": "7",
+      "when": 1796377824981,
+      "tag": "0398_tc4_connector_releases_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1796377825981,
+      "tag": "0399_tc4_update_folder_unsafe",
+      "breakpoints": true
     }
   ]
 }

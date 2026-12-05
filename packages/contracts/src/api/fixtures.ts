@@ -789,8 +789,7 @@ export const API_FIXTURES: Record<
   'connector.release': {
     response: {
       version: '1.3.2',
-      minimumVersion: '1.2.0',
-      url: 'https://shaktiprime.com/releases/tally-connector/1.3.2/ShaktiTallyConnector.msi',
+      url: 'https://github.com/techaust/shakti_prime/releases/download/tally-connector-v1.3.2/shakti-tally-connector.exe',
       sha256: 'ab'.repeat(32),
       signature: Buffer.alloc(64, 9).toString('base64'),
       publishedAt: '2026-09-20T09:00:00.000Z',
@@ -976,7 +975,9 @@ export const API_FIXTURES: Record<
           entityId: 1,
           company: 'Shakti Supreme 2026-27',
           connectorVersion: '1.3.2',
+          latestVersion: '1.3.2',
           updateAvailable: false,
+          updateFailed: null,
           lastHeartbeatAt: '2026-09-27T05:05:00.000Z',
           lastBatchAt: '2026-09-27T05:01:12.000Z',
           queueDepth: 0,

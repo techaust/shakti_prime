@@ -1,4 +1,5 @@
 import {
+  compareSemver,
   ConnectorCursorQuery,
   ConnectorHeaders,
   ConnectorHeartbeatResponse,
@@ -13,6 +14,7 @@ import {
   findTallyConnector,
   openConnectorKeys,
   ingestTallyBatch,
+  readLatestTallyRelease,
   readTallyCursor,
   recordTallyHeartbeat,
   recordTallySnapshot,
@@ -386,9 +388,19 @@ export async function tallySnapshotRoute(
   }
 }
 
+/** The latest release published, read as the connector itself; undefined before the first. */
+function latestRelease(connectorId: string, entityIds: number[], requestId: string) {
+  return executeQuery(
+    tallyConnectorPrincipal(connectorId, entityIds),
+    { entityIds, requestId },
+    (ctx) => readLatestTallyRelease(ctx),
+    { name: 'readLatestTallyRelease' },
+  );
+}
+
 /**
- * `POST /api/v1/connector/tally/heartbeat`. The BOS publishes no connector release until TC4, so
- * the latest version is the one the connector runs and no update is offered.
+ * `POST /api/v1/connector/tally/heartbeat`. The answer names the latest release published (TC4), or
+ * the version the connector runs before the first, and whether it is newer.
  */
 export async function tallyHeartbeatRoute(
   request: Request,
@@ -408,11 +420,13 @@ export async function tallyHeartbeatRoute(
       { heartbeat: parsed.value },
       deps.options({ client: clientMeta(request.headers) }),
     );
+    const running = parsed.value.connectorVersion;
+    const latest = (await latestRelease(check.connectorId, entityIds, requestId))?.version;
     return answer(
       ConnectorHeartbeatResponse.parse({
         serverTime: deps.now().toISOString(),
-        latestVersion: parsed.value.connectorVersion,
-        updateAvailable: false,
+        latestVersion: latest ?? running,
+        updateAvailable: latest !== undefined && compareSemver(latest, running) > 0,
       }),
       requestId,
     );
@@ -422,13 +436,23 @@ export async function tallyHeartbeatRoute(
 }
 
 /**
- * `GET /api/v1/connector/tally/release`: the signed release manifest for the connector's
- * self-update. The BOS publishes none until TC4, so a verified connector is answered that there
- * is no release (`not_found`), and keeps the version it runs.
+ * `GET /api/v1/connector/tally/release`: the latest release published (TC4), only to a verified
+ * connector; `not_found` (`tally_no_release`) before the first. The connector trusts none of it
+ * until the signature verifies with the release key it was built with.
  */
 export async function tallyReleaseRoute(request: Request, deps: TallyRouteDeps): Promise<Response> {
   const requestId = incomingRequestId(request.headers);
   const check = await verified(request, requestId, HEARTBEAT_MAX_BYTES, deps);
   if (!check.ok) return check.response;
-  return fail('not_found', requestId, 'tally_no_release');
+  try {
+    const release = await latestRelease(
+      check.connectorId,
+      check.auth.companies.map((c) => c.entityId),
+      requestId,
+    );
+    if (release === undefined) return fail('not_found', requestId, 'tally_no_release');
+    return answer(release, requestId);
+  } catch (error) {
+    return failed(error, requestId, 'tally.release_failed', check.connectorId);
+  }
 }
