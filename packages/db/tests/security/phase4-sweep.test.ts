@@ -755,8 +755,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   // HR4's month for the CA: the attendance it counts and the claims a version took, read only by a
   // person with `hr.export` in the company (`app.salary_sheet_caller()`), never an agent or a voice
-  // session.
-  // HR4's check asks for a person who is a user (app.request_is_person()): the fixture's owner.
+  // session. The control is the fixture's owner: `app.request_is_person()` reads a person's own
+  // principal row, which a sweep principal's fresh id has not.
   'app.salary_sheet_attendance(smallint,date)': {
     of: 'HR4',
     people: true,
