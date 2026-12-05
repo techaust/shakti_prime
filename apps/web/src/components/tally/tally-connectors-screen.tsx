@@ -17,7 +17,7 @@ import { momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
-import { ReadAgainDialog } from './read-again-dialog';
+import { ReadAgainButton } from './read-again-button';
 
 interface Company {
   id: number;
@@ -320,7 +320,7 @@ function ConnectorCard({
                 {live ? (
                   <div className="flex flex-wrap gap-2">
                     {/* G5: Tally restored from a backup, the company read again (INCIDENTS §25). */}
-                    <ReadAgainDialog
+                    <ReadAgainButton
                       connectorId={connector.id}
                       entityId={m.entityId}
                       tallyCompany={m.tallyCompany}
