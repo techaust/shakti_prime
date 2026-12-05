@@ -279,9 +279,13 @@ async function workingSet(
     jobs.push(await fx.job({ assignees: [engineer.userId], steps }));
   }
   const finished = jobs.slice(12).map((j) => j.id);
-  await asMigrator(
-    (m) => m`update projects set state = 'completed', state_changed_at = now() - interval '2 days'
-             where id = any (${finished}::uuid[])`,
+  // A made-up finish, outside the project's own commands, so the projects guard is set aside.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update projects set state = 'completed', state_changed_at = now() - interval '2 days'
+                where id = any (${finished}::uuid[])`;
+    }),
   );
   const slots: string[] = [];
   for (let day = -7; day < 7; day += 1) {
