@@ -1,6 +1,6 @@
 {
-  "id": "b31c6d62-8acd-42e4-a8d4-c7f927b1a67c",
-  "prevId": "8825e032-fba5-4c52-b69a-2e8e5bc7265e",
+  "id": "7edf0067-35fb-446e-a733-5ed3b4ede342",
+  "prevId": "df70779e-b442-4e2d-80b2-377c332aaf37",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13716,38 +13716,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "files_field_checking_idx": {
-          "name": "files_field_checking_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and \"files\".\"status\" in ('pending', 'scanning', 'scanned', 'not_scanned', 'masked')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "files_field_refused_idx": {
-          "name": "files_field_refused_idx",
-          "columns": [
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and \"files\".\"status\" = 'rejected'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -20491,49 +20459,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "last_synced_at": {
-          "name": "last_synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sync_failures": {
-          "name": "sync_failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "sync_failing_since": {
-          "name": "sync_failing_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "photos_waiting": {
-          "name": "photos_waiting",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "oldest_photo_at": {
-          "name": "oldest_photo_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "commands_waiting": {
-          "name": "commands_waiting",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status_reported_at": {
-          "name": "status_reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "revoked_at": {
           "name": "revoked_at",
           "type": "timestamp with time zone",
@@ -20699,14 +20624,6 @@
         "mobile_devices_revoked_reason_check": {
           "name": "mobile_devices_revoked_reason_check",
           "value": "\"mobile_devices\".\"revoked_reason\" in ('signed_out', 'revoked', 'refresh_reused', 'password_changed', 'role_changed', 'suspended', 'totp_reset', 'totp_enrolled')"
-        },
-        "mobile_devices_sync_failures_check": {
-          "name": "mobile_devices_sync_failures_check",
-          "value": "\"mobile_devices\".\"sync_failures\" >= 0 and (\"mobile_devices\".\"sync_failures\" = 0) = (\"mobile_devices\".\"sync_failing_since\" is null)"
-        },
-        "mobile_devices_field_status_check": {
-          "name": "mobile_devices_field_status_check",
-          "value": "(\"mobile_devices\".\"status_reported_at\" is null) = (\"mobile_devices\".\"photos_waiting\" is null)\n          and (\"mobile_devices\".\"status_reported_at\" is null) = (\"mobile_devices\".\"commands_waiting\" is null)\n          and (\"mobile_devices\".\"photos_waiting\" is null or \"mobile_devices\".\"photos_waiting\" >= 0)\n          and (\"mobile_devices\".\"commands_waiting\" is null or \"mobile_devices\".\"commands_waiting\" >= 0)\n          and (\"mobile_devices\".\"oldest_photo_at\" is null or coalesce(\"mobile_devices\".\"photos_waiting\", 0) > 0)"
         },
         "mobile_devices_revoked_pair_check": {
           "name": "mobile_devices_revoked_pair_check",
@@ -40138,6 +40055,178 @@
         "tally_connector_companies_name_check": {
           "name": "tally_connector_companies_name_check",
           "value": "char_length(\"tally_connector_companies\".\"tally_company\") between 1 and 120 and \"tally_connector_companies\".\"tally_company\" = btrim(\"tally_connector_companies\".\"tally_company\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.tally_connector_releases": {
+      "name": "tally_connector_releases",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "download_url": {
+          "name": "download_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "tally_connector_releases_published_by_idx": {
+          "name": "tally_connector_releases_published_by_idx",
+          "columns": [
+            {
+              "expression": "published_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "tally_connector_releases_published_by_principals_id_fk": {
+          "name": "tally_connector_releases_published_by_principals_id_fk",
+          "tableFrom": "tally_connector_releases",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "published_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "tally_connector_releases_version_unique": {
+          "name": "tally_connector_releases_version_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "tally_connector_releases_version_check": {
+          "name": "tally_connector_releases_version_check",
+          "value": "\"tally_connector_releases\".\"version\" ~ '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$'"
+        },
+        "tally_connector_releases_url_check": {
+          "name": "tally_connector_releases_url_check",
+          "value": "\"tally_connector_releases\".\"download_url\" = 'https://github.com/techaust/shakti_prime/releases/download/tally-connector-v'\n            || \"tally_connector_releases\".\"version\" || '/shakti-tally-connector.exe'"
+        },
+        "tally_connector_releases_sha256_check": {
+          "name": "tally_connector_releases_sha256_check",
+          "value": "\"tally_connector_releases\".\"sha256\" ~ '^[0-9a-f]{64}$'"
+        },
+        "tally_connector_releases_signature_check": {
+          "name": "tally_connector_releases_signature_check",
+          "value": "\"tally_connector_releases\".\"signature\" ~ '^[A-Za-z0-9+/]{86}==$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.tally_connector_update_reports": {
+      "name": "tally_connector_update_reports",
+      "schema": "",
+      "columns": {
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "problem": {
+          "name": "problem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "tally_connector_update_reports_connector_id_tally_connectors_id_fk": {
+          "name": "tally_connector_update_reports_connector_id_tally_connectors_id_fk",
+          "tableFrom": "tally_connector_update_reports",
+          "tableTo": "tally_connectors",
+          "columnsFrom": [
+            "connector_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "tally_connector_update_reports_version_check": {
+          "name": "tally_connector_update_reports_version_check",
+          "value": "\"tally_connector_update_reports\".\"version\" ~ '^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$'"
+        },
+        "tally_connector_update_reports_problem_check": {
+          "name": "tally_connector_update_reports_problem_check",
+          "value": "\"tally_connector_update_reports\".\"problem\" in ('bad_url', 'bad_signature', 'download_failed', 'too_large', 'wrong_hash',\n                           'folder_unsafe', 'failed_to_start', 'no_heartbeat', 'rolled_back')"
         }
       },
       "isRLSEnabled": false

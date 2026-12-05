@@ -2,16 +2,15 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { BosClient } from './client';
+import { isSea } from 'node:sea';
 import { ConfigError, environmentFromProcess, readConfig } from './config';
 import { createFileLog, errorKind, logId } from './log';
 import { MESSAGES } from './messages';
-import { Outbox } from './outbox';
-import { Scheduler } from './scheduler';
+import { RELEASE_PUBLIC_KEYS } from './release-key';
+import { runService } from './service';
 import { CONNECTOR_VERSION, SETTINGS } from './settings';
 import { runSetup, type Prompter } from './setup';
-import { Syncer } from './sync';
-import { TallyReader } from './tally/reader';
+import { TRIAL_ENV } from './updater';
 
 /**
  * The connector's entry point, packaged as one Windows executable and run by WinSW as a service
@@ -104,6 +103,10 @@ function terminalPrompter(): Prompter {
   };
 }
 
+/**
+ * The service: ends with 0 when stopped, or with `RESTART_EXIT_CODE` when a new version, or the last
+ * good one, is to start, which WinSW's `onfailure` does (TC4).
+ */
 async function run(): Promise<number> {
   const where = paths();
   const env = environmentFromProcess();
@@ -119,36 +122,23 @@ async function run(): Promise<number> {
     }
     throw error;
   }
-  const outbox = new Outbox(where.outbox);
-  const reader = new TallyReader({ url: tallyUrl(), settings: SETTINGS, log });
-  const client = new BosClient({
-    baseUrl: config.bosUrl,
-    connectorId: config.connectorId,
-    key: config.key,
-    settings: SETTINGS,
-    log,
+  const stopped = new Promise<void>((resolve) => {
+    process.once('SIGINT', resolve);
+    process.once('SIGTERM', resolve);
   });
-  const syncer = new Syncer({
-    companies: config.companies,
-    reader,
-    client,
-    outbox,
+  const trial = process.env[TRIAL_ENV];
+  return runService({
+    config,
+    outboxPath: where.outbox,
+    tallyUrl: tallyUrl(),
     log,
     settings: SETTINGS,
+    // Only the packaged executable replaces itself; `node main.ts` on a developer's machine never.
+    executable: isSea() ? process.execPath : undefined,
+    trialMarker: trial === undefined || trial === '' ? undefined : trial,
+    publicKeys: RELEASE_PUBLIC_KEYS,
+    stopped,
   });
-  const scheduler = new Scheduler(syncer, SETTINGS, log);
-  scheduler.start();
-  await new Promise<void>((resolve) => {
-    const stop = () => {
-      void scheduler.stop().finally(() => {
-        outbox.close();
-        resolve();
-      });
-    };
-    process.once('SIGINT', stop);
-    process.once('SIGTERM', stop);
-  });
-  return 0;
 }
 
 export async function main(argv: readonly string[]): Promise<number> {
