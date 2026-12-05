@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 05-12-2026 04:29 UTC
+updated: 05-12-2026 06:03 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -274,3 +274,11 @@ run_file: docs/runs/phase3/inbox-identity-mask.md
 wait_for: report: inbox-identity-mask done
 done_when: review: inbox-identity-mask done
 note: Tier A review of seat 2's build (another seat's work). Read the brief and the report, then the diff from origin/main (the pnpm-workspace.yaml lines are #385's glob entry, merged in). Check hardest: (1) nothing a worker reads is masked: wa_id, from, message ids, phone and email answers, timestamps and amounts, and a 12-digit Indian mobile (91 followed by ten digits) that passes the Verhoeff check is never touched outside a typed-text path; (2) every free-text path the workers read is covered (read the WhatsApp worker and the two lead importers yourself, not only the report's list), including message types the worker ignores; (3) the signature check, the sha256 and the event id still read the raw delivery; (4) Process again and the importers work on the masked payload; (5) no log line, Sentry event or audit row carries payload text; (6) Exotel and LiveKit really carry no typed text. Run pnpm test:security and the web unit tests on your own Postgres, through heavy.sh. Write the findings table into the Review section and commit "review: inbox-identity-mask done". At most 1 agent on this seat.
+
+lane: 389
+role: review
+branch: fix/inbox-identity-mask
+run_file: docs/runs/phase3/inbox-identity-mask.md
+wait_for: report: inbox-identity-mask fixes
+done_when: review: inbox-identity-mask re-checked
+note: Re-check of seat 2's fix round on your four findings (the diff since your review commit). Check hardest finding 1: the stored checksum and WhatsApp's fallback event id are sha256 of the stored (masked) payload text, one serialisation for both; a repeat delivery with a typed number finds its row; your oracle script, run against the new rows, finds no candidate; nothing else stored or logged is derived from the raw bytes. Then 2 to 4 as the lead decided (echo and history paths; nested Flow answers; a "+" number in a lead-form answer kept, a bare 12-digit run masked). Run pnpm test:security and the web unit tests through heavy.sh on a fresh database. Add a "Re-check" heading under Review with each finding's state and evidence, and commit "review: inbox-identity-mask re-checked". At most 1 agent on this seat.
