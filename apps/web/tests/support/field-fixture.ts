@@ -108,7 +108,7 @@ export async function fieldFixture(prefix: string, entityId: number): Promise<Fi
         values (${priceList}, ${tierId('dealer')}, ${entityId}, ${9400 + (Number.parseInt(prefix.slice(-2), 16) % 90)},
                 '2090-01-01', now())`;
       await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
-        values (${hub}, ${`G4${inLetters(hub.slice(-4)).toUpperCase()}`}, 'G4 field hub', 'godown', '08',
+        values (${hub}, ${`G4${inLetters(`${prefix.slice(-2)}${hub.slice(-2)}`).toUpperCase()}`}, 'G4 field hub', 'godown', '08',
                 '302001', ${office.id})`;
     }),
   );

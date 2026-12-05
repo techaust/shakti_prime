@@ -5,7 +5,6 @@
 // idempotency key each, a cursor and batches of 100. It never imports apps/field: the import
 // fences keep the apps apart, and the app's own engine is proved by its jest suites.
 import {
-  newId,
   SyncPullResponse,
   SyncPushResponse,
   type Principal,
@@ -21,7 +20,11 @@ import type { Auth } from '../../src/auth/create-auth';
 import { authDeviceStore } from '../../src/auth/mobile-devices';
 import { parseMobileKeys, type MobileKeys } from '../../src/auth/mobile-keys';
 import type { MobileRouteDeps } from '../../src/auth/mobile-routes';
-import { refreshTokenHash, signMobileAccessToken } from '../../src/auth/mobile-tokens';
+import {
+  newRefreshToken,
+  refreshTokenHash,
+  signMobileAccessToken,
+} from '../../src/auth/mobile-tokens';
 import type { Env } from '../../src/realtime/keys';
 import { syncPullRoute, syncPushRoute, type SyncRouteDeps } from '../../src/sync/routes';
 
@@ -100,7 +103,7 @@ export async function signInPhone(
   person: { userId: string; roleKey: StaffRoleKey; entityIds: readonly number[] },
 ): Promise<SignedInPhone> {
   const deviceId = crypto.randomUUID();
-  const refreshToken = `g4-refresh-${newId()}`;
+  const refreshToken = newRefreshToken();
   const now = new Date();
   await authDeviceStore.signIn({
     userId: person.userId,
@@ -238,14 +241,22 @@ export class FieldPhone {
 
   /** Sends one batch with its own idempotency key; the answer as the route gave it. */
   async pushBatch(
-    commands: readonly SyncCommand[],
+    commands: readonly RecordedCommand[],
     batchKey: string,
   ): Promise<{ status: number; body: unknown }> {
+    // What the app sends: the command alone, without the script's own note of its project.
+    const sent: SyncCommand[] = commands.map((c) => ({
+      id: c.id,
+      name: c.name,
+      input: c.input,
+      idempotencyKey: c.idempotencyKey,
+      clientTime: c.clientTime,
+    }));
     const response = await syncPushRoute(
       new Request(`${FIELD_ISSUER}/api/v1/sync/push`, {
         method: 'POST',
         headers: this.headers({ 'content-type': 'application/json', 'idempotency-key': batchKey }),
-        body: JSON.stringify({ commands: commands.map(({ projectId: _p, ...c }) => c) }),
+        body: JSON.stringify({ commands: sent }),
       }),
       this.deps(),
     );
