@@ -200,6 +200,10 @@ begin
   select coalesce(pg_catalog.max(c.generation), 0) into v_generation
     from public.tally_cursors c
    where c.entity_id = p_entity and c.tally_company = p_company;
+  -- Never read again: no stored row can be of an earlier reading.
+  if v_generation = 0 then
+    return;
+  end if;
   return query
     with r as (
       select * from jsonb_to_recordset(p_rows) as r(guid text, type text, type_name text,
@@ -212,12 +216,14 @@ begin
              v.is_optional, v.payload_json
         from public.tally_vouchers v
        where v.entity_id = p_entity and v.tally_company = p_company
+         and v.guid in (select r.guid from r)
       union all
       select v.guid, v.generation, v.type, v.type_name, v.voucher_no, v.voucher_date,
              v.party_name, v.party_gstin, v.buyer_order_no, v.amount, v.is_cancelled,
              v.is_optional, v.payload_json
         from public.tally_purchase_vouchers v
        where v.entity_id = p_entity and v.tally_company = p_company
+         and v.guid in (select r.guid from r)
     )
     select s.guid,
            (s.type, s.type_name, s.voucher_no, s.voucher_date, s.party_name, s.party_gstin,
