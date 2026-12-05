@@ -119,6 +119,12 @@ export type ShadowSampleAgreement = z.infer<typeof ShadowSampleAgreementSchema>;
 export const SampleFactsSchema = LeadQualificationFactsSchema.omit({ discomConsumerNo: true });
 export type SampleFacts = z.infer<typeof SampleFactsSchema>;
 
+/** G6: one line of a quote in a sample: the catalogue name it carries and the quantity. */
+export const SampleQuoteLineDto = z
+  .object({ name: z.string().nullable(), qty: z.string() })
+  .strict();
+export type SampleQuoteLineDto = z.infer<typeof SampleQuoteLineDto>;
+
 /** The agent's proposal, by what it proposes. */
 export const ShadowSampleDraftDto = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('reply'), text: z.string() }).strict(),
@@ -139,6 +145,19 @@ export const ShadowSampleDraftDto = z.discriminatedUnion('kind', [
       occasion: z.string().nullable(),
     })
     .strict(),
+  // G6: the Sizing & Quote agent's and the Orchestrator's proposals (point 11).
+  z.object({ kind: z.literal('quote'), lines: z.array(SampleQuoteLineDto).max(100) }).strict(),
+  z
+    .object({
+      kind: z.literal('visit'),
+      startsAt: z.iso.datetime().nullable(),
+      endsAt: z.iso.datetime().nullable(),
+      engineerName: z.string().nullable(),
+      crewName: z.string().nullable(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('documents'), stepKey: z.string().nullable() }).strict(),
+  z.object({ kind: z.literal('alert'), stepKey: z.string().nullable() }).strict(),
 ]);
 export type ShadowSampleDraftDto = z.infer<typeof ShadowSampleDraftDto>;
 
@@ -172,6 +191,24 @@ export const ShadowSampleDidDto = z.discriminatedUnion('kind', [
       at: z.iso.datetime(),
     })
     .strict(),
+  // G6: a person's own quote on the lead, visit for the step, or request for the step's papers.
+  z
+    .object({
+      kind: z.literal('quote'),
+      lines: z.array(SampleQuoteLineDto).max(100),
+      at: z.iso.datetime(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('visit'),
+      startsAt: z.iso.datetime(),
+      engineerName: z.string().nullable(),
+      crewName: z.string().nullable(),
+      at: z.iso.datetime(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('documents'), at: z.iso.datetime() }).strict(),
 ]);
 export type ShadowSampleDidDto = z.infer<typeof ShadowSampleDidDto>;
 
@@ -182,6 +219,8 @@ export const ShadowSampleItemDto = z
     actionType: z.string(),
     createdAt: z.iso.datetime(),
     opportunityId: IdSchema.nullable(),
+    /** G6: the project an Orchestrator proposal is about; null for a lead's. */
+    projectId: IdSchema.nullable(),
     accountId: IdSchema.nullable(),
     customerName: z.string().nullable(),
     /** The customer's message a reply answered, masked as stored; null for a file or another type. */
@@ -214,3 +253,25 @@ export const ShadowSampleDto = z
   })
   .strict();
 export type ShadowSampleDto = z.infer<typeof ShadowSampleDto>;
+
+/**
+ * G6 (docs/runs/phase6/g6-phase6-exit.md point 11): the shadow figures of the Sizing & Quote agent
+ * and the Project Orchestrator for one company and period, as the Co-pilot's report shows its
+ * proposals: per action type how they ended and how people's own work compares, the output
+ * filter's refusals by reason, and (the Sizing agent's, which works on leads) the AI spend per
+ * lead. An SLA alert has nothing of people's to compare with, so its proposals stay open.
+ */
+export const AgentShadowFiguresDto = z
+  .object({
+    entityId: EntityIdSchema,
+    from: Day,
+    to: Day,
+    proposals: z.array(AgentProposalFiguresDto),
+    filtered: z.array(AgentRefusalCountDto),
+    /** Whether the figures compare with what people did (the viewer reads the audit trail). */
+    compared: z.boolean(),
+    /** The agent's AI spend per lead; null for an agent that works on projects. */
+    spend: AgentSpendPerLeadDto.nullable(),
+  })
+  .strict();
+export type AgentShadowFiguresDto = z.infer<typeof AgentShadowFiguresDto>;

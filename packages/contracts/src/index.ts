@@ -8,6 +8,8 @@ export * from './agent-principals';
 export * from './agents';
 // G6: the live-model eval runs' cap, pass rule and summary lines.
 export * from './agent-evals';
+// G6: the runs and traces an Executive reads (docs/runs/phase6/g6-phase6-exit.md point 10).
+export * from './agent-traces';
 export * from './triage';
 export * from './copilot';
 // AG3: the Chief of Staff's morning briefing.
