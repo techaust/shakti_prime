@@ -370,6 +370,33 @@ From the early check (`79131d016`) to `394c9a2e0` and this report; no further me
 
 **Files G3 and G4 both touch** (in addition to the early check's list): `docs/runbooks/incidents.md` (the header line and contents, sections appended), `docs/13-client-packs/exit-gate-actions.md` (the intro, contents and sections appended), `docs/runbooks/deploy.md` (a block after the Phase 2 thresholds), `docs/04-architecture-appendix/readme.md` (one row), `docs/07-security.md`, `docs/09-testing.md` and `docs/05-database.md` (one paragraph or row each), and `docs/data/erd.md` and `data-dictionary.md` (generated headers, to regenerate after renumbering). The web sweep adds no shared file.
 
+### 05-12-2026, seat 1: fixes (cloud VM, worktree `g3-phase3-exit`, Postgres 54331, app 3031)
+The fix round on the review at `849f117f7`, lane 403; commits `e42463c1d`, `4f3d460d6`, `457993405` and this report. No merge of `main`. The slot's database was recreated empty by the lead, then migrated and seeded (`pnpm db:migrate`, `pnpm db:seed`) before the suites. Model and effort: Opus 5.5 (`claude-opus-5-5`) at high.
+
+**Fixed:**
+- **1** (`e42463c1d`): `runPhase3Alerts` raises the count alerts (`stock.eway_lapsed`, `stock.reservations_lapsing`, `stock.backorder_old`) first, then runs the ledger check on its own; a failed check is logged and thrown as before (the jobs check reports it as `job.problem` for `phase3-alerts`) without keeping the day, so the next hour tries it again. The unit test `raises the count alerts though the ledger check fails, and keeps the check due` replaces the old one: the ledger read rejects, the three count alerts still fire, the check stays due, and an hour later a good run raises only `stock.ledger_mismatch` and keeps the day. INCIDENTS §24 says the other three alerts are raised before the check runs.
+- **2** (`4f3d460d6`), as the lead decided: `stock-audit.md` step 5 has an Executive open the review, check each difference's value and approve; step 6 the Inventory Manager posts; step 8 Accounts reads the posted count's values afterwards on **Inventory overview** › **Stock reports** › **Stock movements** (the company, the count's day, the reason **Stock count**), the report that shows values to holders of `finance.cost.read`. The For line and the sign-off rows follow the same roles (Counted: Store Manager; Reviewed and posted: Inventory Manager; Values checked and approved: Executive; Posted values read: Accounts). exit-gate-actions §9's last row says the same.
+- **4** (`457993405`): the sweep's flows run the notify command as the workers principal for `procurement.po.sent`, `procurement.po.drafted` (from reorder), `inventory.reservation.expiring` (an order still holding its unit) and `inventory.dispatch.departed`, to real people of the company; "no notice" now requires a `po_mail_not_sent` among the Phase 3 notices it scans.
+- **5** (`457993405`): the query sweep counts answers per read and fails on a read no principal answered or that answered only empty (nothing, empty lists, or a page whose lists are all empty; a row with an id is a record). Its first run named ten reads that answered only empty; the flows now make what each lists: a vendor contact and an order mailed to it (`purchaseOrderMailTo`), a tracked unit on a draft transfer (`resolveDispatchScan`), a project of the order owned by the sweep's Field Engineer (`readJobDispatches`), leftover stock from a second delivery (`listSurplus`, `listSurplusSuggestions`), a reorder rule, an order holding its unit (`listReservations`), a transfer on the road with its e-way bill lapsing in two hours (`listLapsingDispatches`), and a stock check of March 1994 recorded by Accounts (`listStockValuationChecks`, `readStockValuationHistory`; removed before and after the file). `sessions()` is built once, so the project's owner is the same principal in every test.
+- **6** (`4f3d460d6`): SECURITY line 504 reads as the review worded it.
+- **7** (`e42463c1d`): the thresholds' comment in `phase3-alerts.ts` points to DEPLOY §1 step 8.
+
+**Left to the lead:** finding 3 (take G4's `sweep.ts` and export block at integration) and the migration's renumbering.
+
+**Follow-up for the owner:** H3: open the review's values to Accounts. Today Accounts reads a count's values only after it is posted, on the Stock movements report.
+
+**Checks** (on `457993405`, the code as reported; every command through `heavy.sh`):
+- `pnpm exec turbo run test:security --concurrency=1 --force --filter=@shakti/domain --filter=web`: 3 tasks successful; domain 170 files, 2,536 passed; web 64 files, 665 passed, 2 skipped.
+- `tests/security/phase3-isolation.test.ts` alone: 10 passed (the first run with the per-read count failed on the ten reads above, as intended).
+- Unit tests, `turbo run test --concurrency=1 --force --filter=web --filter=@shakti/domain`: domain 160 files, 4,174 passed; web 218 files, 1,590 passed, 1 skipped (`phase3-alerts.test.ts` and `query-names.test.ts` among them).
+- `pnpm --filter web typecheck` and `pnpm --filter @shakti/domain typecheck`: no error; `pnpm exec eslint apps/web/src/workers packages/domain/tests/security --max-warnings 0`: no problem; `pnpm format:check`: all matched files use Prettier code style.
+- `python3 tools/integration/check-doc-links.py`: bad 69, none in a document this round changed; the two new ones are the Review section's `file:line` citations (`stock-audit.md:23-24`, `07-security.md:504`), read by the checker as paths.
+
+**Decisions the lane note did not settle:**
+- Accounts' place in the audit is the Stock movements report filtered by the reason Stock count, the one screen on `main` where Accounts reads the posted count's values.
+- The sweep's empty test treats a row with an `id` as a record, so a sheet or a challan with empty sub-lists counts, and a page with only empty lists does not.
+- The mail read uses a second order sent by email through the commands (the fixture's order was sent by hand, and a sent order cannot be changed); the valuation check uses March 1994 for company 2, outside every other file's months.
+
 ## Review
 
 ### 05-12-2026, slice reviewer (cloud VM, worktree `g3-phase3-exit`, Postgres 54331)
