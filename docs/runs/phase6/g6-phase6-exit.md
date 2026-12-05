@@ -333,8 +333,6 @@ Shared registration points take one line or one block each, kept together under 
 
 **Not yet done (after the early check):** points 10 onwards (the traces screens, the runbooks, the alert wiring documents, the exit-gate checklist), and the journeys, the `js-budget` measures and the final whole-repository `pnpm lint`.
 
-## Review
-
 ### Done, 05-12-2026, a seat (cloud session, Opus 5.5 at high)
 
 The lead's `continue` accepted decisions 1 to 7, chose option (a) for the Chief's filter (`CHIEF_OPEN_FINDINGS` kept exactly as pushed; the lead builds `fix/chief-filter-imperatives`) and confirmed points 10 and 11. Points 10 to 14 are built. No migration was needed: every plan below runs on existing indexes. `main` has moved since the early check's merge (to `568565d4e`, H4, R2 and HR4 among others); it was not taken in again, for the lead's integration.
@@ -441,11 +439,12 @@ G2's figures ran at 125 to 133 ms on the same volume. The traces are purged afte
 7. **Runbook wording.** Each step names a label in `en.json` (Stop, Stop all agents, Let it run, Cancel task, Change details, Assign lead, Not the same, Withdraw, Cancel visit, "Not needed: tell us why", Sign off, Let it act on its own) or a screen on this branch (Runs, Sizing report, Orchestrator report).
 
 **For the lead and the owner:**
-- **The nightly ceiling (for the pull request body, not code beyond `AGENT_EVAL_RULE`):** at most 7 × ₹50 = ₹350 a night, about ₹10,500 a month, plus one run per pull request that touches the eval paths.
+- **The nightly ceiling (for the pull request body, not code beyond `AGENT_EVAL_RULE`):** at most 7 × ₹50 = ₹350 a night, about ₹10,500 a month. On top of that, each pull request that touches the eval paths costs up to ₹350 for every push to it (its own `pull_request` run) and for every time the merge workflow takes `main` into it (a dispatched run), so with N such pull requests open, each merge to `main` can cost up to N × ₹350 (fix round, finding 8).
 - **The owner's settings:**
   - the repository secrets `ANTHROPIC_API_KEY` and `SENTRY_DSN` (DEPLOY §1 step 4);
   - the Sentry rule *Agent alerts* (step 8);
-  - `checks-ok` on the pull request (two workflows and two `scripts` blocks).
+  - `checks-ok` on the pull request (three workflows, two `scripts` blocks and the agents' eval files, which are checks files since the fix round).
+- **After G6 merges (fix round, finding 5):** no pull request that touches an eval path merges until the owner's `ANTHROPIC_API_KEY` exists and an *Agent evals* run on its own head passes. A run that failed for the missing key stays failed: once the key is set, re-run that pull request's failed run (`gh run rerun <id>`, INCIDENTS §21 step 2); a run started on `main` does not count for it. This includes the lead's `fix/chief-filter-imperatives` if it touches `chief-sets.ts`.
 - **The client's questions:**
   - **The cash floor per company** for the Chief's cash check (`WORKSHOP_DEFAULTS.briefing.cashFloorRupeesByCompany`, empty) is not in the workshop pack yet, and G6 may not add it there. Its row in §9 names it.
   - The SLA days (PROJ-6) await the project manager.
@@ -456,6 +455,57 @@ G2's figures ran at 125 to 133 ms on the same volume. The traces are purged afte
   - A fresh database for the `@shakti/db` suite would confirm 3,106 of 3,106; it runs that way in CI.
 
 **Skills loaded:** none. No command or table was added, and the screens follow the existing Admin › Agents pages.
+
+### Fix round, 05-12-2026, a seat (cloud session, Opus 5.5 at high)
+
+The lead marked findings 1 and 3 to 10 of the review below to fix; finding 2 (`js-budget.json`) stays with the lead's prep, which measures on `main` as merged then. `main` was not taken in. The workflow changes are exactly the findings' lines, for the owner's `checks-ok`.
+
+**What changed (files):**
+- **Finding 1, the eval files among the checks.** `checks_path` in `.github/workflows/automerge.yml` and `.github/workflows/checks-ok-lapse.yml` gains the same four lines in both: `packages/contracts/src/(agent-evals|commands/voice/commands).ts`, `apps/voice-agent/src/(command-sets|prompts|responders).ts`, `apps/voice-agent/scripts/eval-*.ts` and `packages/voice/src/claude-stream.ts` (the five paths, and finding 3's two). TESTING §6 names them in both lists (the *Agent evals* paragraph and the checks list of *Merge on green*).
+- **Finding 3, Voice Command's tool words watched.** `packages/contracts/src/commands/voice/commands.ts` and `apps/voice-agent/src/responders.ts` are in `agent-evals.yml`'s `pull_request` paths (with a one-line comment) and in `EVAL_PATHS`, in the same order.
+- **Finding 4.** The `alert` job runs on `if: failure() && github.ref == 'refs/heads/main'`. The workflow's two comments that described it say "a failed run on main". DEPLOY §1 step 8 says the same, and adds that a run that stopped at its time limit reports `setup`.
+- **Findings 5 to 7, INCIDENTS §21.**
+  - The alert's `run` is "the number at the end of the run's address (not the run number #n the Actions list shows)". Step 1 opens "the run whose address ends in the alert's `run`", and the artifact is `agent-evals-<run>`.
+  - Step 2 adds that a run at its 90-minute limit also shows as `setup`, and that a key the vendor refuses fails every agent at once (the alert names all seven, not `setup`).
+  - Once the key is set, step 2 says to re-run each open pull request's failed *Agent evals* run (`gh run rerun <id>`, or **Re-run jobs**), because a run on `main` does not count for a pull request.
+- **Findings 5 and 8, the owner's list** in the done report above (now under Report):
+  - The ceiling counts each push to a pull request that touches the eval paths and each time the merge workflow takes `main` into it, up to ₹350 each.
+  - A new bullet says that after G6 merges, such a pull request waits until the key exists and a run on its head passes.
+  - The `checks-ok` line names three workflows and the eval files.
+- **Finding 9.** `shadowActionsSql()` selects `ms.title as step_title`. The alert's draft (`ShadowSampleDraftDto`, kind `alert`) gains `stepTitle`. `stepName()` in `shadow-review-sheet.tsx` shows the title first, then the step's standard name, then the words of its key, the order `account-projects.tsx` uses. A document request's step stays as it was: its key is one of the documents flow's fixed steps and has no title.
+- **Finding 10.** The done report ("Done, 05-12-2026") moved from `## Review` to `## Report`, unchanged except for the owner's list above. The review's own text was left as written.
+
+**Tests changed:**
+- `apps/web/src/merge-evals-gate.test.ts`, with the same 9 tests, now assert:
+  - each of the seven paths gives `skip: changes the checks (<path>); waits for the owner's checks-ok label` without the label, with its evals passed;
+  - `responders.ts` and `commands.ts` are watched, and `apps/voice-agent/src/main.ts` and `packages/contracts/src/commands/voice/sessions.ts` are not;
+  - the workflow lists the two new paths.
+
+  The prompt cases that test the evals' own wait now carry `checks-ok`, since a voice prompt is a checks file.
+- `packages/domain/tests/queries/phase6-shadow.test.ts`, with the same 6 tests, now covers a step of the Executive's own (`survey_custom`, titled "Second site survey") whose late-step alert carries `stepTitle: 'Second site survey'`, and a standard step's alert, which carries `stepTitle: null`. The Orchestrator's alert count went from 1 to 2, and the sample from 7 to 8.
+
+**Checks (every command through `tools/integration/heavy.sh`, slot database on 54332):**
+- `pnpm db:migrate`: "db: migrations applied". `pnpm db:seed`: "db: seeds applied". Both ran on the empty slot database. `.env` gained the three empty `FCM_*` lines of `.env.example`, and the `DATABASE_URL` check printed nothing.
+- `merge-evals-gate.test.ts` and `merge-workflows.test.ts`: 2 files, 23 passed. jq 1.7 is installed, so the jq cases ran.
+- Domain security, `tests/queries/phase6-shadow.test.ts`: 6 passed. With `shadow-report`, `shadow-pack` and `reader-parity`: 4 files, 38 passed.
+- Typecheck: `@shakti/contracts`, `@shakti/domain` and `web` clean.
+- ESLint `--max-warnings 0` on `packages/contracts/src/shadow-pack.ts`, `packages/domain/src/queries/agents`, `packages/domain/tests/queries`, `apps/web/src/components/agents` and `apps/web/src/merge-evals-gate.test.ts`: clean.
+- Unit tests:
+  - contracts: 31 files, 374 passed;
+  - domain: 161 files, 4,094 passed;
+  - web: 217 files, 1,576 passed and 1 skipped (the OCR test, as before).
+- `pnpm format:check`: "All matched files use Prettier code style!"
+- `EXPLAIN (ANALYZE)`: not rerun. The one query change adds a column of a table the plan already joins (`project_milestones` by its key), so the plan is unchanged.
+
+**Not run in this round:** the whole security suite, the journeys (the review sheet's alert line in `phase6-reports.spec.ts` uses a standard step, so its text is unchanged), `pnpm build`, `js-budget` (finding 2, the lead's) and the whole-repository `pnpm lint`.
+
+**Decisions the findings did not settle:**
+- **The step's name** falls back to the words of its key after the title and the standard name, as the projects screens do. This happens only for a step with no title outside the five standard keys, which the templates do not make.
+- **The new `checks_path` lines** group the paths by folder, as the existing `(agent-defaults|provider|models)` line does: four lines for seven paths, the same in both workflows.
+
+**Skills loaded:** none. No command or table was added.
+
+## Review
 
 ### Review, 05-12-2026, slice reviewer (cloud session, Opus 5.5 at high)
 
