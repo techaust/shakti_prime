@@ -15,7 +15,12 @@ import {
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FileRouteDeps } from '../src/files/routes';
-import { fieldFixture, uploadFromPhone, type FieldFixture, type FieldJob } from './support/field-fixture';
+import {
+  fieldFixture,
+  uploadFromPhone,
+  type FieldFixture,
+  type FieldJob,
+} from './support/field-fixture';
 import {
   fieldKeys,
   fieldMobileDeps,
@@ -136,7 +141,9 @@ describe('two phones five days offline, the office meanwhile, every command answ
     const offlineDays = WORKSHOP_DEFAULTS.field.offlineDays;
     const start = Date.now() - offlineDays * DAY + 60 * 60 * 1000;
     const at = (day: number, minute = 0) => new Date(start + day * DAY + minute * 60 * 1000);
-    const upload = (purpose: 'survey_photo' | 'arrival_photo' | 'attendance_selfie' | 'expense_receipt') =>
+    const upload = (
+      purpose: 'survey_photo' | 'arrival_photo' | 'attendance_selfie' | 'expense_receipt',
+    ) =>
       uploadFromPhone(e1.phone, fileDeps(), store, {
         entityId: E,
         purpose,
@@ -276,8 +283,15 @@ describe('two phones five days offline, the office meanwhile, every command answ
     const volumeCommands: RecordedCommand[] = [];
     for (let s = 0; s < VOLUME_STEPS; s += 1) {
       for (const [p, job] of volume.entries()) {
-        const minute = Math.floor(((s * VOLUME_PROJECTS + p) / (VOLUME_STEPS * VOLUME_PROJECTS)) * (offlineDays - 0.2) * 24 * 60);
-        volumeCommands.push(step(e1, job, `v_${String(s + 1)}`, new Date(start + minute * 60 * 1000)));
+        const minute = Math.floor(
+          ((s * VOLUME_PROJECTS + p) / (VOLUME_STEPS * VOLUME_PROJECTS)) *
+            (offlineDays - 0.2) *
+            24 *
+            60,
+        );
+        volumeCommands.push(
+          step(e1, job, `v_${String(s + 1)}`, new Date(start + minute * 60 * 1000)),
+        );
       }
     }
     expect(e1.outbox).toHaveLength(500);
@@ -470,10 +484,7 @@ describe('two phones five days offline, the office meanwhile, every command answ
     // its held edit; each applies once. Both phones then pull and hold exactly the server's
     // records, as a phone pulling everything afresh holds them.
     await executeCommand(fx.office, office, resumeProject, { entityId: E, projectId: held.id });
-    const again = [
-      step(e1, held, 'h_1', new Date()),
-      step(e1, held, 'h_2', new Date()),
-    ];
+    const again = [step(e1, held, 'h_1', new Date()), step(e1, held, 'h_2', new Date())];
     const resent1 = await e1.push();
     expect(resent1.results.map(said)).toEqual(['applied', 'applied']);
     // The held edit goes again as it was recorded, with its own key: it never ran. E1's edit of
@@ -489,9 +500,10 @@ describe('two phones five days offline, the office meanwhile, every command answ
     expect(mine.results.map(said)).toEqual(['applied']);
     const sentAgain = await e1.pushBatch(again, crypto.randomUUID());
     expect(sentAgain.status).toBe(200);
-    expect(
-      (sentAgain.body as { results: SyncCommandResult[] }).results.map(said),
-    ).toEqual(['replayed', 'replayed']);
+    expect((sentAgain.body as { results: SyncCommandResult[] }).results.map(said)).toEqual([
+      'replayed',
+      'replayed',
+    ]);
     const [heldSteps] = await asMigrator(
       (m) => m<{ done: number }[]>`
         select count(*)::int as done from project_milestones
@@ -515,7 +527,8 @@ describe('two phones five days offline, the office meanwhile, every command answ
       const fresh = new FieldPhone(phone.phone, syncDeps);
       await fresh.pull();
       expect([...phone.held.keys()].sort()).toEqual([...fresh.held.keys()].sort());
-      for (const [key, record] of fresh.held) expect({ key, record: phone.held.get(key) }).toEqual({ key, record });
+      for (const [key, record] of fresh.held)
+        expect({ key, record: phone.held.get(key) }).toEqual({ key, record });
     }
   }, 600_000);
 });

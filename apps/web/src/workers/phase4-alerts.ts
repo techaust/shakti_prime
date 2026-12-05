@@ -113,7 +113,10 @@ export interface Phase4DueAlert {
 const t = PHASE4_ALERT_THRESHOLDS;
 
 /** `field.sync_failing`, per phone, once a day. */
-export function syncFailingAlerts(phones: FieldAlertCounts['phones'], day: string): Phase4DueAlert[] {
+export function syncFailingAlerts(
+  phones: FieldAlertCounts['phones'],
+  day: string,
+): Phase4DueAlert[] {
   return phones
     .filter(
       (p) =>

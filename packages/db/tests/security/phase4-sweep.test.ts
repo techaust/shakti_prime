@@ -396,8 +396,10 @@ describe.each(SWEEP_POOLS)('every Phase 4 table on the %s pool', (pool) => {
   it.each([
     ['a Field Engineer on no project', () => PRINCIPALS.find((p) => p.label === 'field_engineer')],
     ['a Field Engineer on project A', memberEngineer],
-    ['a Field Engineer in a voice session', () =>
-      PRINCIPALS.find((p) => p.label === 'voice:field_engineer')],
+    [
+      'a Field Engineer in a voice session',
+      () => PRINCIPALS.find((p) => p.label === 'voice:field_engineer'),
+    ],
   ] as const)('%s reads only their own projects, customers and records', async (_label, of) => {
     const who = of();
     if (who === undefined) throw new Error('no such principal');
@@ -463,7 +465,12 @@ describe.each(SWEEP_POOLS)('every Phase 4 table on the %s pool', (pool) => {
 
 describe('mobile_devices: the phones’ sync columns and their secrets', () => {
   it('app_user and app_reader read the sync columns and never a token, a hash or the push token', async () => {
-    const rows = await withoutContextOn<{ column: string; app: boolean; reader: boolean; update: boolean }>(
+    const rows = await withoutContextOn<{
+      column: string;
+      app: boolean;
+      reader: boolean;
+      update: boolean;
+    }>(
       'app_user',
       sql`select a.attname as column,
                  has_column_privilege('app_user', 'mobile_devices', a.attname, 'SELECT') as app,
@@ -571,11 +578,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.field_alert_counts(timestamp with time zone,integer)': { of: 'G4, the jobs check' },
   'app.file_is_filed(uuid)': {
     of: 'J3',
-    helper: 'whether a file of the company is filed, for the files policy (its uploader reads it until then)',
+    helper:
+      'whether a file of the company is filed, for the files policy (its uploader reads it until then)',
   },
   'app.file_is_sensitive(uuid)': {
     of: 'J3',
-    helper: 'whether a file of the company was filed as an identity or bank paper, for the files policy',
+    helper:
+      'whether a file of the company was filed as an identity or bank paper, for the files policy',
   },
   'app.forget_phone_push_tokens(smallint,text[])': { of: 'F5, the notify worker' },
   'app.handover_kit_for_print(uuid)': { of: 'J11', people: true },
@@ -824,7 +833,15 @@ describe('every definer naming a Phase 4 table refuses or answers nothing to who
 
   it('answers no cost or identity digits to anyone without its grant', async () => {
     const found: unknown[] = [];
-    const costKeys = ['cost', 'unitCost', 'unitCostPaise', 'costPaise', 'rate', 'margin', 'valuePaise'];
+    const costKeys = [
+      'cost',
+      'unitCost',
+      'unitCostPaise',
+      'costPaise',
+      'rate',
+      'margin',
+      'valuePaise',
+    ];
     for (const who of PRINCIPALS) {
       if (holds(who.principal, 'finance.cost.read') && !isAgent(who.principal)) continue;
       for (const shape of shapes) {

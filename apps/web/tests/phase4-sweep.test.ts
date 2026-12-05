@@ -255,7 +255,12 @@ describe('the sweep covers every Phase 4 route and sync collection (completeness
     for (const [path, spec] of Object.entries(ROUTES)) {
       const source = readFileSync(join(API, path), 'utf8');
       expect({ path, names: source.includes(`${spec.handler}(`) }).toEqual({ path, names: true });
-      expect({ path, method: source.includes(`export const ${spec.method}`) || source.includes(`function ${spec.method}(`) }).toEqual({
+      expect({
+        path,
+        method:
+          source.includes(`export const ${spec.method}`) ||
+          source.includes(`function ${spec.method}(`),
+      }).toEqual({
         path,
         method: true,
       });
@@ -263,9 +268,7 @@ describe('the sweep covers every Phase 4 route and sync collection (completeness
   });
 
   it('lists every collection of SYNC_REGISTRY, which the contract names', () => {
-    expect(SYNC_REGISTRY.map((c) => c.collection).sort()).toEqual(
-      Object.keys(COLLECTIONS).sort(),
-    );
+    expect(SYNC_REGISTRY.map((c) => c.collection).sort()).toEqual(Object.keys(COLLECTIONS).sort());
     for (const collection of Object.keys(COLLECTIONS)) {
       expect(SYNC_COLLECTIONS as readonly string[]).toContain(collection);
     }
@@ -277,7 +280,11 @@ function requestTo(path: string, spec: RouteSpec, headers: Record<string, string
   const url = `${FIELD_ISSUER}/api/v1/${path.replace('/route.ts', '').replace('[id]', '01990000-0000-7000-8000-00000000f001')}`;
   return new Request(url, {
     method: spec.method,
-    headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID(), ...headers },
+    headers: {
+      'content-type': 'application/json',
+      'idempotency-key': crypto.randomUUID(),
+      ...headers,
+    },
     ...(spec.method === 'GET' ? {} : { body: JSON.stringify(spec.body ?? {}) }),
   });
 }
@@ -287,7 +294,11 @@ async function refusedWithNoRecord(response: Response, path: string, label: stri
   const body: unknown = await response.json();
   const envelope = ErrorEnvelope.safeParse(body);
   expect({ path, label, envelope: envelope.success }).toEqual({ path, label, envelope: true });
-  expect({ path, label, keys: Object.keys(body as object) }).toEqual({ path, label, keys: ['error'] });
+  expect({ path, label, keys: Object.keys(body as object) }).toEqual({
+    path,
+    label,
+    keys: ['error'],
+  });
   return envelope.success ? envelope.data.error : undefined;
 }
 
@@ -297,7 +308,10 @@ describe('every Phase 4 bearer route refuses a caller it does not know, with no 
   it('a missing bearer', async () => {
     for (const [path, spec] of bearerRoutes) {
       const response = await spec.call(requestTo(path, spec, fieldHeaders(null)));
-      expect({ path, status: [401, 403].includes(response.status) }).toEqual({ path, status: true });
+      expect({ path, status: [401, 403].includes(response.status) }).toEqual({
+        path,
+        status: true,
+      });
       await refusedWithNoRecord(response, path, 'missing');
     }
   });
@@ -333,9 +347,7 @@ describe('every Phase 4 bearer route refuses a caller it does not know, with no 
 
   it('a phone signed out', async () => {
     for (const [path, spec] of bearerRoutes) {
-      const response = await spec.call(
-        requestTo(path, spec, fieldHeaders(people.signedOut.token)),
-      );
+      const response = await spec.call(requestTo(path, spec, fieldHeaders(people.signedOut.token)));
       expect({ path, status: response.status }).toEqual({ path, status: 401 });
       await refusedWithNoRecord(response, path, 'signed out');
     }

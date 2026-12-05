@@ -143,7 +143,8 @@ export async function bearerFor(
   return access.token;
 }
 
-const reasonOf = (body: unknown): unknown => ErrorEnvelope.safeParse(body).data?.error.details?.reason;
+const reasonOf = (body: unknown): unknown =>
+  ErrorEnvelope.safeParse(body).data?.error.details?.reason;
 
 let address = 0;
 /** A client address of its own per call, so no per-address cap is met across a suite. */
@@ -219,7 +220,10 @@ export class FieldPhone {
     const url = new URL(`${FIELD_ISSUER}/api/v1/sync/pull`);
     if (this.cursor !== undefined) url.searchParams.set('since', this.cursor);
     if (limit !== undefined) url.searchParams.set('limit', String(limit));
-    const response = await syncPullRoute(new Request(url, { headers: this.headers() }), this.deps());
+    const response = await syncPullRoute(
+      new Request(url, { headers: this.headers() }),
+      this.deps(),
+    );
     return { status: response.status, body: (await response.json()) as unknown };
   }
 
@@ -242,7 +246,8 @@ export class FieldPhone {
         changes.length = 0;
         continue;
       }
-      if (status !== 200) throw new Error(`pull answered ${String(status)}: ${JSON.stringify(body)}`);
+      if (status !== 200)
+        throw new Error(`pull answered ${String(status)}: ${JSON.stringify(body)}`);
       const parsed = SyncPullResponse.parse(body);
       for (const change of parsed.changes) {
         const key = `${change.collection}:${change.id}`;

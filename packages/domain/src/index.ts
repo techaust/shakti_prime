@@ -556,10 +556,7 @@ export { readWebhookHealth, type StoredWebhookHealth } from './queries/platform/
 // G2's Phase 2 alerts: the counts the hourly jobs check reads (g2-alerts).
 export { readAlertCounts, type AlertCounts } from './queries/platform/alert-counts';
 // G4: the Phase 4 alerts' counts.
-export {
-  readFieldAlertCounts,
-  type FieldAlertCounts,
-} from './queries/platform/field-alert-counts';
+export { readFieldAlertCounts, type FieldAlertCounts } from './queries/platform/field-alert-counts';
 export {
   JOB_RUN_LIMIT_MINUTES,
   readScheduledJobs,

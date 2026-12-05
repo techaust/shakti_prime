@@ -85,7 +85,6 @@ const PEOPLE_ONLY: AnyCommand[] = Object.values(commands as Record<string, AnyCo
   .filter((command) => command.peopleOnly === true)
   .sort((a, b) => a.name.localeCompare(b.name));
 
-
 describe('commands for people only', () => {
   it('are found in the registry, each with a valid input here', () => {
     // Both lists in the registry's order (localeCompare), which puts `hr.leave_type.set` before
@@ -474,7 +473,6 @@ describe('agent principals cannot upload a file of any purpose', () => {
 });
 
 describe("agent principals cannot run the platform's own work: the file checks, the nightly rescoring and the quote expiry", () => {
-
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {
     // A3 (docs/03-roadmap-appendix/phase2.md §4): `own` is the one thread its run is bound to.
     const held = AGENT_MATRIX['agent:concierge'];

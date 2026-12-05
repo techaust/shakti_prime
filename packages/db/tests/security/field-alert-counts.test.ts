@@ -48,7 +48,13 @@ interface Counts {
     oldestPhotoMinutes: number | null;
     commandsWaiting: number | null;
   }[];
-  uploads: { entityId: number; code: string; stuck: number; abandoned: number; oldestHours: number }[];
+  uploads: {
+    entityId: number;
+    code: string;
+    stuck: number;
+    abandoned: number;
+    oldestHours: number;
+  }[];
   reminders: { entityId: number; code: string; visits: number; cmc: number }[];
 }
 
@@ -201,7 +207,13 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
           await file('signature', 'rejected', '30 hours', 'file_infected', '1 hour');
           await file('arrival_photo', 'ready', '40 hours', null, '40 hours');
           await file('job_photo', 'scanning', '30 hours', null, '30 hours');
-          await file('expense_receipt', 'rejected', '50 hours', 'file_upload_abandoned', '30 hours');
+          await file(
+            'expense_receipt',
+            'rejected',
+            '50 hours',
+            'file_upload_abandoned',
+            '30 hours',
+          );
 
           // The reminders run finished an hour ago; company 3's visits the day after its day:
           // two count; one held, one to an opted-out customer, one changed after the run, a
@@ -324,7 +336,8 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
     expect(text).not.toContain(waNumber);
     // Nothing was left behind.
     const left = await asMigrator(
-      (m) => m<{ n: number }[]>`select count(*)::int as n from mobile_devices where user_id = ${person}`,
+      (m) =>
+        m<{ n: number }[]>`select count(*)::int as n from mobile_devices where user_id = ${person}`,
     );
     expect(left).toEqual([{ n: 0 }]);
   });

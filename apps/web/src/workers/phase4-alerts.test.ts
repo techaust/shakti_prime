@@ -50,16 +50,11 @@ describe('field.sync_failing, per phone', () => {
       syncFailingAlerts([phone({ failures: T.syncFailedCalls - 1, failingSeconds: minutes })], DAY),
     ).toEqual([]);
     expect(
-      syncFailingAlerts(
-        [phone({ failures: T.syncFailedCalls, failingSeconds: minutes - 1 })],
-        DAY,
-      ),
+      syncFailingAlerts([phone({ failures: T.syncFailedCalls, failingSeconds: minutes - 1 })], DAY),
     ).toEqual([]);
     expect(syncFailingAlerts([phone({ failures: 0, failingSeconds: null })], DAY)).toEqual([]);
     for (const failures of [T.syncFailedCalls, T.syncFailedCalls + 20]) {
-      expect(
-        syncFailingAlerts([phone({ failures, failingSeconds: minutes + 59 })], DAY),
-      ).toEqual([
+      expect(syncFailingAlerts([phone({ failures, failingSeconds: minutes + 59 })], DAY)).toEqual([
         {
           name: 'field.sync_failing',
           subject: PHONE,
@@ -109,7 +104,9 @@ describe('field.uploads_pending', () => {
     const holding = (over: Partial<Phone>) =>
       uploadsPendingAlerts(
         counts({
-          phones: [phone({ photosWaiting: 2, oldestPhotoMinutes: day, commandsWaiting: 5, ...over })],
+          phones: [
+            phone({ photosWaiting: 2, oldestPhotoMinutes: day, commandsWaiting: 5, ...over }),
+          ],
         }),
         DAY,
       );
@@ -133,9 +130,9 @@ describe('field.uploads_pending', () => {
 
 describe('the reminders job', () => {
   it('projects.reminders_failing fires per company with a visit or a CMC year left unsent', () => {
-    expect(
-      remindersFailingAlerts([{ entityId: 1, code: 'SS', visits: 0, cmc: 0 }], DAY),
-    ).toEqual([]);
+    expect(remindersFailingAlerts([{ entityId: 1, code: 'SS', visits: 0, cmc: 0 }], DAY)).toEqual(
+      [],
+    );
     expect(
       remindersFailingAlerts(
         [
@@ -209,9 +206,10 @@ describe('runPhase4Alerts: one alert per subject per day', () => {
     });
     // ...and are told again the next day in India while they last (the run's failures belong to
     // its own day, so they stand until a later run).
-    expect(
-      await runPhase4Alerts({ ...options, now: new Date('2026-12-05T19:00:00Z') }),
-    ).toEqual({ due: 3, alerted: 2 });
+    expect(await runPhase4Alerts({ ...options, now: new Date('2026-12-05T19:00:00Z') })).toEqual({
+      due: 3,
+      alerted: 2,
+    });
   });
 
   it('reads no run once it is late, and tells the job as late instead', async () => {
@@ -263,7 +261,12 @@ describe('what a Phase 4 alert carries: counts, ids and codes only', () => {
       counts({
         uploads: [{ entityId: 1, code: 'SS', stuck: 2, abandoned: 1, oldestHours: 40 }],
         phones: [
-          phone({ id: OTHER_PHONE, photosWaiting: 3, oldestPhotoMinutes: 2_000, syncedSecondsAgo: 5 }),
+          phone({
+            id: OTHER_PHONE,
+            photosWaiting: 3,
+            oldestPhotoMinutes: 2_000,
+            syncedSecondsAgo: 5,
+          }),
         ],
       }),
       DAY,

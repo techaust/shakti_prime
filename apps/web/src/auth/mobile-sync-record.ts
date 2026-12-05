@@ -1,8 +1,4 @@
-import {
-  FIELD_STATUS_HEADER,
-  parseFieldStatus,
-  type SyncCommandResult,
-} from '@shakti/contracts';
+import { FIELD_STATUS_HEADER, parseFieldStatus, type SyncCommandResult } from '@shakti/contracts';
 import { RETRY_LATER_CODES, RETRY_LATER_REASONS } from '@shakti/domain';
 import type { MobileCaller } from './mobile-bearer';
 import { withCaller, type MobileRouteDeps } from './mobile-routes';

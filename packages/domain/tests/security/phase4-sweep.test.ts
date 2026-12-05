@@ -110,7 +110,9 @@ const SERVICE_COMMANDS: Readonly<Record<string, { holders: readonly string[]; in
     'documents.request.deliver': { holders: ['system:workers'] },
     'files.selfie.expire': {
       holders: ['system:workers'],
-      input: { entityId: 1, fileId: '01990000-0000-7000-8000-00000000f001',
+      input: {
+        entityId: 1,
+        fileId: '01990000-0000-7000-8000-00000000f001',
         before: '2026-01-01T00:00:00.000Z',
       },
     },
@@ -183,7 +185,9 @@ function holds(principal: Principal, command: AnyCommand, input: unknown): boole
           ).of(parsed);
           return needed !== null && hasGrant(grants, needed.permission, 'own');
         })();
-  const also = (command.alsoRequires ?? []).every((a) => hasGrant(grants, a.permission, a.minScope));
+  const also = (command.alsoRequires ?? []).every((a) =>
+    hasGrant(grants, a.permission, a.minScope),
+  );
   const byInput = (command.alsoRequiresByInput?.of(parsed) ?? []).every((r) =>
     'anyOf' in r
       ? r.anyOf.some((a) => hasGrant(grants, a.permission, a.minScope))
@@ -512,7 +516,8 @@ describe('the Phase 4 reads, as every principal on both pools', () => {
             ...(sensitive ? [] : lastFours(result.answer)),
           ];
           expect({ who: who.label, name, found }).toEqual({ who: who.label, name, found: [] });
-          if (name === 'projects.cost.list') expect({ who: who.label, cost }).toEqual({ who: who.label, cost: true });
+          if (name === 'projects.cost.list')
+            expect({ who: who.label, cost }).toEqual({ who: who.label, cost: true });
         }
       }
     });
@@ -538,9 +543,9 @@ describe('the Phase 4 reads, as every principal on both pools', () => {
       return who;
     };
     const costs = await read(as('accounts'), 'app_user', 'projects.cost.list');
-    expect(forbiddenFields('answer' in costs ? costs.answer : null, { keys: ['rate'] })).not.toEqual(
-      [],
-    );
+    expect(
+      forbiddenFields('answer' in costs ? costs.answer : null, { keys: ['rate'] }),
+    ).not.toEqual([]);
     const documents = await read(as('project_manager'), 'app_user', 'documents.customer.list');
     expect(lastFours('answer' in documents ? documents.answer : null)).not.toEqual([]);
     const member = await read(memberEngineer(), 'app_user', 'projects.project.get');

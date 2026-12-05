@@ -117,7 +117,10 @@ export function syncPushRoute(request: Request, deps: SyncRouteDeps): Promise<Re
     });
     const now = (deps.now ?? (() => new Date()))();
     return {
-      response: answer(SyncPushResponse.parse({ results, serverTime: now.toISOString() }), requestId),
+      response: answer(
+        SyncPushResponse.parse({ results, serverTime: now.toISOString() }),
+        requestId,
+      ),
       refusedForNow: pushRefusedForNow(results),
     };
   });
