@@ -5,6 +5,7 @@ import {
   OUTBOX_PARENT_COLUMN,
   OUTBOX_PHOTOS_COLUMN,
   PHOTO_ACCURACY_COLUMN,
+  PHOTO_UPLOAD_COLUMNS,
   SYNC_TABLES,
 } from './schema';
 
@@ -13,7 +14,8 @@ import {
  * 2 (F4): the offices and hubs, the expense claims and the photos, and the photos an outbox
  * command waits for. Version 3 (F3): the visits, checklists, quality checks, surveys and their
  * photos, deliveries and the signatures taken on the phone, a photo's accuracy, and the record an
- * outbox command belongs to.
+ * outbox command belongs to. Version 4 (F5): each photo's place in the uploader's queue; every
+ * command and photo waiting on the phone stays as it was.
  */
 export const fieldMigrations = schemaMigrations({
   migrations: [
@@ -31,6 +33,10 @@ export const fieldMigrations = schemaMigrations({
         addColumns({ table: SYNC_TABLES.photos, columns: [PHOTO_ACCURACY_COLUMN] }),
         addColumns({ table: SYNC_TABLES.outbox, columns: [OUTBOX_PARENT_COLUMN] }),
       ],
+    },
+    {
+      toVersion: 4,
+      steps: [addColumns({ table: SYNC_TABLES.photos, columns: [...PHOTO_UPLOAD_COLUMNS] })],
     },
   ],
 });

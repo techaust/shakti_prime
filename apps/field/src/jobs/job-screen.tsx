@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Body, Button, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
+import { hasDirections, openDirections } from '../navigation/maps';
 import { useSyncEngine } from '../sync/sync-context';
 import { markStepDone, markVisitDone } from './job-actions';
 import { checklistOf, istDay, istTime, stepsOf, useJobRecords, waitingFor } from './job-records';
@@ -82,7 +83,13 @@ export function JobScreen({
             {t('jobs.point', { lat: coordinate(site.lat), lng: coordinate(site.lng) })}
           </Body>
         )}
-        {/* F5 adds the button that opens the site in the maps app here (§9.2). */}
+        {site === undefined || !hasDirections(site) ? null : (
+          <Button
+            variant="secondary"
+            label={t('jobs.directions')}
+            onPress={() => void openDirections(site)}
+          />
+        )}
       </Card>
 
       <Heading>{t('jobs.visits')}</Heading>

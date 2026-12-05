@@ -1,6 +1,7 @@
 import { Q, type Database, type Model } from '@nozbe/watermelondb';
 import {
   SYNC_RECORD_SCHEMAS,
+  type FileCompleteResponse,
   type SyncChange,
   type SyncCommand,
   type SyncCommandResult,
@@ -134,14 +135,6 @@ const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
-/** F3: the field photos, which carry their place and time to the office (FLD-01). */
-const FIELD_PHOTOS: ReadonlySet<PhotoPurpose> = new Set<PhotoPurpose>([
-  'survey_photo',
-  'qc_photo',
-  'arrival_photo',
-  'signature',
-]);
-
 /** F3: when and where a field photo was taken, as `/files/presign` takes it. */
 export interface PhotoCapture {
   at: string;
@@ -164,41 +157,57 @@ export interface PhotoUpload {
   capture?: PhotoCapture;
 }
 
-/** F4: where `/files/presign` said to send a photo's bytes. */
+/** F4: where `/files/presign` said to send a photo's bytes, and (F5) until when. */
 export interface SignedUpload {
   fileId: string;
   uploadUrl: string;
   headers: Record<string, string>;
+  /** F5: when the address ends (ISO 8601). */
+  expiresAt: string;
 }
 
 /**
- * F4: a photo's upload in the foreground, call by call (docs/06-api.md §3.2a). The engine keeps
- * each step on the photo as it is answered, so a try after a lost answer goes on from there: the
- * bytes are never sent again once they reached the store, and `complete` is sent with the photo's
- * own key, so the office answers a repeat as it answered the first.
+ * F4: a photo's upload, call by call (docs/06-api.md §3.2a). F5's uploader (`uploads/uploader.ts`)
+ * drives it beside the engine and keeps each step on the photo as it is answered, so a try after a
+ * lost answer goes on from there: the bytes are never sent again once they reached the store, and
+ * `complete` is sent with the photo's own key, so the office answers a repeat as it answered the
+ * first.
  */
 export interface PhotoTransport {
-  /** `/files/presign`, keyed by the photo's local id: the same file, with a fresh address. */
+  /** `/files/presign`, keyed by `localId` (the upload key): the same file, with a fresh address. */
   presign(photo: PhotoUpload): Promise<ApiResult<SignedUpload>>;
   /**
-   * The photo's bytes, read from the phone, to the signed address; `photo_missing` when the phone
-   * no longer has them as they were taken.
+   * The photo's bytes, from the file on the phone, to the signed address; `photo_missing` when the
+   * phone no longer has them as they were taken. F5: `onProgress` hears how much is sent.
    */
-  send(signed: SignedUpload, photo: Pick<PhotoUpload, 'uri' | 'size'>): Promise<ApiResult<null>>;
-  /** `/files/:id/complete` with the photo's own idempotency key. */
+  send(
+    signed: SignedUpload,
+    photo: Pick<PhotoUpload, 'uri' | 'size'>,
+    onProgress?: (sent: number, total: number) => void,
+  ): Promise<ApiResult<null>>;
+  /** `/files/:id/complete` with the photo's own idempotency key; F5: how the file stands. */
   complete(
     fileId: string,
     purpose: PhotoUpload['purpose'],
     key: string,
-  ): Promise<ApiResult<{ fileId: string }>>;
+  ): Promise<ApiResult<{ fileId: string; status: FileCompleteResponse['status'] }>>;
 }
 
 /** How the app reaches the two routes; `apps/field/src/sync/sync-context.tsx` binds the session. */
 export interface SyncTransport {
   pull(since: string | undefined, limit: number): Promise<ApiResult<SyncPullResponse>>;
   push(batchKey: string, commands: readonly SyncCommand[]): Promise<ApiResult<SyncPushResponse>>;
-  /** F4: uploads the photos a command names. Without it, a command naming a photo waits. */
-  photos?: PhotoTransport;
+}
+
+/**
+ * F5: the app is below the minimum version the office accepts (FLD-03, ADR 0012): no new work is
+ * kept until it is updated, so nothing is ever sent with a retired contract. What waits stays.
+ */
+export class AppUpdateRequiredError extends Error {
+  constructor() {
+    super('the app must be updated before new work is kept');
+    this.name = 'AppUpdateRequiredError';
+  }
 }
 
 /** A photo just taken, with its place and time (F4). */
@@ -289,6 +298,10 @@ export interface EngineOptions {
    * phone). Left out, a photo stays where it was taken.
    */
   files?: PhotoFiles;
+  /** F5: true while the update gate is on; `enqueue()` and `addPhoto()` then refuse. */
+  blocked?: () => boolean;
+  /** F5: a photo was kept, with its local id; the uploader starts on it at once. */
+  onPhotoKept?: (photoId: string) => void;
 }
 
 type Choice = 'mine' | 'theirs';
@@ -527,91 +540,24 @@ export function createSyncEngine(
     return retryLater;
   }
 
-  /** F4: keeps an upload's step on its photo, so the next try goes on from there. */
-  const keepStep = (photo: PhotoModel, raw: Record<string, string | boolean | null>) =>
-    database.write(() =>
-      photo.update((p) => {
-        for (const [name, value] of Object.entries(raw)) p._setRaw(name, value);
-      }),
-    );
-
   /**
-   * F4: the office's id of one photo, uploading it in the foreground when it has none yet: presign
-   * and the bytes until they reached the store, then `complete`. `waiting` while it cannot be
-   * finished now (it goes on with a later sync), `offline` when the phone has no signal, and
-   * `missing` when the phone no longer has the photo.
-   */
-  async function photoFileId(
-    photos: PhotoTransport,
-    photo: PhotoModel,
-  ): Promise<{ fileId: string } | 'waiting' | 'offline' | 'missing'> {
-    const stopped = (reason: string) =>
-      reason === 'offline' ? 'offline' : reason === PHOTO_MISSING ? 'missing' : 'waiting';
-    let fileId = photo.uploadFileId;
-    if (!photo.sent || fileId === null) {
-      const upload: PhotoUpload = {
-        localId: photo.id,
-        purpose: photo.purpose,
-        entityId: photo.entityId,
-        uri: photo.uri,
-        name: photo.name,
-        contentType: photo.contentType,
-        size: photo.size,
-        sha256: photo.sha256,
-        ...(FIELD_PHOTOS.has(photo.purpose)
-          ? {
-              capture: {
-                at: photo.takenAt,
-                lat: photo.position?.lat ?? null,
-                lng: photo.position?.lng ?? null,
-                accuracyM: photo.position?.accuracyM ?? null,
-              },
-            }
-          : {}),
-      };
-      const signed = await photos.presign(upload);
-      if (!signed.ok) return stopped(signed.reason);
-      fileId = signed.data.fileId;
-      await keepStep(photo, { upload_file_id: fileId, sent: false });
-      const sent = await photos.send(signed.data, upload);
-      if (!sent.ok) return stopped(sent.reason);
-      await keepStep(photo, { sent: true });
-    }
-    const completed = await photos.complete(fileId, photo.purpose, photo.completeKey);
-    if (!completed.ok) {
-      // The store holds other bytes than the photo declared: they are sent again next time.
-      if (completed.reason === 'file_upload_mismatch') await keepStep(photo, { sent: false });
-      return stopped(completed.reason);
-    }
-    await keepStep(photo, { file_id: completed.data.fileId });
-    // F3: the office has it; the copy kept in the documents folder is no longer needed.
-    options.files?.drop(photo.uri);
-    return { fileId: completed.data.fileId };
-  }
-
-  /**
-   * F4: a command's input with the office's id of each photo it names, uploading in the
-   * foreground those not uploaded yet; `waiting` while one cannot be uploaded (it is sent with a
-   * later sync), `offline` when the phone has no signal, `missing` when the phone no longer has
-   * one of them (the command goes to To check; the rest of the outbox goes on).
+   * F4: a command's input with the office's id of each photo it names; `waiting` while one is not
+   * uploaded yet (F5: the uploader sends it beside the engine, and the command goes with a later
+   * sync; the push round never waits on an upload), `missing` when the phone no longer has one of
+   * them (the command goes to To check; the rest of the outbox goes on).
    */
   async function withPhotos(
     row: OutboxModel,
-  ): Promise<Record<string, unknown> | 'waiting' | 'offline' | 'missing'> {
+  ): Promise<Record<string, unknown> | 'waiting' | 'missing'> {
     const named = row.photos;
     if (named.length === 0) return row.input;
     let text = JSON.stringify(row.input);
     for (const localId of named) {
       const found = await photoTable.query(Q.where('id', localId)).fetch();
       const photo = found[0];
-      if (photo === undefined) return 'missing';
-      let fileId = photo.fileId;
-      if (fileId === null) {
-        if (transport.photos === undefined) return 'waiting';
-        const answer = await photoFileId(transport.photos, photo);
-        if (typeof answer === 'string') return answer;
-        fileId = answer.fileId;
-      }
+      if (photo === undefined || photo.lastReason === PHOTO_MISSING) return 'missing';
+      const fileId = photo.fileId;
+      if (fileId === null) return 'waiting';
       text = text.replaceAll(`"${localId}"`, `"${fileId}"`);
     }
     return JSON.parse(text) as Record<string, unknown>;
@@ -653,7 +599,6 @@ export function createSyncEngine(
           continue;
         }
         const input = await withPhotos(row);
-        if (input === 'offline') return { kind: 'offline' };
         if (input === 'missing') {
           // Its photo is gone from the phone: the person sees it; every later command of its
           // record waits behind it, and the rest of the outbox goes on.
@@ -711,6 +656,7 @@ export function createSyncEngine(
 
     /** Records a command made offline; it is sent with the next sync, in this order. */
     async enqueue<N extends string>(command: NewCommand<N>): Promise<string> {
+      if (options.blocked?.() === true) throw new AppUpdateRequiredError();
       const edited: readonly string[] | undefined = command.edited;
       if (MERGE_COMMANDS.has(command.name) && (edited === undefined || edited.length === 0)) {
         throw new Error(`${command.name} names no field the person changed (edited)`);
@@ -754,6 +700,7 @@ export function createSyncEngine(
      * id, which a command names in place of the file id until it is uploaded.
      */
     async addPhoto(photo: NewPhoto): Promise<string> {
+      if (options.blocked?.() === true) throw new AppUpdateRequiredError();
       const id = uuidv7(now());
       // F3: copied out of the camera's cache, which the phone may empty, until the office has it.
       const uri =
@@ -779,6 +726,7 @@ export function createSyncEngine(
           if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
         });
       });
+      options.onPhotoKept?.(id);
       return id;
     },
 

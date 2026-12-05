@@ -95,6 +95,20 @@ export const MobileRevokeResponse = z
 export type MobileRevokeResponse = z.infer<typeof MobileRevokeResponse>;
 
 /**
+ * F5 `POST /auth/mobile/push-token`: the phone's FCM token now, or null when it has none (alerts
+ * declined, or no Firebase in the build). Firebase changes a token over time, so the app sends it
+ * at each start when it changed and whenever Firebase gives a new one; the bearer names the phone.
+ */
+export const MobilePushTokenRequest = z
+  .object({ pushToken: z.string().min(1).max(4096).nullable() })
+  .strict();
+export type MobilePushTokenRequest = z.infer<typeof MobilePushTokenRequest>;
+
+/** Whether this phone now holds a token for alerts; the token itself is never sent back. */
+export const MobilePushTokenResponse = z.object({ registered: z.boolean() }).strict();
+export type MobilePushTokenResponse = z.infer<typeof MobilePushTokenResponse>;
+
+/**
  * Claims of the mobile access token. `sid` names the device (`mobile_devices.device_id`), whose
  * row is read on every call, so a phone signed out is refused at its next one; `bos_role` and
  * `entity_ids` are informative only (the server resolves the person from their grants on every
