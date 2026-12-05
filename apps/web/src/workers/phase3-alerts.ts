@@ -223,21 +223,16 @@ export async function runPhase3Alerts(
 ): Promise<{ due: number; alerted: number; ledgerChecked: boolean }> {
   const { requestId, keyValue, now } = options;
   const day = istCalendarDate(now);
-  const asWorkers = <T>(
-    name: string,
-    read: Parameters<typeof executeQuery<T>>[2],
-    pool?: 'app_user',
-  ) =>
-    executeQuery(systemWorkersPrincipal(null), { entityIds: [], requestId }, read, {
-      name,
-      ...(pool === undefined ? {} : { pool }),
-    });
+  // The workers principal acts in no company; each read is named for its timing line.
+  const scope = { entityIds: [], requestId };
   const counts = await (
     options.readCounts ??
     (() =>
-      asWorkers(
-        'stockAlertCounts',
+      executeQuery(
+        systemWorkersPrincipal(null),
+        scope,
         readStockAlertCounts({ lapsingDays: t.lapsingDays, backorderDays: t.backorderDays }),
+        { name: 'stockAlertCounts' },
       ))
   )();
   const ledgerChecked = await ledgerCheckDue(keyValue, now);
@@ -246,10 +241,11 @@ export async function runPhase3Alerts(
         options.readLedger ??
         (() =>
           // H1 grants the check to app_user alone: never on the reader pool.
-          asWorkers(
-            'stockLedgerCheck',
+          executeQuery(
+            systemWorkersPrincipal(null),
+            scope,
             (context) => checkStockLedger(context, { statementMs: PHASE3_LEDGER_STATEMENT_MS }),
-            'app_user',
+            { name: 'stockLedgerCheck', pool: 'app_user' },
           ))
       )()
     : [];
