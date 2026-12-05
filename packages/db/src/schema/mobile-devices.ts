@@ -51,6 +51,10 @@ export const mobileDevices = pgTable(
     refreshExpiresAt: timestamp('refresh_expires_at', { withTimezone: true }).notNull(),
     /** When the family began: an access token issued before it is refused. */
     signedInAt: timestamp('signed_in_at', { withTimezone: true }).notNull(),
+    /**
+     * The phone's FCM token (F5), cleared by every sign-out (a trigger of the custom migration) and
+     * replaced through `POST /auth/mobile/push-token`; read only by the notify worker's definer.
+     */
     pushToken: text('push_token'),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
@@ -66,6 +70,11 @@ export const mobileDevices = pgTable(
       .on(t.deviceId)
       .where(sql`${t.revokedAt} is null`),
     index('mobile_devices_revoked_by_idx').on(t.revokedBy),
+    // F5: a push token FCM says is gone is forgotten by its value, and a token is held by one
+    // live phone at a time (the push-token route clears it from any other row).
+    index('mobile_devices_push_token_idx')
+      .on(t.pushToken)
+      .where(sql`${t.pushToken} is not null`),
     check('mobile_devices_platform_check', sql`${t.platform} in ('android')`),
     check('mobile_devices_name_length_check', sql`char_length(${t.name}) between 1 and 80`),
     check(

@@ -14,6 +14,7 @@ import { deviceCapture, type Capture } from '../capture/device';
 import { useCaptureRecords } from '../capture/records';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
+import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
 import { Choice } from './check-in-screen';
 
@@ -184,6 +185,8 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
             <Body muted={line.receiptFileId === null}>
               {line.receiptFileId === null ? t('expenses.noReceipt') : t('expenses.receiptAdded')}
             </Body>
+            {/* F5: where the receipt's photo stands. */}
+            {line.receiptFileId === null ? null : <PhotoState photoId={line.receiptFileId} />}
             <Button
               variant="secondary"
               label={line.receiptFileId === null ? t('expenses.addReceipt') : t('expenses.retake')}

@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-137 types, 59 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+138 types, 61 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -119,7 +119,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.reservation.moved`](#inventoryreservationmoved) | A person reserved an order's stock from another hub instead: the old reservation, the hub and the new reservations. | `inventory.reservation.move` | `POST /api/v1/workers/outbox/inventory.reservation.moved` (QStash URL group `evt-inventory.reservation.moved`) |
 | [`inventory.reservation.lapsed`](#inventoryreservationlapsed) | The daily scan lapsed an order's reservations whose hold ran out: their stock is free and goes to the backorders of those items in the queue, and the order's quantity is back on order. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.lapsed` (QStash URL group `evt-inventory.reservation.lapsed`) |
 | [`inventory.reservation.expiring`](#inventoryreservationexpiring) | An order's reservations lapse on `expiresAt`: the order's owner (`ownerId`) and the company's Inventory Manager are told before. | `inventory.reservation.scan` | `POST /api/v1/workers/outbox/inventory.reservation.expiring` (QStash URL group `evt-inventory.reservation.expiring`) |
-| [`inventory.dispatch.departed`](#inventorydispatchdeparted) | A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once. | `inventory.dispatch.depart` | `POST /api/v1/workers/outbox/inventory.dispatch.departed` (QStash URL group `evt-inventory.dispatch.departed`) |
+| [`inventory.dispatch.departed`](#inventorydispatchdeparted) | A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once, and the people on its project are told on their phones and in Notifications. | `inventory.dispatch.depart` | `POST /api/v1/workers/outbox/inventory.dispatch.departed` (QStash URL group `evt-inventory.dispatch.departed`) |
 | [`inventory.dispatch.delivered`](#inventorydispatchdelivered) | A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched. | `inventory.dispatch.deliver`, `inventory.dispatch.arrive` | none |
 | [`inventory.eway.alert`](#inventoryewayalert) | A dispatch on the road has an e-way bill lapsing within the warning hours, or lapsed: the dispatch's maker and the company's Inventory Managers are told, once a stage of each bill (INV-05). | `inventory.eway.watch` | `POST /api/v1/workers/outbox/inventory.eway.alert` (QStash URL group `evt-inventory.eway.alert`) |
 | [`inventory.dispatch.cancelled`](#inventorydispatchcancelled) | A dispatch not yet gone was cancelled; its picked stock went back to its bins. | `inventory.dispatch.cancel` | none |
@@ -277,7 +277,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.cancel` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
 | [`projects.sla.alerted`](#projectsslaalerted) | A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told. | `projects.sla.alert` | `POST /api/v1/workers/outbox/projects.sla.alerted` (QStash URL group `evt-projects.sla.alerted`) |
-| [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
+| [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
+| [`projects.visit.cancelled`](#projectsvisitcancelled) | A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications. | `projects.slot.cancel` | `POST /api/v1/workers/outbox/projects.visit.cancelled` (QStash URL group `evt-projects.visit.cancelled`) |
 | [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
 | [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | `POST /api/v1/workers/outbox/projects.subsidy.stage_moved` (QStash URL group `evt-projects.subsidy.stage_moved`) |
 | [`projects.subsidy.gate_submitted`](#projectssubsidygate_submitted) | A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection. | `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit` | none |
@@ -285,7 +286,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.subsidy.gate_rejected`](#projectssubsidygate_rejected) | The portal or the DISCOM returned a subsidy gate; its reason stays in the gate history until it is resubmitted. | `projects.subsidy.gate.reject` | none |
 | [`projects.qc.submitted`](#projectsqcsubmitted) | A project's quality checklist for a step was filled and submitted for sign-off. | `projects.qc.submit` | none |
 | [`projects.qc.signed_off`](#projectsqcsigned_off) | A project's submitted quality check was signed off by someone other than its submitter, so its step may be marked done. | `projects.qc.signoff` | none |
-| [`projects.qc.rejected`](#projectsqcrejected) | A project's submitted quality check was turned down with what to put right; a new one is submitted for the step. | `projects.qc.reject` | none |
+| [`projects.qc.rejected`](#projectsqcrejected) | A project's submitted quality check was turned down with what to put right; a new one is submitted for the step. | `projects.qc.reject` | `POST /api/v1/workers/outbox/projects.qc.rejected` (QStash URL group `evt-projects.qc.rejected`) |
 | [`projects.project.handed_over`](#projectsprojecthanded_over) | A project was handed over: a standard project at its completion, a PM Surya Ghar project at its net meter's approval; its installed serials' warranties are dated and, for PM Surya Ghar, its CMC opened. | `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve` | none |
 | [`projects.handover.kit_ready`](#projectshandoverkit_ready) | A project's handover kit was printed and attached to its handover; the customer is sent it on WhatsApp once. | `projects.handover.kit.attach` | `POST /api/v1/workers/outbox/projects.handover.kit_ready` (QStash URL group `evt-projects.handover.kit_ready`) |
 | [`projects.cmc.reminder_due`](#projectscmcreminder_due) | A year of a PM Surya Ghar installation's maintenance contract starts within the reminder days, or the contract ends then (`last`); the company's General Managers are told. | `projects.cmc.remind` | `POST /api/v1/workers/outbox/projects.cmc.reminder_due` (QStash URL group `evt-projects.cmc.reminder_due`) |
@@ -1132,6 +1133,12 @@ No fields apart from `v`.
 |---|---|
 | `projectId` | id |
 | `startsAt` | date and time (ISO 8601, UTC) |
+
+### projects.visit.cancelled
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
 
 ### crm.loan.created
 

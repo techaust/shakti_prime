@@ -199,6 +199,10 @@ export const API_FIXTURES: Record<
     request: {},
     response: { revoked: true, deviceId: IDS.device },
   },
+  'auth.mobile.push_token': {
+    request: { pushToken: 'fcm-registration-token-of-this-phone' },
+    response: { registered: true },
+  },
   me: {
     response: {
       principal: {

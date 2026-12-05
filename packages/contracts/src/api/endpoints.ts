@@ -33,6 +33,8 @@ import { MeResponse } from './me';
 import {
   MobileRefreshRequest,
   MobileRefreshResponse,
+  MobilePushTokenRequest,
+  MobilePushTokenResponse,
   MobileRevokeRequest,
   MobileRevokeResponse,
   MobileTokenRequest,
@@ -188,6 +190,22 @@ export const API_ENDPOINTS = {
     response: MobileRevokeResponse,
     // Every bearer route refuses an old app (`app_update_required`) and a suspended person, and
     // answers `integration_unavailable` while the field app has no key pair here.
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
+  },
+  // F5: the phone's FCM token for alerts, replaced whenever Firebase changes it.
+  'auth.mobile.push_token': {
+    method: 'POST',
+    path: '/auth/mobile/push-token',
+    auth: 'bearer',
+    idempotencyKey: false,
+    request: MobilePushTokenRequest,
+    response: MobilePushTokenResponse,
     errors: [
       'validation_failed',
       'unauthorized',
