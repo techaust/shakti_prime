@@ -5,6 +5,8 @@ import { ALERT_NAMES } from '../observability/sentry-on';
 import { scrubEvent } from '../observability/sentry-scrub';
 import {
   checkPhase5Alerts,
+  connectorAlerts,
+  type ConnectorAlertFacts,
   PHASE5_ALERT_FIELD_KEYS,
   PHASE5_ALERT_THRESHOLDS as T,
   PHASE5_ALERTS_JOB,
@@ -18,6 +20,12 @@ import {
 const DAY_SECONDS = 86_400;
 const NOW = new Date('2098-03-02T06:00:00.000Z');
 const DAY = '2098-03-02';
+const CONNECTOR = '01990000-0000-7000-8000-00000000c0de';
+const connector = (
+  queueDepth: number | null,
+  companies: { code: string; wentBack: boolean }[] = [{ code: 'SS', wentBack: false }],
+): ConnectorAlertFacts => ({ connectorId: CONNECTOR, queueDepth, companies });
+const noCounts = () => Promise.resolve<FinanceAlertCounts>({ companies: [] });
 const company = (
   entityId: number,
   code: string,
@@ -66,6 +74,7 @@ describe('finance.recon.queue_old', () => {
         alerts,
         now: NOW,
         readCounts: () => Promise.resolve(counts),
+        readConnectors: () => Promise.resolve([]),
       });
     }
     expect(alerts.alerts.map((a) => a.name)).toEqual(['finance.recon.queue_old']);
@@ -75,7 +84,91 @@ describe('finance.recon.queue_old', () => {
       alerts,
       now: new Date(NOW.getTime() + DAY_SECONDS * 1000),
       readCounts: () => Promise.resolve(counts),
+      readConnectors: () => Promise.resolve([]),
     });
+    expect(alerts.alerts).toHaveLength(2);
+  });
+});
+
+describe('tally.connector.backlog', () => {
+  it('fires at the threshold and above, never below or before a first heartbeat', () => {
+    expect(connectorAlerts([connector(T.connectorBacklogRows - 1)]).due).toEqual([]);
+    expect(connectorAlerts([connector(null)]).due).toEqual([]);
+    expect(
+      connectorAlerts([
+        connector(T.connectorBacklogRows, [
+          { code: 'SMP', wentBack: false },
+          { code: 'SS', wentBack: false },
+          { code: 'SS', wentBack: false },
+        ]),
+      ]).due,
+    ).toEqual([
+      {
+        name: 'tally.connector.backlog',
+        subject: CONNECTOR,
+        period: 'stretch',
+        fields: { subject: CONNECTOR, depth: T.connectorBacklogRows, companies: 'SMP,SS' },
+      },
+    ]);
+  });
+
+  it('is told once per stretch, and again once the outbox emptied and filled again', async () => {
+    const keyValue = memoryKeyValue();
+    const alerts = memoryAlertSink();
+    const run = (depth: number, hours: number) =>
+      runPhase5Alerts({
+        requestId: 'g5',
+        keyValue,
+        alerts,
+        now: new Date(NOW.getTime() + hours * 3_600_000),
+        readCounts: noCounts,
+        readConnectors: () => Promise.resolve([connector(depth)]),
+      });
+    await run(150, 0);
+    await run(400, 1);
+    await run(400, 30);
+    expect(alerts.alerts.map((a) => a.name)).toEqual(['tally.connector.backlog']);
+    await run(3, 31);
+    await run(120, 32);
+    expect(alerts.alerts.map((a) => a.name)).toEqual([
+      'tally.connector.backlog',
+      'tally.connector.backlog',
+    ]);
+  });
+});
+
+describe('tally.connector.went_back', () => {
+  it('fires per company whose Tally went back, once per stretch, and again after it cleared', async () => {
+    const behind = connector(0, [
+      { code: 'SS', wentBack: true },
+      { code: 'SMP', wentBack: false },
+    ]);
+    expect(connectorAlerts([behind]).due).toEqual([
+      {
+        name: 'tally.connector.went_back',
+        subject: `${CONNECTOR}:SS`,
+        period: 'stretch',
+        fields: { subject: CONNECTOR, company: 'SS' },
+      },
+    ]);
+    const keyValue = memoryKeyValue();
+    const alerts = memoryAlertSink();
+    const run = (facts: ConnectorAlertFacts, hours: number) =>
+      runPhase5Alerts({
+        requestId: 'g5',
+        keyValue,
+        alerts,
+        now: new Date(NOW.getTime() + hours * 3_600_000),
+        readCounts: noCounts,
+        readConnectors: () => Promise.resolve([facts]),
+      });
+    await run(behind, 0);
+    await run(behind, 26);
+    expect(alerts.alerts).toEqual([
+      { name: 'tally.connector.went_back', fields: { subject: CONNECTOR, company: 'SS' } },
+    ]);
+    await run(connector(0, [{ code: 'SS', wentBack: false }]), 27);
+    await run(behind, 28);
     expect(alerts.alerts).toHaveLength(2);
   });
 });
@@ -153,6 +246,7 @@ describe('the jobs check’s call', () => {
       alerts: memoryAlertSink(),
       now: NOW,
       readCounts: () => Promise.reject(new Error('refused')),
+      readConnectors: () => Promise.resolve([]),
       tell: (job, state, since) => {
         told.push(`${job}:${state}:${since}`);
         return Promise.resolve();
@@ -171,6 +265,7 @@ describe('the jobs check’s call', () => {
       now: NOW,
       timeoutMs: 10,
       readCounts: () => new Promise(() => undefined),
+      readConnectors: () => Promise.resolve([]),
       tell: (job) => {
         told.push(job);
         return Promise.resolve();
@@ -186,17 +281,30 @@ describe('every Phase 5 alert', () => {
   const everyAlert = (): Phase5DueAlert[] => [
     ...queueOldAlerts([company(1, 'SS', 12, limit)], DAY),
     ...reminderFailureAlerts(new Map([[2, 1]]), new Map([[2, 'SMP']]), DAY),
+    ...connectorAlerts([
+      connector(T.connectorBacklogRows, [
+        { code: 'SS', wentBack: true },
+        { code: 'ASH', wentBack: false },
+      ]),
+    ]).due,
   ];
 
-  it('is a named alert, carrying only counts and company codes', () => {
+  it('is a named alert, carrying only counts, company codes and connector ids', () => {
+    const names = new Set<string>();
     for (const alert of everyAlert()) {
+      names.add(alert.name);
       expect(ALERT_NAMES).toContain(alert.name);
       for (const [key, value] of Object.entries(alert.fields)) {
         expect(PHASE5_ALERT_FIELD_KEYS as readonly string[]).toContain(key);
-        if (typeof value === 'string') expect(value).toMatch(/^[A-Z0-9]{1,8}$/);
-        else expect(Number.isInteger(value)).toBe(true);
+        if (typeof value === 'string') {
+          // A company code, a list of them, or a connector's id.
+          expect(value).toMatch(
+            /^([A-Z0-9]{1,8}(,[A-Z0-9]{1,8})*|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/,
+          );
+        } else expect(Number.isInteger(value)).toBe(true);
       }
     }
+    expect(names.size).toBe(4);
   });
 
   it('reaches Sentry unchanged by the scrubber, which would still mask a number slipped in', () => {

@@ -2,13 +2,14 @@ import {
   executeQuery,
   istCalendarDate,
   readFinanceAlertCounts,
+  readTallyConnectorAlerts,
   type FinanceAlertCounts,
   type KeyValue,
 } from '@shakti/domain';
 import { logger } from '../log';
 import { sentryAlertSink, type AlertName, type AlertSink } from '../observability/alerts';
 import { systemWorkersPrincipal } from './events/system-principal';
-import { raiseOnce } from './phase2-alerts';
+import { raiseOnce, rearm } from './phase2-alerts';
 
 /**
  * The thresholds of the Phase 5 alerts (docs/runs/phase5/g5-phase5-exit.md point 8, question b),
@@ -45,10 +46,18 @@ export const PHASE5_ALERT_FIELD_KEYS = [
   'waiting',
   'oldestDays',
   'failed',
+  'depth',
+  'companies',
 ] as const;
 
 /** The longest the Phase 5 alerts may take inside the jobs check (30 seconds in all). */
 export const PHASE5_ALERTS_TIMEOUT_MS = 5_000;
+
+/**
+ * The period of an alert told once per stretch (`tally.connector.backlog`, `tally.connector.went_back`):
+ * kept a week, as every no-repeat key is, and forgotten once the stretch ends (`rearm`).
+ */
+const STRETCH = 'stretch';
 
 /** The name a failed run of these alerts is told under, as a job's problem (`job.problem`). */
 export const PHASE5_ALERTS_JOB = 'phase5-alerts';
@@ -64,6 +73,64 @@ export interface Phase5DueAlert {
 }
 
 const DAY_SECONDS = 24 * 60 * 60;
+
+/** What the connector alerts read of each live connector (`readTallyConnectorAlerts`, G5's columns). */
+export interface ConnectorAlertFacts {
+  connectorId: string;
+  /** The outbox depth its last heartbeat reported; null before its first. */
+  queueDepth: number | null;
+  /** Its mapped companies' codes, each with whether Tally's counter went back (`tally_behind_bos`). */
+  companies: readonly { code: string; wentBack: boolean }[];
+}
+
+/** A stretch alert's subject that cleared: its no-repeat key is forgotten (`rearm`). */
+export interface ClearedStretch {
+  name: AlertName;
+  subject: string;
+  period: string;
+}
+
+/**
+ * `tally.connector.backlog` and `tally.connector.went_back`, each once per stretch: a connector's
+ * outbox at or above its threshold (per connector), and a company whose Tally went back (per
+ * connector and company code). Also answers the subjects that cleared, so each is told again the
+ * next time it starts.
+ */
+export function connectorAlerts(connectors: readonly ConnectorAlertFacts[]): {
+  due: Phase5DueAlert[];
+  cleared: ClearedStretch[];
+} {
+  const due: Phase5DueAlert[] = [];
+  const cleared: ClearedStretch[] = [];
+  for (const c of connectors) {
+    const codes = [...new Set(c.companies.map((m) => m.code))].sort();
+    const depth = c.queueDepth ?? 0;
+    if (depth >= PHASE5_ALERT_THRESHOLDS.connectorBacklogRows) {
+      due.push({
+        name: 'tally.connector.backlog',
+        subject: c.connectorId,
+        period: STRETCH,
+        fields: { subject: c.connectorId, depth, companies: codes.join(',') },
+      });
+    } else {
+      cleared.push({ name: 'tally.connector.backlog', subject: c.connectorId, period: STRETCH });
+    }
+    for (const code of codes) {
+      const subject = `${c.connectorId}:${code}`;
+      if (c.companies.some((m) => m.code === code && m.wentBack)) {
+        due.push({
+          name: 'tally.connector.went_back',
+          subject,
+          period: STRETCH,
+          fields: { subject: c.connectorId, company: code },
+        });
+      } else {
+        cleared.push({ name: 'tally.connector.went_back', subject, period: STRETCH });
+      }
+    }
+  }
+  return { due, cleared };
+}
 
 /** `finance.recon.queue_old`, per company, once a day: the review queue's oldest at its age. */
 export function queueOldAlerts(
@@ -112,6 +179,19 @@ const readCountsAsWorkers = (requestId: string) => () =>
     name: 'financeAlertCounts',
   });
 
+/** The live connectors' facts as `system:workers`, through `app.tally_connector_alerts()`. */
+const readConnectorsAsWorkers = (requestId: string) => async () =>
+  (
+    await executeQuery(
+      systemWorkersPrincipal(null),
+      { entityIds: [], requestId },
+      readTallyConnectorAlerts,
+      {
+        name: 'readTallyConnectorAlerts',
+      },
+    )
+  ).map((c) => ({ connectorId: c.connectorId, queueDepth: c.queueDepth, companies: c.companies }));
+
 export interface Phase5AlertOptions {
   requestId: string;
   keyValue: KeyValue;
@@ -119,19 +199,25 @@ export interface Phase5AlertOptions {
   now: Date;
   /** The review queue's counts; by default `app.finance_alert_counts()` as `system:workers`. */
   readCounts?: () => Promise<FinanceAlertCounts>;
+  /** The live connectors' facts; by default `app.tally_connector_alerts()` as `system:workers`. */
+  readConnectors?: () => Promise<readonly ConnectorAlertFacts[]>;
 }
 
 /**
- * The Phase 5 alerts of the hourly jobs check: reads the review queue's counts as
- * `system:workers` (`platform.jobs.check`, no company, no person's grant) and raises each alert
- * due once per subject and day. A failed read rejects; `checkPhase5Alerts` tells it.
+ * The Phase 5 alerts of the hourly jobs check: reads the review queue's counts and the live
+ * connectors' facts as `system:workers` (`platform.jobs.check`, no company, no person's grant),
+ * forgets each stretch that ended, and raises each alert due once per subject and period (a day,
+ * or a stretch). A failed read rejects; `checkPhase5Alerts` tells it.
  */
 export async function runPhase5Alerts(
   options: Phase5AlertOptions,
 ): Promise<{ due: number; alerted: number }> {
   const day = istCalendarDate(options.now);
   const counts = await (options.readCounts ?? readCountsAsWorkers(options.requestId))();
-  const due = queueOldAlerts(counts.companies, day);
+  const connectors = await (options.readConnectors ?? readConnectorsAsWorkers(options.requestId))();
+  const stretches = connectorAlerts(connectors);
+  await rearm(stretches.cleared, options);
+  const due = [...queueOldAlerts(counts.companies, day), ...stretches.due];
   const alerted = await raiseOnce(due, options);
   logger.log('info', 'alerts.phase5_checked', {
     requestId: options.requestId,
