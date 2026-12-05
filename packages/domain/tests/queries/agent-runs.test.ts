@@ -127,8 +127,12 @@ describe('agents.runs.list', () => {
 
   it('reaches back 30 days only', async () => {
     const old = (await recordRefused({ prompt: 'An old call', answer: '{}' })).runId;
-    await asMigrator(
-      (m) => m`update agent_runs set created_at = now() - interval '31 days' where id = ${old}`,
+    // The runs are append-only: the run is dated back with the triggers set aside.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update agent_runs set created_at = now() - interval '31 days' where id = ${old}`;
+      }),
     );
     const page = await read(executive, listAgentRuns, { entityId: E, agent: 'agent:sizing' });
     expect(page.items.map((r) => r.runId)).not.toContain(old);

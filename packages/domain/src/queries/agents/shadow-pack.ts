@@ -122,9 +122,12 @@ const number = (text: SQL) =>
 /** A text that is an id, as a uuid; null for anything else (an input is never trusted to cast). */
 const uuidOf = (text: SQL) =>
   sql`(case when ${text} ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (${text})::uuid end)`;
-/** A text that is a time with its offset, as a timestamp; null for anything else. */
+/**
+ * A text that is a time with its offset, as a timestamp; null for anything else. Digits are
+ * written `[0-9]`: a template literal drops the backslash of `\d`.
+ */
 const timeOf = (text: SQL) =>
-  sql`(case when ${text} ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}' then (${text})::timestamptz end)`;
+  sql`(case when ${text} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}' then (${text})::timestamptz end)`;
 /** The day in India of a time. */
 const istDay = (time: SQL) => sql`((${time}) at time zone 'Asia/Kolkata')::date`;
 

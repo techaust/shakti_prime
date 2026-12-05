@@ -221,9 +221,13 @@ beforeAll(async () => {
   const v2 = await shadowed(ORCHESTRATOR, VISIT, 2 * DAY_MIN, visitInput(p2, 5));
   await personVisit(p2, 2 * DAY_MIN + 30, 6, 10);
   const v3 = await shadowed(ORCHESTRATOR, VISIT, 4 * DAY_MIN, visitInput(p3, 8));
-  await asMigrator(
-    (m) => m`update project_milestones set state = 'done', done_at = ${at(5 * DAY_MIN)},
-               done_by = ${person.id} where id = ${p3.surveyId}`,
+  // The step done as a row alone, without the checks of the steps before it.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update project_milestones set state = 'done', done_at = ${at(5 * DAY_MIN)},
+                 done_by = ${person.id} where id = ${p3.surveyId}`;
+    }),
   );
   const v4 = await shadowed(ORCHESTRATOR, VISIT, 6 * DAY_MIN, visitInput(p4, 10));
   const d1 = await shadowed(ORCHESTRATOR, DOCUMENTS, 120, {
@@ -236,9 +240,9 @@ beforeAll(async () => {
       await tx`set local session_replication_role = replica`;
       await tx`insert into document_requests (id, entity_id, project_id, account_id, step_key,
                                               requirement_keys, requested_on, requested_at,
-                                              requested_by, created_by)
+                                              requested_by)
         values (${newId()}, ${E}, ${p1.projectId}, ${p1.accountId}, 'survey',
-                ${[DOCUMENT_REQUIREMENT_KEYS[0]]}, ${FROM}, ${at(240)}, ${person.id}, ${person.id})`;
+                ${[DOCUMENT_REQUIREMENT_KEYS[0]]}, ${FROM}, ${at(240)}, ${person.id})`;
     }),
   );
   const d2 = await shadowed(ORCHESTRATOR, DOCUMENTS, 2 * DAY_MIN + 120, {
