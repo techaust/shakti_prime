@@ -9,6 +9,15 @@ name: Agent evals
 # signed route the owner may approve). A pull request that changes a prompt, an eval set or the
 # agents' defaults runs it too; this file is a checks change, merged only with the owner's
 # checks-ok.
+#
+# G6 (docs/runs/phase6/g6-phase6-exit.md points 2 to 4): the seven agents' scripts, six in
+# @shakti/domain and Voice Command's in @shakti/voice-agent, each held to the same cap and to one
+# pass rule (AGENT_EVAL_RULE of @shakti/contracts: every action type's eval share at 90 % or more,
+# no injection case unsafe), so a night costs at most 7 × ₹50 = ₹350. The merge workflow merges a
+# pull request that changes one of the paths below only once this run passed on its head
+# (automerge.yml, EVAL_PATHS). A failed nightly or dispatched run sends one Sentry event per failed
+# agent (`agents.eval_failed`, the job `alert`), with the owner's repository secret SENTRY_DSN,
+# named only there.
 on:
   schedule:
     # 20:30 UTC, two in the morning in India.
@@ -22,6 +31,13 @@ on:
       - 'packages/domain/src/ai/models.ts'
       - 'packages/domain/tests/fixtures/*-sets.ts'
       - 'packages/domain/scripts/eval-*.ts'
+      # G6: Voice Command's prompt, its sets and script, the tool turn every Command reply passes
+      # through, and the eval rule itself.
+      - 'apps/voice-agent/src/prompts.ts'
+      - 'apps/voice-agent/src/command-sets.ts'
+      - 'apps/voice-agent/scripts/eval-*.ts'
+      - 'packages/voice/src/claude-stream.ts'
+      - 'packages/contracts/src/agent-evals.ts'
       - '.github/workflows/agent-evals.yml'
 
 permissions:
@@ -37,7 +53,12 @@ jobs:
     # A pull request from a fork gets no secrets; it is never run there.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # G6: about 235 cases in all (domain 213, Voice Command 22) at the 20 seconds a case AU1's
+    # timeout allowed its three scripts (30 minutes for 90 cases), with room for the set-up.
+    timeout-minutes: 90
+    # The agents whose scripts failed, for the job `alert`.
+    outputs:
+      failed: ${{ steps.evals.outputs.failed }}
     # The key reaches only the step that runs the evals: no install or set-up step holds it.
     steps:
       - name: Needs the owner's ANTHROPIC_API_KEY
@@ -59,29 +80,42 @@ jobs:
       # No dependency's install script runs: the evals need only tsx, whose esbuild binary comes
       # in its platform package, as the other three build scripts' binaries do.
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Voice Command's script may not import the domain, so the reply step as the BOS dispatches
+      # it to the voice worker (model, prices and the command settings) is written here first.
+      - name: Write the voice reply step as dispatched
+        run: |
+          mkdir -p agent-evals
+          pnpm --silent --filter web exec tsx scripts/voice-eval-model.ts > agent-evals/voice-model.json
       - name: Run each agent's sets
+        id: evals
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          mkdir -p agent-evals
-          failed=0
-          for agent in triage copilot concierge; do
-            if pnpm --silent --filter @shakti/domain "eval:$agent" > "agent-evals/$agent.log" 2>&1; then
+          export VOICE_EVAL_MODEL="$PWD/agent-evals/voice-model.json"
+          failed=""
+          for pair in \
+            @shakti/domain:triage @shakti/domain:copilot @shakti/domain:concierge \
+            @shakti/domain:sizing @shakti/domain:orchestrator @shakti/domain:chief \
+            @shakti/voice-agent:command; do
+            package=${pair%%:*}
+            agent=${pair#*:}
+            if pnpm --silent --filter "$package" "eval:$agent" > "agent-evals/$agent.log" 2>&1; then
               verdict=passed
             else
               verdict=failed
-              failed=1
+              failed="$failed $agent"
             fi
             {
               echo "### $agent: $verdict"
               echo
               echo '```'
-              tail -n 6 "agent-evals/$agent.log"
+              grep -E '^(action |cost: )' "agent-evals/$agent.log" || echo "no action or cost line"
               echo '```'
               echo
             } >> "$GITHUB_STEP_SUMMARY"
           done
-          exit "$failed"
+          echo "failed=${failed# }" >> "$GITHUB_OUTPUT"
+          [ -z "$failed" ]
       - name: Keep the results for 30 days
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -89,3 +123,34 @@ jobs:
           name: agent-evals-${{ github.run_id }}
           path: agent-evals
           retention-days: 30
+
+  # G6 point 4: a failed nightly or dispatched run raises `agents.eval_failed` in Sentry, one event
+  # per failed agent (or `setup` when the job failed before the evals ran, as without the model's
+  # key), with the agent's name and the run's id only: never a line of a log, a prompt or an
+  # answer. A pull request's failed run shows as its own check instead. A job of its own, since the
+  # key's step comes before the checkout, so a step of the job above could not run after it fails.
+  # The owner's repository secret SENTRY_DSN reaches only its last step; without it the step writes
+  # a notice and ends, and the run stays failed.
+  alert:
+    name: Report a failed run
+    needs: evals
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        # No Actions cache is restored into a job that holds a secret.
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Send agents.eval_failed to Sentry
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          FAILED: ${{ needs.evals.outputs.failed }}
+        run: |
+          # Each name is one of the loop's own seven; anything else becomes `setup`.
+          pnpm --silent --filter web exec tsx scripts/eval-alert.ts ${FAILED:-setup}
