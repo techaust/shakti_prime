@@ -43,7 +43,7 @@ export function agreementShare(agreed: number, disagreed: number): number | unde
 // The G2 shadow review pack (docs/03-roadmap-appendix/phase2.md §8.1): the review sample's pages.
 
 /** The agents with a review sample, by the path segment of their report. */
-export type SampleAgent = 'concierge' | 'copilot';
+export type SampleAgent = 'concierge' | 'copilot' | 'sizing' | 'orchestrator';
 
 /** The review sample of a report's company and period. */
 export function sampleHref(agent: SampleAgent, entityId: number, from: string, to: string): string {
