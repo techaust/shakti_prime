@@ -129,7 +129,7 @@ export const tallyConnectorCompanies = pgTable(
     unique('tally_connector_companies_entity_unique').on(t.entityId, t.tallyCompany),
     check(
       'tally_connector_companies_problem_check',
-      sql`${t.problem} is null or ${t.problem} in ('no_books_from', 'tally_behind_bos', 'waiting_on_bos')`,
+      sql`${t.problem} is null or ${t.problem} in ('no_books_from', 'tally_behind_bos', 'waiting_on_bos', 'snapshot_too_large')`,
     ),
     check(
       'tally_connector_companies_name_check',

@@ -2808,6 +2808,20 @@
       "when": 1796465664737,
       "tag": "0423_g5_tally_read_again",
       "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1796467088517,
+      "tag": "0424_g5_snapshot_too_large",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1796467099839,
+      "tag": "0425_g5_connector_alerts",
+      "breakpoints": true
     }
   ]
 }

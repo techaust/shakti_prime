@@ -1,0 +1,2 @@
+ALTER TABLE "tally_connector_companies" DROP CONSTRAINT "tally_connector_companies_problem_check";--> statement-breakpoint
+ALTER TABLE "tally_connector_companies" ADD CONSTRAINT "tally_connector_companies_problem_check" CHECK ("tally_connector_companies"."problem" is null or "tally_connector_companies"."problem" in ('no_books_from', 'tally_behind_bos', 'waiting_on_bos', 'snapshot_too_large'));

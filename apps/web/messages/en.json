@@ -5394,7 +5394,8 @@
       "problem": {
         "no_books_from": "Tally does not say when this company's books start",
         "tally_behind_bos": "Tally's records went back to an earlier copy. An Executive can read this company again from the start on the Tally connector page.",
-        "waiting_on_bos": "Waiting for the system to accept earlier records"
+        "waiting_on_bos": "Waiting for the system to accept earlier records",
+        "snapshot_too_large": "Tally's daily list of records is too large to send, so records removed in Tally are not seen. Tell the developer."
       }
     }
   },
