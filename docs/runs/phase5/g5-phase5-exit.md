@@ -414,6 +414,38 @@ Opus 5.5 at high, in the lead's VM (4 processors, 16 GB), worktree `/home/user/s
 
 **The disk event of about 11:00 UTC:** the security run started at 10:57 showed no "No space left on device" line; its one failure was G5's own (the reader's definer list), fixed in cd2b75756, so it was not treated as void.
 
+### 05-12-2026, the lead's cloud session, fix round (lane 405): fixes
+Opus 5.5 at high, in the lead's VM (4 processors, 16 GB), worktree `/home/user/shakti-wt/g5-phase5-exit`, slot database `127.0.0.1:54331`, on the review of ebc6fa072. `main` was not taken in and nothing was renumbered (the lead's integration). Commits 7b73d688f, 7318c3a4d and 04228ced3.
+
+**Fixed**
+- **M1:** `app.tally_company_synced()` counts a company as synced when a cursor is past 0 or under a later reading (`c.last_alter_id > 0 or c.generation > 0`). The redefinition is in `0403_g5_tally_read_again.sql` (section 5, 0400's text plus the clause), not in 0400 as the note says: the function is `language sql`, whose body Postgres checks when it is made, and `generation` comes in 0402, so 0400 could not name it. `packages/domain/tests/commands/tally-read-again.test.ts` gains the case: after `read_again` and before any batch, `app.tally_company_synced(1)` is true, `app.dealer_outstanding_from_tally()` is true and `app.dealer_credit_position()` answers Tally's 5,000.00 for a dealer of this run matched by its GSTIN (the ledger fixture now carries it). Company 1 is synced by other suites, so the case sets their cursors to 0 inside a transaction it rolls back; with 0400's text the same reads answer false (checked by hand on this database: old text false, new text true). DATABASE §4.1's row for the definer says so in the same line.
+- **L1:** DATABASE §4.1's `app.tally_connector_alerts()` row and SECURITY's `platform.jobs.check` row name the outbox depth and each linked company's code with whether its Tally went back, never a Tally company's name (one line each).
+- **L2:** PRD's HR-02, HR-03 row: slices HR1, HR3, with `packages/db/tests/security/hr.test.ts` (leave), `packages/db/tests/security/incentives.test.ts` and `packages/domain/tests/commands/incentives.test.ts` (incentives), then the sweep.
+- **L3:** `reportReminderFailures()` raises `finance.reminders.failing` through `raiseOnce()`, period the run's `runDate`, subject the company code; `runPaymentReminders()` takes `alerts` and `keyValue` options (the app's sink and store by default). A failure of the store or sink is logged (`finance.reminders_alert_failed`) and never rejects the run.
+- **L5:** `apps/web/e2e/tally-read-again.spec.ts` runs in every project, each with a connector and Tally company named for it, with `snap()` of the linked company's row (`tally-read-again-row`, the company's sentence masked) and of the confirmation with the reason's error (`tally-read-again-dialog`, the title masked), and asserts the reason box is `aria-invalid` with the error sentence in its description. No baseline was made (the lead's at prep).
+- **L6:** `apps/web/messages/en.json` is `main`'s at the merge base 54c60af15 with G5's 12 keys and 1 rewording added: the diff against it is 17 lines added and 3 removed, and a flattened compare against the branch's previous file finds no difference.
+
+**Tests added:** `tally-read-again.test.ts` 7 (was 6); `apps/web/src/workers/phase5-alerts.test.ts` 14 (was 13: the run and two hand-overs raise once, the next day again); `apps/web/tests/payment-reminders.test.ts` 1 (a run that hands over, with a failure in each part, raises the alert once).
+
+**Checks** (each through `tools/integration/heavy.sh`)
+- `fresh-db.sh shakti-pg-g5-phase5-exit 54331`, then `pnpm db:migrate`, `pnpm db:seed`:
+  - `@shakti/db` security: 104 files, 3,320 passed.
+  - `@shakti/domain` security: 172 files, 2,624 passed. (The first fresh run failed the new case alone, for want of the request's grants in its hand-made settings; fixed in 04228ced3, then the database was made fresh again for this run.)
+  - `web` security, `tests/payment-reminders.test.ts` and `tests/jobs-check.test.ts`: 2 files, 23 passed.
+- Unit: `pnpm --filter web exec vitest run src/workers/phase5-alerts.test.ts`: 14 passed.
+- `pnpm --filter @shakti/domain typecheck` and `pnpm --filter web typecheck`: passed. `pnpm exec eslint --max-warnings 0` on `apps/web/src/workers`, `apps/web/tests/payment-reminders.test.ts`, `apps/web/e2e/tally-read-again.spec.ts` and `packages/domain/tests/commands`: passed.
+- `pnpm copy-lint`: "catalogues, templates and help files are clean". `pnpm format:check`: "All matched files use Prettier code style!" `pnpm db:docs`: no change. `pnpm db:verify`: "every migration is applied as it is on disk".
+- Not run: the journey (its two new pictures have no baseline until the lead makes them, and a seat cannot sign in), `pnpm build` and the whole-repository `pnpm lint`.
+
+**Decisions the note did not settle**
+- M1's clause sits in 0403, beside the read again, for the reason above.
+- L6: JSON holds no comment, so G5's keys sit beside their neighbours in their own parents (four lines in `errors`, `activity.actions`, `activity.fields` and `integrations.tally.problem`), and `tallyConnectors.readAgain` is one block at the end of `tallyConnectors`.
+- L3 is also tested at the run's level in the web suite, not only on `reportReminderFailures()`.
+
+**Follow-ups for the lead**
+- **L4** (the review's): the db sweep's `call()` counts any error as a refusal; each definer's own refusal codes belong in the inventory, with a negative case failing on any other code. The same shared-prober point as G4's finding 6.
+- The two new baselines, `tally-read-again-row` and `tally-read-again-dialog`, in each of the three projects, at prep.
+
 ## Review
 
 ### 05-12-2026, the slice reviewer (the lead's cloud session): done
