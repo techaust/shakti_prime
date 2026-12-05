@@ -521,3 +521,10 @@ Opus 5.5 at high, Tier A, the full slice-reviewer checklist, on head 9969966b5 a
 - The journeys: a cloud seat cannot sign in. Not run: `apps/web/e2e/tally-read-again.spec.ts`, and `tally.spec.ts` with its `tally-connector-card` baseline. Read only: the read-again spec looks correct against `en.json`.
 - No Linux baselines, `pnpm build` or `js-budget` were run here. The budget figure is the builder's.
 - The `EXPLAIN` and measure figures were not re-run. Their cause was checked against the policies' text.
+
+## Integration
+The lead merged `main` (G4 #395 and G3 #396, `2761304cc`) into the branch on 05-12-2026, in the lead's cloud VM:
+- **Migrations:** G5's six move after G3's 0403 (slice-integration §5) and are now `0404_g5_phase5_exit` to `0409_g5_connector_alerts`, with `main`'s journal and snapshots taken first and the renumbering run last. `pnpm db:generate` reports no schema changes. None of the eight functions G5's migrations define is redefined by `main`'s 0390 to 0403, and no check constraint or foreign key is shared.
+- **The hourly jobs check:** the Phase 5 alerts now run after G4's Phase 4 alerts, so the order is Phase 2, Phase 3, Phase 4, Phase 5; a Phase 5 failure counts as one problem beside the others.
+- **Shared files:** `packages/db/src/testing/index.ts` and `sweep.ts` are `main`'s, with G5's `export * from './phase5'` added back; the agent refusal input for `tally.company.read_again` moved into `command-inputs.ts`, where G4 put the others.
+- **Documents:** the Tally runbooks are INCIDENTS §34 to §40 and the exit gate and its checklist exit-gate-actions §14 and §15, after G4's, G3's and G6's sections; the Sentry rule `Phase 5 alerts` is DEPLOY §1 step 8's seventh. The references in G5's code comments and phase5 §9.3 follow; this run file's earlier sections keep the numbers they had when written.

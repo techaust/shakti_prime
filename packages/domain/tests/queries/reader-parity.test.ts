@@ -187,6 +187,8 @@ import { readOutboxHealth } from '../../src/queries/platform/outbox-health';
 import { readScheduledJobs } from '../../src/queries/platform/scheduled-jobs';
 import { readWebhookHealth } from '../../src/queries/platform/webhook-health';
 import { readAlertCounts } from '../../src/queries/platform/alert-counts';
+// G4: the Phase 4 alerts' counts.
+import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
 import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
 import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
 import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
@@ -318,6 +320,8 @@ import {
   readReturnSheet,
   readReturnSource,
 } from '../../src/queries/inventory/returns';
+// G3: the Phase 3 alerts' counts, the workers principal's only (the ledger check runs on app_user).
+import { readStockAlertCounts } from '../../src/queries/platform/stock-alert-counts';
 // H4 the Inventory home, the stock reports and serials in ⌘K
 import { readInventoryHome } from '../../src/queries/inventory/home';
 import {
@@ -586,6 +590,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readWebhookHealth: (ctx) => readWebhookHealth(ctx),
   // The hourly jobs check's counts for the Phase 2 alerts (G2), the workers principal's only.
   readAlertCounts: (ctx) => readAlertCounts(ctx),
+  // G4: the counts for the Phase 4 alerts, the workers principal's only.
+  readFieldAlertCounts: (ctx) => readFieldAlertCounts(new Date('2026-09-29T00:00:00Z'))(ctx),
   // The hourly jobs check's counts for the Phase 5 alerts (G5), the workers principal's only.
   readFinanceAlertCounts: (ctx) => readFinanceAlertCounts(ctx),
   readTallyConnectorStretches: (ctx) => readTallyConnectorStretches(ctx),
@@ -702,6 +708,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
   listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
   listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
+  // G3: the counts for the Phase 3 alerts, the workers principal's.
+  readStockAlertCounts: (ctx) => readStockAlertCounts({ lapsingDays: 2, backorderDays: 14 })(ctx),
   // J11: the handover kit's print loader (the render worker's definer).
   loadHandoverKitForPrint: (ctx) => loadHandoverKitForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).

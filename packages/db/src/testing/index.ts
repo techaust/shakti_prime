@@ -36,6 +36,8 @@ export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
+// G3: the registry of restricted reads, which the Phase 3 isolation sweep reads.
+export * from './restricted-reads';
 // DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
 export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
 export type {
@@ -49,15 +51,37 @@ export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
 // G4: a phase's isolation sweep, shared with G3's and G5's.
 export {
+  DEFAULT_ARGUMENT_NAMES,
+  OWN_COMPANY,
+  OWN_CUSTOMER,
+  REFUSED,
   SWEEP_POOLS,
+  argumentFor,
   asPrincipalOn,
+  callDefiner,
+  definerShapes,
+  definersNaming,
   forbiddenFields,
+  isNothing,
   isPersonOwn,
+  observeTables,
+  ownProject,
   sweepPrincipals,
   withoutContextOn,
+  type SweepArgumentNames,
+  type SweepDefinerRow,
+  type SweepDefinerShape,
+  type SweepObserved,
+  type SweepOutcome,
+  type SweepOwnRule,
+  type SweepParam,
   type SweepPool,
   type SweepPrincipal,
+  type SweepRecords,
+  type SweepTable,
 } from './sweep';
+// G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
+export * from './phase5';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
@@ -91,8 +115,6 @@ export type {
   MatrixRow,
   MatrixTable,
 } from './entity-matrix-fixture';
-// G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
-export * from './phase5';
 
 /** Migrate and seed. Idempotent, so every suite's globalSetup can call it. */
 export async function prepareDatabase(): Promise<void> {

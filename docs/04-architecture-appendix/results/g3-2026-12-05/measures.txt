@@ -1,0 +1,79 @@
+commit 26d8644ab, tag GNHMMP
+
+=== 1. app.stock_move(), 50 concurrent writers on one item ===
+each call: p50 107.0 ms, p95 600.5 ms, longest 1265.8 ms (1000 runs)
+moves: 1000 in 4.0 s, 249 a second; refused or failed: 0; deadlocks: 0
+balances of the item unequal to their movements afterwards: 0
+
+=== 2. the stock list and the stock card, company 1 ===
+stock list of company 1, first page, Inventory Manager, no count live: p50 2889.0 ms, p95 3040.6 ms, longest 3040.6 ms (5 runs)
+stock list of the counted hub, Inventory Manager, no count live: p50 5.9 ms, p95 8.0 ms, longest 8.0 ms (5 runs)
+stock list of a counted bin, Inventory Manager, no count live: p50 9.0 ms, p95 10.9 ms, longest 10.9 ms (5 runs)
+stock card of an item in a counted bin, Inventory Manager, no count live: p50 10.0 ms, p95 12.0 ms, longest 12.0 ms (5 runs)
+stock list of company 1, first page, Store Manager, no count live: p50 7535.7 ms, p95 7912.7 ms, longest 7912.7 ms (5 runs)
+stock list of the counted hub, Store Manager, no count live: p50 6.7 ms, p95 10.0 ms, longest 10.0 ms (5 runs)
+stock list of a counted bin, Store Manager, no count live: p50 33.9 ms, p95 35.4 ms, longest 35.4 ms (5 runs)
+stock card of an item in a counted bin, Store Manager, no count live: p50 11.5 ms, p95 13.2 ms, longest 13.2 ms (5 runs)
+a count of ten bins started: 12548 lines, 492 ms
+stock list of company 1, first page, Inventory Manager, the count live: p50 2871.0 ms, p95 2966.3 ms, longest 2966.3 ms (5 runs)
+stock list of the counted hub, Inventory Manager, the count live: p50 6.4 ms, p95 9.0 ms, longest 9.0 ms (5 runs)
+stock list of a counted bin, Inventory Manager, the count live: p50 8.8 ms, p95 14.1 ms, longest 14.1 ms (5 runs)
+stock card of an item in a counted bin, Inventory Manager, the count live: p50 7.9 ms, p95 9.0 ms, longest 9.0 ms (5 runs)
+stock list of company 1, first page, Store Manager, the count live: p50 6850.8 ms, p95 7197.3 ms, longest 7197.3 ms (5 runs)
+stock list of the counted hub, Store Manager, the count live: p50 174.3 ms, p95 202.3 ms, longest 202.3 ms (5 runs)
+stock list of a counted bin, Store Manager, the count live: p50 29.1 ms, p95 36.9 ms, longest 36.9 ms (5 runs)
+stock card of an item in a counted bin, Store Manager, the count live: p50 12.1 ms, p95 14.6 ms, longest 14.6 ms (5 runs)
+
+=== 3. procurement.grn.post, one line of 500 serials ===
+end to end (command, audit and outbox): 680 ms
+
+=== 4. app.line_availability(), an order of 40 lines, eight of them kits ===
+the draft: p50 8.7 ms, p95 17.5 ms, longest 17.5 ms (5 runs)
+sales.order.confirm, which reserves it: 1116 ms
+confirmed and reserved: p50 6.3 ms, p95 8.3 ms, longest 8.3 ms (5 runs)
+
+=== 5. the ledger check (app.stock_balance_check()), 2009146 movements, 1021844 balances ===
+checkStockLedger, the jobs check's 4.5 s limit: p50 2935.1 ms, p95 3096.7 ms, longest 3096.7 ms (3 runs); rows found: 20
+Hash Full Join (actual time=3210.084..3610.027 rows=20 loops=1)
+  Hash Cond: ((b.entity_id = m.entity_id) AND (b.bin_id = m.from_bin_id) AND (b.item_id = m.item_id))
+  Filter: (COALESCE(b.qty_on_hand, '0'::numeric) <> COALESCE((sum(((- m.qty)))), '0'::numeric))
+  Rows Removed by Filter: 1021827
+  Buffers: shared hit=11256 read=91178, temp read=86342 written=103167
+  ->  Seq Scan on stock_balances b (actual time=0.043..107.252 rows=1021844 loops=1)
+        Buffers: shared hit=9801 read=6977
+  ->  Hash (actual time=2890.226..2890.322 rows=1000629 loops=1)
+        Buckets: 131072 (originally 131072)  Batches: 16 (originally 4)  Memory Usage: 7169kB
+        Buffers: shared hit=1455 read=84201, temp read=69513 written=93085
+        ->  Finalize GroupAggregate (actual time=1363.528..2686.841 rows=1000629 loops=1)
+              Group Key: m.entity_id, m.from_bin_id, m.item_id
+              Buffers: shared hit=1455 read=84201, temp read=69513 written=86338
+              ->  Gather Merge (actual time=1363.506..1873.219 rows=1830319 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=1455 read=84201, temp read=69513 written=86338
+                    ->  Sort (actual time=1273.185..1372.548 rows=610106 loops=3)
+                          Sort Key: m.entity_id, m.from_bin_id, m.item_id
+                          Sort Method: external merge  Disk: 64400kB
+                          Buffers: shared hit=1455 read=84201, temp read=69513 written=86338
+                          Worker 0:  Sort Method: external merge  Disk: 55896kB
+                          Worker 1:  Sort Method: external merge  Disk: 71432kB
+                          ->  Partial HashAggregate (actual time=361.515..815.004 rows=610106 loops=3)
+                                Group Key: m.entity_id, m.from_bin_id, m.item_id
+                                Batches: 89  Memory Usage: 8337kB  Disk Usage: 47560kB
+                                Buffers: shared hit=1423 read=84201, temp read=21590 written=38352
+                                Worker 0:  Batches: 81  Memory Usage: 8337kB  Disk Usage: 47288kB
+                                Worker 1:  Batches: 85  Memory Usage: 8337kB  Disk Usage: 47504kB
+                                ->  Parallel Append (actual time=19.594..192.105 rows=670802 loops=3)
+                                      Buffers: shared hit=1423 read=84201
+                                      ->  Parallel Seq Scan on stock_movements m (actual time=19.580..74.823 rows=335029 loops=3)
+                                            Filter: (from_bin_id IS NOT NULL)
+                                            Rows Removed by Filter: 334686
+                                            Buffers: shared hit=724 read=42088
+                                      ->  Parallel Seq Scan on stock_movements m_1 (actual time=0.039..107.285 rows=503658 loops=2)
+                                            Filter: (to_bin_id IS NOT NULL)
+                                            Rows Removed by Filter: 500914
+                                            Buffers: shared hit=699 read=42113
+Planning:
+  Buffers: shared hit=487 read=3
+Planning Time: 1.314 ms
+Execution Time: 3618.561 ms

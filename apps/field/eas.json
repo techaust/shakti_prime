@@ -1,7 +1,7 @@
 {
   "cli": {
     "version": ">= 16.0.0",
-    "appVersionSource": "local"
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
@@ -9,6 +9,21 @@
       "distribution": "internal",
       "android": { "buildType": "apk", "gradleCommand": ":app:assembleDebug" },
       "env": { "EXPO_PUBLIC_API_BASE_URL": "https://shakti-prime-dev.vercel.app/api/v1" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://shakti-prime-staging.vercel.app/api/v1" }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" },
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://shaktiprime.com/api/v1" }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": { "track": "internal", "releaseStatus": "draft" }
     }
   }
 }

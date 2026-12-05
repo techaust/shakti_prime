@@ -217,7 +217,12 @@ describe('a fault in the Phase 2 alerts never silences the jobs’ own (the lead
     const refused = () =>
       executeQuery(principalFor('general_manager', [1]), { requestId: 'refused' }, readAlertCounts);
     await expect(refused()).rejects.toThrow();
-    const options = { keyValue, alerts, now, backups: null, readAlertCounts: refused };
+    // G3: the Phase 3 alerts, which run after these, read nothing here, so the fault stays last.
+    const quiet = {
+      readStockAlertCounts: () => Promise.resolve({ companies: [] }),
+      readStockLedger: () => Promise.resolve([]),
+    };
+    const options = { keyValue, alerts, now, backups: null, readAlertCounts: refused, ...quiet };
     const first = await runJobsCheck({ requestId: 'phase2-fault-1', ...options });
     const jobProblems = alerts.alerts.filter(
       (a) => a.name === 'job.problem' && a.fields.job !== 'phase2-alerts',
@@ -254,6 +259,52 @@ describe('a fault in the Phase 2 alerts never silences the jobs’ own (the lead
       name: 'job.problem',
       fields: { job: 'phase2-alerts', problem: 'failed' },
     });
+    expect(answer.alerted).toBe(alerts.alerts.length);
+  });
+});
+
+describe('a fault in the Phase 4 alerts never silences the jobs’ own or Phase 2’s (G4)', () => {
+  it('raises the others first, tells the fault once a day, and still answers', async () => {
+    const keyValue = memoryKeyValue();
+    const alerts = memoryAlertSink();
+    const now = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+    // A read that fails, as a broken grant on `app.field_alert_counts()` would.
+    const broken = () => Promise.reject(new Error('the counts could not be read'));
+    const options = { keyValue, alerts, now, backups: null, readFieldAlertCounts: broken };
+    const first = await runJobsCheck({ requestId: 'phase4-fault-1', ...options });
+    const others = alerts.alerts.filter((a) => a.fields.job !== 'phase4-alerts');
+    expect(others.filter((a) => a.name === 'job.problem').length).toBeGreaterThan(0);
+    expect(others.map((a) => a.fields.job)).not.toContain('phase2-alerts');
+    // The fault is the last alert: the jobs' and Phase 2's were raised before the Phase 4 read.
+    expect(alerts.alerts.at(-1)).toEqual({
+      name: 'job.problem',
+      fields: { job: 'phase4-alerts', problem: 'failed' },
+    });
+    expect(first.problems).toBe(others.filter((a) => a.name === 'job.problem').length + 1);
+    expect(first.alerted).toBe(alerts.alerts.length);
+    const again = await runJobsCheck({ requestId: 'phase4-fault-2', ...options });
+    expect(again).toEqual({ ...first, alerted: 0 });
+    expect(alerts.alerts.filter((a) => a.fields.job === 'phase4-alerts')).toHaveLength(1);
+  });
+
+  it('tells Phase 4 alerts that run past their time as failed, and still answers in time', async () => {
+    const alerts = memoryAlertSink();
+    const hanging = () => new Promise<never>(() => undefined);
+    const started = Date.now();
+    const answer = await runJobsCheck({
+      requestId: 'phase4-timeout',
+      keyValue: memoryKeyValue(),
+      alerts,
+      backups: null,
+      readFieldAlertCounts: hanging,
+      phase4TimeoutMs: 200,
+    });
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(alerts.alerts).toContainEqual({
+      name: 'job.problem',
+      fields: { job: 'phase4-alerts', problem: 'failed' },
+    });
+    expect(alerts.alerts.map((a) => a.fields.job)).not.toContain('phase2-alerts');
     expect(answer.alerted).toBe(alerts.alerts.length);
   });
 });

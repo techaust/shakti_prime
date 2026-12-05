@@ -2,7 +2,7 @@ import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './sup
 import { runLetters } from './support/run-letters';
 import { snap } from './support/snap';
 
-// G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §25):
+// G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §40):
 // an Executive opens Read again from start beside a linked Tally company, reads what it does, must
 // give a reason, and is told plainly when nothing was read from the company yet; Cancel closes the
 // confirmation and changes nothing; every layout pictures the linked company's row and the

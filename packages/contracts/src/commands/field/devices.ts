@@ -55,6 +55,23 @@ export const MobileDeviceDto = z
     lastSeenAt: z.iso.datetime().nullable(),
     revokedAt: z.iso.datetime().nullable(),
     revokedReason: MobileDeviceRevokeReasonSchema.nullable(),
+    // G4: how the phone's sync stands (docs/runs/phase4/g4-phase4-exit.md points 3 and 4).
+    /** The last sync call the office answered in full. */
+    lastSyncedAt: z.iso.datetime().nullable(),
+    /** Sync calls that failed in a row since then, and since when; 0 and null when none. */
+    syncFailures: z.number().int().min(0),
+    syncFailingSince: z.iso.datetime().nullable(),
+    /** What waited on the phone at its last report (`x-field-status`), or null before one. */
+    waiting: z
+      .object({
+        changes: z.number().int().min(0),
+        photos: z.number().int().min(0),
+        /** When the oldest photo waiting was taken, by the phone's report. */
+        oldestPhotoAt: z.iso.datetime().nullable(),
+        reportedAt: z.iso.datetime(),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type MobileDeviceDto = z.infer<typeof MobileDeviceDto>;

@@ -18,6 +18,8 @@ import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { isPerson } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
+// G3: the lists' cursors keep the time to the microsecond (g3-phase3-exit point 7).
+import { microsecondText } from '../cursor-time';
 
 /**
  * The returns and leftover stock screens' reads (R2, docs/03-roadmap-appendix/phase3.md §9.1).
@@ -107,18 +109,18 @@ export async function listReturns(ctx: Ctx, rawInput: unknown): Promise<ReturnLi
       ? sql`true`
       : sql`(r.created_at, r.id) < (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
   const rows = (await ctx.tx.execute(sql`
-    select ${ROW_COLUMNS}
+    select ${ROW_COLUMNS}, ${microsecondText(sql`r.created_at`)} as "createdKey"
       from stock_returns r ${ROW_JOINS}
      where r.entity_id = ${input.entityId} and ${states} and ${kind} and ${after}
      order by r.created_at desc, r.id desc
-     limit ${input.limit + 1}`)) as unknown as RowFacts[];
+     limit ${input.limit + 1}`)) as unknown as (RowFacts & { createdKey: string })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return ReturnListDto.parse({
     items: page.map(rowOf),
     next:
       rows.length > input.limit && last !== undefined
-        ? { createdAt: new Date(last.createdAt).toISOString(), id: last.id }
+        ? { createdAt: last.createdKey, id: last.id }
         : null,
   });
 }
@@ -394,7 +396,7 @@ export async function listSurplus(ctx: Ctx, rawInput: unknown): Promise<SurplusL
     select p.id, p.entity_id as "entityId", p.item_id as "itemId", i.sku, i.name as "itemName",
            s.serial_no as "serialNo", p.warehouse_id as "hubId", w.name as "hubName",
            b.code as "binCode", p.qty::text as qty, p.state, p.source_kind as "sourceKind",
-           p.created_at as "createdAt"
+           p.created_at as "createdAt", ${microsecondText(sql`p.created_at`)} as "createdKey"
       from surplus_pool p
       join items i on i.id = p.item_id
       join warehouses w on w.id = p.warehouse_id
@@ -402,14 +404,19 @@ export async function listSurplus(ctx: Ctx, rawInput: unknown): Promise<SurplusL
       left join serials s on s.id = p.serial_id
      where ${sql.join(filters, sql` and `)}
      order by p.created_at, p.id
-     limit ${input.limit + 1}`)) as unknown as LotFacts[];
+     limit ${input.limit + 1}`)) as unknown as (LotFacts & { createdKey: string })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return SurplusListDto.parse({
-    items: page.map((r) => ({ ...r, createdAt: new Date(r.createdAt).toISOString() })),
+    items: page.map((r) => {
+      // The cursor's key stays out of the lot.
+      const lot: Partial<typeof r> = { ...r, createdAt: new Date(r.createdAt).toISOString() };
+      delete lot.createdKey;
+      return lot;
+    }),
     next:
       rows.length > input.limit && last !== undefined
-        ? { createdAt: new Date(last.createdAt).toISOString(), id: last.id }
+        ? { createdAt: last.createdKey, id: last.id }
         : null,
   });
 }

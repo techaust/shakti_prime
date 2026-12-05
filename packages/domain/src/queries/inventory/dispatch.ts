@@ -18,6 +18,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import { parseLabelPayload } from '../../labels/payload';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
+// G3: the list's cursor keeps the time to the microsecond (g3-phase3-exit point 7).
+import { microsecondText } from '../cursor-time';
 
 /**
  * The dispatch screens' reads (D2, docs/03-roadmap-appendix/phase3.md §8.1): a company's dispatches
@@ -180,18 +182,18 @@ export async function listDispatches(
       ? sql`true`
       : sql`(d.created_at, d.id) < (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
   const rows = (await ctx.tx.execute(sql`
-    select ${ROW_COLUMNS}
+    select ${ROW_COLUMNS}, ${microsecondText(sql`d.created_at`)} as "createdKey"
       from dispatches d ${ROW_JOINS}
      where d.entity_id = ${input.entityId} and ${section} and ${after}
      order by d.created_at desc, d.id desc
-     limit ${input.limit + 1}`)) as unknown as RowFacts[];
+     limit ${input.limit + 1}`)) as unknown as (RowFacts & { createdKey: string })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return DispatchListDto.parse({
     items: await rowsOf(ctx, page),
     next:
       rows.length > input.limit && last !== undefined
-        ? { createdAt: new Date(last.createdAt).toISOString(), id: last.id }
+        ? { createdAt: last.createdKey, id: last.id }
         : null,
   });
 }

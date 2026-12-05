@@ -319,7 +319,7 @@ function ConnectorCard({
                 </span>
                 {live ? (
                   <div className="flex flex-wrap gap-2">
-                    {/* G5: Tally restored from a backup, the company read again (INCIDENTS §25). */}
+                    {/* G5: Tally restored from a backup, the company read again (INCIDENTS §40). */}
                     <ReadAgainButton
                       connectorId={connector.id}
                       entityId={m.entityId}

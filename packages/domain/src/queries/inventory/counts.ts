@@ -28,6 +28,8 @@ import {
   type CountLineFacts,
 } from '../../commands/inventory/counts-plan';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+// G3: the list's cursor keeps the start to the microsecond (g3-phase3-exit point 7).
+import { microsecondText } from '../cursor-time';
 
 /**
  * The reads of stock counts (H3, docs/03-roadmap-appendix/phase3.md §7.3). The list and the
@@ -128,17 +130,23 @@ export async function listStockCounts(ctx: Ctx, rawInput: unknown): Promise<Stoc
     where.push(sql`(c.started_at, c.id) < (${at}::timestamptz, ${id}::uuid)`);
   }
   const rows = (await ctx.tx.execute(sql`
-    select ${COUNT_ROW_SELECT} from stock_counts c ${COUNT_ROW_JOINS}
+    select ${COUNT_ROW_SELECT}, ${microsecondText(sql`c.started_at`)} as "startedKey"
+      from stock_counts c ${COUNT_ROW_JOINS}
      where ${sql.join(where, sql` and `)}
      order by c.started_at desc, c.id desc
-     limit ${input.limit + 1}`)) as unknown as CountRowRaw[];
-  const page = rows.slice(0, input.limit).map(toRowDto);
-  const last = page.at(-1);
+     limit ${input.limit + 1}`)) as unknown as (CountRowRaw & { startedKey: string })[];
+  const last = rows.slice(0, input.limit).at(-1);
+  const page = rows.slice(0, input.limit).map((r) => {
+    // The cursor's key stays out of the row.
+    const row: Partial<typeof r> = { ...r };
+    delete row.startedKey;
+    return toRowDto(row as CountRowRaw);
+  });
   return StockCountPageDto.parse({
     items: page,
     nextCursor:
       rows.length > input.limit && last !== undefined
-        ? encodeCursor([last.startedAt, last.id])
+        ? encodeCursor([last.startedKey, last.id])
         : null,
   });
 }

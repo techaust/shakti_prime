@@ -128,5 +128,17 @@ export const files = pgTable(
     index('files_attendance_selfie_kept_idx')
       .on(t.createdAt)
       .where(sql`${t.purpose} = 'attendance_selfie' and ${t.deletedAt} is null`),
+    // G4: the field photos still in their checks, and those refused, for `field.uploads_pending`
+    // (`app.field_alert_counts()`), across the companies.
+    index('files_field_checking_idx')
+      .on(t.createdAt)
+      .where(
+        sql`${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and ${t.status} in ('pending', 'scanning', 'scanned', 'not_scanned', 'masked')`,
+      ),
+    index('files_field_refused_idx')
+      .on(t.updatedAt)
+      .where(
+        sql`${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and ${t.status} = 'rejected'`,
+      ),
   ],
 );

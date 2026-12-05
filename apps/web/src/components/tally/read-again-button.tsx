@@ -9,7 +9,7 @@ import { useRef, useState } from 'react';
 const ReadAgainDialog = dynamic(() => import('./read-again-dialog').then((m) => m.ReadAgainDialog));
 
 /**
- * G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §25):
+ * G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §40):
  * the button beside one linked Tally company that opens the confirmation to read it again from its
  * first record; focus comes back to it when the confirmation closes.
  */

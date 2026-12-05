@@ -2805,43 +2805,71 @@
     {
       "idx": 400,
       "version": "7",
-      "when": 1796458913884,
-      "tag": "0400_g5_phase5_exit",
+      "when": 1796434219971,
+      "tag": "0400_g4_field_sync",
       "breakpoints": true
     },
     {
       "idx": 401,
       "version": "7",
-      "when": 1796464642989,
-      "tag": "0401_g5_finance_alert_counts",
+      "when": 1796434228089,
+      "tag": "0401_g4_field_sync_rls",
       "breakpoints": true
     },
     {
       "idx": 402,
       "version": "7",
-      "when": 1796465649775,
-      "tag": "0402_g5_tally_generation",
+      "when": 1796435320391,
+      "tag": "0402_g4_sweep_fixes",
       "breakpoints": true
     },
     {
       "idx": 403,
       "version": "7",
-      "when": 1796465664737,
-      "tag": "0403_g5_tally_read_again",
+      "when": 1796454178509,
+      "tag": "0403_g3_phase3_exit",
       "breakpoints": true
     },
     {
       "idx": 404,
       "version": "7",
-      "when": 1796467088517,
-      "tag": "0404_g5_snapshot_too_large",
+      "when": 1796458913884,
+      "tag": "0404_g5_phase5_exit",
       "breakpoints": true
     },
     {
       "idx": 405,
       "version": "7",
+      "when": 1796464642989,
+      "tag": "0405_g5_finance_alert_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 406,
+      "version": "7",
+      "when": 1796465649775,
+      "tag": "0406_g5_tally_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1796465664737,
+      "tag": "0407_g5_tally_read_again",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1796467088517,
+      "tag": "0408_g5_snapshot_too_large",
+      "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
       "when": 1796467099839,
-      "tag": "0405_g5_connector_alerts",
+      "tag": "0409_g5_connector_alerts",
       "breakpoints": true
     }
   ]

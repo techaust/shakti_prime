@@ -21,7 +21,7 @@ import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
 /**
- * G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §25):
+ * G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §40):
  * the confirmation that reads one linked Tally company again from its first record, saying what
  * happens and asking why. An Executive's (`admin.integrations.write` at every company); the
  * command refuses everyone else. Opened by `ReadAgainButton`, which fetches it on first use.
