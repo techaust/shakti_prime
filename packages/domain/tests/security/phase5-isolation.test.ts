@@ -59,6 +59,7 @@ import * as hrQ from '../../src/queries/hr/hr';
 import * as incentivesQ from '../../src/queries/hr/incentives';
 import * as salarySheetsQ from '../../src/queries/hr/salary-sheets';
 import * as tallyQ from '../../src/queries/tally/connector';
+import * as tallyReleasesQ from '../../src/queries/tally/releases';
 
 /**
  * G5's Phase 5 isolation sweep, the domain's part (docs/runs/phase5/g5-phase5-exit.md point 4):
@@ -147,6 +148,15 @@ const QUERIES: Readonly<Record<string, Query>> = {
     run: (ctx) => tallyQ.listHeldTallyVouchers(ctx, { snapshotId: R.snapshot }),
   },
   findTallyConnector: { dto: null, run: (ctx) => tallyQ.findTallyConnector(ctx, R.connector) },
+  // TC4
+  readLatestTallyRelease: {
+    dto: 'ConnectorReleaseResponse',
+    run: (ctx) => tallyReleasesQ.readLatestTallyRelease(ctx),
+  },
+  listTallyReleases: {
+    dto: 'TallyReleaseDto',
+    run: (ctx) => tallyReleasesQ.listTallyReleases(ctx),
+  },
   // TC3
   listReconQueue: {
     dto: 'ReconQueuePageDto',
@@ -360,6 +370,7 @@ const QUERY_MODULES = {
   incentivesQ,
   salarySheetsQ,
   tallyQ,
+  tallyReleasesQ,
 };
 
 /** The ids of company 1's Phase 5 records: none reaches a principal acting only in company 2. */

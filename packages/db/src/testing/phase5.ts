@@ -52,6 +52,7 @@ export const hasPhase5Stem = (name: string): boolean => PHASE5_STEMS.some((s) =>
 export type Phase5Slice =
   | 'TC2'
   | 'TC3'
+  | 'TC4'
   | 'FN1'
   | 'FN3'
   | 'FN4'
@@ -221,6 +222,24 @@ export const PHASE5_TABLES = {
     read: NEVER,
     group: grant('admin.integrations.write', 'all'),
     gate: 'admin.integrations.write for every company (its sealed keys never)',
+    noCompany: true,
+  },
+  // TC4: the connector's releases and its update reports, of no company, read as the connectors
+  // are (an Executive, in a request with a company) and written only by their definers.
+  tally_connector_releases: {
+    slice: 'TC4',
+    read: NEVER,
+    group: grant('admin.integrations.write', 'all'),
+    gate: 'admin.integrations.write for every company',
+    appendOnly: true,
+    noCompany: true,
+  },
+  tally_connector_update_reports: {
+    slice: 'TC4',
+    read: NEVER,
+    group: grant('admin.integrations.write', 'all'),
+    gate: 'admin.integrations.write for every company',
+    appendOnly: true,
     noCompany: true,
   },
   tally_connector_companies: {
@@ -666,6 +685,28 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     kind: 'definer',
     pools: APP,
     callers: CONNECTOR,
+  },
+  // TC4: an Executive publishes a release; the connector reads the latest and reports an update
+  // that failed, neither naming a company.
+  'app.tally_release_publish(uuid,text,text,text,text)': {
+    slice: 'TC4',
+    kind: 'definer',
+    pools: APP,
+    callers: TALLY_ADMIN,
+  },
+  'app.tally_release_latest()': {
+    slice: 'TC4',
+    kind: 'definer',
+    pools: BOTH,
+    callers: CONNECTOR,
+    caller: 'the latest release is the same for every company and names none',
+  },
+  'app.tally_update_report_write(text,text)': {
+    slice: 'TC4',
+    kind: 'definer',
+    pools: APP,
+    callers: CONNECTOR,
+    caller: 'writes only the calling connector’s own report and answers nothing',
   },
   'app.tally_heartbeat_write(text,text,integer,integer,jsonb)': {
     slice: 'TC2',
@@ -1260,6 +1301,8 @@ export const PHASE5_RECORDS = {
   otherUser: fixtureId(0x0007),
   /** The connector serving every company. */
   connector: fixtureId(0x0801),
+  /** TC4: the release the sweep publishes, the lowest version there is. */
+  release: fixtureId(0x0802),
   account: matrixId(1, 0x02),
   /** The lead's order, owned by the fixture's owner. */
   order: matrixId(1, 0x31),
@@ -1597,7 +1640,17 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   ConnectorHealth: {
     slice: 'TC2',
     fields: words(`company connectorId connectorVersion entityId health heldRows lag lastBatchAt
-      lastHeartbeatAt name problem queueDepth reachable silent updateAvailable`),
+      lastHeartbeatAt latestVersion name problem queueDepth reachable reportedAt silent
+      updateAvailable updateFailed version`),
+  },
+  // TC4: the releases an Executive lists, and the latest a connector reads.
+  TallyReleaseDto: {
+    slice: 'TC4',
+    fields: words('id publishedAt publishedBy sha256 signature url version'),
+  },
+  ConnectorReleaseResponse: {
+    slice: 'TC4',
+    fields: words('publishedAt sha256 signature url version'),
   },
   HeldTallySnapshotDto: {
     slice: 'TC2',

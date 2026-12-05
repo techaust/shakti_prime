@@ -152,12 +152,21 @@ const sweepWho = (): Who[] => [...principals(1), ...principals(2).filter((w) => 
 /** The view's rows the sweep adds: a waiting sale and purchase in companies 1 and 2. */
 const viewRows: { key: string; entities: number[]; restricted: boolean }[] = [];
 
+/** The tables of no company, each with the one row the sweep reads and how its key is read. */
+const NO_COMPANY_ROWS: Partial<Record<Phase5TableName, { key: string; column: string }>> = {
+  tally_connectors: { key: PHASE5_RECORDS.connector, column: 'x.id::text' },
+  // TC4: the release and the matrix connector's update report the sweep adds.
+  tally_connector_releases: { key: PHASE5_RECORDS.release, column: 'x.id::text' },
+  tally_connector_update_reports: { key: PHASE5_RECORDS.connector, column: 'x.connector_id::text' },
+};
+
 function tableRows(table: Phase5TableName): readonly MatrixRow[] {
-  if (table === 'tally_connectors') return [{ key: PHASE5_RECORDS.connector, entities: null }];
+  const only = NO_COMPANY_ROWS[table];
+  if (only !== undefined) return [{ key: only.key, entities: null }];
   return fx.rows[table as MatrixTable];
 }
 const keyOf = (table: Phase5TableName): string =>
-  table === 'tally_connectors' ? 'x.id::text' : MATRIX_ROW_KEY[table as MatrixTable];
+  NO_COMPANY_ROWS[table]?.column ?? MATRIX_ROW_KEY[table as MatrixTable];
 
 const rule = (table: Phase5TableName): Phase5Table => PHASE5_TABLES[table];
 
@@ -245,7 +254,16 @@ const expectedViewKeys = (who: Principal, entityId: number): string[] =>
     .map((r) => r.key)
     .sort();
 
+/** TC4's rows the sweep adds, which name the fixture's connector and owner, so go before it. */
+const removeReleaseRows = () =>
+  asMigrator(async (m) => {
+    await m`delete from tally_connector_update_reports where connector_id = ${PHASE5_RECORDS.connector}`;
+    await m`delete from tally_connector_releases where id = ${PHASE5_RECORDS.release}`;
+  });
+
 beforeAll(async () => {
+  // A run stopped before its end leaves them, and the fixture's own clean-up would trip on them.
+  await removeReleaseRows();
   fx = await entityMatrixFixture();
   // The sweep's principals are named before the fixture is written (its ids are fixed).
   expect({
@@ -283,6 +301,15 @@ beforeAll(async () => {
         viewRows.push({ key: id, entities: [e], restricted });
       }
     }
+    // TC4: a release (the lowest version there is, so no later publish is refused) and the
+    // matrix connector's report of an update that failed, for the tables of no company.
+    const version = '0.0.0';
+    await m`insert into tally_connector_releases (id, version, download_url, sha256, signature, published_by)
+      values (${PHASE5_RECORDS.release}, ${version},
+              ${`https://github.com/techaust/shakti_prime/releases/download/tally-connector-v${version}/shakti-tally-connector.exe`},
+              ${'0'.repeat(64)}, ${`${'A'.repeat(86)}==`}, ${PHASE5_RECORDS.owner})`;
+    await m`insert into tally_connector_update_reports (connector_id, version, problem)
+      values (${PHASE5_RECORDS.connector}, ${version}, 'download_failed')`;
   });
 });
 
@@ -293,6 +320,7 @@ afterAll(async () => {
     await m`delete from tally_vouchers where id = any(${sale}::uuid[])`;
     await m`delete from tally_purchase_vouchers where id = any(${purchase}::uuid[])`;
   });
+  await removeReleaseRows();
   await removeEntityMatrixFixture();
   await closeDb();
 });
@@ -655,6 +683,8 @@ describe('no request role writes beyond a table’s own insert rule (point 2)', 
         'salary_sheet_runs',
         'salary_sheets',
         'stock_valuation_checks',
+        'tally_connector_releases',
+        'tally_connector_update_reports',
         'tally_voucher_tombstones',
       ].sort(),
     );
@@ -1076,10 +1106,12 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
         'app.tally_ledger_balances_write',
         'app.tally_ledgers_write',
         'app.tally_refused_write',
+        'app.tally_release_latest',
         'app.tally_require_connector',
         'app.tally_snapshot_part',
         'app.tally_snapshot_write',
         'app.tally_tombstone',
+        'app.tally_update_report_write',
         'app.tally_vouchers_known',
         'app.tally_vouchers_reread',
         'app.tally_vouchers_write',
