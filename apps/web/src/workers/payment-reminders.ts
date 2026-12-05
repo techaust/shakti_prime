@@ -13,8 +13,10 @@ import {
   istCalendarDate,
   readDueReminders,
   sendPaymentReminder,
+  type KeyValue,
 } from '@shakti/domain';
 import { logger } from '../log';
+import type { AlertSink } from '../observability/alerts';
 import { formatDate, formatRupees } from '../print/format';
 import {
   companyBatchRunId,
@@ -43,6 +45,9 @@ export type SendReminder = (
 export interface PaymentRemindersOptions extends CompanyBatchOptions {
   /** How a reminder is queued; the command by default (a test stands in a failing one). */
   send?: SendReminder;
+  /** Where `finance.reminders.failing` is told, and its no-repeat store; the app's by default. */
+  alerts?: AlertSink;
+  keyValue?: KeyValue;
 }
 
 const queueReminder: SendReminder = (principal, scope, input) =>
@@ -143,6 +148,11 @@ export async function runPaymentReminders(
     },
   };
   const result = await runCompanyBatches(spec, { ...body, runDate }, options);
-  await reportReminderFailures(failedBy, { requestId: options.requestId, runDate });
+  await reportReminderFailures(failedBy, {
+    requestId: options.requestId,
+    runDate,
+    alerts: options.alerts,
+    keyValue: options.keyValue,
+  });
   return PaymentRemindersWorkerResponse.parse({ queued, notSent, done: result.done });
 }

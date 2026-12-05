@@ -6,6 +6,7 @@ import {
   type FinanceAlertCounts,
   type KeyValue,
 } from '@shakti/domain';
+import { defaultAuthDeps } from '../auth/deps';
 import { logger } from '../log';
 import { sentryAlertSink, type AlertName, type AlertSink } from '../observability/alerts';
 import { systemWorkersPrincipal } from './events/system-principal';
@@ -262,16 +263,18 @@ export async function checkPhase5Alerts(
 
 /**
  * The daily reminders' one report line (`runPaymentReminders`): each company whose reminders
- * failed in this run, told once for the run (`finance.reminders.failing`), by its company code
- * (read as `system:workers` through `app.finance_alert_counts()`; its id when that read fails).
- * It never rejects, so the run's own answer stands.
+ * failed in this run, by its company code (read as `system:workers` through
+ * `app.finance_alert_counts()`; its id when that read fails), told once for the run's day
+ * (`finance.reminders.failing` through `raiseOnce`), however many hand-overs or retries of the run
+ * report failures. Answers how many it raised; it never rejects, so the run's own answer stands.
  */
 export async function reportReminderFailures(
   failed: ReadonlyMap<number, number>,
   options: {
     requestId?: string | undefined;
     runDate: string;
-    alerts?: AlertSink;
+    alerts?: AlertSink | undefined;
+    keyValue?: KeyValue | undefined;
     readCounts?: () => Promise<FinanceAlertCounts>;
   },
 ): Promise<number> {
@@ -286,7 +289,14 @@ export async function reportReminderFailures(
     logger.log('warn', 'finance.reminders_codes_unread', { requestId: options.requestId, error });
   }
   const due = reminderFailureAlerts(failed, codes, options.runDate);
-  for (const alert of due)
-    await (options.alerts ?? sentryAlertSink).report(alert.name, alert.fields);
-  return due.length;
+  try {
+    return await raiseOnce(due, {
+      requestId: options.requestId ?? '',
+      keyValue: options.keyValue ?? defaultAuthDeps().keyValue,
+      alerts: options.alerts ?? sentryAlertSink,
+    });
+  } catch (error) {
+    logger.log('warn', 'finance.reminders_alert_failed', { requestId: options.requestId, error });
+    return 0;
+  }
 }

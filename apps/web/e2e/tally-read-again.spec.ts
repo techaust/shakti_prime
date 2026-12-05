@@ -1,12 +1,14 @@
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
 import { runLetters } from './support/run-letters';
+import { snap } from './support/snap';
 
 // G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §25):
 // an Executive opens Read again from start beside a linked Tally company, reads what it does, must
 // give a reason, and is told plainly when nothing was read from the company yet; Cancel closes the
-// confirmation and changes nothing. The connector, its company and its key are this journey's own
-// run, turned off at the end. Reading a company the connector has sent records for is covered on
-// real Postgres in packages/domain/tests/commands/tally-read-again.test.ts.
+// confirmation and changes nothing; every layout pictures the linked company's row and the
+// confirmation with the reason's error. The connector, its company and its key are this project's
+// own run, turned off at the end. Reading a company the connector has sent records for is covered
+// on real Postgres in packages/domain/tests/commands/tally-read-again.test.ts.
 
 test.describe('reading a Tally company again, as an Executive', () => {
   test.use(signedInAs('executive'));
@@ -14,15 +16,13 @@ test.describe('reading a Tally company again, as an Executive', () => {
   test('asks why, refuses a company nothing was read from, and cancels', async ({
     page,
   }, testInfo) => {
-    test.skip(
-      testInfo.project.name !== 'desktop-light',
-      'the connectors are edited in one project',
-    );
+    // Every project sets up a connector and a Tally company of its own, named for it.
     await page.goto('/admin/integrations/tally');
     await expect(page.getByRole('heading', { name: 'Tally connector', level: 1 })).toBeVisible();
     const run = String(Date.now()).slice(-6);
-    const name = `Restore check ${run}`;
-    const tallyCompany = `Shakti Supreme ${runLetters(run)} restored`;
+    const project = testInfo.project.name;
+    const name = `Restore check ${project} ${run}`;
+    const tallyCompany = `Shakti Supreme ${runLetters(run)} ${project} restored`;
     await (await hydrated(page.getByLabel('Connector name'))).fill(name);
     await page.getByRole('button', { name: 'Set up connector' }).click();
     const shown = page.getByRole('status').filter({ hasText: `${name} is set up` });
@@ -32,7 +32,12 @@ test.describe('reading a Tally company again, as an Executive', () => {
     await card.getByLabel('Our company').selectOption({ label: 'Shakti Supreme' });
     await card.getByLabel('Tally company name').fill(tallyCompany);
     await card.getByRole('button', { name: 'Link', exact: true }).click();
-    await expect(card.getByText(`${tallyCompany}, records go to Shakti Supreme`)).toBeVisible();
+    const linked = card.getByText(`${tallyCompany}, records go to Shakti Supreme`);
+    await expect(linked).toBeVisible();
+    const row = card.getByRole('listitem').filter({ has: linked });
+    await expectNoAxeViolations(page);
+    // The company's name is this run's own; the buttons beside it are pictured.
+    await snap(page, 'tally-read-again-row', { element: row, mask: [linked] });
 
     const open = card.getByRole('button', {
       name: `Read ${tallyCompany} again from the start, for Shakti Supreme`,
@@ -44,11 +49,21 @@ test.describe('reading a Tally company again, as an Executive', () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // No reason: the command asks for one, and nothing is read again.
+    // No reason: the command asks for one under its field, and nothing is read again.
     await dialog.getByRole('button', { name: 'Read from the start' }).click();
     await expect(dialog).toBeVisible();
+    const reason = dialog.getByLabel('Why it is read again');
+    await expect(reason).toHaveAttribute('aria-invalid', 'true');
+    await expect(reason).toHaveAccessibleDescription(
+      /Some details are missing or incorrect\. Please check and try again\./,
+    );
+    await expectNoAxeViolations(page);
+    await snap(page, 'tally-read-again-dialog', {
+      element: dialog,
+      mask: [dialog.getByRole('heading', { name: `Read ${tallyCompany} again from the start` })],
+    });
 
-    await dialog.getByLabel('Why it is read again').fill('The backup of 1 December was restored');
+    await reason.fill('The backup of 1 December was restored');
     await dialog.getByRole('button', { name: 'Read from the start' }).click();
     await expect(
       dialog.getByText(

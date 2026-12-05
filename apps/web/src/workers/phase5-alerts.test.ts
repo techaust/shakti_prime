@@ -215,10 +215,18 @@ describe('finance.reminders.failing', () => {
       reads += 1;
       return Promise.resolve({ companies: [company(1, 'SS', 0, null)] });
     };
-    expect(await reportReminderFailures(new Map(), { runDate: DAY, alerts, readCounts })).toBe(0);
+    const keyValue = memoryKeyValue();
+    expect(
+      await reportReminderFailures(new Map(), { runDate: DAY, alerts, keyValue, readCounts }),
+    ).toBe(0);
     expect(reads).toBe(0);
     expect(
-      await reportReminderFailures(new Map([[1, 2]]), { runDate: DAY, alerts, readCounts }),
+      await reportReminderFailures(new Map([[1, 2]]), {
+        runDate: DAY,
+        alerts,
+        keyValue,
+        readCounts,
+      }),
     ).toBe(1);
     expect(alerts.alerts).toEqual([
       { name: 'finance.reminders.failing', fields: { subject: 'SS', company: 'SS', failed: 2 } },
@@ -230,10 +238,28 @@ describe('finance.reminders.failing', () => {
     const told = await reportReminderFailures(new Map([[4, 1]]), {
       runDate: DAY,
       alerts,
+      keyValue: memoryKeyValue(),
       readCounts: () => Promise.reject(new Error('no database')),
     });
     expect(told).toBe(1);
     expect(alerts.alerts[0]?.fields).toEqual({ subject: '4', company: '4', failed: 1 });
+  });
+
+  it('is told once for the run however many hand-overs report it, and again the next day', async () => {
+    const alerts = memoryAlertSink();
+    const keyValue = memoryKeyValue();
+    const readCounts = () => Promise.resolve({ companies: [company(1, 'SS', 0, null)] });
+    const report = (failed: number, runDate = DAY) =>
+      reportReminderFailures(new Map([[1, failed]]), { runDate, alerts, keyValue, readCounts });
+    // The run and two hand-overs of it (or a retried call), each with a failure of company 1.
+    expect(await report(2)).toBe(1);
+    expect(await report(1)).toBe(0);
+    expect(await report(3)).toBe(0);
+    expect(alerts.alerts).toEqual([
+      { name: 'finance.reminders.failing', fields: { subject: 'SS', company: 'SS', failed: 2 } },
+    ]);
+    expect(await report(1, '2098-03-03')).toBe(1);
+    expect(alerts.alerts).toHaveLength(2);
   });
 });
 

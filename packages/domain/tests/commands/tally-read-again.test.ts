@@ -6,13 +6,7 @@ import {
   type TallyLedger,
   type TallyVoucher,
 } from '@shakti/contracts';
-import {
-  asMigrator,
-  closeDb,
-  createTestPrincipal,
-  testGstin,
-  testTag,
-} from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestPrincipal, testGstin, testTag } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
 import {
