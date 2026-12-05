@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 05-12-2026 07:55 UTC
+updated: 05-12-2026 08:17 UTC
 note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
 lane: 276
@@ -298,3 +298,11 @@ run_file: docs/runs/phase4/g4-phase4-exit.md
 wait_for: report: g4-phase4-exit done
 done_when: review: g4-phase4-exit done
 note: Tier A review of G4 (built by seat 4 then seat 2). Follow the run file's Review checklist and .claude/agents/slice-reviewer.md: the isolation sweep's completeness (every Phase 4 table, definer, route, event and file purpose; the guard fails on a new one), the field app's sync and push paths, the measures' evidence (each figure from a run on the branch), the runbooks naming only what exists on main, the exit-gate items claiming no test that is not on main, and lane 380's answers (point 2's fallback; G4 merges before G3, so its sweep helpers are shaped for G3 and G5). Run pnpm test:security and the unit tests of the touched packages through heavy.sh on a fresh database of your slot. Write ranked findings under Review, commit "review: g4-phase4-exit done". Change no code. Your second agent beside G3's build.
+
+lane: 398
+role: build
+branch: feat/g3-phase3-exit
+run_file: docs/runs/phase3/g3-phase3-exit.md
+wait_for: none
+done_when: report: g3-phase3-exit done
+note: continue. The lead read the early check: the registry, both sweeps, the alerts and the follow-ups stand, and every decision you took is accepted (queries read on app_user with reader-parity as the proof; the sentinel rule; the platform commands counted as covered; the ledger check inside the jobs check's share unless point 5's measure at 2 million movements misses 4.5 s, in which case report it and keep the code as is; the day kept only after a finished check). The voice-session shape in the shared sweepPrincipals is fixed in G4's fix round (voice sessions built as voiceSessionPrincipal builds them, without the cost grants): keep your local mapping until G4 merges, then take G4's fixed sweep.ts at the lead's integration, identical, and drop the mapping if it becomes redundant. jobs-check.ts: G4 merges first; at integration the lead keeps the order Phase 2, Phase 3 (G3), Phase 4 (G4), with G4's fault test still last. Drop the hub pairing follow-up (closed by #326). The orchestrator-scan hand-on failure on an aged database is noted; the lead's prep runs on a fresh one. Go on to the routes and exports test, the rehearsal script and stock-audit.md, INCIDENTS, the measures in stock.md with the spike, exit-gate-actions §8 and §9, DEPLOY §1 step 8 and the documents, then the final checks and report done. Number INCIDENTS and exit-gate sections after main's last (G4's come first; the lead renumbers). Push after every commit. At most 2 agents on this seat (lane 395, G4's review, is the other).
