@@ -131,7 +131,7 @@ describe('the paths the agents’ live evals watch', () => {
     expect(regexes.length).toBeGreaterThanOrEqual(12);
   });
 
-  it('name the seven agents’ prompts, sets and scripts, the eval rule and the workflow (G6)', () => {
+  it('name the seven agents’ prompts, sets and scripts, Voice Command’s tools, the eval rule and the workflow (G6)', () => {
     expect(watchedPaths()).toEqual(
       expect.arrayContaining([
         'apps/voice-agent/src/prompts.ts',
@@ -139,6 +139,8 @@ describe('the paths the agents’ live evals watch', () => {
         'apps/voice-agent/scripts/eval-*.ts',
         'packages/voice/src/claude-stream.ts',
         'packages/contracts/src/agent-evals.ts',
+        'packages/contracts/src/commands/voice/commands.ts',
+        'apps/voice-agent/src/responders.ts',
         '.github/workflows/agent-evals.yml',
       ]),
     );
@@ -152,8 +154,11 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
     expect(touchesEvals(['apps/voice-agent/src/prompts.ts'])).toBe(true);
     expect(touchesEvals(['packages/domain/tests/fixtures/chief-sets.ts'])).toBe(true);
     expect(touchesEvals(['apps/voice-agent/scripts/eval-command.ts'])).toBe(true);
+    expect(touchesEvals(['apps/voice-agent/src/responders.ts'])).toBe(true);
+    expect(touchesEvals(['packages/contracts/src/commands/voice/commands.ts'])).toBe(true);
     expect(touchesEvals(['packages/domain/src/ai/sizing/filter.ts'])).toBe(false);
-    expect(touchesEvals(['apps/voice-agent/src/responders.ts'])).toBe(false);
+    expect(touchesEvals(['apps/voice-agent/src/main.ts'])).toBe(false);
+    expect(touchesEvals(['packages/contracts/src/commands/voice/sessions.ts'])).toBe(false);
     expect(touchesEvals(['packages/domain/tests/fixtures/ask-data.ts'])).toBe(false);
     const renamed = [
       { filename: 'docs/x.md', previous_filename: 'apps/voice-agent/src/prompts.ts' },
@@ -161,8 +166,8 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
     expect(jq(EVAL_PATHS, ['--argjson', 'files', JSON.stringify(renamed)])).toBe('true');
   });
 
-  it('merges a prompt change only once its live evals passed on the head', () => {
-    const prompt = { files: ['apps/voice-agent/src/prompts.ts'] };
+  it('merges a prompt change, with the owner’s checks-ok, only once its live evals passed on the head', () => {
+    const prompt = { files: ['apps/voice-agent/src/prompts.ts'], labels: ['checks-ok'] };
     expect(decide({ ...prompt, evals: 'passed' })).toBe('merge');
     for (const evals of ['none', 'running', 'failed'] as const) {
       expect(decide({ ...prompt, evals })).toBe(
@@ -174,6 +179,20 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
   it('still waits for the owner’s checks-ok first where the path is a checks file', () => {
     const sets = { files: ['packages/domain/tests/fixtures/sizing-sets.ts'] };
     expect(decide({ ...sets, evals: 'passed' })).toMatch(/^skip: changes the checks/);
+    for (const path of [
+      'packages/contracts/src/agent-evals.ts',
+      'apps/voice-agent/scripts/eval-command.ts',
+      'apps/voice-agent/src/command-sets.ts',
+      'apps/voice-agent/src/prompts.ts',
+      'packages/voice/src/claude-stream.ts',
+      'packages/contracts/src/commands/voice/commands.ts',
+      'apps/voice-agent/src/responders.ts',
+    ]) {
+      expect({ path, decision: decide({ files: [path], evals: 'passed' }) }).toEqual({
+        path,
+        decision: `skip: changes the checks (${path}); waits for the owner's checks-ok label`,
+      });
+    }
     expect(decide({ ...sets, labels: ['checks-ok'], evals: 'running' })).toBe(
       "skip: waits for the agents' live evals (its Agent evals run: running)",
     );
@@ -181,12 +200,9 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
   });
 
   it('takes main into a branch behind it first, whatever its live evals', () => {
-    expect(decide({ files: ['apps/voice-agent/src/prompts.ts'], behind: 2, evals: 'passed' })).toBe(
-      'update',
-    );
-    expect(decide({ files: ['apps/voice-agent/src/prompts.ts'], behind: 2, evals: 'none' })).toBe(
-      'update',
-    );
+    const prompt = { files: ['apps/voice-agent/src/prompts.ts'], labels: ['checks-ok'] };
+    expect(decide({ ...prompt, behind: 2, evals: 'passed' })).toBe('update');
+    expect(decide({ ...prompt, behind: 2, evals: 'none' })).toBe('update');
   });
 
   it('merges a pull request that changes no watched path on CI alone', () => {

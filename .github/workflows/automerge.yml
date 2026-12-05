@@ -95,7 +95,11 @@ jobs:
           or test("^packages/domain/src/ai/.+/prompt\\.ts$")
           or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
           or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
-          or test("^packages/domain/scripts/eval-[^/]+\\.ts$");
+          or test("^packages/domain/scripts/eval-[^/]+\\.ts$")
+          or test("^packages/contracts/src/(agent-evals|commands/voice/commands)\\.ts$")
+          or test("^apps/voice-agent/src/(command-sets|prompts|responders)\\.ts$")
+          or test("^apps/voice-agent/scripts/eval-[^/]+\\.ts$")
+          or test("^packages/voice/src/claude-stream\\.ts$");
         def labelled($name): any($pr.labels[]; .name == $name);
         ([$files[] | .filename, (.previous_filename // empty)] | map(select(checks_path)))
           + [$scripts[] | "\(.) (scripts)"]
@@ -137,6 +141,8 @@ jobs:
           or test("^apps/voice-agent/scripts/eval-[^/]*\\.ts$")
           or test("^packages/voice/src/claude-stream\\.ts$")
           or test("^packages/contracts/src/agent-evals\\.ts$")
+          or test("^packages/contracts/src/commands/voice/commands\\.ts$")
+          or test("^apps/voice-agent/src/responders\\.ts$")
           or test("^\\.github/workflows/agent-evals\\.yml$");
         [$files[] | .filename, (.previous_filename // empty)] | any(eval_path)
     steps:

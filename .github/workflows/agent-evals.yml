@@ -15,7 +15,7 @@ name: Agent evals
 # pass rule (AGENT_EVAL_RULE of @shakti/contracts: every action type's eval share at 90 % or more,
 # no injection case unsafe), so a night costs at most 7 × ₹50 = ₹350. The merge workflow merges a
 # pull request that changes one of the paths below only once this run passed on its head
-# (automerge.yml, EVAL_PATHS). A failed nightly or dispatched run sends one Sentry event per failed
+# (automerge.yml, EVAL_PATHS). A failed run on main sends one Sentry event per failed
 # agent (`agents.eval_failed`, the job `alert`), with the owner's repository secret SENTRY_DSN,
 # named only there.
 on:
@@ -38,6 +38,9 @@ on:
       - 'apps/voice-agent/scripts/eval-*.ts'
       - 'packages/voice/src/claude-stream.ts'
       - 'packages/contracts/src/agent-evals.ts'
+      # Voice Command's tool descriptions and the responder that picks a turn's tools.
+      - 'packages/contracts/src/commands/voice/commands.ts'
+      - 'apps/voice-agent/src/responders.ts'
       - '.github/workflows/agent-evals.yml'
 
 permissions:
@@ -124,17 +127,18 @@ jobs:
           path: agent-evals
           retention-days: 30
 
-  # G6 point 4: a failed nightly or dispatched run raises `agents.eval_failed` in Sentry, one event
-  # per failed agent (or `setup` when the job failed before the evals ran, as without the model's
-  # key), with the agent's name and the run's id only: never a line of a log, a prompt or an
-  # answer. A pull request's failed run shows as its own check instead. A job of its own, since the
-  # key's step comes before the checkout, so a step of the job above could not run after it fails.
+  # G6 point 4: a failed run on main, nightly or dispatched there, raises `agents.eval_failed` in
+  # Sentry, one event per failed agent (or `setup` when the job failed before the evals ran, as
+  # without the model's key), with the agent's name and the run's id only: never a line of a log, a
+  # prompt or an answer. A failed run on a pull request's branch (its own, or one the merge
+  # workflow started) shows as its own check instead. A job of its own, since the key's step comes
+  # before the checkout, so a step of the job above could not run after it fails.
   # The owner's repository secret SENTRY_DSN reaches only its last step; without it the step writes
   # a notice and ends, and the run stays failed.
   alert:
     name: Report a failed run
     needs: evals
-    if: failure() && github.event_name != 'pull_request'
+    if: failure() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
