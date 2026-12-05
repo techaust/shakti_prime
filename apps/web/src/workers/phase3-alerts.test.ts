@@ -25,7 +25,7 @@ import {
 // G3's Phase 3 alerts on synthetic counts (docs/runs/phase3/g3-phase3-exit.md point 2): each fires
 // at its threshold and is silent below it, is raised once a day per company, and carries only the
 // allowed fields. The counts' definer and the ledger alert on a real difference are proven on
-// Postgres (packages/db/tests/security/phase3-isolation.test.ts and apps/web/tests/jobs-check.test.ts).
+// Postgres (packages/db/tests/security/stock-alert-counts.test.ts and apps/web/tests/phase3-alerts.test.ts).
 
 const DAY = '2026-12-05';
 type Company = StockAlertCounts['companies'][number];
