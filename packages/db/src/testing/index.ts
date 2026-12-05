@@ -643,6 +643,11 @@ export const ENTITY_TABLES = [
   'incentive_rule_slabs',
   'incentive_closes',
   'incentive_accruals',
+  // HR4: a company's sheets of salary inputs for the CA, their frozen lines and the reimbursement
+  // runs each took, append-only, read with hr.export alone (docs/03-roadmap-appendix/phase5.md §9.1)
+  'salary_sheets',
+  'salary_sheet_lines',
+  'salary_sheet_runs',
 ] as const;
 
 /**

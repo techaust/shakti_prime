@@ -2745,6 +2745,41 @@
       "when": 1796377817981,
       "tag": "0391_r2_returns_surplus_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1796377818981,
+      "tag": "0392_hr4_salary_sheets",
+      "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1796377819981,
+      "tag": "0393_hr4_salary_sheets_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1796377820981,
+      "tag": "0394_hr4_salary_sheet_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 395,
+      "version": "7",
+      "when": 1796377821981,
+      "tag": "0395_hr4_salary_sheet_months",
+      "breakpoints": true
+    },
+    {
+      "idx": 396,
+      "version": "7",
+      "when": 1796377822981,
+      "tag": "0396_hr4_salary_sheet_issue_window",
+      "breakpoints": true
     }
   ]
 }

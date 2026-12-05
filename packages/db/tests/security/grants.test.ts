@@ -282,6 +282,11 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // HR2: a request changes column by column (its decision), so it keeps its person, day, times
     // and reason; a decision on a check-in is append-only.
     regularisations: { i: true, u: false },
+    // HR4: a version, its lines and the runs it took are written by the HR4 definers alone and never
+    // changed but a version's file being recorded, once (salary-sheets.test.ts).
+    salary_sheets: { i: false, u: false },
+    salary_sheet_lines: { i: false, u: false },
+    salary_sheet_runs: { i: false, u: false },
     attendance_event_reviews: { i: true, u: false },
     // FN1: a proforma changes only its cancel (column grants), its lines and the payment terms are
     // never changed, and an order's milestones are written only through
@@ -800,6 +805,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.recon_candidates(smallint,text,text)',
       // The catalogue and GST rates screens ask it before they offer a change (0072).
       'app.request_covers_group()',
+      // HR4: a month's people, attendance facts and money for the sheet for the CA, a version's
+      // claims and where the months begin, each with hr.export for the company, checked inside.
+      'app.salary_sheet_attendance(smallint,date)',
+      'app.salary_sheet_claims(uuid)',
+      'app.salary_sheet_first_month(smallint)',
+      'app.salary_sheet_money(smallint,date)',
+      'app.salary_sheet_people(smallint,date)',
       // J5: when the people on a visit are busy, and where the board's projects are.
       'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)',
       'app.schedule_site_points(uuid[])',
