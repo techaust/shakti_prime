@@ -937,6 +937,21 @@ async function employee(
     values (${incentive}, 1, 0, 'accrue', 'accrued', 'earned', ${userId}, ${rule}, '2098-04-01', 'orders',
             1, 1, 0, 1.00, 1, ${order?.id ?? null}, 1.00, ${o})`;
   add(rows, 'incentive_accruals', incentive);
+  // HR4: the month's salary sheet for the CA, with their line, the run it took and its workbook.
+  const workbook = await file(tx, rows, o, 'salary_sheet');
+  const sheet = newId();
+  await tx`insert into salary_sheets (id, entity_id, month_end, version, people_count, file_id, created_by)
+    select ${sheet}, 1, month_end, 1, 1, ${workbook}, ${o} from expense_reimbursements where id = ${run}`;
+  add(rows, 'salary_sheets', sheet);
+  const sheetLine = newId();
+  await tx`insert into salary_sheet_lines (id, entity_id, sheet_id, employee_id, name, office, has_shift,
+                                           employed, incentive_amount, claim_count, reimbursed_amount)
+    values (${sheetLine}, 1, ${sheet}, ${employeeId}, ${marker}, 'Jaipur', true, false, 1.00, 1, 1.00)`;
+  add(rows, 'salary_sheet_lines', sheetLine);
+  const sheetRun = newId();
+  await tx`insert into salary_sheet_runs (id, entity_id, month_end, reimbursement_id, sheet_id)
+    select ${sheetRun}, 1, month_end, ${run}, ${sheet} from expense_reimbursements where id = ${run}`;
+  add(rows, 'salary_sheet_runs', sheetRun);
   // HP1: their words about a help page.
   const feedback = newId();
   await tx`insert into help_feedback (id, entity_id, author_id, screen, body)
