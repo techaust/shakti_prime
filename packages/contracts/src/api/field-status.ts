@@ -11,15 +11,15 @@ import { z } from 'zod';
 export const FIELD_STATUS_HEADER = 'x-field-status';
 
 /** The most a phone may report of each: far past a working week offline, so a typo is refused. */
-const MAX_WAITING = 100_000;
+export const FIELD_STATUS_MAX_WAITING = 100_000;
 /** A year in minutes. */
-const MAX_AGE_MINUTES = 525_600;
+export const FIELD_STATUS_MAX_AGE_MINUTES = 525_600;
 
 export const FieldStatus = z
   .object({
-    photos: z.number().int().min(0).max(MAX_WAITING),
-    oldestPhotoMinutes: z.number().int().min(0).max(MAX_AGE_MINUTES).nullable(),
-    commands: z.number().int().min(0).max(MAX_WAITING),
+    photos: z.number().int().min(0).max(FIELD_STATUS_MAX_WAITING),
+    oldestPhotoMinutes: z.number().int().min(0).max(FIELD_STATUS_MAX_AGE_MINUTES).nullable(),
+    commands: z.number().int().min(0).max(FIELD_STATUS_MAX_WAITING),
   })
   .strict()
   .refine((s) => s.photos > 0 || s.oldestPhotoMinutes === null, {
