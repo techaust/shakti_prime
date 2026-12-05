@@ -86,6 +86,8 @@ const PHASE4_OTHERS = [
   'files.selfie.expire',
   // F3: a delivery's arrival on the site, with its photo.
   'inventory.dispatch.arrive',
+  // J8: a pump's DCR certificate number, for the subsidy's documents.
+  'inventory.serial.dcr_certificate.set',
 ] as const;
 
 const PHASE4_COMMANDS: AnyCommand[] = Object.values(byName)

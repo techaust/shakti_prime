@@ -1,4 +1,4 @@
-import { hasGrant, newId, type Principal } from '@shakti/contracts';
+import { COST_PERMISSIONS, hasGrant, type Principal, type RoleKey } from '@shakti/contracts';
 import { getTableName, is, sql, type SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,18 +18,34 @@ import * as subsidy from '../../src/schema/subsidy';
 import * as visitOffers from '../../src/schema/visit-offers';
 import {
   AGENT_MATRIX,
+  OWN_COMPANY,
+  OWN_CUSTOMER,
+  REFUSED,
   SWEEP_POOLS,
+  argumentFor,
   asMigrator,
   asPrincipalOn,
+  callDefiner,
   closeDb,
+  definerShapes,
+  definersNaming,
   entityMatrixFixture,
   forbiddenFields,
+  isNothing,
+  observeTables,
+  ownProject,
+  principalFor,
   removeEntityMatrixFixture,
   sweepPrincipals,
   withoutContextOn,
   type EntityMatrixFixture,
+  type SweepDefinerShape,
+  type SweepObserved,
+  type SweepOutcome,
   type SweepPool,
   type SweepPrincipal,
+  type SweepRecords,
+  type SweepTable,
 } from '../../src/testing/index';
 
 // G4's isolation sweep over Phase 4's tables, views and definers under row security (SECURITY §11
@@ -74,32 +90,11 @@ function moduleTables(): string[] {
   return [...names].sort();
 }
 
-/**
- * How each Phase 4 table is held for a Field Engineer's `own` scope:
- * - `project`: a project's record (by `column`): only their own projects' rows;
- * - `customer`: a customer's record, read at `own` scope as the customer's owner, which no
- *   engineer of the sweep is: none;
- * - `person`: a person's own record (the predicate over `x`, given the person's id): only theirs;
- * - `company`: the company's set-up (templates, crews, offices, lenders, flags), read by whoever
- *   acts in it.
- * `entity` is the company column (null where the table has none: the phones, read through their
- * person); `sensitive` the rows only documents.sensitive.read reads; `cost` a table only
- * finance.cost.read reads.
- */
-type OwnRule =
-  | { kind: 'project'; column: string }
-  | { kind: 'customer' }
-  | { kind: 'person'; mine: (person: string) => SQL }
-  | { kind: 'company' };
-interface SweepTable {
-  own: OwnRule;
-  entity?: string | null;
-  sensitive?: SQL;
-  cost?: true;
-}
-const project = (column = 'project_id'): OwnRule => ({ kind: 'project', column });
-const COMPANY: OwnRule = { kind: 'company' };
-const CUSTOMER: OwnRule = { kind: 'customer' };
+// Each Phase 4 table's rule (`SweepTable`, packages/db/src/testing/sweep.ts): its `own` scope for a
+// Field Engineer, its company column, its sensitive rows and whether it is a cost table.
+const project = ownProject;
+const COMPANY = OWN_COMPANY;
+const CUSTOMER = OWN_CUSTOMER;
 const employeeOf = (person: string) =>
   sql`x.employee_id in (select e.id from employees e where e.user_id = ${person}::uuid)`;
 
@@ -271,7 +266,7 @@ describe('the sweep covers every Phase 4 table, definer and view (completeness g
   });
 
   it('lists every security-definer function that names a Phase 4 table, or it is closed to the request roles', async () => {
-    const named = await definersNamingPhase4Tables();
+    const named = await definersNaming(Object.keys(TABLES));
     const open = named.filter((d) => d.app || d.reader).map((d) => d.fn);
     expect(open.filter((fn) => !(fn in DEFINERS))).toEqual([]);
     expect(Object.keys(DEFINERS).filter((fn) => !open.includes(fn))).toEqual([]);
@@ -314,54 +309,9 @@ const VIEWS: Readonly<Record<string, { phase: number; of: string }>> = {
   unlinked_vouchers: { phase: 5, of: 'TC3' },
 };
 
-interface Observed {
-  table: string;
-  total: number;
-  otherCompany: number;
-  sensitive: number;
-  outsideOwn: number;
-}
-
 /** What `who` sees of every Phase 4 table on `pool`, against the four lines. */
-async function observe(who: SweepPrincipal, pool: SweepPool): Promise<Observed[]> {
-  const { principal } = who;
-  return asPrincipalOn(principal, pool, async ({ tx }) => {
-    const mine = await tx.execute(
-      sql`select coalesce(array_agg(p.id::text), '{}') as ids from projects p
-           where app.project_is_mine(p.id)`,
-    );
-    const myProjects = ((mine as unknown as { ids: string[] }[])[0]?.ids ?? []).join(',');
-    const out: Observed[] = [];
-    for (const [table, rule] of Object.entries(TABLES)) {
-      const t = sql.identifier(table);
-      const entity = rule.entity === undefined ? 'entity_id' : rule.entity;
-      const otherCompany =
-        entity === null
-          ? sql`0`
-          : sql`count(*) filter (where x.${sql.identifier(entity)} is not null
-                                   and x.${sql.identifier(entity)} <> all(${`{${principal.entityIds.join(',')}}`}::int[]))`;
-      const sensitive =
-        rule.sensitive === undefined ? sql`0` : sql`count(*) filter (where ${rule.sensitive})`;
-      const own = rule.own;
-      const outsideOwn =
-        own.kind === 'project'
-          ? sql`count(*) filter (where x.${sql.identifier(own.column)} is null
-                  or not (x.${sql.identifier(own.column)}::text = any(string_to_array(${myProjects}, ','))))`
-          : own.kind === 'customer'
-            ? sql`count(*)`
-            : own.kind === 'person'
-              ? sql`count(*) filter (where not (${own.mine(principal.id)}))`
-              : sql`0`;
-      const [row] = (await tx.execute(sql`
-        select ${table}::text as table, count(*)::int as total, (${otherCompany})::int as "otherCompany",
-               (${sensitive})::int as sensitive, (${outsideOwn})::int as "outsideOwn"
-          from ${t} x`)) as unknown as Observed[];
-      if (row === undefined) throw new Error(`no answer for ${table}`);
-      out.push({ ...row, table });
-    }
-    return out;
-  });
-}
+const observe = (who: SweepPrincipal, pool: SweepPool): Promise<SweepObserved[]> =>
+  observeTables(who.principal, pool, TABLES);
 
 describe.each(SWEEP_POOLS)('every Phase 4 table on the %s pool', (pool) => {
   it('answers nothing with no settings at all (fail closed)', async () => {
@@ -508,30 +458,6 @@ describe('mobile_devices: the phones’ sync columns and their secrets', () => {
 
 // ---- definers ----------------------------------------------------------------------------------
 
-interface DefinerRow {
-  fn: string;
-  app: boolean;
-  reader: boolean;
-}
-
-const PHASE4_TABLE_NAMES = () => Object.keys(TABLES);
-
-async function definersNamingPhase4Tables(): Promise<DefinerRow[]> {
-  const tables = PHASE4_TABLE_NAMES();
-  return withoutContextOn<DefinerRow>(
-    'app_user',
-    sql`select p.oid::regprocedure::text as fn,
-               has_function_privilege('app_user', p.oid, 'EXECUTE') as app,
-               has_function_privilege('app_reader', p.oid, 'EXECUTE') as reader
-          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where p.prosecdef and n.nspname in ('app', 'public')
-           and p.prorettype <> 'trigger'::regtype
-           and exists (select 1 from unnest(${`{${tables.join(',')}}`}::text[]) t(name)
-                        where p.prosrc ~ ('\\m' || t.name || '\\M'))
-         order by 1`,
-  );
-}
-
 /**
  * Every security-definer function a request role may call whose body names a Phase 4 table, with
  * what it is for. Each is called by the sweep with arguments naming company 1's records (by its
@@ -553,31 +479,133 @@ interface DefinerRule {
    * settings, with its reason.
    */
   helper?: string;
+  /** SQLSTATEs other than `REFUSED` it may refuse with, each with its reason. */
+  refusals?: Readonly<Record<string, string>>;
+  /**
+   * The control: whom it is for (a sweep principal's label, or `owner:<role>`, the fixture's owner
+   * of company 1 in that role; the Executive by default), answered on company 1's project A, or
+   * refused past its permission check for the reason `refused` names (its SQLSTATE and message).
+   */
+  control?: { by?: string; refused?: { code: string; message: RegExp } };
+  /** Arguments by position, where the default by name and type does not reach its check. */
+  args?: (records: SweepRecords) => Readonly<Record<number, SQL>>;
 }
 const DEFINERS: Readonly<Record<string, DefinerRule>> = {
-  'app.agent_note_reversal(smallint,text,uuid,timestamp with time zone)': { of: 'AU1' },
-  'app.attach_discom_pack(smallint,uuid,uuid)': { of: 'J10, the render worker' },
-  'app.attach_handover_kit(smallint,uuid,uuid)': { of: 'J11, the render worker' },
-  'app.cancel_order_project(smallint,uuid,text,timestamp with time zone)': { of: 'J1' },
-  'app.cmc_reminders_run(smallint,date,integer,uuid,integer)': { of: 'J11' },
-  'app.create_project(uuid,smallint,uuid,text,text,text,text,uuid,jsonb,boolean)': { of: 'J1' },
-  'app.discom_pack_for_print(uuid)': { of: 'J10', people: true },
-  'app.dispatch_arrive(uuid,uuid)': { of: 'F3' },
-  'app.document_intake_classified(uuid,text,numeric,text,text,uuid,numeric)': { of: 'J7' },
-  'app.document_intake_facts(uuid)': { of: 'J7' },
-  'app.document_intake_file_by_person(uuid,text,text,uuid)': { of: 'J7', people: true },
-  'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': { of: 'J7' },
-  'app.document_intake_receive(uuid)': { of: 'J7' },
-  'app.document_intake_reject(uuid,text)': { of: 'J7', people: true },
-  'app.document_intake_scanned(uuid,boolean)': { of: 'J7' },
+  'app.agent_note_reversal(smallint,text,uuid,timestamp with time zone)': {
+    of: 'AU1',
+    control: { by: 'owner:executive' },
+  },
+  'app.attach_discom_pack(smallint,uuid,uuid)': {
+    of: 'J10, the render worker',
+    control: { by: 'system:workers' },
+  },
+  'app.attach_handover_kit(smallint,uuid,uuid)': {
+    of: 'J11, the render worker',
+    control: { by: 'system:workers' },
+  },
+  'app.cancel_order_project(smallint,uuid,text,timestamp with time zone)': {
+    of: 'J1',
+    control: { by: 'system:workers' },
+  },
+  'app.cmc_reminders_run(smallint,date,integer,uuid,integer)': {
+    of: 'J11',
+    control: { by: 'system:workers' },
+  },
+  'app.create_project(uuid,smallint,uuid,text,text,text,text,uuid,jsonb,boolean)': {
+    of: 'J1',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /the order is not confirmed/ },
+    },
+    args: () => ({ 7: sql`null::uuid` }),
+  },
+  'app.discom_pack_for_print(uuid)': {
+    of: 'J10',
+    people: true,
+    control: { by: 'system:workers', refused: { code: '23514', message: /DISCOM pack not found/ } },
+  },
+  'app.dispatch_arrive(uuid,uuid)': {
+    of: 'F3',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /dispatch_missing/ },
+    },
+    refusals: {
+      '23514':
+        'a delivery it cannot read is missing to it (the stock rule answers dispatch_missing)',
+    },
+  },
+  'app.document_intake_classified(uuid,text,numeric,text,text,uuid,numeric)': {
+    of: 'J7',
+    control: {
+      by: 'system:workers',
+      refused: { code: '40001', message: /the document moved meanwhile/ },
+    },
+  },
+  'app.document_intake_facts(uuid)': { of: 'J7', control: { by: 'system:workers' } },
+  'app.document_intake_file_by_person(uuid,text,text,uuid)': {
+    of: 'J7',
+    people: true,
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /only a clean, masked copy is filed/ },
+    },
+  },
+  'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': {
+    of: 'J7',
+    control: {
+      by: 'system:workers',
+      refused: { code: '40001', message: /the document moved meanwhile/ },
+    },
+  },
+  'app.document_intake_receive(uuid)': { of: 'J7', control: { by: 'system:workers' } },
+  'app.document_intake_reject(uuid,text)': {
+    of: 'J7',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
+  'app.document_intake_scanned(uuid,boolean)': {
+    of: 'J7',
+    control: {
+      by: 'system:workers',
+      refused: { code: '40001', message: /the document moved meanwhile/ },
+    },
+  },
   'app.documents_missing(smallint,uuid,uuid,text,text)': { of: 'J3' },
   'app.documents_request_check(uuid)': { of: 'J7' },
-  'app.documents_request_deliver(uuid,jsonb)': { of: 'J7' },
-  'app.erase_privacy_subject(smallint,uuid)': { of: 'DP1' },
-  'app.expense_claim_cost_entries(uuid)': { of: 'FN5' },
+  'app.documents_request_deliver(uuid,jsonb)': {
+    of: 'J7',
+    control: {
+      by: 'system:workers',
+      refused: { code: '23514', message: /a request takes the list as its one value/ },
+    },
+  },
+  'app.erase_privacy_subject(smallint,uuid)': {
+    of: 'DP1',
+    control: {
+      by: 'owner:executive',
+      refused: { code: 'P0002', message: /privacy request .* not found/ },
+    },
+  },
+  'app.expense_claim_cost_entries(uuid)': {
+    of: 'FN5',
+    control: {
+      by: 'owner:accounts',
+      refused: { code: '42501', message: /only an approved claim of the company/ },
+    },
+  },
   'app.expense_claimants(uuid[])': { of: 'FN5' },
-  'app.expense_reimburse_month(smallint,date)': { of: 'FN5' },
-  'app.field_alert_counts(timestamp with time zone,integer)': { of: 'G4, the jobs check' },
+  'app.expense_reimburse_month(smallint,date)': {
+    of: 'FN5',
+    control: { by: 'owner:accounts' },
+    args: () => ({
+      1: sql`(date_trunc('month', current_date) - interval '1 day')::date`,
+    }),
+  },
+  'app.field_alert_counts(timestamp with time zone,integer)': {
+    of: 'G4, the jobs check',
+    control: { by: 'system:workers' },
+  },
   'app.file_is_filed(uuid)': {
     of: 'J3',
     helper:
@@ -588,27 +616,75 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     helper:
       'whether a file of the company was filed as an identity or bank paper, for the files policy',
   },
-  'app.forget_phone_push_tokens(smallint,text[])': { of: 'F5, the notify worker' },
-  'app.handover_kit_for_print(uuid)': { of: 'J11', people: true },
+  'app.forget_phone_push_tokens(smallint,text[])': {
+    of: 'F5, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.handover_kit_for_print(uuid)': {
+    of: 'J11',
+    people: true,
+    control: {
+      by: 'system:workers',
+      refused: { code: '23514', message: /not visible to the printer/ },
+    },
+  },
   'app.job_dispatches(uuid[])': { of: 'F3' },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
     open: 'the next number of a series, read by whoever issues one in the company',
+    control: { by: 'owner:project_manager' },
+    args: () => ({ 1: sql`'project'`, 2: sql`'2098-99'`, 3: sql`'G4C'` }),
   },
   // AG3 names `projects.read` (a grant, not the table): the Executives and GMs a briefing goes to.
-  'app.notice_briefing_people(smallint)': { of: 'AG3, the notify worker' },
-  'app.notice_cmc_people(smallint,uuid)': { of: 'J11, the notify worker' },
-  'app.notice_dispatch_project_people(smallint,uuid)': { of: 'F5, the notify worker' },
-  'app.notice_loan_owner(smallint,uuid)': { of: 'J2, the notify worker' },
-  'app.notice_phone_targets(smallint,uuid[])': { of: 'F5, the notify worker' },
-  'app.notice_project_people(smallint,uuid)': { of: 'J1, the notify worker' },
-  'app.notice_qc_submitter(smallint,uuid)': { of: 'F5, the notify worker' },
-  'app.notice_sla_people(smallint,uuid)': { of: 'AG2, the notify worker' },
-  'app.notice_visit_people(smallint,uuid)': { of: 'F5, the notify worker' },
-  'app.open_subsidy_flow(uuid,uuid)': { of: 'J4' },
-  'app.order_cancelled_project(smallint,uuid)': { of: 'J1' },
+  'app.notice_briefing_people(smallint)': {
+    of: 'AG3, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_cmc_people(smallint,uuid)': {
+    of: 'J11, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_dispatch_project_people(smallint,uuid)': {
+    of: 'F5, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_loan_owner(smallint,uuid)': {
+    of: 'J2, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_phone_targets(smallint,uuid[])': {
+    of: 'F5, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_project_people(smallint,uuid)': {
+    of: 'J1, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_qc_submitter(smallint,uuid)': {
+    of: 'F5, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_sla_people(smallint,uuid)': {
+    of: 'AG2, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.notice_visit_people(smallint,uuid)': {
+    of: 'F5, the notify worker',
+    control: { by: 'system:workers' },
+  },
+  'app.open_subsidy_flow(uuid,uuid)': {
+    of: 'J4',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /a standard project has no subsidy flow/ },
+    },
+  },
+  'app.order_cancelled_project(smallint,uuid)': { of: 'J1', control: { by: 'system:workers' } },
   'app.order_loan_gate(uuid)': { of: 'J2' },
-  'app.privacy_export_records(smallint,uuid,uuid)': { of: 'DP1' },
+  'app.privacy_export_records(smallint,uuid,uuid)': {
+    of: 'DP1',
+    control: { by: 'system:workers' },
+  },
   'app.project_contacts(uuid[])': { of: 'F3' },
   'app.project_customers(uuid[])': { of: 'J1' },
   'app.project_dcr_problems(uuid)': { of: 'J8' },
@@ -616,172 +692,132 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.project_is_mine(uuid)': { of: 'J1' },
   'app.project_milestone_sends(uuid)': { of: 'J11' },
   'app.project_missing_documents(uuid,text)': { of: 'J1, J3' },
-  'app.project_order_facts(smallint,uuid)': { of: 'J1' },
+  'app.project_order_facts(smallint,uuid)': { of: 'J1', control: { by: 'system:workers' } },
   'app.project_qc_signed_off(uuid,text)': { of: 'J6' },
-  'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': { of: 'AG2' },
-  'app.recon_link(jsonb)': { of: 'TC3' },
-  'app.recon_ref_order(smallint,text,uuid)': { of: 'TC3' },
-  'app.record_project_handover(uuid,text,integer,timestamp with time zone)': { of: 'J11' },
-  'app.renew_cmc(uuid,integer,date)': { of: 'J11' },
-  'app.request_discom_pack(uuid,text)': { of: 'J10' },
-  'app.request_handover_kit(smallint,uuid,timestamp with time zone)': { of: 'J11' },
-  'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': { of: 'J5' },
+  'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
+    of: 'AG2',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '42501', message: /not the project's current one/ },
+    },
+  },
+  'app.recon_link(jsonb)': {
+    of: 'TC3',
+    control: {
+      by: 'owner:accounts',
+      refused: { code: '42501', message: /the voucher is not one of the request/ },
+    },
+  },
+  'app.recon_ref_order(smallint,text,uuid)': { of: 'TC3', control: { by: 'system:workers' } },
+  'app.record_project_handover(uuid,text,integer,timestamp with time zone)': {
+    of: 'J11',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /not at its handover/ },
+    },
+    args: () => ({ 1: sql`'handover'` }),
+  },
+  'app.renew_cmc(uuid,integer,date)': {
+    of: 'J11',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '42501', message: /the CMC is outside the request/ },
+    },
+  },
+  'app.request_discom_pack(uuid,text)': {
+    of: 'J10',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '42501', message: /subsidy gate not found/ },
+    },
+    args: () => ({ 1: sql`'prepared'` }),
+  },
+  'app.request_handover_kit(smallint,uuid,timestamp with time zone)': {
+    of: 'J11',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /the project has no handover/ },
+    },
+  },
+  'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
+    of: 'J5',
+    args: () => ({ 1: sql`now()`, 2: sql`now() + interval '1 day'` }),
+  },
   'app.schedule_site_points(uuid[])': { of: 'J5' },
   'app.slot_assign_people(uuid)': { of: 'F3' },
-  'app.status_summary(uuid)': { of: 'J1, the STATUS reply' },
+  'app.status_summary(uuid)': { of: 'J1, the STATUS reply', control: { by: 'system:workers' } },
   'app.subsidy_module_lines(uuid)': { of: 'J4' },
   'app.sync_project_sites(uuid[])': { of: 'F2' },
-  'app.visit_offer_bind(uuid,uuid)': { of: 'J9' },
-  'app.visit_offer_busy(uuid,timestamp with time zone,timestamp with time zone)': { of: 'J9' },
-  'app.visit_offer_choose(uuid,uuid,integer,text)': { of: 'J9' },
+  'app.visit_offer_bind(uuid,uuid)': {
+    of: 'J9',
+    control: {
+      by: 'agent:concierge',
+      refused: { code: '23514', message: /not the assistant's on this chat/ },
+    },
+  },
+  'app.visit_offer_busy(uuid,timestamp with time zone,timestamp with time zone)': {
+    of: 'J9',
+    control: {
+      by: 'agent:concierge',
+      refused: { code: '42501', message: /the project is not the chat's customer's/ },
+    },
+    args: () => ({ 1: sql`now()`, 2: sql`now() + interval '1 day'` }),
+  },
+  'app.visit_offer_choose(uuid,uuid,integer,text)': {
+    of: 'J9',
+    control: {
+      by: 'agent:concierge',
+      refused: { code: '23514', message: /the offer is not of the chat/ },
+    },
+  },
   'app.visit_project_open(uuid,uuid)': { of: 'J9' },
-  'app.visit_projects()': { of: 'J9' },
-  'app.visit_reminders_due(smallint,timestamp with time zone,uuid,integer)': { of: 'J9' },
-  'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)': { of: 'S3, J9, J11' },
+  'app.visit_projects()': { of: 'J9', control: { by: 'agent:concierge' } },
+  'app.visit_reminders_due(smallint,timestamp with time zone,uuid,integer)': {
+    of: 'J9',
+    control: { by: 'system:workers' },
+  },
+  'app.whatsapp_milestone_subject(smallint,text,text,uuid,uuid,uuid)': {
+    of: 'S3, J9, J11',
+    control: { by: 'system:workers' },
+  },
   'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
-    { of: 'S3, J9, J11' },
+    { of: 'S3, J9, J11', control: { by: 'system:workers' } },
 };
 
-interface Param {
-  name: string;
-  type: string;
-}
-interface DefinerShape {
-  fn: string;
-  name: string;
-  params: Param[];
-  set: boolean;
-  volatile: boolean;
-  reader: boolean;
+/** The arguments a definer is called with: company 1's records of one of its projects. */
+const recordsFor = (record: ProjectRecords): SweepRecords => ({ ...record, person: fx.ownerId });
+
+/** Each parameter's argument for `record`: its rule's own where it names one, else by name. */
+function argsFor(shape: SweepDefinerShape, record: ProjectRecords): { args: SQL[] } {
+  const records = recordsFor(record);
+  const own = DEFINERS[shape.fn]?.args?.(records) ?? {};
+  return { args: shape.params.map((p, i) => own[i] ?? argumentFor(p, records)) };
 }
 
-async function definerShapes(): Promise<DefinerShape[]> {
-  const rows = await withoutContextOn<{
-    fn: string;
-    name: string;
-    names: string[] | null;
-    types: string[];
-    set: boolean;
-    volatile: boolean;
-    reader: boolean;
-  }>(
-    'app_user',
-    sql`select p.oid::regprocedure::text as fn, n.nspname || '.' || p.proname as name,
-               p.proargnames as names,
-               array(select format_type(t, null) from unnest(p.proargtypes::oid[]) t) as types,
-               p.proretset as set, p.provolatile = 'v' as volatile,
-               has_function_privilege('app_reader', p.oid, 'EXECUTE') as reader
-          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-         where p.oid::regprocedure::text = any(${`{${Object.keys(DEFINERS)
-           .map((f) => `"${f}"`)
-           .join(',')}}`}::text[])`,
-  );
-  return rows.map((r) => ({
-    fn: r.fn,
-    name: r.name,
-    params: r.types.map((type, i) => ({ name: r.names?.[i] ?? `p${String(i)}`, type })),
-    set: r.set,
-    volatile: r.volatile,
-    reader: r.reader,
-  }));
-}
-
-/** An argument naming one of company 1's records, by the parameter's name and type. */
-function argumentFor(param: Param, record: ProjectRecords): SQL {
-  const n = param.name.toLowerCase();
-  const id = (value: string | null) => sql`${value ?? newId()}::uuid`;
-  switch (param.type) {
-    case 'uuid':
-      if (n.includes('project')) return id(record.project);
-      if (/account|customer/.test(n)) return id(record.account);
-      if (/slot|visit/.test(n)) return id(record.slot);
-      if (n.includes('gate')) return id(record.gate);
-      if (n.includes('cmc')) return id(record.cmc);
-      if (n.includes('order')) return id(record.order);
-      if (n.includes('intake')) return id(record.intake);
-      if (n.includes('dispatch')) return id(record.dispatch);
-      if (/file|document/.test(n)) return id(record.file);
-      if (/user|person|subject/.test(n)) return id(fx.ownerId);
-      return id(null);
-    case 'uuid[]':
-      return sql`${`{${record.project}}`}::uuid[]`;
-    case 'smallint':
-      return sql`1::smallint`;
-    case 'integer':
-      return sql`1`;
-    case 'numeric':
-      return sql`1::numeric`;
-    case 'boolean':
-      return sql`false`;
-    case 'text':
-      return /kind|milestone/.test(n) ? sql`'project'` : sql`'survey'`;
-    case 'text[]':
-      return sql`'{}'::text[]`;
-    case 'date':
-      return sql`current_date`;
-    case 'timestamp with time zone':
-      return sql`now()`;
-    case 'jsonb':
-      return sql`'{}'::jsonb`;
-    default:
-      throw new Error(`no argument for ${param.type}`);
+/** A control principal: a sweep principal by label, or the fixture's owner in a role. */
+function controlPrincipal(by: string): Principal {
+  if (by.startsWith('owner:')) {
+    return principalFor(by.slice('owner:'.length) as RoleKey, [1], { id: fx.ownerId });
   }
+  const who = PRINCIPALS.find((p) => p.label === by);
+  if (who === undefined) throw new Error(`no ${by}`);
+  return who.principal;
 }
 
-/** Nothing: no row, or a value with nothing in it (null, false, 0, '', [], {}, all empty). */
-function isNothing(value: unknown): boolean {
-  if (value === null || value === undefined || value === false || value === 0 || value === '') {
-    return true;
-  }
-  if (Array.isArray(value)) return value.every(isNothing);
-  if (typeof value === 'object') return Object.values(value).every(isNothing);
-  return false;
-}
-
-class Undo extends Error {
-  constructor(readonly answer: unknown) {
-    super('undo');
-  }
-}
-
-type Outcome = { kind: 'refused' } | { kind: 'answered'; answer: unknown };
-
-/** Calls the definer as `who` (or with no context), in a transaction that is always undone. */
-async function call(
-  shape: DefinerShape,
-  who: Principal | null,
-  pool: SweepPool,
-  record: ProjectRecords,
-): Promise<Outcome> {
-  const args = sql.join(
-    shape.params.map((p) => argumentFor(p, record)),
-    sql`, `,
-  );
-  const fn = sql.raw(shape.name);
-  const statement = shape.set
-    ? sql`select coalesce(json_agg(r), '[]'::json) as answer from ${fn}(${args}) r`
-    : sql`select to_json(${fn}(${args})) as answer`;
-  try {
-    if (who === null) {
-      const db = pool;
-      const rows = await withoutContextOn<{ answer: unknown }>(db, statement);
-      return { kind: 'answered', answer: rows[0]?.answer ?? null };
-    }
-    await asPrincipalOn(who, pool, async ({ tx }) => {
-      const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
-      throw new Undo(rows[0]?.answer ?? null);
-    });
-  } catch (e) {
-    if (e instanceof Undo) return { kind: 'answered', answer: e.answer };
-    return { kind: 'refused' };
-  }
-  return { kind: 'refused' };
-}
+/**
+ * A call that is no answer: refused for a missing permission or company (`REFUSED`), or for a
+ * reason its rule names; any other error is a problem, since the definer's check may not have been
+ * reached.
+ */
+const refusedOrNothing = (rule: DefinerRule, outcome: SweepOutcome): boolean =>
+  outcome.kind === 'answered'
+    ? isNothing(outcome.answer)
+    : outcome.code === REFUSED || rule.refusals?.[outcome.code] !== undefined;
 
 describe('every definer naming a Phase 4 table refuses or answers nothing to whoever may not read', () => {
-  let shapes: DefinerShape[];
+  let shapes: SweepDefinerShape[];
   beforeAll(async () => {
-    shapes = await definerShapes();
+    shapes = await definerShapes(Object.keys(DEFINERS));
     expect(shapes.map((s) => s.fn).sort()).toEqual(Object.keys(DEFINERS).sort());
   });
 
@@ -795,14 +831,43 @@ describe('every definer naming a Phase 4 table refuses or answers nothing to who
       const rule = DEFINERS[shape.fn];
       if (rule === undefined || rule.open !== undefined || !which(rule)) continue;
       for (const pool of shape.reader ? SWEEP_POOLS : (['app_user'] as const)) {
-        const outcome = await call(shape, who, pool, record);
-        if (outcome.kind === 'answered' && !isNothing(outcome.answer)) {
-          found.push({ fn: shape.fn, pool, answer: outcome.answer });
-        }
+        const outcome = await callDefiner(
+          shape,
+          who,
+          pool,
+          recordsFor(record),
+          argsFor(shape, record),
+        );
+        if (!refusedOrNothing(rule, outcome)) found.push({ fn: shape.fn, pool, outcome });
       }
     }
     return found;
   };
+
+  it('answers its control: the principal it is for, on company 1’s project, reaches its check', async () => {
+    const found: unknown[] = [];
+    for (const shape of shapes) {
+      const rule = DEFINERS[shape.fn];
+      if (rule === undefined) continue;
+      const by = rule.control?.by ?? 'executive';
+      const outcome = await callDefiner(
+        shape,
+        controlPrincipal(by),
+        'app_user',
+        recordsFor(records.A),
+        argsFor(shape, records.A),
+      );
+      const expected = rule.control?.refused;
+      const ok =
+        expected === undefined
+          ? outcome.kind === 'answered'
+          : outcome.kind === 'error' &&
+            outcome.code === expected.code &&
+            expected.message.test(outcome.message);
+      if (!ok) found.push({ fn: shape.fn, by, outcome });
+    }
+    expect(found).toEqual([]);
+  });
 
   it('with no settings at all', async () => {
     expect(await leaks(null, records.A, () => true)).toEqual([]);
@@ -849,8 +914,15 @@ describe('every definer naming a Phase 4 table refuses or answers nothing to who
     for (const who of PRINCIPALS) {
       if (holds(who.principal, 'finance.cost.read') && !isAgent(who.principal)) continue;
       for (const shape of shapes) {
-        if (DEFINERS[shape.fn]?.open !== undefined) continue;
-        const outcome = await call(shape, who.principal, 'app_user', records.A);
+        const rule = DEFINERS[shape.fn];
+        if (rule === undefined || rule.open !== undefined) continue;
+        const outcome = await callDefiner(
+          shape,
+          who.principal,
+          'app_user',
+          recordsFor(records.A),
+          argsFor(shape, records.A),
+        );
         if (outcome.kind !== 'answered') continue;
         const keys = forbiddenFields(outcome.answer, {
           keys: [
@@ -862,5 +934,13 @@ describe('every definer naming a Phase 4 table refuses or answers nothing to who
       }
     }
     expect(found).toEqual([]);
+  });
+
+  it('builds each voice session as voiceSessionPrincipal() does: no cost permission', () => {
+    for (const who of PRINCIPALS.filter((p) => p.principal.kind === 'voice_session')) {
+      const keys = who.principal.permissions.map((g) => g.key);
+      expect(keys.length, who.label).toBeGreaterThan(0);
+      for (const cost of COST_PERMISSIONS) expect(keys, who.label).not.toContain(cost);
+    }
   });
 });
