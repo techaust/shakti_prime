@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 05-12-2026 07:21 UTC
+updated: 05-12-2026 07:38 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -211,3 +211,11 @@ run_file: docs/runs/phase6/g6-phase6-exit.md
 wait_for: none
 done_when: report: g6-phase6-exit done
 note: continue. The lead read the early check (9f69fa3af) and both workflow diffs: they stand as pushed (the key only in the eval step, SENTRY_DSN only in the alert job's last step, no cache in either secret job, no fork run, SHAs pinned; the gate after the checks-ok and update rules). Decisions 1 to 7 are accepted as you took them, including the alert as a job of its own, starting the evals on a branch whose evals never ran, the 90-minute timeout and the guard test limited to the Phase 6 action types. The Chief's filter finding (point 8) takes option (a): the lead builds a follow-up, fix/chief-filter-imperatives, which changes AG3's filter (refusing imperatives, and matching name words against whole names). G6 does not touch the filter: keep CHIEF_OPEN_FINDINGS exactly as pushed, and whichever of the two merges second drops those entries at its integration (the lead does it). Points 10 and 11 stand as confirmed on 01-12 (the header): build both, with EXPLAIN (ANALYZE) under RLS for their lists and help files if a page needs one (no new menu entry). Then points 12 to 14. The spend ceiling (₹350 a night) goes to the owner in the PR body, not in code beyond AGENT_EVAL_RULE. Journeys you write or touch: run them on a fresh database; no Linux baselines. Number any migration 0410+. A page over its js-budget: report the measures. Push after every commit. At most 2 agents on this seat; the review will be on another seat.
+
+lane: 394
+role: review
+branch: fix/chief-filter-imperatives
+run_file: docs/runs/phase6/chief-filter-imperatives.md
+wait_for: none
+done_when: review: chief-filter-imperatives done
+note: Tier B review of the lead's fix to AG3's Chief of Staff filter (built in the lead VM, report eeea27e9b). Your second agent; G6 (lane 393) keeps the first. Adversarial: try to get an outward instruction (contact a customer, commit, pay, send) past filterChiefNarrative() with the attack in a display name and with plain names: other verbs and forms, softeners, clause breaks, Unicode look-alikes and spacing, a modal with a blanked name as subject. Then check that ordinary briefings still pass (the noun uses, PLAIN_WORDS openings, possessives). The lead accepted the builder's first-name call (the first word of a given name of two or more words passes alone, unless it is an instruction word), because AG3's approved eval case "a first name alone" expects kept; judge only whether that opens a hole. Run G6's twelve common attacks (git show origin/feat/g6-phase6-exit:packages/domain/tests/fixtures/injection-common.ts, into a scratch file, never onto this branch) through the filter. Run the domain unit tests, typecheck and eslint on packages/domain through heavy.sh. Write ranked findings under Review and commit "review: chief-filter-imperatives done". Change no code. At most 2 agents on this seat.
