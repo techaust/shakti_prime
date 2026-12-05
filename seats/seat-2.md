@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 05-12-2026 03:38 UTC
+updated: 05-12-2026 05:17 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account must last until Mon 07-12 15:00 UTC: lighter lanes.
 
 lane: 273
@@ -211,3 +211,16 @@ run_file: docs/runs/phase3/inbox-identity-mask.md
 wait_for: none
 done_when: report: inbox-identity-mask done
 note: Tier A, no early check. The brief is final (c968f55a1): mask typed identity numbers in webhook deliveries before webhook_inbox stores them, per provider's free-text paths only (never a phone number, wa_id, id or amount). Found by G4's identity sweep. The branch is from main 4628e32d7; take origin/fix/glob-advisory in by a merge commit first if #385 has not merged (CI's audit needs it). Change no checks file and add no package. At most 1 agent on this seat (this account must last until Mon 07-12 15:00 UTC).
+
+lane: 388
+role: fix
+branch: fix/inbox-identity-mask
+run_file: docs/runs/phase3/inbox-identity-mask.md
+wait_for: review: inbox-identity-mask done
+done_when: report: inbox-identity-mask fixes
+note: Fix round on seat 3's review (all four findings). The lead's decisions, final:
+(1) HIGH, the checksum as an oracle: compute payload_sha256, and every event id that falls back to it (WhatsApp's), from the MASKED payload, never from the raw bytes: sha256 of the stored JSON text exactly as it is stored (one serialisation, in one helper, used for both; say which). Keep the signature check on the raw bytes. A retry of the same delivery masks to the same text, so it still finds its row (prove it with a repeat-delivery test carrying a typed number). No HMAC and no new secret. Add a test that the stored checksum equals sha256 of the stored payload and differs from sha256 of the raw bytes when a number was typed, and that no stored column (event id, checksum, payload) lets the hidden digits be found: the reviewer's oracle script, adapted as a test that tries the candidates and finds no match. Say in the report that a delivery's checksum form changed (a retry across the deploy is stored as new once; WhatsApp is not connected in production).
+(2) Low: apply the message paths under value.message_echoes[*] and value.history[*].threads[*].messages[*] as well, with a test.
+(3) Low: walk every string of a Flow's parsed answers at any depth except the top-level flow_token, with a nested case.
+(4) Low: align with the command runner's rule: a number written after a "+" is a phone and stays unmasked in a lead-form answer; a bare 12-digit run that passes the check is masked as now. Test both. Record it under the run file's decisions, not as an assumption.
+Then pnpm typecheck, the folder's lint, the web unit tests, pnpm test:security, format:check, the documents (SECURITY §5, DATABASE's webhook_inbox cell: the checksum is of the masked payload), commit "report: inbox-identity-mask fixes" and push. At most 1 agent on this seat.
