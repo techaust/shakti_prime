@@ -1,0 +1,3 @@
+ALTER TABLE "tally_connector_update_reports" DROP CONSTRAINT "tally_connector_update_reports_problem_check";--> statement-breakpoint
+ALTER TABLE "tally_connector_update_reports" ADD CONSTRAINT "tally_connector_update_reports_problem_check" CHECK ("tally_connector_update_reports"."problem" in ('bad_url', 'bad_signature', 'download_failed', 'too_large', 'wrong_hash',
+                           'folder_unsafe', 'failed_to_start', 'no_heartbeat', 'rolled_back')) NOT VALID;

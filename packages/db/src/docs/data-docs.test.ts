@@ -59,9 +59,10 @@ describe('the ERD and data dictionary (docs/data)', () => {
 
   it('list the tables 05-database.md plans and no migration has built', () => {
     expect(docs.dictionary).toContain('| `org_locations` |');
-    // R2 built the surplus pool: no longer planned.
+    expect(docs.dictionary).toContain('| `business_calendar` |');
+    // R2 built the surplus pool and HR4 the salary sheets: no longer planned.
     expect(docs.dictionary).not.toMatch(/^\| `surplus_pool` \|/m);
-    expect(docs.dictionary).toContain('| `salary_sheets` |');
+    expect(docs.dictionary).not.toMatch(/^\| `salary_sheets` \|/m);
     expect(docs.dictionary).not.toMatch(/^\| `sales_orders` \|/m);
     expect(docs.dictionary).not.toMatch(/^\| `quotes` \|/m);
     expect(docs.dictionary).not.toMatch(/^\| `opportunities` \|/m);
@@ -71,14 +72,15 @@ describe('the ERD and data dictionary (docs/data)', () => {
     const planned = docs.erd.slice(docs.erd.indexOf('## Planned tables'));
     expect(planned).toContain('### Org and identity');
     expect(planned).toContain('  org_locations {');
-    // R2 built the surplus pool, F3 surveys and their photos, J11 the CMC register, J4
-    // subsidy_applications.
+    // R2 built the surplus pool, HR4 the salary sheets, F3 surveys and their photos, J11 the CMC
+    // register, J4 subsidy_applications.
     expect(planned).not.toContain('  surplus_pool {');
+    expect(planned).not.toContain('  salary_sheets {');
     expect(planned).not.toContain('  surveys {');
     expect(planned).not.toContain('  survey_photos {');
     expect(planned).not.toContain('  cmc_register {');
     // A planned table points at a built one too.
-    expect(planned).toContain('  salary_sheets }o--|| files : "file_id"');
+    expect(planned).toContain('  org_locations }o--o| entities : "entity_id"');
     expect(planned).not.toContain('  sales_orders {');
     expect(planned).not.toContain('  payments {');
     expect(planned).not.toContain('  opportunities {');

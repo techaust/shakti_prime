@@ -341,6 +341,8 @@ import {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from '../commands/tally/connectors';
+// TC4 the connector's releases.
+import { publishTallyRelease } from '../commands/tally/releases';
 // U2 purchase orders and goods receipt.
 import {
   approvePurchaseOrder,
@@ -490,6 +492,12 @@ import {
   withdrawOrderIncentives,
 } from '../commands/hr/incentives-moves';
 import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
+// HR4 the monthly sheet for the CA.
+import {
+  downloadSalarySheet,
+  issueSalarySheet,
+  recordSalarySheetFile,
+} from '../commands/hr/salary-sheets';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -792,6 +800,8 @@ export const commands = Object.freeze({
   [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
   [retireTallyConnectorKey.name]: retireTallyConnectorKey,
   [revokeTallyConnector.name]: revokeTallyConnector,
+  // TC4 the connector's releases
+  [publishTallyRelease.name]: publishTallyRelease,
   // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
   [createPurchaseOrder.name]: createPurchaseOrder,
   [updatePurchaseOrder.name]: updatePurchaseOrder,
@@ -971,6 +981,10 @@ export const commands = Object.freeze({
   [copyPartnerIncentive.name]: copyPartnerIncentive,
   [confirmIncentiveMonth.name]: confirmIncentiveMonth,
   [cancelIncentive.name]: cancelIncentive,
+  // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+  [issueSalarySheet.name]: issueSalarySheet,
+  [recordSalarySheetFile.name]: recordSalarySheetFile,
+  [downloadSalarySheet.name]: downloadSalarySheet,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

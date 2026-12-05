@@ -131,6 +131,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // J7: the masked copy of a customer's WhatsApp document, kept as their document.
   'documents.intake.mask': { 'stored.sha256': HEX },
   'files.document.record': { sha256: HEX },
+  // HR4: the stored workbook's SHA-256, recorded with a version of the sheet for the CA.
+  'hr.salary_sheet.file.record': { sha256: HEX },
   // DP1: a person's export, its stored archive's SHA-256.
   'privacy.export.record': { sha256: HEX },
   // The provider's id of a call and a copied recording's SHA-256.
@@ -159,6 +161,11 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // TC2: a connector key's hash.
   'tally.connector.register': { key: TALLY_KEY },
   'tally.connector.rotate': { key: TALLY_KEY },
+  // TC4: a release's SHA-256 in hex and CI's signature in base64.
+  'tally.release.publish': {
+    sha256: `${AADHAAR}${'a'.repeat(52)}`,
+    signature: `${AADHAAR}${'A'.repeat(74)}==`,
+  },
   // J2: a lender's reference for a loan application or account is a long number by design.
   'crm.loan.create': { reference: AADHAAR },
   'crm.loan.sanction': { reference: AADHAAR },

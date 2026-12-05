@@ -359,6 +359,8 @@ const ACTIONS = {
   'tally.connector.retire_key': 'tallyConnectorRetireKey',
   'tally.connector.revoke': 'tallyConnectorRevoke',
   'tally.connector.record_alert': 'tallyConnectorRecordAlert',
+  // TC4 the connector's releases.
+  'tally.release.publish': 'tallyReleasePublish',
   // U2 purchase orders and goods receipt.
   'procurement.po.create': 'purchaseOrderCreate',
   'procurement.po.update': 'purchaseOrderUpdate',
@@ -522,6 +524,10 @@ const ACTIONS = {
   'hr.incentive.copy_partner': 'incentiveCopyPartner',
   'hr.incentive.confirm_month': 'incentiveConfirmMonth',
   'hr.incentive.cancel': 'incentiveCancel',
+  // HR4 the monthly sheet for the CA
+  'hr.salary_sheet.issue': 'salarySheetIssue',
+  'hr.salary_sheet.file.record': 'salarySheetFileRecord',
+  'hr.salary_sheet.download': 'salarySheetDownload',
   // J7 document collection on WhatsApp
   'documents.request.create': 'documentRequestCreate',
   'documents.request.deliver': 'documentRequestDeliver',
@@ -1457,6 +1463,10 @@ const FIELD_KINDS = [
   ['refused', 'number'],
   ['held', 'number'],
   ['alert', 'tallyAlert'],
+  // TC4 the connector's releases
+  ['releaseVersion', 'text'],
+  ['downloadUrl', 'text'],
+  ['sha256', 'text'],
   // U2 purchase orders and goods receipt (never a rate or an amount).
   ['poNo', 'text'],
   ['expectedAt', 'date'],
@@ -1539,6 +1549,12 @@ const FIELD_KINDS = [
   ['accrualCount', 'number'],
   ['releasedCount', 'number'],
   ['slabCount', 'number'],
+  // HR4 the monthly sheet for the CA: the month, the version and why it replaces the one before,
+  // the people, runs and claims counted, never an amount or a name.
+  ['sheetReason', 'text'],
+  ['peopleCount', 'number'],
+  ['runCount', 'number'],
+  ['fileStored', 'yesNo'],
   // J1 projects: who is on a project is counted, never named by id.
   ['projectNo', 'text'],
   ['projectState', 'projectState'],

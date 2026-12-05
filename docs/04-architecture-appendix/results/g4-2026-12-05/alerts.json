@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-05T06:57:13.413Z",
+  "machine": {
+    "processors": 4,
+    "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memoryGb": 16
+  },
+  "target": "next start on this machine",
+  "alerts": {
+    "rounds": 10,
+    "slots": 25000,
+    "callMs": {
+      "n": 10,
+      "p50": 3.8,
+      "p95": 48.3,
+      "p99": 48.3,
+      "min": 3,
+      "max": 48.3
+    },
+    "visitsPlan": [
+      "GroupAggregate (actual time=0.488..0.489 rows=0 loops=1)",
+      "  Group Key: x.id",
+      "  Buffers: shared hit=336",
+      "  ->  Nested Loop Anti Join (actual time=0.488..0.489 rows=0 loops=1)",
+      "        Join Filter: ((ms.subject_id = d.project_id) AND (ms.occasion = app.visit_milestone_occasion('visit_reminder'::text, d.id, d.starts_at)))",
+      "        Buffers: shared hit=336",
+      "        ->  Nested Loop (actual time=0.487..0.488 rows=0 loops=1)",
+      "              Join Filter: (x.id = d.entity_id)",
+      "              Buffers: shared hit=336",
+      "              ->  Nested Loop (actual time=0.487..0.488 rows=0 loops=1)",
+      "                    Buffers: shared hit=336",
+      "                    ->  Index Scan using schedule_slots_entity_starts_idx on schedule_slots d (actual time=0.487..0.487 rows=0 loops=1)",
+      "                          Index Cond: ((starts_at >= '2026-12-05 18:30:00+00'::timestamp with time zone) AND (starts_at < ('2026-12-05 18:30:00+00'::timestamp with time zone + '1 day'::interval)))",
+      "                          Filter: ((updated_at <= '2026-12-05 05:57:22.963+00'::timestamp with time zone) AND (state = 'confirmed'::text))",
+      "                          Rows Removed by Filter: 417",
+      "                          Buffers: shared hit=336",
+      "                    ->  Index Scan using projects_id_entity_unique on projects p (never executed)",
+      "                          Index Cond: ((id = d.project_id) AND (entity_id = d.entity_id))",
+      "                          Filter: (state = 'active'::text)",
+      "              ->  Index Only Scan using entities_pkey on entities x (never executed)",
+      "                    Index Cond: (id = p.entity_id)",
+      "                    Heap Fetches: 0",
+      "        ->  Index Only Scan using whatsapp_milestone_sends_subject_unique on whatsapp_milestone_sends ms (never executed)",
+      "              Index Cond: ((milestone = 'visit_reminder'::text) AND (subject_kind = 'project'::text))",
+      "              Heap Fetches: 0",
+      "Planning:",
+      "  Buffers: shared hit=798",
+      "Planning Time: 1.887 ms",
+      "Execution Time: 0.604 ms"
+    ]
+  }
+}

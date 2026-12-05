@@ -109,6 +109,8 @@ export {
   tallyVoucherTombstones,
   tallyRefusedRows,
 } from './tally';
+// TC4 the connector's releases
+export { tallyConnectorReleases, tallyConnectorUpdateReports } from './tally-releases';
 // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
 export {
   reorderRules,
@@ -193,3 +195,5 @@ export {
 } from './incentives';
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
 export { discomPacks } from './discom-packs';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export { salarySheets, salarySheetLines, salarySheetRuns } from './salary-sheets';

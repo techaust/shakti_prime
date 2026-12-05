@@ -57,6 +57,8 @@ export * from './hr/attendance';
 export * from './hr/incentives';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export * from './hr/attendance-review';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export * from './hr/salary-sheets';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
@@ -145,6 +147,8 @@ export * from './commands/voice/sessions';
 export * from './commands/voice/commands';
 export * from './api/sync';
 export * from './api/sync-records';
+// G4: what waits on a phone, sent with every pull.
+export * from './api/field-status';
 export * from './api/files';
 export * from './api/attendance';
 export * from './api/expenses';
@@ -169,6 +173,8 @@ export * from './documents/collection';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 export * from './commands/tally/ingest';
 export * from './commands/tally/connectors';
+// TC4 the connector's releases
+export * from './commands/tally/releases';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export * from './finance/index';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).

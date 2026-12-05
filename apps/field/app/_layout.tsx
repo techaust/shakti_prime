@@ -90,6 +90,12 @@ function ReadyApp({ owner }: { owner: string | undefined }) {
       onPhotoKept: () => {
         kick();
       },
+      // G4: F5's uploader queue, read before each pull for the office's Phones lines.
+      photosWaiting: async () => {
+        await uploader.refreshStatus();
+        const { waiting, oldestTakenAt } = uploader.getStatus();
+        return { waiting, oldestTakenAt };
+      },
     });
     // F5: the photos go beside the engine; one landing nudges this opening's sync so its command
     // goes. A lock or a sign-out stops a run going at its next step.

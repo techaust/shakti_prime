@@ -1,6 +1,7 @@
 import {
   API_HEADERS,
   ErrorEnvelope,
+  FIELD_STATUS_HEADER,
   FileCompleteResponse,
   FilePresignResponse,
   MeResponse,
@@ -9,6 +10,8 @@ import {
   MobileTokenResponse,
   SyncPullResponse,
   SyncPushResponse,
+  formatFieldStatus,
+  type FieldStatus,
   type MobileDevice,
   type SyncCommand,
 } from '@shakti/contracts';
@@ -123,13 +126,25 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
       ),
     me: (accessToken: string) => call('/me', { method: 'GET', accessToken }, MeResponse, fetchImpl),
     // F2: the sync routes (docs/06-api.md §3.2).
-    syncPull: (accessToken: string, since: string | undefined, limit: number) =>
+    // G4: what waits on the phone goes with the pull, as counts and an age only.
+    syncPull: (
+      accessToken: string,
+      since: string | undefined,
+      limit: number,
+      status?: FieldStatus,
+    ) =>
       call(
         `/sync/pull?${new URLSearchParams({
           ...(since === undefined ? {} : { since }),
           limit: String(limit),
         }).toString()}`,
-        { method: 'GET', accessToken },
+        {
+          method: 'GET',
+          accessToken,
+          ...(status === undefined
+            ? {}
+            : { headers: { [FIELD_STATUS_HEADER]: formatFieldStatus(status) } }),
+        },
         SyncPullResponse,
         fetchImpl,
       ),

@@ -1,6 +1,9 @@
 import { Q, type Database, type Model } from '@nozbe/watermelondb';
 import {
+  FIELD_STATUS_MAX_AGE_MINUTES,
+  FIELD_STATUS_MAX_WAITING,
   SYNC_RECORD_SCHEMAS,
+  type FieldStatus,
   type FileCompleteResponse,
   type SyncChange,
   type SyncCommand,
@@ -195,7 +198,12 @@ export interface PhotoTransport {
 
 /** How the app reaches the two routes; `apps/field/src/sync/sync-context.tsx` binds the session. */
 export interface SyncTransport {
-  pull(since: string | undefined, limit: number): Promise<ApiResult<SyncPullResponse>>;
+  /** G4: `status` is what waits on the phone, sent beside the pull (`x-field-status`). */
+  pull(
+    since: string | undefined,
+    limit: number,
+    status?: FieldStatus,
+  ): Promise<ApiResult<SyncPullResponse>>;
   push(batchKey: string, commands: readonly SyncCommand[]): Promise<ApiResult<SyncPushResponse>>;
 }
 
@@ -302,6 +310,11 @@ export interface EngineOptions {
   blocked?: () => boolean;
   /** F5: a photo was kept, with its local id; the uploader starts on it at once. */
   onPhotoKept?: (photoId: string) => void;
+  /**
+   * G4: the person's photos waiting in F5's uploader queue, and when the oldest was taken (ISO
+   * 8601), read before each pull so the office sees what waits on the phone. Left out, none.
+   */
+  photosWaiting?: () => Promise<{ waiting: number; oldestTakenAt: string | null }>;
 }
 
 type Choice = 'mine' | 'theirs';
@@ -335,6 +348,25 @@ export function createSyncEngine(
     const lastSyncedAt = (await database.localStorage.get<number>(LAST_SYNC_KEY)) ?? null;
     status = { ...status, lastSyncedAt, ...patch, waiting, toCheck, othersWaiting, running };
     for (const listener of listeners) listener();
+  }
+
+  /**
+   * G4 (point 3 of docs/runs/phase4/g4-phase4-exit.md): what waits on the phone for the office,
+   * counts and an age only, sent with each pull for `field.uploads_pending` and Admin's Phones.
+   */
+  async function phoneStatus(): Promise<FieldStatus> {
+    const commands = await outbox.query(mine, Q.where('status', 'pending')).fetchCount();
+    const photos = (await options.photosWaiting?.()) ?? { waiting: 0, oldestTakenAt: null };
+    const taken = photos.oldestTakenAt === null ? Number.NaN : Date.parse(photos.oldestTakenAt);
+    const oldestPhotoMinutes =
+      photos.waiting > 0 && Number.isFinite(taken)
+        ? Math.min(FIELD_STATUS_MAX_AGE_MINUTES, Math.max(0, Math.floor((now() - taken) / 60_000)))
+        : null;
+    return {
+      photos: Math.min(photos.waiting, FIELD_STATUS_MAX_WAITING),
+      oldestPhotoMinutes,
+      commands: Math.min(commands, FIELD_STATUS_MAX_WAITING),
+    };
   }
 
   /** The office's clock less the phone's, from an answer's `serverTime`. */
@@ -412,8 +444,9 @@ export function createSyncEngine(
     let full = cursor === undefined;
     let seen = full ? newSeen() : undefined;
     let changes = 0;
+    const phone = await phoneStatus();
     for (let page = 0; page < 10_000; page += 1) {
-      const answer = await transport.pull(cursor, PULL_PAGE);
+      const answer = await transport.pull(cursor, PULL_PAGE, phone);
       if (!answer.ok) {
         if (answer.reason === 'cursor_expired' && !restarted) {
           // The server cannot say what left the person's work since the cursor: start again.

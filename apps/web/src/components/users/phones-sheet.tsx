@@ -100,6 +100,7 @@ function PhoneItem({
         {phone.lastSeenAt === null ? null : (
           <p>{t('lastUsed', { time: formatDateTime(phone.lastSeenAt) })}</p>
         )}
+        <SyncLines phone={phone} />
         <p>{t('version', { version: phone.appVersion })}</p>
         {phone.revokedAt === null ? null : (
           <p>{t('endedAt', { time: formatDateTime(phone.revokedAt) })}</p>
@@ -125,5 +126,48 @@ function PhoneItem({
         </Button>
       ) : null}
     </li>
+  );
+}
+
+/**
+ * G4 (docs/runs/phase4/g4-phase4-exit.md point 4): how the phone's sync stands, read from the
+ * columns the mobile routes keep: when it last synced (and the calls that failed since), and what
+ * waited on it at its last report. A stuck phone's runbook (INCIDENTS) starts here.
+ */
+function SyncLines({ phone }: { phone: MobileDeviceDto }) {
+  const t = useTranslations('users.phones');
+  const { waiting } = phone;
+  return (
+    <>
+      <p>
+        {phone.lastSyncedAt === null
+          ? t('neverSynced')
+          : t('lastSynced', { time: formatDateTime(phone.lastSyncedAt) })}
+      </p>
+      {phone.syncFailures === 0 || phone.syncFailingSince === null ? null : (
+        <p className="text-danger">
+          {t('syncFailing', {
+            count: phone.syncFailures,
+            time: formatDateTime(phone.syncFailingSince),
+          })}
+        </p>
+      )}
+      {waiting === null ? null : (
+        <p>
+          {waiting.oldestPhotoAt === null
+            ? t('waiting', {
+                time: formatDateTime(waiting.reportedAt),
+                changes: waiting.changes,
+                photos: waiting.photos,
+              })
+            : t('waitingOldest', {
+                time: formatDateTime(waiting.reportedAt),
+                changes: waiting.changes,
+                photos: waiting.photos,
+                oldest: formatDateTime(waiting.oldestPhotoAt),
+              })}
+        </p>
+      )}
+    </>
   );
 }

@@ -36,8 +36,6 @@ export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
-// G3: the registry of restricted reads, which the Phase 3 isolation sweep reads.
-export * from './restricted-reads';
 // DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
 export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
 export type {
@@ -51,14 +49,34 @@ export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
 // G4: a phase's isolation sweep, shared with G3's and G5's.
 export {
+  DEFAULT_ARGUMENT_NAMES,
+  OWN_COMPANY,
+  OWN_CUSTOMER,
+  REFUSED,
   SWEEP_POOLS,
+  argumentFor,
   asPrincipalOn,
+  callDefiner,
+  definerShapes,
+  definersNaming,
   forbiddenFields,
+  isNothing,
   isPersonOwn,
+  observeTables,
+  ownProject,
   sweepPrincipals,
   withoutContextOn,
+  type SweepArgumentNames,
+  type SweepDefinerRow,
+  type SweepDefinerShape,
+  type SweepObserved,
+  type SweepOutcome,
+  type SweepOwnRule,
+  type SweepParam,
   type SweepPool,
   type SweepPrincipal,
+  type SweepRecords,
+  type SweepTable,
 } from './sweep';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
@@ -656,6 +674,11 @@ export const ENTITY_TABLES = [
   'incentive_rule_slabs',
   'incentive_closes',
   'incentive_accruals',
+  // HR4: a company's sheets of salary inputs for the CA, their frozen lines and the reimbursement
+  // runs each took, append-only, read with hr.export alone (docs/03-roadmap-appendix/phase5.md §9.1)
+  'salary_sheets',
+  'salary_sheet_lines',
+  'salary_sheet_runs',
 ] as const;
 
 /**
@@ -742,7 +765,13 @@ export const PERMISSION_SHARED_TABLES = ['warehouses', 'bins'] as const;
  * (`admin.integrations.write`) in a request with a company, column by column so their sealed keys
  * stay unread, and written only by the admin definers. Asserted in tally.test.ts.
  */
-export const CONNECTOR_TABLES = ['tally_connectors'] as const;
+export const CONNECTOR_TABLES = [
+  'tally_connectors',
+  // TC4: the connector's releases and update reports, read the same way and written only by their
+  // definers (tally-releases.test.ts).
+  'tally_connector_releases',
+  'tally_connector_update_reports',
+] as const;
 
 /** Every table under RLS. A new business table is added here and to one of the lists above. */
 export const RLS_TABLES = [...SHARED_TABLES, ...ENTITY_TABLES] as const;

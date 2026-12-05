@@ -58,5 +58,10 @@ export const ALERT_NAMES = [
   // TC2: a Tally connector silent for thirty minutes, or holding rows it could not send.
   'tally.connector.silent',
   'tally.connector.rows_held',
+  // G4's Phase 4 alerts (g4-phase4-exit): a phone's sync failing, field photos not arriving, and
+  // the daily reminders run leaving reminders unsent.
+  'field.sync_failing',
+  'field.uploads_pending',
+  'projects.reminders_failing',
 ] as const;
 export type AlertName = (typeof ALERT_NAMES)[number];

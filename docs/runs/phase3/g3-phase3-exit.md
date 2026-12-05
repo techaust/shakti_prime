@@ -472,3 +472,8 @@ Tier A review of `feat/g3-phase3-exit` at `121ee2549` against `origin/main` at `
 - `pnpm build`, `js-budget` and the whole-repository `pnpm lint`: G3 changes no page; the builder reports them clean.
 
 **Verdict:** no critical or high finding, so nothing blocks the merge. Finding 1 is a few lines plus a test, and I recommend fixing it before the merge, since it decides whether the e-way bill alert works on a large ledger. Finding 2 needs the lead's word on who checks the values. Findings 6 and 7 are one line each. Findings 3 to 5 can be follow-ups.
+
+## Integration
+
+### 05-12-2026, the lead (cloud session, worktree `g3-prep`, Postgres 54376, app 3076)
+`main` taken in by a merge commit after G4 (#395) merged. The migration is `0403_g3_phase3_exit`, after G4's 0402, with its journal time after `main`'s; `pnpm db:generate` reports no changes; neither function it redefines (`app.installed_base_remove`, last defined in 0290; `app.stock_alert_counts`, new) is redefined by `main`'s 0392 to 0402. G4 took INCIDENTS §19 to §23 and exit-gate-actions §8 and §9 first, so G3's runbooks are INCIDENTS §24 to §30 and its exit-gate record §10 and §11, and its alert rule stays DEPLOY's fourth with G4's the fifth (every link and section reference moved; the report and review above keep the numbers they were written with). `packages/db/src/testing/sweep.ts` and its exports are `main`'s (G4's shared helpers, of which the branch held an earlier copy); the jobs check runs the Phase 2, Phase 3 and Phase 4 alerts in that order, each under its own time limit.

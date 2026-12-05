@@ -724,6 +724,19 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'retention_runs', holds: 'the runs of the retention jobs, with counts' },
   { table: 'role_permissions', holds: SETTING },
   { table: 'roles', holds: SETTING, checked: { name: 'a role’s name' } },
+  // HR4: a month's salary sheet for the CA. Each person's line holds their pay inputs (days,
+  // incentives and reimbursed claims), kept with their staff record; the copy lists the
+  // attendance, claims and incentives the line is drawn from, never the line or the workbook.
+  {
+    table: 'salary_sheet_lines',
+    keeps: { name: 'the person’s name as the month’s sheet froze it, kept with the pay record' },
+    staff: staffRecord(out('work_record'), 'a month’s pay inputs, as sent to the CA'),
+  },
+  { table: 'salary_sheet_runs', holds: 'the reimbursement runs each salary sheet took' },
+  {
+    table: 'salary_sheets',
+    holds: 'a company’s salary sheet for a month: its version, people count and workbook',
+  },
   { table: 'sales_order_lines', holds: 'the items and prices of an order' },
   { table: 'sales_orders', customer: kept('orders', 'tax_records', part('orders')) },
   {
@@ -786,6 +799,14 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   { table: 'tags', holds: SETTING, checked: { name: 'a tag’s name' } },
   { table: 'tally_connector_companies', holds: 'the Tally companies a connector reads' },
+  {
+    table: 'tally_connector_releases',
+    holds: 'the Tally connector’s releases: version, download address, hash and signature',
+  },
+  {
+    table: 'tally_connector_update_reports',
+    holds: 'a connector’s last failed self-update, by version and code',
+  },
   {
     table: 'tally_connectors',
     holds: 'the Tally connectors and their state',
@@ -1010,6 +1031,12 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
   {
     purpose: 'discom_pack_pdf',
     customer: kept('subsidy', 'government_records', out('no_personal_value')),
+  },
+  {
+    // HR4: the month's workbook for the CA, every person's pay inputs in one file; kept with the
+    // staff records and never in a copy.
+    purpose: 'salary_sheet',
+    staff: staffRecord(out('work_record'), 'every person’s month in one workbook, never in a copy'),
   },
 ];
 

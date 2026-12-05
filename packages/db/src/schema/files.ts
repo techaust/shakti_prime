@@ -71,7 +71,7 @@ export const files = pgTable(
   (t) => [
     check(
       'files_purpose_check',
-      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf')`,
+      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')`,
     ),
     check(
       'files_status_check',
@@ -128,5 +128,17 @@ export const files = pgTable(
     index('files_attendance_selfie_kept_idx')
       .on(t.createdAt)
       .where(sql`${t.purpose} = 'attendance_selfie' and ${t.deletedAt} is null`),
+    // G4: the field photos still in their checks, and those refused, for `field.uploads_pending`
+    // (`app.field_alert_counts()`), across the companies.
+    index('files_field_checking_idx')
+      .on(t.createdAt)
+      .where(
+        sql`${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and ${t.status} in ('pending', 'scanning', 'scanned', 'not_scanned', 'masked')`,
+      ),
+    index('files_field_refused_idx')
+      .on(t.updatedAt)
+      .where(
+        sql`${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and ${t.status} = 'rejected'`,
+      ),
   ],
 );

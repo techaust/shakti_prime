@@ -25,6 +25,7 @@ import {
   readTallyConnectorHealth,
   readTallyCursor,
 } from '../../src/queries/tally/connector';
+import { listTallyReleases, readLatestTallyRelease } from '../../src/queries/tally/releases';
 import { runCommand } from '../../src/command/run-command';
 import { adjustStock } from '../../src/commands/inventory/stock';
 import { labelPayload } from '../../src/labels/payload';
@@ -186,6 +187,8 @@ import { readOutboxHealth } from '../../src/queries/platform/outbox-health';
 import { readScheduledJobs } from '../../src/queries/platform/scheduled-jobs';
 import { readWebhookHealth } from '../../src/queries/platform/webhook-health';
 import { readAlertCounts } from '../../src/queries/platform/alert-counts';
+// G4: the Phase 4 alerts' counts.
+import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
 import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
@@ -280,6 +283,14 @@ import {
   listIncentiveRules,
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
+// HR4 the monthly sheet for the CA
+import {
+  checkSalarySheetMonth,
+  listSalarySheets,
+  listSalarySheetVersions,
+  readSalarySheet,
+  readSalarySheetContent,
+} from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
   readStockValuationHistory,
@@ -577,6 +588,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readWebhookHealth: (ctx) => readWebhookHealth(ctx),
   // The hourly jobs check's counts for the Phase 2 alerts (G2), the workers principal's only.
   readAlertCounts: (ctx) => readAlertCounts(ctx),
+  // G4: the counts for the Phase 4 alerts, the workers principal's only.
+  readFieldAlertCounts: (ctx) => readFieldAlertCounts(new Date('2026-09-29T00:00:00Z'))(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
@@ -785,6 +798,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
+  // TC4: the latest release (its definer refuses anyone but a connector) and the releases an
+  // Executive reads.
+  readLatestTallyRelease: (ctx) => readLatestTallyRelease(ctx),
+  listTallyReleases: (ctx) => listTallyReleases(ctx),
   // TC3: company 1's review queue, waiting and linked, with the candidates of each.
   listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
   // HR3: a company's closed months, a month's payees, a statement and the rules.
@@ -798,6 +815,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       payeeId: ctx.principal.id,
     }),
   listIncentiveRules: (ctx) => listIncentiveRules(ctx, { entityId: 1 }),
+  // HR4: a company's months and its versions, and the matrix's version of a
+  // month no suite makes (2098-01, the entity matrix's own) a page at a time and in full.
+  listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
+  listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
+  readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
+  readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
@@ -966,6 +989,9 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   scheduleCrewBoard: (ctx) =>
     scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 1, view: 'crew' }),
   scheduleQueue: (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so
+  // listed here rather than among the exported `list…` and `read…` queries).
+  checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
   checkScheduleVisit: (ctx) =>
     checkScheduleVisit(ctx, {
       entityId: 1,

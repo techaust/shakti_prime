@@ -281,10 +281,13 @@ export async function seedMarginsData(caps: {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const rule = newId();
+      // The next free version: other suites (HR4's salary sheets) leave rules in company 4 too.
       await tx`insert into incentive_rules (id, entity_id, role_key, metric, version,
                  effective_from, mode, release_on, published_by)
-        values (${rule}, ${E}, 'tele_caller_lc', 'calls', 1, ${`${String(year)}-01-01`}, 'flat',
-                'month_confirmed', ${by})`;
+        select ${rule}, ${E}, 'tele_caller_lc', 'calls', coalesce(max(version), 0) + 1,
+               ${`${String(year)}-01-01`}, 'flat', 'month_confirmed', ${by}
+          from incentive_rules where entity_id = ${E} and role_key = 'tele_caller_lc'
+           and metric = 'calls'`;
       for (const month of [may, march]) {
         await tx`insert into incentive_closes (id, entity_id, month, closed_by)
           values (${newId()}, ${E}, ${`${month}-01`}, ${by})`;

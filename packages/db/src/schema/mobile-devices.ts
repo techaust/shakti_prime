@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -57,6 +58,27 @@ export const mobileDevices = pgTable(
      */
     pushToken: text('push_token'),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    // G4 (docs/runs/phase4/g4-phase4-exit.md point 3): how the phone's sync stands, written by the
+    // mobile routes' front after each sync answer, for Phones and the `field.sync_failing` and
+    // `field.uploads_pending` alerts.
+    /** The last sync call (pull or push) the office answered. */
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    /**
+     * Sync calls that failed since the last one answered: a server failure, or a push whose first
+     * command was refused for now. A refusal for good or a conflict is the person's, not counted.
+     */
+    syncFailures: integer('sync_failures').notNull().default(0),
+    /** The first of those failures; null while none. */
+    syncFailingSince: timestamp('sync_failing_since', { withTimezone: true }),
+    /**
+     * What the phone said waits on it with its last pull (`x-field-status`): photos not yet with
+     * the office, when the oldest of them was taken (from its age as the phone reported it), and
+     * commands not yet sent; null until a phone reports.
+     */
+    photosWaiting: integer('photos_waiting'),
+    oldestPhotoAt: timestamp('oldest_photo_at', { withTimezone: true }),
+    commandsWaiting: integer('commands_waiting'),
+    statusReportedAt: timestamp('status_reported_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokedReason: text('revoked_reason'),
     /** Who signed the phone out from the web; null when the app or the server did. */
@@ -101,6 +123,19 @@ export const mobileDevices = pgTable(
     check(
       'mobile_devices_revoked_reason_check',
       sql`${t.revokedReason} in ('signed_out', 'revoked', 'refresh_reused', 'password_changed', 'role_changed', 'suspended', 'totp_reset', 'totp_enrolled')`,
+    ),
+    // G4: the sync counts, and what the phone reported, each whole or absent.
+    check(
+      'mobile_devices_sync_failures_check',
+      sql`${t.syncFailures} >= 0 and (${t.syncFailures} = 0) = (${t.syncFailingSince} is null)`,
+    ),
+    check(
+      'mobile_devices_field_status_check',
+      sql`(${t.statusReportedAt} is null) = (${t.photosWaiting} is null)
+          and (${t.statusReportedAt} is null) = (${t.commandsWaiting} is null)
+          and (${t.photosWaiting} is null or ${t.photosWaiting} >= 0)
+          and (${t.commandsWaiting} is null or ${t.commandsWaiting} >= 0)
+          and (${t.oldestPhotoAt} is null or coalesce(${t.photosWaiting}, 0) > 0)`,
     ),
     check(
       'mobile_devices_revoked_pair_check',

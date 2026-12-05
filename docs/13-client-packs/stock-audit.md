@@ -2,7 +2,7 @@
 
 Prepared 05-12-2026. For: the Inventory Manager, who runs the audit, with the Store Manager, an Executive and Accounts of each company.
 
-This audit is the first item of the Phase 3 exit gate (ROADMAP §5): the stock counted at both sites reconciles with the system's ledger. It runs in the final phase with the client's own people ([exit-gate-actions §9](exit-gate-actions.md#9-phase-3-final-phase-checklist)). The count tool was proven first on a rehearsal with made-up stock ([stock](../04-architecture-appendix/stock.md), *Audit rehearsal (G3)*).
+This audit is the first item of the Phase 3 exit gate (ROADMAP §5): the stock counted at both sites reconciles with the system's ledger. It runs in the final phase with the client's own people ([exit-gate-actions §11](exit-gate-actions.md#11-phase-3-final-phase-checklist)). The count tool was proven first on a rehearsal with made-up stock ([stock](../04-architecture-appendix/stock.md), *Audit rehearsal (G3)*).
 
 **What reconciles means:** for each site and each company, every item and serial in every bin was counted, each difference was reviewed and posted with its reason, and after posting the system holds exactly what was counted. Stock belongs to a company, so a site holding stock of two companies has one count per company.
 
@@ -55,4 +55,4 @@ People are named here by their role only. The signed copy, with names, stays wit
 Copy the record for each site and company: two sites, each with the stock of every company it holds.
 
 ## 5. When the ledger does not equal the count
-Do not adjust stock to make the two agree. Tell the developer the same day, with the site, the company and the count's date; the developer finds the cause ([INCIDENTS §24](../runbooks/incidents.md#24-the-ledger-check-found-a-difference)). The audit for that site and company is signed again once the cause is fixed and the check finds nothing.
+Do not adjust stock to make the two agree. Tell the developer the same day, with the site, the company and the count's date; the developer finds the cause ([INCIDENTS §29](../runbooks/incidents.md#29-the-ledger-check-found-a-difference)). The audit for that site and company is signed again once the cause is fixed and the check finds nothing.
