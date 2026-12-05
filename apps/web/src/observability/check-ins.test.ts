@@ -67,8 +67,18 @@ describe('sendCheckIn (audit 2026-10, OPS-4)', () => {
     // U2: the daily reorder check.
     expect(checkInMarginMinutes('procurement-reorder')).toBe(60);
     expect(checkInMarginMinutes('reservation-scan')).toBe(60);
+    // J9: the daily visit reminders.
+    expect(checkInMarginMinutes('project-reminders')).toBe(60);
+    // AU1: the nightly demotion check.
+    expect(checkInMarginMinutes('agent-demotion')).toBe(60);
+    // D2: the hourly e-way bill watch.
+    expect(checkInMarginMinutes('eway-watch')).toBe(20);
     // FN3: the daily payment reminders.
     expect(checkInMarginMinutes('payment-reminders')).toBe(60);
-    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(12);
+    // AG2: the Project Orchestrator's daily scan.
+    expect(checkInMarginMinutes('orchestrator-scan')).toBe(60);
+    // HR3: the daily incentive close.
+    expect(checkInMarginMinutes('incentive-close')).toBe(60);
+    expect(Object.keys(JOB_SCHEDULES)).toHaveLength(17);
   });
 });

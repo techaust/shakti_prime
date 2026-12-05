@@ -3,6 +3,7 @@
 // types only from the contracts.
 import type { NoticeType } from '@shakti/contracts';
 import type { Route } from 'next';
+import { helpScreenHref } from '../help/registry';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
@@ -17,6 +18,10 @@ export interface NoticeLinkFacts {
   quoteId: string | null;
   /** The record the notice is about; an order's page for a held order. */
   subjectId: string;
+  /** AG2: the project of a late step's notice. */
+  projectId?: string | null;
+  /** HP1: the screen feedback is about, when the reader may read the feedback. */
+  feedback?: { screen: string } | null;
 }
 
 /**
@@ -25,7 +30,7 @@ export interface NoticeLinkFacts {
  * WhatsApp after it lapsed (where its order is, or the re-quote), or sent on WhatsApp but not
  * delivered (where its PDF is), their Agent Inbox for an enquiry passed to them
  * (where its interest and note are, and Done), the order for one held for credit (where the
- * Executive releases it) and for an order whose loan was turned down (where its Loan tab is), the project kept for a cancelled order (where its manager closes it), the chat for a WhatsApp customer waiting for a reply, and the customer's
+ * Executive releases it) and for an order whose loan was turned down (where its Loan tab is), the project kept for a cancelled order (where its manager closes it) and the project of a visit, a turned-down quality check or dispatched material (F5), the chat for a WhatsApp customer waiting for a reply, and the customer's
  * Account 360, in the notice's
  * company, for a lead given to them, a possible duplicate or a late first call.
  */
@@ -45,10 +50,40 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'reorder_drafted':
     case 'po_mail_not_sent':
       return `/procurement/orders/${notice.subjectId}` as Route;
+    // J1's cancelled order; J11: the project whose maintenance contract has a year starting, or
+    // ends; F5: the project of a visit, a turned-down quality check or dispatched material.
     case 'project_order_cancelled':
+    case 'cmc_year_due':
+    case 'cmc_ending':
+    case 'visit_assigned':
+    case 'visit_cancelled':
+    case 'qc_rejected':
+    case 'material_dispatched':
       return projectHref(notice.entityId, notice.subjectId);
+    // AG2: the project whose step is late, and the project an agent acted on.
+    case 'agent_acted':
+      if (notice.projectId !== undefined && notice.projectId !== null) {
+        return projectHref(notice.entityId, notice.projectId);
+      }
+      return notice.accountId === null ? '/home' : customerHref(notice.accountId, notice.entityId);
+    case 'project_step_late':
+      return notice.projectId === undefined || notice.projectId === null
+        ? '/projects'
+        : projectHref(notice.entityId, notice.projectId);
+    // AU1: where the Executive sees the agent's figures and signs off again.
+    case 'agent_demoted':
+      return `/admin/agents?company=${String(notice.entityId)}` as Route;
+    // D2: the dispatch whose e-way bill lapses on the road.
+    case 'eway_bill_lapsing':
+    case 'eway_bill_lapsed':
+      return `/inventory/dispatch/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
+    // HP1: the screen the feedback is about; Home when it cannot be read (a push).
+    case 'feedback_received':
+      return notice.feedback?.screen === undefined
+        ? '/home'
+        : helpScreenHref(notice.feedback.screen);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

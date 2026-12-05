@@ -127,6 +127,77 @@ export const ReorderWorkerResponse = z
   .strict();
 export type ReorderWorkerResponse = z.infer<typeof ReorderWorkerResponse>;
 
+// --- AU1: the nightly demotion check (docs/03-roadmap-appendix/phase6.md §5) --------------------
+/**
+ * The nightly demotion check (`agents.autonomy.demote_check`, AU1), called by the QStash schedule
+ * `agent-demotion-<environment>` with an empty body: every company in turn, as `system:workers`,
+ * each Automatic action type whose last seven days fall under the rule back to Needs approval.
+ */
+export const AgentDemotionWorkerBody = z.object({}).strict();
+export type AgentDemotionWorkerBody = z.infer<typeof AgentDemotionWorkerBody>;
+
+/** What one run did: the companies and Automatic action types checked, those demoted. */
+export const AgentDemotionWorkerResponse = z
+  .object({ companies: Count, checked: Count, demoted: Count, done: z.boolean() })
+  .strict();
+export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResponse>;
+// --- End of AU1 ---------------------------------------------------------------------------------
+
+// --- AG2: the Project Orchestrator's daily scan (docs/03-roadmap-appendix/phase6.md §5) ---------
+/** Where a scan stops in one company: the last project run, by its last change and id. */
+export const OrchestratorScanCursor = z
+  .object({
+    /** The project's `updated_at` as Postgres writes it, so no microsecond is lost. */
+    updatedAt: z
+      .string()
+      .max(40)
+      .regex(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/),
+    id: IdSchema,
+  })
+  .strict();
+export type OrchestratorScanCursor = z.infer<typeof OrchestratorScanCursor>;
+
+/**
+ * The Orchestrator's daily scan. The QStash schedule `orchestrator-scan-<environment>` sends `{}`:
+ * every live company from the first, its projects in progress run as the agent, the longest
+ * unchanged first. A call out of time hands on the rest through QStash: the company, the project
+ * it stopped after, how many of that company's projects the day has run, and the day in India the
+ * run belongs to, so its steps keep that day's keys.
+ */
+export const OrchestratorScanWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    after: OrchestratorScanCursor.optional(),
+    scanned: Count.optional(),
+    day: z.iso.date().optional(),
+  })
+  .strict()
+  .refine((b) => (b.after === undefined && b.scanned === undefined) || b.entityId !== undefined, {
+    message: 'a project to start after belongs to a company',
+    path: ['after'],
+  });
+export type OrchestratorScanWorkerBody = z.infer<typeof OrchestratorScanWorkerBody>;
+
+/** What one call did: the companies and projects looked at, the steps recorded. */
+export const OrchestratorScanWorkerResponse = z
+  .object({ companies: Count, projects: Count, runs: Count, done: z.boolean() })
+  .strict();
+export type OrchestratorScanWorkerResponse = z.infer<typeof OrchestratorScanWorkerResponse>;
+// --- End of AG2 ---------------------------------------------------------------------------------
+
+/**
+ * D2: the hourly e-way bill watch (`inventory.eway.watch`, docs/03-roadmap-appendix/phase3.md
+ * §8.1), called by the QStash schedule `eway-watch-<environment>` with an empty body: every company
+ * in turn, as `system:workers`, its dispatches on the road whose e-way bill lapses within the
+ * warning hours or has lapsed told to their makers and Inventory Managers, once a stage.
+ */
+export const EwayWatchWorkerBody = z.object({}).strict();
+export type EwayWatchWorkerBody = z.infer<typeof EwayWatchWorkerBody>;
+
+/** What one watch run did: the alerts it raised, and whether it finished. */
+export const EwayWatchWorkerResponse = z.object({ alerted: Count, done: z.boolean() }).strict();
+export type EwayWatchWorkerResponse = z.infer<typeof EwayWatchWorkerResponse>;
+
 /**
  * The daily reservation scan (`inventory.reservation.scan` and `.fill`, H2,
  * docs/03-roadmap-appendix/phase3.md §7.1), called by the QStash schedule
@@ -142,6 +213,21 @@ export const ReservationScanWorkerResponse = z
   .object({ lapsed: Count, reminded: Count, filled: Count, done: z.boolean() })
   .strict();
 export type ReservationScanWorkerResponse = z.infer<typeof ReservationScanWorkerResponse>;
+
+/**
+ * J9: the daily visit reminders (`projects.visit.remind`, docs/03-roadmap-appendix/phase4.md
+ * §8.2), called by the QStash schedule `project-reminders-<environment>` with an empty body: every
+ * company in turn, its confirmed visits starting the next day in India reminded once each, each
+ * batch in its own transaction as `system:workers`.
+ */
+export const ProjectRemindersWorkerBody = z.object({}).strict();
+export type ProjectRemindersWorkerBody = z.infer<typeof ProjectRemindersWorkerBody>;
+
+/** What one reminder run did, and whether it reached every company. */
+export const ProjectRemindersWorkerResponse = z
+  .object({ queued: Count, held: Count, notSent: Count, done: z.boolean() })
+  .strict();
+export type ProjectRemindersWorkerResponse = z.infer<typeof ProjectRemindersWorkerResponse>;
 
 /**
  * FN3: the daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2), called by the

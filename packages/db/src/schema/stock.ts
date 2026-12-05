@@ -146,9 +146,24 @@ export const serials = pgTable(
     /** The goods receipt line it came in on (U2). */
     receiptLineId: uuid('receipt_line_id').references((): AnyPgColumn => goodsReceiptLines.id),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    /**
+     * J11: the day the customer's warranty starts, set at the project's handover (the handover day,
+     * or the delivery day as the workshop names); null until then.
+     */
+    warrantyStartsOn: date('warranty_starts_on'),
     warrantyUntil: date('warranty_until'),
     supplierWarrantyUntil: date('supplier_warranty_until'),
+    /**
+     * When a DCR-required dispatch last took the serial out through its gate (J8, stamped by
+     * `app.dispatch_depart()`).
+     */
     dcrValidatedAt: timestamp('dcr_validated_at', { withTimezone: true }),
+    /**
+     * The DCR certificate number of a DCR item's serial (J8), typed or scanned at receipt
+     * (`app.serial_dcr_receipt()`) or corrected (`app.serial_dcr_set()`); never cleared once set.
+     * Not unique: a manufacturer's certificate usually covers a batch of modules.
+     */
+    dcrCertificateNo: text('dcr_certificate_no'),
     ...timestamps,
     ...actorsRequired,
   },
@@ -160,6 +175,10 @@ export const serials = pgTable(
       sql`${t.state} in ('in_stock', 'reserved', 'picked', 'in_transit', 'with_customer', 'faulty', 'with_supplier', 'scrapped')`,
     ),
     check(
+      'serials_dcr_certificate_no_check',
+      sql`${t.dcrCertificateNo} is null or (${t.dcrCertificateNo} = btrim(${t.dcrCertificateNo}) and char_length(${t.dcrCertificateNo}) between 1 and 80 and ${t.dcrCertificateNo} !~ '[[:cntrl:]]')`,
+    ),
+    check(
       'serials_serial_no_check',
       sql`${t.serialNo} = btrim(${t.serialNo}) and char_length(${t.serialNo}) between 1 and 100`,
     ),
@@ -169,6 +188,11 @@ export const serials = pgTable(
       sql`(${t.state} in ('in_stock', 'reserved', 'picked', 'faulty') and ${t.binId} is not null)
           or (${t.state} in ('with_customer', 'with_supplier', 'scrapped') and ${t.binId} is null)
           or ${t.state} = 'in_transit'`,
+    ),
+    // J11: a warranty never ends before it starts.
+    check(
+      'serials_warranty_dates_check',
+      sql`${t.warrantyStartsOn} is null or ${t.warrantyUntil} is null or ${t.warrantyStartsOn} <= ${t.warrantyUntil}`,
     ),
     index('serials_entity_item_idx').on(t.entityId, t.itemId),
     // A goods receipt's serials, for its reversal (U2).

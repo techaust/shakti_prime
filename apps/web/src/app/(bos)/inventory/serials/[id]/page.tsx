@@ -50,6 +50,7 @@ export default async function SerialPage({
       company={companyNames(access)[entityId] ?? ''}
       canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
       canPrint={hasGrant(principal.permissions, 'inventory.stock.move', 'entity')}
+      canChangeCertificate={hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')}
     />
   ) : (
     <Page title={t('title')} width="detail">

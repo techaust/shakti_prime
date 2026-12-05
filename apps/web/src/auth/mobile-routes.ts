@@ -119,7 +119,7 @@ const updateRequired = (requestId: string) =>
   apiFailure('forbidden', requestId, { reason: 'app_update_required' });
 
 /** The body as JSON within its cap, or undefined when it is too large or not JSON. */
-async function jsonWithin(request: Request, maxBytes: number): Promise<unknown> {
+export async function jsonWithin(request: Request, maxBytes: number): Promise<unknown> {
   if (declaredTooLarge(request.headers, maxBytes)) return undefined;
   const text = await readTextWithin(request, maxBytes);
   if (text === undefined) return undefined;

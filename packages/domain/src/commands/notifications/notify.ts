@@ -23,7 +23,7 @@ import {
 import { withinCallingHours } from '../../telecom/dial-policy';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from '../crm/opportunity-shared';
-import { writeNotices, type NoticeDraft } from './write-notices';
+import { pushTargetsOf, writeNotices, type NoticeDraft } from './write-notices';
 
 /*
  * The notify worker's commands (docs/03-roadmap-appendix/phase1.md §8.1, PRD RPT-04), run as `system:workers`,
@@ -103,6 +103,24 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         payload: { accountId: p.account_id },
         // One notice per hold: a hold for another rule is a new event and tells again.
         dedupeKey: `order_credit_held:${input.eventId}`,
+      }));
+    }
+    case 'inventory.eway.alert': {
+      // D2: the dispatch's maker and the company's Inventory Managers, while it is on the road;
+      // one notice a stage of each bill (the watch marks the stage, an extension is a new bill).
+      const people = (await ctx.tx.execute(
+        sql`select user_id
+              from app.notice_eway_people(${input.entityId}::smallint, ${input.dispatchId}::uuid,
+                                          ${input.createdBy}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      const type = input.stage === 'lapsed' ? 'eway_bill_lapsed' : 'eway_bill_lapsing';
+      return people.map((p) => ({
+        userId: p.user_id,
+        type,
+        subjectType: 'dispatch',
+        subjectId: input.dispatchId,
+        payload: {},
+        dedupeKey: `${type}:${input.ewayBillId}`,
       }));
     }
     case 'inventory.reservation.expiring': {
@@ -306,7 +324,184 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         },
       ];
     }
+    case 'help.feedback.submitted': {
+      // HP1: the company's active Executives (`help.feedback.read`) but the person who sent it;
+      // once a feedback. The notice carries no words: the centre reads them under the reader's
+      // own policies.
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_feedback_people(${input.entityId}::smallint, ${input.feedbackId}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'feedback_received',
+        subjectType: 'feedback',
+        subjectId: input.feedbackId,
+        payload: {},
+        dedupeKey: `feedback_received:${input.feedbackId}`,
+      }));
+    }
+    case 'agents.action.executed': {
+      // AU1: an agent ran a proposal on its own: the person the work was for, else the lead's
+      // owner now; once an action. A proposal about a customer has no lead to point at and is
+      // never run on its own (`REVERSALS`), so it tells no one.
+      if (input.subjectType === 'project') {
+        // AG2: the Orchestrator's work on a project: its owner, else the company's writers of
+        // projects (`app.notice_project_people()`); once an action.
+        const people = (await ctx.tx.execute(
+          sql`select user_id, account_id
+                from app.notice_project_people(${input.entityId}::smallint, ${input.subjectId}::uuid)`,
+        )) as unknown as { user_id: string; account_id: string }[];
+        return people.map((p) => ({
+          userId: p.user_id,
+          type: 'agent_acted',
+          subjectType: 'project',
+          subjectId: input.subjectId,
+          payload: { accountId: p.account_id, projectId: input.subjectId },
+          dedupeKey: `agent_acted:${input.actionId}`,
+        }));
+      }
+      if (input.subjectType !== 'opportunity') return [];
+      const lead = await leadNow(ctx, input.entityId, input.subjectId);
+      const userId = input.assigneeId ?? lead?.ownerId ?? null;
+      if (lead === undefined || userId === null) return [];
+      return [
+        {
+          userId,
+          type: 'agent_acted',
+          subjectType: 'opportunity',
+          subjectId: input.subjectId,
+          payload: { accountId: lead.accountId, opportunityId: input.subjectId },
+          dedupeKey: `agent_acted:${input.actionId}`,
+        },
+      ];
+    }
+    case 'projects.sla.alerted': {
+      // AG2: a step past its days: the person the alert was raised to (the project's owner then),
+      // else the company's General Managers, while it stands; once an alert.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id, project_id
+              from app.notice_sla_people(${input.entityId}::smallint, ${input.alertId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string; project_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'project_step_late',
+        subjectType: 'project_sla_alert',
+        subjectId: input.alertId,
+        payload: { accountId: p.account_id, projectId: p.project_id },
+        dedupeKey: `project_step_late:${input.alertId}`,
+      }));
+    }
+    case 'projects.cmc.reminder_due': {
+      // J11: the CMC's company's General Managers, else its Executives
+      // (`app.notice_cmc_people()`); once a year of each CMC, the last year as its ending.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id, project_id
+              from app.notice_cmc_people(${input.entityId}::smallint, ${input.cmcId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string; project_id: string }[];
+      const type = input.last ? 'cmc_ending' : 'cmc_year_due';
+      return people.map((p) => ({
+        userId: p.user_id,
+        type,
+        subjectType: 'project',
+        subjectId: p.project_id,
+        payload: { accountId: p.account_id },
+        dedupeKey: `${type}:${input.cmcId}:${String(input.year)}`,
+      }));
+    }
+    case 'projects.visit.booked': {
+      // F5: a visit confirmed, or moved once confirmed: its engineer or each member of its crew
+      // now, once per event (a repeated delivery is one notice), so a visit moved away and back
+      // tells again. A visit moved or cancelled since this event tells nothing here (the later
+      // event tells), and one moved from an engineer tells only the new one.
+      const people = await visitPeople(ctx, input.entityId, input.slotId);
+      return people
+        .filter(
+          (p) =>
+            p.state === 'confirmed' &&
+            new Date(p.starts_at).getTime() === new Date(input.startsAt).getTime(),
+        )
+        .map((p) => ({
+          userId: p.user_id,
+          type: 'visit_assigned',
+          subjectType: 'project',
+          subjectId: p.project_id,
+          payload: {},
+          dedupeKey: `visit_assigned:${input.eventId}`,
+        }));
+    }
+    case 'projects.visit.cancelled': {
+      // F5: a confirmed visit cancelled: the same people, once per visit.
+      const people = await visitPeople(ctx, input.entityId, input.slotId);
+      return people
+        .filter((p) => p.state === 'cancelled')
+        .map((p) => ({
+          userId: p.user_id,
+          type: 'visit_cancelled',
+          subjectType: 'project',
+          subjectId: p.project_id,
+          payload: {},
+          dedupeKey: `visit_cancelled:${input.slotId}`,
+        }));
+    }
+    case 'projects.qc.rejected': {
+      // F5: the person who submitted the turned-down check, while on its project; once a check.
+      const rows = (await ctx.tx.execute(
+        sql`select user_id, project_id
+              from app.notice_qc_submitter(${input.entityId}::smallint, ${input.inspectionId}::uuid)`,
+      )) as unknown as { user_id: string; project_id: string }[];
+      return rows.map((r) => ({
+        userId: r.user_id,
+        type: 'qc_rejected',
+        subjectType: 'project',
+        subjectId: r.project_id,
+        payload: {},
+        dedupeKey: `qc_rejected:${input.inspectionId}`,
+      }));
+    }
+    case 'inventory.dispatch.departed': {
+      // F5: a delivery whose order has a project left its hub: the people on the project, once a
+      // dispatch. A collection, a transfer or an order without a project tells no one.
+      const rows = (await ctx.tx.execute(
+        sql`select user_id, project_id
+              from app.notice_dispatch_project_people(${input.entityId}::smallint, ${input.dispatchId}::uuid)`,
+      )) as unknown as { user_id: string; project_id: string }[];
+      return rows.map((r) => ({
+        userId: r.user_id,
+        type: 'material_dispatched',
+        subjectType: 'project',
+        subjectId: r.project_id,
+        payload: {},
+        dedupeKey: `material_dispatched:${input.dispatchId}`,
+      }));
+    }
+    case 'agents.autonomy.demoted': {
+      // AU1: an action type went back to asking for approval: every Executive of the company,
+      // once a demotion.
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_executives(${input.entityId}::smallint)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'agent_demoted',
+        subjectType: 'agent_config',
+        subjectId: input.configId,
+        payload: { agent: input.agent, actionType: input.actionType },
+        dedupeKey: `agent_demoted:${input.eventId}`,
+      }));
+    }
   }
+}
+
+/** F5: a visit's people now, with its project, state and start (`app.notice_visit_people()`). */
+async function visitPeople(
+  ctx: CommandContext,
+  entityId: number,
+  slotId: string,
+): Promise<{ user_id: string; project_id: string; state: string; starts_at: string | Date }[]> {
+  return (await ctx.tx.execute(
+    sql`select user_id, project_id, state, starts_at
+          from app.notice_visit_people(${entityId}::smallint, ${slotId}::uuid)`,
+  )) as unknown as { user_id: string; project_id: string; state: string; starts_at: string }[];
 }
 
 /** A quote's lead and its owner now, and whether the quote is open (`app.notice_quote_lead()`). */
@@ -341,7 +536,7 @@ async function quoteLead(
  * `notifications.event.notify`: the notices one event stands for (`crm.opportunity.assigned`,
  * `crm.duplicate.found`, `crm.enquiry.routed`, `sales.order.credit_held`, `sales.quote.accepted`,
  * `calls.missed.recorded`, `crm.loan.rejected`, a quote marked sent on WhatsApp that did not go, an Accept pressed
- * on WhatsApp on a lapsed quote, and J1's `projects.project.order_cancelled`), each for the person who acts on it in the event's company and
+ * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled` and HP1's `help.feedback.submitted`), each for the person who acts on it in the event's company and
  * once per person however often the event is delivered.
  */
 export const notifyEvent = defineCommand({
@@ -431,9 +626,12 @@ async function pendingPushes(
         quiet_to: string | null;
       }[]
     >,
-    ctx.tx.execute(
-      sql`select * from app.notice_push_targets(${entityId}::smallint, ${userList}::uuid[])`,
-    ) as unknown as Promise<{ user_id: string; endpoint: string; p256dh: string; auth: string }[]>,
+    pushTargetsOf(
+      ctx,
+      entityId,
+      users,
+      rows.map((r) => r.type),
+    ),
   ]);
   const choices: NoticeSettingRow[] = settings.map((s) => ({
     userId: s.user_id,
@@ -446,9 +644,9 @@ async function pendingPushes(
   const settled: { noticeId: string; push: 'held' | 'off' | 'none' }[] = [];
   const resend: WrittenNoticeDto[] = [];
   for (const r of rows) {
-    const browsers = targets.filter((t) => t.user_id === r.user_id);
+    const reach = targets.for(r.user_id, r.type);
     const plan = r.recipient_ok
-      ? pushPlan(choiceFor(choices, r.user_id, r.type), browsers.length, ctx.now)
+      ? pushPlan(choiceFor(choices, r.user_id, r.type), reach.length, ctx.now)
       : 'none';
     if (plan !== 'send') {
       settled.push({ noticeId: r.id, push: plan });
@@ -462,7 +660,7 @@ async function pendingPushes(
       payload: NoticePayloadSchema.parse(r.payload_json),
       subjectId: r.subject_id,
       push: 'send' as const,
-      targets: browsers.map((t) => ({ endpoint: t.endpoint, p256dh: t.p256dh, auth: t.auth })),
+      targets: reach,
     });
   }
   if (settled.length > 0) {
@@ -570,7 +768,9 @@ export const scanNotices = defineCommand({
 
 /**
  * `notifications.push.record`: what became of the pushes of a company's new notices, the browsers
- * the push service says are gone (removed) and the ones that took a push. One audit row counts it.
+ * the push service says are gone (removed) and the ones that took a push, and (F5) the phones'
+ * tokens FCM says are gone, forgotten (`app.forget_phone_push_tokens()`). One audit row counts it;
+ * a refusal's row records the counts only, never an address or a token.
  */
 export const recordPush = defineCommand({
   name: 'notifications.push.record',
@@ -579,6 +779,13 @@ export const recordPush = defineCommand({
   input: RecordPushInput,
   output: PushRecordDto,
   auditFields: ['recorded', 'removed'],
+  auditInput: (input) => ({
+    entityId: input.entityId,
+    outcomes: input.outcomes.length,
+    gone: input.gone.length,
+    delivered: input.delivered.length,
+    goneTokens: input.goneTokens?.length ?? 0,
+  }),
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     // Addresses go as JSON and come out as a text array, so no character of theirs is lost.
@@ -589,7 +796,17 @@ export const recordPush = defineCommand({
             ${input.entityId}::smallint, ${JSON.stringify(input.outcomes)}::jsonb,
             ${toArray(input.gone)}, ${toArray(input.delivered)})`,
     )) as unknown as { recorded: number; removed: number }[];
-    const result = { recorded: rows[0]?.recorded ?? 0, removed: rows[0]?.removed ?? 0 };
+    let forgotten = 0;
+    if (input.goneTokens !== undefined && input.goneTokens.length > 0) {
+      const cleared = (await ctx.tx.execute(
+        sql`select app.forget_phone_push_tokens(${input.entityId}::smallint, ${toArray(input.goneTokens)}) as cleared`,
+      )) as unknown as { cleared: number }[];
+      forgotten = cleared[0]?.cleared ?? 0;
+    }
+    const result = {
+      recorded: rows[0]?.recorded ?? 0,
+      removed: (rows[0]?.removed ?? 0) + forgotten,
+    };
     if (result.removed > 0) {
       ctx.audit({
         aggregateType: 'push_batch',

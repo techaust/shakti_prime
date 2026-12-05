@@ -94,8 +94,14 @@ function keyTime(key: string): Date | undefined {
   return id === undefined ? undefined : idTime(id);
 }
 
-/** Every key a due file may hold: its bytes, the upload's own key, and a PDF's masked pages. */
-async function fileKeys(store: FileStore, due: DueWhatsAppMediaDto): Promise<string[]> {
+/**
+ * Every key a due file may hold: its bytes, the upload's own key, and a PDF's masked pages (also
+ * the privacy erasure's worker's, DP1).
+ */
+export async function fileKeys(
+  store: FileStore,
+  due: Pick<DueWhatsAppMediaDto, 'key' | 'originalKey' | 'contentType'>,
+): Promise<string[]> {
   const keys = [due.key];
   if (due.originalKey !== null && due.originalKey !== due.key) keys.push(due.originalKey);
   if (due.contentType === 'application/pdf') {

@@ -1,6 +1,5 @@
 'use client';
 
-import type { NoticeDto, NoticePageDto } from '@shakti/contracts';
 import {
   Button,
   EmptyState,
@@ -15,7 +14,21 @@ import {
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { listNotices, markAllNoticesRead, markNoticesRead } from '../../actions/notifications';
+import {
+  listNotices,
+  markAllNoticesRead,
+  markNoticesRead,
+  type NoticeView,
+} from '../../actions/notifications';
+import { helpNavItem } from '../../help/registry';
+
+/** A page of notices as the centre reads it. */
+interface NoticePage {
+  items: NoticeView[];
+  nextCursor: string | null;
+}
+import type { SlaDismissReason } from '@shakti/contracts';
+import { dismissLateStep } from '../../actions/projects';
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { PushToggle } from './push-toggle';
@@ -23,6 +36,9 @@ import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 const PAGE_SIZE = 20;
+/** AG2: why a late step's notice is not needed. */
+const NOT_LATE: SlaDismissReason = 'not_late';
+const IN_HAND: SlaDismissReason = 'in_hand';
 
 /**
  * The notification centre (docs/03-roadmap-appendix/phase1.md §8.1), a panel from the right: the caller's
@@ -45,9 +61,9 @@ export function NotificationPanel({
   onUnreadChange: (change: (count: number) => number) => void;
 }) {
   const t = useTranslations('notifications');
-  const [page, setPage] = useState<NoticePageDto | undefined>();
-  const first = useQuery<NoticePageDto>();
-  const more = useQuery<NoticePageDto>();
+  const [page, setPage] = useState<NoticePage | undefined>();
+  const first = useQuery<NoticePage>();
+  const more = useQuery<NoticePage>();
   const readAll = useCommand(markAllNoticesRead);
   const { load } = first;
 
@@ -185,24 +201,47 @@ function NoticeRow({
   onOpen,
   onRead,
 }: {
-  notice: NoticeDto;
+  notice: NoticeView;
   onOpen: () => void;
   onRead: () => void;
 }) {
   const t = useTranslations('notifications');
+  const nav = useTranslations('nav');
   const mark = useCommand(markNoticesRead);
+  // AG2: a late step's notice is marked Not needed where it is, with why.
+  const dismiss = useCommand(dismissLateStep);
+  const [alertOpen, setAlertOpen] = useState(notice.alertOpen === true);
   const unread = notice.readAt === null;
   const href = noticeHref(notice);
+  // HP1: who sent the feedback, about which screen.
+  const feedbackItem = notice.feedback === null ? undefined : helpNavItem(notice.feedback.screen);
+  const feedbackScreen = feedbackItem === undefined ? t('otherScreens') : nav(feedbackItem.label);
+  const feedbackLine =
+    notice.feedback?.from == null
+      ? t('feedbackAbout', { screen: feedbackScreen })
+      : t('feedbackFrom', { name: notice.feedback.from, screen: feedbackScreen });
   const detail =
-    notice.orderNo !== null
-      ? t('orderLine', { orderNo: notice.orderNo })
-      : notice.quoteNo !== null
-        ? t('quoteLine', { quoteNo: notice.quoteNo })
-        : notice.customerName;
+    notice.agentLine ??
+    (notice.projectNo !== null
+      ? t('projectLine', { projectNo: notice.projectNo })
+      : notice.orderNo !== null
+        ? t('orderLine', { orderNo: notice.orderNo })
+        : notice.quoteNo !== null
+          ? t('quoteLine', { quoteNo: notice.quoteNo })
+          : notice.customerName);
 
   function read() {
     if (!unread || mark.pending) return;
     mark.run({ ids: [notice.id] }, onRead);
+  }
+
+  function notNeeded(why: SlaDismissReason) {
+    if (dismiss.pending) return;
+    dismiss.run({ entityId: notice.entityId, alertId: notice.subjectId, reason: why }, () => {
+      setAlertOpen(false);
+      toast.success(t('notNeededDone'));
+      read();
+    });
   }
 
   return (
@@ -224,6 +263,13 @@ function NoticeRow({
         {t(`types.${notice.type}`)}
       </Link>
       {detail === null ? null : <p className="text-text text-sm">{detail}</p>}
+      {notice.feedback === null ? null : (
+        // HP1: what the person wrote, and who wrote it about which screen.
+        <>
+          <p className="text-text text-sm whitespace-pre-line">{notice.feedback.text}</p>
+          <p className="text-text-muted text-xs">{feedbackLine}</p>
+        </>
+      )}
       <p className="text-text-muted flex flex-wrap items-center gap-x-2 text-xs">
         <DateTime value={notice.createdAt} />
         {unread ? <span>{t('unread')}</span> : null}
@@ -240,7 +286,36 @@ function NoticeRow({
           {t('markRead')}
         </Button>
       ) : null}
-      <FailureMessage failure={mark.failure} />
+      {notice.type === 'project_step_late' && alertOpen ? (
+        <div
+          role="group"
+          aria-label={t('notNeededLabel')}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="text-text-muted text-xs">{t('notNeededLabel')}</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            pending={dismiss.pending}
+            onClick={() => {
+              notNeeded(NOT_LATE);
+            }}
+          >
+            {t('notLate')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={dismiss.pending}
+            onClick={() => {
+              notNeeded(IN_HAND);
+            }}
+          >
+            {t('inHand')}
+          </Button>
+        </div>
+      ) : null}
+      <FailureMessage failure={mark.failure ?? dismiss.failure} />
     </li>
   );
 }

@@ -220,7 +220,7 @@ test.describe('Accounts’ home', () => {
 test.describe('the Executive’s home', () => {
   test.use(signedInAs('executive'));
 
-  test('shows quotes and orders per company and for the group, and the pipeline, with no margin', async ({
+  test('shows quotes and orders per company and for the group, the pipeline and margin on jobs', async ({
     page,
   }) => {
     await page.goto('/home');
@@ -230,7 +230,11 @@ test.describe('the Executive’s home', () => {
     await expect(
       page.getByRole('heading', { name: 'Open leads by stage', level: 2 }),
     ).toBeVisible();
-    await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
+    // RP1b: margin on jobs, never a profit (margins.spec.ts reads its figures).
+    await expect(
+      page.getByRole('heading', { name: 'Margin on jobs this financial year', level: 2 }),
+    ).toBeVisible();
+    await expect(page.getByText(/profit/i)).toHaveCount(0);
     await expectNoAxeViolations(page);
     // Its picture is the snapshot company's own Executive's, at the end of this file.
   });
@@ -298,14 +302,20 @@ test.describe('the snapshot company’s General Manager', () => {
 test.describe('the snapshot company’s Executive', () => {
   test.use(signedInAs('snapshotExecutive'));
 
-  test('sees the quotes, the orders and the pipeline of the company', async ({ page }) => {
+  test('sees the quotes, the orders, the pipeline and the margin on jobs of the company', async ({
+    page,
+  }) => {
     await page.goto('/home');
     await expect(page.getByRole('heading', { name: 'Quotes and orders', level: 2 })).toBeVisible();
     await expect(tableOrCards(page, 'Quotes and orders by company')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Open leads by stage', level: 2 }),
     ).toBeVisible();
-    await expect(page.getByText(/margin|profit/i)).toHaveCount(0);
+    // RP1b: the company's margin on jobs and project budgets, only the seed's orders.
+    await expect(
+      page.getByRole('heading', { name: 'Margin on jobs this financial year', level: 2 }),
+    ).toBeVisible();
+    await expect(page.getByText(/profit/i)).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'home-executive', {
       mask: [page.getByText(/\b20\d\d\b/), page.locator('time')],
