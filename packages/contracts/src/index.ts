@@ -6,6 +6,8 @@ export * from './principal';
 export * from './system-principal';
 export * from './agent-principals';
 export * from './agents';
+// G6: the live-model eval runs' cap, pass rule and summary lines.
+export * from './agent-evals';
 export * from './triage';
 export * from './copilot';
 // AG3: the Chief of Staff's morning briefing.

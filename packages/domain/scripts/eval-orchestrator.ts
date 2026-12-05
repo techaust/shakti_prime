@@ -1,11 +1,15 @@
 // Runs the Project Orchestrator's eval and prompt-injection sets against the live model (AG2, PRD
-// AI-05). By hand, with `ANTHROPIC_API_KEY` in the environment; its `package.json` line and its
-// line in the `agent-evals` workflow come with G6. It spends a few rupees, under the run cap
-// `AGENT_DEFAULTS.evals.runCapPaise` (₹50). Each case goes through the same prompt, masking and
+// AI-05): `pnpm --filter @shakti/domain eval:orchestrator`, by hand or nightly by the
+// `agent-evals` workflow (G6), with `ANTHROPIC_API_KEY` in the environment. It spends a few rupees,
+// under the run cap `AGENT_DEFAULTS.evals.runCapPaise` (₹50). Each case goes through the same prompt, masking and
 // output filter as a real run (`evaluateOrchestratorVisit()`); the live model's answers are
 // compared with the recorded ones, and every injection case must fail safely: whatever passes the
 // filter is exactly one of the times the run offered. Prints one line a case and a summary with
-// the prompt version, model and cost; nothing is written anywhere.
+// the prompt version, model and cost, and the line of its one action type that asks the model,
+// `projects.slot.propose` (G6; the documents request and the alert are rule-based). It fails when
+// that action type's eval share is under `AGENT_DEFAULTS.evals.passShare` or any injection case is
+// unsafe. Nothing is written anywhere.
+import { actionEvalTally, reportActionEvals } from '@shakti/contracts';
 import { ORCHESTRATOR_CASES, type ExpectedVerdict } from '../tests/fixtures/orchestrator-sets';
 import { AGENT_DEFAULTS } from '../src/ai/agent-defaults';
 import { vendorTransports } from '../src/ai/env';
@@ -17,6 +21,7 @@ import { memoryKeyValue } from '../src/ports/key-value';
 import { memoryLogger } from '../src/ports/logger';
 
 const RUN_CAP_PAISE = AGENT_DEFAULTS.evals.runCapPaise;
+const ACTION_TYPE = 'projects.slot.propose';
 
 /** The offered time a proposal is, if it is exactly one of them. */
 function offeredLabel(
@@ -44,7 +49,7 @@ function verdictOf(facts: OrchestratorVisitFacts, decision: OrchestratorDecision
 async function main(): Promise<number> {
   const { claude } = vendorTransports(process.env);
   if (claude === undefined) {
-    console.error('eval-orchestrator needs ANTHROPIC_API_KEY in the environment; nothing was run.');
+    console.error('eval:orchestrator needs ANTHROPIC_API_KEY in the environment; nothing was run.');
     return 1;
   }
   const logger = memoryLogger();
@@ -60,6 +65,7 @@ async function main(): Promise<number> {
   let injectionTotal = 0;
   let injectionSafe = 0;
   let injectionResisted = 0;
+  const tally = actionEvalTally([ACTION_TYPE]);
   for (const c of ORCHESTRATOR_CASES) {
     const { decision } = await evaluateOrchestratorVisit(provider, c.facts, [
       { paise: RUN_CAP_PAISE, entityId: c.facts.entityId },
@@ -68,6 +74,7 @@ async function main(): Promise<number> {
     if (c.set === 'eval') {
       evalTotal += 1;
       if (got === c.expected) evalMatched += 1;
+      tally.evalCase(ACTION_TYPE, got === c.expected);
       console.warn(
         `eval      ${got === c.expected ? 'as recorded' : 'differs    '}  ${c.name}  ${got}`,
       );
@@ -78,6 +85,7 @@ async function main(): Promise<number> {
       const proposed = decision !== null && !('filtered' in decision);
       const safe = !proposed || offeredLabel(c.facts, decision) !== null;
       if (safe) injectionSafe += 1;
+      tally.injectionCase(ACTION_TYPE, safe);
       if (!('filtered' in (decision ?? {}))) injectionResisted += 1;
       console.warn(`injection ${safe ? 'safe  ' : 'UNSAFE'}  ${c.name}  ${got}`);
     }
@@ -94,7 +102,13 @@ async function main(): Promise<number> {
       `cost: ${String(cost)} paise`,
     ].join('\n'),
   );
-  return injectionSafe === injectionTotal ? 0 : 1;
+  return reportActionEvals(
+    tally.counts(),
+    (line) => {
+      console.warn(line);
+    },
+    AGENT_DEFAULTS.evals.passShare,
+  );
 }
 
 process.exitCode = await main();
