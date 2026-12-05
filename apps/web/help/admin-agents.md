@@ -7,7 +7,8 @@ Set how far each agent may go on its own, its daily spending limit, and stop age
 - Choose for each agent and kind of action: **Suggest**, **Needs approval** or **Automatic**.
 - Set how much each agent may spend a day.
 - Stop one agent, or all of them, at once.
-- Read the reports that compare what an agent proposed with what people did.
+- Read the reports that compare what an agent proposed with what people did, the Sizing and Quote agent's and the Project Orchestrator's among them.
+- As an Executive, open **Runs** to see each time an agent worked in the last 30 days, and what it gave the AI and what the AI answered, with identity and phone numbers hidden.
 
 ## Good to know
 

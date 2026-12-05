@@ -12,9 +12,16 @@ name: Merge on green
 # (`workflow_dispatch` on the branch); a head left with no CI run at all is given one at the next
 # look. Each look judges every open pull request, so a look dropped by the concurrency group costs
 # nothing: the next CI completion, the schedule or a look by hand makes the same decisions.
+#
+# A pull request that changes a path the agents' live evals watch (`agent-evals.yml`'s
+# `pull_request` paths: a prompt, a set, the agents' defaults, the model wrapper, an eval script)
+# merges only once an `Agent evals` run on its head passed as well (G6, phase 6 question 6 (a)), so
+# a prompt or model change reaches no environment before its live eval passes. When this workflow
+# takes main into such a branch, it starts that run too, as it starts CI; an `Agent evals` run that
+# passes brings the pull request back here, as a CI run does.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Agent evals]
     types: [completed]
   # Twice a day, for a pull request labelled `checks-ok` after its run and anything a dropped look
   # left; each look is one short job (GitHub's Actions minutes are limited per month).
@@ -68,6 +75,9 @@ jobs:
       # their defaults, the model wrapper and models, and the live eval scripts are among them
       # (AU1, phase 6 question 6 (a)): such a change waits for the owner, who reads the live
       # evals (agent-evals.yml) first.
+      # G6: $evaled is true when the pull request changes a path of EVAL_PATHS below, and $evals
+      # the state of the latest `Agent evals` run on the tested commit (none, running, passed or
+      # failed); such a pull request merges only once that run passed.
       MERGE_RULE: |
         def major: ltrimstr("v") | split(".")[0];
         def same_major:
@@ -85,7 +95,11 @@ jobs:
           or test("^packages/domain/src/ai/.+/prompt\\.ts$")
           or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
           or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
-          or test("^packages/domain/scripts/eval-[^/]+\\.ts$");
+          or test("^packages/domain/scripts/eval-[^/]+\\.ts$")
+          or test("^packages/contracts/src/(agent-evals|commands/voice/commands)\\.ts$")
+          or test("^apps/voice-agent/src/(command-sets|prompts|responders)\\.ts$")
+          or test("^apps/voice-agent/scripts/eval-[^/]+\\.ts$")
+          or test("^packages/voice/src/claude-stream\\.ts$");
         def labelled($name): any($pr.labels[]; .name == $name);
         ([$files[] | .filename, (.previous_filename // empty)] | map(select(checks_path)))
           + [$scripts[] | "\(.) (scripts)"]
@@ -107,8 +121,30 @@ jobs:
           elif ($checks | length) > 0 and (labelled("checks-ok") | not) then
             "skip: changes the checks (\($checks | join(", "))); waits for the owner's checks-ok label"
           elif $behind > 0 then "update"
+          elif $evaled and $evals != "passed" then
+            "skip: waits for the agents' live evals (its Agent evals run: \($evals))"
           else "merge"
           end
+      # G6: whether a pull request changes a path that agent-evals.yml's `pull_request` filter
+      # names, its globs written as regular expressions (kept equal to that list by
+      # apps/web/src/merge-evals-gate.test.ts). $files: as for MERGE_RULE.
+      EVAL_PATHS: |
+        def eval_path:
+          test("^packages/domain/src/ai/(.+/)?prompt\\.ts$")
+          or test("^packages/domain/src/ai/agent-defaults\\.ts$")
+          or test("^packages/domain/src/ai/provider\\.ts$")
+          or test("^packages/domain/src/ai/models\\.ts$")
+          or test("^packages/domain/tests/fixtures/[^/]*-sets\\.ts$")
+          or test("^packages/domain/scripts/eval-[^/]*\\.ts$")
+          or test("^apps/voice-agent/src/prompts\\.ts$")
+          or test("^apps/voice-agent/src/command-sets\\.ts$")
+          or test("^apps/voice-agent/scripts/eval-[^/]*\\.ts$")
+          or test("^packages/voice/src/claude-stream\\.ts$")
+          or test("^packages/contracts/src/agent-evals\\.ts$")
+          or test("^packages/contracts/src/commands/voice/commands\\.ts$")
+          or test("^apps/voice-agent/src/responders\\.ts$")
+          or test("^\\.github/workflows/agent-evals\\.yml$");
+        [$files[] | .filename, (.previous_filename // empty)] | any(eval_path)
     steps:
       - name: Look at the open pull requests, then merge or test again
         run: |
@@ -123,8 +159,9 @@ jobs:
           # "Approve and run" (conclusion action_required, as the pull_request run of this
           # workflow's own catch-up commit is) never ran, so it is passed over and the run this
           # workflow started on the same commit decides.
+          # G6: `run_state <sha> agent-evals.yml` reads the `Agent evals` runs the same way.
           run_state() {
-            gh api "repos/${GH_REPO}/actions/workflows/ci.yml/runs?head_sha=$1&per_page=20" --jq \
+            gh api "repos/${GH_REPO}/actions/workflows/${2:-ci.yml}/runs?head_sha=$1&per_page=20" --jq \
               '[.workflow_runs[] | select(.event == "pull_request" or .event == "workflow_dispatch")
                 | select(.conclusion != "action_required")]
                | if length == 0 then "none"
@@ -149,8 +186,19 @@ jobs:
             fi
           }
 
+          # G6: starts the agents' live evals on a branch, as start_ci starts CI.
+          start_evals() {
+            if gh workflow run agent-evals.yml --ref "$1"; then
+              say "Started the agents' live evals on $1; their success brings the pull request back here."
+            else
+              say "Could not start the agents' live evals on $1; the next look starts them."
+              status=1
+            fi
+          }
+
           judge() {
             local number=$1 tested=$2 pr files compared behind base path scripts decision branch head
+            local evaled evals
             pr=$(gh pr view "$number" --json number,state,isDraft,baseRefName,isCrossRepository,labels,headRefOid,headRefName,author,title,changedFiles)
             files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" \
               --jq '[.[] | {filename, previous_filename}]' | jq -s 'add // []')
@@ -166,8 +214,12 @@ jobs:
               fi
             done < <(jq -r '[.[] | .filename, (.previous_filename // empty)]
                             | map(select(test("(^|/)package\\.json$"))) | unique[]' <<< "$files")
+            evaled=$(jq -n --argjson files "$files" "$EVAL_PATHS")
+            evals=none
+            if [ "$evaled" = true ]; then evals=$(run_state "$tested" agent-evals.yml); fi
             decision=$(jq -n -r --argjson pr "$pr" --argjson files "$files" --argjson scripts "$scripts" \
-              --arg tested "$tested" --argjson behind "$behind" "$MERGE_RULE")
+              --arg tested "$tested" --argjson behind "$behind" \
+              --argjson evaled "$evaled" --arg evals "$evals" "$MERGE_RULE")
             branch=$(jq -r .headRefName <<< "$pr")
             say "Pull request ${number} on ${branch} at ${tested}: ${decision}"
             case "$decision" in
@@ -201,6 +253,14 @@ jobs:
                 fi
                 say "Took main into ${branch} (now ${head})."
                 start_ci "$branch"
+                # A commit made with this workflow's token starts no `pull_request` run of the
+                # agents' live evals either.
+                if [ "$evaled" = true ]; then start_evals "$branch"; fi
+                ;;
+              "skip: waits for the agents' live evals (its Agent evals run: none)")
+                # A head with no live eval run at all (one this workflow made, whose start failed)
+                # is given one, as a head with no CI run is.
+                start_evals "$branch"
                 ;;
             esac
           }
