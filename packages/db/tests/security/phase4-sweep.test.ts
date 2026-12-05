@@ -137,7 +137,9 @@ const TABLES: Readonly<Record<string, SweepTable>> = {
   project_cost_lines: { own: project(), cost: true },
   // J7
   document_requests: { own: project() },
-  document_intakes: { own: project(), sensitive: sql`x.sensitive` },
+  // A queue line for whoever files (design §7.5): it holds no number and no picture. What an
+  // identity paper hides is its masked copy, which the sensitive files' case reads below.
+  document_intakes: { own: project() },
   document_settings: { own: COMPANY },
   // J9
   visit_offers: { own: project() },
@@ -593,6 +595,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'the numbering',
     open: 'the next number of a series, read by whoever issues one in the company',
   },
+  // AG3 names `projects.read` (a grant, not the table): the Executives and GMs a briefing goes to.
+  'app.notice_briefing_people(smallint)': { of: 'AG3, the notify worker' },
   'app.notice_cmc_people(smallint,uuid)': { of: 'J11, the notify worker' },
   'app.notice_dispatch_project_people(smallint,uuid)': { of: 'F5, the notify worker' },
   'app.notice_loan_owner(smallint,uuid)': { of: 'J2, the notify worker' },
