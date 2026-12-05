@@ -827,6 +827,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.stale_upload_entities(integer)',
       // STATUS: the chat's customer's own quotes and orders, read by the platform (S3).
       'app.status_summary(uuid)',
+      // G3: the hourly jobs check's counts for the Phase 3 alerts, the workers principal's only.
+      'app.stock_alert_counts(integer,integer)',
       // H3: a stock count's sheet for its counter, its progress, and its review for the Inventory
       // Manager, each checking its grant (stock-counts.test.ts).
       'app.stock_count_bins(uuid)',
