@@ -1482,8 +1482,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
                    cgst, sgst, igst, line_total)
           values (${proformaLine}, ${e}, ${proforma}, ${leadOrderLine}, 1, ${item}, 'FX-MATRIX', 'matrix item',
                   'nos', 1, 0, '8413', ${itemRate}, 0.00, 0, 0, 0, 0, 0)`;
+        // G5: a template of one valid step, so the reads that parse the steps answer a holder.
         await tx`insert into payment_milestone_templates (id, entity_id, segment, version, steps_json, created_by)
-          values (${paymentTerms}, ${e}, 'farmer_pumps', 9000, '[{}]'::jsonb, ${ownerId})`;
+          values (${paymentTerms}, ${e}, 'farmer_pumps', 9000,
+                  '[{"key":"full","label":"Full payment","percent":"100.00","amount":null,"dueRule":"on_confirmation","dueDays":null,"loanGate":"none"}]'::jsonb,
+                  ${ownerId})`;
         await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
                    due_rule, state, created_by)
           values (${milestone}, ${e}, ${leadOrder}, 1, 'matrix', 'matrix milestone', 0, 'on_confirmation',

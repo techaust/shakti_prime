@@ -1247,6 +1247,8 @@ export const PHASE5_RECORDS = {
   /** The second person's accrual. */
   accrual: matrixId(1, 0xf5),
   sheet: matrixId(1, 0xf8),
+  /** FN5's month of reimbursements, which the sheet took. */
+  reimbursement: matrixId(1, 0xd1),
 } as const;
 export type Phase5RecordKey = keyof typeof PHASE5_RECORDS;
 /** The fixture owner's team in company `e`. */
@@ -1292,4 +1294,512 @@ export const PHASE5_FILE_PURPOSES: Readonly<
     read: anyOf(grant('hr.attendance.record', 'own'), grant('hr.attendance.manage', 'all')),
   },
   expense_receipt: { slice: 'F4', read: grant('finance.expense.submit', 'own') },
+};
+
+// ---- routes, pages, exports and commands (point 4) ------------------------------------------------
+
+/** How a Phase 5 route under `/api/v1` lets a caller in. */
+export type Phase5RouteAuth =
+  /** The connector's signature under its current or next key (API §3.5). */
+  | 'connector'
+  /** QStash's signature on the worker's own path (`nightlyWorkerRoute`). */
+  | 'qstash'
+  /** An address signed with the WhatsApp button secret, a week at most (`upiLinkOf()`). */
+  | 'signed_address';
+
+/**
+ * Every route under `apps/web/src/app/api/v1` the phase added, by its folder there. The web sweep
+ * fails on a route of the phase's folders that is not listed.
+ */
+export const PHASE5_ROUTES: Readonly<
+  Record<string, { slice: Phase5Slice; auth: Phase5RouteAuth }>
+> = {
+  'connector/tally/batches': { slice: 'TC2', auth: 'connector' },
+  'connector/tally/cursor': { slice: 'TC2', auth: 'connector' },
+  'connector/tally/heartbeat': { slice: 'TC2', auth: 'connector' },
+  'connector/tally/release': { slice: 'TC2', auth: 'connector' },
+  'connector/tally/snapshot': { slice: 'TC2', auth: 'connector' },
+  'pay/qr/[token]': { slice: 'FN3', auth: 'signed_address' },
+  'workers/finance/reminders': { slice: 'FN3', auth: 'qstash' },
+  'workers/hr/incentives/close': { slice: 'HR3', auth: 'qstash' },
+};
+
+/** The folders under `api/v1` whose routes are all the phase's. */
+export const PHASE5_ROUTE_FOLDERS = [
+  'connector/tally',
+  'pay',
+  'workers/finance',
+  'workers/hr',
+] as const;
+
+/** A page's guard: the menu item `screenAccess(navRequires(...))` names, and what it asks. */
+export interface Phase5Page {
+  slice: Phase5Slice;
+  nav: string;
+  /** Every grant of these (`NavItem.requires`). */
+  requires: readonly { key: PermissionKey; scope: Scope }[];
+  /** At least one of these, checked by the page after `screenAccess()` (`NavItem.anyOf`). */
+  anyOf?: readonly { key: PermissionKey; scope: Scope }[];
+  /** Grants the page asks beside its menu item's, in the same `screenAccess()` call. */
+  also?: readonly { key: PermissionKey; scope: Scope }[];
+}
+
+const g = (key: PermissionKey, scope: Scope) => ({ key, scope });
+
+/**
+ * Every page under `(bos)` the phase added, by its folder there. The web sweep reads each page's
+ * module for its guard and fails on one that asks another, or on a page of the phase's folders
+ * that is not listed.
+ */
+export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
+  'admin/integrations/tally': {
+    slice: 'TC2',
+    nav: 'admin-tally',
+    requires: [g('admin.integrations.write', 'all')],
+  },
+  'tally-checks': {
+    slice: 'TC2',
+    nav: 'tally-checks',
+    requires: [g('finance.recon.write', 'entity')],
+  },
+  'finance/reconciliation': {
+    slice: 'TC3',
+    nav: 'reconciliation',
+    requires: [g('finance.recon.write', 'entity')],
+  },
+  'settings/payment-terms': {
+    slice: 'FN1',
+    nav: 'settings-payment-terms',
+    requires: [g('finance.payment.write', 'all')],
+  },
+  'finance/ageing': { slice: 'FN3', nav: 'finance-ageing', requires: [g('finance.read', 'own')] },
+  'finance/stock-valuation': {
+    slice: 'FN4',
+    nav: 'stock-valuation-checks',
+    requires: [g('finance.recon.write', 'entity'), g('finance.cost.read', 'entity')],
+  },
+  'finance/expenses': {
+    slice: 'FN5',
+    nav: 'finance-expenses',
+    requires: [],
+    anyOf: [
+      g('finance.expense.approve', 'team'),
+      g('finance.expense.verify', 'entity'),
+      g('finance.payment.write', 'entity'),
+    ],
+  },
+  'finance/expenses/[id]': {
+    slice: 'FN5',
+    nav: 'finance-expenses',
+    requires: [],
+    anyOf: [
+      g('finance.expense.approve', 'team'),
+      g('finance.expense.verify', 'entity'),
+      g('finance.payment.write', 'entity'),
+    ],
+  },
+  'finance/expenses/reimbursements': {
+    slice: 'FN5',
+    nav: 'finance-expenses',
+    requires: [],
+    also: [g('finance.payment.write', 'entity')],
+  },
+  'finance/job-costs': {
+    slice: 'FN6',
+    nav: 'finance-job-costs',
+    requires: [g('finance.cost.read', 'entity'), g('finance.read', 'entity')],
+  },
+  'finance/job-costs/[orderId]': {
+    slice: 'FN6',
+    nav: 'finance-job-costs',
+    requires: [g('finance.cost.read', 'entity'), g('finance.read', 'entity')],
+  },
+  'hr/people': { slice: 'HR1', nav: 'hr-people', requires: [g('hr.leave.approve', 'team')] },
+  'hr/people/[id]': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.request', 'own')] },
+  'hr/leave': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.request', 'own')] },
+  'hr/shifts': { slice: 'HR1', nav: 'hr-shifts', requires: [g('hr.employee.write', 'all')] },
+  'hr/holidays': { slice: 'HR1', nav: 'hr-holidays', requires: [g('hr.employee.write', 'all')] },
+  'hr/leave-types': {
+    slice: 'HR1',
+    nav: 'hr-leave-types',
+    requires: [g('hr.employee.write', 'all')],
+  },
+  'hr/attendance': {
+    slice: 'HR2',
+    nav: 'hr-attendance',
+    requires: [g('hr.attendance.record', 'own')],
+  },
+  'hr/attendance/team': {
+    slice: 'HR2',
+    nav: 'hr-attendance-team',
+    requires: [g('hr.attendance.read', 'team')],
+  },
+  'hr/offices': { slice: 'HR2', nav: 'hr-offices', requires: [g('hr.employee.write', 'all')] },
+  'hr/incentives': {
+    slice: 'HR3',
+    nav: 'hr-incentives',
+    requires: [],
+    anyOf: [g('hr.incentive.read', 'own'), g('hr.incentive.manage', 'all')],
+  },
+  'hr/incentive-rules': {
+    slice: 'HR3',
+    nav: 'hr-incentive-rules',
+    requires: [g('hr.incentive.manage', 'all')],
+  },
+  'hr/salary-sheets': {
+    slice: 'HR4',
+    nav: 'hr-salary-sheets',
+    requires: [g('hr.export', 'all')],
+  },
+  'hr/salary-sheets/[month]': {
+    slice: 'HR4',
+    nav: 'hr-salary-sheets',
+    requires: [g('hr.export', 'all')],
+  },
+};
+
+/** The folders under `(bos)` whose pages are all the phase's (F4's `/expenses` is Phase 4's). */
+export const PHASE5_PAGE_FOLDERS = [
+  'admin/integrations/tally',
+  'tally-checks',
+  'finance',
+  'settings/payment-terms',
+  'hr',
+] as const;
+
+/**
+ * Every export command of the phase: an audited download, for people only, and what it asks. The
+ * domain sweep refuses each without these, in another company and to every agent, and reads its
+ * audit fields for an amount, a rate, a cost or a phone.
+ */
+export const PHASE5_EXPORTS: Readonly<Record<string, { slice: Phase5Slice; holds: SweepRule }>> = {
+  'finance.ageing.export': {
+    slice: 'FN3',
+    holds: allOf(grant('reports.export', 'team'), grant('finance.read', 'own')),
+  },
+  'finance.expense.reimbursement.export': {
+    slice: 'FN5',
+    holds: allOf(grant('reports.export', 'team'), grant('finance.payment.write', 'entity')),
+  },
+  'hr.salary_sheet.download': { slice: 'HR4', holds: HR_EXPORT },
+};
+
+/** The registry's Phase 5 commands: these prefixes, without Phase 4's (F4's) of the same. */
+export const PHASE5_COMMAND_PREFIXES = ['tally.', 'finance.', 'hr.'] as const;
+export const PHASE4_COMMANDS_OF_THE_PREFIXES = [
+  'finance.expense.claim.create',
+  'finance.expense.claim.update',
+  'finance.expense.claim.submit',
+  'hr.attendance.check_in',
+  'hr.attendance.site.set',
+] as const;
+export const isPhase5Command = (name: string): boolean =>
+  PHASE5_COMMAND_PREFIXES.some((p) => name.startsWith(p)) &&
+  !(PHASE4_COMMANDS_OF_THE_PREFIXES as readonly string[]).includes(name);
+
+/**
+ * The Phase 5 commands a service principal may call (not `peopleOnly`), with the principals that
+ * hold them. Every other Phase 5 command is for people only or needs a grant no agent holds, so
+ * the agent refusal sweep (`agent-refusals.test.ts`) covers it; the domain sweep fails on one that
+ * is neither.
+ */
+export const PHASE5_SERVICE_COMMANDS: Readonly<Record<string, readonly string[]>> = {
+  'tally.batch.ingest': ['system:tally_connector'],
+  'tally.snapshot.record': ['system:tally_connector'],
+  'tally.heartbeat.record': ['system:tally_connector'],
+  'tally.connector.record_alert': ['system:workers'],
+  'finance.milestone.plan_confirmed': ['system:workers'],
+  'finance.order.settle_cancelled': ['system:workers'],
+  'finance.milestone.refresh': ['system:workers'],
+  'finance.recon.match': ['system:workers'],
+  'finance.proforma.pdf.attach': ['system:workers'],
+  'finance.reminder.send': ['system:workers'],
+  'hr.incentive.close': ['system:workers'],
+  'hr.incentive.release': ['system:workers'],
+  'hr.incentive.withdraw': ['system:workers'],
+  'hr.incentive.cancel_order': ['system:workers'],
+  'hr.incentive.copy_partner': ['system:workers'],
+};
+
+// ---- the queries' answers (point 4) --------------------------------------------------------------
+
+/**
+ * A DTO's fields that carry a cost (`finance.cost.read`), a supplier's rate
+ * (`procurement.rate.read`) or pay (`hr.incentive.read`, `hr.incentive.manage` or `hr.export`).
+ * `rows` narrows a list to the objects it applies to (a purchase voucher's amount, not a sale's).
+ */
+export interface Phase5Restriction {
+  keys: readonly string[];
+  rows?: (row: Readonly<Record<string, unknown>>) => boolean;
+}
+
+/**
+ * Every field of every DTO a Phase 5 query answers with, and those of them restricted. The domain
+ * sweep compares each DTO's schema with `fields`, so a new field fails it until it is listed here,
+ * restricted or not.
+ */
+export interface Phase5Dto {
+  slice: Phase5Slice;
+  fields: readonly string[];
+  restricted?: Partial<Record<Phase5Restricted, Phase5Restriction>>;
+}
+
+const words = (text: string): readonly string[] => text.split(/\s+/).filter((w) => w !== '');
+
+const JOB_COST_FIGURES = words(
+  'budget costs expense labour margin marginShareBp material other rollup totalCost variance warranty',
+);
+const SHEET_FIGURES = words(`absentDays dayOffWorkedDays daysPresent extraMinutes halfDays holidays
+  incentiveAmount lateDays paidLeaveDays reimbursedAmount scheduledDays undecidedDays
+  unpaidLeaveDays weeklyOffDays`);
+
+export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
+  TallyCursorDto: { slice: 'TC2', fields: words('company lastAlterId updatedAt') },
+  TallyConnectorDto: {
+    slice: 'TC2',
+    fields: words(`companies connectorVersion createdAt entityId heldRows id keyHint lastAlterId
+      lastHeartbeatAt name nextKeyHint problem queueDepth reachable reportedAt revokedAt
+      tallyCompany tallyLastAlterId tallyVersion`),
+  },
+  ConnectorHealth: {
+    slice: 'TC2',
+    fields: words(`company connectorId connectorVersion entityId health heldRows lag lastBatchAt
+      lastHeartbeatAt name problem queueDepth reachable silent updateAvailable`),
+  },
+  HeldTallySnapshotDto: {
+    slice: 'TC2',
+    fields: words('asOf entityId live receivedAt snapshotId tallyCompany wouldRemove'),
+  },
+  HeldTallyVoucherPageDto: {
+    slice: 'TC2',
+    fields: words('guid items nextCursor partyName total type voucherDate voucherNo'),
+  },
+  ReconQueuePageDto: {
+    slice: 'TC3',
+    fields: words(`amount buyerOrderNo candidates customerName entityId items method nextCursor
+      number orderId orderState owed partyGstin partyName refId refType restricted soNo state
+      tallyCompany type voucherDate voucherId voucherNo`),
+    // A purchase voucher (its row marked restricted) is a supplier's rate: only its readers see it.
+    restricted: { rate: { keys: ['amount'], rows: (r) => r.type === 'purchase' } },
+  },
+  LinkedVoucherPageDto: {
+    slice: 'TC3',
+    fields: words(`amount applied entityId items linkedAt method nextCursor orderId partyName
+      refType soNo type voucherDate voucherId voucherNo`),
+  },
+  ReconCandidateDto: {
+    slice: 'TC3',
+    fields: words('customerName method number orderId orderState owed refId refType soNo'),
+  },
+  OrderPaymentsDto: {
+    slice: 'FN1',
+    fields: words(`amount canCancelProforma canIssue canPlan canWaive cancelReason cancelledAt
+      cancelledByName cgst compositeRuleId description dispatchGate dueDays dueOn dueRule entityId
+      goodsRatePct goodsTaxable grandTotal hsn id igst issuedAt issuedByName itemId key kitId label
+      lineTotal lines loanGate milestones orderId paidAmount pdfFileId percent placeOfSupplyState
+      planFailure position proformaNo proformas qty roundOff seq servicesRatePct servicesTaxable
+      sgst sku soNo state subtotal supplyKind taxRateId taxRatePct taxTotal taxableValue totals
+      unit unitPrice waiveReason waivedAt waivedByName worksContract`),
+  },
+  PaymentTermsDto: {
+    slice: 'FN1',
+    fields: words(`amount defaultSteps dueDays dueRule entityId id key label loanGate percent
+      publishedAt publishedByName segment steps templates version`),
+  },
+  DueReminderDto: {
+    slice: 'FN3',
+    fields: words('amountDue daysAfterDue dueOn label milestoneId orderId orderNo'),
+  },
+  PaymentReminderDto: {
+    slice: 'FN3',
+    fields: words('amountDue daysAfterDue id label milestoneId remindedOn withUpi'),
+  },
+  AgeingDto: {
+    slice: 'FN3',
+    fields: words(`accountId amounts asOf beyond bucketDays dealer entityId first kind name rows
+      second third total totals truncated`),
+  },
+  StockValuationCheckPageDto: {
+    slice: 'FN4',
+    fields: words(`bosValue difference entityId id items month monthEnd nextCursor note recordedAt
+      recordedByName reviseReason tallySource tallyValue version`),
+    restricted: { cost: { keys: words('bosValue difference tallyValue') } },
+  },
+  StockValuationHistoryDto: {
+    slice: 'FN4',
+    fields: words(`bosValue difference entityId id month monthEnd note recordedAt recordedByName
+      reviseReason tallySource tallyValue version versions`),
+    restricted: { cost: { keys: words('bosValue difference tallyValue') } },
+  },
+  ExpenseApprovalPageDto: {
+    slice: 'FN5',
+    fields: words(
+      'entityId id items mine nextCursor overLimitLines person state submittedAt total',
+    ),
+  },
+  ExpenseApprovalClaimDto: {
+    slice: 'FN5',
+    fields: words(`accountsApproval accountsApprove amount at by can category description entityId
+      id lines managerApproval managerApprove mine overBy overLimit person policyLimit project
+      projectNo reason receiptFileId reimbursedAt reject rejection spentOn state submittedAt total`),
+  },
+  ExpenseReimbursementListDto: {
+    slice: 'FN5',
+    fields: words('claimCount createdAt entityId id monthEnd runs total'),
+  },
+  ExpenseReimbursementExportDto: {
+    slice: 'FN5',
+    fields: words(`approvedOn categories claimCount claimId company createdAt entityId id monthEnd
+      person reimbursement rows submittedOn total`),
+  },
+  ExpenseReimbursementPreviewDto: {
+    slice: 'FN5',
+    fields: words('approvedAt claimCount claims entityId id month monthEnd open paid person total'),
+  },
+  JobCostPageDto: {
+    slice: 'FN6',
+    fields: words(`budget budgetIncomplete confirmedAt costs customerName entityId expense from
+      items labour margin marginShareBp material nextCursor noRevenue orderId other projectId
+      projectNo revenue rollup segment soNo state to totalCost variance warranty`),
+    restricted: { cost: { keys: JOB_COST_FIGURES } },
+  },
+  JobCostSheetDto: {
+    slice: 'FN6',
+    fields: words(`amount budget budgetIncomplete chargeKind chargeNote confirmedAt costs
+      customerName dispatchNo engineers entityId entries entriesCut expense expenseCategory
+      expenseClaimId id incurredOn kind labour margin marginShareBp material name noRevenue orderId
+      other projectId projectNo projects revenue reversal rollup segment soNo source sourceId state
+      takenAt taxableValue totalCost type uncostedItems variance voucherDate voucherNo vouchers
+      warranty warrantyClaimNo`),
+    restricted: { cost: { keys: [...JOB_COST_FIGURES, 'amount', 'entries', 'vouchers'] } },
+  },
+  JobCostSummaryDto: {
+    slice: 'FN6',
+    fields: words(`budget budgetIncompleteJobs by costs entityId entityIds expense from groups jobs
+      key labour margin marginShareBp material name noRevenueJobs other revenue to total totalCost
+      variance warranty`),
+    restricted: { cost: { keys: [...JOB_COST_FIGURES.filter((k) => k !== 'rollup'), 'total'] } },
+  },
+  EmployeePageDto: {
+    slice: 'HR1',
+    fields: words(`active entityId id items joinedOn managerName name nextCursor office shiftName
+      signsIn`),
+  },
+  EmployeeSheetDto: {
+    slice: 'HR1',
+    fields: words(`active archived balances createdAt days decidedAt decisionNote employee
+      employeeId employeeName endTime entityId fromDate graceMinutes id joinedOn kind leaveRequestId
+      leaveTypeId leaveTypeName leftOn lunchMinutes managerId managerName movements name note office
+      phone phoneShown reason requests shift shiftId startTime state toDate userId weeklyOffDays`),
+  },
+  HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
+  LeaveScreenDto: {
+    slice: 'HR1',
+    fields: words(`balance balances days decidedAt decisionNote employeeId employeeName entityId
+      fromDate id leaveTypeId leaveTypeName leaveTypes name note own requests state toDate toDecide`),
+  },
+  ShiftListDto: {
+    slice: 'HR1',
+    fields: words(`archived endTime entityId graceMinutes id lunchMinutes name shifts startTime
+      weeklyOffDays`),
+  },
+  LeaveTypeListDto: {
+    slice: 'HR1',
+    fields: words('archived carriesForward daysPerYear entityId id leaveTypes name paid'),
+  },
+  HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name') },
+  MyAttendanceMonthDto: {
+    slice: 'HR2',
+    fields: words(`absent atSite checkIns date days daysPresent distanceM employeeId entityId
+      firstInAt halfDays holidays id lastOutAt late marks minutesWorked month needsReview
+      occurredAt onLeave placeName present records review status today totals type
+      waitingRegularisationId waitingReview weeklyOff withinGeofence`),
+  },
+  TeamAttendanceDayDto: {
+    slice: 'HR2',
+    fields: words(`date employeeId firstInAt isSelf lastOutAt marks minutesWorked name nextCursor
+      rows status`),
+  },
+  TeamAttendanceMonthDto: {
+    slice: 'HR2',
+    fields: words(`absent daysPresent employeeId halfDays holidays isSelf late month name
+      nextCursor onLeave present rows totals waitingReview weeklyOff`),
+  },
+  CheckInsToReviewDto: {
+    slice: 'HR2',
+    fields: words(`accuracyM atSite canDecide distanceM employeeId employeeName id nextCursor
+      occurredAt placeName rows selfieFileId type`),
+  },
+  RegularisationListDto: {
+    slice: 'HR2',
+    fields: words(`askedByMe canDecide checkInAt checkOutAt decidedAt decisionNote employeeId
+      employeeName entityId id nextCursor onDate reason requestedAt rows state`),
+  },
+  AttendanceSiteListDto: {
+    slice: 'HR2',
+    fields: words('archivedAt entityId id kind lat lng name radiusM sites'),
+  },
+  IncentiveMonthsDto: { slice: 'HR3', fields: words('confirmed entityId month months') },
+  IncentiveMonthPageDto: {
+    slice: 'HR3',
+    fields: words(`earned entityId id kind leftOn month name nextCursor released rows totals
+      waiting withdrawn`),
+    restricted: { pay: { keys: words('earned released totals waiting withdrawn') } },
+  },
+  IncentiveStatementDto: {
+    slice: 'HR3',
+    fields: words(`accrualId actual amount confirmed earned entityId id kind leftOn lines measure
+      metric month name orderId orderNo outcome payee phone phoneLast4 rate releaseOn released
+      settledByCreditNote slabPct state target totals waiting withdrawn`),
+    restricted: {
+      pay: {
+        keys: words(`actual amount earned lines measure rate released slabPct target totals
+          waiting withdrawn`),
+      },
+    },
+  },
+  IncentiveRuleListDto: {
+    slice: 'HR3',
+    fields: words(`archived effectiveFrom entityId fromPct id metric mode perUnit releaseOn roleKey
+      rules slabs version`),
+    restricted: { pay: { keys: words('fromPct perUnit slabs') } },
+  },
+  SalarySheetCheckDto: {
+    slice: 'HR4',
+    fields: words(`absentDays changed changedCount claimCount currentVersion dayOffWorkedDays
+      daysPresent employed employeeId entityId extraMinutes halfDays hasShift holidays
+      incentiveAmount joinedOn lateDays leftOn lines month monthOver name nextCursor noShiftPeople
+      office paidLeaveDays payeesNotOnStaff peopleCount reimbursedAmount scheduledDays
+      undecidedDays undecidedPeople unpaidLeaveDays userId waitingRegularisations warnings
+      weeklyOffDays`),
+    restricted: { pay: { keys: [...SHEET_FIGURES, 'lines'] } },
+  },
+  SalarySheetMonthPageDto: {
+    slice: 'HR4',
+    fields: words(`current entityId fileStored id items madeAt madeByName month nextCursor
+      peopleCount reason version`),
+  },
+  SalarySheetVersionsDto: {
+    slice: 'HR4',
+    fields: words(
+      'entityId fileStored id madeAt madeByName month peopleCount reason version versions',
+    ),
+  },
+  SalarySheetContentDto: {
+    slice: 'HR4',
+    fields: words(`absentDays approvedOn claimCount claimId claims dayOffWorkedDays daysPresent
+      employed employeeId entityId extraMinutes fileStored halfDays hasShift holidays id
+      incentiveAmount joinedOn lateDays leftOn lines madeAt madeByName month name office
+      paidLeaveDays peopleCount reason reimbursedAmount runMonth scheduledDays sheet submittedOn
+      total undecidedDays unpaidLeaveDays version weeklyOffDays`),
+    restricted: { pay: { keys: [...SHEET_FIGURES, 'lines', 'claims'] } },
+  },
+  SalarySheetPageDto: {
+    slice: 'HR4',
+    fields: words(`absentDays claimCount dayOffWorkedDays daysPresent employed employeeId entityId
+      extraMinutes fileStored halfDays hasShift holidays id incentiveAmount joinedOn lateDays leftOn
+      lines madeAt madeByName month name nextCursor office paidLeaveDays peopleCount reason
+      reimbursedAmount scheduledDays sheet undecidedDays unpaidLeaveDays version weeklyOffDays`),
+    restricted: { pay: { keys: [...SHEET_FIGURES, 'lines'] } },
+  },
 };
