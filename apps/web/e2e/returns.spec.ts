@@ -76,6 +76,9 @@ test.describe('returns and leftover stock', () => {
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await dialog.getByRole('button', { name: 'Move to storage' }).click();
       await expect(dialog).toBeHidden();
+      // The sheet refreshes after each decision; until it shows the first one, the button still
+      // opens the serial just decided, whose write-off is then refused and leaves the dialog open.
+      await expect(page.getByText(`${kept} (Back to storage)`, { exact: false })).toBeVisible();
       await (await hydrated(page.getByRole('button', { name: `Decide ${pump}` }))).click();
       dialog = page.getByRole('dialog');
       await dialog.getByLabel('What to do').selectOption('scrapped');
