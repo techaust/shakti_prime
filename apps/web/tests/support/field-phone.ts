@@ -5,6 +5,7 @@
 // idempotency key each, a cursor and batches of 100. It never imports apps/field: the import
 // fences keep the apps apart, and the app's own engine is proved by its jest suites.
 import {
+  ErrorEnvelope,
   SyncPullResponse,
   SyncPushResponse,
   type Principal,
@@ -142,6 +143,8 @@ export async function bearerFor(
   return access.token;
 }
 
+const reasonOf = (body: unknown): unknown => ErrorEnvelope.safeParse(body).data?.error.details?.reason;
+
 let address = 0;
 /** A client address of its own per call, so no per-address cap is met across a suite. */
 export const fieldAddress = (): string =>
@@ -220,11 +223,25 @@ export class FieldPhone {
     return { status: response.status, body: (await response.json()) as unknown };
   }
 
-  /** Pulls until nothing is left, applying each change to what the phone holds. */
+  /** How many times the server answered the cursor as expired and the phone loaded afresh. */
+  reloads = 0;
+
+  /**
+   * Pulls until nothing is left, applying each change to what the phone holds. A cursor the
+   * server answers as expired (its working set changed shape, or it is past its days) is
+   * dropped with everything the phone holds, and the phone loads everything again, as the app does.
+   */
   async pull(limit?: number): Promise<SyncChange[]> {
     const changes: SyncChange[] = [];
     for (let page = 0; page < 200; page += 1) {
       const { status, body } = await this.pullPage(limit);
+      if (status === 400 && this.cursor !== undefined && reasonOf(body) === 'cursor_expired') {
+        this.cursor = undefined;
+        this.held.clear();
+        this.reloads += 1;
+        changes.length = 0;
+        continue;
+      }
       if (status !== 200) throw new Error(`pull answered ${String(status)}: ${JSON.stringify(body)}`);
       const parsed = SyncPullResponse.parse(body);
       for (const change of parsed.changes) {
