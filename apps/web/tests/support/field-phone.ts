@@ -102,6 +102,7 @@ export interface SignedInPhone {
 export async function signInPhone(
   field: FieldKeys,
   person: { userId: string; roleKey: StaffRoleKey; entityIds: readonly number[] },
+  issuer = FIELD_ISSUER,
 ): Promise<SignedInPhone> {
   const deviceId = crypto.randomUUID();
   const refreshToken = newRefreshToken();
@@ -113,7 +114,7 @@ export async function signInPhone(
     expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
     now,
   });
-  const token = await bearerFor(field, { ...person, deviceId });
+  const token = await bearerFor(field, { ...person, deviceId }, issuer);
   return {
     userId: person.userId,
     deviceId,
@@ -125,10 +126,14 @@ export async function signInPhone(
   };
 }
 
-/** A bearer for any person and phone, signed by `field`'s key pair (or another's). */
+/**
+ * A bearer for any person and phone, signed by `field`'s key pair (or another's), for the site at
+ * `issuer` (the suites' own address, or a measured server's `BETTER_AUTH_URL`).
+ */
 export async function bearerFor(
   field: Pick<FieldKeys, 'keys'>,
   claims: { userId: string; deviceId: string; roleKey: StaffRoleKey; entityIds: readonly number[] },
+  issuer = FIELD_ISSUER,
 ): Promise<string> {
   const access = await signMobileAccessToken(
     {
@@ -138,7 +143,7 @@ export async function bearerFor(
       entityIds: [...claims.entityIds],
     },
     field.keys,
-    { issuer: FIELD_ISSUER, now: new Date(Date.now() + 1000) },
+    { issuer, now: new Date(Date.now() + 1000) },
   );
   return access.token;
 }

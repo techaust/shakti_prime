@@ -101,12 +101,17 @@ begin
   if p_reminders_run_at is not null then
     v_run_day := (p_reminders_run_at at time zone 'Asia/Kolkata')::date;
     v_from := ((v_run_day + 1)::timestamp at time zone 'Asia/Kolkata');
+    -- Per company, a range of `schedule_slots_entity_starts_idx` over the day the run reminds.
     with visits as (
-      select s.entity_id, count(*)::integer as n
-        from public.schedule_slots s
-        join public.projects p on p.id = s.project_id and p.entity_id = s.entity_id
+      select e.entity_id, count(*)::integer as n
+        from (select x.id as entity_id from public.entities x) e
+        cross join lateral (
+          select d.id, d.project_id, d.starts_at, d.state, d.updated_at
+            from public.schedule_slots d
+           where d.entity_id = e.entity_id
+             and d.starts_at >= v_from and d.starts_at < v_from + interval '1 day') s
+        join public.projects p on p.id = s.project_id and p.entity_id = e.entity_id
        where s.state = 'confirmed' and p.state = 'active'
-         and s.starts_at >= v_from and s.starts_at < v_from + interval '1 day'
          and s.updated_at <= p_reminders_run_at
          and not exists (select 1 from public.whatsapp_milestone_sends ms
                           where ms.milestone = 'visit_reminder' and ms.subject_kind = 'project'
@@ -118,12 +123,12 @@ begin
          and not exists (select 1
                            from (select t.wa_id, t.opted_out_at
                                    from public.whatsapp_threads t
-                                  where t.entity_id = s.entity_id and t.account_id = p.account_id
+                                  where t.entity_id = e.entity_id and t.account_id = p.account_id
                                     and t.wa_id is not null
                                   order by t.last_inbound_at desc nulls last, t.id desc
                                   limit 1) chat
                           where app.whatsapp_number_opted_out('+' || chat.wa_id, chat.opted_out_at))
-       group by s.entity_id
+       group by e.entity_id
     ), terms as (
       select c.entity_id, count(*)::integer as n
         from public.cmc_register c
