@@ -1,6 +1,6 @@
 # Physical stock audit — Shakti Prime BOS
 
-Prepared 05-12-2026. For: the Inventory Manager, who runs the audit, with the Store Manager, Accounts and the General Manager or an Executive of each company.
+Prepared 05-12-2026. For: the Inventory Manager, who runs the audit, with the Store Manager, an Executive and Accounts of each company.
 
 This audit is the first item of the Phase 3 exit gate (ROADMAP §5): the stock counted at both sites reconciles with the system's ledger. It runs in the final phase with the client's own people ([exit-gate-actions §9](exit-gate-actions.md#9-phase-3-final-phase-checklist)). The count tool was proven first on a rehearsal with made-up stock ([stock](../04-architecture-appendix/stock.md), *Audit rehearsal (G3)*).
 
@@ -20,10 +20,10 @@ People are named here by their role only. The signed copy, with names, stays wit
 2. The Store Manager and the counters count bin by bin on the counting screen: a quantity for each item, and each serial scanned or typed. Counters do not see what the system expects. Stock found in a bin the screen does not list is added where it was found. When every bin is counted, press **Send for review**.
 3. The Inventory Manager opens the review and reads each difference and the movements made during the count. **Count again** sends a line back to the counters; once it is counted again, the review shows the new count.
 4. For each serial missing, the Inventory Manager writes its reason.
-5. Accounts opens the review and checks the value of each difference.
-6. The General Manager or an Executive reads the differences and their values and approves.
-7. The Inventory Manager posts the count. Each difference becomes a count movement; a serial missing is written off with its reason, and a serial found is taken in where it was counted.
-8. The Inventory Manager prints the count sheet (`/inventory/counts/{id}/sheet`) and attaches it to this form.
+5. An Executive opens the same review, where each difference shows its value, checks the values and approves. The review's values show only to an Executive: no other role both opens a count's review and reads costs.
+6. The Inventory Manager posts the count. Each difference becomes a count movement; a serial missing is written off with its reason, and a serial found is taken in where it was counted.
+7. The Inventory Manager prints the count sheet (`/inventory/counts/{id}/sheet`) and attaches it to this form.
+8. Accounts reads the posted count's values afterwards: **Inventory overview** › **Stock reports** › **Stock movements**, the company, the count's day and the reason **Stock count**, which lists each count movement with its value.
 
 ## 3. Checking that the ledger equals the count
 - [ ] On **Inventory › Stock**, the site and the company: each bin holds what the count sheet says was counted.
@@ -49,8 +49,8 @@ People are named here by their role only. The signed copy, with names, stays wit
 |---|---|---|---|
 | Counted | Store Manager | | |
 | Reviewed and posted | Inventory Manager | | |
-| Values checked | Accounts | | |
-| Approved | General Manager or Executive | | |
+| Values checked and approved | Executive | | |
+| Posted values read | Accounts | | |
 
 Copy the record for each site and company: two sites, each with the stock of every company it holds.
 
