@@ -38,4 +38,76 @@ Files owned: `apps/web/src/webhooks/receive.ts` and its types, the verifiers und
 
 ## Report
 
+### 05-12-2026, seat (cloud VM, worktree `inbox-identity-mask`, Postgres 54331)
+**Built.** The whole slice; no early check (Tier A, the lead's note). `#385` had not merged, so `origin/fix/glob-advisory` came in first by a merge commit (`055ef75f1`).
+- `apps/web/src/webhooks/typed-text.ts` (new): `updateAt()` and `maskTextAt()`, which apply a change only at named paths (`*` for every item or value) and give back the same object when nothing changed, so a delivery with no number is stored byte for byte; `maskedText()` (`maskIdentityNumbers()` from `@shakti/contracts/masking`); `maskedAnswer()` for a lead form's answer.
+- `apps/web/src/webhooks/providers.ts`: `WebhookVerifier` gains an optional `maskText(payload)`. The paths sit beside each verifier.
+  - WhatsApp (`WHATSAPP_TYPED_TEXT`): the sender's `contacts[].profile.name`; `text.body`; `caption` and `filename` of image, video, document, audio and sticker; `location.name` and `.address`; `button.text`; `interactive.button_reply.title`, `list_reply.title` and `.description`, `nfm_reply.body`; `nfm_reply.response_json` (a Flow's answers, JSON in a string: each answer masked, `flow_token` kept, the string unchanged when nothing changed); `order.text`; a shared card's `name.*`, `addresses[].*`, `emails[].email`, `org.*` and `urls[].url`. It never touches `from`, `wa_id`, `metadata`, a card's `phones`, `button.payload`, reply ids, `context`, `referral`, statuses, times or amounts.
+  - Google: every `user_column_data[].string_value` except those of `PHONE_NUMBER`, `WORK_PHONE`, `EMAIL` and `WORK_EMAIL`.
+  - Lead Ads: `entry[].changes[].value.field_data[].values[]` except those of `phone_number`, `email`, `work_phone_number` and `work_email`.
+  - Exotel status, Exotel incoming and LiveKit: no `maskText`, with a comment saying why.
+- `apps/web/src/webhooks/receive.ts`: `kept = verify.maskText?.(payload)` runs after `withoutNul`, the SHA-256 of the raw bytes and the event id, and before `deps.store()`. The check, the idempotency key and the checksum are unchanged.
+- Documents: SECURITY §5 has a new "Webhook deliveries" item, and the Typed text item no longer says the raw body is outside the rule. DATABASE `webhook_inbox` has the definer line and the `payload_json` cell. The phase 2 design §5.1 has a "Built (inbox identity mask)" note.
+- No migration, no definer change, no package, no checks file and no user-facing text.
+
+**Provider findings.**
+- **Meta Lead Ads:** the delivery carries ids only (`MetaLeadgenWebhook`); the worker fetches the answers from the Graph API. Those answers never reach `webhook_inbox`, and the command runner (`maskInputIdentity()`) masks them before the lead keeps them. The Lead Ads `maskText` only matters if Meta ever adds `field_data` to the delivery.
+- **Exotel status:** call states, numbers, times, `CallSid`, the BOS's own `CustomField` and `bos_ref`, and `RecordingUrl`.
+- **Exotel incoming (Passthru):** numbers, times, `flow_id`, and `digits`, the IVR key a caller pressed (`"1"`). The worker does not read `digits`. None of this is text a person typed, so nothing is masked.
+- **LiveKit:** room and participant ids, states and events, so nothing is masked.
+
+**Tests added (all pass).**
+- `apps/web/src/webhooks/typed-text.test.ts` (new unit file), 14 cases:
+  - the WhatsApp delivery with a typed number in every named path equals the same delivery with the masked text;
+  - `wa_id`, `from`, ids, times and amounts are unchanged, and a sender's number is masked only where they typed it;
+  - the two WhatsApp fixtures and a delivery with no number come back as the same object, byte for byte;
+  - the input object is not changed;
+  - Lead Ads: the ids-only fixture is kept, and the answers are masked with the phone and email exemptions;
+  - Google: the same exemptions, and the fixture is kept;
+  - Exotel and LiveKit have no `maskText`;
+  - the path helpers, including key order and a `__proto__` key;
+  - `maskedAnswer()`.
+- `apps/web/src/webhooks/receive.test.ts`, +1 case (18 in the file): through the route, a WhatsApp text and a Google answer are stored masked; the SHA-256 is that of the raw bytes, which hold the number; the event id is unchanged; the stored JSON is the raw body with only the number masked; a repeat is the same row.
+- `apps/web/tests/webhook-identity.test.ts` (new web-suite file), 1 case: a WhatsApp text (spaced number) and an image caption (bare number) go through the signed route on real Postgres and are processed in process.
+  - `payload_json` holds the masked text and the sender's number as it came.
+  - `whatsapp_messages.body_masked` holds the same masked text.
+  - The number, its spaced form and its first eight digits (whole and spaced) appear in no stored payload, message row, audit row or outbox event since the case started. They appear in no captured output either: console lines, stdout (where the JSON logger writes info lines), the raw `logger.log` arguments before redaction, or the mocked Sentry calls.
+  - The case fails when the route stores the unmasked payload (checked once by hand, then restored).
+- `apps/web/tests/lead-ingest.test.ts`, +2 cases (13 in the file):
+  - **Google:** a typed number in a mapped message answer. The form is not connected, so the row is set aside (`form_unmapped`); its payload holds the masked answer and the phone as it came. After the form is connected, Process again makes the lead from the masked payload, and its note is the masked answer.
+  - **Lead Ads:** the Graph API's answer carries a number. The stored delivery holds no digits of it, and the lead's note is masked by the runner.
+
+**Checks.**
+- `pnpm test:security`: db `Test Files 99 passed (99)`, `Tests 3089 passed (3089)`; domain `Test Files 162 passed (162)`, `Tests 2445 passed (2445)`; web `Test Files 61 passed (61)`, `Tests 646 passed | 2 skipped (648)`; `Tasks: 4 successful, 4 total`.
+- `pnpm --filter web exec vitest run`: `Test Files 213 passed (213)`, `Tests 1566 passed | 1 skipped (1567)`.
+- `pnpm typecheck`: `Tasks: 12 successful, 12 total`.
+- `pnpm lint` (the whole repository, the final check): no findings, exit 0. Before that, `pnpm exec eslint apps/web/src/webhooks apps/web/tests --max-warnings 0` was clean.
+- `pnpm format:check`: `All matched files use Prettier code style!`
+- `check-doc-links.py`: these edits add no bad link (the existing `MISSING`/`ORPHAN` lines are elsewhere).
+- No journeys: the slice has no screen or spec.
+- `EXPLAIN (ANALYZE)`: not applicable, since the slice adds no list or search.
+- Skills: the brief names none, and none was loaded.
+
+**Rows stored before this change.** The worker's `app.webhook_claim()` (with Process again's `app.webhook_replay()`) is the only reader of `payload_json`. `app.webhook_health()`, `app.alert_counts()` and the Integration Health queries answer counts, ids and codes, never a payload. Beyond the table itself, an older delivery could survive only in database backups:
+- Supabase's own backups of dev and staging, which hold test deliveries only;
+- the production backup (`infra/aws/backups.yaml`), which holds none, since WhatsApp and the lead forms are not connected in production.
+
+No backfill, as the brief says.
+
+**Assumptions (decisions the brief did not settle).**
+1. **Phone and email by question key, plus a value check.** A lead-form answer stays as it came when:
+   - its question is a standard phone or email question (Google `PHONE_NUMBER`, `WORK_PHONE`, `EMAIL`, `WORK_EMAIL`; Meta `phone_number`, `email`, `work_phone_number`, `work_email`); or
+   - the whole answer reads as a phone number to `normaliseIndianPhone()` (what `PhoneInputSchema` uses) and its digits are not a valid Aadhaar number.
+
+   The field map that says which question is the phone is per source and cannot be read at receive time, and without the value check `maskIdentityNumbers()` would mask every spaced twelve-digit phone (`+91 98765 43210`) as an unverified Aadhaar number. A phone typed as `91…` or `+91…` under a form's own question whose twelve digits happen to pass the check digit (about one in ten) is still masked, and that lead would be set aside as `form_map_incomplete`. I accepted that cost, since such a phone cannot be told from an Aadhaar number.
+2. **The sender's WhatsApp profile name is masked** (`contacts[].profile.name`). It is text the person typed and the worker reads it (the new lead's name); a normal name is unchanged.
+3. **A file's `filename` is masked** for every media type, and so is each item of a shared card's `name`, `addresses` and `org`. Phones, `wa_id` and `birthday` are not.
+4. **A Flow's `response_json`** is parsed. Each top-level answer and each item of a list answer is masked, `flow_token` is kept, and text that is not a JSON object is masked as text.
+5. **A `system` message's `body`** (WhatsApp's "number changed" text, which holds phone numbers), `referral` (the advertiser's ad text) and `message_template_status_update.reason` (Meta's) are not text the customer typed, so they stay.
+6. **Lead Ads' `maskText`** exists even though Meta's delivery carries ids only. It costs nothing on the ids-only shape, which comes back as the same object.
+
+**Seen, not changed (for the lead).** The command runner's `maskTypedIdentity()` reads `<number>, 5 HP` as one longer number and masks nine digits (`XXXXXXXXX149, 5 HP`) where `maskIdentityNumbers()` masks eight (`XXXXXXXX0149, 5 HP`). The new Lead Ads case avoids that text, and nothing in this slice depends on it; it is the runner's rule on `main`.
+
+**Unfinished or uncertain.** None. When G4's identity scan (`apps/web/tests/support/identity-scan.ts`) merges, `webhook-identity.test.ts` can use it in place of its own search.
+
 ## Review
