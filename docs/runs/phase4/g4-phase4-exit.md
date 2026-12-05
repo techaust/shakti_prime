@@ -265,6 +265,7 @@ Built on `feat/g4-phase4-exit` after `main` (`4628e32d7`) and `fix/glob-advisory
 | `apps/web/tests/phase4-identity.test.ts` | 6 (1 needs OCR) | Identity digits nowhere (below). |
 | `apps/web/tests/sync-exit.test.ts` | 1 (about 27 s) | The scripted sync test (below). |
 | `apps/web/tests/mobile-sync-record.test.ts` | 6 | The recorder: the real pull's answer and the phone's report kept; failures counted from the first (5xx, a throw, a push refused for now) and not for 400, 403, 409 or 422; at most one success a minute, the first after a failure always; a signed-out phone left alone; a record that cannot be kept logged and the answer unchanged; `pushRefusedForNow`. |
+| `packages/domain/tests/queries/reader-parity.test.ts` | +1 line | `readFieldAlertCounts` in the reader pool's parity list (its guard). |
 | `apps/web/tests/jobs-check.test.ts` | +2 | A Phase 4 read that fails or hangs is told once a day as `phase4-alerts` `failed`, after the jobs' and Phase 2's alerts, and the check still answers. |
 | `apps/web/src/workers/phase4-alerts.test.ts` | 12 | Each check fires at its threshold and is silent below it, once a day per subject; `late` past 26 hours and never for a run never seen; every alert in `ALERT_NAMES`, only its listed fields, each a count, id or code, unchanged by the Sentry scrubber. |
 | `packages/contracts/src/api/field-status.test.ts` | 3 | The header's form, both ways, and what is ignored. |
@@ -308,7 +309,7 @@ The db sweep's agent guard read `AGENT_MATRIX` as keys while it holds lists of g
 - `pnpm exec eslint --max-warnings 0` over `apps/web/src`, `apps/web/tests`, `packages/db/tests`, `packages/domain/tests` and `packages/domain/src/index.ts`: clean.
 - `pnpm format:check`: "All matched files use Prettier code style!" (twelve of G4's files were reformatted first).
 - Unit: `apps/web` `src/workers/phase4-alerts.test.ts`, `src/workers/jobs-check*`, `src/sync`, `src/auth`: 10 files, 96 passed; `@shakti/contracts` `src/api/field-status.test.ts`: 3 passed.
-- `pnpm test:security`: SECURITY_SUITE_RESULT
+- `pnpm test:security`: db "101 passed (101)", "3159 passed (3159)"; domain "1 failed | 162 passed (163)", "1 failed | 2478 passed (2479)": `reader-parity.test.ts`'s guard wanted the new `readFieldAlertCounts` in its list. With that line added (the testing list's G4 line), the file alone passed ("8 passed (8)"), and the web suite run on its own after it passed: "64 passed (64)", "670 passed | 3 skipped (673)" (the three skipped are the OCR cases, as the run had no `OCR_LANG_PATH`; the identity file ran with the model separately, above).
 
 **Observations for the lead** (behaviour on `main`, outside G4's files; the test follows `main` and names each):
 - Taking an engineer off a project leaves their confirmed visit on it theirs, and they can still mark it done; the script has the office cancel the visit too.
