@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 05-12-2026 08:42 UTC
+updated: 05-12-2026 10:09 UTC
 note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
 lane: 273
@@ -248,3 +248,11 @@ run_file: docs/runs/phase4/g4-phase4-exit.md
 wait_for: none
 done_when: report: g4-phase4-exit fixes
 note: Fix round on seat 3's review (review: g4-phase4-exit done). Fix: (1) HIGH, app.field_alert_counts()'s visits part: also set aside a visit whose company is archived, whose company's visit_reminder milestone is unmapped or inactive, whose customer has no chat with a wa_id, or whose chosen chat's number has no live WhatsApp consent, in app.whatsapp_queue_milestone()'s own order; a test case for each; DEPLOY §1 step 8, INCIDENTS and DATABASE name what is set aside. (2) mobile-sync-record: write the reported x-field-status whenever the header is readable and throttle only last_synced_at; a test of pull, push, pull inside one minute. (3) phase4-identity's J7 case: store the delivery through the real receive path (apps/web/src/webhooks/receive.ts or app.webhook_receive(), as the route does). The inbox fix (PR #391, fix/inbox-identity-mask) masks typed identity numbers in WhatsApp deliveries before webhook_inbox stores them: once #391 has merged, take main in by a merge commit and the scan must then find nothing anywhere, with no exception; until then write the case to expect that and say in the report it passes only with #391. SECURITY §11 item 8 says so. (4) INCIDENTS line 14: "the fourth alert rule (Phase 4 alerts)". (5) add inventory.serial.dcr_certificate.set to PHASE4_OTHERS. (6) the definer sweep counts as refused only SQLSTATE 42501 (or a named list per definer) and has a positive control per definer. (7) move the definer prober (definersNamingPhase4Tables generalised, argumentFor, call, isNothing) and the table observer into packages/db/src/testing/sweep.ts, taking the table list and rules as arguments; G3 and G5 will take your sweep.ts as is. (8) field.md: record the pull as met on the smaller set, naming the collections that wait. (10, from G3's early check) sweepPrincipals builds each voice session with its person's full grants, cost permissions included; build it as voiceSessionPrincipal does (SECURITY §3.4), and say whether any Phase 4 expectation changes. Leave finding 9 (main's renumbering, command-inputs.ts, HR4's definers' rules) to the lead's integration, but if you take main in for (3), do 9 too. Run pnpm test:security and the touched packages' unit tests through heavy.sh on a fresh database of your slot. Report "report: g4-phase4-exit fixes". The reviewer (seat 3) re-checks finding 1. Push after every commit.
+
+lane: 402
+role: review
+branch: feat/g6-phase6-exit
+run_file: docs/runs/phase6/g6-phase6-exit.md
+wait_for: report: g6-phase6-exit fixes
+done_when: review: g6-phase6-exit re-checked
+note: Re-check of seat 1's fix round on your review (the diff since 157a666f3). Hardest on findings 1 and 3 (reproduce with jq on MERGE_RULE: each of the seven paths, and commands.ts and responders.ts, gives "skip: changes the checks" without checks-ok; the two workflows' checks_path equal) and 4 (the alert only from main), then 5 to 9. Finding 2 is the lead's prep. Run the merge-workflows and merge-evals-gate tests and the web unit tests through heavy.sh. Add a "Re-check" heading under Review with each finding's state and evidence; commit "review: g6-phase6-exit re-checked". Change no code. Your second agent beside lane 399 (G4's fixes).
