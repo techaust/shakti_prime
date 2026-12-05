@@ -4,9 +4,12 @@ One file per slice, `docs/runs/phase7/<slug>.md`, kept as [the Phase 3 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `sr1-hardening` (SR1 part two), `dp1-privacy-rights`, `hp1-help` (STATUS has each one's state).
+- `sr1-hardening` (SR1 part two), `sr1-sessions-lockout` (after SR1 part two) and `g7-go-live` (the go-live pack, once every other slice has merged); STATUS has each one's state.
 
 ## Merged
 - [SR1 Internal security review, part one, and the pentest scope pack](sr1-security-review.md) (#328).
 - [LT1 Load test harness](lt1-load-test.md) (#333).
 - [DR1 The restore drill as a script, and its first run](dr1-restore-drill.md) (#338).
+- [DP1 DPDP rights requests, incidents and the grievance contact](dp1-privacy-rights.md) (#375).
+- [HP1 In-app help, feedback and the guides per role](hp1-help.md) (#376).
+- [DP1b Privacy coverage](dp1b-privacy-coverage.md) (#384).

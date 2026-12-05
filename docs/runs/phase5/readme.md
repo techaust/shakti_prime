@@ -4,7 +4,7 @@ One file per slice, `docs/runs/phase5/<slug>.md`, kept as [the Phase 3 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- `tc4-connector-updates`: wave 4 (STATUS has each one's state).
+- `g5-phase5-exit`: wave 4 (STATUS has each one's state).
 
 ## Merged
 - [TC1 The Tally connector](tc1-tally-connector.md) (#303).
@@ -16,3 +16,7 @@ Each run file is on its slice's branch until the slice merges.
 - [TC3 Reconciliation of Tally vouchers](tc3-reconciliation.md) (#353).
 - [FN5 Expense approval and reimbursement](fn5-expense-approval.md) (#355).
 - [HR2 Attendance review and regularisation](hr2-attendance-review.md) (#364).
+- [HR3 Incentive engine](hr3-incentives.md) (#365).
+- [FN6 Job costing and project profit](fn6-job-costing.md) (#373).
+- [HR4 The monthly export for the CA](hr4-ca-export.md) (#389).
+- [TC4 Self-update, Integration health and the outage test](tc4-connector-updates.md) (#390).

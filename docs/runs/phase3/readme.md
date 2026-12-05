@@ -4,7 +4,7 @@ One file per slice, `docs/runs/phase3/<slug>.md`, kept as [the Phase 2 run files
 
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
-- H4 (no branch yet): wave 3 (STATUS has each one's state).
+- `g3-phase3-exit`: wave 4 (STATUS has each one's state).
 
 ## Merged
 - [Alert counts at every time of day](alert-counts-midnight.md) (#282).
@@ -23,3 +23,7 @@ Each run file is on its slice's branch until the slice merges.
 - [`h3-stock-counts`](h3-stock-counts.md) (#343): wave 2, stock counts
 - [D2 Dispatch, challans and the e-way bill gate](d2-dispatch.md) (#347).
 - [The menu out of the shared pages' JavaScript](shell-menu-budget.md) (#352).
+- [Two flaky tests found](test-flakes.md) (#383).
+- [H4 Inventory home and stock reports](h4-inventory-home.md) (#387).
+- [R2 Returns and the surplus pool](r2-returns-surplus.md) (#388).
+- [Identity numbers in stored webhook deliveries](inbox-identity-mask.md) (#391).
