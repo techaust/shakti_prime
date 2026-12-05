@@ -234,9 +234,11 @@ export async function runJobsCheck(options: JobsCheckOptions): Promise<JobsCheck
   return JobsCheckWorkerResponse.parse({
     jobs,
     problems:
-      problems.length + (phase2Failed ? 1 : 0) + (tallyFailed ? 1 : 0) +
-        (phase3Failed ? 1 : 0) +
-        (phase4Failed ? 1 : 0),
+      problems.length +
+      (phase2Failed ? 1 : 0) +
+      (tallyFailed ? 1 : 0) +
+      (phase3Failed ? 1 : 0) +
+      (phase4Failed ? 1 : 0),
     alerted,
   });
 }
