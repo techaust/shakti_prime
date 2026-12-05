@@ -199,3 +199,23 @@ Tier A review of seat 2's build: the brief, the report and `git diff origin/main
 **Verdict.** Finding 1 (high) blocks the merge until the lead decides the checksum's form, since the brief prescribed the plain hash. Findings 2 to 4 are follow-ups.
 
 **Not checked.** No journeys: the slice has no screen or journey spec, and none can sign in in this session. I did not check Meta's real byte layout against a live delivery for finding 1: the proof used the fixture's shape, compact as `JSON.stringify` writes it.
+
+### Re-check, 05-12-2026, reviewer seat, of `89f9a9986` (the fix round `f967f8047`, `4fefe2440` and its report)
+Read: the fix-round entry and `git diff 9b219ef59..89f9a9986`.
+
+| # | Finding | State | Evidence |
+|---|---|---|---|
+| 1 | Raw-bytes SHA-256 beside the masked payload | fixed | `receive.ts:206-209`: `kept` is masked first, then `sha256 = storedChecksum(kept)`, the SHA-256 of `JSON.stringify(kept)`, the same text `storeWebhookDelivery()` sends (`${JSON.stringify(payload)}::text::jsonb`). Then `eventId(kept)`, with WhatsApp's fallback to that checksum. Since the checksum is a function of the stored text alone, it tells nothing the payload does not. After the check, `raw` is used only to decode `delivery.text`; nothing stored or logged is derived from it (grep of `receive.ts`, `checks.ts`, `providers.ts`; LiveKit's body hash is compared, never kept). A repeat parses and masks to the same text, so it finds its row: `receive.test.ts` (one row, published once) and `webhook-identity.test.ts` (one row on real Postgres). `receive.test.ts` now runs the reviewer's search as a test, with a control that finds the number against a raw-bytes hash. The oracle over stored rows: see "Checks" below. |
+| 2 | Echo and history messages | fixed | `providers.ts`: `WHATSAPP_MESSAGE_LISTS` (`messages[*]`, `message_echoes[*]`, `history[*].threads[*].messages[*]`) × `MESSAGE_TYPED_TEXT`, and Flow answers in all three. `typed-text.test.ts`'s delivery carries a `smb_message_echoes` change and a `history` change, and its whole-delivery equality covers them. `from`, `to`, `wa_id` and ids stay off every path. |
+| 3 | Nested Flow answers | fixed | `maskFlowAnswers()` masks each top-level key but `flow_token` with `maskEveryString()` (any depth, the same object when nothing changed). Nested cases are in the test: an array of objects, an array in an array, an object two levels down. |
+| 4 | `+` phone in a lead-form answer | fixed as the lead decided | `maskedAnswer()`: an answer that `normaliseIndianPhone()` reads and that starts with `+` is kept whatever its digits, as the runner keeps it. A bare one is kept only when its digits fail Aadhaar's check, and a bare twelve-digit run that passes is masked. Tests cover both ways. By that decision a number typed `+` followed by twelve Aadhaar digits (a valid E.164 form) is kept too, the same as the runner. |
+
+**New in the fix round.**
+
+| # | Severity | Where | What is wrong | Fix | Status |
+|---|---|---|---|---|---|
+| 5 | Low | `docs/03-roadmap-appendix/phase2.md:137` (the `webhook_inbox` table line of §5.1) | It still says `provider_event_id` is "the SHA-256 of the raw body for WhatsApp". DATABASE, API, SECURITY and §5.1's Built note now say it is the checksum of the stored payload. | Change "the SHA-256 of the raw body" to "the checksum of the stored payload (`payload_sha256`)" in that line. | confirmed |
+
+The changed form of the checksum means a delivery stored before the deploy and delivered again after it gets a second row, once. The fix-round report records this, and the worker's per-message idempotency absorbs it.
+
+**Checks run.** Pending: written before the suites, so this section survives a VM restart.
