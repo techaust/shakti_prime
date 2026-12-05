@@ -275,6 +275,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // J10: a DISCOM pack's PDF, read only with its pack (files_discom_pack_read): a person who
   // reads the project and the customer; the matrix acts as the project's owner.
   discom_pack_pdf: DISCOM_PACK_READ,
+  // HR4: a month's salary sheet for the CA, with hr.export alone (files_salary_sheet_only).
+  salary_sheet: grant('hr.export', 'all'),
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -521,7 +523,10 @@ const RULES: Record<MatrixTable, TableRule> = {
           : row.purpose === 'expense_receipt'
             ? // FN5: a receipt also by whoever reads the line that names it.
               { kind: 'any', rules: [fileRead(row.purpose), OWN_OR(CLAIM_APPROVERS)(row)] }
-            : fileRead(row.purpose),
+            : row.purpose === 'salary_sheet'
+              ? // HR4: not even the file checks read a salary sheet (files_salary_sheet_only).
+                grant('hr.export', 'all')
+              : fileRead(row.purpose),
     // A supplier's quote document named by a group quote is read with that quote in any company
     // (0234, review M2): no leak of another company's file.
     leak: (e, groupVisible) =>
@@ -762,6 +767,11 @@ const RULES: Record<MatrixTable, TableRule> = {
         : { kind: 'any', rules: [grant('hr.incentive.read', 'all'), INCENTIVE_MANAGE] },
     leak: otherCompany,
   },
+  // HR4: a month's sheets, their lines and the runs they took with hr.export alone: the Executive,
+  // Accounts and the HR Admin; no agent (docs/03-roadmap-appendix/phase5.md §9.1).
+  salary_sheets: { read: grant('hr.export', 'all'), leak: otherCompany },
+  salary_sheet_lines: { read: grant('hr.export', 'all'), leak: otherCompany },
+  salary_sheet_runs: { read: grant('hr.export', 'all'), leak: otherCompany },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];
