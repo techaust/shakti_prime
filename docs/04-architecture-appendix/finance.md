@@ -6,8 +6,20 @@ The record of G5's measures for Phase 5 ([design §9.3](../03-roadmap-appendix/p
 
 **Runs of 05-12-2026**, in a cloud VM (4 processors, 16 GB), on branch `feat/g5-phase5-exit` (each run's commit is named with it), against the local Docker Postgres (Supabase's Postgres 17 image) with the migrations of that commit. The spikes fill the database with made-up rows under their own mark and remove them at the end; the ingest leaves its connector's rows, so the journeys afterwards need a fresh database, never the one the measures ran on.
 
-### Batch ingest of 5,000 vouchers
-INGEST_PENDING
+### Batch ingest of 5,000 vouchers: met
+At 0ecea95dd (the server built from b5ee803d0, the same application code). `pnpm build && pnpm --filter web exec tsx tests/measures/tally-ingest.ts`: the production build (`next start`, G2's harness) and a connector registered and linked to company 1 for the run, sending 10 signed batches of 500 receipts, sales and credit notes naming no order through `POST /api/v1/connector/tally/batches`, one after another as the connector does, each answer timed from the send to the end of its body; TC3's matcher runs after each batch (no queue locally). Targets: each answer within the connector's own wait (`bosTimeoutMs`, 30 s), and the whole applied and matched within a minute (question c).
+
+| Measure | Result | Target |
+|---|---|---|
+| A batch's answer, p50 | 912.6 ms | met |
+| A batch's answer, p95 and longest | 1,963.4 ms | met (30 s) |
+| The 10 batches applied | 10.3 s | |
+| Matched after the last batch | 13 ms more (10.3 s in all) | met (a minute) |
+| Stored | 5,000, each GUID once, all unlinked (no order named) | |
+| The cursor | 5,000, the last batch's maximum | |
+
+- The matcher is TC3's event worker; locally, with no queue, the outbox's nudge runs it in the server's own process, so its work shares the machine with the batches; on a hosted environment QStash delivers it to a function of its own.
+- G5's re-read (`app.tally_vouchers_reread()`, question a) answers at once for a company never read again; after a read again it looks up the batch's GUIDs by `tally_vouchers_guid_unique`: 2.5 ms for 500 GUIDs at 60,000 stored vouchers (`EXPLAIN (ANALYZE)` in a transaction rolled back), against 25.4 ms for the first text, which scanned the company's vouchers.
 
 ### The job-cost roll-up for 1,000 projects: met for one company, missed for the Executive's four
 At c507d1866. FN6's spike, `pnpm --filter @shakti/domain exec tsx tests/spike/job-costs-explain.ts`: 4 companies of 1,000 jobs each, confirmed over the last 300 days, each with a project, a budget and 30 job cost entries (124,605 entries and 8,097 Tally vouchers in all), planned under row security as `app_user` and `app_reader`. Times are `EXPLAIN (ANALYZE)`'s execution times, which include the planner's instrumentation, summed over a read's statements. Target: NFR-01's 300 ms at p95 for the job list and each summary view.
