@@ -33,7 +33,6 @@ import {
   PHASE5_EVENTS,
   PHASE5_FILE_PURPOSES,
   PHASE5_FUNCTIONS,
-  PHASE5_PENDING_FINDINGS,
   PHASE5_RECORDS,
   PHASE5_SHARED_FRAGMENTS,
   PHASE5_STEM_PATTERN,
@@ -233,17 +232,6 @@ async function observe(who: Principal, pool: SweepPool, entityId: number): Promi
     out.push({ table: 'unlinked_vouchers', ...view, keys: [...view.keys].sort() });
     return out;
   });
-}
-
-/**
- * A pay row a voice session reads because its person does: the pending finding `voicePay`, which
- * waits for the lead's decision (PHASE5_PENDING_FINDINGS).
- */
-function pendingVoicePay(who: Principal, table: string): boolean {
-  return (
-    who.kind === 'voice_session' &&
-    (PHASE5_PENDING_FINDINGS.voicePay.tables as readonly string[]).includes(table)
-  );
 }
 
 const VIEW = PHASE5_VIEWS.unlinked_vouchers;
@@ -482,9 +470,7 @@ describe.each(SWEEP_POOLS)('every Phase 5 table and view on the %s pool', (pool)
           problems.push({ ...seen, line: 'rows without the read rule' });
         }
         if (who.restrictedNone && restricted !== undefined && seen.total !== 0) {
-          if (!pendingVoicePay(who.principal, table)) {
-            problems.push({ ...seen, line: `a ${restricted} row to ${who.label}` });
-          }
+          problems.push({ ...seen, line: `a ${restricted} row to ${who.label}` });
         }
         if (
           isView &&
@@ -499,19 +485,26 @@ describe.each(SWEEP_POOLS)('every Phase 5 table and view on the %s pool', (pool)
   );
 });
 
-describe('the findings that wait for a decision still hold (PHASE5_PENDING_FINDINGS)', () => {
-  it('voicePay: an Executive’s voice session reads the pay tables; fixed, this fails and the entry goes', async () => {
-    const voice = asVoiceSession(owner('executive', 1), newId());
-    const seen = await observe(voice, 'app_user', 1);
-    const read = seen
-      .filter((x) =>
-        (PHASE5_PENDING_FINDINGS.voicePay.tables as readonly string[]).includes(x.table),
-      )
-      .filter((x) => x.keys.length > 0)
-      .map((x) => x.table)
-      .sort();
-    expect(read).toEqual([...PHASE5_PENDING_FINDINGS.voicePay.tables].sort());
-  });
+/** Finding 2's three roles: those whose people read pay, each through a voice session (SECURITY §3.4). */
+const VOICE_PAY_ROLES = ['executive', 'hr_admin', 'accounts'] as const satisfies RoleKey[];
+const PAY_TABLES = PHASE5_TABLE_NAMES.filter(
+  (t) => (PHASE5_TABLES[t] as Phase5Table).restricted === 'pay',
+);
+
+describe('a voice session reads no pay, whoever speaks (finding 2, SECURITY §3.4)', () => {
+  it.each(VOICE_PAY_ROLES)(
+    'the %s reads pay rows; their voice session reads none',
+    async (role) => {
+      const person = owner(role, 1);
+      const voice = asVoiceSession(person, newId());
+      const pay = (seen: Seen[]) =>
+        seen.filter((x) => (PAY_TABLES as readonly string[]).includes(x.table) && x.total > 0);
+      expect(pay(await observe(person, 'app_user', 1)).length).toBeGreaterThan(0);
+      for (const pool of SWEEP_POOLS) {
+        expect(pay(await observe(voice, pool, 1))).toEqual([]);
+      }
+    },
+  );
 });
 
 describe('the rules hold the design’s lines (point 2)', () => {
@@ -1011,6 +1004,36 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
         if (ruleHolds(who.principal, f.callers)) continue;
         for (const pool of poolsOf(shape.fn)) {
           const outcome = await call(shape, who.principal, pool);
+          if (outcome.kind === 'answered' && !isNothing(outcome.answer)) {
+            found.push({ fn: shape.fn, pool, answer: outcome.answer });
+          }
+        }
+      }
+      expect(found).toEqual([]);
+    },
+  );
+
+  it.each(VOICE_PAY_ROLES)(
+    'gives the %s’s voice session no answer from HR3’s two pay readers (finding 2)',
+    async (role) => {
+      const person = owner(role, 1);
+      const voice = asVoiceSession(person, newId());
+      const readers = shapes.filter((s) =>
+        [
+          'app.incentive_accrual_details(smallint,uuid[])',
+          'app.incentive_payees(smallint,uuid[],uuid[])',
+        ].includes(s.fn),
+      );
+      expect(readers).toHaveLength(2);
+      const found: unknown[] = [];
+      for (const shape of readers) {
+        // The person answers where the rule names them, so the voice session's silence is the cut.
+        if (ruleHolds(person, fnOf(shape.fn).callers)) {
+          const own = await call(shape, person, 'app_user');
+          expect(own.kind === 'answered' && !isNothing(own.answer), shape.fn).toBe(true);
+        }
+        for (const pool of poolsOf(shape.fn)) {
+          const outcome = await call(shape, voice, pool);
           if (outcome.kind === 'answered' && !isNothing(outcome.answer)) {
             found.push({ fn: shape.fn, pool, answer: outcome.answer });
           }

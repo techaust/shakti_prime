@@ -1,5 +1,5 @@
 import {
-  COST_PERMISSIONS,
+  VOICE_DROPPED_PERMISSIONS,
   hasGrant,
   VOICE_COMMAND_ACTION_TYPES,
   type PermissionGrant,
@@ -76,10 +76,10 @@ export function voiceCommandTypeOf(name: string): VoiceCommandType | undefined {
     : undefined;
 }
 
-/** The grants a voice session acts with: the person's own, never a cost grant. */
+/** The grants a voice session acts with: the person's own, never a cost or pay grant. */
 function voiceGrants(grants: readonly PermissionGrant[]): PermissionGrant[] {
-  const costs: readonly PermissionKey[] = COST_PERMISSIONS;
-  return grants.filter((g) => !costs.includes(g.key));
+  const dropped: readonly PermissionKey[] = VOICE_DROPPED_PERMISSIONS;
+  return grants.filter((g) => !dropped.includes(g.key));
 }
 
 /** Whether the grants hold every requirement of the type. */
@@ -95,7 +95,7 @@ export function holdsVoiceCommandType(
 
 /**
  * The types a Command session offers a person: those whose requirements their voice principal
- * holds (their own grants without the cost grants), in the list's order.
+ * holds (their own grants without the cost and pay grants), in the list's order.
  */
 export function voiceCommandTypesFor(grants: readonly PermissionGrant[]): VoiceCommandActionType[] {
   return VOICE_COMMAND_ACTION_TYPES.filter((name) =>

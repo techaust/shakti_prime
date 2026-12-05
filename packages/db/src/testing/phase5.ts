@@ -5,8 +5,8 @@
 // that adds one without a rule fails there. F4's tables (Phase 4) are listed only for the policies
 // Phase 5 added to them (FN5's approvers, HR2's team readers); G4 sweeps the rest.
 import {
-  COST_PERMISSIONS,
   hasGrant,
+  VOICE_DROPPED_PERMISSIONS,
   type PermissionKey,
   type Principal,
   type Scope,
@@ -113,15 +113,15 @@ export function ruleHolds(principal: Principal, rule: SweepRule | undefined): bo
 
 /**
  * A voice session's principal as the domain builds it (`voiceSessionPrincipal()`): the person's
- * grants without the cost permissions, which no spoken answer reads.
+ * grants without the cost and pay permissions, which no spoken answer reads.
  */
 export function asVoiceSession(person: Principal, voiceSessionId: string): Principal {
-  const costs: readonly string[] = COST_PERMISSIONS;
+  const dropped: readonly string[] = VOICE_DROPPED_PERMISSIONS;
   return {
     ...person,
     kind: 'voice_session',
     voiceSessionId,
-    permissions: person.permissions.filter((g) => !costs.includes(g.key)),
+    permissions: person.permissions.filter((g) => !dropped.includes(g.key)),
   };
 }
 
@@ -1253,32 +1253,6 @@ export type Phase5RecordKey = keyof typeof PHASE5_RECORDS;
 export const ownerTeamOf = (e: number): string => matrixId(e, 0x01);
 /** The fixture's Tally company name in company `e`. */
 export const tallyCompanyOf = (e: number): string => `MX Tally ${e.toString()}`;
-
-// ---- findings that wait for a decision ---------------------------------------------------------
-
-/**
- * Holes the sweep found whose fix would change what a role sees by design (point 5): each waits
- * for the lead's or the owner's decision and is reported, not fixed. The sweep holds every other
- * principal and table to the rule, and a test fails once one of these no longer holds, so the
- * entry is taken out with its fix.
- */
-export const PHASE5_PENDING_FINDINGS = {
-  /**
-   * A voice session reads the pay tables its person reads (`voiceSessionPrincipal()` drops only
-   * the cost grants, and HR3's and HR4's policies do not ask for a person), where point 2 holds
-   * that no voice session reads a pay row.
-   */
-  voicePay: {
-    tables: [
-      'incentive_rules',
-      'incentive_rule_slabs',
-      'incentive_accruals',
-      'salary_sheets',
-      'salary_sheet_lines',
-      'salary_sheet_runs',
-    ],
-  },
-} as const;
 
 // ---- events and file purposes ------------------------------------------------------------------
 
