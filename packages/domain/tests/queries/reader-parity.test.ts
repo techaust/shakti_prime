@@ -25,6 +25,7 @@ import {
   readTallyConnectorHealth,
   readTallyCursor,
 } from '../../src/queries/tally/connector';
+import { listTallyReleases, readLatestTallyRelease } from '../../src/queries/tally/releases';
 import { runCommand } from '../../src/command/run-command';
 import { adjustStock } from '../../src/commands/inventory/stock';
 import { labelPayload } from '../../src/labels/payload';
@@ -194,6 +195,8 @@ import { readOutboxHealth } from '../../src/queries/platform/outbox-health';
 import { readScheduledJobs } from '../../src/queries/platform/scheduled-jobs';
 import { readWebhookHealth } from '../../src/queries/platform/webhook-health';
 import { readAlertCounts } from '../../src/queries/platform/alert-counts';
+// G4: the Phase 4 alerts' counts.
+import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
 import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
@@ -323,6 +326,8 @@ import {
   readReturnSheet,
   readReturnSource,
 } from '../../src/queries/inventory/returns';
+// G3: the Phase 3 alerts' counts, the workers principal's only (the ledger check runs on app_user).
+import { readStockAlertCounts } from '../../src/queries/platform/stock-alert-counts';
 // H4 the Inventory home, the stock reports and serials in ⌘K
 import { readInventoryHome } from '../../src/queries/inventory/home';
 import {
@@ -591,6 +596,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readWebhookHealth: (ctx) => readWebhookHealth(ctx),
   // The hourly jobs check's counts for the Phase 2 alerts (G2), the workers principal's only.
   readAlertCounts: (ctx) => readAlertCounts(ctx),
+  // G4: the counts for the Phase 4 alerts, the workers principal's only.
+  readFieldAlertCounts: (ctx) => readFieldAlertCounts(new Date('2026-09-29T00:00:00Z'))(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
@@ -716,6 +723,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
   listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
   listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
+  // G3: the counts for the Phase 3 alerts, the workers principal's.
+  readStockAlertCounts: (ctx) => readStockAlertCounts({ lapsingDays: 2, backorderDays: 14 })(ctx),
   // J11: the handover kit's print loader (the render worker's definer).
   loadHandoverKitForPrint: (ctx) => loadHandoverKitForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
@@ -809,6 +818,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
+  // TC4: the latest release (its definer refuses anyone but a connector) and the releases an
+  // Executive reads.
+  readLatestTallyRelease: (ctx) => readLatestTallyRelease(ctx),
+  listTallyReleases: (ctx) => listTallyReleases(ctx),
   // TC3: company 1's review queue, waiting and linked, with the candidates of each.
   listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
   // HR3: a company's closed months, a month's payees, a statement and the rules.

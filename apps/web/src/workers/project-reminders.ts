@@ -10,9 +10,12 @@ import {
   executeQuery,
   remindCmc,
   remindVisits,
+  type KeyValue,
 } from '@shakti/domain';
+import { defaultAuthDeps } from '../auth/deps';
 import { logger } from '../log';
 import { systemWorkersPrincipal } from './events/system-principal';
+import { REMINDERS_FINISHED_KEY, REMINDERS_FINISHED_SECONDS } from './phase4-alerts';
 
 /**
  * How long one reminder run keeps starting batches: a batch queues at most 100 reminders in one
@@ -26,6 +29,8 @@ export interface ProjectRemindersOptions {
   budgetMs?: number | undefined;
   now?: () => number;
   requestId?: string | undefined;
+  /** G4: where the run keeps when it last finished; the app's store by default. */
+  keyValue?: KeyValue;
 }
 
 /**
@@ -100,6 +105,18 @@ export async function runProjectReminders(
       if (batch.next === null) break;
       afterCmc = batch.next;
     }
+  }
+  // G4 (docs/runs/phase4/g4-phase4-exit.md point 3): when the run last finished, for the hourly
+  // check's `late` problem and `projects.reminders_failing`. A store that cannot keep it leaves
+  // the last time standing (logged); the run itself is done.
+  try {
+    await (options.keyValue ?? defaultAuthDeps().keyValue).set(
+      REMINDERS_FINISHED_KEY,
+      new Date(now()).toISOString(),
+      REMINDERS_FINISHED_SECONDS,
+    );
+  } catch (error) {
+    logger.log('warn', 'projects.reminders_finish_not_kept', { requestId, error });
   }
   logger.log('info', 'projects.reminders_run', {
     requestId,

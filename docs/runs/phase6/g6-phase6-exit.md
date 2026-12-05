@@ -613,3 +613,8 @@ Re-checked the fix round, `157a666f3..9fbb1d374` (commits `b9de5f303`, `47e64925
 
 **Not rechecked:** the journeys, `pnpm build` and `js-budget` (finding 2), and the whole security suite. The fix changed one column and the alert draft's shape, which the tests above cover.
 
+
+## Integration
+
+### 05-12-2026, the lead (cloud session, worktree `g6-prep`, Postgres 54377, app 3077)
+`main` taken in twice by merge commits: first up to TC4 (`b973e54c2`: the `en.json` and copy-lint conflicts unioned; `CHIEF_OPEN_FINDINGS` and its import removed, since #394 closed both held cases; the six new pages budgeted at their measures plus 5 %), then after G4 (#395) and G3 (#396). G4 and G3 took INCIDENTS §19 to §30, exit-gate-actions §8 to §11 and DEPLOY's fourth and fifth alert rules first, so G6's runbooks are INCIDENTS §31 to §33, its exit-gate record §12 and §13, and *Agent alerts* DEPLOY's sixth rule (every link and section reference moved; the report and review above keep the numbers they were written with). SECURITY §11 item 3 keeps G4's sentence on the sensitive-document sweep and adds G6's Phase 6 sweep after it. No migration.

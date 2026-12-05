@@ -72,9 +72,11 @@ export async function catalogueFixture(): Promise<CatalogueFixture> {
         (${fx.costs.e1[0] ?? ''}, ${fx.items.pump}, 1, 1000.0000, 1050.0000, now()),
         (${fx.costs.e1[1] ?? ''}, ${fx.items.panel}, 1, 200.0000, 210.0000, now()),
         (${fx.costs.e2[0] ?? ''}, ${fx.items.pump}, 2, 990.0000, 1000.0000, now())`;
+      // G3: versions no seed or demo list takes (each starts at 1), so the fixture never meets
+      // the demo data's shared lists on a fresh database (g3-phase3-exit point 7).
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from) values
-        (${fx.priceLists.sharedRetail}, ${tierId('retail')}, null, 1, '2026-04-01'),
-        (${fx.priceLists.dealerEntity2}, ${tierId('dealer')}, 2, 1, '2026-04-01')`;
+        (${fx.priceLists.sharedRetail}, ${tierId('retail')}, null, 9001, '2026-04-01'),
+        (${fx.priceLists.dealerEntity2}, ${tierId('dealer')}, 2, 9001, '2026-04-01')`;
       // The fixed log row below stands in for the history the database writes on a price change.
       await tx`alter table price_list_items disable trigger price_list_items_log_change`;
       await tx`insert into price_list_items (id, price_list_id, item_id, kit_id, price) values

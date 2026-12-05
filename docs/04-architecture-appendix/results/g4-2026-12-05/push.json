@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-05T07:05:05.564Z",
+  "machine": {
+    "processors": 4,
+    "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memoryGb": 16
+  },
+  "target": "next start on this machine",
+  "push": {
+    "rounds": 3,
+    "commands": 500,
+    "batchMs": {
+      "n": 15,
+      "p50": 4351.3,
+      "p95": 5414.9,
+      "p99": 5414.9,
+      "min": 4093,
+      "max": 5414.9
+    },
+    "wholeMs": {
+      "n": 3,
+      "p50": 22047.2,
+      "p95": 23163.4,
+      "p99": 23163.4,
+      "min": 21345,
+      "max": 23163.4
+    },
+    "answers": {
+      "applied": 1500
+    }
+  }
+}
