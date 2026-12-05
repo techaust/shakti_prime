@@ -2251,9 +2251,11 @@ describe('G6: the Phase 6 action types, refused to every agent that does not tak
           // Refused past the guard for its own reasons (no such lead or project here), so
           // nothing is written.
           expect({ role, name, stage }).toEqual({ role, name, stage: 'handler' });
-          expect({ role, name, code: (error as { code?: string } | undefined)?.code }).not.toEqual(
-            { role, name, code: 'forbidden' },
-          );
+          expect({ role, name, code: (error as { code?: string } | undefined)?.code }).not.toEqual({
+            role,
+            name,
+            code: 'forbidden',
+          });
         } else {
           expect({ role, name, error }).toMatchObject({ role, name, error: { code: 'forbidden' } });
           expect({ role, name, stage }).toEqual({ role, name, stage: 'guard' });
@@ -2275,20 +2277,21 @@ describe('G6: the Phase 6 action types, refused to every agent that does not tak
  * from the registry and the matrix (`passesGuard`), written out here. A new grant or a new command
  * that widens it fails until this list is changed in review.
  */
-const PHASE6_ALLOW_LISTS: Record<'agent:sizing' | 'agent:orchestrator' | 'agent:chief', string[]> = {
-  // Its run record, and a draft quote (a fresh one, or a requote of its own draft).
-  'agent:sizing': ['agents.run.record', 'sales.quote.create', 'sales.quote.requote'],
-  // Its run record, a proposed visit, a late step's alert, and a document upload's completion
-  // for a purpose its `documents.write` covers (the purposes the command names by input).
-  'agent:orchestrator': [
-    'agents.run.record',
-    'files.upload.complete',
-    'projects.sla.alert',
-    'projects.slot.propose',
-  ],
-  // Its run record and its own briefing.
-  'agent:chief': ['agents.briefing.record', 'agents.run.record'],
-};
+const PHASE6_ALLOW_LISTS: Record<'agent:sizing' | 'agent:orchestrator' | 'agent:chief', string[]> =
+  {
+    // Its run record, and a draft quote (a fresh one, or a requote of its own draft).
+    'agent:sizing': ['agents.run.record', 'sales.quote.create', 'sales.quote.requote'],
+    // Its run record, a proposed visit, a late step's alert, and a document upload's completion
+    // for a purpose its `documents.write` covers (the purposes the command names by input).
+    'agent:orchestrator': [
+      'agents.run.record',
+      'files.upload.complete',
+      'projects.sla.alert',
+      'projects.slot.propose',
+    ],
+    // Its run record and its own briefing.
+    'agent:chief': ['agents.briefing.record', 'agents.run.record'],
+  };
 
 describe('G6: each new agent’s allow-list', () => {
   for (const [agent, expected] of Object.entries(PHASE6_ALLOW_LISTS)) {
@@ -2317,7 +2320,9 @@ describe('G6: each new agent’s allow-list', () => {
     ).toBe(false);
     // A scope too narrow for the command's own.
     expect(
-      passesGuard(pick('projects.slot.propose'), [{ key: 'projects.schedule.write', scope: 'own' }]),
+      passesGuard(pick('projects.slot.propose'), [
+        { key: 'projects.schedule.write', scope: 'own' },
+      ]),
     ).toBe(false);
     expect(
       passesGuard(pick('projects.slot.propose'), [

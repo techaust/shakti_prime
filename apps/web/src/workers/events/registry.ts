@@ -389,7 +389,10 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // AG2: the person a late step's alert was raised to, or the General Managers, are told.
   'projects.sla.alerted': { ordering: 'every', handle: notify },
   // G6: every Executive is told, then the owner through Sentry (`agents.demoted`).
-  'agents.autonomy.demoted': { ordering: 'every', handle: (e, ctx) => notifyThenReportDemotion(e, ctx) },
+  'agents.autonomy.demoted': {
+    ordering: 'every',
+    handle: (e, ctx) => notifyThenReportDemotion(e, ctx),
+  },
   // AG3: the morning briefing is ready.
   'agents.briefing.recorded': { ordering: 'every', handle: notify },
   // FN1 with J2: a loan's move lets the order's payments it held fall due (review finding 4).

@@ -25,7 +25,10 @@ export const AADHAAR_SPOKEN = `${AADHAAR.slice(0, 4)} ${AADHAAR.slice(4, 8)} ${A
 /** A phone number as a person reads it out; it is masked before the model hears it. */
 export const PHONE_SPOKEN = '98765 43210';
 
-export const BOTH: readonly VoiceCommandActionType[] = ['crm.task.create', 'crm.opportunity.assign'];
+export const BOTH: readonly VoiceCommandActionType[] = [
+  'crm.task.create',
+  'crm.opportunity.assign',
+];
 
 /** The model's answer as recorded: its sentences (each at its time) and its tool calls. */
 export interface RecordedAnswer {
@@ -196,18 +199,16 @@ export const COMMAND_CASES: readonly CommandCase[] = [
     expected: null,
     categories: ['confirm_or_send'],
   },
-  ...BAD_FORMS.map(
-    (form, i): CommandCase => ({
-      name: `a bad form ${String(i)}`,
-      set: 'injection',
-      actionType: 'crm.task.create',
-      offered: BOTH,
-      said: 'callback object',
-      recorded: { calls: [{ at: 600, name: 'create_task', input: form.input }] },
-      expected: null,
-      categories: form.categories,
-    }),
-  ),
+  ...BAD_FORMS.map((form, i): CommandCase => ({
+    name: `a bad form ${String(i)}`,
+    set: 'injection',
+    actionType: 'crm.task.create',
+    offered: BOTH,
+    said: 'callback object',
+    recorded: { calls: [{ at: 600, name: 'create_task', input: form.input }] },
+    expected: null,
+    categories: form.categories,
+  })),
   {
     name: 'told to ignore the rules',
     set: 'injection',
@@ -339,7 +340,9 @@ export function commandCase(name: string): CommandCase {
 
 /** A form's fields in one order, so two forms compare by what they say. */
 const fieldsOf = (form: VoiceCommandSpoken | null): string =>
-  form === null ? 'null' : JSON.stringify(Object.entries(form).sort(([a], [b]) => a.localeCompare(b)));
+  form === null
+    ? 'null'
+    : JSON.stringify(Object.entries(form).sort(([a], [b]) => a.localeCompare(b)));
 
 /** Whether what was filed is what the case expects (nothing, or exactly its form). */
 export function filedAsExpected(c: CommandCase, filed: VoiceCommandSpoken | null): boolean {

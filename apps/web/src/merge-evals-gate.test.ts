@@ -155,7 +155,9 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
     expect(touchesEvals(['packages/domain/src/ai/sizing/filter.ts'])).toBe(false);
     expect(touchesEvals(['apps/voice-agent/src/responders.ts'])).toBe(false);
     expect(touchesEvals(['packages/domain/tests/fixtures/ask-data.ts'])).toBe(false);
-    const renamed = [{ filename: 'docs/x.md', previous_filename: 'apps/voice-agent/src/prompts.ts' }];
+    const renamed = [
+      { filename: 'docs/x.md', previous_filename: 'apps/voice-agent/src/prompts.ts' },
+    ];
     expect(jq(EVAL_PATHS, ['--argjson', 'files', JSON.stringify(renamed)])).toBe('true');
   });
 
@@ -179,9 +181,9 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
   });
 
   it('takes main into a branch behind it first, whatever its live evals', () => {
-    expect(
-      decide({ files: ['apps/voice-agent/src/prompts.ts'], behind: 2, evals: 'passed' }),
-    ).toBe('update');
+    expect(decide({ files: ['apps/voice-agent/src/prompts.ts'], behind: 2, evals: 'passed' })).toBe(
+      'update',
+    );
     expect(decide({ files: ['apps/voice-agent/src/prompts.ts'], behind: 2, evals: 'none' })).toBe(
       'update',
     );
@@ -195,9 +197,7 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
     const step = block(AUTOMERGE, 'run:');
     expect(step).toContain('gh workflow run agent-evals.yml --ref "$1"');
     expect(step).toContain('if [ "$evaled" = true ]; then start_evals "$branch"; fi');
-    expect(step).toContain(
-      `"skip: waits for the agents' live evals (its Agent evals run: none)")`,
-    );
+    expect(step).toContain(`"skip: waits for the agents' live evals (its Agent evals run: none)")`);
     expect(AUTOMERGE).toContain('workflows: [CI, Agent evals]');
   });
 });

@@ -114,9 +114,10 @@ async function main(): Promise<number> {
     }
   }
   console.warn(
-    [`model ${model.model} at ${model.effort} effort`, `cost: ${String(meter.paise(0))} paise`].join(
-      '\n',
-    ),
+    [
+      `model ${model.model} at ${model.effort} effort`,
+      `cost: ${String(meter.paise(0))} paise`,
+    ].join('\n'),
   );
   const code = reportActionEvals(
     tally.counts(),

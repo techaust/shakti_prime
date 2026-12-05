@@ -43,31 +43,29 @@ describe('eval-alert (G6 point 4)', () => {
     });
     expect(sent).toBe(3);
     expect(events).toHaveLength(3);
-    expect(events.map((e) => [e.message, e.fingerprint, e.environment, e.level, e.extra])).toEqual(
+    expect(events.map((e) => [e.message, e.fingerprint, e.environment, e.level, e.extra])).toEqual([
       [
-        [
-          'agents.eval_failed',
-          ['agents.eval_failed', 'sizing'],
-          'ci',
-          'error',
-          { agent: 'sizing', run: '12873456123' },
-        ],
-        [
-          'agents.eval_failed',
-          ['agents.eval_failed', 'command'],
-          'ci',
-          'error',
-          { agent: 'command', run: '12873456123' },
-        ],
-        [
-          'agents.eval_failed',
-          ['agents.eval_failed', 'setup'],
-          'ci',
-          'error',
-          { agent: 'setup', run: '12873456123' },
-        ],
+        'agents.eval_failed',
+        ['agents.eval_failed', 'sizing'],
+        'ci',
+        'error',
+        { agent: 'sizing', run: '12873456123' },
       ],
-    );
+      [
+        'agents.eval_failed',
+        ['agents.eval_failed', 'command'],
+        'ci',
+        'error',
+        { agent: 'command', run: '12873456123' },
+      ],
+      [
+        'agents.eval_failed',
+        ['agents.eval_failed', 'setup'],
+        'ci',
+        'error',
+        { agent: 'setup', run: '12873456123' },
+      ],
+    ]);
     // No text of a log, a prompt or an answer reaches Sentry.
     const sentText = JSON.stringify(events);
     expect(sentText).not.toContain('98765');
