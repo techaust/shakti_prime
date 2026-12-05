@@ -5,7 +5,7 @@
 | Branch | `feat/g6-phase6-exit` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304). **Built last, once AU1, RP1a, RP1b, AG1, AG2, AG3 and VC1 have merged**: the lead merges `main` into this branch before the build lane opens |
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a workflow that holds the model's key, a change to the merge rule, the agents' refusal sweep and the path to Automatic, and alerts raised from the agents' work |
-| Usage | brief drafted by a subagent of the lead's cloud session (brief lane), Opus 5.5 at high, 01-12-2026 14:50 UTC |
+| Usage | brief drafted by a subagent of the lead's cloud session (brief lane), Opus 5.5 at high, 01-12-2026 14:50 UTC; built by a seat's builder, Opus 5.5 at high, 05-12-2026 (early check and done) |
 | State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed, the eval failure alert through the SENTRY_DSN repository secret, the owner's) |
 | Next step | the build lane opens once AU1, RP1a, RP1b, AG1, AG2, AG3 and VC1 have merged; a checks change (the owner's checks-ok) |
 
@@ -334,3 +334,126 @@ Shared registration points take one line or one block each, kept together under 
 **Not yet done (after the early check):** points 10 onwards (the traces screens, the runbooks, the alert wiring documents, the exit-gate checklist), and the journeys, the `js-budget` measures and the final whole-repository `pnpm lint`.
 
 ## Review
+
+### Done, 05-12-2026, a seat (cloud session, Opus 5.5 at high)
+
+The lead's `continue` accepted decisions 1 to 7, chose option (a) for the Chief's filter (`CHIEF_OPEN_FINDINGS` kept exactly as pushed; the lead builds `fix/chief-filter-imperatives`) and confirmed points 10 and 11. Points 10 to 14 are built. No migration was needed: every plan below runs on existing indexes. `main` has moved since the early check's merge (to `568565d4e`, H4, R2 and HR4 among others); it was not taken in again, for the lead's integration.
+
+**What was built since the early check (files):**
+- **Point 10, the traces an Executive reads.**
+  - `packages/contracts/src/agent-traces.ts` (new): `ListAgentRunsInput`, `AgentRunRowDto`, `AgentRunPageDto`, `ReadAgentRunTraceInput`, `AgentRunCallDto`, `AgentRunTraceDto`, `AGENT_RUNS_DAYS` (30) and `AGENT_RUNS_PAGE_SIZE` (50).
+  - `packages/domain/src/queries/agents/runs.ts` (new): `listAgentRuns` (one company, the last 30 days, by agent and ending, newest first, keyset on time and id) and `readAgentRunTrace` (each call's masked prompt and answer as stored, never the system instructions; `not_found` with `agent_run_missing`). Both are in the reader-parity list.
+  - `apps/web/src/actions/agent-runs.ts`, `apps/web/src/screens/agent-runs.ts` (with its test), and `apps/web/src/components/agents/agent-runs.tsx` and `agent-run-trace.tsx`.
+  - The pages `(bos)/admin/agents/runs/page.tsx` and `runs/[id]/page.tsx`, with their `loading.tsx`. Admin › Agents shows **Runs** only to a holder. There is no menu entry, and the help is in `help/admin-agents.md`.
+- **Point 11, the Sizing agent's and the Orchestrator's shadow figures.**
+  - `packages/contracts/src/shadow-pack.ts`: the quote, visit, documents and alert kinds; `projectId` on a sample item; `AgentShadowFiguresDto`.
+  - `packages/domain/src/queries/agents/shadow-pack.ts`: `PACK_ACTION_TYPES` and `shadowActionsSql()` cover `agent:sizing` and `agent:orchestrator`, compared as point 11 says. The new queries are `loadSizingShadowReport`, `loadOrchestratorShadowReport`, `loadSizingSample` and `loadOrchestratorSample`.
+  - The pages `(bos)/admin/agents/sizing`, `orchestrator`, `sizing/sample` and `orchestrator/sample`, with their `loading.tsx`. The report pages share `components/agents/agent-shadow-report-page.tsx`, which has the company and period form, as the Co-pilot's report does. The form is a plain GET, so it needs no script of its own. `screens/shadow-report.ts` gains `dayParam()` and `askedPeriodProblem()`, with their tests. The review sheet renders the new kinds.
+  - Admin › Agents gains **Sizing report** and **Orchestrator report**.
+  - `en.json` takes one block each under `agents.runs`, `agents.trace`, `agents.phase6Report` and the review keys, plus `errors.agent_run_missing`. copy-lint takes one button key line.
+- **The journeys:** `apps/web/e2e/agent-traces.spec.ts` with `agent-traces-fixtures.ts` and `setup/agent-traces.ts`, and `apps/web/e2e/phase6-reports.spec.ts` with `phase6-reports-fixtures.ts` and `setup/phase6-reports.ts`. Both are wired into `setup/seed.ts` under a G6 comment.
+- **Points 12 to 14, the documents:**
+  - INCIDENTS §19 to §21, a line on the agents in the opening, and §8 and §18 corrected.
+  - DEPLOY §1 step 4 (the two repository secrets) and step 8 (the rule *Agent alerts*).
+  - SECURITY §6 (the injection and eval lines for the four Phase 6 agents, the live evals, the merge gate, the demotion alert, and which kinds never run on their own) and §11 item 3 (the Phase 6 action types and the three allow-lists).
+  - TESTING §5 and §6.
+  - phase6 §5 "Built (G6)".
+  - exit-gate-actions §8 "Phase 6 exit gate" and §9 "Phase 6 final-phase checklist", with the contents line, the opening paragraph and the date.
+
+**Tests added since the early check (all passing):**
+
+| Where | Tests | File |
+|---|---|---|
+| `@shakti/domain` security | 10 | `tests/queries/agent-runs.test.ts` |
+| `@shakti/domain` security | 6 | `tests/queries/phase6-shadow.test.ts` |
+| `web` unit | 4 | `src/screens/agent-runs.test.ts` |
+| `web` unit | 3 | `src/screens/shadow-report.test.ts` (the G6 block) |
+| journeys | 2 × 3 projects | `e2e/agent-traces.spec.ts` |
+| journeys | 3 × 3 projects | `e2e/phase6-reports.spec.ts` |
+
+`phase6-shadow.test.ts` caught a fault of my own point 11 code before any journey ran it. `timeOf()` wrote `\d` inside a template literal, which drops the backslash, so a visit's time was never read and a same-day visit counted as an edit. It now writes `[0-9]`, with a comment saying why.
+
+**Checks (heavy ones through `tools/integration/heavy.sh`), in the order the lead asked:**
+1. `pnpm db:migrate`: "db: migrations applied". `pnpm db:seed`: "db: seeds applied". Both ran on the slot's empty database on 54331 (the `.env` URLs were checked first).
+2. `pnpm build` passed. It was built again after the fix.
+3. **Journeys, on the host against my own build, with axe and `--ignore-snapshots`:**
+   - `agent-traces.spec.ts` and `phase6-reports.spec.ts`: **34 passed** (19 sign-ins and 15 tests in desktop-light, desktop-dark and phone).
+     - The first run stopped in my own seed: a spending limit must be set per agent, not per action type. That was fixed in the seed.
+     - The second run failed the Orchestrator's figures three times, which was the `timeOf()` fault above.
+     - The third run, after the rebuild, passed everything.
+   - The journeys I touched (the Admin › Agents buttons and the shared review sheet), `agents.spec.ts`, `autonomy.spec.ts`, `shadow-pack.spec.ts` and `help.spec.ts`: **71 passed, 8 skipped**, as they skip by project.
+   - No flaky test, and no Linux baselines.
+4. `pnpm test:security`:
+   - `@shakti/db`: **3,105 passed, 1 failed** (`alert-counts.test.ts`, `duplicate key … agent_configs_scope_unique`). This is not G6's. The journey seed writes the Caller Co-pilot's settings in companies 1 to 3 with fixed ids (`setup/seed.ts`, "the suggestions of the stand-in agent"), and that test inserts the Co-pilot's company-3 row itself. Running the journeys first on this database, as asked, leaves the row there. With that one journey row removed, `alert-counts.test.ts` ran alone at 8 of 8. CI runs the suite on its own fresh database.
+   - `@shakti/domain`: 168 files, **2,544 passed**.
+   - `web`: 61 files, **649 passed, 2 skipped**.
+   - No rerun of a known flake was needed.
+5. Unit tests:
+   - contracts: 374 passed;
+   - domain: 161 files, 4,094 passed;
+   - voice-agent: 62 passed;
+   - voice: 51 passed;
+   - web: 217 files, 1,576 passed and 1 skipped (the OCR test, as before).
+6. `pnpm typecheck`: "Tasks: 12 successful, 12 total". ESLint on each folder touched: clean. `pnpm copy-lint`: "catalogues, templates and help files are clean".
+7. `python3 tools/integration/check-doc-links.py`: the same findings as before my edits (orphan run files, help-file paths, line-number paths in older run files), none from G6's documents.
+8. `pnpm format:check`: "All matched files use Prettier code style!"
+9. The whole-repository `pnpm lint`: exit 0.
+10. `pnpm --filter web js-budget`: exit 1. The check fails, and these are the measures; `js-budget.json` is a checks file, so I did not edit it:
+
+    | Page | Gzip kB | Budget kB |
+    |---|---|---|
+    | `/admin/agents` (buttons added) | 241.7 | 242, ok |
+    | `/admin/agents/sizing` and `/admin/agents/orchestrator` (new) | 199.1 | none (+5 %: 210) |
+    | `/admin/agents/sizing/sample` and `/admin/agents/orchestrator/sample` (new) | 195.2 | none (+5 %: 205) |
+    | `/admin/agents/runs` and `/admin/agents/runs/[id]` (new) | 194.9 | none (+5 %: 205) |
+    | `/catalogue/kits` (not G6's: none of its imports changed) | 242.0 | 242, OVER |
+
+    The new pages are server-rendered. Their client JavaScript is the shared shell's plus the form's `DateInput`, `Field` and `Select`, which are already in the shared chunks.
+
+**`EXPLAIN (ANALYZE, BUFFERS)`, under RLS as the Executive (the queries' own statements captured from the real query functions inside `asPrincipal`):**
+- **The volume, at G2's:** 3,000 Sizing proposals over one month of company 2 (1,000 leads, each with a person's two-line quote), and 3,000 Orchestrator proposals (300 projects with a survey step, 500 visits, 300 requests for papers), with their runs.
+- **For Runs:** 3,000 runs of company 2 in the last 30 days, a third with a trace.
+- **Where:** beside the seed's and the journeys' rows. The rows were removed afterwards, and the script was not committed.
+
+| Statement | Time | Plan |
+|---|---|---|
+| Sizing figures (`shadowActionsSql()`) | 90.7 ms | proposals off `agent_actions_type_created_idx`; the quote by `quotes_opportunity_idx` and its lines by `quote_lines_quote_position_unique`; the small reference tables (principals, projects, milestones) scanned |
+| Orchestrator figures | 91.7 ms | the same, the visit by `schedule_slots_project_idx`, papers by `document_requests_project_idx`, crews by `crews_id_entity_unique` |
+| Refusals by type and reason | 0.6 to 0.9 ms | `agent_runs_agent_day_idx` |
+| Sizing spend (sum, then leads) | 1.8 ms and 5.0 ms | `agent_runs` scanned (12,000 rows here) and `agent_actions_type_created_idx` |
+| Sizing sample / Orchestrator sample (50) | 15.4 ms / 9.8 ms | the same indexes as the figures |
+| Runs, all agents | 0.5 ms | `agent_runs_entity_created_idx` backwards, an incremental sort, the trace lookup a hashed subplan |
+| Runs, one agent and ending | 0.9 ms | `agent_runs_agent_day_idx` |
+| A run's trace (run, then calls) | 0.05 ms / 0.03 ms | `agent_runs_pkey`, `agent_run_traces_run_unique` |
+
+G2's figures ran at 125 to 133 ms on the same volume. The traces are purged after 30 days, which bounds the trace subplan. No index is needed.
+
+**Decisions the brief did not settle (for the review):**
+1. **The trace gate.** The brief says the screens open with `audit.read` and that a General Manager is refused, but the General Manager holds `audit.read` at company scope. Both queries and both pages therefore require `audit.read` and `agents.autonomy.write` at the company (`AGENT_TRACES_REQUIRE`), so only the Executive opens them. RLS still decides underneath: `agent_runs_read` for the runs, and `agent_run_traces_read` (`audit.read`) for the calls. A test proves that a principal past the guard without `audit.read` reads no trace.
+2. **What the trace shows.** It shows each call's prompt and answer as stored (masked when they were written). It leaves out the fixed system instructions, which are ours, long, and say nothing about why the run did what it did. The page offers no copy or export.
+3. **The report's period.** The report pages take the company and period from a form, as the Co-pilot's report does (From, To, Show). It is a server-rendered GET, so the page carries no script of its own. A period the report would refuse shows the message on its field and no figures.
+4. **The Orchestrator has no spending per lead.** It works on projects, so `spend` is null and the page says nothing about it. The Sizing agent's spend counts every run, and the leads its proposals name.
+5. **The journeys' rows.**
+   - The traces journey records its run through the real runtime (`runAgentStep()` with the fake transport) in the snapshot company, with a fixed event id, so a second seed finds it.
+   - The reports journey writes its rows in RCREF in the week of 07-07-2025.
+   - The project and the quote are rows alone, written with the triggers and references set aside for that one transaction, as G2's suite writes them.
+6. **The SLA days are PROJ-6, not PROJ-5.** In the workshop pack, PROJ-5 is the warranty and CMC item. The days a step may wait are **PROJ-6**, which is what §9 names.
+7. **Runbook wording.** Each step names a label in `en.json` (Stop, Stop all agents, Let it run, Cancel task, Change details, Assign lead, Not the same, Withdraw, Cancel visit, "Not needed: tell us why", Sign off, Let it act on its own) or a screen on this branch (Runs, Sizing report, Orchestrator report).
+
+**For the lead and the owner:**
+- **The nightly ceiling (for the pull request body, not code beyond `AGENT_EVAL_RULE`):** at most 7 × ₹50 = ₹350 a night, about ₹10,500 a month, plus one run per pull request that touches the eval paths.
+- **The owner's settings:**
+  - the repository secrets `ANTHROPIC_API_KEY` and `SENTRY_DSN` (DEPLOY §1 step 4);
+  - the Sentry rule *Agent alerts* (step 8);
+  - `checks-ok` on the pull request (two workflows and two `scripts` blocks).
+- **The client's questions:**
+  - **The cash floor per company** for the Chief's cash check (`WORKSHOP_DEFAULTS.briefing.cashFloorRupeesByCompany`, empty) is not in the workshop pack yet, and G6 may not add it there. Its row in §9 names it.
+  - The SLA days (PROJ-6) await the project manager.
+  - The values flagged in `AGENT_DEFAULTS.promotion`, `.demotion` and `.evals` await the owner.
+- **Still open:**
+  - The Chief's two held injection cases (`CHIEF_OPEN_FINDINGS`) await `fix/chief-filter-imperatives`.
+  - The page budgets above need the owner's `checks-ok` or the menu slice.
+  - A fresh database for the `@shakti/db` suite would confirm 3,106 of 3,106; it runs that way in CI.
+
+**Skills loaded:** none. No command or table was added, and the screens follow the existing Admin › Agents pages.
+
