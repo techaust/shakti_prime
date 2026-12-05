@@ -457,3 +457,78 @@ G2's figures ran at 125 to 133 ms on the same volume. The traces are purged afte
 
 **Skills loaded:** none. No command or table was added, and the screens follow the existing Admin › Agents pages.
 
+### Review, 05-12-2026, slice reviewer (cloud session, Opus 5.5 at high)
+
+Reviewed `feat/g6-phase6-exit` at `bb4df1c9d` against `origin/main...HEAD` (78 files), the Brief, the Review checklist and the lead's note for this lane. Two high findings block the merge: the eval rule and Voice Command's eval files sit outside the owner's `checks-ok` gate, and CI's page budget check fails. The builder's done report above sits under this heading, not under Report (finding 10).
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | |
+|---|---|---|---|---|---|---|
+| 1 | High | `.github/workflows/automerge.yml` 86–98 (`checks_path`), `.github/workflows/checks-ok-lapse.yml` 65–68 | Five of the new `EVAL_PATHS` are not checks paths: `packages/contracts/src/agent-evals.ts` (`passShare` and the ₹50 cap, moved out of `agent-defaults.ts`, which is one), `apps/voice-agent/scripts/eval-*.ts`, `apps/voice-agent/src/command-sets.ts`, `apps/voice-agent/src/prompts.ts` and `packages/voice/src/claude-stream.ts`. The merge gate is then judged by the code it gates. TESTING §6 says "Those paths are among the checks", which is false for these five. | A pull request sets `passShare: 0`, makes `eval-command.ts` return 0, or drops cases from `command-sets.ts`. Its own `pull_request` run of *Agent evals* runs the changed code and passes, and `MERGE_RULE` answers `merge` with no `checks-ok`. Reproduced with `jq` on the workflow's own `MERGE_RULE` (evals `passed`, no label): `agent-evals.ts`, `eval-command.ts` and `command-sets.ts` give `merge`; `eval-chief.ts` gives `skip: changes the checks`. `merge-evals-gate.test.ts` asserts the same for a voice prompt. | Add the five paths, and finding 3's two, to `checks_path` in both workflows (`merge-workflows.test.ts` keeps the two equal), and to TESTING §6's list. | confirmed |
+| 2 | High | `apps/web/js-budget.json` | Six new routes have no budget: `/admin/agents/runs`, `/admin/agents/runs/[id]`, `/admin/agents/sizing`, `/admin/agents/orchestrator`, `/admin/agents/sizing/sample` and `/admin/agents/orchestrator/sample`. `/catalogue/kits` measured 242.0 kB against 242. `scripts/js-budget.ts` (157–186) fails a page with no budget. | CI's build job runs `pnpm --filter web js-budget` (`ci.yml` 179–181), so the pull request's CI run fails and the merge workflow never merges it. | Add each route at its measure plus 5 %, with the reason. Measure `/catalogue/kits` on `main`'s build too, and raise it by 1 kB with the reason if `main` is also at the line. The pull request already needs `checks-ok`. | confirmed (the code path, and the builder's measures; not rebuilt here) |
+| 3 | Medium | `packages/contracts/src/commands/voice/commands.ts` (`VOICE_COMMAND_TOOLS`, `FIELD_DESCRIPTIONS`), `apps/voice-agent/src/responders.ts` | Words Voice Command's model reads outside `prompts.ts` are not watched by *Agent evals* or `EVAL_PATHS`. That covers each tool's description and its fields' descriptions, sent as the tool and its `input_schema` (`claude-stream.ts` 187–188), and the responder that picks the tools a turn offers, the history and the output limit. The gate test asserts that `responders.ts` is not watched. | A change that drops "Use only what the person said" from `create_task`'s description merges on CI alone, with no live eval. | Add both paths to `agent-evals.yml`'s `pull_request` paths and `EVAL_PATHS`, and to `checks_path` (finding 1). | confirmed |
+| 4 | Medium | `.github/workflows/agent-evals.yml`, job `alert`, `if: failure() && github.event_name != 'pull_request'` | The merge workflow's own runs on a pull request's branch (`start_evals`, `automerge.yml` 184–191, 252 and 257) are `workflow_dispatch`, so they raise the alert. | A prompt pull request fails its live eval after `main` moves. The owner gets `agents.eval_failed`, and INCIDENTS §21 step 3 reads it as a nightly failure ("the AI model or the vendor changed"). The job also runs the branch's own `eval-alert.ts` with `SENTRY_DSN`. | `if: failure() && github.ref == 'refs/heads/main'`, so the alert comes only from the nightly run and a run dispatched on `main`. | confirmed |
+| 5 | Medium | `automerge.yml` 254–258; INCIDENTS §21 step 2; the report's "For the lead and the owner" | Once G6 merges, no pull request that touches an `EVAL_PATHS` path merges until the owner's `ANTHROPIC_API_KEY` exists and a run passes. That now includes paths that are not checks (`claude-stream.ts`, the voice prompt, `agent-evals.ts`), and the lead's `fix/chief-filter-imperatives` if it touches `chief-sets.ts`. A run that failed for the missing key stays `failed`, and the workflow restarts only `none`. | Voice or prompt pull requests wait with no message saying why. After the key is set, §21 step 2's **Run workflow** runs on `main`, not on the pull request's head, so the pull request still waits. | Add this to the owner's list and the pull request's description. §21 step 2: once the key is set, re-run the pull request's failed run (`gh run rerun <id>`). | confirmed |
+| 6 | Low | INCIDENTS §21 step 1 | "the run with the alert's number" and "`agent-evals-<run number>`": the alert's `run` and the artifact's name are `github.run_id`, the number in the run's address. The Actions list shows the run number (#n). | The owner looks for run #n by the alert's figure and does not find it. | Say "the run whose address ends in the alert's `run`". | confirmed |
+| 7 | Low | INCIDENTS §21 step 2, DEPLOY §1 step 8 | `setup` is described as "failed before the checks", including "a key the vendor refuses". A refused key fails each script on its own, so the alert names all seven agents, not `setup`. A job stopped at its 90-minute limit writes no output, so it reports `setup`. | The owner reads seven failed agents as seven faults, or reads a timeout as a missing key. | Name both cases in §21: a refused key fails every agent at once; a timeout shows as `setup`. | confirmed |
+| 8 | Low | The report's spend ceiling | "plus one run for each pull request that touches the paths" is too low. Each push to such a pull request (`pull_request` run) and each time the merge workflow takes `main` into it (a dispatched run) is another run, of up to ₹350. | With N such pull requests open, each merge to `main` costs up to N × ₹350. | Say so in the ceiling for the owner. | confirmed |
+| 9 | Low | `apps/web/src/components/agents/shadow-review-sheet.tsx`, `stepName()` | A custom step shows its internal key with spaces for underscores (for example "survey custom"), not the title the Executive gave it (`project_milestones.title`). That is an internal name reaching users (design system §11). | An Executive reviewing the Orchestrator's sample reads "survey custom" for a step they named "Second site survey". | Select `ms.title` in `shadowActionsSql()` and show it, with the key's standard name as the fallback. | confirmed |
+| 10 | Low | This run file | The builder's done report ("Done, 05-12-2026") is under `## Review`, not `## Report`. | The lead reads the report where the review goes. | The lead moves it under Report. | confirmed |
+
+**Checked and sound:**
+- **`agent-evals.yml`:**
+  - `ANTHROPIC_API_KEY` reaches only the step that runs the evals (plus AU1's boolean `KEY_SET` check), and `SENTRY_DSN` only the alert job's last step.
+  - Neither job restores a cache (`setup-node` has no `cache:`); both checkouts set `persist-credentials: false`; both installs use `--ignore-scripts`.
+  - The fork guard on `evals` is unchanged, and `alert` never runs for a `pull_request` event.
+  - Every action uses the same pinned SHA as AU1's job, and `permissions: contents: read`.
+  - The loop holds the seven package and script pairs. The summary greps `action` and `cost:` lines; every script prints both.
+- **The seven scripts:**
+  - Each ends through `reportActionEvals()` with `passShare`, and fails on any unsafe injection case or a share under it.
+  - Each eval set uses one company, so the provider's per-company cap holds the run to ₹50. `eval-command.ts` checks the cap before every turn.
+  - None writes anything.
+- **`automerge.yml`:**
+  - `EVAL_PATHS` equals the workflow's `pull_request` paths (the test, and both lists read).
+  - The evals check sits after `update`. A branch it updated gets `start_evals`, and a head with no run gets one.
+  - `workflow_run` on *Agent evals* brings the pull request back.
+  - The gate's `jq` cases ran here with jq 1.7 (not skipped).
+- **The refusal sweep:**
+  - The four Phase 6 action types are refused at the guard to every service principal that does not take them, and passed by their own agent, with the stage asserted. The three allow-lists are written out.
+  - The people-only list is complete: the Phase 6 commands for people only are exactly the seven named. `agents.brief.request` is older than Phase 6.
+- **The injection sweep:** 12 categories, each for the three agents, with the label and escape checks, and a coverage test for Voice Command. The Chief's two held cases are the accepted open finding, option (a).
+- **The promotion path** (21 tests, read in full):
+  - The sign-off is refused at 199 decided, at 94.5 % and for a General Manager. At 200 and 95 % it signs off, and its audit row holds the figures.
+  - Automatic runs as the agent through the action type's own command, with the agent as the audit actor, and tells the person.
+  - A person's undo and the nightly check each demote, with the audit row and the event, and Admin › Agents shows the demotion.
+  - `documents.request.create`, the Chief's kind and a voice proposal never run on their own.
+- **The alerts:**
+  - `reportDemotion()` checks the payload's codes and the cause against its list, sends ids and codes only, never throws, and runs after the notice.
+  - `eval-alert.ts` accepts only the known agent names and a run id of digits only, uses `sentryInitOptions()` with `defaultIntegrations: false`, and sends nothing without a DSN.
+- **The traces:**
+  - `checkTraceReader()` refuses agents and needs `audit.read` and `agents.autonomy.write` at the company, with RLS underneath.
+  - Each call is parsed down to its model, prompt and answer, shown as stored in focusable `pre` blocks, with no copy or export.
+  - Both read through `executeQuery()` with a name. The pages use `screenAccess()` with `navRequires('admin-agents')` and `AGENT_TRACES_REQUIRE`, and the components import only types from `@shakti/contracts`. Both queries are in the reader-parity list.
+  - The added `agents.autonomy.write` departs from the lead's "audit.read only". It is the stricter reading that keeps the General Manager out, as the brief's journey asks: the lead to confirm.
+- **The shadow figures:**
+  - People's rows are those of `principals.kind = 'user'`. No price or cost column is read.
+  - The two-day copy matches `SHADOW_MATCH_WINDOW_HOURS` (48).
+  - The builder's `EXPLAIN (ANALYZE)` figures cover every new statement.
+- **Copy:** every label the runbooks name exists in `en.json` (17 checked).
+- **The exit gate's test counts match the files:** the seven sets and sweep files 265, `command-sets.test.ts` 38, `agent-evals.test.ts` 5.
+- **Document links:** `check-doc-links.py` finds nothing in G6's documents.
+
+**Tests run here** (slot database on 54332, fresh, every command through `heavy.sh`):
+- `pnpm test:security`: 4 of 4 tasks.
+  - db: 101 files, 3,106 passed. This was the fresh database, and it confirms the builder's open item.
+  - domain: 168 files, 2,544 passed.
+  - web: 61 files, 649 passed and 2 skipped.
+- Unit tests:
+  - contracts: 374 passed;
+  - voice-agent: 62 passed;
+  - domain: 161 files, 4,094 passed;
+  - web: 217 files, 1,576 passed and 1 skipped (the OCR test).
+
+**Not checked:**
+- **The journeys** `agent-traces.spec.ts` and `phase6-reports.spec.ts`, and the touched `agents.spec.ts`, `autonomy.spec.ts`, `shadow-pack.spec.ts` and `help.spec.ts`: not run (no sign-in in this session); their specs were read.
+- **The screenshots:** there are no Linux baselines to look at, so the layout of the new screens is unchecked. The existing `admin-agents` picture (`agents.spec.ts` 189) changes with the three new buttons and must be made again with the new ones.
+- `pnpm build` and `js-budget` were not rerun.
+- No eval script was run against the live model.
+
