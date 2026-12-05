@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
 | Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end); fix round in the same VM (slot Postgres 54332), Opus 5.5 at high, 03-12-2026 (start and end); fix round 2 after J8 in the same VM (slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end) |
-| State | prepped after J8 (04-12-2026): `main` `42c7617c0` held, R2's migrations at 0360 and 0361; the labels journey and `/leads`'s document budget fixed; every `integrate.sh` part, the journeys and the Linux baselines of the three projects pass; `checks-ok` needed (`js-budget.json`); clash-checked on the chain tip (`prep/rp1b-margins`) on `early/r2-returns-surplus` (04-12-2026): F3's delivery body taken, help files added, blocked on js-budget (five pages; see the Report) |
+| State | prepped after J8 (04-12-2026): `main` `42c7617c0` held, R2's migrations at 0360 and 0361; the labels journey and `/leads`'s document budget fixed; every `integrate.sh` part, the journeys and the Linux baselines of the three projects pass; `checks-ok` needed (`js-budget.json`); clash-checked on the chain tip (`prep/rp1b-margins`) on `early/r2-returns-surplus` (04-12-2026): F3's delivery body taken, help files added, blocked on js-budget (five pages; see the Report); ahead-prepped on H4's prep head on `prep/r2-returns-surplus` (05-12-2026): R2's migrations at 0390 and 0391, `integrate.sh` parts 1 to 3 pass, blocked on js-budget (ten pages; see the Report) |
 | Next step | the lead's integration: the pull request, with the owner's `checks-ok` |
 
 ## Brief
@@ -417,6 +417,80 @@ Opus 5.5 at high, on the scratch branch `early/r2-returns-surplus`, from `85981d
 
 **Commits:** `c9b8c1766` and `c2eb3f20a` (the two merges), `21a01fa28` (the help files), and this entry ("report: r2-returns-surplus clash-checked"). All pushed to `early/r2-returns-surplus` only.
 **Final tree** of `21a01fa28`, on which every part ran: `2ada89e87240968bbcbc160b1f9a0f292f7223de`.
+
+### Integration ahead-prep on H4's prep head, 05-12-2026, a seat's cloud VM (worktree on Postgres 54331, app on 3031; integrate.sh on 54340): blocked on js-budget
+Opus 5.5 at high, on the scratch branch `prep/r2-returns-surplus`, from the clash check's `c2eb51830` (saved in `../r2-prep-premerge.sha`), whose fixes stand: R2's migration redefines `app.dispatch_deliver_apply()`, not `app.dispatch_deliver()`, and the two help files. The chain: everything through #383 on `main`, then #385 (glob's advisory), then `prep/h4-inventory-home` (DP1b, AG3, H4). The journeys and the Linux baselines were not run: part 4 stopped on js-budget, and the lead raises budgets.
+
+**Merged commits** (slice-integration §5, each with the merge helpers, `pnpm install --offline --frozen-lockfile`, the renumbering, `pnpm db:generate` and `pnpm db:docs`; `machines:docs` after each)
+- `6bb6c12f2`: `main` `4628e32d7` (F5 #382, #383). `renumber-migrations.mjs origin/main c2eb51830`: 0384 → 0386, 0385 → 0387, after F5's 0385.
+  - Conflicts: `users.ts` (`merge-union.py`, one hunk: F5's block after R2's; it parses), `en.json` (`merge-json.py`, "conflicting values (main kept): []"), `copy-lint.config.json` (`merge-copylint.py`), `docs/data/*` (`main`'s, then regenerated), the journal and snapshots (from the renumbering).
+- `c4e7c02f7`: `origin/fix/glob-advisory` `231ca4cb6` (#385, not yet merged; only `pnpm-workspace.yaml`). No conflict and no migration.
+- `1cf335a1e`: `origin/prep/h4-inventory-home` `41fbe824f` (DP1b, AG3, H4; last migration `0389_h4_inventory_reports`). `renumber-migrations.mjs origin/prep/h4-inventory-home c4e7c02f7` (premerge in `../r2-prep-premerge2.sha`): **0386 → 0390** (`0390_r2_returns_surplus`, journal time 1796377816981) and **0387 → 0391** (`0391_r2_returns_surplus_rls`, 1796377817981), after H4's 0389 (1796377815981).
+  - Conflicts: `users.ts`, `packages/contracts/src/index.ts`, `packages/domain/src/command/registry.ts` (two hunks), `packages/domain/src/index.ts` and `reader-parity.test.ts` by `merge-union.py`, each hunk read: R2's block, then H4's. `en.json` by `merge-json.py` ("conflicting values (main kept): []"). `docs/data/*` and the migrations' meta as above. No picture conflicted. `js-budget.json`, `nav.ts` and the copy-lint config merged with no conflict.
+- After the renumbering: 392 SQL files, 392 journal entries and 392 snapshots; indexes contiguous, journal times rising, the snapshot chain unbroken. 0390 and 0391 are byte for byte the clash check's 0384 and 0385 (so 0391 carries the `app.dispatch_deliver_apply()` fix). `pnpm db:generate` after each merge: "No schema changes, nothing to migrate". `05-database.md`'s 17 citations of R2's migrations read 0390 and 0391; F5's, DP1b's and AG3's citations are unchanged.
+- Typecheck right after each merge (`heavy.sh pnpm typecheck`): `Tasks: 12 successful, 12 total` both times.
+
+**What the merge required, fixed** (`dc96c30f4`): DP1b's privacy register (`packages/contracts/src/privacy/coverage.ts`) needs one entry per table, in name order. R2 adds five tables, each classified with `holds` (no side), as D2's dispatch child tables are:
+- `stock_return_lines` ("the items, quantities and decisions of a return"), `stock_return_serials` ("the serial numbers of a return and their decisions") and `stock_returns` ("goods coming back from a customer's dispatch or going back to a supplier"). None has a person-shaped column (no `account_id`, `site_id`, name or phone). The customer a return comes from is reached only through `dispatch_id`, and `dispatches` keeps the customer side (`tax_records`, in the copy's dispatches). `reason`, `cancel_reason` and `vehicle_no` are the staff's words about the goods and a vehicle's number.
+- `surplus_pool` (`STOCK`): items, bins, quantities and sources at zero value. `project_id` is not a person reference, and `note` is the staff's own.
+- `app.surplus_posting_scope` ("the transactions that may post leftover stock, within one transaction"), the same as D2's `app.dispatch_posting_scope`.
+- DP1b's erasure deletes no dispatch, project, serial or receipt (its `delete`s are of contacts, phones, activities, notes, intakes, documents, notices and visit offers), so R2's foreign keys to those tables with no delete action do not block an erasure. The contracts test `src/privacy` passes (13 tests), and the security suite's `privacy-coverage.test.ts` passes in part 3.
+
+**Redefinitions checked** (the last definition of each function on the merged tree before 0390, extracted and diffed with R2's)
+- No migration from 0384 to 0389 (F5, DP1b, AG3, H4) redefines any of R2's eight functions. Each still differs from its latest body only by R2's point:
+  - `app.dispatch_deliver_apply()` (F3's 0365): one change, completeness read from `app.order_line_delivered()` (delivered less returned) in place of the lateral sum. `app.dispatch_deliver()` is not in R2's migrations, so F3's 0365 body stands, and so does `app.dispatch_arrive()`.
+  - `app.stock_move()` (0261), `app.bins_guard()` (0231), `app.line_availability()` (0304), `app.dispatch_cancel()` (0306), `app.dispatch_depart()`, `app.dcr_pick_lines()` and `app.dcr_dispatch_stamp()` (0359): as in the J8 prep and the clash check.
+- The lead's list. R2 redefines none of these, so the head's latest body stands:
+  - the notice type checks: AG3's 0387, 32 kinds, `chief_briefing` last;
+  - `files_purpose_check`: J11's 0377;
+  - `app.file_purpose_grant()`: J11's 0378;
+  - `app.role_may_hold()`: AG3's 0388, which keeps every line of DP1's 0367 and adds `agents.briefing.write`;
+  - `app.platform_only_permissions()`: DP1's 0367.
+- DP1b's 0386 redefines `app.role_may_hold()`, the five `app.erase_privacy_*` definers and `app.privacy_export_records()`. R2 touches none of them. The `serials` entry (customer, kept for `stock_ledger`) still covers the serial columns R2's definers clear.
+- Checks and keys: 0390 creates R2's tables with their own checks and foreign keys and alters no existing table. No new migration touches `app.stock_reason_*`.
+- Shared lists, no key twice: `en.json`, `js-budget.json` and the copy-lint config (checked for duplicate keys in every object), `nav.ts` (73 ids, none twice), the command registry, the domain and contracts indexes, the reader-parity list and `users.ts` (R2's `RETURNS_JOURNEY` and H4's `INVENTORY_HOME_JOURNEY` apart; H4's journey hub is its own, so `labels.spec.ts`'s six labels, R2's leftover bin JS-01 among them, stand).
+
+**`integrate.sh` in four parts** (through `heavy.sh`, on 54340; logs `/home/user/shakti-wt/r2-prep-int1.log` to `r2-prep-int4.log`, each step's output beside its log)
+- **Part 1**, "install lint format copylint generated typecheck", on `dc96c30f4`: every step rc=0. `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`.
+  - Prettier: "All matched files use Prettier code style!"; no Prettier finding.
+  - `db:generate`: "No schema changes, nothing to migrate".
+  - Typecheck: `12 successful`, 0 cached.
+- **Part 2**, "unit": `=== INTEGRATION PARTIAL (unit)`, `Tasks: 12 successful, 12 total`, 0 cached.
+  - contracts 369, db 208, domain 4,174, web 1,571 passed and 1 skipped;
+  - ui 107, tokens 146, copy-lint 20, voice 51, voice-agent 36, tally-connector 68 passed and 1 skipped.
+- **Part 3**, "security dbverify": both rc=0. `=== INTEGRATION PARTIAL (security dbverify)`.
+  - db 3,125 (101 files), domain 2,522 (168 files), web 650 passed and 2 skipped (61 files). No flake rerun.
+  - `db:verify`: "every migration is applied as it is on disk".
+- **Part 4**, "audit build jsbudget gitleaks": `=== INTEGRATION FAILED`, on `jsbudget` alone. Audit rc=0 (6 moderate, already reviewed and ignored). Build rc=0. Gitleaks rc=0 (121 commits scanned, no leaks found).
+
+**Blocked on js-budget.** Ten pages are over. I did not edit `js-budget.json`; the lead raises the budgets. H4's prep head passed its own jsbudget step with these budgets (its last change to `js-budget.json` is `8be60583e`), so the excess is R2's on that head.
+
+| Page | Chunks | Raw kB | Gzip kB | Budget | Last measure in its reason |
+|---|---|---|---|---|---|
+| `/inventory/dispatch/[id]/pick` | 20 | 726.1 | **226.1** | 216 | 215.2 (R2's raise, 03-12-2026, before HP1) |
+| `/inventory/dispatch/[id]` | 19 | 722.2 | **224.9** | 224 | 223.4 (HP1's raise, before R2's return buttons and leftover stock) |
+| `/price-master` | 21 | 830.3 | **258.3** | 258 | 257.3 (HP1) |
+| `/inventory/valuation` | 21 | 813.0 | **253.3** | 253 | 252.2 (HP1) |
+| `/inventory/stock` | 21 | 807.8 | **251.2** | 251 | 250.2 (HP1) |
+| `/inventory/counts/[id]` | 18 | 716.5 | **219.2** | 219 | 218.2 (HP1) |
+| `/customers/[accountId]` | 18 | 678.2 | **208.1** | 208 | 207.7 (HP1) |
+| `/settings/lead-sources` | 18 | 665.8 | **206.0** | 206 | 195.6 (02-12-2026) |
+| `/settings/project-steps` | 17 | 659.7 | **204.0** | 204 | 193.7 (02-12-2026) |
+| `/settings/payment-terms` | 17 | 660.1 | **204.0** | 204 | 193.7 (02-12-2026) |
+
+- The two dispatch pages carry R2's leftover stock section, its Use leftover stock dialog and the return buttons, on top of HP1's help panel. The clash check measured 225.9 and 224.7 kB on the RP1b tip.
+- The other eight are pages R2 does not touch, 0.1 to 0.3 kB over: R2's two menu entries and its shared words in the shell, on the rounding.
+- R2's own pages pass, close to their budgets: `/inventory/surplus` 224.4 of 225, `/inventory/returns/[id]` 223.6 of 225, `/inventory/returns/new` 213.9 of 215, `/inventory/surplus/log` 213.8 of 215 and `/inventory/returns` 195.5 of 196. `/orders/[entityId]/[orderId]` is at 225.2 of 226.
+- Other pages within 0.2 kB, passing: `/inventory/stock/[entityId]/[itemId]` 257.9 of 258, `/leads` 256.0 of 256, `/admin/roles/[roleKey]` 203.0 of 203, `/settings/whatsapp-templates` 202.9 of 203, and `/inventory/reports`, `/projects/subsidy` and `/reports` 195.0 of 195.
+- `/leads`'s document budget (53 kB, checked by `leads.spec.ts`) was not measured: the journeys did not run.
+
+**To finish after the raise:** `origin/prep/h4-inventory-home` has moved to `6cd03b285` (AG3's report and H4's desktop-light and desktop-dark pictures). Take it in by a merge commit, run part 4 again, then the journeys and the Linux baselines of the three projects on fresh databases.
+
+**For the lead** (not changed here)
+- H4's stock on hand counts every bin's quantity in "on hand", surplus bins included, while "free" counts storage bins only. Leftover stock therefore shows in on hand at a hub but never as free. Values in H4's movements report come from each movement's own cost, so leftovers show at zero. The clash check's notes (J11's `warranty_starts_on`, FN6's job costs on a return, HP1's role guides, the phone returns list's headers) still stand.
+
+**Commits:** `6bb6c12f2`, `c4e7c02f7` and `1cf335a1e` (the three merges), `dc96c30f4` (the privacy register), and this entry ("report: r2-returns-surplus ahead-prep blocked"). All pushed to `prep/r2-returns-surplus` only.
+**Final tree** of `dc96c30f4`, on which every part ran: `b9d2d140ab90d74f3c8f29dd098298a9fb73f111`.
 
 ## Review
 
