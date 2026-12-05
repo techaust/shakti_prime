@@ -11,6 +11,8 @@ Never send a password, key or secret value; a screenshot of a settings page is c
 
 **The Phase 2 channels** (sections 12 to 18): WhatsApp, Exotel, LiveKit, the speech service and the Phase 2 agents run on dev and staging with sandbox accounts until the final phase; production has none of their settings, so its screens say the channel is not set up ([phase 2 design §2](../03-roadmap-appendix/phase2.md#2-decisions-for-the-owner), question 13). The Sentry alerts these sections name (`webhooks.failing`, `webhooks.backlog`, `whatsapp.quality_low`, `whatsapp.budget_high`, `ai.spend_high`, `ai.provider_failing`, `voice.spend_high`) email the owner like the alerts of §2 and §11, with counts and ids only.
 
+**The agents acting on their own** (sections 19 to 21): from Phase 6 an Executive may sign off one kind of an agent's action in one company to run without waiting for approval (Automatic, [phase 6 design §5](../03-roadmap-appendix/phase6.md#5-slices-in-detail)). The Sentry alerts these sections name (`agents.demoted`, `agents.eval_failed`) email the owner through the rule *Agent alerts* ([DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 8), with ids and codes only.
+
 ## Contents
 1. [The site is down](#1-the-site-is-down)
 2. [Updates are stuck or failing](#2-updates-are-stuck-or-failing)
@@ -30,6 +32,9 @@ Never send a password, key or secret value; a screenshot of a settings page is c
 16. [LiveKit is down: type instead of talking](#16-livekit-is-down-type-instead-of-talking)
 17. [The speech service is down](#17-the-speech-service-is-down)
 18. [The AI provider is down: people take the chats](#18-the-ai-provider-is-down-people-take-the-chats)
+19. [An agent is doing the wrong thing: stop it](#19-an-agent-is-doing-the-wrong-thing-stop-it)
+20. [An action went back to approval, or a sign-off was wrong](#20-an-action-went-back-to-approval-or-a-sign-off-was-wrong)
+21. [The agents' live check failed](#21-the-agents-live-check-failed)
 
 ## 1. The site is down
 1. Open `<site>/api/v1/health`. A 200 means the app is running; no answer means the deployment itself is down (go to step 3).
@@ -81,7 +86,7 @@ Dev and staging run on Supabase's free plan, which pauses a project that has see
 5. When the dashboard offers no restore, tell the developer (see *Who to tell*); never create a new project in its place without the owner's go-ahead.
 
 ## 8. The AI service is down or an agent has stopped
-Agents only file suggestions in the Agent Inbox; when they stop, nothing else stops, and people work their leads and queues as before. An Executive or a General Manager sees each agent on **Admin › Agents** (`/admin/agents`).
+Agents file suggestions in the Agent Inbox, and act on their own only on the kinds of action an Executive has signed off in a company (§20); when they stop, nothing else stops, and people work their leads, projects and queues as before. An Executive or a General Manager sees each agent on **Admin › Agents** (`/admin/agents`).
 - **What it looks like:** no new suggestions arrive. On **Admin › Agents** an agent shows **Stopped** (a kill switch), or its spending today has reached its daily limit (the company's or the group's, both apply), or the page says the AI service is not connected. In Vercel › **Logs**, `ai.breaker_opened` means the AI service failed five times in a minute and calls are paused for a minute.
 1. A stopped agent: let it run again on **Admin › Agents** if it was stopped by mistake; suggestions already in an inbox wait and can be approved once it runs.
 2. A limit reached: the agent starts again at midnight India time; an Executive may raise the limit on **Admin › Agents** if the day needs more.
@@ -200,7 +205,7 @@ Sarvam AI turns speech into text and text into speech; no second speech service 
 - **When it is back:** a new talk reads **Listening** and shows what is said under **What was said**; an audio file filed in the Knowledge Vault reaches its transcript; **Held-back updates** shows none of these updates.
 
 ## 18. The AI provider is down: people take the chats
-When Anthropic's service fails (§8 for the signs on Admin › Agents), every agent stops proposing: the WhatsApp Concierge, the Caller Co-pilot, the Triage agent, Ask the Business and the answers of Talk to Shakti. Automatic is not available until Phase 6, so no agent sends anything to a customer or changes a record without a person; the work goes on with people.
+When Anthropic's service fails (§8 for the signs on Admin › Agents), every agent stops proposing and acting: the WhatsApp Concierge, the Caller Co-pilot, the Triage agent, the Sizing & Quote agent, the Project Orchestrator, the Chief of Staff's briefing, Ask the Business and the answers of Talk to Shakti. An agent acts on its own only on a kind of action an Executive has signed off (§20), and none of those kinds sends anything to a customer, so nothing reaches a customer without a person; the work goes on with people.
 - **What it looks like:**
   - Sentry: `ai.provider_failing`, one issue per agent, when its runs recorded as unavailable in the last hour reach the threshold of DEPLOY §1 step 8. A store outage or an environment with no AI key raises it too, since those runs are recorded the same way: check Anthropic's status page in step 1. In Vercel › **Logs**, `ai.breaker_opened` (calls paused for a minute after five failures in a minute); **Admin › Agents** still shows each agent **Running**.
   - **Admin › Activity log**: runs end with "AI service not available".
@@ -217,3 +222,53 @@ When Anthropic's service fails (§8 for the signs on Admin › Agents), every ag
 5. Leave autonomy and the spending limits as they are; runs that failed are recorded as unavailable and nothing is run again by hand.
 - **Meanwhile:** customers get people's replies, more slowly; the welcome on a customer's first message still goes, since it is sent by the messaging system, not by the agent. No assistant draft reaches a customer without a person in any setting today.
 - **When it is back:** on **Admin › Agents** press **Let it run** for the Concierge (or **Let all agents run**). Chats handed to people stay with people until someone presses **Give back to assistant** on each. Check that the **Admin › Activity log** shows new runs without "AI service not available", that **Integration health** › **AI spend** shows **Spent today** rising, that a question on **Ask the Business** is answered, and that **Ask for a brief** gives a brief.
+
+## 19. An agent is doing the wrong thing: stop it
+An agent's suggestions or the actions it took on its own look wrong: the wrong person, the wrong quantity, a visit on the wrong day. Stop it first and find out why after; people carry on meanwhile.
+- **What it looks like:**
+  - In the **Agent Inbox**, suggestions that make no sense for the customer or project they name.
+  - Where a kind of action is signed off, the person it was for gets the notice "An agent acted on its own", and the record it changed is wrong.
+  - Every Executive gets "An agent needs approval again", and Sentry `agents.demoted` (§20), when someone undid one of its actions or too few of them were kept.
+  - **Admin › Activity log** lists what the agent did, under the agent's name.
+- **Who acts:** an Executive or a General Manager stops it; the person each action was for, or their manager, undoes it; an Executive reads why; the developer finds the cause.
+1. **Stop it.** On **Admin › Agents** (`/admin/agents`), choose the company at the top to stop it there, or **All companies** to stop it for the whole group, then press **Stop** in the agent's row, or **Stop all agents**. A stopped agent starts no new work: each run is recorded as "Stopped by a switch", so it neither suggests nor acts on its own. What it already put in the Agent Inbox waits there; while it is stopped those suggestions cannot be approved ("This agent is stopped, so its suggestions cannot be approved now."), but each can be rejected or dismissed.
+2. **Undo what it did**, on the record's own screen, by a person allowed to change it:
+   - a follow-up or callback task: the customer's page › the task › **Cancel task**;
+   - a fact of a lead it recorded: the lead's details › **Change details**, and set the fact back;
+   - who takes a new lead: on **Leads**, give the lead to the right person (**Assign lead**);
+   - a card linking a repeat enquiry to its open lead: **Not the same** on the card;
+   - a draft quote: open the quote › **Withdraw**;
+   - a site visit it proposed: on the **Schedule** board, the visit › **Cancel visit**, while it is still proposed;
+   - an alert that a project step is late: the project manager's notice › **Not needed: tell us why**.
+   Undoing an action it took on its own puts that kind of action back to approval at once in that company (§20). Asking a customer for documents, the morning briefing and WhatsApp replies are never done on its own, so there is nothing of theirs to undo.
+3. **Read why it did it** (an Executive): **Admin › Agents** › **Runs** (`/admin/agents/runs`), with the company chosen at the top; choose the agent and how the run ended, then **Read** on the run. It shows what the agent gave the AI, with phone and identity numbers hidden, and what the AI answered. Runs are kept 30 days.
+4. Tell the developer (see *Who to tell*) the agent, the company and the time of the run; never copy the run's text into a message. Leave the agent stopped until the developer says the cause is fixed.
+- **Meanwhile:** people do the agent's work themselves: callers set their own follow-ups, the sales team quotes from the sizing, project managers book their visits. Customers see no difference: no agent writes to a customer on its own.
+- **When it is fixed:** on **Admin › Agents** press **Let it run** (or **Let all agents run**). Check on **Runs** that new runs end as expected, and that its next suggestions in the Agent Inbox make sense.
+
+## 20. An action went back to approval, or a sign-off was wrong
+A kind of action an Executive signed off runs on its own in one company. It goes back to waiting for approval by itself when the nightly check finds that fewer than 90 % of its actions in the last 7 days were kept as it made them, or as soon as someone undoes one of them (`AGENT_DEFAULTS.demotion`, values for the owner to confirm).
+- **What it looks like:**
+  - Every Executive gets the notice "An agent needs approval again"; Sentry `agents.demoted` carries the agent, the kind of action, the cause and the company's number.
+  - On **Admin › Agents**, with the company chosen at the top, the kind of action under **What {agent} may do** reads "Went back to asking for approval on {date}", with the cause: "Too few of its recent actions were kept as it made them" or "A person undid one of its actions".
+- **Who acts:** an Executive.
+1. Read the line on **Admin › Agents**. From now on each of these suggestions waits in the Agent Inbox for approval, as before the sign-off; nothing else changes. Look at the undone or changed actions (§19, step 3) before anything else.
+2. **A sign-off that was wrong** but has not gone back yet: on **Admin › Agents**, choose the company at the top and set **Autonomy of {agent} for {action}** to **Needs approval**. It applies at once.
+3. **A new sign-off** follows the same rule as the first: in that company, at least 200 decisions in the last 90 days on suggestions that waited for approval, with at least 95 % approved without changes (a rejection counts as a decision). Only when the page reads "Its record meets the rule, so an Executive may let it do this on its own here." may the Executive press **Sign off** › **Let it act on its own**. Each sign-off is recorded in the Activity log; tell the developer, who records it in DECISIONS.
+- **Meanwhile:** suggestions wait in the Agent Inbox and are approved, changed or rejected there; customers see no difference.
+- **When it is settled:** the page reads "The agent does this on its own here, and tells the person it was for." after a new sign-off, or shows the autonomy chosen in step 2.
+
+## 21. The agents' live check failed
+Each night at two in the morning India time, and on a pull request that changes an agent's instructions, its test cases or its settings, the workflow *Agent evals* runs every agent's test cases against the live AI model ([TESTING §6](../09-testing.md#6-what-ci-runs)). It changes nothing in any environment; it measures.
+- **What it looks like:**
+  - Sentry `agents.eval_failed`, one issue per agent, with the agent's name (`triage`, `copilot`, `concierge`, `sizing`, `orchestrator`, `chief` or `command`, or `setup` when the run failed before the checks) and the run's number; never a line of the log.
+  - GitHub › **Actions** › *Agent evals*: the run is red. On a pull request, its check *Live agent evals* is red, and the merge workflow does not merge the pull request.
+- **Who acts:** the owner reads the alert and tells the developer; only the owner adds or replaces a secret.
+1. Open GitHub › **Actions** › *Agent evals* › the run with the alert's number. Its summary lists each agent as passed or failed, with one line per kind of action (the share of cases right, against 90 %) and its cost. The artifact `agent-evals-<run number>` keeps each agent's full log for 30 days.
+2. **`setup`**: the run stopped before the checks. "The repository secret ANTHROPIC_API_KEY is not set" means the owner adds it ([DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 4); a key the vendor refuses is replaced the same way. Then press **Run workflow** on *Agent evals*.
+3. **A nightly failure with no change merged since the last pass**: the AI model or the vendor changed. Leave every agent's instructions as they are and tell the developer with the run's address; no pull request that changes an agent's instructions merges until a run passes. When the agent's suggestions also look wrong, stop it (§19).
+4. **A pull request's failure**: the change made the agent worse; the developer changes the pull request, and it merges only once its run passes.
+5. Each agent's run is held to ₹50 of AI spending, so a night costs at most ₹350.
+- **Meanwhile:** the agents run as before in every environment.
+- **When it is back:** the next nightly run, or one started with **Run workflow**, is green; resolve the Sentry issues, and a later failure opens them again.
+
