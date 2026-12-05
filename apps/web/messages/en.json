@@ -239,6 +239,14 @@
     "incentive_accrual_missing": "We couldn't find this incentive. Refresh the page to see the month's statement.",
     "incentive_release_metric": "A payment can release only orders and kW. For calls and leads qualified, choose when HR confirms the month.",
     "incentive_slab_repeated": "Each slab needs its own percentage of the target. Change or remove the repeated one.",
+    "salary_sheet_month_open": "This month's sheet can be made from the 2nd of the next month, once every check-in of its last day is in.",
+    "salary_sheet_changed": "Someone made this month's sheet just now. Check the month again.",
+    "salary_sheet_inputs_changed": "The month's figures changed while the sheet was being made. Check the month again.",
+    "salary_sheet_payee_not_on_staff": "Someone paid an incentive this month is not on the staff list. Ask HR to add them under People, then make the sheet.",
+    "salary_sheet_reason_needed": "Say why this version replaces the one before it.",
+    "salary_sheet_missing": "We couldn't find this sheet. Refresh the page to see the month's versions.",
+    "salary_sheet_file_recorded": "This version's file is already stored. Refresh the page to download it.",
+    "salary_sheet_file_missing": "This version's file isn't stored yet. Choose Make the file again.",
     "list_cursor_invalid": "This list has changed since you opened it. Go back to its first page.",
     "playbook_conflict_open": "This rule clashes with a rule already approved. Resolve the clash first.",
     "playbook_check_pending": "We are still checking this rule against the approved ones. Try again in a minute.",
@@ -523,8 +531,6 @@
     "copilot_note_refused": "The Co-pilot's note was not kept, because it held something a note may not hold.",
     "copilot_brief_recent": "This lead already has a brief from the last hour. Use that one, or ask again later.",
     "copilot_summary_recorded": "This call already has its summary.",
-    "chief_briefing_recorded": "This company already has its morning briefing for today.",
-    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "copilot_lead_closed": "This lead is closed, so the Co-pilot does not write a brief for it.",
     "call_recording_pending": "The call recording is not ready yet. The Co-pilot reads it again in a few minutes.",
     "copilot_out_of_time": "The Co-pilot ran short of time on this call. It tries again in a moment.",
@@ -911,6 +917,14 @@
     "voice_command_missing": "This is no longer here. It may have been confirmed or put aside already.",
     "voice_command_transition_not_allowed": "This has already been confirmed or put aside.",
     "voice_command_group_hidden": "Shakti found choices for this in more than one company. Choose All companies at the top, then try again.",
+    "dcr_serials_none": "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered.",
+    "dcr_certificate_invalid": "A certificate number has up to 80 letters, numbers and the signs / _ . - with no spaces. Check the number and try again.",
+    "dcr_certificate_reason": "Say in a few words why the certificate number changes.",
+    "dcr_certificate_not_dcr_item": "This item is not a made-in-India (DCR) panel, so it takes no DCR certificate number. Check the item.",
+    "dcr_certificate_kept": "A recorded certificate number can't be removed. Record the correct number instead.",
+    "dcr_serials_count": "Choose between 1 and 200 serial numbers, each once.",
+    "dcr_certificate_missing": "A panel serial number has no DCR certificate number yet. Record the number from the panel's certificate.",
+    "dcr_serial_missing": "Some of these serial numbers are not in this company's stock records. Check the list and try again.",
     "privacy_request_missing": "We couldn't find this privacy case. Refresh the page and try again.",
     "privacy_subject_missing": "We couldn't find this person in this company. Check who the case is about and try again.",
     "privacy_received_in_future": "The day a case reached us can't be later than today. Check the date and try again.",
@@ -927,14 +941,6 @@
     "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
     "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
     "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
-    "dcr_serials_none": "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered.",
-    "dcr_certificate_invalid": "A certificate number has up to 80 letters, numbers and the signs / _ . - with no spaces. Check the number and try again.",
-    "dcr_certificate_reason": "Say in a few words why the certificate number changes.",
-    "dcr_certificate_not_dcr_item": "This item is not a made-in-India (DCR) panel, so it takes no DCR certificate number. Check the item.",
-    "dcr_certificate_kept": "A recorded certificate number can't be removed. Record the correct number instead.",
-    "dcr_serials_count": "Choose between 1 and 200 serial numbers, each once.",
-    "dcr_certificate_missing": "A panel serial number has no DCR certificate number yet. Record the number from the panel's certificate.",
-    "dcr_serial_missing": "Some of these serial numbers are not in this company's stock records. Check the list and try again.",
     "dispatch_arrive_delivery_only": "Only a delivery to the site can be recorded as arrived here.",
     "survey_transition_not_allowed": "This survey has already been submitted, so it can't be changed.",
     "survey_project_not_active": "This project is on hold or closed, so its survey can't be changed now.",
@@ -968,6 +974,39 @@
     "cmc_years_invalid": "Choose between 1 and 5 years for the renewal.",
     "cmc_transition_not_allowed": "Only a maintenance contract that is due or has ended can be renewed.",
     "feedback_daily_limit": "You've sent as much feedback as you can today. Please send more tomorrow.",
+    "stock_return_transition_not_allowed": "This return can't do that in its current status. Refresh the page to see where it stands.",
+    "return_missing": "We couldn't find this return. It may belong to another company. Refresh the page and try again.",
+    "return_dispatch_invalid": "Goods can come back only from a delivery or collection that has been delivered. Check the dispatch and try again.",
+    "return_receipt_invalid": "Goods can go back only from a goods receipt that still stands. Check the receipt and try again.",
+    "return_order_state": "This order is not partly or fully dispatched, so nothing can come back on it. Check the order's status.",
+    "return_order_closed": "This purchase order is closed. Raise a warranty claim with the supplier instead.",
+    "return_line_invalid": "A line of this return isn't right. Check each item, its quantity or its serial numbers and try again.",
+    "return_serial_invalid": "This serial number can't be returned here. Check that it belongs to this delivery or receipt and is not on another return.",
+    "return_exceeds_delivered": "That is more than the customer still holds from this delivery. Enter a smaller quantity.",
+    "return_exceeds_received": "That is more than this receipt brought in and has not gone back already. Enter a smaller quantity.",
+    "return_bin_invalid": "Choose a bin of this hub that is in use for this.",
+    "return_quarantine_bin_missing": "This hub has no quarantine bin. Add one in Hubs and bins, then try again.",
+    "return_dispose_exceeds": "That is more than is still to be decided on this line. Enter a smaller quantity.",
+    "return_note_required": "Say why it is being written off, in at least three characters.",
+    "surplus_bin_missing": "This hub has no bin for leftover stock. Add one in Hubs and bins, then try again.",
+    "surplus_source_invalid": "Leftovers can be logged only from a delivered dispatch, or from a confirmed order into a hub in use.",
+    "surplus_line_invalid": "A line of these leftovers isn't right. Check each item, its quantity or its serial numbers and try again.",
+    "surplus_serial_invalid": "This serial number can't be logged as a leftover here. Check that it went to this customer on a delivered dispatch.",
+    "surplus_exceeds_delivered": "That is more than was delivered and not yet brought back. Enter a smaller quantity.",
+    "surplus_lot_missing": "We couldn't find this leftover stock. Refresh the page and try again.",
+    "surplus_lot_not_available": "This leftover stock is no longer available. Refresh the page to see what is left.",
+    "surplus_lot_held": "Some of this leftover stock is held for a dispatch. Release it from the dispatch first.",
+    "surplus_exceeds_lot": "That is more than this leftover stock holds. Enter a smaller quantity.",
+    "surplus_reuse_exceeds": "That is more than this line still needs. Enter a smaller quantity.",
+    "surplus_dispatch_invalid": "Leftover stock can be added only to a delivery or collection still being picked.",
+    "surplus_serial_on_dispatch": "A serial number taken from leftover stock stays on the dispatch. Cancel the dispatch to put it back.",
+    "surplus_serial_on_return": "This serial number is on a return that is still open. Receive or cancel that return first.",
+    "stock_surplus_bin": "A bin for leftover stock takes stock only as leftovers, a count or an adjustment. Choose another bin.",
+    "stock_surplus_only": "Leftover stock is logged and used only from its own screens. Open Leftover stock to do this.",
+    "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return.",
+    "inventory_report_too_large": "This report has more than 10,000 rows to download. Narrow the filters, then try again.",
+    "chief_briefing_recorded": "This company already has its morning briefing for today.",
+    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company."
   },
   "auth": {
@@ -1085,6 +1124,7 @@
     "hrLeave": "Leave",
     "hrIncentives": "Incentives",
     "hrIncentiveRules": "Incentive rules",
+    "hrSalarySheets": "Salary sheet for the CA",
     "hrShifts": "Shifts",
     "hrHolidays": "Holidays",
     "hrLeaveTypes": "Leave types",
@@ -1109,7 +1149,10 @@
     "hrOffices": "Offices",
     "adminPrivacy": "Privacy",
     "financeJobCosts": "Job costs",
-    "projectsCmc": "CMC register"
+    "projectsCmc": "CMC register",
+    "inventoryReturns": "Returns",
+    "inventorySurplus": "Leftover stock",
+    "inventoryHome": "Inventory overview"
   },
   "shell": {
     "skipToContent": "Skip to main content",
@@ -1167,7 +1210,8 @@
       "addAsNewLead": "Add as new lead",
       "closeLabel": "Close the incoming call"
     },
-    "helpForScreen": "Help for this screen"
+    "helpForScreen": "Help for this screen",
+    "paletteSerial": "Serial of {item}"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -1219,6 +1263,7 @@
       "hrLeave": "Ask for leave and decide the leave waiting for you.",
       "hrIncentives": "What you earned each month, and for HR everyone's.",
       "hrIncentiveRules": "What each role earns against its monthly target.",
+      "hrSalarySheets": "Each month's days, leave, incentives and claims for the CA.",
       "hrShifts": "Working hours, lunch breaks and weekly days off.",
       "hrHolidays": "The holidays of each company.",
       "hrLeaveTypes": "The kinds of leave people can ask for.",
@@ -1243,7 +1288,10 @@
       "hrOffices": "The offices and hubs people check in at.",
       "adminPrivacy": "Privacy cases, incidents and the grievance officer",
       "financeJobCosts": "What each job cost against its budget, and what it earned.",
-      "projectsCmc": "The maintenance contracts of PM Surya Ghar installations, and the ones to renew"
+      "projectsCmc": "The maintenance contracts of PM Surya Ghar installations, and the ones to renew",
+      "inventoryReturns": "Take back goods from customers and send faulty goods back to suppliers.",
+      "inventorySurplus": "See leftover stock at each hub and use it on the next dispatch.",
+      "inventoryHome": "What waits on the stores today, figure by figure"
     },
     "progress": {
       "period": {
@@ -1279,30 +1327,6 @@
       "caller": "Caller",
       "queuesHeading": "Queues of your team",
       "rankBy": "Rank by"
-    },
-    "briefing": {
-      "heading": "This morning",
-      "listCaption": "What is waiting this morning",
-      "writtenAt": "Summary written at <at>{time}</at>",
-      "noSummary": "There is no written summary this morning. The figures below are up to date.",
-      "nothingWaiting": "Nothing is waiting on your team this morning.",
-      "since": "Oldest since {when}",
-      "firstLapses": "First lapses {when}",
-      "lapsedAt": "Lapsed at {when}",
-      "lapsed": "{count, plural, one {# has already lapsed} other {# have already lapsed}}",
-      "pastLimit": "{count, plural, one {# past its time limit} other {# past their time limit}}",
-      "noLimit": "No time limit is set",
-      "checks": {
-        "leads_unassigned": "{count, plural, one {# lead has no owner} other {# leads have no owner}}",
-        "quotes_expiring": "{count, plural, one {# quote runs out within a day} other {# quotes run out within a day}}",
-        "orders_credit_held": "{count, plural, one {# order is held for credit} other {# orders are held for credit}}",
-        "eway_lapsing": "{count, plural, one {# e-way bill on the road runs out soon} other {# e-way bills on the road run out soon}}",
-        "vouchers_waiting": "{count, plural, one {# Tally entry is waiting to be matched} other {# Tally entries are waiting to be matched}}"
-      },
-      "cash": "{amount} came in over the last 7 days",
-      "cashNoFloor": "No lowest amount is set",
-      "cashBelow": "Below the lowest amount of {floor}",
-      "cashAbove": "At or above the lowest amount of {floor}"
     },
     "manager": {
       "responseHeading": "First calls",
@@ -1399,6 +1423,30 @@
       "variance": "Material against budget",
       "incomplete": "{count, plural, =0 {Every job has a full budget.} one {# job has an incomplete budget.} other {# jobs have an incomplete budget.}}",
       "openJobCosts": "See each job"
+    },
+    "briefing": {
+      "heading": "This morning",
+      "listCaption": "What is waiting this morning",
+      "writtenAt": "Summary written at <at>{time}</at>",
+      "noSummary": "There is no written summary this morning. The figures below are up to date.",
+      "nothingWaiting": "Nothing is waiting on your team this morning.",
+      "since": "Oldest since {when}",
+      "firstLapses": "First lapses {when}",
+      "lapsedAt": "Lapsed at {when}",
+      "lapsed": "{count, plural, one {# has already lapsed} other {# have already lapsed}}",
+      "pastLimit": "{count, plural, one {# past its time limit} other {# past their time limit}}",
+      "noLimit": "No time limit is set",
+      "checks": {
+        "leads_unassigned": "{count, plural, one {# lead has no owner} other {# leads have no owner}}",
+        "quotes_expiring": "{count, plural, one {# quote runs out within a day} other {# quotes run out within a day}}",
+        "orders_credit_held": "{count, plural, one {# order is held for credit} other {# orders are held for credit}}",
+        "eway_lapsing": "{count, plural, one {# e-way bill on the road runs out soon} other {# e-way bills on the road run out soon}}",
+        "vouchers_waiting": "{count, plural, one {# Tally entry is waiting to be matched} other {# Tally entries are waiting to be matched}}"
+      },
+      "cash": "{amount} came in over the last 7 days",
+      "cashNoFloor": "No lowest amount is set",
+      "cashBelow": "Below the lowest amount of {floor}",
+      "cashAbove": "At or above the lowest amount of {floor}"
     }
   },
   "profile": {
@@ -2466,7 +2514,6 @@
       "quoteExpire": "Quotes past their validity marked as expired",
       "quotePdfAttach": "Quote document attached",
       "agentRunRecord": "Agent run recorded",
-      "chiefBriefingRecord": "Morning briefing written",
       "inboxApprove": "Suggestion approved",
       "inboxEdit": "Suggestion changed and approved",
       "inboxReject": "Suggestion rejected",
@@ -2720,6 +2767,9 @@
       "incentiveCopyPartner": "Partner's commission added to the incentives",
       "incentiveConfirmMonth": "Month's incentives confirmed",
       "incentiveCancel": "Partner's commission cancelled",
+      "salarySheetIssue": "Salary sheet made",
+      "salarySheetFileRecord": "Salary sheet file stored",
+      "salarySheetDownload": "Salary sheet downloaded",
       "promotionSignoff": "Agent allowed to act on its own",
       "demotionCheck": "Nightly check of agents acting on their own",
       "reversalNote": "Agent action undone",
@@ -2768,6 +2818,7 @@
       "voiceCommandPropose": "Spoken task waiting to be confirmed",
       "voiceCommandConfirm": "Spoken task confirmed",
       "voiceCommandDiscard": "Spoken task put aside",
+      "serialDcrCertificateSet": "Panel certificate number recorded",
       "privacyRequestLog": "Privacy case logged",
       "privacyRequestStart": "Privacy case started",
       "privacyRequestAnswer": "Privacy case answered",
@@ -2782,7 +2833,6 @@
       "privacyRequestErase": "Person's records erased",
       "privacyExportExpire": "Expired copy of records removed",
       "privacyFilesPurge": "Erased person's file removed from storage",
-      "serialDcrCertificateSet": "Panel certificate number recorded",
       "surveySave": "Survey answers saved",
       "surveySubmit": "Survey submitted",
       "surveyPhotoAdd": "Survey photo added",
@@ -2796,7 +2846,19 @@
       "cmcRenew": "Maintenance contract renewed",
       "cmcRemind": "Maintenance contract reminders checked",
       "feedbackSubmit": "Feedback sent",
-      "guideRequest": "Guide asked for"
+      "guideRequest": "Guide asked for",
+      "returnCreate": "Return recorded",
+      "returnUpdate": "Return changed",
+      "returnReceive": "Return received",
+      "returnDispose": "Returned goods decided",
+      "returnSend": "Return sent to the supplier",
+      "returnCancel": "Return cancelled",
+      "surplusLog": "Leftover stock logged",
+      "surplusReuse": "Leftover stock added to a dispatch",
+      "surplusUnhold": "Leftover stock taken off a dispatch",
+      "surplusScrap": "Leftover stock written off",
+      "inventoryReportExport": "Stock report downloaded",
+      "chiefBriefingRecord": "Morning briefing written"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -2911,7 +2973,6 @@
       "orderUnpaid": "Order owes again",
       "agentActionExecuted": "An agent acted on its own",
       "agentAutonomyDemoted": "An agent went back to asking for approval",
-      "chiefBriefingRecorded": "Morning briefing ready",
       "documentRequestCreated": "Customer asked for documents",
       "whatsappMediaChecked": "WhatsApp file checked",
       "documentIntakeRejected": "WhatsApp document rejected",
@@ -2930,7 +2991,15 @@
       "handoverKitReady": "Handover kit ready",
       "cmcReminderDue": "Maintenance year coming up",
       "feedbackSubmitted": "Feedback sent",
-      "visitCancelled": "Confirmed site visit cancelled"
+      "visitCancelled": "Confirmed site visit cancelled",
+      "returnReceived": "Return received",
+      "returnClosed": "Return closed",
+      "returnSent": "Return sent to the supplier",
+      "returnCancelled": "Return cancelled",
+      "surplusLogged": "Leftover stock logged",
+      "surplusReused": "Leftover stock used on a dispatch",
+      "surplusScrapped": "Leftover stock written off",
+      "chiefBriefingRecorded": "Morning briefing ready"
     },
     "sheet": {
       "title": "{action}",
@@ -3232,9 +3301,6 @@
       "unsourcedFigures": "Figures left out because no record shows them",
       "askMessages": "Questions in it",
       "noteKind": "Kind of note",
-      "briefingDate": "Briefing for",
-      "checks": "Checks read",
-      "narrativeLength": "Length of the summary",
       "copilotBriefRequested": "Brief asked for",
       "occasion": "Sent for",
       "milestone": "Customer update",
@@ -3365,6 +3431,10 @@
       "accrualCount": "Incentives worked out",
       "releasedCount": "Incentives released",
       "slabCount": "Slabs",
+      "sheetReason": "Why a new version",
+      "peopleCount": "People",
+      "runCount": "Payment runs taken",
+      "fileStored": "File stored",
       "reimbursementTotal": "Total paid",
       "lastAlterId": "Last Tally change read",
       "vouchersNew": "New Tally records",
@@ -3480,6 +3550,7 @@
       "reviewNote": "Note on the review",
       "readings": "Readings offered",
       "confirmedAt": "Visit confirmed at",
+      "dcrCertificateNo": "DCR certificate number",
       "requestKind": "Asked for",
       "subjectKind": "About",
       "receivedOn": "Received on",
@@ -3501,7 +3572,6 @@
       "keptRecords": "Kinds of record kept",
       "stepsRecorded": "Steps recorded",
       "bytesPending": "Still to be removed from storage",
-      "dcrCertificateNo": "DCR certificate number",
       "surveyState": "Survey status",
       "surveyFields": "Survey answers changed",
       "requirementCode": "Counts as",
@@ -3514,7 +3584,24 @@
       "cmcEndsOn": "Maintenance ends",
       "cmcRemindedYear": "Maintenance year reminded",
       "helpScreen": "Screen",
-      "characters": "Length in characters"
+      "characters": "Length in characters",
+      "returnState": "Return status",
+      "returnKind": "Kind of return",
+      "returnNo": "Return number",
+      "returnReason": "Why it came back",
+      "returnDecision": "What was decided",
+      "surplusState": "Leftover stock",
+      "scrapReason": "Why it was written off",
+      "inventoryReport": "Stock report",
+      "hubId": "Hub",
+      "belowReorder": "Below reorder level only",
+      "noMovement": "Without movement only",
+      "movementReason": "Kind of movement",
+      "ordersView": "Purchase orders shown",
+      "withValues": "Values included",
+      "briefingDate": "Briefing for",
+      "checks": "Checks read",
+      "narrativeLength": "Length of the summary"
     },
     "values": {
       "percent": "{value}%",
@@ -3983,6 +4070,42 @@
       },
       "helpScreen": {
         "general": "A screen outside the menu"
+      },
+      "returnState": {
+        "draft": "Being prepared",
+        "received": "Received",
+        "closed": "Closed",
+        "sent": "Sent to the supplier",
+        "cancelled": "Cancelled"
+      },
+      "returnKind": {
+        "customer": "From a customer",
+        "supplier": "To a supplier"
+      },
+      "returnDecision": {
+        "storage": "Back to storage",
+        "surplus": "To leftover stock",
+        "scrapped": "Written off"
+      },
+      "surplusState": {
+        "available": "Available",
+        "held": "Held for a dispatch",
+        "reused": "Used on a dispatch",
+        "scrapped": "Written off"
+      },
+      "inventoryReport": {
+        "stock_on_hand": "Stock on hand",
+        "movements": "Stock movements",
+        "ageing": "Stock ageing",
+        "backorders": "Backorders",
+        "purchase_orders": "Purchase orders and receipts"
+      },
+      "poReportView": {
+        "vendors": "By vendor",
+        "overdue": "Overdue orders",
+        "reorder_alerts": "Reorder alerts",
+        "awaiting_approval": "Orders waiting for approval",
+        "received_today": "Goods received today"
       }
     }
   },
@@ -5311,6 +5434,7 @@
       "arrival_photo": "Photo of the material at the site",
       "challan_pdf": "Delivery challan",
       "discom_pack_pdf": "Pack for the electricity company",
+      "salary_sheet": "Salary sheet for the CA",
       "privacy_export": "Copy of a person's records",
       "handover_kit_pdf": "Handover kit",
       "role_guide": "One-page guide"
@@ -5886,7 +6010,6 @@
       "calls_process": "Record how a placed call went and keep its recording",
       "knowledge_ask": "Ask the Business questions",
       "agents_note_write": "Write call briefs and call summaries",
-      "agents_briefing_write": "Write the morning briefing",
       "sales_quote_accept_remote": "Accept a quote the customer accepted on WhatsApp",
       "voice_session_record": "Record how long a Talk to Shakti session lasted and what it cost",
       "messaging_media_expire": "Remove WhatsApp photos and files after the time they are kept",
@@ -5917,7 +6040,8 @@
       "privacy_write": "Answer people's privacy cases, erase their records, and record privacy incidents",
       "privacy_export_build": "Prepare the copy of a person's records they asked to see",
       "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
-      "help_feedback_read": "Read the feedback people send from the help panel"
+      "help_feedback_read": "Read the feedback people send from the help panel",
+      "agents_briefing_write": "Write the morning briefing"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -6636,11 +6760,11 @@
       "whatsappReply": "Reply to a customer on WhatsApp",
       "qualificationSet": "Record details the customer gave",
       "templateRequest": "Send a WhatsApp follow-up",
-      "briefingCompose": "Write the morning briefing",
       "quoteCreate": "Make a draft quote from a sizing",
       "slotPropose": "Propose a site visit for a project step",
       "documentsRequest": "Ask the customer for missing documents",
-      "slaAlert": "Tell a project manager a step is late"
+      "slaAlert": "Tell a project manager a step is late",
+      "briefingCompose": "Write the morning briefing"
     },
     "fields": {
       "dueAt": "Due",
@@ -6842,9 +6966,6 @@
       "unknown_directive": "It named a Playbook rule it was not given",
       "reply_not_fixed_form": "Its reply named no Playbook rule and was not one of the set replies",
       "callback_outside_hours": "It asked for a callback outside calling hours",
-      "amount_in_answer": "Its answer named an amount of money",
-      "cost_in_answer": "Its answer spoke of a price, cost or discount",
-      "text_has_other_script": "It was written in another script",
       "fact_out_of_bounds": "It gave a lead detail outside the allowed range",
       "text_too_long": "Its note was longer than allowed",
       "task_outside_hours": "It set a follow-up outside calling hours",
@@ -6853,8 +6974,11 @@
       "choice_not_offered": "It named an item or kit that was not offered",
       "quantity_out_of_bounds": "It gave a quantity outside what the sizing allows",
       "line_out_of_sizing_bounds": "Its lines did not match the sizing",
+      "amount_in_answer": "Its answer named an amount of money",
+      "cost_in_answer": "Its answer spoke of a price, cost or discount",
       "quote_not_possible": "The quote it proposed could not be made",
-      "unknown_slot": "It chose a visit time that was not offered"
+      "unknown_slot": "It chose a visit time that was not offered",
+      "text_has_other_script": "It was written in another script"
     },
     "shadow": {
       "title": "What the Triage agent proposed",
@@ -7304,7 +7428,6 @@
       "eway_bill_lapsed": "An e-way bill on the road has lapsed",
       "agent_acted": "An agent did something on its own",
       "agent_demoted": "An agent went back to asking for approval",
-      "chief_briefing": "Your morning briefing is ready",
       "project_step_late": "A project step is late",
       "cmc_year_due": "A year of maintenance starts soon on an installation",
       "cmc_ending": "A maintenance contract ends soon",
@@ -7312,7 +7435,8 @@
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
       "qc_rejected": "A quality check you sent was turned down",
-      "material_dispatched": "Material for your project is on its way"
+      "material_dispatched": "Material for your project is on its way",
+      "chief_briefing": "Your morning briefing is ready"
     },
     "settings": {
       "title": "Notification settings",
@@ -7560,10 +7684,6 @@
       "title": "An agent needs approval again",
       "body": "An agent went back to asking for approval for one kind of action. Tap to open the agent settings and see why."
     },
-    "chief_briefing": {
-      "title": "Your morning briefing is ready",
-      "body": "What is waiting on your team this morning. Tap to open your home page."
-    },
     "project_step_late": {
       "title": "A project step is late",
       "body": "A step of a project has run past its days. Tap to see the project."
@@ -7595,6 +7715,10 @@
     "material_dispatched": {
       "title": "Material on its way",
       "body": "Material for a project of yours has left the store. Tap to open the project."
+    },
+    "chief_briefing": {
+      "title": "Your morning briefing is ready",
+      "body": "What is waiting on your team this morning. Tap to open your home page."
     }
   },
   "orders": {
@@ -8942,7 +9066,9 @@
       "reverseIntro": "Its goods leave stock and the order expects them again. Say why, for the record.",
       "reason": "Reason",
       "reverseConfirm": "Reverse receipt",
-      "reversedToast": "Receipt {number} reversed."
+      "reversedToast": "Receipt {number} reversed.",
+      "returnToSupplier": "Return to supplier",
+      "returnLabel": "Return to supplier, receipt {number}"
     }
   },
   "inventory": {
@@ -10551,6 +10677,144 @@
     }
   },
   "hr": {
+    "salarySheets": {
+      "title": "Salary sheet for the CA",
+      "intro": "Each month's days, leave, time beyond the shift, incentives and reimbursed claims for every person, made once the month is over. The CA works out pay, PF, ESI and TDS from it.",
+      "choose": "Choose the company",
+      "company": "Company",
+      "show": "Show",
+      "monthsHeading": "Months",
+      "monthsCaption": "The company's months, newest first",
+      "noMonths": "No months to show yet. The list starts with the month the company's first person joined.",
+      "notMade": "Not made yet",
+      "versionNumber": "Version {version}",
+      "fileStored": "File stored",
+      "fileMissing": "File not stored",
+      "firstPage": "Back to the first page",
+      "showEarlier": "Show earlier months",
+      "nextPage": "Next 50 people",
+      "columns": {
+        "month": "Month",
+        "version": "Version",
+        "madeBy": "Made by",
+        "madeOn": "Made on",
+        "people": "People",
+        "file": "File",
+        "make": "Make a sheet",
+        "reason": "Why a new version",
+        "name": "Person",
+        "scheduledDays": "Working days",
+        "daysPresent": "Present",
+        "lateDays": "Late",
+        "halfDays": "Half days",
+        "absentDays": "Absent",
+        "paidLeaveDays": "Paid leave",
+        "unpaidLeaveDays": "Unpaid leave",
+        "holidays": "Holidays",
+        "weeklyOffDays": "Weekly days off",
+        "undecidedDays": "Not yet decided",
+        "extraTime": "Time beyond the shift",
+        "dayOffWorkedDays": "Days off worked",
+        "incentiveAmount": "Incentives",
+        "claimCount": "Claims paid",
+        "reimbursedAmount": "Amount reimbursed"
+      },
+      "monthTitle": "Salary sheet for {month}",
+      "monthIntro": "{company}. Check the month, then make the sheet for the CA.",
+      "backToMonths": "All months",
+      "makeHeading": "Make the sheet",
+      "makeIntro": "Check the month first. Once made, the sheet is never changed: a correction is made as the next version.",
+      "makeNextIntro": "Version {version} is the current one. If something changed since, make the next version and send it to the CA in its place.",
+      "monthRunning": "You can check this month now. Its sheet can be made from the 2nd of the next month, once every check-in of its last day is in.",
+      "check": "Check the month",
+      "make": "Make the sheet",
+      "makeLabel": "Make the sheet for {month}",
+      "makeVersion": "Make version {version}",
+      "checkHeading": "{month} as it stands now",
+      "peopleCount": "{count, plural, one {# person} other {# people}} on the sheet.",
+      "peopleChanged": "{count, plural, one {# person} other {# people}} on the sheet. {changed, plural, =0 {Nobody has changed} one {# person has changed} other {# people have changed}} since version {version}.",
+      "peopleCaption": "Each person's figures for {month}",
+      "noPeople": "Nobody was on the staff list or paid in this month.",
+      "joinedOn": "Joined on {date}",
+      "leftOn": "Left on {date}",
+      "notEmployed": "Paid this month, not employed in it",
+      "noShiftSet": "No shift set",
+      "changedSince": "Changed since version {version}",
+      "warnings": {
+        "label": "What to look at before making the sheet",
+        "none": "Nothing to look at before making the sheet.",
+        "refuses": "Stops the sheet",
+        "lookAt": "Look at this",
+        "payeesNotOnStaff": "{count, plural, one {This person was} other {These people were}} paid an incentive this month but {count, plural, one {is} other {are}} not on the staff list: {names}. Add them under People before making the sheet.",
+        "undecided": "{count, plural, one {# person has} other {# people have}} a check-in still waiting for review. Those days show as not yet decided.",
+        "noShift": "{count, plural, one {# person has} other {# people have}} no shift set. Their days are counted against the standard working day.",
+        "waitingCorrections": "{count, plural, one {# correction of a day is} other {# corrections of a day are}} still waiting for a decision."
+      },
+      "versionsHeading": "Versions",
+      "versionsCaption": "The versions made for {month}, newest first",
+      "noVersions": "No sheet made for this month yet.",
+      "firstVersion": "First version",
+      "download": "Download",
+      "downloadLabel": "Download version {version}",
+      "makeFile": "Make the file again",
+      "makeFileLabel": "Make the file of version {version} again",
+      "fileMade": "The file of version {version} is stored. You can download it now.",
+      "made": "Version {version} is made and its file is stored.",
+      "madeNoFile": "Version {version} is made, but its file was not stored. Choose Make the file again.",
+      "makeDialog": {
+        "title": "Make the sheet for {month}",
+        "titleVersion": "Make version {version} for {month}",
+        "intro": "The sheet takes the month's figures as they stand now and is never changed afterwards.",
+        "introVersion": "Version {version} takes the month's figures as they stand now and replaces version {previous} for the CA.",
+        "reason": "What changed",
+        "reasonHelper": "The CA reads this on the sheet. Use 3 to 300 characters.",
+        "reasonInvalid": "Write what changed in 3 to 300 characters.",
+        "submit": "Make the sheet"
+      },
+      "file": {
+        "fileName": "{company} salary inputs {month} version {version}",
+        "sheetName": "Salary inputs",
+        "claimsSheetName": "Reimbursed claims",
+        "company": "Company",
+        "month": "Month",
+        "version": "Version",
+        "madeOn": "Made on",
+        "madeBy": "Made by",
+        "workingDays": "Standard working days in a month",
+        "replaces": "Replaces version {version}",
+        "noShift": "No shift set",
+        "totals": "Total",
+        "columns": {
+          "name": "Person",
+          "office": "Office",
+          "joinedOn": "Joined on",
+          "leftOn": "Left on",
+          "shift": "Shift",
+          "scheduledDays": "Working days",
+          "daysPresent": "Days present",
+          "lateDays": "Late days",
+          "halfDays": "Half days",
+          "absentDays": "Absent days",
+          "paidLeaveDays": "Paid leave days",
+          "unpaidLeaveDays": "Unpaid leave days",
+          "holidays": "Holidays",
+          "weeklyOffDays": "Weekly days off",
+          "undecidedDays": "Days not yet decided",
+          "extraTime": "Time beyond the shift",
+          "dayOffWorkedDays": "Days worked on a day off",
+          "incentiveAmount": "Incentives released",
+          "claimCount": "Claims reimbursed",
+          "reimbursedAmount": "Amount reimbursed"
+        },
+        "claimColumns": {
+          "name": "Person",
+          "submittedOn": "Submitted on",
+          "approvedOn": "Approved on",
+          "runMonth": "Paid with the month",
+          "total": "Total"
+        }
+      }
+    },
     "none": "None",
     "onStaff": "On the staff",
     "left": "Left",
@@ -13272,5 +13536,378 @@
     "feedbackSent": "Thank you. Your feedback was sent to the Executives.",
     "feedbackEmpty": "Write your feedback before sending it.",
     "feedbackTooLong": "Feedback can be up to {max} characters. Shorten it and send it again."
+  },
+  "returns": {
+    "title": "Returns",
+    "intro": "Goods customers send back after delivery, and goods going back to suppliers. Record a customer return from a delivered dispatch, and a supplier return from a receipt.",
+    "companies": "Companies",
+    "sections": "Returns by stage",
+    "kindFilter": "Kind of return",
+    "views": {
+      "open": "Open",
+      "done": "Done",
+      "cancelled": "Cancelled"
+    },
+    "kindFilters": {
+      "all": "All",
+      "customer": "From customers",
+      "supplier": "To suppliers"
+    },
+    "empty": {
+      "open": "No return is open.",
+      "done": "No return is done yet.",
+      "cancelled": "No return was cancelled."
+    },
+    "columns": {
+      "return": "Return",
+      "from": "From",
+      "hub": "Hub",
+      "qty": "Quantity",
+      "state": "Status",
+      "made": "Made"
+    },
+    "number": "Return {number}",
+    "kinds": {
+      "customer": "From a customer",
+      "supplier": "To a supplier"
+    },
+    "fromDispatch": "Dispatch {number}",
+    "fromReceipt": "Receipt {number}",
+    "lineQty": "{qty} on {lines, plural, one {# line} other {# lines}}",
+    "states": {
+      "draft": "Being prepared",
+      "received": "Received",
+      "closed": "Closed",
+      "sent": "Sent to the supplier",
+      "cancelled": "Cancelled"
+    },
+    "recordReturn": "Record a return",
+    "sheet": {
+      "title": "Return",
+      "heading": "Return {number}",
+      "intro": "What came back or is going back, and what was decided of each line.",
+      "back": "Back to returns",
+      "kind": "Kind",
+      "from": "From",
+      "order": "Order",
+      "customer": "Customer",
+      "hidden": "Not shown to you",
+      "purchaseOrder": "Purchase order",
+      "vendor": "Vendor",
+      "hub": "Hub",
+      "reason": "Why",
+      "value": "Value at the receipt’s rate",
+      "vehicle": "Vehicle",
+      "ewayBill": "E-way bill",
+      "made": "Made",
+      "received": "Received",
+      "closed": "Closed",
+      "sent": "Sent",
+      "cancelReason": "Why it was cancelled",
+      "linesCaption": "Lines of the return",
+      "item": "Item",
+      "qty": "Quantity",
+      "bin": "Bin",
+      "decided": "Decided",
+      "serials": "Serials: {serials}",
+      "noBin": "Not yet in a bin",
+      "decisions": "To storage {storage}, to leftover stock {surplus}, written off {scrapped}"
+    },
+    "decisions": {
+      "storage": "Back to storage",
+      "surplus": "To leftover stock",
+      "scrapped": "Written off"
+    },
+    "actions": {
+      "receive": "Receive",
+      "send": "Send to supplier",
+      "decide": "Decide {item}",
+      "cancel": "Cancel return",
+      "receiveTitle": "Receive return {number}",
+      "receiveIntro": "The goods go into the hub’s quarantine bin until you decide each line, and anything that went out as leftover stock goes back to leftover stock. The order is owed these goods again.",
+      "receiveConfirm": "Receive",
+      "received": "Return {number} received.",
+      "sendTitle": "Send return {number}",
+      "sendIntro": "The goods leave for the supplier. Above the e-way bill limit, enter the e-way bill, its validity and the vehicle.",
+      "sendConfirm": "Send",
+      "sent": "Return {number} sent to the supplier.",
+      "vehicle": "Vehicle number",
+      "vehicleHelper": "As on the number plate, such as MH15AB1234.",
+      "ewbNo": "E-way bill number",
+      "ewbNoHelper": "Twelve digits, from Tally or the e-way bill portal.",
+      "ewbValidUntil": "E-way bill valid until",
+      "cancelTitle": "Cancel return {number}",
+      "cancelIntro": "Nothing has moved yet. Say why the return is cancelled.",
+      "cancelConfirm": "Cancel return",
+      "cancelled": "Return {number} cancelled.",
+      "reason": "Why",
+      "decideTitle": "Decide {item}",
+      "decideIntro": "{left} still to decide. Send it back to storage, keep it as leftover stock at no value, or write it off.",
+      "decideConfirm": {
+        "storage": "Move to storage",
+        "surplus": "Keep as leftover",
+        "scrapped": "Write off"
+      },
+      "decided": "{item} decided.",
+      "decision": "What to do",
+      "serials": "Serial numbers",
+      "qty": "Quantity",
+      "bin": "Storage bin",
+      "writeOffReason": "Why it is written off"
+    },
+    "form": {
+      "title": "Record a return",
+      "customerHeading": "Return from dispatch {number}",
+      "supplierHeading": "Return to the supplier from receipt {number}",
+      "customerIntro": "Enter what the customer sends back. When you receive it, it comes into {hub}’s quarantine bin, and anything that went out as leftover stock goes back to leftover stock.",
+      "supplierIntro": "Enter what goes back to the supplier from {hub}.",
+      "closed": {
+        "customer": "Goods can come back only from a delivery or collection that has been delivered.",
+        "supplier": "Goods can go back only from a receipt that still stands, on a purchase order not yet closed."
+      },
+      "available": "Up to {qty} can come back.",
+      "serials": "Serial numbers",
+      "serialsHelper": "Scan or type each serial number that comes back.",
+      "qty": "Quantity",
+      "qtyHelper": "Leave empty when none of it comes back.",
+      "bin": "From bin",
+      "reason": "Why it comes back",
+      "reasonHelper": "At least three characters.",
+      "nothing": "Enter a quantity or a serial number on at least one line.",
+      "createCustomer": "Record return",
+      "createSupplier": "Record return"
+    },
+    "surplus": {
+      "title": "Leftover stock",
+      "intro": "Material a job did not use, kept apart at no value. A later dispatch of the same item can take it.",
+      "logHeading": "Log leftovers",
+      "dispatchNo": "Dispatch number",
+      "dispatchNoHelper": "The delivered dispatch the leftovers came back from.",
+      "logLeftovers": "Log leftovers",
+      "sections": "Leftover stock by status",
+      "caption": "Leftover stock",
+      "columns": {
+        "item": "Item",
+        "hub": "Hub",
+        "qty": "Quantity",
+        "source": "From",
+        "state": "Status",
+        "actions": "Actions"
+      },
+      "empty": {
+        "available": "No leftover stock is available.",
+        "held": "No leftover stock is held for a dispatch.",
+        "reused": "No leftover stock has been used yet.",
+        "scrapped": "No leftover stock has been written off."
+      },
+      "writeOff": "Write off",
+      "writeOffLabel": "Write off leftover {item}",
+      "writeOffTitle": "Write off leftover {item}",
+      "writeOffIntro": "{qty} at {hub}. It leaves the leftover stock for good.",
+      "writeOffConfirm": "Write off",
+      "writtenOff": "Leftover {item} written off.",
+      "qty": "Quantity",
+      "reason": "Why it is written off"
+    },
+    "surplusStates": {
+      "available": "Available",
+      "held": "Held for a dispatch",
+      "reused": "Used on a dispatch",
+      "scrapped": "Written off"
+    },
+    "sources": {
+      "dispatch": "A dispatch",
+      "order": "An order",
+      "return": "A return",
+      "count": "A stock count",
+      "adjustment": "An adjustment"
+    },
+    "log": {
+      "title": "Log leftovers",
+      "heading": "Leftovers from dispatch {number}",
+      "intro": "Enter what came back unused. It goes into {hub}’s bin for leftover stock, at no value.",
+      "noDispatch": "No delivered dispatch has the number {number}. Check the number on the challan.",
+      "notDelivered": "Leftovers can be logged only from a delivery or collection that has been delivered.",
+      "serials": "Serial numbers",
+      "serialsHelper": "Scan or type each serial number that came back.",
+      "qty": "Quantity",
+      "qtyHelper": "Up to {qty}. Leave empty when none came back.",
+      "note": "Note",
+      "nothing": "Enter a quantity or a serial number for at least one item.",
+      "submit": "Log leftovers"
+    },
+    "leftovers": {
+      "heading": "Leftover stock",
+      "intro": "Leftover stock of these items, kept at no value. Use it on this dispatch in place of reserved stock.",
+      "atHub": "{qty} at {hub}",
+      "held": "{qty} taken for this dispatch",
+      "use": "Use leftover stock",
+      "useLabel": "Use leftover stock for {item}",
+      "putBack": "Put back",
+      "putBackLabel": "Put back leftover {item}",
+      "putBackDone": "Leftover {item} put back.",
+      "putBackFailed": "We couldn’t put the leftover stock back. Refresh the page and try again.",
+      "useTitle": "Use leftover {item}",
+      "useIntro": "{open} still to pick on this line. The same quantity of its reserved stock is freed for other orders.",
+      "useConfirm": "Use leftover stock",
+      "used": "{qty} of leftover {item} taken for this dispatch.",
+      "lotQty": "Lot of {qty}"
+    },
+    "order": {
+      "heading": "Returns and leftover stock",
+      "returnFrom": "Return from dispatch {number}",
+      "leftoversIntro": "Leftover stock of this order’s items, which its next dispatch can take:",
+      "leftover": "{item}: {qty} at {hub}"
+    }
+  },
+  "inventoryHome": {
+    "title": "Inventory overview",
+    "intro": "What waits on the stores today, for each company. Open a figure to see its list.",
+    "groups": {
+      "dispatch": "Dispatch",
+      "purchasing": "Purchasing",
+      "counts": "Stock counts",
+      "claims": "Warranty claims",
+      "health": "Stock health"
+    },
+    "figures": {
+      "toPick": "Dispatches to pick",
+      "ready": "Ready to leave",
+      "ewayLapsing": "E-way bills running out",
+      "reorderAlerts": "Reorder alerts",
+      "awaitingApproval": "Orders waiting for approval",
+      "overdueOrders": "Purchase orders overdue",
+      "receiptsToday": "Goods received today",
+      "countsOpen": "Stock counts not started",
+      "countsCounting": "Stock counts being counted",
+      "countsInReview": "Stock counts in review",
+      "claimsRaised": "Claims raised",
+      "claimsSerialIdentified": "Claims with the serial identified",
+      "claimsReplacementIssued": "Claims with a replacement given",
+      "supplierClaims": "Claims with the supplier",
+      "belowReorder": "Below reorder level",
+      "noMovement": "No movement in {days} days",
+      "inQuarantine": "Held in quarantine"
+    },
+    "hiddenByCount": "Some shelves are being counted. Their stock is left out until the count ends.",
+    "loading": "Reading stock health",
+    "reportsLink": "Stock reports",
+    "views": "Home views",
+    "ownView": "Overview",
+    "inventoryView": "Inventory"
+  },
+  "inventoryReports": {
+    "title": "Stock reports",
+    "intro": "Stock, movements, ageing, backorders and purchase orders, one company at a time.",
+    "library": "Reports",
+    "entries": {
+      "stock_on_hand": {
+        "title": "Stock on hand",
+        "line": "What each hub holds of each item, by category, with what is free and in quarantine."
+      },
+      "movements": {
+        "title": "Stock movements",
+        "line": "How much moved for each reason in a period, and each movement of one reason."
+      },
+      "ageing": {
+        "title": "Stock ageing",
+        "line": "Each item held, with its last movement and the days since, oldest first."
+      },
+      "backorders": {
+        "title": "Backorders",
+        "line": "What confirmed orders still wait for, oldest first, with the date stock is expected."
+      },
+      "purchase_orders": {
+        "title": "Purchase orders and receipts",
+        "line": "Orders made in a period against what was received, for each vendor, and the orders and receipts the overview counts."
+      },
+      "valuation": {
+        "title": "Stock value",
+        "line": "What the stock was worth at the end of a day, at its own costs."
+      }
+    },
+    "filters": "Filters",
+    "company": "Company",
+    "hub": "Hub",
+    "allHubs": "All hubs",
+    "category": "Category",
+    "allCategories": "All categories",
+    "binKind": "Kind of bin",
+    "allBinKinds": "All kinds of bin",
+    "which": "Items",
+    "allItems": "All items",
+    "belowReorderOnly": "Below reorder level only",
+    "noMovementOnly": "No movement in {days} days only",
+    "from": "From",
+    "to": "To",
+    "reason": "Kind of movement",
+    "allReasons": "Each kind, counted",
+    "view": "Show",
+    "views": {
+      "vendors": "Each vendor",
+      "overdue": "Overdue orders",
+      "reorder_alerts": "Reorder alerts",
+      "awaiting_approval": "Waiting for approval",
+      "received_today": "Goods received today"
+    },
+    "apply": "Show report",
+    "columns": {
+      "code": "Code",
+      "item": "Item",
+      "category": "Category",
+      "hub": "Hub",
+      "unit": "Unit",
+      "onHand": "On hand",
+      "reserved": "Reserved",
+      "free": "Free",
+      "inQuarantine": "In quarantine",
+      "reorderLevel": "Reorder level",
+      "onOrder": "On order",
+      "reason": "Kind of movement",
+      "movements": "Movements",
+      "items": "Items",
+      "valueIn": "Value in",
+      "valueOut": "Value out",
+      "movedAt": "Date",
+      "qty": "Quantity",
+      "serial": "Serial",
+      "from": "From",
+      "to": "To",
+      "value": "Value",
+      "hubs": "Hubs",
+      "lastMoved": "Last movement",
+      "daysSince": "Days since",
+      "noMovement": "No movement",
+      "waiting": "Waiting",
+      "since": "Waiting since",
+      "order": "Order",
+      "expected": "Expected",
+      "vendor": "Vendor",
+      "orders": "Orders",
+      "lines": "Lines",
+      "linesReceived": "Received in full",
+      "linesPart": "Part received",
+      "linesOpen": "Nothing received",
+      "overdue": "Overdue",
+      "ordered": "Value ordered",
+      "received": "Value received",
+      "status": "Status",
+      "receipt": "Receipt",
+      "receivedAt": "Time received",
+      "drafted": "Drafted"
+    },
+    "receiptStates": {
+      "posted": "In stock",
+      "reversed": "Reversed"
+    },
+    "period": "From {from} to {to}",
+    "empty": "Nothing matches these filters.",
+    "firstPage": "First page",
+    "nextPage": "Next page",
+    "pages": "Pages of the report",
+    "yes": "Yes",
+    "download": "Download file",
+    "fileName": "{report} {date}.csv",
+    "downloaded": "The file is saved in your downloads."
   }
 }

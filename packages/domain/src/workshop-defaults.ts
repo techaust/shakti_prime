@@ -77,6 +77,9 @@ export interface WorkshopDefaults {
     readonly reservationHoldDays: number;
     /** Days before a reservation lapses that its order's owner and the Inventory Manager are told. */
     readonly reservationReminderDays: number;
+    // H4 the Inventory home and stock reports
+    /** Days without a movement after which ageing and the home flag an item held (STOCK-1). */
+    readonly noMovementDays: number;
   };
   // HR1 people and leave
   readonly hr: {
@@ -542,6 +545,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     reservationHoldDays: 15,
     /** Phase 3 design §2 question 3 (a), §10: told 2 days before it lapses. For STOCK-4. */
     reservationReminderDays: 2,
+    // H4 the Inventory home and stock reports
+    /** Phase 3 design §8.2, §10: stock without movement for 180 days in ageing. For STOCK-1. */
+    noMovementDays: 180,
   },
   // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
   hr: {

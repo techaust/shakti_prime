@@ -136,6 +136,8 @@ export {
   deliveryChallans,
   ewayBills,
 } from './dispatch';
+// R2 returns and the surplus pool (docs/03-roadmap-appendix/phase3.md §9.1).
+export { stockReturns, stockReturnLines, stockReturnSerials, surplusPool } from './returns';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export { projects, projectAssignments, projectFlowTemplates, projectMilestones } from './projects';
 // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §6.4).
@@ -191,3 +193,5 @@ export {
 } from './incentives';
 // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
 export { discomPacks } from './discom-packs';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export { salarySheets, salarySheetLines, salarySheetRuns } from './salary-sheets';

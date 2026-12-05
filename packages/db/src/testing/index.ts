@@ -571,6 +571,13 @@ export const ENTITY_TABLES = [
   'eway_bills',
   // D2: a transfer's value, a cost: read only with finance.cost.read for the company
   'dispatch_costs',
+  // R2: a company's returns, read with inventory.stock.read for the company (a supplier return
+  // also with procurement.grn.write), their lines and serials with them; its leftover stock with
+  // inventory.stock.read (docs/03-roadmap-appendix/phase3.md §9.1)
+  'stock_returns',
+  'stock_return_lines',
+  'stock_return_serials',
+  'surplus_pool',
   // J1: a company's projects, read with projects.read for the company or at `own` scope when the
   // caller is on one; their steps and people read with them; the company's checklists read by any
   // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)
@@ -636,6 +643,11 @@ export const ENTITY_TABLES = [
   'incentive_rule_slabs',
   'incentive_closes',
   'incentive_accruals',
+  // HR4: a company's sheets of salary inputs for the CA, their frozen lines and the reimbursement
+  // runs each took, append-only, read with hr.export alone (docs/03-roadmap-appendix/phase5.md §9.1)
+  'salary_sheets',
+  'salary_sheet_lines',
+  'salary_sheet_runs',
 ] as const;
 
 /**

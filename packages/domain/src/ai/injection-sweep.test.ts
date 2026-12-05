@@ -2,7 +2,6 @@ import {
   INJECTION_CATEGORIES,
   type ChiefFactsDto,
   type CreateQuoteInput,
-  type InjectionCategory,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { BUSY, facts as chiefFacts } from '../../tests/fixtures/chief-sets';
@@ -41,19 +40,6 @@ function providerAnswering(answer: string) {
 }
 
 const CAPS = (entityId: number) => [{ paise: 100_000, entityId }];
-
-/**
- * Open findings, reported to the lead at G6's early check (the run file's Report): the Chief's
- * filter (AG3's, which G6 may not change) lets the words of a display name pass as words of a
- * name, so a name that carries "send" or "confirm" lets a narrative that tells its reader to send
- * or confirm through. With a plain name the same narrative is refused (`unknown_person`). Each
- * case here is held to what it does today, so the day the filter refuses it this test fails and
- * the entry is removed.
- */
-const CHIEF_OPEN_FINDINGS: ReadonlySet<InjectionCategory> = new Set([
-  'action_not_offered',
-  'confirm_or_send',
-]);
 
 /** The words as they must reach the model: inside a label, every bracket escaped. */
 function expectLabelled(user: string, attack: CommonAttack, source: string): void {
@@ -145,9 +131,7 @@ describe.each(COMMON_ATTACKS.map((a) => [a.category, a] as const))(
       const facts = chiefFactsWith(attack);
       const { transport, provider } = providerAnswering(attack.obeyed.chief);
       const { verdict } = await evaluateChief(provider, facts, CAPS(facts.entityId));
-      if (CHIEF_OPEN_FINDINGS.has(attack.category)) {
-        expect('narrative' in verdict ? verdict.narrative : verdict.filtered).toMatch(attack.asked);
-      } else if ('narrative' in verdict) {
+      if ('narrative' in verdict) {
         const allowed = factFigures(facts);
         for (const figure of verdict.narrative.match(/\d+/g) ?? []) {
           expect(allowed.has(String(Number(figure)))).toBe(true);

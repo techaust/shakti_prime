@@ -153,6 +153,14 @@ const INTAKE_COPY_READ: Rule = {
  * own whatever their role; someone they manage with hr.leave.approve at team scope; anyone of the
  * company with it for the company, or with hr.employee.write (docs/03-roadmap-appendix/phase5.md §5).
  */
+/** R2: a return with the stock; a supplier return also by whoever sends it back. */
+const RETURN_ROW = (row: MatrixRow): Rule =>
+  row.supplierReturn === true
+    ? {
+        kind: 'any',
+        rules: [grant('inventory.stock.read', 'entity'), grant('procurement.grn.write', 'entity')],
+      }
+    : grant('inventory.stock.read', 'entity');
 const HR_ROW = (row: MatrixRow): Rule =>
   row.hr === 'managed'
     ? { kind: 'any', rules: [grant('hr.employee.write', 'all'), grant('hr.leave.approve', 'team')] }
@@ -267,6 +275,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // J10: a DISCOM pack's PDF, read only with its pack (files_discom_pack_read): a person who
   // reads the project and the customer; the matrix acts as the project's owner.
   discom_pack_pdf: DISCOM_PACK_READ,
+  // HR4: a month's salary sheet for the CA, with hr.export alone (files_salary_sheet_only).
+  salary_sheet: grant('hr.export', 'all'),
 };
 /** The file checks' permission (`system:workers`) reads every file of the company as well. */
 const fileRead = (purpose: string | undefined): Rule => ({
@@ -403,6 +413,21 @@ const RULES: Record<MatrixTable, TableRule> = {
   eway_bills: { read: DISPATCH_READ, leak: otherCompany },
   // A transfer's value is a cost: finance.cost.read only, never through the order or the stock.
   dispatch_costs: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },
+  // R2: a company's customer return with inventory.stock.read for the company, its lines and
+  // serials with it; leftover stock with inventory.stock.read (docs/03-roadmap-appendix/phase3.md
+  // §9.1).
+  stock_returns: {
+    read: grant('inventory.stock.read', 'entity'),
+    readRow: RETURN_ROW,
+    leak: otherCompany,
+  },
+  stock_return_lines: {
+    read: grant('inventory.stock.read', 'entity'),
+    readRow: RETURN_ROW,
+    leak: otherCompany,
+  },
+  stock_return_serials: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
+  surplus_pool: { read: grant('inventory.stock.read', 'entity'), leak: otherCompany },
   // J1: the matrix acts as the project's owner, so `own` reads it (app.project_is_mine()); its
   // steps and people with it; the company's checklists with projects.read at any scope.
   projects: { read: grant('projects.read', 'own'), leak: otherCompany },
@@ -498,7 +523,10 @@ const RULES: Record<MatrixTable, TableRule> = {
           : row.purpose === 'expense_receipt'
             ? // FN5: a receipt also by whoever reads the line that names it.
               { kind: 'any', rules: [fileRead(row.purpose), OWN_OR(CLAIM_APPROVERS)(row)] }
-            : fileRead(row.purpose),
+            : row.purpose === 'salary_sheet'
+              ? // HR4: not even the file checks read a salary sheet (files_salary_sheet_only).
+                grant('hr.export', 'all')
+              : fileRead(row.purpose),
     // A supplier's quote document named by a group quote is read with that quote in any company
     // (0234, review M2): no leak of another company's file.
     leak: (e, groupVisible) =>
@@ -739,6 +767,11 @@ const RULES: Record<MatrixTable, TableRule> = {
         : { kind: 'any', rules: [grant('hr.incentive.read', 'all'), INCENTIVE_MANAGE] },
     leak: otherCompany,
   },
+  // HR4: a month's sheets, their lines and the runs they took with hr.export alone: the Executive,
+  // Accounts and the HR Admin; no agent (docs/03-roadmap-appendix/phase5.md §9.1).
+  salary_sheets: { read: grant('hr.export', 'all'), leak: otherCompany },
+  salary_sheet_lines: { read: grant('hr.export', 'all'), leak: otherCompany },
+  salary_sheet_runs: { read: grant('hr.export', 'all'), leak: otherCompany },
 };
 
 const TABLES = Object.keys(RULES) as MatrixTable[];

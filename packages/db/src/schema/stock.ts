@@ -284,6 +284,8 @@ export const stockMovements = pgTable(
       .on(t.refType, t.refId)
       .where(sql`${t.refId} is not null`),
     index('stock_movements_batch_idx').on(t.batchId),
+    // H4: the movements report reads a company's period, by reason.
+    index('stock_movements_entity_moved_idx').on(t.entityId, t.movedAt),
     index('stock_movements_opening_idx')
       .on(t.entityId)
       .where(sql`${t.reason} = 'opening'`),
