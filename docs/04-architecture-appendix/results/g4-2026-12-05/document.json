@@ -1,0 +1,57 @@
+{
+  "at": "2026-12-05T06:56:40.789Z",
+  "machine": {
+    "processors": 4,
+    "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memoryGb": 16
+  },
+  "target": "next start on this machine",
+  "document": {
+    "rounds": 5,
+    "ocr": true,
+    "photo": {
+      "maskMs": {
+        "n": 5,
+        "p50": 1208.8,
+        "p95": 1270.9,
+        "p99": 1270.9,
+        "min": 1079.6,
+        "max": 1270.9
+      },
+      "outcome": [
+        "masked"
+      ]
+    },
+    "pdf": {
+      "pages": 3,
+      "renderMs": {
+        "n": 5,
+        "p50": 45.7,
+        "p95": 64.6,
+        "p99": 64.6,
+        "min": 44.8,
+        "max": 64.6
+      },
+      "maskMsPerPage": {
+        "n": 15,
+        "p50": 1212.8,
+        "p95": 1377.7,
+        "p99": 1377.7,
+        "min": 1125.9,
+        "max": 1377.7
+      },
+      "outcome": [
+        "masked",
+        "clean"
+      ]
+    },
+    "classifyStandInMs": {
+      "n": 5,
+      "p50": 9.5,
+      "p95": 13.2,
+      "p99": 13.2,
+      "min": 8.4,
+      "max": 13.2
+    }
+  }
+}
