@@ -1,0 +1,850 @@
+rows: {"movements":2000000,"balances":1000000,"items":20000}
+
+=== stock list, first page of company 1 (statement 1) ===
+Limit (actual time=0.128..0.488 rows=51 loops=1)
+  Buffers: shared hit=258 read=9 written=9
+  InitPlan 1
+    ->  Result (actual time=0.005..0.006 rows=1 loops=1)
+  InitPlan 2
+    ->  Result (actual time=0.005..0.005 rows=1 loops=1)
+  InitPlan 3
+    ->  Result (actual time=0.007..0.007 rows=1 loops=1)
+  InitPlan 4
+    ->  Result (actual time=0.005..0.006 rows=1 loops=1)
+  InitPlan 5
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 6
+    ->  Result (actual time=0.006..0.006 rows=1 loops=1)
+  InitPlan 7
+    ->  Result (actual time=0.001..0.002 rows=1 loops=1)
+  InitPlan 8
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  ->  Nested Loop (actual time=0.127..0.482 rows=51 loops=1)
+        Buffers: shared hit=258 read=9 written=9
+        ->  Nested Loop (actual time=0.114..0.320 rows=51 loops=1)
+              Join Filter: (b.warehouse_id = w.id)
+              Buffers: shared hit=55 read=9 written=9
+              ->  Nested Loop (actual time=0.100..0.295 rows=51 loops=1)
+                    Buffers: shared hit=54 read=9 written=9
+                    ->  Index Scan using stock_balances_key_unique on stock_balances b (actual time=0.075..0.253 rows=51 loops=1)
+                          Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint))
+                          Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))) AND ((qty_on_hand > '0'::numeric) OR (qty_reserved > '0'::numeric)))
+                          Buffers: shared hit=52 read=9 written=9
+                    ->  Memoize (actual time=0.001..0.001 rows=1 loops=51)
+                          Cache Key: b.bin_id
+                          Cache Mode: logical
+                          Hits: 50  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                          Buffers: shared hit=2
+                          ->  Index Scan using bins_pkey on bins bn (actual time=0.019..0.019 rows=1 loops=1)
+                                Index Cond: (id = b.bin_id)
+                                Filter: ((InitPlan 6).col1 AND ((InitPlan 7).col1 > 0))
+                                Buffers: shared hit=2
+              ->  Materialize (actual time=0.000..0.000 rows=1 loops=51)
+                    Buffers: shared hit=1
+                    ->  Seq Scan on warehouses w (actual time=0.010..0.010 rows=1 loops=1)
+                          Filter: ((InitPlan 4).col1 AND ((InitPlan 5).col1 > 0))
+                          Buffers: shared hit=1
+        ->  Index Scan using items_pkey on items i (actual time=0.002..0.002 rows=1 loops=51)
+              Index Cond: (id = b.item_id)
+              Filter: ((InitPlan 8).col1 IS NOT NULL)
+              Buffers: shared hit=178
+Planning:
+  Buffers: shared hit=573 read=37 written=37
+Planning Time: 1.963 ms
+Execution Time: 0.599 ms
+
+=== stock list, first page of company 1 (statement 2) ===
+Result (actual time=0.907..0.907 rows=1 loops=1)
+  Buffers: shared hit=238 read=25 written=25
+Planning Time: 0.013 ms
+Execution Time: 0.918 ms
+
+=== stock list, next page (statement 1) ===
+Limit (actual time=0.055..0.462 rows=51 loops=1)
+  Buffers: shared hit=221 read=6 written=6
+  InitPlan 1
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 2
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 3
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 4
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  InitPlan 5
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 6
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 7
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 8
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  ->  Nested Loop (actual time=0.054..0.457 rows=51 loops=1)
+        Buffers: shared hit=221 read=6 written=6
+        ->  Nested Loop (actual time=0.044..0.281 rows=51 loops=1)
+              Join Filter: (b.warehouse_id = w.id)
+              Buffers: shared hit=53 read=6 written=6
+              ->  Nested Loop (actual time=0.035..0.261 rows=51 loops=1)
+                    Buffers: shared hit=52 read=6 written=6
+                    ->  Index Scan using stock_balances_key_unique on stock_balances b (actual time=0.023..0.232 rows=51 loops=1)
+                          Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (ROW(entity_id, warehouse_id, bin_id, item_id) > ROW('1'::smallint, '01a2485a-d6ec-73ff-8aa1-7645380c9229'::uuid, '01a2485a-d6f2-7545-a985-c4744346c718'::uuid, '01a2485a-d422-7efd-8b26-faff27c86865'::uuid)) AND (entity_id = '1'::smallint))
+                          Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))) AND ((qty_on_hand > '0'::numeric) OR (qty_reserved > '0'::numeric)))
+                          Buffers: shared hit=50 read=6 written=6
+                    ->  Memoize (actual time=0.000..0.000 rows=1 loops=51)
+                          Cache Key: b.bin_id
+                          Cache Mode: logical
+                          Hits: 50  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                          Buffers: shared hit=2
+                          ->  Index Scan using bins_pkey on bins bn (actual time=0.009..0.009 rows=1 loops=1)
+                                Index Cond: (id = b.bin_id)
+                                Filter: ((InitPlan 6).col1 AND ((InitPlan 7).col1 > 0))
+                                Buffers: shared hit=2
+              ->  Materialize (actual time=0.000..0.000 rows=1 loops=51)
+                    Buffers: shared hit=1
+                    ->  Seq Scan on warehouses w (actual time=0.006..0.006 rows=1 loops=1)
+                          Filter: ((InitPlan 4).col1 AND ((InitPlan 5).col1 > 0))
+                          Buffers: shared hit=1
+        ->  Index Scan using items_pkey on items i (actual time=0.002..0.002 rows=1 loops=51)
+              Index Cond: (id = b.item_id)
+              Filter: ((InitPlan 8).col1 IS NOT NULL)
+              Buffers: shared hit=161
+Planning:
+  Buffers: shared hit=44
+Planning Time: 0.715 ms
+Execution Time: 0.517 ms
+
+=== stock list, next page (statement 2) ===
+Result (actual time=0.270..0.271 rows=1 loops=1)
+  Buffers: shared hit=6
+Planning Time: 0.007 ms
+Execution Time: 0.277 ms
+
+=== stock list, one hub and the category cable (statement 1) ===
+Limit (actual time=8.065..8.076 rows=51 loops=1)
+  Buffers: shared hit=5671 read=172 written=172
+  InitPlan 1
+    ->  Result (actual time=0.003..0.004 rows=1 loops=1)
+  InitPlan 2
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 3
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 4
+    ->  Result (actual time=0.004..0.005 rows=1 loops=1)
+  InitPlan 5
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 6
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 7
+    ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+  InitPlan 8
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  ->  Incremental Sort (actual time=8.064..8.068 rows=51 loops=1)
+        Sort Key: b.bin_id, b.item_id
+        Presorted Key: b.bin_id
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 41kB  Peak Memory: 41kB
+        Pre-sorted Groups: 1  Sort Method: top-N heapsort  Average Memory: 42kB  Peak Memory: 42kB
+        Buffers: shared hit=5671 read=172 written=172
+        ->  Nested Loop (actual time=2.099..7.899 rows=244 loops=1)
+              Buffers: shared hit=5668 read=172 written=172
+              ->  Nested Loop (actual time=2.079..7.754 rows=244 loops=1)
+                    Buffers: shared hit=5667 read=172 written=172
+                    ->  Nested Loop (actual time=0.558..4.608 rows=1244 loops=1)
+                          Buffers: shared hit=1527 read=172 written=172
+                          ->  Index Scan using bins_pkey on bins bn (actual time=0.012..0.034 rows=102 loops=1)
+                                Filter: ((InitPlan 6).col1 AND ((InitPlan 7).col1 > 0))
+                                Buffers: shared hit=17
+                          ->  Bitmap Heap Scan on stock_balances b (actual time=0.008..0.043 rows=12 loops=102)
+                                Recheck Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (warehouse_id = '01a2485a-d6ee-7efb-aa4d-8cb653b61731'::uuid) AND (bin_id = bn.id))
+                                Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))) AND ((qty_on_hand > '0'::numeric) OR (qty_reserved > '0'::numeric)))
+                                Heap Blocks: exact=1244
+                                Buffers: shared hit=1510 read=172 written=172
+                                ->  Bitmap Index Scan on stock_balances_key_unique (actual time=0.006..0.006 rows=25 loops=102)
+                                      Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (warehouse_id = '01a2485a-d6ee-7efb-aa4d-8cb653b61731'::uuid) AND (bin_id = bn.id))
+                                      Buffers: shared hit=405 read=33 written=33
+                    ->  Index Scan using items_pkey on items i (actual time=0.002..0.002 rows=0 loops=1244)
+                          Index Cond: (id = b.item_id)
+                          Filter: (((InitPlan 8).col1 IS NOT NULL) AND (category = 'cable'::text))
+                          Rows Removed by Filter: 1
+                          Buffers: shared hit=4105
+              ->  Materialize (actual time=0.000..0.000 rows=1 loops=244)
+                    Buffers: shared hit=1
+                    ->  Seq Scan on warehouses w (actual time=0.013..0.013 rows=1 loops=1)
+                          Filter: ((InitPlan 4).col1 AND ((InitPlan 5).col1 > 0) AND (id = '01a2485a-d6ee-7efb-aa4d-8cb653b61731'::uuid))
+                          Rows Removed by Filter: 1
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=27
+Planning Time: 0.523 ms
+Execution Time: 8.133 ms
+
+=== stock list, one hub and the category cable (statement 2) ===
+Result (actual time=0.288..0.288 rows=1 loops=1)
+  Buffers: shared hit=6
+Planning Time: 0.009 ms
+Execution Time: 0.296 ms
+
+=== stock list, one bin (statement 1) ===
+Limit (actual time=7.092..7.101 rows=51 loops=1)
+  Buffers: shared hit=5425 read=163 written=112
+  InitPlan 1
+    ->  Result (actual time=0.003..0.004 rows=1 loops=1)
+  InitPlan 2
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 3
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 4
+    ->  Result (actual time=0.004..0.005 rows=1 loops=1)
+  InitPlan 5
+    ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+  InitPlan 6
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 7
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  InitPlan 8
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  ->  Incremental Sort (actual time=7.091..7.094 rows=51 loops=1)
+        Sort Key: b.warehouse_id, b.item_id
+        Presorted Key: b.warehouse_id
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 41kB  Peak Memory: 41kB
+        Pre-sorted Groups: 1  Sort Method: top-N heapsort  Average Memory: 43kB  Peak Memory: 43kB
+        Buffers: shared hit=5425 read=163 written=112
+        ->  Nested Loop (actual time=0.420..6.635 rows=1256 loops=1)
+              Buffers: shared hit=5425 read=163 written=112
+              ->  Nested Loop (actual time=0.396..5.989 rows=1256 loops=1)
+                    Buffers: shared hit=5422 read=163 written=112
+                    ->  Nested Loop (actual time=0.389..3.508 rows=1256 loops=1)
+                          Buffers: shared hit=1118 read=163 written=112
+                          ->  Index Scan using warehouses_pkey on warehouses w (actual time=0.010..0.012 rows=2 loops=1)
+                                Filter: ((InitPlan 4).col1 AND ((InitPlan 5).col1 > 0))
+                                Buffers: shared hit=2
+                          ->  Bitmap Heap Scan on stock_balances b (actual time=0.188..1.672 rows=628 loops=2)
+                                Recheck Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (warehouse_id = w.id) AND (bin_id = '01a2485a-d6f9-7e71-9c62-d63554d9c676'::uuid))
+                                Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))) AND ((qty_on_hand > '0'::numeric) OR (qty_reserved > '0'::numeric)))
+                                Heap Blocks: exact=1256
+                                Buffers: shared hit=1116 read=163 written=112
+                                ->  Bitmap Index Scan on stock_balances_key_unique (actual time=0.117..0.117 rows=628 loops=2)
+                                      Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (warehouse_id = w.id) AND (bin_id = '01a2485a-d6f9-7e71-9c62-d63554d9c676'::uuid))
+                                      Buffers: shared hit=5 read=18 written=12
+                    ->  Index Scan using items_pkey on items i (actual time=0.002..0.002 rows=1 loops=1256)
+                          Index Cond: (id = b.item_id)
+                          Filter: ((InitPlan 8).col1 IS NOT NULL)
+                          Buffers: shared hit=4036
+              ->  Materialize (actual time=0.000..0.000 rows=1 loops=1256)
+                    Buffers: shared hit=3
+                    ->  Seq Scan on bins bn (actual time=0.019..0.021 rows=1 loops=1)
+                          Filter: ((InitPlan 6).col1 AND ((InitPlan 7).col1 > 0) AND (id = '01a2485a-d6f9-7e71-9c62-d63554d9c676'::uuid))
+                          Rows Removed by Filter: 199
+                          Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=18
+Planning Time: 0.506 ms
+Execution Time: 7.178 ms
+
+=== stock list, one bin (statement 2) ===
+Result (actual time=0.277..0.277 rows=1 loops=1)
+  Buffers: shared hit=6
+Planning Time: 0.009 ms
+Execution Time: 0.285 ms
+
+=== stock list, stock code starting STX-1234 (statement 1) ===
+Limit (actual time=30.423..30.432 rows=51 loops=1)
+  Buffers: shared hit=1702 read=6 written=6
+  InitPlan 1
+    ->  Result (actual time=0.003..0.004 rows=1 loops=1)
+  InitPlan 2
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 3
+    ->  Result (actual time=0.003..0.004 rows=1 loops=1)
+  InitPlan 4
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 5
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 6
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 7
+    ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+  InitPlan 8
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  ->  Sort (actual time=30.421..30.425 rows=51 loops=1)
+        Sort Key: b.warehouse_id, b.bin_id, b.item_id
+        Sort Method: top-N heapsort  Memory: 46kB
+        Buffers: shared hit=1702 read=6 written=6
+        ->  Nested Loop (actual time=29.759..30.354 rows=120 loops=1)
+              Join Filter: (b.bin_id = bn.id)
+              Rows Removed by Join Filter: 23880
+              Buffers: shared hit=1702 read=6 written=6
+              ->  Seq Scan on bins bn (actual time=0.013..0.030 rows=200 loops=1)
+                    Filter: ((InitPlan 6).col1 AND ((InitPlan 7).col1 > 0))
+                    Buffers: shared hit=3
+              ->  Materialize (actual time=0.116..0.146 rows=120 loops=200)
+                    Buffers: shared hit=1699 read=6 written=6
+                    ->  Nested Loop (actual time=23.226..28.314 rows=120 loops=1)
+                          Join Filter: (b.warehouse_id = w.id)
+                          Rows Removed by Join Filter: 120
+                          Buffers: shared hit=1699 read=6 written=6
+                          ->  Seq Scan on warehouses w (actual time=0.005..0.006 rows=2 loops=1)
+                                Filter: ((InitPlan 4).col1 AND ((InitPlan 5).col1 > 0))
+                                Buffers: shared hit=1
+                          ->  Nested Loop (actual time=9.016..14.142 rows=120 loops=2)
+                                Buffers: shared hit=1698 read=6 written=6
+                                ->  Seq Scan on items i (actual time=8.984..14.026 rows=10 loops=2)
+                                      Filter: (((InitPlan 8).col1 IS NOT NULL) AND ((sku ~~ 'STX-1234%'::text) OR (name ~~* '%STX-1234%'::text)))
+                                      Rows Removed by Filter: 19990
+                                      Buffers: shared hit=1404
+                                ->  Index Scan using stock_balances_entity_item_idx on stock_balances b (actual time=0.005..0.010 rows=12 loops=20)
+                                      Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (item_id = i.id))
+                                      Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))) AND ((qty_on_hand > '0'::numeric) OR (qty_reserved > '0'::numeric)))
+                                      Buffers: shared hit=294 read=6 written=6
+Planning:
+  Buffers: shared hit=51 read=2 written=2
+Planning Time: 0.696 ms
+Execution Time: 30.484 ms
+
+=== stock list, stock code starting STX-1234 (statement 2) ===
+Result (actual time=0.279..0.279 rows=1 loops=1)
+  Buffers: shared hit=6
+Planning Time: 0.014 ms
+Execution Time: 0.289 ms
+
+=== stock card of one item, newest first, ten a page (statement 1) ===
+Index Scan using items_pkey on items (actual time=0.010..0.014 rows=1 loops=1)
+  Index Cond: (id = '01a2485a-d415-7f62-ad66-48ae5bba8498'::uuid)
+  Filter: ((InitPlan 1).col1 IS NOT NULL)
+  Buffers: shared hit=5
+  InitPlan 1
+    ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+Planning:
+  Buffers: shared hit=7
+Planning Time: 0.084 ms
+Execution Time: 0.025 ms
+
+=== stock card of one item, newest first, ten a page (statement 2) ===
+GroupAggregate (actual time=0.155..0.156 rows=1 loops=1)
+  Group Key: w.code, b.warehouse_id, w.name
+  Filter: ((sum(b.qty_on_hand) > '0'::numeric) OR (sum(b.qty_reserved) > '0'::numeric))
+  Buffers: shared hit=37 read=3 written=3
+  InitPlan 1
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 2
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 3
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 4
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 5
+    ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+  ->  Sort (actual time=0.143..0.144 rows=15 loops=1)
+        Sort Key: w.code, b.warehouse_id, w.name
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=37 read=3 written=3
+        ->  Nested Loop (actual time=0.037..0.072 rows=15 loops=1)
+              Join Filter: (b.warehouse_id = w.id)
+              Rows Removed by Join Filter: 15
+              Buffers: shared hit=34 read=3 written=3
+              ->  Seq Scan on warehouses w (actual time=0.011..0.012 rows=2 loops=1)
+                    Filter: ((InitPlan 4).col1 AND ((InitPlan 5).col1 > 0))
+                    Buffers: shared hit=1
+              ->  Index Scan using stock_balances_entity_item_idx on stock_balances b (actual time=0.013..0.027 rows=15 loops=2)
+                    Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (item_id = '01a2485a-d415-7f62-ad66-48ae5bba8498'::uuid))
+                    Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))))
+                    Buffers: shared hit=33 read=3 written=3
+Planning:
+  Buffers: shared hit=22 read=2 written=2
+Planning Time: 0.279 ms
+Execution Time: 0.196 ms
+
+=== stock card of one item, newest first, ten a page (statement 3) ===
+Limit (actual time=0.516..0.530 rows=11 loops=1)
+  Buffers: shared hit=36 read=34 written=34
+  InitPlan 5
+    ->  Result (actual time=0.008..0.008 rows=1 loops=1)
+  InitPlan 6
+    ->  Result (actual time=0.005..0.005 rows=1 loops=1)
+  InitPlan 7
+    ->  Result (actual time=0.005..0.006 rows=1 loops=1)
+  InitPlan 8
+    ->  Result (actual time=0.005..0.005 rows=1 loops=1)
+  InitPlan 9
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 10
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 11
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 12
+    ->  Result (actual time=0.005..0.005 rows=1 loops=1)
+  InitPlan 13
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 14
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 15
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 16
+    ->  Result (never executed)
+  InitPlan 17
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 18
+    ->  Result (never executed)
+  InitPlan 19
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  ->  Result (actual time=0.515..0.525 rows=11 loops=1)
+        Buffers: shared hit=36 read=34 written=34
+        ->  Sort (actual time=0.505..0.508 rows=11 loops=1)
+              Sort Key: m.moved_at DESC, m.id DESC
+              Sort Method: top-N heapsort  Memory: 27kB
+              Buffers: shared hit=14 read=34 written=34
+              ->  Nested Loop Left Join (actual time=0.268..0.475 rows=30 loops=1)
+                    Buffers: shared hit=11 read=34 written=34
+                    ->  Nested Loop Left Join (actual time=0.199..0.380 rows=30 loops=1)
+                          Join Filter: (s.id = m.serial_id)
+                          Buffers: shared hit=11 read=32 written=32
+                          ->  Nested Loop Left Join (actual time=0.190..0.365 rows=30 loops=1)
+                                Join Filter: (tw.id = tb.warehouse_id)
+                                Rows Removed by Join Filter: 30
+                                Buffers: shared hit=9 read=32 written=32
+                                ->  Hash Left Join (actual time=0.182..0.346 rows=30 loops=1)
+                                      Hash Cond: (m.to_bin_id = tb.id)
+                                      Buffers: shared hit=8 read=32 written=32
+                                      ->  Nested Loop Left Join (actual time=0.128..0.287 rows=30 loops=1)
+                                            Join Filter: (fw.id = fb.warehouse_id)
+                                            Rows Removed by Join Filter: 30
+                                            Buffers: shared hit=5 read=32 written=32
+                                            ->  Hash Left Join (actual time=0.117..0.264 rows=30 loops=1)
+                                                  Hash Cond: (m.from_bin_id = fb.id)
+                                                  Buffers: shared hit=4 read=32 written=32
+                                                  ->  Index Scan using stock_movements_card_idx on stock_movements m (actual time=0.058..0.199 rows=30 loops=1)
+                                                        Index Cond: ((entity_id = ANY ((InitPlan 6).col1)) AND (entity_id = '1'::smallint) AND (item_id = '01a2485a-d415-7f62-ad66-48ae5bba8498'::uuid))
+                                                        Filter: ((InitPlan 7).col1 AND ((NOT (InitPlan 5).col1) OR ((NOT app.stock_count_hidden(entity_id, from_bin_id, item_id)) AND (NOT app.stock_count_hidden(entity_id, to_bin_id, item_id)))))
+                                                        Buffers: shared hit=1 read=32 written=32
+                                                  ->  Hash (actual time=0.050..0.050 rows=200 loops=1)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 22kB
+                                                        Buffers: shared hit=3
+                                                        ->  Seq Scan on bins fb (actual time=0.012..0.028 rows=200 loops=1)
+                                                              Filter: ((InitPlan 8).col1 AND ((InitPlan 9).col1 > 0))
+                                                              Buffers: shared hit=3
+                                            ->  Materialize (actual time=0.000..0.000 rows=2 loops=30)
+                                                  Buffers: shared hit=1
+                                                  ->  Seq Scan on warehouses fw (actual time=0.008..0.008 rows=2 loops=1)
+                                                        Filter: ((InitPlan 10).col1 AND ((InitPlan 11).col1 > 0))
+                                                        Buffers: shared hit=1
+                                      ->  Hash (actual time=0.043..0.043 rows=200 loops=1)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 22kB
+                                            Buffers: shared hit=3
+                                            ->  Seq Scan on bins tb (actual time=0.009..0.023 rows=200 loops=1)
+                                                  Filter: ((InitPlan 12).col1 AND ((InitPlan 13).col1 > 0))
+                                                  Buffers: shared hit=3
+                                ->  Materialize (actual time=0.000..0.000 rows=2 loops=30)
+                                      Buffers: shared hit=1
+                                      ->  Seq Scan on warehouses tw (actual time=0.006..0.006 rows=2 loops=1)
+                                            Filter: ((InitPlan 14).col1 AND ((InitPlan 15).col1 > 0))
+                                            Buffers: shared hit=1
+                          ->  Materialize (actual time=0.000..0.000 rows=0 loops=30)
+                                Buffers: shared hit=2
+                                ->  Bitmap Heap Scan on serials s (actual time=0.007..0.007 rows=0 loops=1)
+                                      Recheck Cond: (entity_id = ANY ((InitPlan 17).col1))
+                                      Filter: ((InitPlan 18).col1 AND ((NOT (InitPlan 16).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))))
+                                      Buffers: shared hit=2
+                                      ->  Bitmap Index Scan on serials_entity_item_idx (actual time=0.004..0.004 rows=0 loops=1)
+                                            Index Cond: (entity_id = ANY ((InitPlan 17).col1))
+                                            Buffers: shared hit=2
+                    ->  Memoize (actual time=0.001..0.001 rows=1 loops=30)
+                          Cache Key: m.moved_by
+                          Cache Mode: logical
+                          Hits: 29  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                          Buffers: shared read=2 written=2
+                          ->  Index Scan using principals_pkey on principals p (actual time=0.019..0.019 rows=1 loops=1)
+                                Index Cond: (id = m.moved_by)
+                                Filter: ((InitPlan 19).col1 IS NOT NULL)
+                                Buffers: shared read=2 written=2
+        SubPlan 4
+          ->  Index Scan using stock_movements_reverses_unique on stock_movements r (actual time=0.001..0.001 rows=0 loops=11)
+                Index Cond: (reverses_id = m.id)
+                Filter: ((InitPlan 3).col1 AND (entity_id = ANY ((InitPlan 2).col1)) AND ((NOT (InitPlan 1).col1) OR ((NOT app.stock_count_hidden(entity_id, from_bin_id, item_id)) AND (NOT app.stock_count_hidden(entity_id, to_bin_id, item_id)))))
+                Buffers: shared hit=22
+                InitPlan 1
+                  ->  Result (never executed)
+                InitPlan 2
+                  ->  Result (never executed)
+                InitPlan 3
+                  ->  Result (never executed)
+Planning:
+  Buffers: shared hit=496 read=21 written=21
+Planning Time: 2.145 ms
+Execution Time: 0.737 ms
+
+=== stock card of one item, newest first, ten a page (statement 4) ===
+Result (actual time=0.262..0.262 rows=1 loops=1)
+  Buffers: shared hit=6
+Planning Time: 0.010 ms
+Execution Time: 0.271 ms
+
+=== stock card of one item, next page (its cursor to the microsecond) (statement 1) ===
+Index Scan using items_pkey on items (actual time=0.011..0.014 rows=1 loops=1)
+  Index Cond: (id = '01a2485a-d415-7f62-ad66-48ae5bba8498'::uuid)
+  Filter: ((InitPlan 1).col1 IS NOT NULL)
+  Buffers: shared hit=5
+  InitPlan 1
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.073 ms
+Execution Time: 0.026 ms
+
+=== stock card of one item, next page (its cursor to the microsecond) (statement 2) ===
+GroupAggregate (actual time=0.075..0.076 rows=1 loops=1)
+  Group Key: w.code, b.warehouse_id, w.name
+  Filter: ((sum(b.qty_on_hand) > '0'::numeric) OR (sum(b.qty_reserved) > '0'::numeric))
+  Buffers: shared hit=37
+  InitPlan 1
+    ->  Result (actual time=0.005..0.005 rows=1 loops=1)
+  InitPlan 2
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 3
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  InitPlan 4
+    ->  Result (actual time=0.009..0.009 rows=1 loops=1)
+  InitPlan 5
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  ->  Sort (actual time=0.066..0.068 rows=15 loops=1)
+        Sort Key: w.code, b.warehouse_id, w.name
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=37
+        ->  Nested Loop (actual time=0.034..0.053 rows=15 loops=1)
+              Join Filter: (b.warehouse_id = w.id)
+              Rows Removed by Join Filter: 15
+              Buffers: shared hit=37
+              ->  Seq Scan on warehouses w (actual time=0.016..0.017 rows=2 loops=1)
+                    Filter: ((InitPlan 4).col1 AND ((InitPlan 5).col1 > 0))
+                    Buffers: shared hit=1
+              ->  Index Scan using stock_balances_entity_item_idx on stock_balances b (actual time=0.008..0.016 rows=15 loops=2)
+                    Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (item_id = '01a2485a-d415-7f62-ad66-48ae5bba8498'::uuid))
+                    Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))))
+                    Buffers: shared hit=36
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.255 ms
+Execution Time: 0.145 ms
+
+=== stock card of one item, next page (its cursor to the microsecond) (statement 3) ===
+Limit (actual time=0.217..0.232 rows=20 loops=1)
+  Buffers: shared hit=76
+  InitPlan 5
+    ->  Result (actual time=0.004..0.005 rows=1 loops=1)
+  InitPlan 6
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 7
+    ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+  InitPlan 8
+    ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+  InitPlan 9
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 10
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 11
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 12
+    ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+  InitPlan 13
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 14
+    ->  Result (actual time=0.003..0.003 rows=1 loops=1)
+  InitPlan 15
+    ->  Result (actual time=0.000..0.001 rows=1 loops=1)
+  InitPlan 16
+    ->  Result (never executed)
+  InitPlan 17
+    ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 18
+    ->  Result (never executed)
+  InitPlan 19
+    ->  Result (actual time=0.002..0.002 rows=1 loops=1)
+  ->  Result (actual time=0.217..0.229 rows=20 loops=1)
+        Buffers: shared hit=76
+        ->  Sort (actual time=0.214..0.217 rows=20 loops=1)
+              Sort Key: m.moved_at DESC, m.id DESC
+              Sort Method: quicksort  Memory: 30kB
+              Buffers: shared hit=36
+              ->  Nested Loop Left Join (actual time=0.146..0.207 rows=20 loops=1)
+                    Buffers: shared hit=36
+                    ->  Nested Loop Left Join (actual time=0.134..0.180 rows=20 loops=1)
+                          Join Filter: (s.id = m.serial_id)
+                          Buffers: shared hit=34
+                          ->  Nested Loop Left Join (actual time=0.129..0.171 rows=20 loops=1)
+                                Join Filter: (tw.id = tb.warehouse_id)
+                                Rows Removed by Join Filter: 20
+                                Buffers: shared hit=32
+                                ->  Hash Left Join (actual time=0.122..0.159 rows=20 loops=1)
+                                      Hash Cond: (m.to_bin_id = tb.id)
+                                      Buffers: shared hit=31
+                                      ->  Nested Loop Left Join (actual time=0.083..0.116 rows=20 loops=1)
+                                            Join Filter: (fw.id = fb.warehouse_id)
+                                            Rows Removed by Join Filter: 20
+                                            Buffers: shared hit=28
+                                            ->  Hash Left Join (actual time=0.077..0.103 rows=20 loops=1)
+                                                  Hash Cond: (m.from_bin_id = fb.id)
+                                                  Buffers: shared hit=27
+                                                  ->  Index Scan using stock_movements_card_idx on stock_movements m (actual time=0.028..0.050 rows=20 loops=1)
+                                                        Index Cond: ((entity_id = ANY ((InitPlan 6).col1)) AND (entity_id = '1'::smallint) AND (item_id = '01a2485a-d415-7f62-ad66-48ae5bba8498'::uuid) AND (moved_at <= ('2026-03-30T22:37:22.558387Z'::cstring)::timestamp with time zone))
+                                                        Filter: ((InitPlan 7).col1 AND (ROW(moved_at, id) < ROW(('2026-03-30T22:37:22.558387Z'::cstring)::timestamp with time zone, '01a2485a-f863-7dda-8ba6-2961fa75b9bd'::uuid)) AND ((NOT (InitPlan 5).col1) OR ((NOT app.stock_count_hidden(entity_id, from_bin_id, item_id)) AND (NOT app.stock_count_hidden(entity_id, to_bin_id, item_id)))))
+                                                        Rows Removed by Filter: 1
+                                                        Buffers: shared hit=24
+                                                  ->  Hash (actual time=0.044..0.044 rows=200 loops=1)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 22kB
+                                                        Buffers: shared hit=3
+                                                        ->  Seq Scan on bins fb (actual time=0.009..0.027 rows=200 loops=1)
+                                                              Filter: ((InitPlan 8).col1 AND ((InitPlan 9).col1 > 0))
+                                                              Buffers: shared hit=3
+                                            ->  Materialize (actual time=0.000..0.000 rows=2 loops=20)
+                                                  Buffers: shared hit=1
+                                                  ->  Seq Scan on warehouses fw (actual time=0.005..0.005 rows=2 loops=1)
+                                                        Filter: ((InitPlan 10).col1 AND ((InitPlan 11).col1 > 0))
+                                                        Buffers: shared hit=1
+                                      ->  Hash (actual time=0.036..0.036 rows=200 loops=1)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 22kB
+                                            Buffers: shared hit=3
+                                            ->  Seq Scan on bins tb (actual time=0.006..0.020 rows=200 loops=1)
+                                                  Filter: ((InitPlan 12).col1 AND ((InitPlan 13).col1 > 0))
+                                                  Buffers: shared hit=3
+                                ->  Materialize (actual time=0.000..0.000 rows=2 loops=20)
+                                      Buffers: shared hit=1
+                                      ->  Seq Scan on warehouses tw (actual time=0.004..0.005 rows=2 loops=1)
+                                            Filter: ((InitPlan 14).col1 AND ((InitPlan 15).col1 > 0))
+                                            Buffers: shared hit=1
+                          ->  Materialize (actual time=0.000..0.000 rows=0 loops=20)
+                                Buffers: shared hit=2
+                                ->  Bitmap Heap Scan on serials s (actual time=0.004..0.004 rows=0 loops=1)
+                                      Recheck Cond: (entity_id = ANY ((InitPlan 17).col1))
+                                      Filter: ((InitPlan 18).col1 AND ((NOT (InitPlan 16).col1) OR (NOT app.stock_count_hidden(entity_id, bin_id, item_id))))
+                                      Buffers: shared hit=2
+                                      ->  Bitmap Index Scan on serials_entity_item_idx (actual time=0.003..0.003 rows=0 loops=1)
+                                            Index Cond: (entity_id = ANY ((InitPlan 17).col1))
+                                            Buffers: shared hit=2
+                    ->  Memoize (actual time=0.000..0.000 rows=1 loops=20)
+                          Cache Key: m.moved_by
+                          Cache Mode: logical
+                          Hits: 19  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                          Buffers: shared hit=2
+                          ->  Index Scan using principals_pkey on principals p (actual time=0.005..0.005 rows=1 loops=1)
+                                Index Cond: (id = m.moved_by)
+                                Filter: ((InitPlan 19).col1 IS NOT NULL)
+                                Buffers: shared hit=2
+        SubPlan 4
+          ->  Index Scan using stock_movements_reverses_unique on stock_movements r (actual time=0.000..0.000 rows=0 loops=20)
+                Index Cond: (reverses_id = m.id)
+                Filter: ((InitPlan 3).col1 AND (entity_id = ANY ((InitPlan 2).col1)) AND ((NOT (InitPlan 1).col1) OR ((NOT app.stock_count_hidden(entity_id, from_bin_id, item_id)) AND (NOT app.stock_count_hidden(entity_id, to_bin_id, item_id)))))
+                Buffers: shared hit=40
+                InitPlan 1
+                  ->  Result (never executed)
+                InitPlan 2
+                  ->  Result (never executed)
+                InitPlan 3
+                  ->  Result (never executed)
+Planning:
+  Buffers: shared hit=81 read=1
+Planning Time: 1.396 ms
+Execution Time: 0.326 ms
+
+=== stock card of one item, next page (its cursor to the microsecond) (statement 4) ===
+Result (actual time=0.243..0.244 rows=1 loops=1)
+  Buffers: shared hit=6
+Planning Time: 0.009 ms
+Execution Time: 0.252 ms
+
+=== valuation of company 1 today (statement 1) ===
+GroupAggregate (actual time=1560.386..1565.443 rows=10 loops=1)
+  Group Key: w.code, i.category, x.hub, w.name
+  Filter: (sum(x.q) > '0'::numeric)
+  Buffers: shared hit=90412 read=57971 written=14398, temp read=11849 written=11859
+  CTE x
+    ->  GroupAggregate (actual time=1275.174..1506.901 rows=29114 loops=1)
+          Group Key: bn.warehouse_id, m.item_id
+          Buffers: shared hit=31 read=57789 written=14398, temp read=11849 written=11859
+          InitPlan 1
+            ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+          InitPlan 2
+            ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+          InitPlan 3
+            ->  Result (actual time=0.009..0.010 rows=1 loops=1)
+          InitPlan 4
+            ->  Result (actual time=0.002..0.003 rows=1 loops=1)
+          InitPlan 5
+            ->  Result (actual time=0.004..0.005 rows=1 loops=1)
+          InitPlan 6
+            ->  Result (actual time=0.004..0.004 rows=1 loops=1)
+          InitPlan 7
+            ->  Result (actual time=0.001..0.001 rows=1 loops=1)
+          ->  Sort (actual time=1275.146..1334.213 rows=500010 loops=1)
+                Sort Key: bn.warehouse_id, m.item_id
+                Sort Method: external merge  Disk: 27456kB
+                Buffers: shared hit=31 read=57789 written=14398, temp read=11849 written=11859
+                ->  Hash Join (actual time=672.170..1111.483 rows=500010 loops=1)
+                      Hash Cond: (c.movement_id = m.id)
+                      Buffers: shared hit=31 read=57789 written=14398, temp read=8417 written=8417
+                      ->  Seq Scan on stock_movement_costs c (actual time=0.018..209.418 rows=500010 loops=1)
+                            Filter: ((InitPlan 5).col1 AND (entity_id = ANY ((InitPlan 4).col1)))
+                            Rows Removed by Filter: 1499990
+                            Buffers: shared hit=1 read=14705 written=13
+                      ->  Hash (actual time=672.021..672.024 rows=500010 loops=1)
+                            Buckets: 131072 (originally 65536)  Batches: 8 (originally 1)  Memory Usage: 7169kB
+                            Buffers: shared hit=30 read=43084 written=14385, temp written=4268
+                            ->  Hash Join (actual time=25.611..568.135 rows=500010 loops=1)
+                                  Hash Cond: ("*VALUES*".column1 = bn.id)
+                                  Buffers: shared hit=30 read=43084 written=14385
+                                  ->  Nested Loop (actual time=25.562..484.279 rows=1000020 loops=1)
+                                        Buffers: shared hit=27 read=43084 written=14385
+                                        ->  Bitmap Heap Scan on stock_movements m (actual time=25.293..242.736 rows=500010 loops=1)
+                                              Recheck Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (moved_at < '2026-12-06 18:30:00+00'::timestamp with time zone))
+                                              Filter: ((InitPlan 3).col1 AND ((NOT (InitPlan 1).col1) OR ((NOT app.stock_count_hidden(entity_id, from_bin_id, item_id)) AND (NOT app.stock_count_hidden(entity_id, to_bin_id, item_id)))))
+                                              Heap Blocks: exact=42554
+                                              Buffers: shared hit=27 read=43084 written=14385
+                                              ->  Bitmap Index Scan on stock_movements_entity_moved_idx (actual time=19.888..19.888 rows=500010 loops=1)
+                                                    Index Cond: ((entity_id = ANY ((InitPlan 2).col1)) AND (entity_id = '1'::smallint) AND (moved_at < '2026-12-06 18:30:00+00'::timestamp with time zone))
+                                                    Buffers: shared read=557 written=475
+                                        ->  Memoize (actual time=0.000..0.000 rows=2 loops=500010)
+                                              Cache Key: m.to_bin_id, m.from_bin_id
+                                              Cache Mode: binary
+                                              Hits: 499610  Misses: 400  Evictions: 0  Overflows: 0  Memory Usage: 66kB
+                                              ->  Values Scan on "*VALUES*" (actual time=0.000..0.000 rows=2 loops=400)
+                                  ->  Hash (actual time=0.045..0.046 rows=200 loops=1)
+                                        Buckets: 1024  Batches: 1  Memory Usage: 21kB
+                                        Buffers: shared hit=3
+                                        ->  Seq Scan on bins bn (actual time=0.008..0.028 rows=200 loops=1)
+                                              Filter: ((InitPlan 6).col1 AND ((InitPlan 7).col1 > 0) AND (kind <> 'surplus'::text))
+                                              Buffers: shared hit=3
+  InitPlan 9
+    ->  Result (actual time=0.017..0.017 rows=1 loops=1)
+  InitPlan 10
+    ->  Result (actual time=0.009..0.009 rows=1 loops=1)
+  InitPlan 11
+    ->  Result (actual time=0.003..0.004 rows=1 loops=1)
+  ->  Sort (actual time=1559.839..1561.139 rows=29114 loops=1)
+        Sort Key: w.code, i.category, x.hub, w.name
+        Sort Method: quicksort  Memory: 2862kB
+        Buffers: shared hit=90412 read=57971 written=14398, temp read=11849 written=11859
+        ->  Nested Loop (actual time=1275.278..1549.595 rows=29114 loops=1)
+              Buffers: shared hit=90412 read=57971 written=14398, temp read=11849 written=11859
+              ->  Merge Join (actual time=1275.244..1517.268 rows=29114 loops=1)
+                    Merge Cond: (x.hub = w.id)
+                    Buffers: shared hit=31 read=57790 written=14398, temp read=11849 written=11859
+                    ->  CTE Scan on x (actual time=1275.176..1513.279 rows=29114 loops=1)
+                          Buffers: shared hit=31 read=57789 written=14398, temp read=11849 written=11859
+                    ->  Sort (actual time=0.062..0.063 rows=2 loops=1)
+                          Sort Key: w.id
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared read=1
+                          ->  Seq Scan on warehouses w (actual time=0.054..0.054 rows=2 loops=1)
+                                Filter: ((InitPlan 9).col1 AND ((InitPlan 10).col1 > 0))
+                                Buffers: shared read=1
+              ->  Index Scan using items_pkey on items i (actual time=0.001..0.001 rows=1 loops=29114)
+                    Index Cond: (id = x.item_id)
+                    Filter: ((InitPlan 11).col1 IS NOT NULL)
+                    Buffers: shared hit=88771 read=181
+Planning:
+  Buffers: shared hit=50 read=13 dirtied=1
+Planning Time: 0.898 ms
+Execution Time: 1568.883 ms
+
+=== app.stock_move(), a batch of 50 transfers ===
+Result (actual time=16.914..16.915 rows=1 loops=1)
+  Buffers: shared hit=9509 dirtied=2 written=2
+Planning Time: 0.010 ms
+Execution Time: 16.925 ms
+
+app.stock_move() batches of 50: 43, 23, 22, 23, 21, 20, 21, 20, 21, 20 ms
+=== explain rc=0
+{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P06',
+  message: 'schema "drizzle" already exists, skipping',
+  file: 'schemacmds.c',
+  line: '132',
+  routine: 'CreateSchemaCommand'
+}
+{
+  severity_local: 'NOTICE',
+  severity: 'NOTICE',
+  code: '42P07',
+  message: 'relation "__drizzle_migrations" already exists, skipping',
+  file: 'parse_utilcmd.c',
+  line: '207',
+  routine: 'transformCreateStmt'
+}
+commit (set GIT_COMMIT), tag EBLIFH
+
+=== 1. app.stock_move(), 50 concurrent writers on one item ===
+each call: p50 85.7 ms, p95 482.3 ms, longest 1352.4 ms (1000 runs)
+moves: 1000 in 3.3 s, 302 a second; refused or failed: 0; deadlocks: 0
+balances of the item unequal to their movements afterwards: 0
+
+=== 2. the stock list and the stock card, company 1 ===
+stock list of company 1, first page, Inventory Manager, no count live: p50 4.6 ms, p95 5.3 ms, longest 5.3 ms (5 runs)
+stock list of the counted hub, Inventory Manager, no count live: p50 4.1 ms, p95 4.9 ms, longest 4.9 ms (5 runs)
+stock list of a counted bin, Inventory Manager, no count live: p50 7.7 ms, p95 8.4 ms, longest 8.4 ms (5 runs)
+stock card of an item in a counted bin, Inventory Manager, no count live: p50 7.2 ms, p95 8.2 ms, longest 8.2 ms (5 runs)
+stock list of company 1, first page, Store Manager, no count live: p50 4.6 ms, p95 5.0 ms, longest 5.0 ms (5 runs)
+stock list of the counted hub, Store Manager, no count live: p50 5.4 ms, p95 6.0 ms, longest 6.0 ms (5 runs)
+stock list of a counted bin, Store Manager, no count live: p50 28.7 ms, p95 29.7 ms, longest 29.7 ms (5 runs)
+stock card of an item in a counted bin, Store Manager, no count live: p50 9.3 ms, p95 9.5 ms, longest 9.5 ms (5 runs)
+a count of ten bins started: 12548 lines, 385 ms
+stock list of company 1, first page, Inventory Manager, the count live: p50 4.3 ms, p95 4.7 ms, longest 4.7 ms (5 runs)
+stock list of the counted hub, Inventory Manager, the count live: p50 4.4 ms, p95 9.8 ms, longest 9.8 ms (5 runs)
+stock list of a counted bin, Inventory Manager, the count live: p50 7.7 ms, p95 11.4 ms, longest 11.4 ms (5 runs)
+stock card of an item in a counted bin, Inventory Manager, the count live: p50 6.1 ms, p95 6.7 ms, longest 6.7 ms (5 runs)
+stock list of company 1, first page, Store Manager, the count live: p50 48.9 ms, p95 49.5 ms, longest 49.5 ms (5 runs)
+stock list of the counted hub, Store Manager, the count live: p50 49.4 ms, p95 52.1 ms, longest 52.1 ms (5 runs)
+stock list of a counted bin, Store Manager, the count live: p50 18.6 ms, p95 19.0 ms, longest 19.0 ms (5 runs)
+stock card of an item in a counted bin, Store Manager, the count live: p50 9.5 ms, p95 10.6 ms, longest 10.6 ms (5 runs)
+
+=== 3. procurement.grn.post, one line of 500 serials ===
+end to end (command, audit and outbox): 506 ms
+
+=== 4. app.line_availability(), an order of 40 lines, eight of them kits ===
+the draft: p50 6.1 ms, p95 6.3 ms, longest 6.3 ms (5 runs)
+sales.order.confirm, which reserves it: 654 ms
+confirmed and reserved: p50 4.3 ms, p95 4.4 ms, longest 4.4 ms (5 runs)
+
+=== 5. the ledger check (app.stock_balance_check()), 2002052 movements, 1010602 balances ===
+checkStockLedger, the jobs check's 4.5 s limit: p50 2609.6 ms, p95 2835.0 ms, longest 2835.0 ms (3 runs); rows found: 0
+Hash Full Join (actual time=2986.678..2986.838 rows=0 loops=1)
+  Hash Cond: ((b.entity_id = m.entity_id) AND (b.bin_id = m.from_bin_id) AND (b.item_id = m.item_id))
+  Filter: (COALESCE(b.qty_on_hand, '0'::numeric) <> COALESCE((sum(((- m.qty)))), '0'::numeric))
+  Rows Removed by Filter: 1010602
+  Buffers: shared hit=13965 read=87937, temp read=84724 written=101552
+  ->  Seq Scan on stock_balances b (actual time=0.041..88.128 rows=1010602 loops=1)
+        Buffers: shared hit=4066 read=12532
+  ->  Hash (actual time=2414.438..2414.596 rows=1000052 loops=1)
+        Buckets: 131072 (originally 131072)  Batches: 16 (originally 4)  Memory Usage: 7169kB
+        Buffers: shared hit=9899 read=75405, temp read=67981 written=91550
+        ->  Finalize GroupAggregate (actual time=1150.018..2238.718 rows=1000052 loops=1)
+              Group Key: m.entity_id, m.from_bin_id, m.item_id
+              Buffers: shared hit=9899 read=75405, temp read=67981 written=84809
+              ->  Gather Merge (actual time=1149.996..1589.574 rows=1788891 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=9899 read=75405, temp read=67981 written=84809
+                    ->  Sort (actual time=1107.903..1187.529 rows=596297 loops=3)
+                          Sort Key: m.entity_id, m.from_bin_id, m.item_id
+                          Sort Method: external merge  Disk: 62624kB
+                          Buffers: shared hit=9899 read=75405, temp read=67981 written=84809
+                          Worker 0:  Sort Method: external merge  Disk: 63536kB
+                          Worker 1:  Sort Method: external merge  Disk: 61224kB
+                          ->  Partial HashAggregate (actual time=323.413..714.841 rows=596297 loops=3)
+                                Group Key: m.entity_id, m.from_bin_id, m.item_id
+                                Batches: 81  Memory Usage: 8337kB  Disk Usage: 47568kB
+                                Buffers: shared hit=9867 read=75405, temp read=21144 written=37910
+                                Worker 0:  Batches: 81  Memory Usage: 8337kB  Disk Usage: 47632kB
+                                Worker 1:  Batches: 89  Memory Usage: 8337kB  Disk Usage: 47144kB
+                                ->  Parallel Append (actual time=19.769..172.232 rows=667867 loops=3)
+                                      Buffers: shared hit=9867 read=75405
+                                      ->  Parallel Seq Scan on stock_movements m (actual time=19.761..69.601 rows=333850 loops=3)
+                                            Filter: (from_bin_id IS NOT NULL)
+                                            Rows Removed by Filter: 333501
+                                            Buffers: shared hit=4950 read=37686
+                                      ->  Parallel Seq Scan on stock_movements m_1 (actual time=0.029..93.936 rows=501026 loops=2)
+                                            Filter: (to_bin_id IS NOT NULL)
+                                            Rows Removed by Filter: 500000
+                                            Buffers: shared hit=4917 read=37719
+Planning:
+  Buffers: shared hit=471
+Planning Time: 0.913 ms
+Execution Time: 2996.544 ms
+=== measures rc=0
