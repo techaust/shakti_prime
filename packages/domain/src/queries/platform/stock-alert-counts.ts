@@ -62,7 +62,11 @@ export interface StockLedgerMismatch {
  */
 export async function checkStockLedger(
   context: Pick<RequestContext, 'tx'>,
-  options: { statementMs?: number } = {},
+  options: {
+    statementMs?: number;
+    /** Only these bins (G3's audit rehearsal checks its own); every bin when left out. */
+    binIds?: readonly string[];
+  } = {},
 ): Promise<StockLedgerMismatch[]> {
   // A time limit of the check's own, for this transaction only, so a caller with a deadline (the
   // jobs check) stops the database's work with it rather than leaving it running.
@@ -74,6 +78,8 @@ export async function checkStockLedger(
   const rows = (await context.tx.execute(sql`
     select c.entity_id::int as "entityId", count(*)::int as rows
       from app.stock_balance_check() c
+     where ${options.binIds === undefined}
+        or c.bin_id = any(${`{${(options.binIds ?? []).join(',')}}`}::uuid[])
      group by c.entity_id
      order by c.entity_id`)) as unknown as StockLedgerMismatch[];
   return rows.map((r) => ({ entityId: r.entityId, rows: r.rows }));
