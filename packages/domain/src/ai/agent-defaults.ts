@@ -1,3 +1,5 @@
+import { DEFAULT_CLAUDE_MODEL } from './default-model';
+
 // The agents' named defaults (docs/03-roadmap-appendix/phase1.md §7.1 "Built (AI0)", the owner's decisions of
 // 05-10-2026). Each one is flagged for the owner to confirm; a change is made here and nowhere
 // else. Prices are kept in US dollars per million tokens, as the vendors publish them.
@@ -84,16 +86,12 @@ export const AGENT_DEFAULTS = {
   } satisfies Record<string, ModelPrice>,
 
   /**
-   * Automatic is not available in Phase 1 (the owner, 05-10-2026): the level is in the data
-   * model, but `agents.config.set` refuses it until Phase 6 and the screen shows it unavailable.
-   */
-  automaticAvailable: false,
-
-  /**
-   * The promotion rule for Phase 6, flagged for later: at least 200 decisions on the action type
-   * in the last 90 days, in the one company, of suggestions filed under Needs approval; at least
-   * 95% approved without an edit, rejections counted among the decisions; then the Executive's
-   * change is the sign-off.
+   * The promotion rule (BLUEPRINT §9.3, the owner's decisions of 05-10-2026 and 27-11-2026): at
+   * least 200 decisions on the action type in the last 90 days, in the one company, of suggestions
+   * filed under Needs approval; at least 95% approved without an edit, rejections counted among the
+   * decisions. The promotion report shows these figures (AU1), and the Executive's sign-off
+   * (`agents.promotion.signoff`) moves the action type to Automatic only while they hold. The 90
+   * days are flagged for the owner to confirm.
    */
   promotion: {
     minDecided: 200,
@@ -101,6 +99,31 @@ export const AGENT_DEFAULTS = {
     windowDays: 90,
     countedAutonomy: 'needs_approval',
   } satisfies PromotionRule,
+
+  // --- AU1: demotion (docs/03-roadmap-appendix/phase6.md §5, question 5 (a)) --------------------
+  /**
+   * When an Automatic action type goes back to Needs approval by itself (question 5 (a) of the
+   * Phase 6 design): the nightly check finds its share over the last `windowDays` days under
+   * `minUneditedShare` (90%), counting its Needs approval decisions (approved without an edit
+   * counts as unedited) and its executions (one a person has not undone counts as unedited); and a
+   * person's undo of an execution made within the same days demotes it at once. Each value is
+   * flagged for the owner to confirm.
+   */
+  demotion: {
+    windowDays: 7,
+    minUneditedShare: 0.9,
+  },
+
+  /**
+   * The live-model eval runs (AU1, question 6 (a)): the most one script's run of an agent's eval
+   * and injection sets may spend, in paise, held as a spend cap on every call of the run (₹50).
+   * The workflow `agent-evals.yml` runs the three scripts nightly, on demand and on a pull request
+   * that changes a prompt or these defaults, so a night costs at most three times this. Flagged
+   * for the owner to confirm.
+   */
+  evals: {
+    runCapPaise: 5_000,
+  },
 
   /**
    * Where an agent starts when no setting names its autonomy (PRD AI-04: shadow, then approval,
@@ -116,6 +139,9 @@ export const AGENT_DEFAULTS = {
     'agent:triage': 'shadow',
     'agent:copilot': 'shadow',
     'agent:concierge': 'shadow',
+    // AG2: the Project Orchestrator records its three kinds of proposal in Shadow first (question
+    // 3 (a) of docs/03-roadmap-appendix/phase6.md).
+    'agent:orchestrator': 'shadow',
   },
 
   /**
@@ -257,6 +283,92 @@ export const AGENT_DEFAULTS = {
      * (flagged for the owner, docs/03-roadmap-appendix/phase2.md §10).
      */
     speechPaisePerMinute: 50,
+    // --- VC1 Voice Command mode (docs/03-roadmap-appendix/phase6.md §5) ---------------------------
+    /**
+     * Command mode (question 8 (a)), each value flagged for the owner to confirm:
+     * - `choicesOffered`: a request that reads as up to three proposals (three leads named alike,
+     *   or two people of one name) is filed as a choice on screen; more is `too_many`, and the
+     *   person is asked to say more of the name or the village;
+     * - `confirmMinutes`: a proposal can be confirmed for 15 minutes after it is filed, a
+     *   session's longest, after which it shows as expired and never runs
+     *   (`app.voice_command_confirm_minutes()` holds the same number, `voice-commands.test.ts`);
+     * - `historyTurns`: the earlier turns the model sees, enough for a question back and its
+     *   answer;
+     * - `maxTokens`: a tool turn's answer, a short sentence and one tool call.
+     */
+    command: {
+      choicesOffered: 3,
+      confirmMinutes: 15,
+      historyTurns: 6,
+      maxTokens: 600,
+    },
+    // --- End of VC1 -------------------------------------------------------------------------------
+  },
+
+  // --- AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5) ---------------------
+  /**
+   * The Project Orchestrator (BLUEPRINT §9.3 agent 5). Each value is flagged for the owner to
+   * confirm:
+   * - `model` (Sonnet 5.5, question 1 (a)) at `effort` low, with `maxTokens` for the answer, a short
+   *   JSON object, and `totalTimeoutMs` for the call, inside the event route's minute; only the
+   *   visit proposal asks the model;
+   * - `companyDailyCapPaise`: the most the Orchestrator spends a day in one company, beside the
+   *   caps an Executive sets on Admin › Agents (₹100);
+   * - `projectsPerScan`: the most projects of one company the daily scan runs in a day;
+   * - `slotsOffered`: the free times of the slot finder one visit proposal offers the model, as
+   *   `S1`…; `visitDaysAhead`: the days from tomorrow in India it looks in;
+   * - `documentChaseDays`: a step's missing documents are asked for again only after these days
+   *   (J7 allows one request a day);
+   * - `stepSlaDays`: the days a step may stay current before its owner is told, one value for
+   *   every step (the lead's decision of 01-12-2026, question 1 (a); the workshop item PROJ-6 asks
+   *   the project manager to confirm it); `slaRepeatDays`: a step still late is raised again
+   *   after these days;
+   * - `rejectedHoldDays`: a suggestion a person rejected (Needs approval) or dismissed (Suggest)
+   *   holds the same proposal for the same step for these days, so it is not filed again every
+   *   morning;
+   * - `promptVersion`: named with every change of the prompt.
+   */
+  orchestrator: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 400,
+    totalTimeoutMs: 30_000,
+    companyDailyCapPaise: 10_000,
+    projectsPerScan: 200,
+    slotsOffered: 3,
+    visitDaysAhead: 7,
+    documentChaseDays: 3,
+    stepSlaDays: 7,
+    slaRepeatDays: 3,
+    rejectedHoldDays: 7,
+    promptVersion: 'orchestrator-1',
+  },
+
+  // --- J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5) ------------
+  /**
+   * The document classifier, which no agent principal runs: the platform's worker asks a model
+   * which kind of paper a customer's masked photo or PDF is, on the Triage tier's model (`model`,
+   * the same constant the Triage agent runs on, ADR 0011), a small model that reads pictures. Each
+   * value is flagged for the owner to confirm:
+   * - `spendName`: its spend is counted under its own name, for the whole group;
+   * - `dailyCapPaise`: ₹500 a day for the group. A call with a picture reserves the model's whole
+   *   context window before it is sent (about ₹21 on the Triage tier's model, 200,000 tokens at
+   *   $1 a million) and costs about 20 paise once it answers (a picture of about 1,600 tokens,
+   *   the prompt and a short answer), so the cap holds some 2,500 documents a day and about 20
+   *   calls at once; a change of `model` changes these sums;
+   * - `pagesRead`: the most pages of a PDF the model is shown, from the first;
+   * - `maxTokens` and `totalTimeoutMs`: the answer's length and the whole call's time, every
+   *   attempt included, inside the event route's minute;
+   * - `promptVersion`: named with every change of the prompt.
+   */
+  documents: {
+    spendName: 'documents:classify',
+    model: DEFAULT_CLAUDE_MODEL,
+    dailyCapPaise: 50_000,
+    pagesRead: 2,
+    maxTokens: 200,
+    totalTimeoutMs: 30_000,
+    promptVersion: 'documents-1',
   },
 
   // --- The Caller Co-pilot (A2, docs/03-roadmap-appendix/phase2.md §7.3) -------------------------
@@ -353,7 +465,11 @@ export const AGENT_DEFAULTS = {
    * - `messagesRead` and `directivesRead`: the chat's last messages and the most approved
    *   `customer` directives one run reads;
    * - `answerTtlSeconds`: how long the model's answer for a message is kept for a redelivery;
-   * - `promptVersion`: named with every change of the prompt.
+   * - `promptVersion`: named with every change of the prompt;
+   * - `visitOffer` (J9, docs/03-roadmap-appendix/phase4.md §8.2): an offer of a site visit holds
+   *   up to three free times of the company's Field Engineers from the next day in India over
+   *   `days` days, each as long as `WORKSHOP_DEFAULTS.projects.visitMinutes` (PROJ-4), and can be
+   *   picked for `expiresHours`; a later pick asks for a new offer.
    */
   concierge: {
     handlesNewThreads: true as boolean,
@@ -370,6 +486,56 @@ export const AGENT_DEFAULTS = {
     messagesRead: 20,
     directivesRead: 30,
     answerTtlSeconds: 60 * 60,
-    promptVersion: 'concierge-2',
+    promptVersion: 'concierge-3',
+    visitOffer: { days: 7, expiresHours: 48 },
+  },
+
+  // --- AG3: the Chief of Staff (docs/runs/phase6/ag3-chief-of-staff.md point 5) -------------------
+  /**
+   * The Chief of Staff's morning briefing. Each value is flagged for the owner to confirm:
+   * - `model` (Sonnet 5.5, question 1 (a), BLUEPRINT §9.3 agent 6) at `effort` low, with
+   *   `maxTokens` for the answer, thinking included, and `totalTimeoutMs` for the call, every
+   *   attempt included, inside the briefing route's minute;
+   * - `companyDailyCapPaise`: the most the Chief spends a day in one company, beside the caps an
+   *   Executive sets on Admin › Agents (₹20; one call a company a day costs paise);
+   * - `namesPerCheck`: the most people a check names, those with the most items first;
+   * - `narrativeMaxChars`: the longest narrative the output filter passes and the table keeps;
+   * - `promptVersion`: named with every change of the prompt.
+   * The Chief proposes nothing, so it needs no starting autonomy; as for every agent, no cap set on
+   * Admin › Agents means no call.
+   */
+  chief: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 1_000,
+    totalTimeoutMs: 40_000,
+    companyDailyCapPaise: 2_000,
+    namesPerCheck: 3,
+    narrativeMaxChars: 600,
+    promptVersion: 'chief-1',
+  },
+  // --- End of AG3 ---------------------------------------------------------------------------------
+  // --- AG1: the Sizing & Quote agent (docs/03-roadmap-appendix/phase6.md §5) ---------------------
+  /**
+   * The Sizing & Quote agent. It starts at Suggest (no `startingAutonomy` entry) and calls no model
+   * until an Executive sets its daily spend cap on Admin › Agents. Each value is flagged for the
+   * owner to confirm:
+   * - `model` (Sonnet 5.5, question 1 (a) of the Phase 6 design) at `effort` low, thinking left
+   *   adaptive, with `maxTokens` for the answer, thinking included, and `totalTimeoutMs` for the
+   *   call, every attempt included, inside the event route's minute;
+   * - `candidatesOffered`: the most items and kits of the price list one prompt lists, the sized
+   *   parts first;
+   * - `answerTtlSeconds`: how long the model's answer for one sizing event is kept for a
+   *   redelivery (an hour, the hosted redelivery window, as the Triage agent keeps its own);
+   * - `promptVersion`: named on every eval run, changed with any change of the prompt.
+   */
+  sizing: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 2_000,
+    totalTimeoutMs: 40_000,
+    candidatesOffered: 60,
+    answerTtlSeconds: 60 * 60,
+    promptVersion: 'sizing-1',
   },
 } as const;

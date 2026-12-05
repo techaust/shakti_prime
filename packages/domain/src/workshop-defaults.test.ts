@@ -32,9 +32,15 @@ describe('workshop defaults', () => {
       },
       pricing: { tierByAccountType: {}, kitPricing: 'fixed' },
       credit: { exposureCountsConfirmedOrders: true },
-      dispatch: { ewayBillThresholdPaise: 5_000_000n },
+      dispatch: { ewayBillThresholdPaise: 5_000_000n, ewayWarningHours: 6 },
       // H1 stock ledger
-      stock: { reversalDays: 7, reservationHoldDays: 15, reservationReminderDays: 2 },
+      stock: {
+        reversalDays: 7,
+        reservationHoldDays: 15,
+        reservationReminderDays: 2,
+        // H4: the days without a movement after which an item counts as not moving.
+        noMovementDays: 180,
+      },
       // U2 purchase orders
       procurement: { poApprovalFromRupees: 200_000, overdueAfterDays: 7 },
       // HR1 people and leave: HR-1's answer of 02-11-2026.
@@ -45,6 +51,8 @@ describe('workshop defaults', () => {
         workingDaysPerMonth: 26,
         graceMinutes: 10,
         halfDayUnderHours: 4,
+        // HR2: until HR-1 answers.
+        missingCheckOut: 'half_day',
         leaveTypes: [],
         holidays: [],
       },
@@ -57,6 +65,13 @@ describe('workshop defaults', () => {
           averageSpeedKmh: 30,
           bufferMin: 15,
           workingDay: { startMin: 570, endMin: 1080 },
+        },
+        // J9 visit booking
+        visitMinutes: 120,
+        // J11 handover, warranty and the CMC register
+        handover: {
+          warrantyStartsAt: 'handover',
+          cmc: { termYears: 5, reminderDaysBefore: 30 },
         },
       },
       // Q1 labels
@@ -86,6 +101,8 @@ describe('workshop defaults', () => {
         // FN3 collections
         reminderDays: [0, 3, 7],
         ageingBucketDays: [30, 60, 90],
+        // FN6 job costing: the GST ledgers' names, the lead's decision of 01-12-2026
+        gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
       },
       crm: {
         dispositions: [
@@ -257,6 +274,8 @@ describe('workshop defaults', () => {
         sanctionedLoadRatio: 1,
         dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
       },
+      // HP1: feedback a person may send a day.
+      help: { feedbackPerDay: 10 },
       // J3: the requirement lists per flow and step (phase4 §10, PROJ-1), for the client to confirm.
       documents: {
         requirements: [
@@ -365,6 +384,8 @@ describe('workshop defaults', () => {
             position: 1,
           },
         ],
+        // J7: the classifier's threshold (PROJ-3).
+        classifyThreshold: 0.85,
       },
       // F1: five days offline (ADR 0012, PROJ-4) and the first release as the oldest app served.
       field: {
@@ -373,6 +394,14 @@ describe('workshop defaults', () => {
         syncPageLimit: 500,
         syncCursorDays: 30,
         finishedProjectDays: 7,
+        visitDaysAhead: 14,
+      },
+      // F4: HR-1's geofence and the selfie's 90 days; no expense limit until HR-3.
+      attendance: { geofenceMetres: 200, selfieDays: 90 },
+      expenses: {
+        categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+        // FN5: no role's limit until HR-3.
+        roleLimits: {},
       },
       // BLUEPRINT §7.9, for the CA to confirm.
       retention: {
@@ -385,6 +414,17 @@ describe('workshop defaults', () => {
         askDays: 90,
         callRecordingMonths: 12,
         projectYears: 8,
+        agentTraceDays: 30,
+        chiefBriefingDays: 90,
+      },
+      // AG3: no cash floor until the client names one.
+      briefing: { cashFloorRupeesByCompany: {} },
+      // DP1 privacy rights: named defaults pending legal advice.
+      privacy: {
+        requestDueDays: 30,
+        exportExpiryDays: 7,
+        incidentBoardHours: 72,
+        incidentPeopleHours: 72,
       },
     });
   });

@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, OPEN_STOCK_REASONS, STOCK_REASONS, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -106,13 +106,8 @@ describe('grants, per reason, from the request', () => {
     });
   });
 
-  it('refuses every reason a later slice opens', async () => {
-    for (const reason of ['pick', 'issue', 'surplus_in', 'surplus_out'] as const) {
-      await expect(move(exec, [{ ...gain(f.binA, '1'), reason }]), reason).rejects.toMatchObject({
-        code: 'validation_failed',
-        details: { reason: 'stock_reason_not_open' },
-      });
-    }
+  it('opens every reason of the ledger once R2 opened the last two (surplus_in, surplus_out)', () => {
+    expect(Object.keys(OPEN_STOCK_REASONS).sort()).toEqual([...STOCK_REASONS].sort());
   });
 });
 

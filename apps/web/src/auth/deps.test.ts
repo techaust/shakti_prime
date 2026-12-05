@@ -26,6 +26,34 @@ const DSN = 'https://publickey@o4501.ingest.us.sentry.io/4502';
 /** Production names the bucket of its database copies, whose age the jobs check reads. */
 const BACKUP = { BACKUP_BUCKET: 'shakti-prime-production-backups' };
 
+/**
+ * F5: production holds the field app's key pair. Shaped as P-256 JWKs (the check reads the shape,
+ * not the key); low-entropy stand-ins, never a real key.
+ */
+const MOBILE_KEYS = {
+  MOBILE_JWT_PRIVATE_KEY: JSON.stringify({
+    kty: 'EC',
+    crv: 'P-256',
+    x: 'point-x-of-the-test-pair',
+    y: 'point-y-of-the-test-pair',
+    d: 'private-part-of-the-test-pair',
+  }),
+  MOBILE_JWT_PUBLIC_KEY: JSON.stringify({
+    kty: 'EC',
+    crv: 'P-256',
+    x: 'point-x-of-the-test-pair',
+    y: 'point-y-of-the-test-pair',
+  }),
+};
+
+/** F5: FCM's service account, shaped as Google makes them; the key a stand-in, never a real one. */
+const FCM = {
+  FCM_PROJECT_ID: 'shakti-field-test',
+  FCM_CLIENT_EMAIL: 'fcm-sender@shakti-field-test.iam.gserviceaccount.com',
+  FCM_PRIVATE_KEY:
+    '-----BEGIN PRIVATE KEY-----\\nc3RhbmQtaW4ga2V5IGZvciB0ZXN0cw==\\n-----END PRIVATE KEY-----\\n',
+};
+
 describe('productionConfigProblems (AUDIT M8, M9)', () => {
   it('accepts a complete hosted configuration that is not production', () => {
     expect(productionConfigProblems(GOOD)).toEqual([]);
@@ -73,6 +101,7 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
       productionConfigProblems({
         ...GOOD,
         ...BACKUP,
+        ...MOBILE_KEYS,
         BOS_ENVIRONMENT: 'production',
         SENTRY_DSN: DSN,
       }),
@@ -83,7 +112,14 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     const ses = { MAILER: 'ses', SES_FROM: 'no-reply@shakti.example.in' };
     for (const BOS_ENVIRONMENT of ['dev', 'staging', 'production']) {
       expect(
-        productionConfigProblems({ ...GOOD, ...ses, ...BACKUP, BOS_ENVIRONMENT, SENTRY_DSN: DSN }),
+        productionConfigProblems({
+          ...GOOD,
+          ...ses,
+          ...BACKUP,
+          ...MOBILE_KEYS,
+          BOS_ENVIRONMENT,
+          SENTRY_DSN: DSN,
+        }),
       ).toEqual([]);
     }
   });
@@ -91,13 +127,20 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
   it('refuses production without a Sentry DSN, and lets dev and staging run without one (OPS-4)', () => {
     const ses = { MAILER: 'ses', SES_FROM: 'no-reply@shakti.example.in' };
     expect(
-      productionConfigProblems({ ...GOOD, ...ses, ...BACKUP, BOS_ENVIRONMENT: 'production' }),
+      productionConfigProblems({
+        ...GOOD,
+        ...ses,
+        ...BACKUP,
+        ...MOBILE_KEYS,
+        BOS_ENVIRONMENT: 'production',
+      }),
     ).toEqual(['SENTRY_DSN is required in production, or no failure or alert reaches the owner']);
     expect(
       productionConfigProblems({
         ...GOOD,
         ...ses,
         ...BACKUP,
+        ...MOBILE_KEYS,
         BOS_ENVIRONMENT: 'production',
         SENTRY_DSN: ' ',
       }),
@@ -192,6 +235,7 @@ describe('productionConfigProblems for production (G1)', () => {
     SES_FROM: 'no-reply@shaktiprime.com',
     SENTRY_DSN: DSN,
     ...BACKUP,
+    ...MOBILE_KEYS,
   };
 
   it('starts with every required value', () => {
@@ -219,6 +263,62 @@ describe('productionConfigProblems for production (G1)', () => {
       const problems = productionConfigProblems({ ...PRODUCTION, [name]: value });
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain(name);
+    }
+  });
+});
+
+describe('productionConfigProblems for the field app (F5)', () => {
+  const PRODUCTION: NodeJS.ProcessEnv = {
+    ...GOOD,
+    BOS_ENVIRONMENT: 'production',
+    BETTER_AUTH_URL: 'https://shaktiprime.com',
+    MAILER: 'ses',
+    SES_FROM: 'no-reply@shaktiprime.com',
+    SENTRY_DSN: DSN,
+    ...BACKUP,
+    ...MOBILE_KEYS,
+  };
+
+  it("refuses production without the field app's key pair, and lets dev and staging run without it", () => {
+    const none = { MOBILE_JWT_PRIVATE_KEY: '', MOBILE_JWT_PUBLIC_KEY: undefined };
+    expect(productionConfigProblems({ ...PRODUCTION, ...none })).toEqual([
+      'MOBILE_JWT_PRIVATE_KEY and MOBILE_JWT_PUBLIC_KEY must be set in production, or the field app cannot sign in',
+    ]);
+    // One half alone is named once, as on every environment.
+    expect(productionConfigProblems({ ...PRODUCTION, MOBILE_JWT_PUBLIC_KEY: '' })).toEqual([
+      'MOBILE_JWT_PRIVATE_KEY and MOBILE_JWT_PUBLIC_KEY are set together or not at all',
+    ]);
+    for (const BOS_ENVIRONMENT of ['dev', 'staging']) {
+      expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT })).toEqual([]);
+      expect(productionConfigProblems({ ...GOOD, ...MOBILE_KEYS, BOS_ENVIRONMENT })).toEqual([]);
+    }
+  });
+
+  it('starts with FCM all set or not at all, on every environment', () => {
+    expect(productionConfigProblems(PRODUCTION)).toEqual([]);
+    expect(productionConfigProblems({ ...PRODUCTION, ...FCM })).toEqual([]);
+    expect(productionConfigProblems({ ...GOOD, ...FCM })).toEqual([]);
+  });
+
+  it('refuses one or two of the FCM variables, and a malformed one, naming no value', () => {
+    for (const name of Object.keys(FCM)) {
+      expect(productionConfigProblems({ ...PRODUCTION, ...FCM, [name]: '' })).toEqual([
+        'FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY are set together or not at all',
+      ]);
+    }
+    const bad = {
+      FCM_PROJECT_ID: 'Not A Project',
+      FCM_CLIENT_EMAIL: 'someone@example.in',
+      FCM_PRIVATE_KEY: 'a key pasted without its lines',
+    };
+    const problems = productionConfigProblems({ ...PRODUCTION, ...bad });
+    expect(problems).toEqual([
+      'FCM_PROJECT_ID must be a Firebase project id',
+      "FCM_CLIENT_EMAIL must be the service account's address",
+      'FCM_PRIVATE_KEY must be a private key in PEM form',
+    ]);
+    for (const value of Object.values(bad)) {
+      expect(problems.join(' ')).not.toContain(value);
     }
   });
 });

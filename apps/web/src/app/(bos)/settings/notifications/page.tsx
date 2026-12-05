@@ -31,7 +31,9 @@ export default async function NotificationSettingsPage() {
         <p className="text-text-muted text-sm">{t('browserIntro')}</p>
         <PushToggle publicKey={vapidConfig()?.publicKey ?? null} />
       </section>
-      <section className="bg-surface border-border rounded-lg border p-6">
+      <section className="bg-surface border-border flex flex-col gap-3 rounded-lg border p-6">
+        {/* F5: the field app's alerts follow the same switches and quiet hours. */}
+        <p className="text-text-muted text-sm">{t('fieldApp')}</p>
         {settings.ok ? (
           <NotificationSettingsForm saved={settings.data} />
         ) : (
