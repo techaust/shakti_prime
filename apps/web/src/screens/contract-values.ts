@@ -182,6 +182,7 @@ import type {
   // Q1 labels
   LabelKind,
   // DP1 privacy rights
+  PrivacyErasedRecord,
   PrivacyExportSection,
   PrivacyKeptReason,
   PrivacyKeptRecord,
@@ -1642,6 +1643,26 @@ export const PRIVACY_KEPT_RECORDS = [
   'audit_trail',
   'staff_record',
   'leave',
+  // DP1b: the records of the modules merged after DP1.
+  'surveys',
+  'site_photos',
+  'signatures',
+  'handover',
+  'documents',
+  'visits',
+  'subsidy',
+  'inspections',
+  'job_costs',
+  'dispatches',
+  'payment_reminders',
+  'reconciliation',
+  'accounts',
+  'credit',
+  'commissions',
+  'privacy_requests',
+  'attendance',
+  'expenses',
+  'incentives',
 ] as const satisfies readonly PrivacyKeptRecord[];
 export const PRIVACY_KEPT_REASONS = [
   'tax_records',
@@ -1651,6 +1672,11 @@ export const PRIVACY_KEPT_REASONS = [
   'consent_proof',
   'audit_trail',
   'staff_records',
+  'government_records',
+  'pay_records',
+  'job_costs',
+  'reconciliation',
+  'handover_proof',
 ] as const satisfies readonly PrivacyKeptReason[];
 /** The parts of an access case's copy. */
 export const PRIVACY_EXPORT_SECTIONS = [
@@ -1674,8 +1700,20 @@ export const PRIVACY_EXPORT_SECTIONS = [
   'warranty_claims',
   'serials',
   'projects',
+  'surveys',
+  'site_photos',
+  'signatures',
+  'documents',
+  'visits',
+  'subsidy',
+  'dispatches',
+  'handover',
   'employee',
   'leave',
+  'attendance',
+  'expenses',
+  'incentives',
+  'feedback',
 ] as const satisfies readonly PrivacyExportSection[];
 /** What an erasure removed, by kind. */
 export const PRIVACY_ERASED_RECORDS = [
@@ -1689,7 +1727,11 @@ export const PRIVACY_ERASED_RECORDS = [
   'leads',
   'qualifications',
   'sizings',
-] as const;
+  'documents',
+  'intakes',
+  'visit_offers',
+  'notices',
+] as const satisfies readonly PrivacyErasedRecord[];
 // FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
 // limits.
 export const STOCK_CHECK_TALLY_SOURCES = [

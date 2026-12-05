@@ -173,5 +173,7 @@ export * from './crm/loans';
 export * from './help';
 // DP1 privacy rights requests and incidents (docs/runs/phase7/dp1-privacy-rights.md).
 export * from './privacy/index';
+// DP1b: the privacy coverage register (docs/runs/phase7/dp1b-privacy-coverage.md).
+export * from './privacy/coverage';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

@@ -11302,7 +11302,19 @@
       "payments": "Payments.csv",
       "loans": "Loans.csv",
       "media": "WhatsApp files.csv",
-      "serials": "Products with serial numbers.csv"
+      "serials": "Products with serial numbers.csv",
+      "surveys": "Site surveys.csv",
+      "site_photos": "Site photos.csv",
+      "signatures": "Signatures.csv",
+      "documents": "Papers.csv",
+      "visits": "Visits.csv",
+      "subsidy": "Subsidy.csv",
+      "dispatches": "Deliveries.csv",
+      "handover": "Handover and maintenance.csv",
+      "attendance": "Attendance.csv",
+      "expenses": "Expense claims.csv",
+      "incentives": "Incentives.csv",
+      "feedback": "Feedback on help pages.csv"
     },
     "headers": {
       "people": {
@@ -11438,7 +11450,10 @@
         "amount": "Amount in rupees",
         "paid": "Paid in rupees",
         "state": "Status",
-        "dueOn": "Due on"
+        "dueOn": "Due on",
+        "paidOn": "Received on",
+        "source": "How it was received",
+        "remindedOn": "Reminder sent on"
       },
       "loans": {
         "lender": "Lender",
@@ -11456,6 +11471,104 @@
         "serialNo": "Serial number",
         "deliveredAt": "Delivered on",
         "warrantyUntil": "Warranty until"
+      },
+      "surveys": {
+        "kind": "Survey",
+        "state": "Status",
+        "submittedAt": "Completed on",
+        "answers": "Answers"
+      },
+      "site_photos": {
+        "requirement": "Photo of",
+        "addedAt": "Added on",
+        "takenAt": "Taken on",
+        "latitude": "Latitude",
+        "longitude": "Longitude"
+      },
+      "signatures": {
+        "signer": "Signed by",
+        "at": "Signed on"
+      },
+      "documents": {
+        "entry": "Record",
+        "kind": "Paper",
+        "step": "For",
+        "state": "Status",
+        "sent": "Sent to you",
+        "lastFour": "Last four digits",
+        "at": "When"
+      },
+      "visits": {
+        "entry": "Record",
+        "startsAt": "From",
+        "endsAt": "To",
+        "chosen": "Chosen by you",
+        "state": "Status"
+      },
+      "subsidy": {
+        "entry": "Record",
+        "gate": "Step",
+        "state": "Status",
+        "discom": "Electricity company",
+        "consumerNo": "Consumer number",
+        "portalNo": "Application number on the portal",
+        "sanctionedLoadKw": "Sanctioned load (kW)",
+        "at": "When",
+        "decidedAt": "Decided on"
+      },
+      "dispatches": {
+        "number": "Delivery number",
+        "state": "Status",
+        "departedAt": "Left on",
+        "deliveredAt": "Delivered on"
+      },
+      "handover": {
+        "entry": "Record",
+        "at": "Handed over on",
+        "warrantyBasis": "Warranty counted from",
+        "kitReadyAt": "Handover papers ready on",
+        "startsOn": "Maintenance starts on",
+        "endsOn": "Maintenance ends on",
+        "termYears": "Maintenance years",
+        "state": "Status"
+      },
+      "attendance": {
+        "entry": "Record",
+        "type": "Check-in or check-out",
+        "at": "When",
+        "latitude": "Latitude",
+        "longitude": "Longitude",
+        "accuracyM": "Accuracy in metres",
+        "withinSite": "At the site",
+        "onDate": "For the day",
+        "checkIn": "Check-in asked for",
+        "checkOut": "Check-out asked for",
+        "reason": "Reason",
+        "state": "Status",
+        "until": "Until"
+      },
+      "expenses": {
+        "entry": "Record",
+        "state": "Status",
+        "total": "Total in rupees",
+        "submittedAt": "Sent on",
+        "approvedAt": "Approved on",
+        "reimbursedAt": "Paid back on",
+        "category": "Expense",
+        "spentOn": "Spent on",
+        "amount": "Amount in rupees",
+        "description": "Details"
+      },
+      "incentives": {
+        "month": "Month",
+        "kind": "Entry",
+        "state": "Status",
+        "amount": "Amount in rupees"
+      },
+      "feedback": {
+        "screen": "Help page",
+        "words": "What you wrote",
+        "at": "Sent on"
       }
     },
     "mediaFile": "WhatsApp files/{n}-{date}.{ext}"
@@ -11523,7 +11636,26 @@
       "consents": "Records of consent",
       "audit_trail": "The record of who did what, without personal details",
       "staff_record": "The staff record",
-      "leave": "Leave records"
+      "leave": "Leave records",
+      "surveys": "Site surveys of the customer's projects",
+      "site_photos": "Photos taken at the customer's site",
+      "signatures": "Signatures given when the work was handed over",
+      "handover": "The handover of the work and its maintenance contract",
+      "documents": "Papers filed for the customer's projects",
+      "visits": "Visits booked for the customer's projects",
+      "subsidy": "Subsidy applications, their steps and the papers sent to the electricity company",
+      "inspections": "Quality checks of the work",
+      "job_costs": "Costs recorded against the customer's orders",
+      "dispatches": "Deliveries of the customer's orders",
+      "payment_reminders": "Reminders sent about payments due",
+      "reconciliation": "Matches between payments and the accounts",
+      "accounts": "The customer's entries in the accounts",
+      "credit": "The dealer's credit terms and amounts owed",
+      "commissions": "Referral partner records and their commissions",
+      "privacy_requests": "Other privacy cases about the person",
+      "attendance": "Attendance records",
+      "expenses": "Expense claims",
+      "incentives": "Incentive records"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
@@ -11532,7 +11664,12 @@
       "stock_ledger": "part of the stock records",
       "consent_proof": "proof of what the person agreed to and when they withdrew",
       "audit_trail": "the law requires a record of changes",
-      "staff_records": "employment records the law requires us to keep"
+      "staff_records": "employment records the law requires us to keep",
+      "government_records": "records the subsidy scheme asks us to keep",
+      "pay_records": "records of what we paid",
+      "job_costs": "needed to show what the work cost",
+      "reconciliation": "needed to match payments with the accounts",
+      "handover_proof": "proof that the work was handed over"
     },
     "parts": {
       "people": "People",
@@ -11556,7 +11693,19 @@
       "payments": "Payments",
       "loans": "Loans",
       "media": "WhatsApp files",
-      "serials": "Products with serial numbers"
+      "serials": "Products with serial numbers",
+      "surveys": "Site surveys",
+      "site_photos": "Site photos",
+      "signatures": "Signatures",
+      "documents": "Papers",
+      "visits": "Visits",
+      "subsidy": "Subsidy",
+      "dispatches": "Deliveries",
+      "handover": "Handover and maintenance",
+      "attendance": "Attendance",
+      "expenses": "Expense claims",
+      "incentives": "Incentives",
+      "feedback": "Feedback on help pages"
     },
     "erased": {
       "notes": "{count, plural, one {# note} other {# notes}}",
@@ -11566,9 +11715,13 @@
       "sites": "{count, plural, one {# site address} other {# site addresses}}",
       "customers": "{count, plural, one {# customer record} other {# customer records}}",
       "leads": "{count, plural, one {# enquiry} other {# enquiries}}",
-      "files": "{count, plural, one {# file: a quote not kept, a WhatsApp file or a call recording} other {# files: quotes not kept, WhatsApp files and call recordings}}",
+      "files": "{count, plural, one {# file: a paper, a quote not kept, a WhatsApp file or a call recording} other {# files: papers, quotes not kept, WhatsApp files and call recordings}}",
       "qualifications": "{count, plural, one {# set of enquiry details (consumer number and bill)} other {# sets of enquiry details (consumer numbers and bills)}}",
-      "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}"
+      "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}",
+      "documents": "{count, plural, one {# paper of the customer's} other {# papers of the customer's}}",
+      "intakes": "{count, plural, one {# paper sent on WhatsApp and not filed} other {# papers sent on WhatsApp and not filed}}",
+      "visit_offers": "{count, plural, one {# visit time offered and not chosen} other {# visit times offered and not chosen}}",
+      "notices": "{count, plural, one {# notice to staff} other {# notices to staff}}"
     },
     "case": {
       "title": "{kind}",
@@ -11603,11 +11756,11 @@
     },
     "erasure": {
       "title": "Erasing their records",
-      "notYet": "Their records are not erased yet. Records the law requires us to keep stay, and the answer lists them.",
+      "notYet": "Their records are not erased yet. Records we need to keep stay, and the answer lists each with its reason.",
       "startFirst": "Start work on this case to erase their records.",
       "done": "Erased on {at}.",
       "erasedTitle": "What was erased",
-      "nothingErased": "Nothing could be erased: every record is one the law requires us to keep.",
+      "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
       "eraseRecords": "Erase their records"
@@ -11650,8 +11803,8 @@
       "refused": "Case refused.",
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
-      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company.",
-      "eraseKeeps": "Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
+      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
+      "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
       "eraseConfirmLabel": "Confirm",
       "eraseConfirm": "I understand the records can't be brought back.",
@@ -11746,7 +11899,7 @@
     "sections": {
       "collect": {
         "heading": "What we collect",
-        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; and when you agreed to be contacted. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; when you agreed to be contacted; photos of your site and of the work, with where and when each was taken; and your signature when the work is handed over. For our staff, we also keep each attendance check-in with the place it was made. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
       },
       "why": {
         "heading": "Why we use it",
