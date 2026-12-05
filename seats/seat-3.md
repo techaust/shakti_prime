@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 05-12-2026 02:27 UTC
+updated: 05-12-2026 02:41 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -258,3 +258,11 @@ run_file: docs/runs/phase5/hr4-ca-export.md
 wait_for: chore(budget): the leads list's document on HR4's prep head
 done_when: report: hr4-ca-export ahead-prepped
 note: Continue lane 381. The lead raised documents./leads to 54 kB (3c126cef0; measured 53.9 on your desktop-light run). Pull it (a budget-only change: parts 1 to 4 need not run again), then the journeys and the Linux baselines for all three projects on fresh databases, as lane 381 says. If the phone or desktop-dark run measures /leads above 54, stop and report the measure. Then the Integration entry and "report: hr4-ca-export ahead-prepped". At most 1 agent on this seat.
+
+lane: 383
+role: ahead
+branch: prep/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: report: hr4-ca-export ahead-prepped
+done_when: report: hr4-ca-export ahead-prepped on R2's final head
+note: After lane 382 reports, and once prep/r2-returns-surplus has "report: r2-returns-surplus ahead-prepped" (seat 1, lane 383), take R2's final head in by a merge commit. R2's later commits are a budget change (1a0cd4b3f: /inventory/dispatch/[id] 225, documents./leads 54, the picking page back to main's 215) and its run file only. js-budget.json will conflict on /inventory/dispatch/[id] and documents./leads, where you and R2 raised the same entries. Resolve each to R2's reason with your raise's sentence after it, at the higher figure: dispatch 225 (your 224.7 is under it: say "with HR4's menu entry, 224.7 kB on R2's head, under the same 225"), /leads 54 (your 53.9 under the same 54). Check the JSON parses and Prettier passes. Then run part 4 again, plus leads.spec.ts on each project on a fresh database (no pictures change: the merge is budget and documents only; if any picture or code changed, run the full journeys again). Add to the Integration entry, the final tree, then "report: hr4-ca-export ahead-prepped on R2's final head", pushed to prep/hr4-ca-export only. At most 1 agent on this seat.

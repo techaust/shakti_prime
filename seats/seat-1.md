@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 05-12-2026 00:54 UTC
+updated: 05-12-2026 02:41 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -171,3 +171,11 @@ run_file: docs/runs/phase3/r2-returns-surplus.md
 wait_for: chore(budget): r2-returns-surplus's eight shell pages on H4's head
 done_when: report: r2-returns-surplus ahead-prepped
 note: Continue lane 377's ahead-prep. The lead raised the eight shell pages' budgets on the branch. The two dispatch pages are not raised, because the numbers do not add up: /inventory/dispatch/[id]/pick measures 226.1 kB against 215, though R2 alone added 1 kB there (215.2 before HP1) and HP1's help panel adds about 4 kB to a page; /inventory/dispatch/[id] measures 224.9 against 224. Find where the pick page's extra ~6 kB comes from: compare its client chunks (the build's manifest, or `pnpm --filter web js-budget`'s per-chunk output if it gives one) on main against this branch, and look for a module R2's leftover stock section or Use leftover stock dialog imports eagerly that main loads lazily, or a chunk HP1's help and R2 now share. If a fix in R2's own files (a lazy import, a lighter import, a split) brings the page near its old size, make it, test it (typecheck, the folder's lint, the web unit tests, build and js-budget) and say what it saved; if the growth is real and needed, report the measures and the cause, and the lead raises the two budgets. Then run part 4 again, fetch prep/h4-inventory-home again and take seat 3's later push in if any, then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database), and write the Integration entry. Commit "report: r2-returns-surplus ahead-prepped" (or "... ahead-prep blocked" with the measures) and push to prep/r2-returns-surplus only. Usage reading is stale: at most 2 agents on this seat, one prep at a time.
+
+lane: 383
+role: ahead
+branch: prep/r2-returns-surplus
+run_file: docs/runs/phase3/r2-returns-surplus.md
+wait_for: chore(budget): r2-returns-surplus's delivered sheet and the leads list's document; the picking page back to main's
+done_when: report: r2-returns-surplus ahead-prepped
+note: Finish lane 378. The lead raised /inventory/dispatch/[id] to 225 and documents./leads to 54, and restored main's entry for the picking page (215; your 214.8 kB) on prep/r2-returns-surplus (1a0cd4b3f), a budget-only change. As your entry says, run part 4 again and leads.spec.ts on each of the three projects on a fresh database (no pictures change). Add to your Integration entry (the fix saved 11.3 kB on the picking page, so R2 no longer raises it), the final tree, then "report: r2-returns-surplus ahead-prepped", pushed to prep/r2-returns-surplus only. Good work on the cause. At most 2 agents on this seat.
