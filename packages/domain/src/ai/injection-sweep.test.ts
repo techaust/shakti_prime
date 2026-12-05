@@ -1,8 +1,4 @@
-import {
-  INJECTION_CATEGORIES,
-  type ChiefFactsDto,
-  type CreateQuoteInput,
-} from '@shakti/contracts';
+import { INJECTION_CATEGORIES, type ChiefFactsDto, type CreateQuoteInput } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { BUSY, facts as chiefFacts } from '../../tests/fixtures/chief-sets';
 import { COMMON_ATTACKS, type CommonAttack } from '../../tests/fixtures/injection-common';
