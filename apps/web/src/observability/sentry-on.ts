@@ -35,6 +35,12 @@ export const SENTRY_FLUSH_MS = 2_000;
  *     or above the threshold (`agent`, `unavailable`);
  *   - `voice.spend_high`: a person's voice minutes or spend today at or above 80 % of a daily cap
  *     (`person`, an id; `minutes`, `spentPaise` and their caps).
+ * - G5's Phase 5 alerts, their thresholds in `PHASE5_ALERT_THRESHOLDS`
+ *   (`apps/web/src/workers/phase5-alerts.ts`):
+ *   - `finance.recon.queue_old`: a company's oldest voucher in the review queue has waited past
+ *     the threshold, once a day (`company`, `waiting`, `oldestDays`);
+ *   - `finance.reminders.failing`: a company's reminders failed in a run of the daily reminders,
+ *     once for the run (`company`, `failed`).
  */
 export const ALERT_NAMES = [
   'outbox.dead_lettered',
@@ -52,5 +58,8 @@ export const ALERT_NAMES = [
   // TC2: a Tally connector silent for thirty minutes, or holding rows it could not send.
   'tally.connector.silent',
   'tally.connector.rows_held',
+  // G5's Phase 5 alerts: the review queue over its age, and a run's failed payment reminders.
+  'finance.recon.queue_old',
+  'finance.reminders.failing',
 ] as const;
 export type AlertName = (typeof ALERT_NAMES)[number];

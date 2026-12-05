@@ -12,6 +12,7 @@ import { sentryAlertSink, type AlertSink } from '../observability/alerts';
 import { BACKUP_JOB, backupProblem, configuredBackupCheck, type BackupListing } from './backup-age';
 import { systemWorkersPrincipal } from './events/system-principal';
 import { PHASE2_ALERTS_JOB, PHASE2_ALERTS_TIMEOUT_MS, runPhase2Alerts } from './phase2-alerts';
+import { checkPhase5Alerts } from './phase5-alerts';
 import { runTallyAlerts, TALLY_ALERTS_JOB } from './tally-alerts';
 
 /** How long one alert for a job's problem stands before the check raises it again. */
@@ -143,10 +144,13 @@ export async function runJobsCheck(options: JobsCheckOptions): Promise<JobsCheck
   } finally {
     clearTimeout(timer);
   }
+  // G5's Phase 5 alerts, after the Phase 2 ones: a fault is told by the call itself, never here.
+  const phase5 = await checkPhase5Alerts({ requestId, keyValue, alerts, now, tell });
   const jobs = reports.length + (backups === null || backups === undefined ? 0 : 1);
   return JobsCheckWorkerResponse.parse({
     jobs,
-    problems: problems.length + (phase2Failed ? 1 : 0) + (tallyFailed ? 1 : 0),
-    alerted,
+    problems:
+      problems.length + (phase2Failed ? 1 : 0) + (tallyFailed ? 1 : 0) + (phase5.failed ? 1 : 0),
+    alerted: alerted + phase5.alerted,
   });
 }

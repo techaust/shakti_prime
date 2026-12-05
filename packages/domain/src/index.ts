@@ -587,6 +587,11 @@ export { readOutboxHealth } from './queries/platform/outbox-health';
 export { readWebhookHealth, type StoredWebhookHealth } from './queries/platform/webhook-health';
 // G2's Phase 2 alerts: the counts the hourly jobs check reads (g2-alerts).
 export { readAlertCounts, type AlertCounts } from './queries/platform/alert-counts';
+// G5: the review queue's counts for the Phase 5 alerts.
+export {
+  readFinanceAlertCounts,
+  type FinanceAlertCounts,
+} from './queries/platform/finance-alert-counts';
 export {
   JOB_RUN_LIMIT_MINUTES,
   readScheduledJobs,

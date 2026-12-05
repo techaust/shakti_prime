@@ -50,7 +50,19 @@ export const hasPhase5Stem = (name: string): boolean => PHASE5_STEMS.some((s) =>
 
 /** The Phase 5 slices, and F4 (Phase 4) for its tables' Phase 5 policies. */
 export type Phase5Slice =
-  'TC2' | 'TC3' | 'FN1' | 'FN3' | 'FN4' | 'FN5' | 'FN6' | 'HR1' | 'HR2' | 'HR3' | 'HR4' | 'F4';
+  | 'TC2'
+  | 'TC3'
+  | 'FN1'
+  | 'FN3'
+  | 'FN4'
+  | 'FN5'
+  | 'FN6'
+  | 'HR1'
+  | 'HR2'
+  | 'HR3'
+  | 'HR4'
+  | 'F4'
+  | 'G5';
 
 /**
  * Who a row, or a function's answer, is for. The same shape as the role × company matrix's rules
@@ -563,6 +575,13 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.tally_connector_alerts()': {
     slice: 'TC2',
+    kind: 'definer',
+    pools: BOTH,
+    callers: JOBS_CHECK,
+  },
+  // G5: the review queue's counts for the Phase 5 alerts (point 8).
+  'app.finance_alert_counts()': {
+    slice: 'G5',
     kind: 'definer',
     pools: BOTH,
     callers: JOBS_CHECK,

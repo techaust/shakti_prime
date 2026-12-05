@@ -22,6 +22,7 @@ import {
   type CompanyBatchOptions,
   type CompanyBatchSpec,
 } from './company-batches';
+import { reportReminderFailures } from './phase5-alerts';
 import { PAYMENT_REMINDERS_PATH } from './qstash';
 
 /**
@@ -86,6 +87,8 @@ export async function runPaymentReminders(
   const send = options.send ?? queueReminder;
   let queued = 0;
   let notSent = 0;
+  // G5: each company's reminders that failed in this run, for `finance.reminders.failing`.
+  const failedBy = new Map<number, number>();
   const spec: CompanyBatchSpec = {
     runName: 'payment-reminders',
     logPrefix: 'finance.reminders',
@@ -120,6 +123,7 @@ export async function runPaymentReminders(
           // One milestone that cannot be reminded never stops the others; it is tried again the
           // next day.
           notSent += 1;
+          failedBy.set(entityId, (failedBy.get(entityId) ?? 0) + 1);
           logger.log('error', 'finance.reminder_failed', {
             requestId: scope.requestId,
             entityId,
@@ -139,5 +143,6 @@ export async function runPaymentReminders(
     },
   };
   const result = await runCompanyBatches(spec, { ...body, runDate }, options);
+  await reportReminderFailures(failedBy, { requestId: options.requestId, runDate });
   return PaymentRemindersWorkerResponse.parse({ queued, notSent, done: result.done });
 }

@@ -1186,6 +1186,48 @@ async function liveBody(fn: string): Promise<string> {
   return row.src;
 }
 
+describe('app.finance_alert_counts() answers the jobs check alone, with counts (point 8)', () => {
+  const counts = async (who: Principal, pool: SweepPool) =>
+    asPrincipalOn(who, pool, async ({ tx }) => {
+      const rows = (await tx.execute(
+        sql`select app.finance_alert_counts() as counts`,
+      )) as unknown as { counts: { companies: Record<string, unknown>[] } }[];
+      return rows[0]?.counts.companies ?? [];
+    });
+
+  it.each(SWEEP_POOLS)(
+    'gives system:workers each company’s waiting vouchers and the oldest’s age (%s)',
+    async (pool) => {
+      const companies = await counts(owner('system:workers', 1), pool);
+      const one = companies.find((c) => c.entityId === 1);
+      // The two waiting vouchers this suite adds in company 1, at least, and nothing but counts.
+      expect(Number(one?.waiting)).toBeGreaterThanOrEqual(2);
+      expect(Number(one?.oldestWaitingSeconds)).toBeGreaterThanOrEqual(0);
+      for (const c of companies) {
+        expect(Object.keys(c).sort()).toEqual([
+          'code',
+          'entityId',
+          'oldestWaitingSeconds',
+          'waiting',
+        ]);
+      }
+    },
+  );
+
+  it('refuses every person, agent and the connector, Executive included', async () => {
+    const refused: string[] = [];
+    for (const who of principals(1).filter((w) => w.principal.roleKey !== 'system:workers')) {
+      const outcome = await counts(who.principal, 'app_user').then(
+        () => 'answered',
+        (e: unknown) => codeOf(e),
+      );
+      if (outcome === '42501') refused.push(who.label);
+      else expect({ who: who.label, outcome }).toEqual({ who: who.label, outcome: '42501' });
+    }
+    expect(refused.length).toBeGreaterThan(20);
+  });
+});
+
 describe('the functions of other phases that Phase 5 redefined keep every earlier line (point 3)', () => {
   it('app.platform_only_permissions() holds every key it ever held, and the contracts’ list', async () => {
     const [row] = await asMigrator(
