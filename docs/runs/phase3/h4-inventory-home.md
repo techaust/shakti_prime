@@ -425,3 +425,32 @@ The scratch branch `prep/h4-inventory-home` starts at the clash check's `02829c8
   - gitleaks rc=0: 84 commits scanned, no leaks found.
 - **Not run:** the e2e step, the journeys and the Linux baselines, which wait for the budgets and the audit; so no third merge of `prep/ag3-chief-of-staff` (it was at `4ecc27ab2`, seat 1's wip desktop-light pictures).
 - **Final tree:** `7a0b8c9a5cfd1bc186c5dc83302b736d543f3ac5` at `504da8afc` (the code all four parts ran on; this entry adds only this file). Logs: `../h4-prep.int.part1.log`, `part2`, `part3`, `part3b`, `part3c` and `part4`, each with its `.<step>` files.
+
+### Ahead-prep continued, 05-12-2026, cloud (seat VM, worktree `h4-inventory-home` on `prep/h4-inventory-home`, Postgres 54331; integrate.sh on 54340): ahead-prepped
+Continues the entry above from its block. The lead raised the five budgets on the branch (`8be60583e`, `/catalogue/kits` 243, `/procurement/orders/[id]/receive` 221, `/calling` 214, `/inbox` 208, `/home` 198) and put glob's advisory in the audit's ignore list on `fix/glob-advisory` (#385, not merged; `main` is still `4628e32d7`).
+- **Merges** (each pushed to `prep/h4-inventory-home` only):
+  - `0fc778e8f`: `fix/glob-advisory` `231ca4cb6` (one ignore entry with its reason in `pnpm-workspace.yaml`); no conflict.
+  - `41fbe824f`: `prep/ag3-chief-of-staff` `a15ae7853` (seat 1's AG3 pictures, `4ecc27ab2`, `f868320b2` and `a15ae7853`); pictures only, no conflict.
+  - `6cd03b285`: `prep/ag3-chief-of-staff` `179e1ff10` ("report: ag3-chief-of-staff ahead-prepped"), fetched again just before the phone journeys; its run file only. Its report says each of its three projects' verify passed with nothing written, so the phone pictures of `a15ae7853` are verified ones.
+  - Earlier in this prep (the entry above): `bc83c7bd0` (`main` `4628e32d7`) and `504da8afc` (`prep/ag3-chief-of-staff` `dbc94aa39`).
+- **What the merges changed:** after `504da8afc`, only `pnpm-workspace.yaml`'s ignore list, pictures and AG3's run file, so no code; parts 1 to 3 stand as run on `504da8afc` (the entry above), and only part 4 ran again. The migration stays `0389_h4_inventory_reports`.
+- **Part 4 again** (`audit build jsbudget gitleaks`, on `0fc778e8f`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0:
+  - audit: "All found vulnerabilities were already reviewed and decided to be ignored", 6 moderate ignored;
+  - build `Tasks: 2 successful`, 0 cached, `.env` back in place after;
+  - jsbudget: "Every page is within its budget (124 pages)": `/catalogue/kits` 242.1 of 243, `/procurement/orders/[id]/receive` 220.0 of 221, `/calling` 213.1 of 214, `/inbox` 207.0 of 208, `/home` 197.1 of 198; H4's `/inventory` 196.8 of 197, `/inventory/reports` 194.9 of 195, `/inventory/reports/[report]` 232.3 of 234;
+  - gitleaks: 88 commits scanned, no leaks found.
+- **Journeys and Linux baselines**, each project on a fresh slot database (`fresh-db.sh shakti-pg-h4-inventory-home 54331`, then several queries in a row before the seed), `heavy.sh pnpm --filter web e2e:snap -- --project=<project> --update-snapshots=changed`, then a fresh database again and the same without updating. No journey failed or was flaky in any run.
+
+  | Project | Update | Written | Verify | Written on verify | Commit |
+  |---|---|---|---|---|---|
+  | desktop-light | 393 passed, 2 skipped | 32 | 393 passed, 2 skipped | 0 | `b0dfac43e` |
+  | desktop-dark | 374 passed, 21 skipped | 32 | 374 passed, 21 skipped | 0 | `b80d0d314` |
+  | phone | 375 passed, 20 skipped | 9 | 375 passed, 20 skipped | 0 | `e16e9c37b` |
+
+- **The pictures, each measured against the merged tree's and the changed ones opened:**
+  - H4's menu entry, desktop only (21 per project): `design`, `admin-agents`, `dispatch-gates-loan`, `dispatch-gates-panels`, `serial-dcr`, `dispatch-list`, `dispatch-picking`, `dispatch-sheet`, `documents-to-check`, `field-arrival` (F5's new picture), `finance-order-payments-accounts`, `imports-identity-left-out`, `imports-job`, `integration-health`, `settings-pipelines`, `procurement-vendors`, `count-to-count`, `subsidy-tab`, `warranty-list`: 7,582 pixels each, the one band of the menu's mask (a few more on `serial-dcr`, `subsidy-tab`, light `imports-identity-left-out` and dark `settings-pipelines`, text smoothing). `job-cost-sheet`: 446 pixels, the menu's mask now reaching the page's last two rows, over the allowance, so remade exactly.
+  - H4's own pictures, desktop: `inventory-home`, `inventory-reports` and `inventory-report-stock-on-hand` gain the top bar's third masked button, which the shell gained after these pictures were made (3,545 pixels light, 4,701 dark); `inventory-home-gm-view` grows 2,796 to 2,816 px (the GM's home below the Inventory view) and, on phone, 6,910 to 7,130 px. `inventory-home-section` and the phone's H4 pictures are unchanged: the phone's top bar shows the same two masked buttons.
+  - H4's journey seed (all three projects): `catalogue-items`, `catalogue-read-only`, `price-master-executive` and `price-master-read-only` list the six Home cable and Home pump items (JIH-…) before the Journey items; `stock-hubs` gains the three Home stores with their bins (desktop 2,548 to 3,737 px, phone 5,926 to 9,040 px).
+  - The homes (all three projects): `home-executive` and `home-general-manager` gain the Overview and Inventory tabs above AG3's "This morning" card, and the Inventory overview tile among the shortcuts (desktop 4,465 to 4,635 and 2,881 to 2,943 px; phone 10,608 to 10,782 and 6,644 to 6,818 px); `home-accounts` gains the Inventory overview tile (desktop 1,706 to 1,794 px, phone 4,196 to 4,306 px).
+  - Nothing H4 changes stays under the 300-pixel allowance: on every desktop picture whose menu shows H4's entry, the menu's mask ends either above the page's foot (a 7,582-pixel band) or already at it (no change); the one picture whose mask was two rows short (`job-cost-sheet`, light and dark) changed by 446 pixels and was remade. Phone pictures show the menu closed. So no picture needed deleting and remaking.
+- **Final tree:** `5857fde25aeca319e4af604eac615a47345589e4` at `e16e9c37b` (the code and pictures checked; this entry adds only this file). Logs: `../h4-prep.int.part4b.log` and its `.<step>` files; `../h4-prep-snap-{dl,dd,ph}-{u,v}.log`.
