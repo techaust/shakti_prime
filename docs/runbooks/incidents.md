@@ -288,7 +288,7 @@ E-way bills are made on the government's portal or in Tally, outside the app. A 
 
 ## 24. The ledger check found a difference
 Every night the jobs check compares each company's stock balances with the sum of their movements (`app.stock_balance_check()`). The two must agree exactly; a difference is a defect in the app, never a stock difference on the shelf ([phase 3 design §9.2](../03-roadmap-appendix/phase3.md#92-g3-phase-3-exit-pack)).
-- **What it looks like:** Sentry: `stock.ledger_mismatch`, once a day per company, with the company's code and the number of bins and items out of step (DEPLOY §1 step 8). Nothing changes on any screen. A check that failed or took too long comes as `job.problem` for `phase3-alerts` (§11) and is tried again at the next hourly check.
+- **What it looks like:** Sentry: `stock.ledger_mismatch`, once a day per company, with the company's code and the number of bins and items out of step (DEPLOY §1 step 8). Nothing changes on any screen. A check that failed or took too long comes as `job.problem` for `phase3-alerts` (§11) and is tried again at the next hourly check; the other three stock alerts are raised before the check runs, so its failure holds none of them back.
 - **Who acts:** the owner tells the developer the same day; the developer finds the cause.
 1. Nobody adjusts, counts or reverses stock to make the alert go away: the movements are the record, and a movement made to hide the difference would hide the defect too.
 2. The developer reads the check's rows (company, bin, item, the balance and the movements' sum) on the database, with the owner's go-ahead for a hosted one, and finds the movement or the change that broke the agreement.

@@ -221,19 +221,41 @@ describe('runPhase3Alerts', () => {
     ).rejects.toThrow('the database is down');
   });
 
-  it('keeps the ledger check due when it failed, so the next check runs it again', async () => {
+  it('raises the count alerts though the ledger check fails, and keeps the check due', async () => {
     const keyValue: KeyValue = memoryKeyValue();
+    const alerts = memoryAlertSink();
     await expect(
       runPhase3Alerts({
         requestId: 'r',
         keyValue,
-        alerts: memoryAlertSink(),
+        alerts,
         now: NOW,
         readCounts: () => Promise.resolve(counts),
         readLedger: () => Promise.reject(new Error('canceling statement due to statement timeout')),
       }),
     ).rejects.toThrow('statement timeout');
+    // The three count alerts are raised before the ledger is read; the failure only rejects after.
+    expect(alerts.alerts.map((a) => `${a.name} ${String(a.fields.company)}`).sort()).toEqual([
+      'stock.backorder_old SMP',
+      'stock.eway_lapsed SS',
+      'stock.reservations_lapsing SS',
+    ]);
+    // The day is not kept, so the next hour's check reads the ledger again.
     expect(await ledgerCheckDue(keyValue, NOW)).toBe(true);
+    const readLedger = vi.fn(() => Promise.resolve([{ entityId: 1, rows: 1 }]));
+    expect(
+      await runPhase3Alerts({
+        requestId: 'r',
+        keyValue,
+        alerts,
+        now: new Date(NOW.getTime() + 3_600_000),
+        readCounts: () => Promise.resolve(counts),
+        readLedger,
+      }),
+    ).toEqual({ due: 4, alerted: 1, ledgerChecked: true });
+    expect(readLedger).toHaveBeenCalledTimes(1);
+    expect(alerts.alerts.map((a) => a.name)).toContain('stock.ledger_mismatch');
+    expect(await ledgerCheckDue(keyValue, new Date(NOW.getTime() + 7_200_000))).toBe(false);
   });
 });
 

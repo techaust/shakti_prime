@@ -16,7 +16,7 @@ import { raiseOnce } from './phase2-alerts';
 /**
  * The thresholds of the Phase 3 alerts (docs/runs/phase3/g3-phase3-exit.md point 2), in one place;
  * each alert fires at or above its threshold and stays silent below it. Each is a technical
- * default for the owner to confirm (exit-gate-actions §2); a change moves only when the owner is
+ * default for the owner to confirm with the Sentry rule (DEPLOY §1 step 8); a change moves only when the owner is
  * told.
  */
 export const PHASE3_ALERT_THRESHOLDS = {
@@ -213,10 +213,12 @@ export interface Phase3AlertOptions {
 /**
  * The Phase 3 alerts of the hourly jobs check (docs/runs/phase3/g3-phase3-exit.md point 2): reads
  * the database's counts as `system:workers` through `app.stock_alert_counts()`
- * (`platform.jobs.check`, no company, no person's grant) and, at the first check from 02:00 in
- * India, the ledger check through H1's `app.stock_balance_check()`; raises each alert due once per
- * company and day. A failed read rejects; the jobs check tells it as a problem of its own
- * (`job.problem`, `phase3-alerts`) and carries on. No schedule of its own.
+ * (`platform.jobs.check`, no company, no person's grant) and raises each count alert due, once per
+ * company and day; then, at the first check from 02:00 in India, reads the ledger check through
+ * H1's `app.stock_balance_check()` on its own and raises its alert. A failed read rejects, and the
+ * jobs check tells it as a problem of its own (`job.problem`, `phase3-alerts`) and carries on: a
+ * failed count read raises nothing; a failed ledger check rejects only after the count alerts were
+ * raised, and the day is not kept, so the next hour's check runs it again. No schedule of its own.
  */
 export async function runPhase3Alerts(
   options: Phase3AlertOptions,
@@ -235,9 +237,19 @@ export async function runPhase3Alerts(
         { name: 'stockAlertCounts' },
       ))
   )();
+  // The count alerts first, so a slow or failed ledger check never holds them back.
+  const countsDue = [
+    ...ewayLapsedAlerts(counts.companies, day),
+    ...reservationsLapsingAlerts(counts.companies, day),
+    ...backorderOldAlerts(counts.companies, day),
+  ];
+  let alerted = await raiseOnce(countsDue, options);
   const ledgerChecked = await ledgerCheckDue(keyValue, now);
-  const mismatches = ledgerChecked
-    ? await (
+  let ledgerDue = 0;
+  if (ledgerChecked) {
+    let mismatches: StockLedgerMismatch[];
+    try {
+      mismatches = await (
         options.readLedger ??
         (() =>
           // H1 grants the check to app_user alone: never on the reader pool.
@@ -247,16 +259,20 @@ export async function runPhase3Alerts(
             (context) => checkStockLedger(context, { statementMs: PHASE3_LEDGER_STATEMENT_MS }),
             { name: 'stockLedgerCheck', pool: 'app_user' },
           ))
-      )()
-    : [];
-  const due = [
-    ...ewayLapsedAlerts(counts.companies, day),
-    ...reservationsLapsingAlerts(counts.companies, day),
-    ...backorderOldAlerts(counts.companies, day),
-    ...ledgerMismatchAlerts(mismatches, counts.companies, day),
-  ];
-  const alerted = await raiseOnce(due, options);
-  if (ledgerChecked) {
+      )();
+    } catch (error) {
+      // The day is not kept, so the next check runs it again; the jobs check tells the failure.
+      logger.log('info', 'alerts.phase3_checked', {
+        requestId,
+        due: countsDue.length,
+        alerted,
+        ledgerChecked: false,
+      });
+      throw error;
+    }
+    const due = ledgerMismatchAlerts(mismatches, counts.companies, day);
+    ledgerDue = due.length;
+    alerted += await raiseOnce(due, options);
     try {
       await keyValue.set(LEDGER_CHECKED_KEY, day, LEDGER_CHECKED_SECONDS);
     } catch (storeError) {
@@ -267,11 +283,7 @@ export async function runPhase3Alerts(
       });
     }
   }
-  logger.log('info', 'alerts.phase3_checked', {
-    requestId,
-    due: due.length,
-    alerted,
-    ledgerChecked,
-  });
-  return { due: due.length, alerted, ledgerChecked };
+  const due = countsDue.length + ledgerDue;
+  logger.log('info', 'alerts.phase3_checked', { requestId, due, alerted, ledgerChecked });
+  return { due, alerted, ledgerChecked };
 }
