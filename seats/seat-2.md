@@ -1,6 +1,6 @@
 seat: 2
 max_agents: 2
-updated: 05-12-2026 10:09 UTC
+updated: 05-12-2026 16:05 UTC
 note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
 lane: 273
@@ -256,3 +256,11 @@ run_file: docs/runs/phase6/g6-phase6-exit.md
 wait_for: report: g6-phase6-exit fixes
 done_when: review: g6-phase6-exit re-checked
 note: Re-check of seat 1's fix round on your review (the diff since 157a666f3). Hardest on findings 1 and 3 (reproduce with jq on MERGE_RULE: each of the seven paths, and commands.ts and responders.ts, gives "skip: changes the checks" without checks-ok; the two workflows' checks_path equal) and 4 (the alert only from main), then 5 to 9. Finding 2 is the lead's prep. Run the merge-workflows and merge-evals-gate tests and the web unit tests through heavy.sh. Add a "Re-check" heading under Review with each finding's state and evidence; commit "review: g6-phase6-exit re-checked". Change no code. Your second agent beside lane 399 (G4's fixes).
+
+lane: 404
+role: review
+branch: feat/g5-phase5-exit
+run_file: docs/runs/phase5/g5-phase5-exit.md
+wait_for: none
+done_when: review: g5-phase5-exit done
+note: Independent review of G5, Phase 5's exit pack (built in the lead's VM; report "05-12-2026, the lead's cloud session: done", head 9969966b5). Tier A: the full slice-reviewer checklist. Hardest on: (a) the Phase 5 isolation sweep's coverage and guards (every finance, HR and Tally table, view, definer and route; TC4's tables and definers included; no agent or voice principal reads cost, salary or Tally purchase values); (b) point 6, the per-connector cap counted only after the signature verifies (routes.ts and its tests; no unauthenticated way to fill a real connector's cap); (c) point 7, the snapshot in parts (apps/tally-connector/src/snapshot-parts.ts, sync.ts: order, ledger balances in part 1, supersession, the 20-part refusal, nothing lost or doubled at the BOS on a resend); (d) app.tally_vouchers_reread()'s index rewrite against main's latest definition (only the lookup changed; tombstones and RLS unchanged); (e) the Phase 5 alerts and their named thresholds; (f) the two measures that miss (ageing p95 ~426–501 ms, the job-cost summary 356 ms): is the cause read right, and is recording them as follow-ups honest in finance.md and exit-gate-actions. G5's migrations sit at 0400–0405 and collide with G4's (merging first): renumbering is the lead's integration, not a finding. Run pnpm test:security through heavy.sh on a FRESH database of your slot (the builder's slot was aged; its failures came from old rows), plus the tally-connector suite and the touched packages' unit tests. Write the findings under the run file's Review heading, ranked, each with evidence; commit "review: g5-phase5-exit done" (or "changes needed" in the heading when a high finding blocks). Change no code. Push after the commit.
