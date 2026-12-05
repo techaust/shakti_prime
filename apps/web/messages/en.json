@@ -5393,7 +5393,7 @@
       },
       "problem": {
         "no_books_from": "Tally does not say when this company's books start",
-        "tally_behind_bos": "Tally holds fewer changes than the system has; a backup may have been restored",
+        "tally_behind_bos": "Tally's records went back to an earlier copy. An Executive can read this company again from the start on the Tally connector page.",
         "waiting_on_bos": "Waiting for the system to accept earlier records"
       }
     }
@@ -11310,7 +11310,17 @@
     "linked": "The Tally company is linked.",
     "unlink": "Unlink",
     "unlinkLabel": "Unlink {tally} from {company}",
-    "unlinked": "The Tally company is unlinked. Its records are no longer read."
+    "unlinked": "The Tally company is unlinked. Its records are no longer read.",
+    "readAgain": {
+      "open": "Read again from start",
+      "openLabel": "Read {tally} again from the start, for {company}",
+      "title": "Read {tally} again from the start",
+      "intro": "Do this only after Tally was restored from a backup. The connector reads every record of this Tally company again: records that are the same keep their links, changed ones are matched again, and the next daily check marks removed what the backup lacks.",
+      "reason": "Why it is read again",
+      "reasonHelper": "Say which backup was restored and its date. It is kept in the activity log.",
+      "submit": "Read from the start",
+      "done": "{tally} is being read again from the start. Its records arrive over the next few minutes."
+    }
   },
   "tallyChecks": {
     "title": "Tally checks",

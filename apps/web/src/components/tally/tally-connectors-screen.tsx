@@ -17,6 +17,7 @@ import { momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
+import { ReadAgainDialog } from './read-again-dialog';
 
 interface Company {
   id: number;
@@ -317,30 +318,39 @@ function ConnectorCard({
                   {t('linkedTo', { tally: m.tallyCompany, company: companyName(m.entityId) })}
                 </span>
                 {live ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    pending={unmap.pending}
-                    aria-label={t('unlinkLabel', {
-                      tally: m.tallyCompany,
-                      company: companyName(m.entityId),
-                    })}
-                    onClick={() => {
-                      unmap.run(
-                        {
-                          connectorId: connector.id,
-                          entityId: m.entityId,
-                          tallyCompany: m.tallyCompany,
-                        },
-                        (updated) => {
-                          toast.success(t('unlinked'));
-                          onChanged(updated);
-                        },
-                      );
-                    }}
-                  >
-                    {t('unlink')}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {/* G5: Tally restored from a backup, the company read again (INCIDENTS §25). */}
+                    <ReadAgainDialog
+                      connectorId={connector.id}
+                      entityId={m.entityId}
+                      tallyCompany={m.tallyCompany}
+                      companyName={companyName(m.entityId)}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      pending={unmap.pending}
+                      aria-label={t('unlinkLabel', {
+                        tally: m.tallyCompany,
+                        company: companyName(m.entityId),
+                      })}
+                      onClick={() => {
+                        unmap.run(
+                          {
+                            connectorId: connector.id,
+                            entityId: m.entityId,
+                            tallyCompany: m.tallyCompany,
+                          },
+                          (updated) => {
+                            toast.success(t('unlinked'));
+                            onChanged(updated);
+                          },
+                        );
+                      }}
+                    >
+                      {t('unlink')}
+                    </Button>
+                  </div>
                 ) : null}
               </li>
             ))}
