@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 1
-updated: 04-12-2026 23:50 UTC
+updated: 05-12-2026 01:19 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC.
 
 lane: 276
@@ -234,3 +234,11 @@ run_file: docs/runs/phase3/h4-inventory-home.md
 wait_for: chore(budget): h4-inventory-home's five pages on AG3's head
 done_when: report: h4-inventory-home ahead-prepped
 note: Continue lane 375's ahead-prep from where it blocked. The lead raised the five budgets on the branch (/catalogue/kits 243, /procurement/orders/[id]/receive 221, /calling 214, /inbox 208, /home 198, each with its measure). The audit failure is main's, not H4's: the lead's fix is PR #385 (branch fix/glob-advisory, 231ca4cb6, one entry in pnpm-workspace.yaml's ignore list). Take origin/fix/glob-advisory in by a merge commit (if #385 has merged by then, take main in instead), then fetch prep/ag3-chief-of-staff: if seat 1 has pushed more (its pictures and its report), take it in too. Run part 4 again, then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database). Write the Integration entry naming every merge commit, the pictures changed and the final tree. Commit "report: h4-inventory-home ahead-prepped" and push to prep/h4-inventory-home only. Usage reading is stale: at most 1 agent on this seat.
+
+lane: 379
+role: ahead
+branch: prep/hr4-ca-export
+run_file: docs/runs/phase5/hr4-ca-export.md
+wait_for: none
+done_when: report: hr4-ca-export ahead-prepped
+note: Ahead-prep of HR4 on R2's prep head (the chain: #385 glob → DP1b #384 → AG3 #386 → H4 #387 → R2 (prep/r2-returns-surplus, seat 1, still running: its dispatch pages' budget is being looked into, and a lazy-import fix may change its code) → HR4). prep/hr4-ca-export starts at your clash check (early/hr4-ca-export), so its fixes stand (files_purpose_check and app.file_purpose_grant() with every later purpose, the help file); never push to feat/. Take main in, then origin/fix/glob-advisory (take main alone if #385 has merged), then origin/prep/r2-returns-surplus (which holds DP1b, AG3, H4 and R2; R2's migrations end at 0391) by merge commits, with the merge helpers. Renumber HR4's migrations after R2's last, journal times after the tip's. Check every redefinition against the latest body on that head: files_purpose_check (J11's 0377) and app.file_purpose_grant() (J11's 0378), with HR4's salary_sheet added and every other purpose kept, the notice type checks (AG3's 0387: 32 kinds) if HR4 touches them, app.role_may_hold() (AG3's 0388), app.platform_only_permissions() (DP1 0367), and any function DP1b's 0386 redefines that HR4 touches; DP1b's privacy register must classify every table and file purpose HR4 adds (say how: a salary sheet holds staff pay). Run integrate.sh parts 1 to 4. A page over its js-budget: stop and report the measures (the lead raises it). Before the journeys, fetch prep/r2-returns-surplus again: if seat 1 has pushed more, take it in by another merge commit, and if that changed any code (not only pictures and its run file), run parts 1 to 4 again; then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database). Write the Integration entry naming every merge commit, the migration numbers, each redefinition checked, the pictures changed and the final tree. Commit "report: hr4-ca-export ahead-prepped" and push to prep/hr4-ca-export only. Usage reading is stale: at most 1 agent on this seat.
