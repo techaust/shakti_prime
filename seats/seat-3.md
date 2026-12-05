@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 05-12-2026 08:17 UTC
+updated: 05-12-2026 08:42 UTC
 note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
 lane: 276
@@ -306,3 +306,11 @@ run_file: docs/runs/phase3/g3-phase3-exit.md
 wait_for: none
 done_when: report: g3-phase3-exit done
 note: continue. The lead read the early check: the registry, both sweeps, the alerts and the follow-ups stand, and every decision you took is accepted (queries read on app_user with reader-parity as the proof; the sentinel rule; the platform commands counted as covered; the ledger check inside the jobs check's share unless point 5's measure at 2 million movements misses 4.5 s, in which case report it and keep the code as is; the day kept only after a finished check). The voice-session shape in the shared sweepPrincipals is fixed in G4's fix round (voice sessions built as voiceSessionPrincipal builds them, without the cost grants): keep your local mapping until G4 merges, then take G4's fixed sweep.ts at the lead's integration, identical, and drop the mapping if it becomes redundant. jobs-check.ts: G4 merges first; at integration the lead keeps the order Phase 2, Phase 3 (G3), Phase 4 (G4), with G4's fault test still last. Drop the hub pairing follow-up (closed by #326). The orchestrator-scan hand-on failure on an aged database is noted; the lead's prep runs on a fresh one. Go on to the routes and exports test, the rehearsal script and stock-audit.md, INCIDENTS, the measures in stock.md with the spike, exit-gate-actions §8 and §9, DEPLOY §1 step 8 and the documents, then the final checks and report done. Number INCIDENTS and exit-gate sections after main's last (G4's come first; the lead renumbers). Push after every commit. At most 2 agents on this seat (lane 395, G4's review, is the other).
+
+lane: 400
+role: review
+branch: feat/g4-phase4-exit
+run_file: docs/runs/phase4/g4-phase4-exit.md
+wait_for: report: g4-phase4-exit fixes
+done_when: review: g4-phase4-exit re-checked
+note: Re-check of seat 2's fix round on your review (the diff since your review commit). Hardest on finding 1 (the alert counts only visits the run should have messaged and did not; each set-aside case tested), then 2, 3 and 10 (voice sessions without cost grants in sweepPrincipals) and 6. Run pnpm test:security through heavy.sh on a fresh database of your slot. Add a "Re-check" heading under Review with each finding's state and evidence; commit "review: g4-phase4-exit re-checked". Change no code.
