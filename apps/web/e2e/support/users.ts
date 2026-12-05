@@ -1098,6 +1098,13 @@ export const FIELD_PHONES = {
     appVersion: '1.0.0',
     signedInAt: '2026-11-20T04:30:00Z',
     lastSeenAt: '2026-11-26T06:45:00Z',
+    // G4: its sync lines on Phones, as the mobile routes keep them (docs/runs/phase4/g4-phase4-exit.md).
+    sync: {
+      lastSyncedAt: '2026-11-26T06:45:00Z',
+      photosWaiting: 2,
+      oldestPhotoAt: '2026-11-25T11:10:00Z',
+      commandsWaiting: 3,
+    },
   },
   owners: {
     'desktop-light': {
