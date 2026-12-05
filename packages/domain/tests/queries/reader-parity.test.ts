@@ -307,6 +307,11 @@ import {
   readReturnSheet,
   readReturnSource,
 } from '../../src/queries/inventory/returns';
+// G3: the Phase 3 alerts' counts and the ledger check, the workers principal's only.
+import {
+  readStockAlertCounts,
+  readStockLedgerMismatches,
+} from '../../src/queries/platform/stock-alert-counts';
 // H4 the Inventory home, the stock reports and serials in ⌘K
 import { readInventoryHome } from '../../src/queries/inventory/home';
 import {
@@ -688,6 +693,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
   listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
   listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
+  // G3: the counts for the Phase 3 alerts and the nightly ledger check, the workers principal's.
+  readStockAlertCounts: (ctx) => readStockAlertCounts({ lapsingDays: 2, backorderDays: 14 })(ctx),
+  readStockLedgerMismatches: (ctx) => readStockLedgerMismatches(ctx),
   // J11: the handover kit's print loader (the render worker's definer).
   loadHandoverKitForPrint: (ctx) => loadHandoverKitForPrint(ctx, newId()),
   // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).

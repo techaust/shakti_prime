@@ -265,7 +265,9 @@ describe('what an alert carries: company codes, counts and ages only', () => {
 
   it('carries no item, customer, stock quantity or value field', () => {
     for (const key of PHASE3_ALERT_FIELD_KEYS) {
-      expect(key).not.toMatch(/item|sku|name|customer|account|qty|quantity|value|cost|rate|amount/i);
+      expect(key).not.toMatch(
+        /item|sku|name|customer|account|qty|quantity|value|cost|rate|amount/i,
+      );
     }
   });
 

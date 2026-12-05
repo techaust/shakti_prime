@@ -131,7 +131,12 @@ export function reservationsLapsingAlerts(
       name: 'stock.reservations_lapsing' as const,
       subject: c.code,
       period: day,
-      fields: { subject: c.code, company: c.code, holds: c.reservationsLapsing, days: t.lapsingDays },
+      fields: {
+        subject: c.code,
+        company: c.code,
+        holds: c.reservationsLapsing,
+        days: t.lapsingDays,
+      },
     }));
 }
 
