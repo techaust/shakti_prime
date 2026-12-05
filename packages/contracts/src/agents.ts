@@ -99,12 +99,17 @@ export const AGENT_FILTER_REASONS = [
   // AG1: the Sizing & Quote agent's filter (docs/03-roadmap-appendix/phase6.md §5): a line it was
   // not offered, a quantity outside its bounds or a sized part's count changed, lines the sizing's
   // facts refuse, an amount or a word of cost in the answer, and a quote the builder would refuse.
+  // The Chief of Staff's narrative (AG3) is refused by the same two for an amount, a currency or a
+  // share, or a word of cost, margin, rate or price.
   'choice_not_offered',
   'quantity_out_of_bounds',
   'line_out_of_sizing_bounds',
   'amount_in_answer',
   'cost_in_answer',
   'quote_not_possible',
+  // AG3: the Chief of Staff's narrative (docs/runs/phase6/ag3-chief-of-staff.md point 6) in another
+  // script.
+  'text_has_other_script',
   // AG2: the Orchestrator's answer chose a time it was not offered.
   'unknown_slot',
 ] as const;

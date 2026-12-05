@@ -335,6 +335,16 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   { table: 'checklists', holds: SETTING },
   {
+    // AG3: a company's morning briefing, by no person's id; removed by its own purge after
+    // `retention.chiefBriefingDays`.
+    table: 'chief_briefings',
+    holds: 'a company’s morning briefing to its Executives and General Managers: counts by check',
+    keeps: {
+      narrative:
+        'may name staff whose work it counts, never a customer; about no subject by reference, and removed after its period',
+    },
+  },
+  {
     // J11: a kept project's maintenance contract terms, named in the answer with its handover.
     table: 'cmc_register',
     customer: kept('handover', 'handover_proof', part('handover'), {

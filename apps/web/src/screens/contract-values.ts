@@ -599,13 +599,15 @@ export const AGENT_FILTER_REASON_VALUES = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
-  // AG1: the Sizing & Quote agent's filter.
+  // AG1: the Sizing & Quote agent's filter (AG3's Chief of Staff uses the amount and cost ones too).
   'choice_not_offered',
   'quantity_out_of_bounds',
   'line_out_of_sizing_bounds',
   'amount_in_answer',
   'cost_in_answer',
   'quote_not_possible',
+  // AG3: the Chief of Staff's narrative.
+  'text_has_other_script',
   // AG2: the Orchestrator chose a visit time it was not offered.
   'unknown_slot',
 ] as const satisfies readonly AgentFilterReason[];
