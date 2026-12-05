@@ -13,6 +13,8 @@ import { recordAgentRun } from '../commands/agents/record-run';
 import { signOffPromotion } from '../commands/agents/promotion';
 import { checkDemotions, noteReversal } from '../commands/agents/demotion';
 import { recordCopilotNote } from '../commands/agents/notes';
+// AG3
+import { recordChiefBriefing } from '../commands/agents/briefing';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
 import { inviteUser } from '../commands/admin/invite-user';
@@ -687,6 +689,8 @@ export const commands = Object.freeze({
   [setTarget.name]: setTarget,
   [recordAgentRun.name]: recordAgentRun,
   [recordCopilotNote.name]: recordCopilotNote,
+  // AG3
+  [recordChiefBriefing.name]: recordChiefBriefing,
   [requestCopilotBrief.name]: requestCopilotBrief,
   [attachCallTranscript.name]: attachCallTranscript,
   [reserveCallTranscript.name]: reserveCallTranscript,

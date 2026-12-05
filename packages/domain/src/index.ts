@@ -959,6 +959,26 @@ export { signOffPromotion } from './commands/agents/promotion';
 export { checkDemotions, noteReversal } from './commands/agents/demotion';
 export { loadPromotionReport } from './queries/agents/promotion-report';
 export { recordCopilotNote } from './commands/agents/notes';
+// AG3: the Chief of Staff's morning briefing.
+export { recordChiefBriefing } from './commands/agents/briefing';
+export {
+  CHECK_GRANTS,
+  mayRunCheck,
+  runChiefChecks,
+  unassignedLeadsSql,
+  ewayLapsingSql,
+} from './ai/chief/checks';
+export { readChiefFacts, briefingFacts, ageOf } from './ai/chief/facts';
+export { readBriefingCard } from './queries/agents/briefing-card';
+export { filterChiefNarrative, offerableName, type ChiefVerdict } from './ai/chief/filter';
+export { buildChiefPrompt, CHIEF_SYSTEM } from './ai/chief/prompt';
+export { evaluateChief, CHIEF_EVAL_PURPOSE } from './ai/chief/evaluate';
+export {
+  runChiefBriefing,
+  chiefBriefingKey,
+  CHIEF_BRIEFING_PURPOSE,
+  type ChiefRunResult,
+} from './ai/chief/run-chief';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
 export {

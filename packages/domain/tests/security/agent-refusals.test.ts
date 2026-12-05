@@ -2013,6 +2013,65 @@ describe('the Caller Co-pilot’s commands', () => {
   });
 });
 
+/**
+ * The Chief of Staff's briefing (AG3, docs/runs/phase6/ag3-chief-of-staff.md points 3 and 7): only
+ * the Chief records a briefing (`agents.briefing.write`, its alone), and only for a run it recorded
+ * itself; every other agent and the workers are refused. The Chief holds `reports.read` and its
+ * agent-only write beside its declared reads, and never `finance.read`, a cost or a rate grant.
+ */
+describe('the Chief of Staff’s briefing', () => {
+  const byName = commands as Record<string, AnyCommand>;
+  const BRIEFING = {
+    entityId: 1,
+    briefingDate: '2000-01-02',
+    narrative: 'Nothing is waiting this morning.',
+    facts: {},
+    agentRunId: newId(),
+  };
+
+  it('has a valid input, and is registered', () => {
+    expect(byName['agents.briefing.record']?.input.safeParse(BRIEFING).success).toBe(true);
+  });
+
+  for (const role of SERVICES) {
+    it(`${role} is refused a briefing of a run it did not record`, async () => {
+      const command = byName['agents.briefing.record'];
+      if (command === undefined) throw new Error('agents.briefing.record is not registered');
+      const error: unknown = await asPrincipal(principalFor(role, [1]), (context) =>
+        runCommand(command, { context, audit, outbox }, BRIEFING),
+      ).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect({ role, error }).toMatchObject({ role, error: { code: 'forbidden' } });
+    });
+  }
+
+  it('gives agents.briefing.write to the Chief alone, and the Chief none of the forbidden grants', () => {
+    for (const role of SERVICES) {
+      const holds = grantsOf(role).some((g) => g.key === 'agents.briefing.write');
+      expect({ role, holds }).toEqual({ role, holds: role === 'agent:chief' });
+    }
+    const held = AGENT_MATRIX['agent:chief'].map((g) => `${g.key}:${g.scope}`).sort();
+    expect(held).toEqual(
+      [
+        'agents.briefing.write:entity',
+        'crm.account.read:entity',
+        'crm.lead.read:entity',
+        'inventory.stock.read:entity',
+        'projects.read:entity',
+        'reports.read:entity',
+      ].sort(),
+    );
+    for (const key of AGENT_MATRIX['agent:chief'].map((g) => g.key)) {
+      expect({ key, forbidden: isRestricted(key) }).toEqual({ key, forbidden: false });
+    }
+    for (const key of ['finance.read', 'finance.cost.read', 'procurement.rate.read'] as const) {
+      expect(AGENT_MATRIX['agent:chief'].some((g) => g.key === key)).toBe(false);
+    }
+  });
+});
+
 describe('a voice session (SECURITY §3.4)', () => {
   it('is refused at the guard by every command for people only, even with its grants', async () => {
     // A voice session acts as its person but is not the person at a keyboard: an Executive's own
