@@ -1,11 +1,12 @@
 import {
   newId,
+  type FieldStatus,
   type MobileAccountChangeReason,
   type MobileDevice,
   type MobileDeviceRevokeReason,
 } from '@shakti/contracts';
 import { authDb, mobileDevices } from '@shakti/db/auth';
-import { and, eq, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 
 /**
  * The phones the field app signs in from, as the auth module keeps them in `mobile_devices` through
@@ -57,6 +58,15 @@ export interface DeviceRotation {
   now: Date;
 }
 
+/**
+ * G4: what a sync call's answer says of the phone's sync: answered (`ok`) or failed, and what the
+ * phone reported waiting on it (`x-field-status`), when it did.
+ */
+export interface SyncRecord {
+  ok: boolean;
+  status?: FieldStatus | undefined;
+}
+
 /** Where a phone stands for an access token: live since `signedInAt`, signed out, or unknown. */
 export type DeviceStanding =
   { kind: 'live'; signedInAt: Date } | { kind: 'revoked' } | { kind: 'unknown' };
@@ -87,6 +97,12 @@ export interface DeviceStore {
    * domain) sign the phones out in their own transaction.
    */
   signOutEverywhere(userId: string, reason: MobileAccountChangeReason, now: Date): Promise<number>;
+  /**
+   * G4: records a sync call's answer on the live phone (docs/runs/phase4/g4-phase4-exit.md point
+   * 3): an answered call sets `last_synced_at` and clears the failures; a failed one counts one
+   * more since the first; a reported status replaces the last one. A phone signed out is left.
+   */
+  recordSync(userId: string, deviceId: string, record: SyncRecord, now: Date): Promise<void>;
 }
 
 const d = mobileDevices;
@@ -240,6 +256,31 @@ export const authDeviceStore: DeviceStore = {
         .returning({ id: d.id });
       return rows.length > 0;
     });
+  },
+
+  async recordSync(userId, deviceId, record, now) {
+    const status =
+      record.status === undefined
+        ? {}
+        : {
+            photosWaiting: record.status.photos,
+            oldestPhotoAt:
+              record.status.oldestPhotoMinutes === null || record.status.photos === 0
+                ? null
+                : new Date(now.getTime() - record.status.oldestPhotoMinutes * 60_000),
+            commandsWaiting: record.status.commands,
+            statusReportedAt: now,
+          };
+    const sync = record.ok
+      ? { lastSyncedAt: now, syncFailures: 0, syncFailingSince: null }
+      : {
+          syncFailures: sql`${d.syncFailures} + 1`,
+          syncFailingSince: sql`coalesce(${d.syncFailingSince}, ${now.toISOString()}::timestamptz)`,
+        };
+    await authDb()
+      .update(d)
+      .set({ ...sync, ...status, lastSeenAt: now })
+      .where(and(eq(d.userId, userId), eq(d.deviceId, deviceId), isNull(d.revokedAt)));
   },
 
   async standing(userId, deviceId) {

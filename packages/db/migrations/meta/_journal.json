@@ -2703,6 +2703,20 @@
       "when": 1796373464899,
       "tag": "0385_f5_uploads_push_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 386,
+      "version": "7",
+      "when": 1796434219971,
+      "tag": "0392_g4_field_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1796434228089,
+      "tag": "0393_g4_field_sync_rls",
+      "breakpoints": true
     }
   ]
 }
