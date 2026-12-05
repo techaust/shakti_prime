@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 05-12-2026 02:49 UTC
+updated: 05-12-2026 03:55 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -187,3 +187,11 @@ run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: none
 done_when: report: tc4-connector-updates ahead-prepped
 note: Ahead-prep of TC4 on HR4's prep head, the last of the chain (#385 glob → DP1b #384 → AG3 #386 → H4 #387 → R2 #388 → HR4 (prep/hr4-ca-export, seat 3: its code is final, its journeys and a budget-only merge of R2's final head are running) → TC4). prep/tc4-connector-updates-2 starts at your clash check (early/tc4-connector-updates 02f9273f5), so its fixes stand; the older prep/tc4-connector-updates (03-12) is superseded: never push to it or to feat/. Take main in, then origin/fix/glob-advisory (main alone if #385 has merged), then origin/prep/hr4-ca-export (which holds DP1b, AG3, H4, R2 and HR4; HR4's migrations end at 0396) by merge commits, with the merge helpers. Renumber TC4's three migrations after HR4's last (0397 to 0399), journal times after the tip's. Check every redefinition against its latest body on that head: anything TC4 redefines that DP1b's 0386, AG3's 0387/0388, R2's 0390/0391 or HR4's 0392 to 0396 also define (the notice type checks: AG3's 0387 with every kind kept, if TC4 adds one; app.platform_only_permissions(), DP1's 0367; app.role_may_hold(), AG3's 0388; the integration-health definers TC4 changes against R2's or HR4's, if any). DP1b's privacy register must classify every table TC4 adds. Run integrate.sh parts 1 to 4. A page over its js-budget: stop and report the measures (the lead raises them; /admin/integrations is already 254 on HR4's head). Before the journeys, fetch prep/hr4-ca-export again: take seat 3's later pushes in by another merge commit; if that changed any code (not only pictures, budgets and its run file), run parts 1 to 4 again. Then the journeys and the Linux baselines for all three projects on fresh databases (update, then verify on another fresh database). Write the Integration entry (every merge commit, the migration numbers, each redefinition checked, the pictures changed, the final tree), commit "report: tc4-connector-updates ahead-prepped" and push to prep/tc4-connector-updates-2 only. TC4's release workflow is a checks change: leave it as reviewed. At most 2 agents on this seat.
+
+lane: 386
+role: ahead
+branch: prep/tc4-connector-updates-2
+run_file: docs/runs/phase5/tc4-connector-updates.md
+wait_for: chore(budget): tc4-connector-updates' item stock card on HR4's head
+done_when: report: tc4-connector-updates ahead-prepped
+note: Continue lane 384. The lead raised /inventory/stock/[entityId]/[itemId] to 259 (258,001 bytes) on prep/tc4-connector-updates-2. Pull it, run part 4 again, then fetch prep/hr4-ca-export: seat 3 has pushed more (R2's final head with the merged budget entries, HR4's Linux baselines; its report may follow). Take it in by a merge commit; if it changed any code (not only pictures, budgets and its run file), run parts 1 to 4 again. Then the journeys and Linux baselines for all three projects on fresh databases (update, then verify), the Integration entry, "report: tc4-connector-updates ahead-prepped", pushed to prep/tc4-connector-updates-2 only. Another page over: stop and report. At most 2 agents on this seat.
