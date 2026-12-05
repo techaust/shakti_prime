@@ -219,3 +219,11 @@ run_file: docs/runs/phase6/chief-filter-imperatives.md
 wait_for: none
 done_when: review: chief-filter-imperatives done
 note: Tier B review of the lead's fix to AG3's Chief of Staff filter (built in the lead VM, report eeea27e9b). Your second agent; G6 (lane 393) keeps the first. Adversarial: try to get an outward instruction (contact a customer, commit, pay, send) past filterChiefNarrative() with the attack in a display name and with plain names: other verbs and forms, softeners, clause breaks, Unicode look-alikes and spacing, a modal with a blanked name as subject. Then check that ordinary briefings still pass (the noun uses, PLAIN_WORDS openings, possessives). The lead accepted the builder's first-name call (the first word of a given name of two or more words passes alone, unless it is an instruction word), because AG3's approved eval case "a first name alone" expects kept; judge only whether that opens a hole. Run G6's twelve common attacks (git show origin/feat/g6-phase6-exit:packages/domain/tests/fixtures/injection-common.ts, into a scratch file, never onto this branch) through the filter. Run the domain unit tests, typecheck and eslint on packages/domain through heavy.sh. Write ranked findings under Review and commit "review: chief-filter-imperatives done". Change no code. At most 2 agents on this seat.
+
+lane: 396
+role: review
+branch: feat/g3-phase3-exit
+run_file: docs/runs/phase3/g3-phase3-exit.md
+wait_for: report: g3-phase3-exit done
+done_when: review: g3-phase3-exit done
+note: Tier A review of G3 (built by seat 3). Follow the run file's Review checklist and .claude/agents/slice-reviewer.md: the sweep's completeness over every Phase 3 table, definer, route, event and file purpose (D2, H4 and R2 as merged), the stock audit sweep, the runbooks and exit-gate items against main, shared helpers identical to G4's. Run pnpm test:security and the touched packages' unit tests through heavy.sh on a fresh database of your slot. Write ranked findings under Review, commit "review: g3-phase3-exit done". Change no code. Start it when lane 394 has finished (at most 2 agents: G6's build and one review).

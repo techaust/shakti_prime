@@ -1,5 +1,5 @@
 seat: 3
-max_agents: 1
+max_agents: 2
 updated: 05-12-2026 07:55 UTC
 note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
@@ -290,3 +290,11 @@ run_file: docs/runs/phase3/g3-phase3-exit.md
 wait_for: none
 done_when: report: g3-phase3-exit done
 note: Tier A. Every Phase 3 slice has merged (D2, H4 #387, R2 #388 at 648b965f9), so the build lane is open. First take origin/main into the branch by a merge commit (never a rebase). Read the Phase 3 run files on main (D2, H4, R2) and build on the merged names; say in the report wherever a name differs from the brief. Every "lead to confirm" stands as confirmed on 01-12 (the run file's header), each with its first option. G4 merges before G3 (it is building on seat 2, lane 391): shape G3's sweep helpers like G4's where both touch them, take the INCIDENTS and exit-gate-actions section numbers after G4's, and say in the report which files both slices may touch. procurement.spec.ts:33's axe flake is fixed on main (#378): not G3's. Number migrations after main's last (HR4 and TC4 are landing: use 0410+, the lead renumbers). No live vendor or hosted call in a test. A page over its js-budget: report the measures. Journeys you write or touch: run them on a fresh database; no Linux baselines (the lead's prep). Early check after the stock audit sweep. Push after every commit. At most 1 agent on this seat; the review will be on another seat.
+
+lane: 395
+role: review
+branch: feat/g4-phase4-exit
+run_file: docs/runs/phase4/g4-phase4-exit.md
+wait_for: report: g4-phase4-exit done
+done_when: review: g4-phase4-exit done
+note: Tier A review of G4 (built by seat 4 then seat 2). Follow the run file's Review checklist and .claude/agents/slice-reviewer.md: the isolation sweep's completeness (every Phase 4 table, definer, route, event and file purpose; the guard fails on a new one), the field app's sync and push paths, the measures' evidence (each figure from a run on the branch), the runbooks naming only what exists on main, the exit-gate items claiming no test that is not on main, and lane 380's answers (point 2's fallback; G4 merges before G3, so its sweep helpers are shaped for G3 and G5). Run pnpm test:security and the unit tests of the touched packages through heavy.sh on a fresh database of your slot. Write ranked findings under Review, commit "review: g4-phase4-exit done". Change no code. Your second agent beside G3's build.
