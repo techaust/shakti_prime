@@ -1,5 +1,5 @@
 import { newId, type WebhookProvider } from '@shakti/contracts';
-import { verhoeffCheckDigit } from '@shakti/contracts/masking';
+import { isAadhaarNumber, verhoeffCheckDigit } from '@shakti/contracts/masking';
 import { memoryKeyValue } from '@shakti/domain';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import whatsappInbound from '../integrations/whatsapp/fixtures/inbound-text.json
 import googleLeadform from './fixtures/google-leadform.json';
 import type { QStashConfig } from '../workers/qstash';
 import { WEBHOOK_BODY_MAX_BYTES, WEBHOOK_VERIFIERS, type WebhookEnv } from './providers';
-import { metaHandshake, receiveWebhook, type WebhookDeps } from './receive';
+import { metaHandshake, receiveWebhook, storedChecksum, type WebhookDeps } from './receive';
 import { refusedKey, refusedLastDay } from './refusals';
 import {
   everyProvider,
@@ -23,6 +23,33 @@ import {
 // routes on real Postgres are in apps/web/tests/webhooks.test.ts.
 
 const NOW = new Date();
+
+const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
+const spaced = (d: string): string => `${d.slice(0, 4)} ${d.slice(4, 8)} ${d.slice(8)}`;
+
+/** Made up, its last digit the Verhoeff check digit as a real Aadhaar number's is. */
+const AADHAAR = `23456789012${verhoeffCheckDigit('23456789012')}`;
+const MASKED = `XXXXXXXX${AADHAAR.slice(8)}`;
+
+/** The Aadhaar-shaped numbers ending as `number` does whose first eight digits lie near its own. */
+function candidates(number: string): string[] {
+  const first = Number(number.slice(0, 8));
+  const out: string[] = [];
+  for (let p = first - 5_000; p <= first + 5_000; p += 1) {
+    const candidate = `${String(p).padStart(8, '0')}${number.slice(8)}`;
+    if (isAadhaarNumber(candidate)) out.push(candidate);
+  }
+  return out;
+}
+
+/** A WhatsApp text with the number typed in it, under a message id of its own (`unique`). */
+async function typedWhatsApp(unique: string = newId()) {
+  const body = JSON.stringify(whatsappInbound)
+    .replace('5 HP submersible ka rate batao', `Aadhaar ${AADHAAR}, 5 HP ka rate batao`)
+    .replace(/"wamid\.[^"]+"/, `"wamid.${unique}"`);
+  const whatsapp = whatsappDelivery(newId(), JSON.parse(body));
+  return { whatsapp, raw: await whatsapp.request().text() };
+}
 const QUEUE: QStashConfig = {
   token: 'queue key for the webhook tests',
   currentSigningKey: 'signing key one for the webhook tests',
@@ -154,40 +181,37 @@ describe('receiveWebhook', () => {
     expect(ids.livekit).toMatch(/^EV_/);
   });
 
-  it('drops the Google form key from what it keeps, and keys the row on the bytes as they came', async () => {
+  it('drops the Google form key from what it keeps, and takes the checksum of what it keeps', async () => {
     const h = harness();
     const d = googleDelivery();
     await call(d, h);
     const [row] = [...h.rows.values()];
     expect(row?.payload).not.toHaveProperty('google_key');
     expect(row?.payload).toHaveProperty('lead_id');
-    const raw = await d.request().text();
-    expect(row?.sha256).toBe(createHash('sha256').update(raw).digest('hex'));
+    expect(row?.sha256).toBe(sha256(JSON.stringify(row?.payload)));
+    expect(row?.sha256).toBe(storedChecksum(row?.payload));
+    expect(row?.sha256).not.toBe(sha256(await d.request().text()));
   });
 
-  it('masks an identity number a person typed before storing, keyed and hashed on the bytes as they came', async () => {
-    // Made up, its last digit the Verhoeff check digit as a real Aadhaar number's is.
-    const aadhaar = `23456789012${verhoeffCheckDigit('23456789012')}`;
-    const masked = `XXXXXXXX${aadhaar.slice(8)}`;
-    const typed = JSON.stringify(whatsappInbound)
-      .replace('5 HP submersible ka rate batao', `Aadhaar ${aadhaar}, 5 HP ka rate batao`)
-      .replace(/"wamid\.[^"]+"/, `"wamid.${newId()}"`);
+  it('masks an identity number a person typed before storing, and keys and checks the row on what it stores', async () => {
+    const { whatsapp, raw } = await typedWhatsApp();
     const h = harness();
-    const whatsapp = whatsappDelivery(newId(), JSON.parse(typed));
     expect((await call(whatsapp, h)).status).toBe(200);
-    const raw = await whatsapp.request().text();
-    expect(raw).toContain(aadhaar);
+    expect(raw).toContain(AADHAAR);
     const [row] = [...h.rows.values()];
-    expect(row?.sha256).toBe(createHash('sha256').update(raw).digest('hex'));
-    expect(row?.eventId).toBe(row?.sha256);
     const stored = JSON.stringify(row?.payload);
-    expect(stored).toContain(`Aadhaar ${masked}, 5 HP ka rate batao`);
-    expect(stored).not.toContain(aadhaar.slice(0, 8));
+    expect(stored).toContain(`Aadhaar ${MASKED}, 5 HP ka rate batao`);
+    expect(stored).not.toContain(AADHAAR.slice(0, 8));
     // Everything else as it came: the sender's number, the ids and the times.
-    expect(stored).toBe(raw.replace(aadhaar, masked));
-    // Delivered again, it is the same row.
-    await call(whatsapp, h);
+    expect(stored).toBe(raw.replace(AADHAAR, MASKED));
+    // The checksum, and WhatsApp's event id with it, is of the stored payload, not of the bytes.
+    expect(row?.sha256).toBe(sha256(stored));
+    expect(row?.sha256).not.toBe(sha256(raw));
+    expect(row?.eventId).toBe(row?.sha256);
+    // Delivered again, the same bytes mask to the same text: the same row, published once.
+    expect((await call(whatsapp, h)).status).toBe(200);
     expect(h.rows.size).toBe(1);
+    expect(h.published).toHaveLength(1);
 
     const leadId = newId();
     const lead = {
@@ -196,7 +220,7 @@ describe('receiveWebhook', () => {
       google_key: TEST_WEBHOOK_ENV.GOOGLE_LEADFORM_KEY,
       user_column_data: [
         ...googleLeadform.user_column_data,
-        { column_id: 'what_do_you_need', string_value: `Aadhaar ${aadhaar}` },
+        { column_id: 'what_do_you_need', string_value: `Aadhaar ${AADHAAR}` },
       ],
     };
     const g = harness();
@@ -213,13 +237,36 @@ describe('receiveWebhook', () => {
     expect(answer.status).toBe(200);
     const [google] = [...g.rows.values()];
     expect(google?.eventId).toBe(leadId);
-    expect(JSON.stringify(google?.payload)).not.toContain(aadhaar.slice(0, 8));
+    expect(JSON.stringify(google?.payload)).not.toContain(AADHAAR.slice(0, 8));
+    expect(google?.sha256).toBe(sha256(JSON.stringify(google?.payload)));
     expect(google?.payload).toMatchObject({
       user_column_data: [
         ...googleLeadform.user_column_data,
-        { column_id: 'what_do_you_need', string_value: `Aadhaar ${masked}` },
+        { column_id: 'what_do_you_need', string_value: `Aadhaar ${MASKED}` },
       ],
     });
+  });
+
+  it('stores nothing the hidden digits can be found by: trying each candidate matches no column', async () => {
+    const { whatsapp, raw } = await typedWhatsApp();
+    const h = harness();
+    await call(whatsapp, h);
+    const [row] = [...h.rows.values()];
+    const stored = JSON.stringify(row?.payload);
+    // The reviewer's search: each number with the four digits kept, a first digit of 2 to 9 and
+    // a valid check digit, written back into the stored text in place of the masked one, hashed
+    // and compared with every stored column. Here the candidates are those whose first eight
+    // digits lie within 5,000 of the real ones, the real number among them.
+    const found = (hashes: readonly string[]) =>
+      candidates(AADHAAR).filter((c) => {
+        const text = stored.replace(MASKED, c);
+        return hashes.includes(sha256(text)) || hashes.includes(sha256(text.replace(c, spaced(c))));
+      });
+    // The search works: against a checksum of the bytes as they came, it finds the number.
+    expect(found([sha256(raw)])).toEqual([AADHAAR]);
+    // Against what is stored, it finds nothing, and the payload holds none of the candidates.
+    expect(found([row?.sha256 ?? '', row?.eventId ?? ''])).toEqual([]);
+    expect(candidates(AADHAAR).filter((c) => stored.includes(c.slice(0, 8)))).toEqual([]);
   });
 
   it('keeps the signed call reference beside Exotel’s fields, over any the body names', async () => {

@@ -7,7 +7,7 @@ import googleLeadform from './fixtures/google-leadform.json';
 import leadgen from './fixtures/leadgen.json';
 import livekit from './fixtures/livekit.json';
 import { WEBHOOK_VERIFIERS } from './providers';
-import { maskedAnswer, maskedText, maskTextAt, updateAt } from './typed-text';
+import { maskedAnswer, maskedText, maskEveryString, maskTextAt, updateAt } from './typed-text';
 
 // The typed text of each provider's delivery, masked before `webhook_inbox` keeps it (SECURITY §5,
 // phase 2 design §5.1). Every number is made up, its last digit the Verhoeff check digit as a real
@@ -62,6 +62,82 @@ function whatsapp(text: string) {
     context: { from: WA_ID, id: `wamid.${ID}` },
     ...body,
   });
+  const messages = [
+    message('text', 'text', { text: { body: text } }),
+    message('image', 'image', {
+      image: { id: ID, mime_type: 'image/jpeg', sha256: 'c2hhMjU2', caption: text },
+    }),
+    message('video', 'video', {
+      video: { id: ID, mime_type: 'video/mp4', caption: text },
+    }),
+    message('document', 'document', {
+      document: { id: ID, mime_type: 'application/pdf', caption: text, filename: text },
+    }),
+    message('location', 'location', {
+      location: { latitude: 27.61, longitude: 75.14, name: text, address: text },
+    }),
+    message('button', 'button', { button: { payload: `quote-${ID}`, text } }),
+    message('reply', 'interactive', {
+      interactive: { type: 'button_reply', button_reply: { id: ID, title: text } },
+    }),
+    message('list', 'interactive', {
+      interactive: {
+        type: 'list_reply',
+        list_reply: { id: ID, title: text, description: text },
+      },
+    }),
+    message('flow', 'interactive', {
+      interactive: {
+        type: 'nfm_reply',
+        nfm_reply: {
+          name: 'flow',
+          body: text,
+          // Answers nested at any depth, all the person's but the token.
+          response_json: JSON.stringify({
+            answer: text,
+            items: [{ note: text, quantity: 2 }, [text]],
+            details: { site: { address: text, pin: '332001' } },
+            flow_token: ID,
+          }),
+        },
+      },
+    }),
+    message('order', 'order', {
+      order: {
+        catalog_id: ID,
+        text,
+        product_items: [
+          {
+            product_retailer_id: ID,
+            quantity: 1,
+            item_price: Number(ID),
+            currency: 'INR',
+          },
+        ],
+      },
+    }),
+    message('card', 'contacts', {
+      contacts: [
+        {
+          name: { formatted_name: text, first_name: text, last_name: text },
+          phones: [{ phone: `+${WA_ID}`, wa_id: WA_ID, type: 'MOBILE' }],
+          emails: [{ email: text, type: 'HOME' }],
+          addresses: [{ street: text, city: text, zip: '332001', type: 'HOME' }],
+          org: { company: text, title: text },
+          urls: [{ url: text, type: 'WORK' }],
+          birthday: '1987-11-04',
+        },
+      ],
+    }),
+    message('system', 'system', {
+      system: {
+        body: `User changed from ${WA_ID}`,
+        wa_id: WA_ID,
+        type: 'user_changed_number',
+      },
+    }),
+  ];
+  const metadata = { display_phone_number: WA_ID, phone_number_id: ID };
   return {
     object: 'whatsapp_business_account',
     entry: [
@@ -72,77 +148,9 @@ function whatsapp(text: string) {
             field: 'messages',
             value: {
               messaging_product: 'whatsapp',
-              metadata: { display_phone_number: WA_ID, phone_number_id: ID },
+              metadata,
               contacts: [{ profile: { name: text }, wa_id: WA_ID }],
-              messages: [
-                message('text', 'text', { text: { body: text } }),
-                message('image', 'image', {
-                  image: { id: ID, mime_type: 'image/jpeg', sha256: 'c2hhMjU2', caption: text },
-                }),
-                message('video', 'video', {
-                  video: { id: ID, mime_type: 'video/mp4', caption: text },
-                }),
-                message('document', 'document', {
-                  document: { id: ID, mime_type: 'application/pdf', caption: text, filename: text },
-                }),
-                message('location', 'location', {
-                  location: { latitude: 27.61, longitude: 75.14, name: text, address: text },
-                }),
-                message('button', 'button', { button: { payload: `quote-${ID}`, text } }),
-                message('reply', 'interactive', {
-                  interactive: { type: 'button_reply', button_reply: { id: ID, title: text } },
-                }),
-                message('list', 'interactive', {
-                  interactive: {
-                    type: 'list_reply',
-                    list_reply: { id: ID, title: text, description: text },
-                  },
-                }),
-                message('flow', 'interactive', {
-                  interactive: {
-                    type: 'nfm_reply',
-                    nfm_reply: {
-                      name: 'flow',
-                      body: text,
-                      response_json: JSON.stringify({ answer: text, flow_token: ID }),
-                    },
-                  },
-                }),
-                message('order', 'order', {
-                  order: {
-                    catalog_id: ID,
-                    text,
-                    product_items: [
-                      {
-                        product_retailer_id: ID,
-                        quantity: 1,
-                        item_price: Number(ID),
-                        currency: 'INR',
-                      },
-                    ],
-                  },
-                }),
-                message('card', 'contacts', {
-                  contacts: [
-                    {
-                      name: { formatted_name: text, first_name: text, last_name: text },
-                      phones: [{ phone: `+${WA_ID}`, wa_id: WA_ID, type: 'MOBILE' }],
-                      emails: [{ email: text, type: 'HOME' }],
-                      addresses: [{ street: text, city: text, zip: '332001', type: 'HOME' }],
-                      org: { company: text, title: text },
-                      urls: [{ url: text, type: 'WORK' }],
-                      birthday: '1987-11-04',
-                    },
-                  ],
-                }),
-                message('system', 'system', {
-                  system: {
-                    body: `User changed from ${WA_ID}`,
-                    wa_id: WA_ID,
-                    type: 'user_changed_number',
-                  },
-                }),
-              ],
+              messages,
               statuses: [
                 {
                   id: `wamid.${ID}`,
@@ -150,6 +158,29 @@ function whatsapp(text: string) {
                   timestamp: '1790575300',
                   recipient_id: WA_ID,
                   conversation: { id: ID },
+                },
+              ],
+            },
+          },
+          // A number on the WhatsApp Business app too: what its owner sent from the app, and the
+          // chats synced from it, in the same message shape.
+          {
+            field: 'smb_message_echoes',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata,
+              message_echoes: messages.map((m) => ({ ...m, from: WA_ID, to: WA_ID })),
+            },
+          },
+          {
+            field: 'history',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata,
+              history: [
+                {
+                  metadata: { phase: 0, chunk_order: 1, progress: 100 },
+                  threads: [{ id: WA_ID, messages }],
                 },
               ],
             },
@@ -174,7 +205,9 @@ describe('a WhatsApp delivery', () => {
 
   it('masks the sender’s number only where they typed it, not as the sender', () => {
     const typedNumber = whatsapp(`My number ${WA_ID}`);
-    const kept = maskWhatsApp(typedNumber) as ReturnType<typeof whatsapp>;
+    const kept = maskWhatsApp(typedNumber) as {
+      entry: { changes: { value: { messages: unknown[]; contacts: { wa_id: string }[] } }[] }[];
+    };
     const value = kept.entry[0]?.changes[0]?.value;
     expect(value?.messages[0]).toMatchObject({
       from: WA_ID,
@@ -299,10 +332,25 @@ describe('the path helpers', () => {
     expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
   });
 
-  it('keep a lead form’s phone whole unless its digits are an Aadhaar number', () => {
+  it('keep a lead form’s phone whole after a `+`, as the command runner does, and mask a bare number that passes the check', () => {
     expect(maskedAnswer(PHONE_SPACED, false)).toBe(PHONE_SPACED);
-    expect(maskedAnswer(`+${WA_ID}`, false)).toBe(`+XXXXXXXX${WA_ID.slice(8)}`);
+    // After a `+` a phone, whatever its digits, spaced or not.
+    expect(maskedAnswer(`+${WA_ID}`, false)).toBe(`+${WA_ID}`);
+    expect(maskedAnswer(` +${spaced(WA_ID)}`, false)).toBe(` +${spaced(WA_ID)}`);
+    // Bare, twelve digits that pass the check are masked, a phone or not.
+    expect(maskedAnswer(WA_ID, false)).toBe(`XXXXXXXX${WA_ID.slice(8)}`);
+    expect(maskedAnswer(AADHAAR, false)).toBe(`XXXXXXXX${AADHAAR.slice(8)}`);
+    // A bare phone whose digits fail the check stays.
+    expect(maskedAnswer(PHONE, false)).toBe(PHONE);
     expect(maskedAnswer(`+${WA_ID}`, true)).toBe(`+${WA_ID}`);
+    expect(maskedAnswer(WA_ID, true)).toBe(WA_ID);
     expect(maskedAnswer(TYPED, false)).toBe(MASKED);
+  });
+
+  it('mask every string at any depth with `maskEveryString`, and keep a tree with none', () => {
+    const tree = { a: [TYPED, { b: [{ c: TYPED }], d: 7 }], e: null };
+    expect(maskEveryString(tree)).toEqual({ a: [MASKED, { b: [{ c: MASKED }], d: 7 }], e: null });
+    const plain = { a: ['5 HP', { b: 3 }] };
+    expect(maskEveryString(plain)).toBe(plain);
   });
 });

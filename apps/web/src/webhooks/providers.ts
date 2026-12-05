@@ -8,7 +8,14 @@ import {
   checkMetaSignature,
   type CheckResult,
 } from './checks';
-import { maskedAnswer, maskedText, maskTextAt, updateAt, type TextPath } from './typed-text';
+import {
+  maskedAnswer,
+  maskedText,
+  maskEveryString,
+  maskTextAt,
+  updateAt,
+  type TextPath,
+} from './typed-text';
 
 /** Meta batches messages and statuses into one delivery, up to a few hundred kilobytes. */
 export const META_BODY_MAX_BYTES = 256 * 1024;
@@ -39,12 +46,12 @@ export interface WebhookVerifier<S> {
   secrets(env: WebhookEnv): S | undefined;
   check(delivery: Delivery, secrets: S, now: Date): Promise<CheckResult & { ref?: string }>;
   payload(delivery: Delivery, check: { ref?: string }): unknown;
-  /** The provider's event id, or undefined to key the row on the body's SHA-256. */
+  /** The provider's event id, or undefined to key the row on the stored payload's checksum. */
   eventId(payload: unknown): string | undefined;
   /**
    * The payload as it is stored: the identity numbers a person typed in it masked, at the paths
-   * this provider's text is (`typed-text.ts`). Run after the event id and the checksum are taken;
-   * a provider whose deliveries carry no typed text has none.
+   * this provider's text is (`typed-text.ts`). Run after the check and before the checksum and
+   * the event id are taken; a provider whose deliveries carry no typed text has none.
    */
   maskText?(payload: unknown): unknown;
 }
@@ -75,46 +82,67 @@ function firstString(value: unknown, ...path: (string | number)[]): string | und
 
 /** Within a WhatsApp change's `value`. */
 const WHATSAPP_VALUE = ['entry', '*', 'changes', '*', 'value'] as const;
-/** Within each message of a `messages` change. */
-const WHATSAPP_MESSAGE = [...WHATSAPP_VALUE, 'messages', '*'] as const;
-/** A shared contact card, within a `contacts` message. */
-const WHATSAPP_CARD = [...WHATSAPP_MESSAGE, 'contacts', '*'] as const;
 
 /**
- * Where a WhatsApp delivery carries text a person typed, from Meta's message object as the
- * worker's types describe it (`WhatsAppInboundMessage`), the types the worker does not read
- * included: the sender's profile name, a text's body, a file's caption and name, a location's name
- * and address, a quick reply's text, the titles and description of a button or list reply, a
- * Flow's reply (its answers by `maskFlowAnswers()`), an order's note, and a shared contact card's names, addresses, emails, company
- * and links. Never a `from`, a `wa_id`, a card's phone, an id, a time or a status: those reach the
+ * Where a change carries messages in Meta's message shape: a `messages` change's messages, and,
+ * for a number that also runs on the WhatsApp Business app, the messages its owner sent from the
+ * app (`smb_message_echoes`, `message_echoes`) and the chat history synced from it (`history`).
+ * The BOS handles only the first, but every change is stored as it came, so each is masked.
+ */
+const WHATSAPP_MESSAGE_LISTS: readonly TextPath[] = [
+  [...WHATSAPP_VALUE, 'messages', '*'],
+  [...WHATSAPP_VALUE, 'message_echoes', '*'],
+  [...WHATSAPP_VALUE, 'history', '*', 'threads', '*', 'messages', '*'],
+];
+
+/** Within one message: where a person types (`WhatsAppInboundMessage`, the types the worker skips too). */
+const MESSAGE_TYPED_TEXT: readonly TextPath[] = [
+  ['text', 'body'],
+  ...['image', 'video', 'document', 'audio', 'sticker'].flatMap((media) => [
+    [media, 'caption'],
+    [media, 'filename'],
+  ]),
+  ['location', 'name'],
+  ['location', 'address'],
+  ['button', 'text'],
+  ['interactive', 'button_reply', 'title'],
+  ['interactive', 'list_reply', 'title'],
+  ['interactive', 'list_reply', 'description'],
+  ['interactive', 'nfm_reply', 'body'],
+  ['order', 'text'],
+  // A shared contact card: its names, addresses, emails, company and links, never its phones.
+  ['contacts', '*', 'name', '*'],
+  ['contacts', '*', 'addresses', '*', '*'],
+  ['contacts', '*', 'emails', '*', 'email'],
+  ['contacts', '*', 'org', '*'],
+  ['contacts', '*', 'urls', '*', 'url'],
+];
+
+/**
+ * Where a WhatsApp delivery carries text a person typed: the sender's profile name, and in every
+ * message of `WHATSAPP_MESSAGE_LISTS` a text's body, a file's caption and name, a location's name
+ * and address, a quick reply's text, a button or list reply's title and description, a Flow
+ * reply's body (its answers by `maskFlowAnswers()`), an order's note and a shared contact card.
+ * Never a `from`, a `to`, a `wa_id`, a card's phone, an id, a time or a status: those reach the
  * worker as they came. A `system` message's text is WhatsApp's own (a number changed) and stays.
  */
 export const WHATSAPP_TYPED_TEXT: readonly TextPath[] = [
   [...WHATSAPP_VALUE, 'contacts', '*', 'profile', 'name'],
-  [...WHATSAPP_MESSAGE, 'text', 'body'],
-  ...['image', 'video', 'document', 'audio', 'sticker'].flatMap((media) => [
-    [...WHATSAPP_MESSAGE, media, 'caption'],
-    [...WHATSAPP_MESSAGE, media, 'filename'],
-  ]),
-  [...WHATSAPP_MESSAGE, 'location', 'name'],
-  [...WHATSAPP_MESSAGE, 'location', 'address'],
-  [...WHATSAPP_MESSAGE, 'button', 'text'],
-  [...WHATSAPP_MESSAGE, 'interactive', 'button_reply', 'title'],
-  [...WHATSAPP_MESSAGE, 'interactive', 'list_reply', 'title'],
-  [...WHATSAPP_MESSAGE, 'interactive', 'list_reply', 'description'],
-  [...WHATSAPP_MESSAGE, 'interactive', 'nfm_reply', 'body'],
-  [...WHATSAPP_MESSAGE, 'order', 'text'],
-  [...WHATSAPP_CARD, 'name', '*'],
-  [...WHATSAPP_CARD, 'addresses', '*', '*'],
-  [...WHATSAPP_CARD, 'emails', '*', 'email'],
-  [...WHATSAPP_CARD, 'org', '*'],
-  [...WHATSAPP_CARD, 'urls', '*', 'url'],
+  ...WHATSAPP_MESSAGE_LISTS.flatMap((list) => MESSAGE_TYPED_TEXT.map((path) => [...list, ...path])),
 ];
 
+/** Where a Flow reply's answers are, in each message list. */
+const WHATSAPP_FLOW_ANSWERS: readonly TextPath[] = WHATSAPP_MESSAGE_LISTS.map((list) => [
+  ...list,
+  'interactive',
+  'nfm_reply',
+  'response_json',
+]);
+
 /**
- * A WhatsApp Flow's answers (`nfm_reply.response_json`), JSON in a string: each answer masked and
- * its `flow_token`, the sender's own reference, kept; the string as it came when nothing changed,
- * and text that is no JSON object masked as text.
+ * A WhatsApp Flow's answers (`nfm_reply.response_json`), JSON in a string: every string in it
+ * masked, at any depth, but its top-level `flow_token`, the sender's own reference; the string as
+ * it came when nothing changed, and text that is no JSON object masked as text.
  */
 function maskFlowAnswers(value: unknown): unknown {
   if (typeof value !== 'string') return value;
@@ -126,11 +154,9 @@ function maskFlowAnswers(value: unknown): unknown {
   }
   const object = asObject(answers);
   if (object === undefined) return maskedText(value);
-  const keys = Object.keys(object).filter((key) => key !== 'flow_token');
-  const masked = maskTextAt(
-    object,
-    keys.flatMap((key) => [[key], [key, '*']]),
-  );
+  const masked = Object.keys(object)
+    .filter((key) => key !== 'flow_token')
+    .reduce<unknown>((node, key) => updateAt(node, [key], maskEveryString), object);
   return masked === object ? value : JSON.stringify(masked);
 }
 
@@ -149,10 +175,9 @@ const metaWhatsApp: WebhookVerifier<{ appSecret: string; verifyToken: string }> 
   // A delivery batches messages and statuses; each is made idempotent by its own id downstream.
   eventId: () => undefined,
   maskText: (payload) =>
-    updateAt(
+    WHATSAPP_FLOW_ANSWERS.reduce<unknown>(
+      (node, path) => updateAt(node, path, maskFlowAnswers),
       maskTextAt(payload, WHATSAPP_TYPED_TEXT),
-      [...WHATSAPP_MESSAGE, 'interactive', 'nfm_reply', 'response_json'],
-      maskFlowAnswers,
     ),
 };
 

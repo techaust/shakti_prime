@@ -99,25 +99,35 @@ afterAll(async () => {
 });
 
 interface InboxRow {
+  event_id: string;
+  sha256: string;
   processed: boolean;
   failed: boolean;
   error_code: string | null;
   payload: string;
 }
 
-/** The stored delivery once the worker has handled it, up to ten seconds. */
-async function handled(eventId: string): Promise<InboxRow> {
+/** The deliveries stored since the case started that hold the message `messageId`. */
+function rowsOf(messageId: string): Promise<InboxRow[]> {
+  return asMigrator(
+    (m) => m<InboxRow[]>`
+      select provider_event_id as event_id, payload_sha256 as sha256,
+             processed_at is not null as processed, failed_at is not null as failed, error_code,
+             payload_json::text as payload
+        from webhook_inbox
+       where provider = 'meta_whatsapp' and received_at >= ${started}
+         and payload_json::text like ${`%${messageId}%`}`,
+  );
+}
+
+/** The stored delivery holding `messageId` once the worker has handled it, up to ten seconds. */
+async function handled(messageId: string): Promise<InboxRow> {
   for (let i = 0; i < 100; i += 1) {
-    const [row] = await asMigrator(
-      (m) => m<InboxRow[]>`
-        select processed_at is not null as processed, failed_at is not null as failed, error_code,
-               payload_json::text as payload
-          from webhook_inbox where provider = 'meta_whatsapp' and provider_event_id = ${eventId}`,
-    );
+    const [row] = await rowsOf(messageId);
     if (row !== undefined && (row.processed || row.failed)) return row;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error(`delivery ${eventId} was not handled`);
+  throw new Error(`delivery of ${messageId} was not handled`);
 }
 
 describe('an identity number typed into WhatsApp (SECURITY §5)', () => {
@@ -169,8 +179,15 @@ describe('an identity number typed into WhatsApp (SECURITY §5)', () => {
     const answer = await WHATSAPP(d.request(), { params: Promise.resolve(undefined) });
     expect(answer.status).toBe(200);
 
-    const row = await handled(createHash('sha256').update(raw).digest('hex'));
+    const row = await handled(textId);
     expect(row).toMatchObject({ processed: true, error_code: null });
+    // The checksum, and the event id with it, is not of the bytes that held the number.
+    const rawSha = createHash('sha256').update(raw).digest('hex');
+    expect(row.sha256).not.toBe(rawSha);
+    expect(row.event_id).toBe(row.sha256);
+    // Delivered again, it masks to the same text and finds its row: still one.
+    expect((await WHATSAPP(d.request(), { params: Promise.resolve(undefined) })).status).toBe(200);
+    expect(await rowsOf(textId)).toHaveLength(1);
     expect(row.payload).toContain(`Mera Aadhaar XXXX XXXX ${LAST_FOUR} hai`);
     expect(row.payload).toContain(`"caption": "XXXXXXXX${LAST_FOUR}"`);
     // The sender's number is the worker's to read, as it came.
@@ -200,6 +217,8 @@ describe('an identity number typed into WhatsApp (SECURITY §5)', () => {
     expect(logged.join('\n')).toContain('webhooks.received');
     const everything = [
       row.payload,
+      row.event_id,
+      row.sha256,
       ...messages.map((r) => r.body ?? ''),
       ...audit.map((r) => r.t),
       ...events.map((r) => r.t),
