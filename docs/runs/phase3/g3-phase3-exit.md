@@ -371,3 +371,77 @@ From the early check (`79131d016`) to `394c9a2e0` and this report; no further me
 **Files G3 and G4 both touch** (in addition to the early check's list): `docs/runbooks/incidents.md` (the header line and contents, sections appended), `docs/13-client-packs/exit-gate-actions.md` (the intro, contents and sections appended), `docs/runbooks/deploy.md` (a block after the Phase 2 thresholds), `docs/04-architecture-appendix/readme.md` (one row), `docs/07-security.md`, `docs/09-testing.md` and `docs/05-database.md` (one paragraph or row each), and `docs/data/erd.md` and `data-dictionary.md` (generated headers, to regenerate after renumbering). The web sweep adds no shared file.
 
 ## Review
+
+### 05-12-2026, slice reviewer (cloud VM, worktree `g3-phase3-exit`, Postgres 54331)
+Tier A review of `feat/g3-phase3-exit` at `121ee2549` against `origin/main` at `88801baa3` (the branch took `main` in at `648b965f9`), Opus 5.5 (`claude-opus-5-5`) at high. G4's shared helpers were compared with `feat/g4-phase4-exit` at `a4c7e74ad` (G4 is not on `main`). No code changed; this section is the only edit.
+
+**Checks run on a fresh database** (the slot recreated empty, then `pnpm db:migrate` and `pnpm db:seed`; every command through `heavy.sh`, one at a time):
+- `pnpm --filter @shakti/db test:security`: 104 files, 3,274 passed;
+- `pnpm --filter @shakti/domain test:security`: 170 files, 2,536 passed;
+- `pnpm --filter web test:security`: 64 files, 665 passed, 2 skipped;
+- no flake needed a rerun: neither J9's visits race nor fail-closed's `pin_codes` case failed;
+- unit tests: `@shakti/db` 208 passed, `@shakti/domain` 4,174 passed, `web` 1,590 passed and 1 skipped;
+- `pnpm typecheck` (12 tasks), ESLint over every folder and file G3 touched, Prettier on every changed source file, and the link check (67 bad links, none in a file G3 touched): all clean.
+
+**Findings, by severity** (none critical or high):
+
+| # | Severity | Where | What is wrong | How it fails | Fix | Status |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `apps/web/src/workers/phase3-alerts.ts:239-258` (`runPhase3Alerts`) | The ledger check runs between reading the counts and raising alerts, and its failure rejects the whole function, so `raiseOnce` never runs. The unit test `keeps the ledger check due when it failed` (`phase3-alerts.test.ts:224`) passes counts that should raise alerts, and checks only that the ledger check stays due. INCIDENTS §24 says a failed check comes as `job.problem` and is tried again. It does not say the other three alerts are lost too. | Once the full scan of `stock_movements` passes the 4.5 s statement limit (or the 5 s race), every hourly check from 02:00 IST fails. That can happen at production volume or on smaller hosted compute: `stock.md` measured 2.9 to 3.1 s at 2 M movements on a 4-processor VM, with the sort and hash spilling to disk. The failed day is not kept, so the next hour tries again. `stock.eway_lapsed`, `stock.reservations_lapsing` and `stock.backorder_old` are then not raised from 02:00 to midnight, every day. Only one `job.problem` for `phase3-alerts` arrives. A bill that lapses at 03:00 is not alerted until the next day's 00:00 or 01:00 check. | Raise the count alerts first, or catch the ledger read on its own: raise what the counts call for, then tell the ledger failure, without keeping the day, so it repeats. Add a test where the ledger read rejects and the count alerts still fire. One line in INCIDENTS §24. | Confirmed (code path read end to end) |
+| 2 | Medium | `docs/13-client-packs/stock-audit.md:23-24`; `exit-gate-actions.md` §9, last row ("Accounts checks the values; the General Manager or an Executive approves") | H3's review (`getStockCountReview`, `counts.ts:355`) needs `inventory.stock.adjust`, which the seed gives only to the Executive and the Inventory Manager (`role-permissions.ts:143`). Its values show only with `finance.cost.read` (Executive and Accounts, `:220`). | Following step 5, Accounts opens the review and is refused. Following step 6, a General Manager can neither open the review nor see values. In the final-phase audit, only an Executive can see each difference's value. The form's sign-off rows "Values checked: Accounts" and "Approved: General Manager" describe steps those roles cannot do. | Rewrite steps 5 and 6, and the §9 row, to steps that exist. For example, the Executive checks the values on the review, or Accounts reads the posted count movements' values where Accounts can. Or record a follow-up for H3 to open the review's values to Accounts. The brief marked these roles "lead to confirm"; the lead decides which. | Confirmed (seed and query read) |
+| 3 | Low | `packages/db/src/testing/sweep.ts` and `packages/db/src/testing/index.ts` | G3 carries G4's `sweep.ts` as of G4's `58bc65d22` (wip, 02:11 UTC). It is not identical to G4's head `a4c7e74ad` (370 lines of diff). G4 has since added the shared table observer and definer prober (`observeTables`, `callDefiner`, `definerShapes` and the rest) and builds voice sessions without the cost permissions. | The merge of the second of G3 and G4 conflicts on `sweep.ts` and the export block of `index.ts`. G3's own `seenOf` and `callAs` duplicate what G4 now shares. The exports G3 imports (`sweepPrincipals`, `forbiddenFields`, `asPrincipalOn`, `withoutContextOn`, `SWEEP_POOLS`) keep the same signatures in G4's head. G3's local voice-session mapping (filtering `COST_PERMISSIONS`) does the same thing on G4's version. So taking G4's file compiles and keeps G3's tests' meaning. | At integration, take G4's `sweep.ts` and export block as they are. G3's switch to the shared prober and observer can be a follow-up. | Confirmed (diffed) |
+| 4 | Low | `packages/domain/tests/security/phase3-isolation.test.ts`, "no notice" | The notice scan asserts nothing about how many rows it read. The flows run no notice worker, so no Phase 3 notice is written: `reservation_expiring`, `eway_bill_lapsing`/`_lapsed`, `po_mail_not_sent` and `reorder_drafted` come from the scan, the watch, the mailer and the reorder workers. | The notifications leg of the sweep reads none of Phase 3's notices. There is no hole today: each payload in `notify.ts` is `{}` or `{ accountId }`. But a figure added to one later would pass this test. | Run the notify step for the flows' events (or the scan and watch on synthetic rows), and assert that some Phase 3 notices were scanned. | Confirmed (test and `notify.ts` read) |
+| 5 | Low | same file, the query sweep (`catch { continue; }`) | A query that throws for every principal is skipped silently; `answered > 0` counts over all queries together. `purchaseOrderMailTo` (a random contact), `resolveDispatchScan` (a random line) and `readJobDispatches` (a random job) answer trivially with no figure. | A query whose inputs go wrong in a later change stops being swept, and the test stays green. | Count answers per query, and fail on a query that no principal answered or that answered only empty. | Plausible |
+| 6 | Low | `docs/07-security.md:504` | "a count's expected quantity nobody": the registry and the db sweep both say H3's review answers it to holders of `inventory.stock.adjust` (`gated`). | A reader of SECURITY takes the expected quantity to be unreadable by anyone. | "...and a count's expected quantity only a holder of `inventory.stock.adjust`, through H3's review (no request role selects the column)". One line. | Confirmed |
+| 7 | Low | `apps/web/src/workers/phase3-alerts.ts:19` | The thresholds' comment says they are for the owner to confirm in "exit-gate-actions §2", which has no alert or threshold. The owner confirms them through DEPLOY §1 step 8 and STATUS, as for the Phase 2 rule. | A reader looking for where the owner confirms them finds nothing. | Point it to DEPLOY §1 step 8. One line. | Confirmed |
+
+**Checked and found sound:**
+- **The registry's completeness** (D2, H4 and R2 as merged). Checked against the live schema of the slot:
+  - The 35 tables equal the eight Phase 3 schema modules.
+  - Every `numeric` and money-like column of those tables is restricted, a quantity, or reviewed. `dispatches.consignment_value` is held null for transfers by `dispatches_value_check`. `dispatch_lines.value` is set only on the sale branch of `app.dispatch_ready()`. A transfer's challan prints no value.
+  - The 24 definers equal those whose body names a restricted table or `expected_qty`, each with its check and its answer.
+  - The single view is `security_invoker`.
+  - The column guard and the definer guard each fail on a new name. `main` since `648b965f9` (HR4, #391 to #394) and G4's three migrations add no definer that names a registry table, so the guard holds after both merges.
+- **Rows, columns, definers:** every role, agent, voice session and the workers principal reads on both pools, in one company and in two. Holders are positively controlled. Settings absent, every pool answers nothing. `expected_qty` is selectable by no request role. The workers principal's one rate path is `app.purchase_order_for_print()`, asserted as the only `procurement.po.print` opener.
+- **Sentinels:** the figures are unique to the test. The rates and costs are read back from the restricted tables in four written forms. The queries' guard covers every read a Phase 3 query module exports. Events (with key checks on the flows' own aggregates), audit input, before and after, and command answers are each scanned against the caller's grants. Every query is also covered on the reader pool by `reader-parity.test.ts`'s "every query the domain exports" guard.
+- **Agents:** every `inventory.*`, `procurement.*` and `catalogue.*` command is for people only, restricted, or platform-only. No agent holds a Phase 3 grant beyond `inventory.stock.read`. `agent-refusals.test.ts`'s own guard keeps restricted commands' inputs.
+- **Routes:**
+  - the purchase order PDF answers 401 signed out, the file only to `procurement.rate.read` holders in the company, and 404 otherwise;
+  - H4's report downloads and RP1a's valuation download are checked as every principal;
+  - the three worker routes answer 401 unsigned and strict count answers when signed;
+  - the file purposes `purchase_order_pdf` and `vendor_quote` are read with `procurement.rate.read`, and `challan_pdf`, `label_sheet` and `arrival_photo` carry no figure.
+- **`app.stock_alert_counts()`:**
+  - it checks `platform.jobs.check:all` in its body, sets `search_path = ''`, and revokes execute from `public`, `readonly_reporter`, `auth_service` and `outbox_publisher`;
+  - it answers codes, counts and ages only, and refuses negative days;
+  - DATABASE §4.1 matches it.
+- **`app.installed_base_remove()`:** diffed against R3's body in `0290_r3_installed_base_rls.sql`. Only the five `not exists` lines are added, and `create or replace` keeps R3's grants. The test checks every foreign key to `serials` is named in the body.
+- **The alerts:**
+  - the four names are in `ALERT_NAMES` under a G3 comment;
+  - the fields are limited to `PHASE3_ALERT_FIELD_KEYS`;
+  - each alert is raised once a day per company through G2's `raiseOnce`, and fires at its threshold and stays silent below it (unit tests);
+  - the ledger alert fires on a synthetic difference made as the table owner;
+  - there is no new schedule;
+  - the jobs check stays inside 30 s: 15 s for Phase 2 and 5 s for Phase 3, each in its own race, with G2's fault test kept last.
+- **The cursors:** H3's counts, D2's dispatches and R2's returns and leftover stock now carry `microsecondText()`. The cursor keys stay out of the DTOs, and `phase3-cursors.test.ts` covers each list. `catalogueFixture()` uses version 9001.
+- **The rehearsal:**
+  - `demoTarget` is reused and runs before any connection (it reads every `DATABASE_URL_*`, refuses production by ref and by `BOS_ENVIRONMENT`, and refuses other hosts);
+  - every step goes through the domain commands as the first Executive;
+  - the scripted differences are a gain, a loss, a serial missing with its reason, a serial found elsewhere, a recount, and a transfer during the count;
+  - the reconciliation compares the posted counts with the balances and with H1's check for the rehearsal's bins;
+  - its test asserts the sums;
+  - `remove` writes off and archives, and keeps the movements.
+- **INCIDENTS §19 to §25:** every bold screen label and quoted message they name exists in `en.json`, and the commands and routes named exist on `main`. The three gaps (§22 receipt labels, §23 portal down, §25 no list of holds ending) are stated plainly.
+- **`stock.md`:** every measure states the machine, the commit, the target, and met or missed. The readme row is added.
+- **Documents:** exit-gate-actions §8 and §9 follow design §11. TESTING, DATABASE and the Built (G3) record match the code (35 tables, 24 definers). The generated `docs/data` headers name the migration as numbered.
+
+**For the lead (not G3 defects):**
+- The migration is `0410_g3_phase3_exit` with journal `idx` 392. It needs renumbering after `main`'s `0396` (and after G4's `0397` to `0399` if G4 merges first), then `pnpm db:docs` again.
+- `stock.md` records NFR-01 misses on `main`'s code that G3 does not touch: the whole-company stock list at 2.9 s (Inventory Manager) and 7.5 s (Store Manager) on the builder's aged database with 266 hubs. The cause is unverified. It needs a run on a fresh database with H1's data alone before Phase 3 is closed.
+
+**Not checked:**
+- the journeys and screenshots: G3 adds no screen; a reviewer cannot sign in in this session, and no journey was run;
+- the rehearsal script end to end, and the measures spike: the rehearsal's core ran in the web suite above, and the spike's two million movements were not reloaded on this slot;
+- the staging rehearsal and the hosted measures: hosted steps;
+- `pnpm build`, `js-budget` and the whole-repository `pnpm lint`: G3 changes no page; the builder reports them clean.
+
+**Verdict:** no critical or high finding, so nothing blocks the merge. Finding 1 is a few lines plus a test, and I recommend fixing it before the merge, since it decides whether the e-way bill alert works on a large ledger. Finding 2 needs the lead's word on who checks the values. Findings 6 and 7 are one line each. Findings 3 to 5 can be follow-ups.
