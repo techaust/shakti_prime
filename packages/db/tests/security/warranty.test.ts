@@ -389,7 +389,8 @@ describe('the claim’s reasons in the ledger’s registry', () => {
       {
         reason: 'return_supplier',
         direction: 'out',
-        from: ['faulty'],
+        // R2 opens it to `in_stock` too: a serial received into quarantine goes back from there.
+        from: ['faulty', 'in_stock'],
         creates: false,
         to: 'with_supplier',
       },

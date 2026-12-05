@@ -13,6 +13,11 @@ import {
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
+  // H4 the Inventory home and stock reports
+  INVENTORY_EXPORT_ROWS_MAX as CONTRACT_INVENTORY_EXPORT_ROWS_MAX,
+  INVENTORY_HOME_FIGURES as CONTRACT_INVENTORY_HOME_FIGURES,
+  INVENTORY_REPORTS as CONTRACT_INVENTORY_REPORTS,
+  PURCHASE_ORDER_REPORT_VIEWS as CONTRACT_PURCHASE_ORDER_REPORT_VIEWS,
   // RP1b
   JOB_COST_VARIANCE_VIEWS as CONTRACT_JOB_COST_VARIANCE_VIEWS,
   DOCUMENT_FLOWS,
@@ -212,6 +217,11 @@ import {
   // D2 dispatch
   DispatchKindSchema,
   DispatchStateSchema,
+  // R2 returns and the surplus pool
+  ReturnDecisionSchema,
+  ReturnKindSchema,
+  ReturnStateSchema,
+  SurplusStateSchema,
   // J8 DCR gates
   DCR_CERTIFICATE_NO_MAX,
   DCR_CERTIFICATE_PATTERN,
@@ -276,6 +286,11 @@ import {
   REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX,
+  // H4
+  INVENTORY_EXPORT_ROWS_MAX,
+  INVENTORY_HOME_FIGURES,
+  INVENTORY_REPORTS,
+  PURCHASE_ORDER_REPORT_VIEWS,
   COMMISSION_BASES,
   CONTRASTS,
   FIRST_CONTACT_SLA_MAX,
@@ -470,6 +485,11 @@ import {
   // D2 dispatch
   DISPATCH_KINDS as DISPATCH_KINDS_WEB,
   DISPATCH_STATES as DISPATCH_STATES_WEB,
+  // R2 returns and the surplus pool
+  RETURN_DECISIONS as RETURN_DECISIONS_WEB,
+  RETURN_KINDS as RETURN_KINDS_WEB,
+  RETURN_STATES as RETURN_STATES_WEB,
+  SURPLUS_STATES as SURPLUS_STATES_WEB,
   // J8 DCR gates
   DCR_CERTIFICATE_NO_MAX as DCR_CERTIFICATE_NO_MAX_WEB,
   DCR_CERTIFICATE_PATTERN as DCR_CERTIFICATE_PATTERN_WEB,
@@ -728,6 +748,11 @@ describe('the contract values copied for the browser', () => {
     // D2 dispatch
     expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);
     expect(DISPATCH_STATES_WEB).toEqual(DispatchStateSchema.options);
+    // R2 returns and the surplus pool
+    expect(RETURN_KINDS_WEB).toEqual(ReturnKindSchema.options);
+    expect(RETURN_STATES_WEB).toEqual(ReturnStateSchema.options);
+    expect(RETURN_DECISIONS_WEB).toEqual(ReturnDecisionSchema.options);
+    expect(SURPLUS_STATES_WEB).toEqual(SurplusStateSchema.options);
     // J8 DCR gates
     expect(DCR_PROJECT_REASONS_WEB).toEqual(DCR_PROJECT_REASONS);
     expect(DCR_CERTIFICATE_PATTERN_WEB).toBe(DCR_CERTIFICATE_PATTERN);
@@ -861,6 +886,11 @@ describe('the contract values copied for the browser', () => {
     );
     expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
     expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
+    // H4 the Inventory home and stock reports
+    expect(INVENTORY_HOME_FIGURES).toEqual(CONTRACT_INVENTORY_HOME_FIGURES);
+    expect(INVENTORY_REPORTS).toEqual(CONTRACT_INVENTORY_REPORTS);
+    expect(PURCHASE_ORDER_REPORT_VIEWS).toEqual(CONTRACT_PURCHASE_ORDER_REPORT_VIEWS);
+    expect(INVENTORY_EXPORT_ROWS_MAX).toBe(CONTRACT_INVENTORY_EXPORT_ROWS_MAX);
   });
 
   it('give each sizing measurement the range the contract accepts', () => {

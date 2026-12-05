@@ -314,6 +314,12 @@ const eventCatalogue = {
       'inventory.dispatch.depart',
       'inventory.dispatch.deliver',
       'inventory.dispatch.cancel',
+      // R2: a return received, decided or sent; leftovers logged or written off.
+      'inventory.return.receive',
+      'inventory.return.dispose',
+      'inventory.return.send',
+      'inventory.surplus.log',
+      'inventory.surplus.scrap',
     ],
     // H2: the backorder fill as stock arrives; U2: the reorder check after an issue or a loss.
     subscribed: true,
@@ -377,7 +383,7 @@ const eventCatalogue = {
   'inventory.reservation.released': {
     meaning:
       "An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue.",
-    emittedBy: ['inventory.reservation.release', 'sales.order.cancel'],
+    emittedBy: ['inventory.reservation.release', 'sales.order.cancel', 'inventory.surplus.reuse'],
     subscribed: true,
     payload: z
       .object({ reservationId: IdSchema, salesOrderId: IdSchema, itemId: IdSchema })
@@ -473,6 +479,81 @@ const eventCatalogue = {
     emittedBy: ['inventory.dispatch.cancel'],
     subscribed: false,
     payload: z.object({ dispatchId: IdSchema, salesOrderId: IdSchema.nullable() }).strict(),
+  },
+  // R2 returns and the surplus pool: ids and quantities only, never a cost or a rate.
+  'inventory.return.received': {
+    meaning:
+      "A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell and the quantity is back on order.",
+    emittedBy: ['inventory.return.receive'],
+    subscribed: false,
+    payload: z
+      .object({
+        returnId: IdSchema,
+        dispatchId: IdSchema,
+        salesOrderId: IdSchema,
+        qty: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.return.closed': {
+    meaning:
+      'Every line of a customer return is decided: to storage, to leftover stock or written off.',
+    emittedBy: ['inventory.return.dispose', 'inventory.return.receive'],
+    subscribed: false,
+    payload: z
+      .object({
+        returnId: IdSchema,
+        qtyToStorage: StockQtySchema,
+        qtyToSurplus: StockQtySchema,
+        qtyScrapped: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.return.sent': {
+    meaning:
+      "Goods went back to the supplier from a receipt; the purchase order's received quantity fell.",
+    emittedBy: ['inventory.return.send'],
+    subscribed: false,
+    payload: z
+      .object({
+        returnId: IdSchema,
+        goodsReceiptId: IdSchema,
+        purchaseOrderId: IdSchema,
+        qty: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.return.cancelled': {
+    meaning: 'A draft return was cancelled; nothing had moved.',
+    emittedBy: ['inventory.return.cancel'],
+    subscribed: false,
+    payload: z.object({ returnId: IdSchema, kind: z.enum(['customer', 'supplier']) }).strict(),
+  },
+  'inventory.surplus.logged': {
+    meaning:
+      "Leftover stock entered a hub's surplus bin at zero value, from a dispatch, an order or a return.",
+    emittedBy: ['inventory.surplus.log', 'inventory.return.dispose', 'inventory.return.receive'],
+    subscribed: false,
+    payload: z
+      .object({
+        source: z.enum(['dispatch', 'order', 'return']),
+        sourceId: IdSchema,
+        qty: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.surplus.reused': {
+    meaning:
+      "A draft dispatch's line took leftover stock; the same quantity of its reservation was freed.",
+    emittedBy: ['inventory.surplus.reuse'],
+    subscribed: false,
+    payload: z.object({ dispatchId: IdSchema, lineId: IdSchema, qty: StockQtySchema }).strict(),
+  },
+  'inventory.surplus.scrapped': {
+    meaning: 'Leftover stock was written off out of its surplus bin.',
+    emittedBy: ['inventory.surplus.scrap'],
+    subscribed: false,
+    payload: z.object({ lotId: IdSchema, qty: StockQtySchema }).strict(),
   },
   'catalogue.kit.created': {
     meaning: 'A kit was added with its components.',
@@ -842,6 +923,20 @@ const eventCatalogue = {
       .strict(),
   },
   // --- End of AU1 ---------------------------------------------------------------------------------
+  // --- AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md) -------
+  /**
+   * The Chief of Staff recorded a company's morning briefing (`agents.briefing.record`); the
+   * aggregate is the briefing. Every Executive and General Manager of the company is told. The
+   * event names the briefing only: never its words, a figure or a name.
+   */
+  'agents.briefing.recorded': {
+    meaning:
+      'The Chief of Staff recorded the morning briefing of one company; each of its Executives and General Managers is told it is ready.',
+    emittedBy: ['agents.briefing.record'],
+    subscribed: true,
+    payload: z.object({}).strict(),
+  },
+  // --- End of AG3 ---------------------------------------------------------------------------------
   'calls.dial.completed': {
     meaning:
       'A click-to-dial call ended as the provider reported it: answered and completed, not answered, busy, failed or cancelled (`status`), with how long the customer was on the line.',

@@ -13,6 +13,8 @@ import { recordAgentRun } from '../commands/agents/record-run';
 import { signOffPromotion } from '../commands/agents/promotion';
 import { checkDemotions, noteReversal } from '../commands/agents/demotion';
 import { recordCopilotNote } from '../commands/agents/notes';
+// AG3
+import { recordChiefBriefing } from '../commands/agents/briefing';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
 import { inviteUser } from '../commands/admin/invite-user';
@@ -231,6 +233,23 @@ import {
   recordEwayBill,
 } from '../commands/inventory/dispatch';
 import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// R2 returns and the surplus pool
+import {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from '../commands/inventory/returns';
+import {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from '../commands/inventory/surplus';
+// H4 the stock reports' audited download
+import { exportInventoryReport } from '../commands/inventory/report-export';
 // J8 DCR/ALMM and loan gates on dispatch
 import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
 // Q1 labels
@@ -620,6 +639,19 @@ export const commands = Object.freeze({
   [cancelDispatch.name]: cancelDispatch,
   [watchEwayBills.name]: watchEwayBills,
   [attachChallanPdf.name]: attachChallanPdf,
+  // R2 returns and the surplus pool
+  [createReturn.name]: createReturn,
+  [updateReturn.name]: updateReturn,
+  [receiveReturn.name]: receiveReturn,
+  [disposeReturn.name]: disposeReturn,
+  [sendReturn.name]: sendReturn,
+  [cancelReturn.name]: cancelReturn,
+  [logSurplus.name]: logSurplus,
+  [reuseSurplus.name]: reuseSurplus,
+  [unholdSurplus.name]: unholdSurplus,
+  [scrapSurplus.name]: scrapSurplus,
+  // H4 the stock reports' audited download
+  [exportInventoryReport.name]: exportInventoryReport,
   // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
   [setSerialDcrCertificate.name]: setSerialDcrCertificate,
   // Q1 labels
@@ -693,6 +725,8 @@ export const commands = Object.freeze({
   [setTarget.name]: setTarget,
   [recordAgentRun.name]: recordAgentRun,
   [recordCopilotNote.name]: recordCopilotNote,
+  // AG3
+  [recordChiefBriefing.name]: recordChiefBriefing,
   [requestCopilotBrief.name]: requestCopilotBrief,
   [attachCallTranscript.name]: attachCallTranscript,
   [reserveCallTranscript.name]: reserveCallTranscript,

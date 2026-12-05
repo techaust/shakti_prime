@@ -36,6 +36,14 @@ export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
+// DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
+export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
+export type {
+  PrivacyCustomer,
+  PrivacyEmployee,
+  PrivacyFixtureRows,
+  PrivacySubjectsFixture,
+} from './privacy-subjects';
 /** The seed, so a test can prove a re-run keeps what an Executive changed (docs/05-database.md §9). */
 export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
@@ -435,6 +443,9 @@ export const ENTITY_TABLES = [
   // the Caller Co-pilot's briefs and call summaries, a child of the lead, read with it
   // (docs/03-roadmap-appendix/phase2.md §7.3)
   'copilot_notes',
+  // AG3: the Chief of Staff's morning briefing, read with every grant it was made from
+  // (docs/runs/phase6/ag3-chief-of-staff.md point 7)
+  'chief_briefings',
   // a person's own Talk to Shakti sessions, and everyone's to the Executive, read in a request
   // covering every company the session covers (docs/03-roadmap-appendix/phase2.md §7.5)
   'voice_sessions',
@@ -560,6 +571,13 @@ export const ENTITY_TABLES = [
   'eway_bills',
   // D2: a transfer's value, a cost: read only with finance.cost.read for the company
   'dispatch_costs',
+  // R2: a company's returns, read with inventory.stock.read for the company (a supplier return
+  // also with procurement.grn.write), their lines and serials with them; its leftover stock with
+  // inventory.stock.read (docs/03-roadmap-appendix/phase3.md §9.1)
+  'stock_returns',
+  'stock_return_lines',
+  'stock_return_serials',
+  'surplus_pool',
   // J1: a company's projects, read with projects.read for the company or at `own` scope when the
   // caller is on one; their steps and people read with them; the company's checklists read by any
   // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)

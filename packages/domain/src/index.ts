@@ -298,6 +298,40 @@ export {
   readDispatchSheet,
   resolveDispatchScan,
 } from './queries/inventory/dispatch';
+// R2 returns and the surplus pool
+export {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from './commands/inventory/returns';
+export {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from './commands/inventory/surplus';
+export {
+  findDeliveredDispatch,
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from './queries/inventory/returns';
+// H4 the Inventory home, the stock reports and their download, serials in ⌘K
+export { exportInventoryReport } from './commands/inventory/report-export';
+export { readInventoryHome } from './queries/inventory/home';
+export {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from './queries/inventory/reports';
+export { searchSerials } from './queries/inventory/serial-search';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
 export { readDispatchGates } from './queries/inventory/dispatch-gates';
@@ -743,6 +777,7 @@ export type { QuoteParams, QuoteRecord } from './state-machines/machines/quote';
 export { salesOrderMachine } from './state-machines/machines/sales-order';
 export type { SalesOrderParams, SalesOrderRecord } from './state-machines/machines/sales-order';
 export { dispatchMachine, needsEwayBill } from './state-machines/machines/dispatch';
+export { stockReturnMachine } from './state-machines/machines/stock-return';
 export type { DispatchParams, DispatchRecord } from './state-machines/machines/dispatch';
 export {
   projectStandardMachine,
@@ -959,6 +994,26 @@ export { signOffPromotion } from './commands/agents/promotion';
 export { checkDemotions, noteReversal } from './commands/agents/demotion';
 export { loadPromotionReport } from './queries/agents/promotion-report';
 export { recordCopilotNote } from './commands/agents/notes';
+// AG3: the Chief of Staff's morning briefing.
+export { recordChiefBriefing } from './commands/agents/briefing';
+export {
+  CHECK_GRANTS,
+  mayRunCheck,
+  runChiefChecks,
+  unassignedLeadsSql,
+  ewayLapsingSql,
+} from './ai/chief/checks';
+export { readChiefFacts, briefingFacts, ageOf } from './ai/chief/facts';
+export { readBriefingCard } from './queries/agents/briefing-card';
+export { filterChiefNarrative, offerableName, type ChiefVerdict } from './ai/chief/filter';
+export { buildChiefPrompt, CHIEF_SYSTEM } from './ai/chief/prompt';
+export { evaluateChief, CHIEF_EVAL_PURPOSE } from './ai/chief/evaluate';
+export {
+  runChiefBriefing,
+  chiefBriefingKey,
+  CHIEF_BRIEFING_PURPOSE,
+  type ChiefRunResult,
+} from './ai/chief/run-chief';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
 export {

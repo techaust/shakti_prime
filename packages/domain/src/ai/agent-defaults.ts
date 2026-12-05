@@ -490,6 +490,31 @@ export const AGENT_DEFAULTS = {
     visitOffer: { days: 7, expiresHours: 48 },
   },
 
+  // --- AG3: the Chief of Staff (docs/runs/phase6/ag3-chief-of-staff.md point 5) -------------------
+  /**
+   * The Chief of Staff's morning briefing. Each value is flagged for the owner to confirm:
+   * - `model` (Sonnet 5.5, question 1 (a), BLUEPRINT §9.3 agent 6) at `effort` low, with
+   *   `maxTokens` for the answer, thinking included, and `totalTimeoutMs` for the call, every
+   *   attempt included, inside the briefing route's minute;
+   * - `companyDailyCapPaise`: the most the Chief spends a day in one company, beside the caps an
+   *   Executive sets on Admin › Agents (₹20; one call a company a day costs paise);
+   * - `namesPerCheck`: the most people a check names, those with the most items first;
+   * - `narrativeMaxChars`: the longest narrative the output filter passes and the table keeps;
+   * - `promptVersion`: named with every change of the prompt.
+   * The Chief proposes nothing, so it needs no starting autonomy; as for every agent, no cap set on
+   * Admin › Agents means no call.
+   */
+  chief: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 1_000,
+    totalTimeoutMs: 40_000,
+    companyDailyCapPaise: 2_000,
+    namesPerCheck: 3,
+    narrativeMaxChars: 600,
+    promptVersion: 'chief-1',
+  },
+  // --- End of AG3 ---------------------------------------------------------------------------------
   // --- AG1: the Sizing & Quote agent (docs/03-roadmap-appendix/phase6.md §5) ---------------------
   /**
    * The Sizing & Quote agent. It starts at Suggest (no `startingAutonomy` entry) and calls no model

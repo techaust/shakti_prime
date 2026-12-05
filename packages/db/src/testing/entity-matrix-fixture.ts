@@ -85,6 +85,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   agent_actions: 'x.id::text',
   inbox_items: 'x.id::text',
   agent_run_traces: 'x.id::text',
+  chief_briefings: 'x.id::text',
   knowledge_files: 'x.id::text',
   knowledge_chunks: 'x.id::text',
   playbook_directives: 'x.id::text',
@@ -199,6 +200,11 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   delivery_challans: 'x.id::text',
   eway_bills: 'x.id::text',
   dispatch_costs: 'x.dispatch_id::text',
+  // R2 returns and the surplus pool.
+  stock_returns: 'x.id::text',
+  stock_return_lines: 'x.id::text',
+  stock_return_serials: 'x.id::text',
+  surplus_pool: 'x.id::text',
   // J1 projects
   projects: 'x.id::text',
   project_assignments: 'x.id::text',
@@ -294,6 +300,11 @@ export interface MatrixRow {
    * own, someone the actor manages, or someone nobody in the fixture manages.
    */
   hr?: 'own' | 'managed' | 'unmanaged';
+  /**
+   * R2: a supplier return, or its line: read with the stock, or by whoever sends it back
+   * (`procurement.grn.write`), in its company (the table's `readRow`).
+   */
+  supplierReturn?: true;
 }
 
 export interface EntityMatrixFixture {
@@ -484,6 +495,11 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       ]) {
         await tx.unsafe(`alter table ${table} disable trigger ${table}_append_only`);
       }
+      // R2: a return names the matrix dispatch, its line and serial; a lot the group's bin.
+      await tx`delete from surplus_pool where id::text like ${like}`;
+      await tx`delete from stock_return_serials where id::text like ${like}`;
+      await tx`delete from stock_return_lines where id::text like ${like}`;
+      await tx`delete from stock_returns where id::text like ${like}`;
       await tx`delete from dispatch_costs where dispatch_id::text like ${like}`;
       await tx`delete from eway_bills where id::text like ${like}`;
       await tx`delete from delivery_challans where id::text like ${like}`;
@@ -525,6 +541,8 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from inbox_items where id::text like ${like}`;
       // AU1: a run's trace keeps the fixture's id; the owner removes it, as the daily sweep does.
       await tx`delete from agent_run_traces where id::text like ${like}`;
+      // AG3: a briefing keeps the fixture's id; the owner removes it, as the daily sweep does.
+      await tx`delete from chief_briefings where id::text like ${like}`;
       await tx`delete from notifications where id::text like ${like}`;
       // A conversation's messages go with it.
       await tx`delete from ask_conversations where id::text like ${like}`;
@@ -729,6 +747,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     agent_actions: [],
     inbox_items: [],
     agent_run_traces: [],
+    chief_briefings: [],
     knowledge_files: [],
     knowledge_chunks: [],
     playbook_directives: [],
@@ -841,6 +860,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     delivery_challans: [],
     eway_bills: [],
     dispatch_costs: [],
+    // R2 returns and the surplus pool.
+    stock_returns: [],
+    stock_return_lines: [],
+    stock_return_serials: [],
+    surplus_pool: [],
     // J1 projects
     projects: [],
     project_assignments: [],
@@ -1015,6 +1039,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const inboxItem = per(e, 0x1d);
         // AU1: a run's trace.
         const agentTrace = per(e, 0xea);
+        // AG3: a morning briefing, of a day no run records.
+        const chiefBriefing = per(e, 0xeb);
         // The owner's notice and another person's, about the company's lead.
         const ownNotice = per(e, 0x40);
         const ownConversation = per(e, 0x53);
@@ -1222,6 +1248,9 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into agent_run_traces (id, entity_id, run_id, agent, calls_json)
           values (${agentTrace}, ${e}, ${agentRun}, ${MATRIX_AGENT},
                   ${JSON.stringify([{ model: 'matrix', system: 'matrix', prompt: 'matrix', answer: 'matrix' }])}::text::jsonb)`;
+        await tx`insert into chief_briefings (id, entity_id, briefing_date, narrative, facts_json, agent_run_id, created_by)
+          values (${chiefBriefing}, ${e}, '2000-01-01', 'matrix briefing', '{}'::jsonb, ${agentRun},
+                  ${AGENT_PRINCIPAL_IDS['agent:chief']})`;
         await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key) values
           (${ownNotice}, ${ownerId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${ownNotice}`}),
           (${othersNotice}, ${otherUserId}, ${e}, 'lead_assigned', 'opportunity', ${opportunity}, ${`matrix:${othersNotice}`})`;
@@ -1411,6 +1440,28 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into dispatch_costs (dispatch_id, entity_id, consignment_value)
           values (${dispatch}, ${e}, 1.00)`;
         rows.dispatch_costs.push({ key: dispatch, entities: only });
+        // R2: a customer return of the dispatch's line and serial, and a lot of leftover stock in
+        // the group's bin; each read with the stock (the matrix's rows are written by the owner).
+        const stockReturn = per(e, 0xf0);
+        const returnLine = per(e, 0xf1);
+        const returnSerial = per(e, 0xf2);
+        const lot = per(e, 0xf3);
+        await tx`insert into stock_returns (id, entity_id, return_no, kind, dispatch_id, warehouse_id, state,
+                   reason, created_by)
+          values (${stockReturn}, ${e}, 9001, 'customer', ${dispatch}, ${hub}, 'draft', 'matrix return',
+                  ${ownerId})`;
+        await tx`insert into stock_return_lines (id, entity_id, return_id, position, dispatch_line_id, item_id, qty,
+                   created_by)
+          values (${returnLine}, ${e}, ${stockReturn}, 1, ${dispatchLine}, ${item}, 1, ${ownerId})`;
+        await tx`insert into stock_return_serials (id, entity_id, return_id, return_line_id, serial_id, created_by)
+          values (${returnSerial}, ${e}, ${stockReturn}, ${returnLine}, ${per(e, 0x80)}, ${ownerId})`;
+        await tx`insert into surplus_pool (id, entity_id, item_id, warehouse_id, bin_id, qty, source_kind,
+                   source_id, state, created_by)
+          values (${lot}, ${e}, ${item}, ${hub}, ${bin}, 1, 'dispatch', ${dispatch}, 'available', ${ownerId})`;
+        rows.stock_returns.push({ key: stockReturn, entities: only });
+        rows.stock_return_lines.push({ key: returnLine, entities: only });
+        rows.stock_return_serials.push({ key: returnSerial, entities: only });
+        rows.surplus_pool.push({ key: lot, entities: only });
         await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
           values (${terms}, ${e}, ${account}, 1.00, 1, ${ownerId})`;
         await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
@@ -1624,6 +1675,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.agent_actions.push({ key: agentAction, entities: only });
         rows.inbox_items.push({ key: inboxItem, entities: only });
         rows.agent_run_traces.push({ key: agentTrace, entities: only });
+        rows.chief_briefings.push({ key: chiefBriefing, entities: only });
         rows.caller_profiles.push(
           { key: ownProfile, entities: only },
           { key: othersProfile, entities: only, othersOwn: true },
@@ -1821,6 +1873,23 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.goods_receipts.push({ key: receipt, entities: only });
         rows.goods_receipt_lines.push({ key: receiptLine, entities: only });
         rows.goods_receipt_line_rates.push({ key: receiptLine, entities: only });
+        // R2: a supplier return of the receipt's line, read with the stock or by its sender.
+        const supplierReturn = per(e, 0xf4);
+        const supplierReturnLine = per(e, 0xf5);
+        await tx`insert into stock_returns (id, entity_id, return_no, kind, goods_receipt_id, warehouse_id, state,
+                   reason, created_by)
+          values (${supplierReturn}, ${e}, 9002, 'supplier', ${receipt}, ${hub}, 'draft', 'matrix return',
+                  ${ownerId})`;
+        await tx`insert into stock_return_lines (id, entity_id, return_id, position, goods_receipt_line_id, item_id,
+                   qty, bin_id, created_by)
+          values (${supplierReturnLine}, ${e}, ${supplierReturn}, 1, ${receiptLine}, ${item}, 1, ${bin},
+                  ${ownerId})`;
+        rows.stock_returns.push({ key: supplierReturn, entities: only, supplierReturn: true });
+        rows.stock_return_lines.push({
+          key: supplierReturnLine,
+          entities: only,
+          supplierReturn: true,
+        });
       }
 
       // HR1: a shift, a holiday and a leave type of the group and of each company; in each

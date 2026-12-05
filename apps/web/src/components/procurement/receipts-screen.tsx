@@ -26,6 +26,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { listGoodsReceipts, reverseGoodsReceipt } from '../../actions/purchase-orders';
 import { formatDateTime } from '../../screens/format';
+import { supplierReturnHref } from '../../screens/returns';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -119,17 +120,28 @@ export function ReceiptsList({
         r.state === 'reversed' ? (
           <StatusBadge tone="danger">{t('reversed')}</StatusBadge>
         ) : canReverse ? (
-          <Button
-            ref={buttons.ref(r.id)}
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setReversing(r);
-            }}
-            aria-label={t('reverseLabel', { number: r.grnNo })}
-          >
-            {t('reverse')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              ref={buttons.ref(r.id)}
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setReversing(r);
+              }}
+              aria-label={t('reverseLabel', { number: r.grnNo })}
+            >
+              {t('reverse')}
+            </Button>
+            {/* R2: goods sent back to the supplier from the receipt, on its own screen. */}
+            <Button asChild size="sm" variant="secondary">
+              <Link
+                href={supplierReturnHref(r.entityId, r.id)}
+                aria-label={t('returnLabel', { number: r.grnNo })}
+              >
+                {t('returnToSupplier')}
+              </Link>
+            </Button>
+          </div>
         ) : (
           <StatusBadge tone="success">{t('inStock')}</StatusBadge>
         ),
