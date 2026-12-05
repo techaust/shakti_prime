@@ -59,11 +59,14 @@ export interface DeviceRotation {
 }
 
 /**
- * G4: what a sync call's answer says of the phone's sync: answered (`ok`) or failed, and what the
- * phone reported waiting on it (`x-field-status`), when it did.
+ * G4: what a sync call's answer says of the phone's sync, and what the phone reported waiting on it
+ * (`x-field-status`), when it did:
+ * - `synced`: answered, and kept as when the phone last synced (failures cleared);
+ * - `answered`: answered within the minute of the last kept one, so only the report is kept;
+ * - `failed`: one more failure.
  */
 export interface SyncRecord {
-  ok: boolean;
+  outcome: 'synced' | 'answered' | 'failed';
   status?: FieldStatus | undefined;
 }
 
@@ -271,12 +274,16 @@ export const authDeviceStore: DeviceStore = {
             commandsWaiting: record.status.commands,
             statusReportedAt: now,
           };
-    const sync = record.ok
-      ? { lastSyncedAt: now, syncFailures: 0, syncFailingSince: null }
-      : {
-          syncFailures: sql`${d.syncFailures} + 1`,
-          syncFailingSince: sql`coalesce(${d.syncFailingSince}, ${now.toISOString()}::timestamptz)`,
-        };
+    if (record.outcome === 'answered' && record.status === undefined) return;
+    const sync =
+      record.outcome === 'synced'
+        ? { lastSyncedAt: now, syncFailures: 0, syncFailingSince: null }
+        : record.outcome === 'failed'
+          ? {
+              syncFailures: sql`${d.syncFailures} + 1`,
+              syncFailingSince: sql`coalesce(${d.syncFailingSince}, ${now.toISOString()}::timestamptz)`,
+            }
+          : {};
     await authDb()
       .update(d)
       .set({ ...sync, ...status, lastSeenAt: now })

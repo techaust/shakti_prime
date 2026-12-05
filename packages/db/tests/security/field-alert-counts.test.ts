@@ -215,37 +215,97 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
             '30 hours',
           );
 
-          // The reminders run finished an hour ago; company 3's visits the day after its day:
-          // two count; one held, one to an opted-out customer, one changed after the run, a
-          // cancelled one and one of a project on hold do not.
-          const project = async (state: string, account: string) => {
+          // The reminders run finished an hour ago. Company 3 has its `visit_reminder` milestone
+          // mapped and on; of its visits the day after the run's day two count. Set aside, as the
+          // run sends nothing for them (`app.whatsapp_queue_milestone()`'s order): a customer with
+          // no chat, an opted-out chat, a chat whose number has no live consent. Not counted
+          // either: one held, one changed after the run, a cancelled one and one of a project on
+          // hold. A reachable customer's visit of company 1 (archived), company 2 (its milestone
+          // switched off) and company 4 (no milestone mapped) is not counted.
+          const project = async (entity: number, state: string, account: string) => {
             const id = newId();
             await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id,
                                            account_id, segment, scheme, flow, state, hold_reason,
                                            owner_id, created_by)
-                     values (${id}, 3, ${`G4/${testTag(8)}`}, '2098-99', ${newId()}, ${account},
-                             'residential_rooftop', 'none', 'standard', ${state},
+                     values (${id}, ${entity}, ${`G4/${testTag(8)}`}, '2098-99', ${newId()},
+                             ${account}, 'residential_rooftop', 'none', 'standard', ${state},
                              ${state === 'on_hold' ? 'g4' : null}, ${person}, ${person})`;
             return id;
           };
+          // A customer's chat in a company, its number with a WhatsApp consent (live or none).
+          const chat = async (
+            entity: number,
+            account: string,
+            number: string,
+            options: { optedOut?: boolean; consent?: boolean } = {},
+          ) => {
+            const contact = newId();
+            await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                                                   opted_out_at, created_by)
+                     values (${newId()}, ${entity}, ${newId()}, ${number}, ${account},
+                             ${options.optedOut === true ? new Date(Date.now() - 5 * 86_400_000) : null},
+                             ${person})`;
+            await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+                     values (${account}, ${contact}, 'owner', ${person})`;
+            await tx`insert into contact_phones (id, contact_id, e164, is_whatsapp, created_by)
+                     values (${newId()}, ${contact}, ${`+${number}`}, true, ${person})`;
+            if (options.consent !== false) {
+              await tx`insert into consents (id, contact_id, channel, purpose, source, text_version,
+                                             given_at, created_by)
+                       values (${newId()}, ${contact}, 'whatsapp', 'service', 'whatsapp_opt_in', 'g4',
+                               now() - interval '30 days', ${person})`;
+            }
+          };
+          const milestone = (entity: number, active: boolean) => tx`
+            insert into whatsapp_milestones (id, entity_id, milestone, template_id, is_active,
+                                             created_by)
+            values (${newId()}, ${entity}, 'visit_reminder', ${newId()}, ${active}, ${person})
+            on conflict on constraint whatsapp_milestones_entity_milestone_unique
+            do update set is_active = excluded.is_active`;
+          await milestone(3, true);
+          await milestone(2, false);
+          await tx`delete from whatsapp_milestones where entity_id in (1, 4)
+                     and milestone = 'visit_reminder'`;
+          await milestone(1, true);
+          await tx`update entities set archived_at = now() - interval '1 day' where id = 1`;
+          const number = () =>
+            `91${String(9_000_000_000 + Math.floor(Math.random() * 999_999_999))}`;
           const accountA = newId();
+          const accountNoChat = newId();
           const accountOptedOut = newId();
-          const live = await project('active', accountA);
-          const optedOutProject = await project('active', accountOptedOut);
-          const onHold = await project('on_hold', accountA);
+          const accountNoConsent = newId();
+          await chat(3, accountA, number());
+          await chat(3, accountOptedOut, waNumber, { optedOut: true });
+          await chat(3, accountNoConsent, number(), { consent: false });
+          const live = await project(3, 'active', accountA);
+          const noChatProject = await project(3, 'active', accountNoChat);
+          const optedOutProject = await project(3, 'active', accountOptedOut);
+          const noConsentProject = await project(3, 'active', accountNoConsent);
+          const onHold = await project(3, 'on_hold', accountA);
+          const elsewhere = new Map<number, string>();
+          for (const entity of [1, 2, 4]) {
+            const account = newId();
+            await chat(entity, account, number());
+            elsewhere.set(entity, await project(entity, 'active', account));
+          }
           const tomorrowAt = await tx<{ at: Date; run: Date }[]>`
             select (((now() - interval '1 hour') at time zone 'Asia/Kolkata')::date + 1)::timestamp
                      at time zone 'Asia/Kolkata' + interval '10 hours' as at,
                    now() - interval '1 hour' as run`;
           const at = tomorrowAt[0]?.at ?? new Date();
           const run = tomorrowAt[0]?.run ?? new Date();
-          const slot = async (projectId: string, state: string, changedAfterRun: boolean) => {
+          const slot = async (
+            projectId: string,
+            state: string,
+            changedAfterRun: boolean,
+            entity = 3,
+          ) => {
             const id = newId();
             await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id,
                                                  engineer_id, starts_at, ends_at, state,
                                                  proposed_by, confirmed_at, confirmed_by,
                                                  cancel_reason, created_by, updated_at)
-                     values (${id}, 3, ${projectId}, ${newId()}, ${person}, ${at},
+                     values (${id}, ${entity}, ${projectId}, ${newId()}, ${person}, ${at},
                              ${new Date(at.getTime() + 2 * 3_600_000)}, ${state}, ${person},
                              ${state === 'cancelled' ? null : new Date(run.getTime() - 86_400_000)},
                              ${state === 'cancelled' ? null : person},
@@ -262,26 +322,33 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
                           app.visit_milestone_occasion('visit_reminder', s.id, s.starts_at), 'held',
                           ${SYSTEM_WORKERS_PRINCIPAL_ID}
                      from schedule_slots s where s.id = ${held}`;
+          await slot(noChatProject, 'confirmed', false);
           await slot(optedOutProject, 'confirmed', false);
-          await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
-                                                 opted_out_at, created_by)
-                   values (${newId()}, 3, ${newId()}, ${waNumber}, ${accountOptedOut},
-                           now() - interval '5 days', ${person})`;
+          await slot(noConsentProject, 'confirmed', false);
           await slot(live, 'confirmed', true); // changed after the run
           await slot(live, 'cancelled', false);
           await slot(onHold, 'confirmed', false);
+          for (const [entity, projectId] of elsewhere) {
+            await slot(projectId, 'confirmed', false, entity);
+          }
           // Company 4's CMC terms: a first year due in ten days (inside the 30 days' notice) not
           // reminded counts; one reminded of it, one renewed after the run and an expired one do
           // not.
-          const term = (reminded: number, state: string, changedAfterRun: boolean) => tx`
+          const term = (
+            reminded: number,
+            state: string,
+            changedAfterRun: boolean,
+            entity = 4,
+          ) => tx`
             insert into cmc_register (id, entity_id, project_id, starts_on, ends_on, term_years,
                                       state, reminded_year, created_by, created_at, updated_at)
-            values (${newId()}, 4, ${newId()},
+            values (${newId()}, ${entity}, ${newId()},
                     ((${run} at time zone 'Asia/Kolkata')::date - interval '1 year' + interval '10 days')::date,
                     ((${run} at time zone 'Asia/Kolkata')::date + interval '4 years' + interval '9 days')::date,
                     5, ${state}, ${reminded}, ${person}, ${new Date(run.getTime() - 86_400_000)},
                     ${new Date(run.getTime() + (changedAfterRun ? 600_000 : -600_000))})`;
           await term(0, 'active', false); // counted
+          await term(0, 'active', false, 1); // company 1 is archived: the run skips it
           await term(1, 'active', false);
           await term(0, 'active', true);
           await term(0, 'expired', false);
@@ -330,6 +397,7 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
     }));
     expect(reminders).toContainEqual({ entityId: 3, visits: 2, cmc: 0 });
     expect(reminders).toContainEqual({ entityId: 4, visits: 0, cmc: 1 });
+    expect(reminders.filter((r) => r.entityId === 1 || r.entityId === 2)).toEqual([]);
     const text = JSON.stringify(read);
     expect(text).not.toContain(secretName);
     expect(text).not.toContain(secretFile);
@@ -340,6 +408,104 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
         m<{ n: number }[]>`select count(*)::int as n from mobile_devices where user_id = ${person}`,
     );
     expect(left).toEqual([{ n: 0 }]);
+  });
+});
+
+type SetAside = 'archived' | 'unmapped' | 'switched off' | 'no chat' | 'opted out' | 'no consent';
+
+/**
+ * One visit of company 3 the day after a run an hour ago, beside a reachable customer's visit
+ * (the control), with the one reason the run sends nothing for it, or none: what the counts
+ * answer for company 3's visits.
+ */
+async function visitsCounted(reason: SetAside | null): Promise<number> {
+  const person = newId();
+  return asMigrator(async (m) => {
+    try {
+      await m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        const [times] = await tx<{ at: Date; run: Date }[]>`
+          select (((now() - interval '1 hour') at time zone 'Asia/Kolkata')::date + 1)::timestamp
+                   at time zone 'Asia/Kolkata' + interval '10 hours' as at,
+                 now() - interval '1 hour' as run`;
+        if (times === undefined) throw new Error('no time');
+        await tx`delete from whatsapp_milestones where entity_id = 3 and milestone = 'visit_reminder'`;
+        if (reason !== 'unmapped') {
+          await tx`insert into whatsapp_milestones (id, entity_id, milestone, template_id, is_active,
+                                                    created_by)
+                   values (${newId()}, 3, 'visit_reminder', ${newId()},
+                           ${reason !== 'switched off'}, ${person})`;
+        }
+        if (reason === 'archived') {
+          await tx`update entities set archived_at = now() - interval '1 day' where id = 3`;
+        }
+        const visit = async (options: { chat: boolean; optedOut: boolean; consent: boolean }) => {
+          const account = newId();
+          const contact = newId();
+          const number = `91${String(9_000_000_000 + Math.floor(Math.random() * 999_999_999))}`;
+          if (options.chat) {
+            await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                                                   opted_out_at, created_by)
+                     values (${newId()}, 3, ${newId()}, ${number}, ${account},
+                             ${options.optedOut ? new Date(Date.now() - 5 * 86_400_000) : null},
+                             ${person})`;
+          }
+          await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+                   values (${account}, ${contact}, 'owner', ${person})`;
+          await tx`insert into contact_phones (id, contact_id, e164, is_whatsapp, created_by)
+                   values (${newId()}, ${contact}, ${`+${number}`}, true, ${person})`;
+          if (options.consent) {
+            await tx`insert into consents (id, contact_id, channel, purpose, source, text_version,
+                                           given_at, created_by)
+                     values (${newId()}, ${contact}, 'whatsapp', 'service', 'whatsapp_opt_in', 'g4',
+                             now() - interval '30 days', ${person})`;
+          }
+          const project = newId();
+          await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id,
+                                         segment, scheme, flow, state, owner_id, created_by)
+                   values (${project}, 3, ${`G4/${testTag(8)}`}, '2098-99', ${newId()}, ${account},
+                           'residential_rooftop', 'none', 'standard', 'active', ${person}, ${person})`;
+          await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id,
+                                               starts_at, ends_at, state, proposed_by, confirmed_at,
+                                               confirmed_by, created_by, updated_at)
+                   values (${newId()}, 3, ${project}, ${newId()}, ${person}, ${times.at},
+                           ${new Date(times.at.getTime() + 2 * 3_600_000)}, 'confirmed', ${person},
+                           ${new Date(times.run.getTime() - 86_400_000)}, ${person}, ${person},
+                           ${new Date(times.run.getTime() - 600_000)})`;
+        };
+        await visit({ chat: true, optedOut: false, consent: true });
+        await visit({
+          chat: reason !== 'no chat',
+          optedOut: reason === 'opted out',
+          consent: reason !== 'no consent',
+        });
+        await tx`select set_config('app.permissions', 'platform.jobs.check:all', true)`;
+        const [row] = await tx<{ counts: Counts }[]>`
+          select app.field_alert_counts(${times.run}, 30) as counts`;
+        throw new Undo(row?.counts.reminders.find((r) => r.entityId === 3)?.visits ?? 0);
+      });
+    } catch (e) {
+      if (e instanceof Undo) return e.answer as number;
+      throw e;
+    }
+    throw new Error('the case was not undone');
+  });
+}
+
+describe("app.field_alert_counts()'s reminders: what the run sends nothing for is set aside", () => {
+  it('counts both visits of reachable customers of a live company with its milestone on (the control)', async () => {
+    expect(await visitsCounted(null)).toBe(2);
+  });
+
+  it.each([
+    ['archived', 0],
+    ['unmapped', 0],
+    ['switched off', 0],
+    ['no chat', 1],
+    ['opted out', 1],
+    ['no consent', 1],
+  ] as const)('sets aside a visit where the company or customer is %s', async (reason, counted) => {
+    expect(await visitsCounted(reason)).toBe(counted);
   });
 });
 

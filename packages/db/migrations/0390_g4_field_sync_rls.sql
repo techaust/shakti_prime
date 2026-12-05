@@ -23,10 +23,13 @@ grant select (last_synced_at, sync_failures, sync_failing_since, photos_waiting,
 --      hours since the oldest of them began;
 --    - `reminders`: with the time the daily reminders run last finished, per company with any,
 --      the confirmed visits of live projects starting the day after that run (the day it reminds)
---      it left with no reminder sent or held, not counting a customer whose chat has opted out,
---      and the CMC terms whose year's reminder was due by that run's day and was not raised. A
---      visit or term changed after the run is not counted: the run never saw it. With no run,
---      none.
+--      it left with no reminder sent or held, and the CMC terms whose year's reminder was due by
+--      that run's day and was not raised. What the run, by design, sends nothing for is set
+--      aside, in `app.whatsapp_queue_milestone()`'s own order: an archived company's visits and
+--      terms (the run skips it); a visit of a company whose `visit_reminder` milestone is not
+--      mapped or switched off, of a customer with no chat that has a WhatsApp number, or whose
+--      chosen chat's number has opted out or has no live WhatsApp consent. A visit or term
+--      changed after the run is not counted: the run never saw it. With no run, none.
 create or replace function app.field_alert_counts(p_reminders_run_at timestamptz,
                                                   p_cmc_days integer)
   returns jsonb
@@ -101,10 +104,15 @@ begin
   if p_reminders_run_at is not null then
     v_run_day := (p_reminders_run_at at time zone 'Asia/Kolkata')::date;
     v_from := ((v_run_day + 1)::timestamp at time zone 'Asia/Kolkata');
-    -- Per company, a range of `schedule_slots_entity_starts_idx` over the day the run reminds.
+    -- Per company the run reminds (live, with its `visit_reminder` milestone mapped and on), a
+    -- range of `schedule_slots_entity_starts_idx` over the day the run reminds.
     with visits as (
       select e.entity_id, count(*)::integer as n
-        from (select x.id as entity_id from public.entities x) e
+        from (select x.id as entity_id from public.entities x
+               where x.archived_at is null
+                 and exists (select 1 from public.whatsapp_milestones m
+                              where m.entity_id = x.id and m.milestone = 'visit_reminder'
+                                and m.is_active)) e
         cross join lateral (
           select d.id, d.project_id, d.starts_at, d.state, d.updated_at
             from public.schedule_slots d
@@ -118,20 +126,27 @@ begin
                             and ms.subject_id = s.project_id
                             and ms.occasion = app.visit_milestone_occasion('visit_reminder', s.id,
                                                                             s.starts_at))
-         -- The chat the reminder would go to, chosen as the milestones' queue chooses it: an
-         -- opted-out customer is not a failure (WA-01).
-         and not exists (select 1
-                           from (select t.wa_id, t.opted_out_at
-                                   from public.whatsapp_threads t
-                                  where t.entity_id = e.entity_id and t.account_id = p.account_id
-                                    and t.wa_id is not null
-                                  order by t.last_inbound_at desc nulls last, t.id desc
-                                  limit 1) chat
-                          where app.whatsapp_number_opted_out('+' || chat.wa_id, chat.opted_out_at))
+         -- The chat the reminder would go to, chosen as the milestones' queue chooses it (the run
+         -- names no chat): no such chat, an opted-out number (WA-01) or a number with no live
+         -- WhatsApp consent is the run's choice, not its failure.
+         and exists (select 1
+                       from (select t.wa_id, t.opted_out_at
+                               from public.whatsapp_threads t
+                              where t.entity_id = e.entity_id and t.account_id = p.account_id
+                                and t.wa_id is not null
+                              order by t.last_inbound_at desc nulls last, t.id desc
+                              limit 1) chat
+                      where not app.whatsapp_number_opted_out('+' || chat.wa_id, chat.opted_out_at)
+                        and exists (select 1 from public.contact_phones cp
+                                      join public.account_contacts ac on ac.contact_id = cp.contact_id
+                                      join public.consents g on g.contact_id = cp.contact_id
+                                     where cp.e164 = '+' || chat.wa_id and ac.account_id = p.account_id
+                                       and g.channel = 'whatsapp' and g.withdrawn_at is null))
        group by e.entity_id
     ), terms as (
       select c.entity_id, count(*)::integer as n
         from public.cmc_register c
+        join public.entities x on x.id = c.entity_id and x.archived_at is null
        where c.state in ('active', 'due')
          and c.created_at <= p_reminders_run_at
          and c.updated_at <= p_reminders_run_at

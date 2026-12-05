@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pushRefusedForNow, withSyncRecord, type SyncAnswer } from '../src/auth/mobile-sync-record';
 import type { MobileRouteDeps } from '../src/auth/mobile-routes';
 import { authDeviceStore } from '../src/auth/mobile-devices';
-import { syncPullRoute } from '../src/sync/routes';
+import { syncPullRoute, syncPushRoute } from '../src/sync/routes';
 import {
   FIELD_ISSUER,
   fieldHeaders,
@@ -21,8 +21,8 @@ import {
 // sync stands on its `mobile_devices` row (`withSyncRecord`, `DeviceStore.recordSync`): an answered
 // call sets when it last synced and clears its failures, at most once a minute; a server failure,
 // a throw or a push refused for now counts one more since the first; anything else is not counted;
-// what the phone reports waiting (`x-field-status`) is kept; a phone signed out is left alone; and
-// a record that cannot be kept never changes the answer.
+// what the phone reports waiting (`x-field-status`) is kept on every answer, within the minute too;
+// a phone signed out is left alone; and a record that cannot be kept never changes the answer.
 
 let field: FieldKeys;
 let userId: string;
@@ -123,10 +123,14 @@ describe('the sync record on the phone (G4 point 3)', () => {
 
     expect((await call(phone, deps, answered(200), 'photos=0; commands=4')).status).toBe(200);
     expect(await rowOf(phone)).toMatchObject({ lastSyncedAt: at(10), failures: 0, commands: 4 });
-    // A second answer within the minute writes nothing, its report included.
+    // A second answer within the minute keeps its report, not its time.
     now = at(10.5);
     await call(phone, deps, answered(200), 'photos=0; commands=9');
-    expect(await rowOf(phone)).toMatchObject({ lastSyncedAt: at(10), commands: 4 });
+    expect(await rowOf(phone)).toMatchObject({
+      lastSyncedAt: at(10),
+      commands: 9,
+      reportedAt: at(10.5),
+    });
 
     // A server failure, a throw and a push refused for now each count one more, from the first.
     now = at(11);
@@ -157,19 +161,76 @@ describe('the sync record on the phone (G4 point 3)', () => {
     });
   });
 
+  it('keeps the last report of a sync’s pull, push and pull inside one minute', async () => {
+    const phone = await phoneOf();
+    let now = at(30);
+    const deps = fieldSyncDeps(field, memoryKeyValue(), memoryLogger(), { now: () => now });
+    const pull = (status: string) =>
+      syncPullRoute(
+        new Request(`${FIELD_ISSUER}/api/v1/sync/pull`, {
+          headers: fieldHeaders(phone.token, { 'x-field-status': status }),
+        }),
+        deps,
+      );
+    // The pull before the push: three changes and a photo wait on the phone.
+    expect((await pull('photos=1; oldest=4; commands=3')).status).toBe(200);
+    expect(await rowOf(phone)).toMatchObject({ lastSyncedAt: at(30), commands: 3, photos: 1 });
+    // The push, as the app sends it (no report on a push): a step of a project not the phone's,
+    // answered for good, which is the person's to act on and changes nothing recorded.
+    now = at(32);
+    const project = newId();
+    const pushed = await syncPushRoute(
+      new Request(`${FIELD_ISSUER}/api/v1/sync/push`, {
+        method: 'POST',
+        headers: fieldHeaders(phone.token, {
+          'content-type': 'application/json',
+          'idempotency-key': crypto.randomUUID(),
+        }),
+        body: JSON.stringify({
+          commands: [
+            {
+              id: newId(),
+              name: 'projects.milestone.complete',
+              input: { entityId: 1, projectId: project, milestoneKey: 'survey' },
+              idempotencyKey: crypto.randomUUID(),
+              clientTime: at(31).toISOString(),
+            },
+          ],
+        }),
+      }),
+      deps,
+    );
+    expect(pushed.status).toBe(200);
+    expect(await rowOf(phone)).toMatchObject({ lastSyncedAt: at(30), commands: 3 });
+    // The pull after it, inside the minute: nothing waits now, and Phones says so.
+    now = at(34);
+    expect((await pull('photos=0; commands=0')).status).toBe(200);
+    expect(await rowOf(phone)).toEqual({
+      lastSyncedAt: at(30),
+      failures: 0,
+      failingSince: null,
+      photos: 0,
+      oldestPhotoAt: null,
+      commands: 0,
+      reportedAt: at(34),
+    });
+  });
+
   it('leaves a phone signed out as it was', async () => {
     const phone = await phoneOf();
     await asMigrator(
       (m) => m`update mobile_devices set revoked_at = now(), revoked_reason = 'signed_out'
                 where user_id = ${phone.userId} and device_id = ${phone.deviceId}`,
     );
-    await authDeviceStore.recordSync(phone.userId, phone.deviceId, { ok: false }, at(20));
-    await authDeviceStore.recordSync(
-      phone.userId,
-      phone.deviceId,
-      { ok: true, status: { photos: 1, oldestPhotoMinutes: 5, commands: 0 } },
-      at(21),
-    );
+    await authDeviceStore.recordSync(phone.userId, phone.deviceId, { outcome: 'failed' }, at(20));
+    for (const outcome of ['synced', 'answered'] as const) {
+      await authDeviceStore.recordSync(
+        phone.userId,
+        phone.deviceId,
+        { outcome, status: { photos: 1, oldestPhotoMinutes: 5, commands: 0 } },
+        at(21),
+      );
+    }
     expect(await rowOf(phone)).toEqual({
       lastSyncedAt: null,
       failures: 0,

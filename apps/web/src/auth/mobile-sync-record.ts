@@ -1,6 +1,7 @@
 import { FIELD_STATUS_HEADER, parseFieldStatus, type SyncCommandResult } from '@shakti/contracts';
 import { RETRY_LATER_CODES, RETRY_LATER_REASONS } from '@shakti/domain';
 import type { MobileCaller } from './mobile-bearer';
+import type { SyncRecord } from './mobile-devices';
 import { withCaller, type MobileRouteDeps } from './mobile-routes';
 
 /**
@@ -15,7 +16,9 @@ import { withCaller, type MobileRouteDeps } from './mobile-routes';
  *   was refused for now (`RETRY_LATER_CODES`, `RETRY_LATER_REASONS`), counts one more failure;
  * - any other answer (a refusal for good, a conflict, a validation or sign-in refusal) is the
  *   person's or the app's to act on, and is not counted;
- * - the `x-field-status` header, when it is readable, is kept with the record.
+ * - the `x-field-status` header, when it is readable, is kept on every answer recorded, within the
+ *   minute too: a sync pulls, pushes and pulls again in seconds, and the last report is the one
+ *   that says what still waits.
  * A record that cannot be kept is logged and never changes the answer.
  */
 
@@ -50,18 +53,18 @@ async function record(
 ): Promise<void> {
   try {
     const key = recordKey(caller);
+    let outcome: SyncRecord['outcome'] = 'failed';
     if (ok) {
-      if (!(await deps.keyValue.setIfAbsent(key, '1', SYNC_RECORD_SECONDS))) return;
+      outcome = (await deps.keyValue.setIfAbsent(key, '1', SYNC_RECORD_SECONDS))
+        ? 'synced'
+        : 'answered';
     } else {
       await deps.keyValue.del(key);
     }
+    const status = parseFieldStatus(request.headers.get(FIELD_STATUS_HEADER));
+    if (outcome === 'answered' && status === undefined) return;
     const now = (deps.now ?? (() => new Date()))();
-    await deps.devices.recordSync(
-      caller.claims.sub,
-      caller.claims.sid,
-      { ok, status: parseFieldStatus(request.headers.get(FIELD_STATUS_HEADER)) },
-      now,
-    );
+    await deps.devices.recordSync(caller.claims.sub, caller.claims.sid, { outcome, status }, now);
   } catch (error) {
     deps.logger.log('warn', 'mobile.sync_not_recorded', { requestId, error });
   }
