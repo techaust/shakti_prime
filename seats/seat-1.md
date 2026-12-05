@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 05-12-2026 03:55 UTC
+updated: 05-12-2026 06:09 UTC
 note: protocol v2.1 (seats/readme.md: the brief and ahead roles are new); the push of 01-12 to 07-12-2026. Start lanes in the order listed. Usage reading 02-12-2026 06:24 UTC. This account is above its weekly line until its reset (Thu 03-12 10:00 UTC): one agent only.
 
 lane: 272
@@ -195,3 +195,11 @@ run_file: docs/runs/phase5/tc4-connector-updates.md
 wait_for: chore(budget): tc4-connector-updates' item stock card on HR4's head
 done_when: report: tc4-connector-updates ahead-prepped
 note: Continue lane 384. The lead raised /inventory/stock/[entityId]/[itemId] to 259 (258,001 bytes) on prep/tc4-connector-updates-2. Pull it, run part 4 again, then fetch prep/hr4-ca-export: seat 3 has pushed more (R2's final head with the merged budget entries, HR4's Linux baselines; its report may follow). Take it in by a merge commit; if it changed any code (not only pictures, budgets and its run file), run parts 1 to 4 again. Then the journeys and Linux baselines for all three projects on fresh databases (update, then verify), the Integration entry, "report: tc4-connector-updates ahead-prepped", pushed to prep/tc4-connector-updates-2 only. Another page over: stop and report. At most 2 agents on this seat.
+
+lane: 390
+role: build
+branch: feat/g6-phase6-exit
+run_file: docs/runs/phase6/g6-phase6-exit.md
+wait_for: none
+done_when: report: g6-phase6-exit done
+note: Tier A. Every Phase 6 slice has merged (AU1, RP1a, RP1b, AG1, AG2, AG3 #386, VC1), so the build lane is open; point 0 does not arise (RP1b is on main). First take origin/main into the branch by a merge commit (never a rebase). Read each Phase 6 run file on main and build on the merged names (say in the report wherever a name differs from the brief). Every "lead to confirm" stands as the lead confirmed on 01-12 (the run file's header), each with its first option. G6 changes checks files (agent-evals.yml, automerge.yml, the live eval scripts, the agents' sets): keep each change exactly as the brief describes, since the owner's checks-ok reads them; no other checks file. Number migrations after main's last (DP1b, AG3 and the chain's slices are landing: use 0400+, the lead renumbers). No live vendor call in a test; the live evals run only in their workflow. A page over its js-budget: report the measures. Journeys: run those you write or touch on a fresh database; no Linux baselines (the lead's ahead-prep). Early check after the refusal sweep and the injection sets. At most 2 agents on this seat. The review will be on another seat.
