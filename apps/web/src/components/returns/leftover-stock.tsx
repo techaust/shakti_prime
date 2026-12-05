@@ -1,16 +1,19 @@
 'use client';
 
 import type { SurplusSuggestionsDto } from '@shakti/contracts';
-import { Button, Field, Input, toast } from '@shakti/ui';
+import { Button, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { reuseSurplus, unholdSurplus } from '../../actions/returns';
+import { unholdSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
-import { typedQty } from '../../screens/returns';
-import { FormDialog } from '../dispatch/dispatch-actions';
-import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+
+/** The dialog loads on first use, so the picking screen carries none of its code until then. */
+const UseLeftoversDialog = dynamic(() =>
+  import('./use-leftovers-dialog').then((m) => m.UseLeftoversDialog),
+);
 
 /** A dispatch line as the leftover stock section reads it. */
 export interface LeftoverLine {
@@ -44,7 +47,6 @@ export function LeftoverStock({
   const t = useTranslations('returns.leftovers');
   const router = useRouter();
   const [using, setUsing] = useState<LeftoverLine | undefined>();
-  const reuse = useCommand(reuseSurplus);
   const unhold = useCommand(unholdSurplus);
   const shown = lines.filter(
     (l) =>
@@ -121,56 +123,15 @@ export function LeftoverStock({
         </p>
       )}
       {using === undefined || usingHere === undefined ? null : (
-        <FormDialog
-          id="leftover-use"
-          title={t('useTitle', { item: using.itemName })}
-          intro={t('useIntro', { open: plainQty(String(using.open)) })}
-          confirm={t('useConfirm')}
-          pending={reuse.pending}
-          failure={reuse.failure}
+        <UseLeftoversDialog
+          entityId={entityId}
+          dispatchId={dispatchId}
+          line={using}
+          lots={usingHere.lots}
           onClose={() => {
             setUsing(undefined);
           }}
-          onSubmit={(data) => {
-            const lots = usingHere.lots.flatMap((lot) => {
-              const qty =
-                lot.serialNo === null
-                  ? typedQty(formText(data, `lot-${lot.lotId}`))
-                  : data.get(`lot-${lot.lotId}`) === 'on'
-                    ? '1'
-                    : undefined;
-              return qty === undefined ? [] : [{ lotId: lot.lotId, qty }];
-            });
-            reuse.run({ entityId, dispatchId, lineId: using.id, lots }, (answer) => {
-              toast.success(t('used', { qty: plainQty(answer.qty), item: using.itemName }));
-              setUsing(undefined);
-              router.refresh();
-            });
-          }}
-        >
-          <div className="flex flex-col gap-3">
-            {usingHere.lots.map((lot) =>
-              lot.serialNo === null ? (
-                <Field
-                  key={lot.lotId}
-                  id={`leftover-lot-${lot.lotId}`}
-                  label={t('lotQty', { qty: plainQty(lot.qty) })}
-                >
-                  <Input name={`lot-${lot.lotId}`} inputMode="decimal" autoComplete="off" />
-                </Field>
-              ) : (
-                <label key={lot.lotId} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name={`lot-${lot.lotId}`}
-                    className="accent-accent size-4"
-                  />
-                  {lot.serialNo}
-                </label>
-              ),
-            )}
-          </div>
-        </FormDialog>
+        />
       )}
     </section>
   );
