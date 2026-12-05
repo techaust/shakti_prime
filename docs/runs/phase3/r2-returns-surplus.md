@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the ledger and the moving average, customer and supplier returns, values behind `finance.cost.read` and `procurement.rate.read` |
 | Usage | brief drafted in a `brief` lane (the lead's cloud VM, worktree `r2-returns-surplus`), Opus 5.5 at high, 01-12-2026; built in the lead's cloud VM (worktree `r2-returns-surplus`, slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end); fix round in the same VM (slot Postgres 54332), Opus 5.5 at high, 03-12-2026 (start and end); fix round 2 after J8 in the same VM (slot Postgres 54353), Opus 5.5 at high, 03-12-2026 (start and end) |
-| State | prepped after J8 (04-12-2026): `main` `42c7617c0` held, R2's migrations at 0360 and 0361; the labels journey and `/leads`'s document budget fixed; every `integrate.sh` part, the journeys and the Linux baselines of the three projects pass; `checks-ok` needed (`js-budget.json`); clash-checked on the chain tip (`prep/rp1b-margins`) on `early/r2-returns-surplus` (04-12-2026): F3's delivery body taken, help files added, blocked on js-budget (five pages; see the Report); ahead-prepped on H4's prep head on `prep/r2-returns-surplus` (05-12-2026): R2's migrations at 0390 and 0391, `integrate.sh` parts 1 to 3 pass, blocked on js-budget (ten pages; see the Report); continued (05-12-2026): the picking page's dialog loads on first use (226.1 to 214.8 kB), every journey and the Linux baselines of the three projects pass but `/leads`'s document; two budgets left for the lead, `/inventory/dispatch/[id]` (224.6 of 224) and `/leads`'s document (53.7 of 53) |
+| State | prepped after J8 (04-12-2026): `main` `42c7617c0` held, R2's migrations at 0360 and 0361; the labels journey and `/leads`'s document budget fixed; every `integrate.sh` part, the journeys and the Linux baselines of the three projects pass; `checks-ok` needed (`js-budget.json`); clash-checked on the chain tip (`prep/rp1b-margins`) on `early/r2-returns-surplus` (04-12-2026): F3's delivery body taken, help files added, blocked on js-budget (five pages; see the Report); ahead-prepped on H4's prep head on `prep/r2-returns-surplus` (05-12-2026): R2's migrations at 0390 and 0391, `integrate.sh` parts 1 to 3 pass, blocked on js-budget (ten pages; see the Report); continued (05-12-2026): the picking page's dialog loads on first use (226.1 to 214.8 kB), every journey and the Linux baselines of the three projects pass but `/leads`'s document; two budgets left for the lead, `/inventory/dispatch/[id]` (224.6 of 224) and `/leads`'s document (53.7 of 53); ahead-prepped once the lead raised both (`1a0cd4b3f`): part 4 and `leads.spec.ts` on the three projects pass |
 | Next step | the lead's integration: the pull request, with the owner's `checks-ok` |
 
 ## Brief
@@ -556,6 +556,14 @@ Opus 5.5 at high, on `prep/r2-returns-surplus`, from the lead's `e9d18e9bb` (the
 
 All are pushed to `prep/r2-returns-surplus` only.
 **Final tree** of `3f58b248e`, on which part 4 and the verify runs ran: `a29bec61a0943c654b6f01687ce838127cfd29ad`.
+
+**Closed after the lead's budgets** (`1a0cd4b3f`, budget only: `/inventory/dispatch/[id]` 225, `documents./leads` 54, and the picking page back to `main`'s 215, since the fix saved 11.3 kB there and R2 no longer raises it):
+- Part 4, "audit build jsbudget gitleaks", on `1a0cd4b3f` (log `/home/user/shakti-wt/r2-prep-int4d.log`): `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`.
+  - The audit passes (6 moderate, already reviewed and ignored) and so does the build.
+  - jsbudget: "Every page is within its budget (129 pages)". `/inventory/dispatch/[id]/pick` is at 214.8 of 215 and `/inventory/dispatch/[id]` at 224.6 of 225.
+  - Gitleaks: 130 commits scanned, no leaks found.
+- `leads.spec.ts` on each project, each on a fresh database (`fresh-db.sh shakti-pg-r2-prep 54331`, then `e2e:snap -- --project=<project> e2e/leads.spec.ts` with no update): desktop-light, desktop-dark and phone each 29 passed. Nothing was written.
+- **Final tree** of `1a0cd4b3f`, on which part 4 and these runs ran: `769adf5e82312f77b7d187a4ce9f5d10232a679d`. This entry ("report: r2-returns-surplus ahead-prepped") changes only this file.
 
 ## Review
 
