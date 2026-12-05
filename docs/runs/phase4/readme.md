@@ -3,8 +3,7 @@
 One file per slice, `docs/runs/phase4/<slug>.md`, kept as [the Phase 3 run files](../phase3/readme.md) are: the brief, the builder's report, the review and the integration notes, on the slice's branch while it runs and on `main` once it merges. The design is [`docs/03-roadmap-appendix/phase4.md`](../../03-roadmap-appendix/phase4.md) (projects and field).
 
 ## Slices in flight
-Each run file is on its slice's branch until the slice merges.
-- `g4-phase4-exit`: wave 4 (STATUS has each one's state).
+None: every Phase 4 slice has merged.
 
 ## Merged
 - [J2 Customer loans](j2-loans.md) (#300).
@@ -23,3 +22,4 @@ Each run file is on its slice's branch until the slice merges.
 - [F3 Field jobs in the app](f3-field-jobs.md) (#374).
 - [J11 Handover, warranty and the CMC register](j11-handover-cmc.md) (#379).
 - [F5 Uploads, push, navigation and the version gate](f5-uploads-push.md) (#382).
+- [G4 The Phase 4 exit pack](g4-phase4-exit.md) (#395).
