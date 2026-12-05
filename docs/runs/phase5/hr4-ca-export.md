@@ -6,7 +6,7 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay inputs for every employee, incentive and reimbursement money read across three slices' tables through new definers, a stored file of pay data, and row security on all of it |
 | Usage | brief drafted 01-12-2026 14:40 UTC by a brief lane (Opus 5.5 at high); built to the early check 03-12-2026 by build lanes in the lead's cloud VM (Opus 5.5 at high); built to done 03-12 to 04-12-2026 by build lanes in the lead's cloud VM, the last resumed after a VM restart (Opus 5.5 at high) |
-| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026) |
+| State | built, review fixes done, prepped after J8 (Integration prep, 04-12-2026); clash-checked on the chain tip RP1b on `early/hr4-ca-export`, five pages 0.1 kB over their budgets (Integration prep, clash check, 04-12-2026); ahead-prepped on R2's prep head on `prep/hr4-ca-export`, blocked at 16 pages over their budgets (Integration ahead-prep, 05-12-2026) |
 | Next step | the lead reads the fix round, then integrates (the owner's `checks-ok` for `js-budget.json` and `copy-lint.config.json`) |
 
 ## Brief
@@ -486,6 +486,92 @@ Opus 5.5 at high, a prep lane, on the scratch branch `early/hr4-ca-export` (made
 - The 19 baselines listed above wait for the final re-take.
 
 **Final tree** of the commit before this report (`32db3586a`): `7d023cc4eca4b40da8fa9034efe5e73bc5e769b6`. The report commit after it changes only this file.
+
+### Integration ahead-prep on R2's prep head, 05-12-2026, the lead's cloud VM (worktree on Postgres 54331, app on 3031): blocked at the JavaScript budget
+Opus 5.5 at high, a prep lane, on the scratch branch `prep/hr4-ca-export` (made by the lead from the clash check's `9eb18c53f`, so its fixes stand: `files_purpose_check` and `app.file_purpose_grant()` with every later purpose, the help file and the margins fixture). `feat/hr4-ca-export` and `early/hr4-ca-export` are untouched. The run stopped at part 4's JavaScript budget, as the lane's note says; the journeys and the Linux baselines were not run.
+
+**The three merges** (slice-integration §5 and §10, each with the merge helpers)
+- `2a341c229`, `chore: merge main (HP1, J11, AG2, RP1b, F5, #383) into hr4-ca-export; its migrations move to 0386 to 0390`: `main` `4628e32d7` taken in (#385 had not merged).
+  - `merge-json.py` on `en.json` (no key changed on both sides) and `merge-copylint.py`. `docs/data/*`, the journal and the 0384/0385 snapshots taken from `main`; no other conflict.
+  - `pnpm install --offline --frozen-lockfile` (lockfile up to date), `renumber-migrations.mjs origin/main 9eb18c53f` (after F5's `0385_f5_uploads_push_rls`), `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs`.
+- `60c4de9a1`, `chore: merge fix/glob-advisory (#385) into hr4-ca-export`: `origin/fix/glob-advisory` `231ca4cb6` (its one change, `pnpm-workspace.yaml`) merged without a conflict.
+- `fddb5c03f`, `chore: merge prep/r2-returns-surplus (DP1b, AG3, H4, R2) into hr4-ca-export; its migrations move to 0392 to 0396`: `origin/prep/r2-returns-surplus` `3d14f1e69` taken in.
+  - `merge-json.py` (no key changed on both sides). `merge-copylint.py` matches only a `>>>>>>> origin/main` hunk, so the head's marker was renamed to it first: 466 button keys, none twice, the union of both sides' 459 and 463.
+  - By hand: PRD §13 (HR4's `HR-02, HR-03` and `HR-04` rows, and the head's `RPT-01` to `RPT-03` rows with H4's tests, a superset of HR4's side); DATABASE's `files` row (the head's, with `salary_sheet` after `role_guide`); `packages/db/src/docs/data-docs.test.ts` (the planned tables now `org_locations` and `business_calendar`; `surplus_pool` and `salary_sheets` built; the ERD's planned-to-built relation is now `org_locations }o--o| entities : "entity_id"`, since `salary_sheets` is no longer planned).
+  - `docs/data/*`, the journal and the 0386 to 0390 snapshots taken from the head; `pnpm install`; `renumber-migrations.mjs origin/prep/r2-returns-surplus 60c4de9a1`; `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` after DATABASE's citations were corrected.
+  - `js-budget.json` merged without a marker: HR4's two entries (`/hr/salary-sheets` 233, `/hr/salary-sheets/[month]` 234) are there once, beside the head's; no other entry was edited.
+  - The margins fixture (`packages/domain/tests/fixtures/margins-data.ts`): the head has not changed it, so the clash check's next-free-version insert stands, safe for both.
+  - The help file `apps/web/help/hr-salary-sheets.md` is kept as the clash check wrote it. It is new copy no review has read, for the lead's reading.
+
+**The migrations' new numbers** (journal times after R2's `0391` at `1796377817981`)
+
+| Clash check | After `main` | After R2's head | Journal time |
+|---|---|---|---|
+| 0384_hr4_salary_sheets | 0386 | 0392_hr4_salary_sheets | 1796377818981 |
+| 0385_hr4_salary_sheets_rls | 0387 | 0393_hr4_salary_sheets_rls | 1796377819981 |
+| 0386_hr4_salary_sheet_claims | 0388 | 0394_hr4_salary_sheet_claims | 1796377820981 |
+| 0387_hr4_salary_sheet_months | 0389 | 0395_hr4_salary_sheet_months | 1796377821981 |
+| 0388_hr4_salary_sheet_issue_window | 0390 | 0396_hr4_salary_sheet_issue_window | 1796377822981 |
+
+- Each moved file is byte for byte the clash check's (`cmp`). 397 SQL files, 397 journal entries and 397 snapshots. DATABASE §4.1's seven HR4 definer rows now cite 0393 to 0396 and §5's three tables 0392 and 0393; no code cites a number.
+
+**Redefinitions against the head's latest bodies** (extracted and compared with `diff`)
+- `files_purpose_check`: the latest other than HR4's is still J11's 0377 (F5, DP1b, AG3, H4 and R2 add no purpose). HR4's 0392 is J11's 30 purposes in order plus `salary_sheet` last.
+- `app.file_purpose_grant()`: the latest other than HR4's is still J11's 0378. The `diff` of HR4's 0393 against it is the one line `when 'salary_sheet' then 'hr.export'` and its comment.
+- The notice type checks (AG3's 0387), `app.role_may_hold()` (AG3's 0388), `app.platform_only_permissions()` (DP1's 0367) and DP1b's 0386 definers (`app.erase_privacy_subject()`, the four `app.erase_privacy_*` helpers, `app.privacy_export_records()`): HR4's migrations touch none of them (`grep`) and add no permission or notice kind, so the head's definitions stand.
+- Foreign keys: HR4's point at `entities`, `principals`, `employees`, `expense_reimbursements`, `files` and its own tables. DP1b's erasure deletes none of those rows (it marks files deleted with an `update`), so no key of HR4's blocks it.
+- Shared lists, checked for a key used twice: `en.json` and `js-budget.json` (parsed for duplicate keys), `copy-lint.config.json` (466 keys, none twice), the e2e seed's user `key`s, the command registry, the contracts, domain, schema and testing indexes, the permissions, the event catalogue and the menu. Each holds the same repeats as the head and no new one.
+- `pnpm typecheck` right after the third merge (through `heavy.sh`): 12 of 12 tasks.
+
+**What the merge broke, fixed** (`a5844231d`, `fix(privacy): HR4's three tables and its salary sheet file in DP1b's privacy register, with fixture rows`)
+- DP1b's guard needs an entry for every table and file purpose. In `packages/contracts/src/privacy/coverage.ts`, in name order and in `FILE_PURPOSES` order:
+  - `salary_sheet_lines`: a salary sheet holds staff pay. The staff side is kept with the staff record (`staffRecord`, reason `staff_records`), left out of the person's copy (`work_record`): the copy already lists the attendance, claims and incentives a line is drawn from. `name` is under `keeps` (the name as the month's sheet froze it).
+  - `salary_sheet_runs` and `salary_sheets`: `holds`, with no side. A sheet holds a company, month, version, people count, reason and file; a run links a reimbursement run to a sheet. Neither has a person's column.
+  - The `salary_sheet` file purpose: staff side kept with the staff record, never in a copy (every person's month in one workbook).
+- `packages/db/src/testing/privacy-subjects.ts`: each fixture employee (subject and control) gets a salary sheet in its own reimbursement run's month, with its workbook file, its line (not employed in the month, so no day figures) and the run it took. The staff erasure then proves the line and the workbook are kept unchanged and named.
+- **For the lead: this is less than DP1b's point 5 row for HR4**, which proposes a record of its own (`salary_sheets`, kept for `pay_records`) and a staff copy part (their own lines: month, version, days, incentive and reimbursed amounts). That needs a new HR4 migration restating DP1b's `app.erase_privacy_people()` (the staff kept counts) and `app.privacy_export_records()` (the copy), new `privacy.*` sentences in `en.json` and `PRIVACY_EXPORT_COLUMNS` entries. It is new behaviour and new copy, not a merge fix, so it is not built here. Today an employee's erasure answer counts the line under their staff record, and their copy leaves the line out.
+- The contracts test `src/privacy` (13 tests), `eslint packages/contracts/src/privacy packages/db/src/testing` and Prettier pass; the db guard `privacy-coverage.test.ts` (8) and the domain coverage test (8) pass in part 3.
+
+**`integrate.sh`** (each part through `heavy.sh`, in the background, at `a5844231d`, on a fresh Postgres on 54340, `urls_not_on_54340=0`)
+
+| Part | Verdict line | Steps |
+|---|---|---|
+| install lint format copylint generated typecheck | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` | every step rc=0 |
+| unit | `=== INTEGRATION PARTIAL (unit)` | rc=0, 12 of 12 tasks |
+| security dbverify | `=== INTEGRATION PARTIAL (security dbverify)` | rc=0; "db: every migration is applied as it is on disk" |
+| audit build jsbudget gitleaks | `=== INTEGRATION FAILED` | audit rc=0 ("6 ignored: 6 moderate", all reviewed); build rc=0; **jsbudget rc=1**; gitleaks rc=0 ("160 commits scanned", "no leaks found") |
+
+- Unit counts: tokens 146, copy-lint 20, ui 107, voice 51, voice-agent 36, contracts 369, db 208, tally-connector 68 (1 skipped), domain 4201 (162 files) and web 1579 (1 skipped, 217 files).
+- Security counts: db 3155 (102 files), domain 2547 (169 files) and web 650 (2 skipped, 61 files). No known flake fired, so nothing was rerun.
+
+**The JavaScript budget: 16 pages over, stopped here for the lead** (`js-budget.json` not edited). 115 pages ok:
+
+| Page | Gzip kB | Budget kB |
+|---|---|---|
+| `/catalogue` | 257.0 | 257 |
+| `/leads` | 256.1 | 256 |
+| `/admin/integrations` | 253.1 | 253 |
+| `/inventory/serials/[id]` | 242.1 | 242 |
+| `/admin/agents` | 242.0 | 242 |
+| `/projects/[entityId]/[projectId]` | 238.0 | 238 |
+| `/inventory/dispatch/[id]` | 224.7 | 224 |
+| `/messages` | 210.0 | 210 |
+| `/imports/new` | 209.1 | 209 |
+| `/settings/pipelines` | 206.0 | 206 |
+| `/inventory/warranty/[id]` | 204.0 | 204 |
+| `/admin/roles/[roleKey]` | 203.1 | 203 |
+| `/settings/whatsapp-templates` | 203.0 | 203 |
+| `/inventory/reports` | 195.1 | 195 |
+| `/projects/subsidy` | 195.1 | 195 |
+| `/reports` | 195.1 | 195 |
+
+- 15 of them are over by 0.1 kB or less: staff pages at their budgets' edge, where HR4's menu entry (in the shell every staff page shares) adds about 0.1 kB. HR4's own page files are only its two salary-sheet pages.
+- `/inventory/dispatch/[id]` is over by 0.7 kB, more than a menu entry. It is one of R2's dispatch pages, whose budget the lead's note says R2's seat is looking into; HR4 changes no dispatch file.
+- HR4's own pages are within budget: `/hr/salary-sheets` 231.7 (233) and `/hr/salary-sheets/[month]` 231.8 (234).
+
+**R2's head moved during the run:** `origin/prep/r2-returns-surplus` is now `fbc082bef` (from `3d14f1e69`). The new commits change only pictures and H4's run file (`git diff --name-only`), no code or budget, so they are not taken in here; the next prep takes them with any budget raise.
+
+**Final tree** of the commit before this report (`a5844231d`): `b3bbe6a273865152a17910eb02eec957a3f42495`. The report commit after it changes only this file.
 
 ## Review
 
