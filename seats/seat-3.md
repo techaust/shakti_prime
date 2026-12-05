@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 05-12-2026 08:42 UTC
+updated: 05-12-2026 11:05 UTC
 note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
 
 lane: 276
@@ -314,3 +314,11 @@ run_file: docs/runs/phase4/g4-phase4-exit.md
 wait_for: report: g4-phase4-exit fixes
 done_when: review: g4-phase4-exit re-checked
 note: Re-check of seat 2's fix round on your review (the diff since your review commit). Hardest on finding 1 (the alert counts only visits the run should have messaged and did not; each set-aside case tested), then 2, 3 and 10 (voice sessions without cost grants in sweepPrincipals) and 6. Run pnpm test:security through heavy.sh on a fresh database of your slot. Add a "Re-check" heading under Review with each finding's state and evidence; commit "review: g4-phase4-exit re-checked". Change no code.
+
+lane: 403
+role: fix
+branch: feat/g3-phase3-exit
+run_file: docs/runs/phase3/g3-phase3-exit.md
+wait_for: none
+done_when: report: g3-phase3-exit fixes
+note: Fix round on seat 1's review (review: g3-phase3-exit done; no high finding). Your second agent beside lane 400 (G4's re-check). Fix: (1) runPhase3Alerts raises the count alerts first and reads the ledger check on its own: raise what the counts call for, then report the ledger failure as job.problem without keeping the day, so it repeats; a test where the ledger read rejects and the three count alerts still fire; one line in INCIDENTS §24. (2) the lead's decision: stock-audit.md steps 5 and 6 and exit-gate-actions §9's last row describe steps that exist on main: the Inventory Manager runs and posts the count; an Executive checks each difference's value on H3's review and approves; Accounts reads the posted count movements' values afterwards only where a screen on main lets Accounts do so (check the valuation report and name its label; if none does, leave Accounts out). The form's sign-off rows follow the same roles. Record under the report's follow-ups "H3: open the review's values to Accounts" for the owner. (4) the notice scan: run the notify step for the flows' events (or the scan and watch on synthetic rows) and assert some Phase 3 notices were scanned. (5) the query sweep counts answers per query and fails on a query no principal answered or that answered only empty (give the three random-input queries real inputs). (6) SECURITY line 504 as the review words it. (7) phase3-alerts.ts:19 points to DEPLOY §1 step 8. Leave finding 3 (G4's sweep.ts) and the renumbering to the lead's integration; do not take main in. Run the touched packages' unit tests, the web and domain security suites on a fresh database of your slot, typecheck and eslint on the folders touched, all through heavy.sh. Push after every commit. Report "report: g3-phase3-exit fixes".
