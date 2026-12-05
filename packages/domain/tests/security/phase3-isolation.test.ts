@@ -3,6 +3,7 @@ import {
   newId,
   PLATFORM_ONLY_PERMISSIONS,
   PURCHASE_ORDER_REPORT_VIEWS,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
   type PermissionKey,
   type Principal,
 } from '@shakti/contracts';
@@ -14,6 +15,7 @@ import {
   asPrincipalOn,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   forbiddenFields,
   isPersonOwn,
   principalFor,
@@ -36,6 +38,7 @@ import {
   departDispatch,
   pickDispatch,
   readyDispatch,
+  recordEwayBill,
 } from '../../src/commands/inventory/dispatch';
 import {
   createReturn,
@@ -44,6 +47,7 @@ import {
   sendReturn,
 } from '../../src/commands/inventory/returns';
 import { adjustStock, transferStock } from '../../src/commands/inventory/stock';
+import { logSurplus } from '../../src/commands/inventory/surplus';
 import {
   identifyWarrantySerial,
   raiseWarrantyClaim,
@@ -51,7 +55,15 @@ import {
   replaceWarranty,
   settleWarrantyClaim,
 } from '../../src/commands/inventory/warranty';
+import { recordStockValuation } from '../../src/commands/finance/stock-valuation';
+import { notifyEvent } from '../../src/commands/notifications/notify';
+import {
+  approvePurchaseOrder,
+  createPurchaseOrder,
+  sendPurchaseOrder,
+} from '../../src/commands/procurement/orders';
 import { recordVendorQuote } from '../../src/commands/procurement/quotes';
+import { setReorderRule } from '../../src/commands/procurement/reorder';
 import * as financeValuation from '../../src/queries/finance/stock-valuation';
 import * as availability from '../../src/queries/inventory/availability';
 import * as counts from '../../src/queries/inventory/counts';
@@ -89,7 +101,20 @@ import {
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 
-afterAll(closeDb);
+/** The closed month this file checks the stock value of, far before any other file's. */
+const CHECKED_MONTH = '1994-03';
+const removeCheck = () =>
+  asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from stock_valuation_checks where entity_id = ${E} and month_end = '1994-03-31'`;
+    }),
+  );
+
+afterAll(async () => {
+  await removeCheck();
+  await closeDb();
+});
 
 /**
  * G3's Phase 3 isolation sweep, by sentinel (docs/runs/phase3/g3-phase3-exit.md point 1): figures
@@ -132,6 +157,14 @@ const ids = {
   replacementSerial: '',
   replacementNo: '',
   challan: '',
+  vendorContact: '',
+  project: '',
+  scanDispatch: '',
+  scanLine: '',
+  scanSerialNo: '',
+  heldOrder: '',
+  mailedPo: '',
+  lapsing: '',
 };
 
 /** The answers of the flows' commands, by the person who ran each. */
@@ -168,8 +201,10 @@ let costTexts: string[] = [];
  * The sweep's principals, each voice session as `voiceSessionPrincipal` builds it for its person
  * (without either cost permission, SECURITY §3.4), where `sweepPrincipals` keeps the person's grants.
  */
+let sweep: SweepPrincipal[] | undefined;
 function sessions(): SweepPrincipal[] {
-  return sweepPrincipals(E).map(({ label, principal }) => {
+  // Built once, so a record made for one of them (the project's owner) is theirs in every test.
+  sweep ??= sweepPrincipals(E).map(({ label, principal }) => {
     if (principal.kind !== 'voice_session') return { label, principal };
     const session = voiceSessionPrincipal(
       { ...principal, kind: 'user' },
@@ -179,6 +214,7 @@ function sessions(): SweepPrincipal[] {
     if (session === undefined) throw new Error(`no voice session for ${label}`);
     return { label, principal: session };
   });
+  return sweep;
 }
 
 /** Whether the principal holds the grant: an agent or the workers principal never reads by it. */
@@ -402,6 +438,129 @@ beforeAll(async () => {
   );
   ids.replacementSerial = replacement?.id ?? newId();
 
+  // Records of their own for the reads that take one: a contact of the vendor for the order's
+  // mail, a tracked unit on a draft transfer for the scan, and a project of the order owned by the
+  // sweep's Field Engineer for the job's deliveries.
+  const engineer = sessions().find((x) => x.label === 'field_engineer')?.principal;
+  if (engineer === undefined) throw new Error('no Field Engineer in the sweep');
+  ids.vendorContact = newId();
+  ids.project = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into vendor_contacts (id, vendor_id, name, email, position, created_by, updated_by)
+        values (${ids.vendorContact}, ${vendor}, 'Sweep contact', 'orders@example.invalid', 1,
+                ${exec.id}, ${exec.id})`;
+      await tx`insert into principals (id, kind, display_name)
+        values (${engineer.id}, 'user', 'G3 sweep field engineer') on conflict (id) do nothing`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                                     scheme, flow, state, owner_id, created_by, updated_by)
+        values (${ids.project}, ${E}, ${`G3/${f.tag}`}, '2098-99', ${ids.order}, ${f.account},
+                'farmer_pumps', 'none', 'standard', 'active', ${engineer.id}, ${exec.id}, ${exec.id})`;
+    }),
+  );
+  ids.scanSerialNo = `GS-${f.tag}-S`;
+  await gain(w, s.binA, ids.tracked, '1', REPLACEMENT_COST, [ids.scanSerialNo]);
+  ids.scanDispatch = (
+    await act<{ dispatchId: string }>(manager, createDispatch, {
+      entityId: E,
+      kind: 'transfer',
+      hubId: s.hub,
+      toHubId: s.otherHub,
+      lines: [{ itemId: ids.tracked, qty: '1.000' }],
+    })
+  ).dispatchId;
+  const [scanLine] = await dispatchLinesOf(ids.scanDispatch);
+  ids.scanLine = scanLine?.id ?? '';
+
+  // The rest of what each read lists: leftover stock back from a second delivery, a reorder rule, an
+  // order still holding its unit, a transfer on the road with its e-way bill lapsing, a closed
+  // month's stock check, and an order mailed to the vendor's contact.
+  const leftover = await confirmedOrder(w, [{ itemId: ids.pump, qty: '1', total: '1000.00' }]);
+  const leftoverDispatch = await draftDispatch(w, leftover.orderId);
+  await completeDispatch(w, leftoverDispatch);
+  await act(manager, logSurplus, {
+    entityId: E,
+    source: 'dispatch',
+    dispatchId: leftoverDispatch,
+    lines: [{ itemId: ids.pump, qty: '1' }],
+  });
+  await act(exec, setReorderRule, {
+    entityId: E,
+    itemId: ids.pump,
+    warehouseId: s.hub,
+    reorderLevel: '1',
+    reorderQty: '2',
+  });
+  ids.heldOrder = (
+    await confirmedOrder(w, [{ itemId: ids.pump, qty: '1', total: '1000.00' }])
+  ).orderId;
+  ids.lapsing = (
+    await act<{ dispatchId: string }>(manager, createDispatch, {
+      entityId: E,
+      kind: 'transfer',
+      hubId: s.hub,
+      toHubId: s.otherHub,
+      lines: [{ itemId: ids.pump, qty: '1.000' }],
+    })
+  ).dispatchId;
+  const [lapsingLine] = await dispatchLinesOf(ids.lapsing);
+  await act(manager, pickDispatch, {
+    entityId: E,
+    dispatchId: ids.lapsing,
+    lineId: lapsingLine?.id,
+    qty: '1.000',
+  });
+  await act(manager, readyDispatch, { entityId: E, dispatchId: ids.lapsing });
+  const hour = 3_600_000;
+  await act(manager, recordEwayBill, {
+    entityId: E,
+    dispatchId: ids.lapsing,
+    ewbNo: String(100_000_000_000 + Math.floor(Math.random() * 899_999_999_999)),
+    validFrom: new Date(Date.now() - hour).toISOString(),
+    validUntil: new Date(Date.now() + 2 * hour).toISOString(),
+    vehicleNo: 'RJ14AB1234',
+    linkedRefType: 'challan',
+    linkedRef: 'DC-G3/0001',
+  });
+  await act(manager, departDispatch, { entityId: E, dispatchId: ids.lapsing });
+  await removeCheck();
+  await act(await createTestPrincipal('accounts', [E]), recordStockValuation, {
+    entityId: E,
+    month: CHECKED_MONTH,
+    tallyValue: '1000.00',
+  });
+  ids.mailedPo = (
+    await act<{ id: string }>(manager, createPurchaseOrder, {
+      entityId: E,
+      vendorId: vendor,
+      deliverToWarehouseId: s.hub,
+      lines: [{ itemId: ids.pump, qty: '1', rate: RECEIPT_RATE }],
+    })
+  ).id;
+  await act(checker, approvePurchaseOrder, { purchaseOrderId: ids.mailedPo });
+  await act(manager, sendPurchaseOrder, {
+    purchaseOrderId: ids.mailedPo,
+    via: 'email',
+    vendorContactId: ids.vendorContact,
+  });
+
+  // The notices the flows' events stand for, as the notify worker writes them (its scan and the
+  // mailer's, reorder's and dispatch's events), to real people of the company.
+  const owner = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc' }]);
+  const keeper = await createTestUser([{ entityId: E, roleKey: 'inventory_manager' }]);
+  const workers: Principal = {
+    ...principalFor('system:workers', [E]),
+    id: SYSTEM_WORKERS_PRINCIPAL_ID,
+  };
+  for (const input of [
+    { event: 'procurement.po.sent', purchaseOrderId: ids.po, sentBy: keeper.id },
+    { event: 'procurement.po.drafted', purchaseOrderId: ids.po, fromReorder: true },
+    { event: 'inventory.reservation.expiring', orderId: ids.heldOrder, ownerId: owner.id },
+    { event: 'inventory.dispatch.departed', dispatchId: ids.delivery },
+  ]) {
+    await run(workers, notifyEvent, { ...input, entityId: E, eventId: newId() });
+  }
+
   // Every restricted figure the flows wrote, read back from the restricted tables.
   const items = `{${[ids.pump, ids.tracked].join(',')}}`;
   const rates = await asMigrator(
@@ -533,14 +692,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   resolveDispatchScan: (ctx) =>
     dispatch.resolveDispatchScan(ctx, {
       entityId: E,
-      dispatchId: ids.transfer,
-      lineId: newId(),
-      code: ids.replacementNo,
+      dispatchId: ids.scanDispatch,
+      lineId: ids.scanLine,
+      code: ids.scanSerialNo,
     }),
   readDispatchGates: (ctx) =>
     dispatchGates.readDispatchGates(ctx, { entityId: E, dispatchId: ids.transfer }),
   loadChallanForPrint: (ctx) => dispatchPrint.loadChallanForPrint(ctx, ids.challan),
-  readJobDispatches: (ctx) => jobDispatches.readJobDispatches(ctx.tx, [newId()]),
+  readJobDispatches: (ctx) => jobDispatches.readJobDispatches(ctx.tx, [ids.project]),
   readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: E, dispatchId: ids.transfer }),
   // R2
   listReturns: async (ctx) =>
@@ -596,8 +755,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     orders.purchaseOrderForPrint(ctx, { purchaseOrderId: ids.po, version: 1 }),
   purchaseOrderMailTo: (ctx) =>
     orders.purchaseOrderMailTo(ctx, {
-      purchaseOrderId: ids.po,
-      vendorContactId: newId(),
+      purchaseOrderId: ids.mailedPo,
+      vendorContactId: ids.vendorContact,
       sentBy: ctx.principal.id,
     }),
   // FN4 and RP1a: the valuation checks and the valuation report.
@@ -606,7 +765,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readStockValuationHistory: (ctx) =>
     financeValuation.readStockValuationHistory(ctx, {
       entityId: E,
-      month: todayIst().slice(0, 7),
+      month: CHECKED_MONTH,
     }),
   readStockValuationReport: (ctx) =>
     readStockValuationReport(ctx, { entityId: E, asOf: todayIst() }),
@@ -652,6 +811,18 @@ const QUERY_MODULES: Record<string, Record<string, unknown>> = {
 const readsRatesBy = (name: string, principal: Principal): boolean =>
   name === 'purchaseOrderForPrint' && principal.roleKey === 'system:workers';
 
+/**
+ * Whether an answer holds no record: nothing, a list of empty answers, or a page whose lists are
+ * all empty. A row (with an id), an object without a list, or any single value is a record.
+ */
+function isEmptyAnswer(answer: unknown): boolean {
+  if (answer === null || answer === undefined) return true;
+  if (Array.isArray(answer)) return answer.every(isEmptyAnswer);
+  if (typeof answer !== 'object' || 'id' in answer) return false;
+  const lists = Object.values(answer).filter(Array.isArray);
+  return lists.length > 0 && lists.every(isEmptyAnswer);
+}
+
 describe('Phase 3 answers carry no cost or rate to a caller without the grant (G3)', () => {
   it('calls every read a Phase 3 query module exports, or says why not', () => {
     const exported = Object.values(QUERY_MODULES).flatMap((module) =>
@@ -665,7 +836,11 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
 
   it('as every role, agent, voice session and the workers principal, acting in the company', async () => {
     const leaks: string[] = [];
-    let answered = 0;
+    // Per read, how many principals it answered and how many of those answers held a record, so a
+    // read that answers no one, or only empty, fails here instead of passing the scan unread.
+    const answered = new Map<string, { answers: number; held: number }>(
+      Object.keys(QUERIES).map((name) => [name, { answers: 0, held: 0 }]),
+    );
     for (const { label, principal } of sessions()) {
       for (const [name, query] of Object.entries(QUERIES)) {
         let answer: unknown;
@@ -674,7 +849,11 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
         } catch {
           continue;
         }
-        answered += 1;
+        const count = answered.get(name);
+        if (count !== undefined) {
+          count.answers += 1;
+          if (!isEmptyAnswer(answer)) count.held += 1;
+        }
         const texts = forbiddenFor(principal).filter(
           (t) => !(readsRatesBy(name, principal) && rateTexts.includes(t)),
         );
@@ -683,7 +862,12 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
         }
       }
     }
-    expect(answered).toBeGreaterThan(0);
+    const unanswered = [...answered].filter(([, c]) => c.answers === 0).map(([name]) => name);
+    const onlyEmpty = [...answered]
+      .filter(([, c]) => c.answers > 0 && c.held === 0)
+      .map(([name]) => name);
+    expect(unanswered).toEqual([]);
+    expect(onlyEmpty).toEqual([]);
     expect(leaks).toEqual([]);
   }, 300_000);
 
@@ -709,6 +893,16 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
     expect(leaks).toEqual([]);
   });
 });
+
+/** The notices Phase 3's events raise. */
+const PHASE3_NOTICES = new Set([
+  'po_mail_not_sent',
+  'reorder_drafted',
+  'reservation_expiring',
+  'eway_bill_lapsing',
+  'eway_bill_lapsed',
+  'material_dispatched',
+]);
 
 describe('Phase 3 events, audit values and notices carry no cost or rate (G3)', () => {
   const every = () => [...rateTexts, ...costTexts];
@@ -751,6 +945,9 @@ describe('Phase 3 events, audit values and notices carry no cost or rate (G3)', 
         select type, payload_json as payload
           from notifications where entity_id = ${E} and created_at >= ${started}::timestamptz`,
     );
+    // The notify step ran for the flows' events, so the scan reads Phase 3 notices, not none.
+    const phase3 = rows.filter((r) => PHASE3_NOTICES.has(r.type)).map((r) => r.type);
+    expect(phase3).toContain('po_mail_not_sent');
     const leaks = rows.flatMap((r) =>
       forbiddenFields(r.payload, { texts: every() }).map((path) => `${r.type} ${path}`),
     );
