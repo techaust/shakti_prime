@@ -72,12 +72,14 @@ async function refusal(
   throw new Error('expected a refusal');
 }
 
-/** A day no other run of the suite uses. */
-const someDay = () => {
-  const year = 3000 + Math.floor(Math.random() * 5000);
-  const day = 1 + Math.floor(Math.random() * 28);
-  return `${String(year)}-03-${String(day).padStart(2, '0')}`;
-};
+/**
+ * A day no other test of this run uses, and most likely no earlier run either: briefings are
+ * append-only and never removed here, so two random draws on one day would meet the
+ * (entity, day) key. Days follow on from a random start between the years 3000 and 7999.
+ */
+const FIRST_DAY = Date.UTC(3000, 0, 1) + Math.floor(Math.random() * 1_800_000) * 86_400_000;
+let daysTaken = 0;
+const someDay = () => new Date(FIRST_DAY + daysTaken++ * 86_400_000).toISOString().slice(0, 10);
 
 /** The Chief's setting in the company, replacing any row left with the same key. */
 async function setting(row: { cap: number | null; enabled?: boolean }): Promise<void> {
