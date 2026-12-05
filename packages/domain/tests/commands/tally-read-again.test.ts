@@ -1,5 +1,6 @@
 import {
   newId,
+  serializeGrants,
   SYSTEM_MATRIX,
   type Principal,
   type TallyConnectorDto,
@@ -245,7 +246,8 @@ describe('tally.company.read_again', () => {
   it("still counts the company as synced before the new reading's first batch, so the dealer's outstanding stays Tally's", async () => {
     expect(await cursorOf(COMPANY)).toEqual({ lastAlterId: 0, generation: 1 });
     // Company 1 is synced by other suites' connectors too: within this transaction, rolled back,
-    // theirs are set aside, so only this run's company read again answers.
+    // theirs are set aside, so only this run's company read again answers. The request's settings
+    // are Accounts', as withRequestContext() sets them.
     const seen = await asMigrator(async (m) => {
       let answer: { synced: boolean; fromTally: boolean; outstanding: string } | undefined;
       await m
@@ -254,7 +256,8 @@ describe('tally.company.read_again', () => {
                     where entity_id = 1 and tally_company <> ${COMPANY}`;
           await tx`select set_config('app.user_id', ${accounts.id}, true),
                           set_config('app.entity_ids', '{1}', true),
-                          set_config('app.role', 'accounts', true)`;
+                          set_config('app.role', 'accounts', true),
+                          set_config('app.permissions', ${serializeGrants(accounts.permissions)}, true)`;
           const [row] = await tx<{ synced: boolean; from_tally: boolean; outstanding: string }[]>`
             select app.tally_company_synced(1::smallint) as synced,
                    app.dealer_outstanding_from_tally(1::smallint, ${DEALER}::uuid) as from_tally,
