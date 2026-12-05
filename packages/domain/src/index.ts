@@ -335,7 +335,7 @@ export { searchSerials } from './queries/inventory/serial-search';
 // G3's Phase 3 alerts: the counts and the ledger check the hourly jobs check reads (g3-phase3-exit).
 export {
   readStockAlertCounts,
-  readStockLedgerMismatches,
+  checkStockLedger,
   type StockAlertCounts,
   type StockLedgerMismatch,
 } from './queries/platform/stock-alert-counts';

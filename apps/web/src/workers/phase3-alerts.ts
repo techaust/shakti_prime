@@ -1,8 +1,8 @@
 import {
   executeQuery,
   istCalendarDate,
+  checkStockLedger,
   readStockAlertCounts,
-  readStockLedgerMismatches,
   WORKSHOP_DEFAULTS,
   type KeyValue,
   type StockAlertCounts,
@@ -223,8 +223,15 @@ export async function runPhase3Alerts(
 ): Promise<{ due: number; alerted: number; ledgerChecked: boolean }> {
   const { requestId, keyValue, now } = options;
   const day = istCalendarDate(now);
-  const asWorkers = <T>(name: string, read: Parameters<typeof executeQuery<T>>[2]) =>
-    executeQuery(systemWorkersPrincipal(null), { entityIds: [], requestId }, read, { name });
+  const asWorkers = <T>(
+    name: string,
+    read: Parameters<typeof executeQuery<T>>[2],
+    pool?: 'app_user',
+  ) =>
+    executeQuery(systemWorkersPrincipal(null), { entityIds: [], requestId }, read, {
+      name,
+      ...(pool === undefined ? {} : { pool }),
+    });
   const counts = await (
     options.readCounts ??
     (() =>
@@ -238,8 +245,11 @@ export async function runPhase3Alerts(
     ? await (
         options.readLedger ??
         (() =>
-          asWorkers('stockLedgerCheck', (context) =>
-            readStockLedgerMismatches(context, { statementMs: PHASE3_LEDGER_STATEMENT_MS }),
+          // H1 grants the check to app_user alone: never on the reader pool.
+          asWorkers(
+            'stockLedgerCheck',
+            (context) => checkStockLedger(context, { statementMs: PHASE3_LEDGER_STATEMENT_MS }),
+            'app_user',
           ))
       )()
     : [];

@@ -57,9 +57,10 @@ export interface StockLedgerMismatch {
  * whose balance differs from the sum of its movements, counted per company (the workers principal
  * acts in no company, so the codes come from `readStockAlertCounts`). Only the counts leave the
  * database: the quantities the check answers never do. Empty when the ledger and the balances
- * agree.
+ * agree. H1 grants the check to `app_user` alone, so it runs on that pool (`pool: 'app_user'`), never
+ * on the reader's.
  */
-export async function readStockLedgerMismatches(
+export async function checkStockLedger(
   context: Pick<RequestContext, 'tx'>,
   options: { statementMs?: number } = {},
 ): Promise<StockLedgerMismatch[]> {
