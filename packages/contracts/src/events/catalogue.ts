@@ -923,6 +923,20 @@ const eventCatalogue = {
       .strict(),
   },
   // --- End of AU1 ---------------------------------------------------------------------------------
+  // --- AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md) -------
+  /**
+   * The Chief of Staff recorded a company's morning briefing (`agents.briefing.record`); the
+   * aggregate is the briefing. Every Executive and General Manager of the company is told. The
+   * event names the briefing only: never its words, a figure or a name.
+   */
+  'agents.briefing.recorded': {
+    meaning:
+      'The Chief of Staff recorded the morning briefing of one company; each of its Executives and General Managers is told it is ready.',
+    emittedBy: ['agents.briefing.record'],
+    subscribed: true,
+    payload: z.object({}).strict(),
+  },
+  // --- End of AG3 ---------------------------------------------------------------------------------
   'calls.dial.completed': {
     meaning:
       'A click-to-dial call ended as the provider reported it: answered and completed, not answered, busy, failed or cancelled (`status`), with how long the customer was on the line.',

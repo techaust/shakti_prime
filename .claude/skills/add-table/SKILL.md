@@ -12,6 +12,7 @@ description: Add a database table to Shakti Prime BOS with fail-closed row-level
 - [ ] A select policy naming `app_user` names `app_reader` too; the select grant and any definer a read calls are granted to `app_reader`.
 - [ ] Every joined or filtered foreign key is indexed. A definer revokes execute from `public` and `readonly_reporter`, checks its permission in its body and sets `search_path = ''`.
 - [ ] The table is in its list in `packages/db/src/testing/index.ts` (`ENTITY_TABLES`, `SHARED_TABLES`, `PRINCIPAL_TABLES`, `PLATFORM_TABLES`, `OUTBOX_TABLES`), an `ENTITY_TABLES` table has a fixture row per company in `entity-matrix-fixture.ts` and a rule in `role-entity-matrix.test.ts`.
+- [ ] The table is classified in `PRIVACY_COVERAGE` (`packages/contracts/src/privacy/coverage.ts`), with a fixture row in `privacy-subjects.ts` when a side is declared; the guard (`privacy-coverage.test.ts`) fails until it is.
 - [ ] Narrower grants in `NARROWER` (`grants.test.ts`); every list-valued check constraint paired with its contract enum in `enum-sync.test.ts`.
 - [ ] A partitioned table: `PARTITION BY` added by hand before the migration is ever applied, the partitions in a schema no request role may use, a default partition and a pg_cron job for the next months.
 - [ ] `pnpm db:docs` re-run; DATABASE §6 catalogue line written; the security suite passes on the local Postgres.

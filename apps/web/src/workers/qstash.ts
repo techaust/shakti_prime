@@ -43,6 +43,9 @@ export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
 /** AG2: where the daily schedule calls the Project Orchestrator's scan. */
 export const ORCHESTRATOR_SCAN_PATH = '/api/v1/workers/agents/orchestrator';
 
+/** AG3: where the morning schedule calls the Chief of Staff's briefing. */
+export const CHIEF_BRIEFING_PATH = '/api/v1/workers/agents/briefing';
+
 /** HR3: where the daily schedule calls the incentive close (docs/03-roadmap-appendix/phase5.md §8.3). */
 export const INCENTIVE_CLOSE_PATH = '/api/v1/workers/hr/incentives/close';
 
@@ -135,6 +138,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // AG2: a late step's notice.
   'projects.sla.alerted': { path: NOTIFY_PATH, body: (event) => event },
   'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
+  // AG3
+  'agents.briefing.recorded': { path: NOTIFY_PATH, body: (event) => event },
   // J11: a year of a CMC starts soon, or it ends.
   'projects.cmc.reminder_due': { path: NOTIFY_PATH, body: (event) => event },
   // F5: a confirmed visit cancelled; a quality check turned down. `projects.visit.booked` and

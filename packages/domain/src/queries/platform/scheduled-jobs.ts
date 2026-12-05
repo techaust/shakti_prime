@@ -46,6 +46,8 @@ export const JOB_RUN_LIMIT_MINUTES: Readonly<Record<DatabaseJob, number>> = {
   'ask-conversations-purge': 6,
   // AU1
   'agent-run-traces-purge': 6,
+  // AG3
+  'chief-briefings-purge': 6,
   'outbox-events-purge': 30,
   'audit-logs-detach': 30,
   'whatsapp-messages-partitions': 3,

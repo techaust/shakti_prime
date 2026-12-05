@@ -148,6 +148,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     inbox_items: { i: true, u: false },
     // AU1: a run's trace is written once and never changed; only the daily sweep removes it.
     agent_run_traces: { i: true, u: false },
+    // AG3: written once by the Chief, never changed.
+    chief_briefings: { i: true, u: false },
     // A vault file changes only its state (indexed again or archived, a column grant, 0123); its
     // chunks are written only by the index job's definer (knowledge.test.ts).
     knowledge_files: { i: true, u: false },

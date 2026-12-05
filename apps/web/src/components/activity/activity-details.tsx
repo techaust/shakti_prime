@@ -146,6 +146,9 @@ import {
   // RP1a the report library
   REPORT_KEYS,
   REPORT_GROUPS,
+  // H4 the stock reports
+  INVENTORY_REPORTS,
+  PURCHASE_ORDER_REPORT_VIEWS,
 } from '../../screens/contract-values';
 import { helpNavItem } from '../../help/registry';
 // J3 customer documents and requirements
@@ -825,6 +828,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(REPORT_KEYS, value) ? t(`values.reportKey.${value}`) : wordsOf(value);
       case 'reportGroup':
         return oneOf(REPORT_GROUPS, value) ? t(`values.reportGroup.${value}`) : wordsOf(value);
+      case 'inventoryReport':
+        return oneOf(INVENTORY_REPORTS, value)
+          ? t(`values.inventoryReport.${value}`)
+          : wordsOf(value);
+      case 'poReportView':
+        return oneOf(PURCHASE_ORDER_REPORT_VIEWS, value)
+          ? t(`values.poReportView.${value}`)
+          : wordsOf(value);
       case 'priceTier':
         return oneOf(PRICE_TIER_CODES, value) ? priceMaster(`tiers.${value}`) : wordsOf(value);
       case 'fileStatus':

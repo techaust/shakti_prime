@@ -13,6 +13,8 @@ import { recordAgentRun } from '../commands/agents/record-run';
 import { signOffPromotion } from '../commands/agents/promotion';
 import { checkDemotions, noteReversal } from '../commands/agents/demotion';
 import { recordCopilotNote } from '../commands/agents/notes';
+// AG3
+import { recordChiefBriefing } from '../commands/agents/briefing';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
 import { inviteUser } from '../commands/admin/invite-user';
@@ -246,6 +248,8 @@ import {
   scrapSurplus,
   unholdSurplus,
 } from '../commands/inventory/surplus';
+// H4 the stock reports' audited download
+import { exportInventoryReport } from '../commands/inventory/report-export';
 // J8 DCR/ALMM and loan gates on dispatch
 import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
 // Q1 labels
@@ -640,6 +644,8 @@ export const commands = Object.freeze({
   [reuseSurplus.name]: reuseSurplus,
   [unholdSurplus.name]: unholdSurplus,
   [scrapSurplus.name]: scrapSurplus,
+  // H4 the stock reports' audited download
+  [exportInventoryReport.name]: exportInventoryReport,
   // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
   [setSerialDcrCertificate.name]: setSerialDcrCertificate,
   // Q1 labels
@@ -713,6 +719,8 @@ export const commands = Object.freeze({
   [setTarget.name]: setTarget,
   [recordAgentRun.name]: recordAgentRun,
   [recordCopilotNote.name]: recordCopilotNote,
+  // AG3
+  [recordChiefBriefing.name]: recordChiefBriefing,
   [requestCopilotBrief.name]: requestCopilotBrief,
   [attachCallTranscript.name]: attachCallTranscript,
   [reserveCallTranscript.name]: reserveCallTranscript,

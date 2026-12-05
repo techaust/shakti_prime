@@ -74,6 +74,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `stock.reversalDays` | 7 |
 | `stock.reservationHoldDays` | 15 |
 | `stock.reservationReminderDays` | 2 |
+| `stock.noMovementDays` | 180 |
 | `hr.workdayStart` | 09:30 |
 | `hr.workdayEnd` | 18:00 |
 | `hr.lunchMinutes` | 30 |
@@ -172,6 +173,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.callRecordingMonths` | 12 |
 | `retention.projectYears` | 8 |
 | `retention.agentTraceDays` | 30 |
+| `retention.chiefBriefingDays` | 90 |
 | `privacy.requestDueDays` | 30 |
 | `privacy.exportExpiryDays` | 7 |
 | `privacy.incidentBoardHours` | 72 |

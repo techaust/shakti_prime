@@ -489,6 +489,20 @@ export const AUTONOMY = {
 } as const;
 
 /**
+ * AG3: the Chief of Staff's morning briefing of the journeys' first company, recorded by the seed
+ * for today in India through `agents.briefing.record` as the Chief, with no model call
+ * (setup/chief-briefing.ts). Its words are the narrative the card shows; the notice goes to the
+ * company's Executives and General Managers.
+ */
+export const CHIEF_BRIEFING = {
+  company: { entityId: 1, name: 'Shakti Supreme' },
+  narrative:
+    'The leads with no owner and the orders held for credit come first this morning. The figures below show what else is waiting.',
+  /** An open lead of the company with no owner, so the card's leads check always links. */
+  unownedLead: { customer: 'Mohan Lal Kumawat', phoneEnding: '4410' },
+} as const;
+
+/**
  * The referral partner the seed makes once in company 1 and gives a code: the walk-in journey
  * credits a customer to it, and Settings › Pipelines lists it. No journey changes its code.
  */
@@ -1556,6 +1570,41 @@ export const RETURNS_IDS = {
   site: returnsId(0x003),
   project: (project: ProjectName, n: number): string =>
     returnsId(0x040 * (PROJECTS.indexOf(project) + 1) + n),
+} as const;
+
+/**
+ * H4's Inventory home journeys (inventory-home.spec.ts), written by the seed
+ * (`e2e/setup/inventory-home.ts`): per project a godown of company 1 with two storage bins and a
+ * quarantine bin, a cable with 25 metres in the first bin, 5 in the second and 3 in quarantine,
+ * below its reorder level of 100, a pump with one serial in the second bin, and a live count of the
+ * first bin, put back to that state every run. Every quantity is a test value for these journeys
+ * alone.
+ */
+export const INVENTORY_HOME_JOURNEY = {
+  entityId: 1,
+  bins: { counted: 'IH-01', open: 'IH-02', quarantine: 'IH-Q1' },
+  cableQty: { counted: 25, open: 5, quarantine: 3 },
+  reorderLevel: 100,
+  projects: {
+    'desktop-light': {
+      hub: { code: 'JIH-DL', name: 'Home store, light' },
+      cable: { sku: 'JIH-CBL-DL', name: 'Home cable, light' },
+      pump: { sku: 'JIH-PMP-DL', name: 'Home pump, light' },
+      serial: 'JIHDL-KSB-D7Q4',
+    },
+    'desktop-dark': {
+      hub: { code: 'JIH-DD', name: 'Home store, dark' },
+      cable: { sku: 'JIH-CBL-DD', name: 'Home cable, dark' },
+      pump: { sku: 'JIH-PMP-DD', name: 'Home pump, dark' },
+      serial: 'JIHDD-KSB-K7Q4',
+    },
+    phone: {
+      hub: { code: 'JIH-PH', name: 'Home store, phone' },
+      cable: { sku: 'JIH-CBL-PH', name: 'Home cable, phone' },
+      pump: { sku: 'JIH-PMP-PH', name: 'Home pump, phone' },
+      serial: 'JIHPH-KSB-P7Q4',
+    },
+  },
 } as const;
 
 /**

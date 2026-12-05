@@ -75,6 +75,8 @@ export { askConversations, askMessages } from './ask';
 export { ingestSources, ingestKeys, leadQualifications } from './lead-ingest';
 export { providerCalls } from './provider-calls';
 export { copilotNotes } from './copilot-notes';
+// AG3: the Chief of Staff's morning briefing.
+export { chiefBriefings } from './chief-briefings';
 export { voiceSessions } from './voice-sessions';
 // VC1 Voice Command mode
 export { voiceCommands } from './voice-commands';

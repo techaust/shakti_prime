@@ -233,6 +233,8 @@ const ACTIONS = {
   'profile.contrast.set': 'contrastSet',
   'agents.run.record': 'agentRunRecord',
   'agents.note.record': 'copilotNoteRecord',
+  // AG3
+  'agents.briefing.record': 'chiefBriefingRecord',
   'agents.brief.request': 'copilotBriefRequest',
   'agents.inbox.approve': 'inboxApprove',
   'agents.inbox.edit': 'inboxEdit',
@@ -423,6 +425,8 @@ const ACTIONS = {
   'finance.ageing.export': 'ageingExport',
   // RP1a the report library.
   'reports.report.export': 'reportExport',
+  // H4 a stock report downloaded.
+  'inventory.report.export': 'inventoryReportExport',
   // J1 projects
   'projects.project.draft': 'projectDraft',
   'projects.project.create': 'projectCreate',
@@ -613,6 +617,8 @@ const EVENT_NAMES = {
   // AU1
   'agents.action.executed': 'agentActionExecuted',
   'agents.autonomy.demoted': 'agentAutonomyDemoted',
+  // AG3
+  'agents.briefing.recorded': 'chiefBriefingRecorded',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',
@@ -931,6 +937,9 @@ const CODE_GROUPS = [
   // RP1a: which report a download was, and how it was grouped.
   'reportKey',
   'reportGroup',
+  // H4: which stock report a download was, and which view of purchase orders.
+  'inventoryReport',
+  'poReportView',
   // J5 scheduling board
   'slotState',
   'awayKind',
@@ -1172,6 +1181,14 @@ const FIELD_KINDS = [
   ['from', 'date'],
   ['to', 'date'],
   ['groupBy', 'reportGroup'],
+  // H4: a stock report downloaded, with its filters and whether values were in it.
+  ['inventoryReport', 'inventoryReport'],
+  ['hubId', 'recorded'],
+  ['belowReorder', 'yesNo'],
+  ['noMovement', 'yesNo'],
+  ['movementReason', 'stockReason'],
+  ['ordersView', 'poReportView'],
+  ['withValues', 'yesNo'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -1235,6 +1252,10 @@ const FIELD_KINDS = [
   ['dialPhone', 'text'],
   // The Caller Co-pilot's notes and the WhatsApp follow-ups it proposes
   ['noteKind', 'copilotNoteKind'],
+  // The Chief of Staff's morning briefing (AG3)
+  ['briefingDate', 'date'],
+  ['checks', 'number'],
+  ['narrativeLength', 'number'],
   ['copilotBriefRequested', 'yesNo'],
   ['occasion', 'templateOccasion'],
   // Calls customers made to the companies' lines (T4)

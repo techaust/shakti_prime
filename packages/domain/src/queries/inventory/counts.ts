@@ -9,6 +9,7 @@ import {
   StockCountSheetDto,
   type SerialState,
   type StockCountMovementDto,
+  type StockCountState,
   type ItemUnit,
   type StockCountReviewLineDto,
   type StockCountSheetRowDto,
@@ -104,6 +105,12 @@ async function readCountRow(ctx: Ctx, countId: string): Promise<StockCountRowDto
   return toRowDto(row);
 }
 
+// H4: the list's counts in one state (`?state=`), over the alias `c`, shared with the Inventory
+// home's figure for that state, so each figure counts exactly the rows the list shows.
+export function countInState(state: StockCountState): SQL {
+  return sql`c.state = ${state}`;
+}
+
 /**
  * `/inventory/counts`: one company's counts, by state when asked, newest first (keyset on the
  * start and id, by `stock_counts_list_idx`), for anyone who reads stock or counts it.
@@ -115,7 +122,7 @@ export async function listStockCounts(ctx: Ctx, rawInput: unknown): Promise<Stoc
     checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   }
   const where: SQL[] = [sql`c.entity_id = ${input.entityId}`];
-  if (input.state !== undefined) where.push(sql`c.state = ${input.state}`);
+  if (input.state !== undefined) where.push(countInState(input.state));
   if (input.cursor !== undefined) {
     const [at, id] = decodeCursor(ListCursor, input.cursor);
     where.push(sql`(c.started_at, c.id) < (${at}::timestamptz, ${id}::uuid)`);

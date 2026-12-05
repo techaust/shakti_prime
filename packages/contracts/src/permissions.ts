@@ -96,6 +96,9 @@ export const PERMISSION_KEYS = [
   // The Caller Co-pilot's briefs and call summaries (docs/03-roadmap-appendix/phase2.md §4, §7.3):
   // held only by `agent:copilot`, never by a person's role.
   'agents.note.write',
+  // AG3: the Chief of Staff's morning briefing, held only by `agent:chief` (docs/runs/phase6/
+  // ag3-chief-of-staff.md point 7).
+  'agents.briefing.write',
   'agents.inbox.act',
   'agents.autonomy.write',
   'agents.killswitch',
@@ -432,6 +435,8 @@ export const AGENT_ONLY_PERMISSIONS = [
   'agents.note.write',
   // J9: the Concierge's visit tool.
   'projects.visit.propose',
+  // AG3: the Chief of Staff's morning briefing.
+  'agents.briefing.write',
 ] as const satisfies readonly PermissionKey[];
 
 export function isAgentOnlyPermission(key: string): boolean {
@@ -539,6 +544,8 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'messaging.templates.write': ['all'],
   'knowledge.ask': ['team', 'entity', 'all'],
   'agents.note.write': ['entity'],
+  // AG3: the Chief of Staff's briefing, one company at a time.
+  'agents.briefing.write': ['entity'],
   'agents.inbox.act': ['own', 'team', 'entity', 'all'],
   'agents.autonomy.write': ['all'],
   'agents.killswitch': ['all'],

@@ -6,6 +6,7 @@ import {
   type PermissionKey,
   type Scope,
   type AgentsOverviewDto,
+  type BriefingCardDto,
   type CashOverviewDto,
   type ManagerSlaDto,
   type SalesBySegmentOverviewDto,
@@ -32,6 +33,7 @@ import {
   homePipeline as homePipelineQuery,
   homeResponseTimes as homeResponseTimesQuery,
   homeSales as homeSalesQuery,
+  readBriefingCard,
   salesGroupTotal,
   // RP1b
   homeMargins as homeMarginsQuery,
@@ -212,6 +214,37 @@ export async function homeSlas(): Promise<ActionResult<ManagerSlaDto[]>> {
       executeQuery(principal, scope, (context) => homeSlasQuery(context), { name: 'homeSlas' }),
     ),
   );
+}
+
+// AG3: the Chief of Staff's morning card (docs/runs/phase6/ag3-chief-of-staff.md point 10).
+
+/**
+ * The morning card, once for each company where the person is an Executive or a General Manager
+ * (a person who is both sees it once), each read as the person acts in that company: today's
+ * summary where their grants read it, and the checks their own grants run.
+ */
+export async function homeBriefing(): Promise<ActionResult<BriefingCardDto[]>> {
+  return toResult('homeBriefing', async () => {
+    const entityIds = [
+      ...new Set([
+        ...(await sessionSectionEntities('executive')),
+        ...(await sessionSectionEntities('manager')),
+      ]),
+    ].sort((a, b) => a - b);
+    const { requestId } = await requestMeta();
+    const parts = await Promise.all(
+      entityIds.map(async (entityId) => {
+        const principal = await signedInIn(entityId);
+        return executeQuery(
+          principal,
+          { entityIds: [entityId], requestId },
+          (context) => readBriefingCard(context),
+          { name: 'homeBriefing' },
+        );
+      }),
+    );
+    return parts.flat();
+  });
 }
 
 // RP1b: the Executive's margin on jobs and project margins (docs/runs/phase6/rp1b-margins.md

@@ -2707,15 +2707,43 @@
     {
       "idx": 386,
       "version": "7",
-      "when": 1796373465899,
-      "tag": "0386_r2_returns_surplus",
+      "when": 1796377812981,
+      "tag": "0386_dp1b_privacy_coverage",
       "breakpoints": true
     },
     {
       "idx": 387,
       "version": "7",
-      "when": 1796373466899,
-      "tag": "0387_r2_returns_surplus_rls",
+      "when": 1796377813981,
+      "tag": "0387_ag3_chief_briefings",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1796377814981,
+      "tag": "0388_ag3_chief_briefings_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1796377815981,
+      "tag": "0389_h4_inventory_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1796377816981,
+      "tag": "0390_r2_returns_surplus",
+      "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1796377817981,
+      "tag": "0391_r2_returns_surplus_rls",
       "breakpoints": true
     }
   ]

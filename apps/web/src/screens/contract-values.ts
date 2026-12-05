@@ -187,6 +187,7 @@ import type {
   // Q1 labels
   LabelKind,
   // DP1 privacy rights
+  PrivacyErasedRecord,
   PrivacyExportSection,
   PrivacyKeptReason,
   PrivacyKeptRecord,
@@ -194,6 +195,10 @@ import type {
   PrivacyRequestState,
   PrivacySubjectKind,
   AgeingKind,
+  // H4 the Inventory home and stock reports
+  InventoryHomeFigure,
+  InventoryReport,
+  PurchaseOrderReportView,
 } from '@shakti/contracts';
 
 // The contract values that code running in the browser reads, copied here because every module
@@ -603,13 +608,15 @@ export const AGENT_FILTER_REASON_VALUES = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
-  // AG1: the Sizing & Quote agent's filter.
+  // AG1: the Sizing & Quote agent's filter (AG3's Chief of Staff uses the amount and cost ones too).
   'choice_not_offered',
   'quantity_out_of_bounds',
   'line_out_of_sizing_bounds',
   'amount_in_answer',
   'cost_in_answer',
   'quote_not_possible',
+  // AG3: the Chief of Staff's narrative.
+  'text_has_other_script',
   // AG2: the Orchestrator chose a visit time it was not offered.
   'unknown_slot',
 ] as const satisfies readonly AgentFilterReason[];
@@ -1675,6 +1682,26 @@ export const PRIVACY_KEPT_RECORDS = [
   'audit_trail',
   'staff_record',
   'leave',
+  // DP1b: the records of the modules merged after DP1.
+  'surveys',
+  'site_photos',
+  'signatures',
+  'handover',
+  'documents',
+  'visits',
+  'subsidy',
+  'inspections',
+  'job_costs',
+  'dispatches',
+  'payment_reminders',
+  'reconciliation',
+  'accounts',
+  'credit',
+  'commissions',
+  'privacy_requests',
+  'attendance',
+  'expenses',
+  'incentives',
 ] as const satisfies readonly PrivacyKeptRecord[];
 export const PRIVACY_KEPT_REASONS = [
   'tax_records',
@@ -1684,6 +1711,11 @@ export const PRIVACY_KEPT_REASONS = [
   'consent_proof',
   'audit_trail',
   'staff_records',
+  'government_records',
+  'pay_records',
+  'job_costs',
+  'reconciliation',
+  'handover_proof',
 ] as const satisfies readonly PrivacyKeptReason[];
 /** The parts of an access case's copy. */
 export const PRIVACY_EXPORT_SECTIONS = [
@@ -1707,8 +1739,20 @@ export const PRIVACY_EXPORT_SECTIONS = [
   'warranty_claims',
   'serials',
   'projects',
+  'surveys',
+  'site_photos',
+  'signatures',
+  'documents',
+  'visits',
+  'subsidy',
+  'dispatches',
+  'handover',
   'employee',
   'leave',
+  'attendance',
+  'expenses',
+  'incentives',
+  'feedback',
 ] as const satisfies readonly PrivacyExportSection[];
 /** What an erasure removed, by kind. */
 export const PRIVACY_ERASED_RECORDS = [
@@ -1722,7 +1766,11 @@ export const PRIVACY_ERASED_RECORDS = [
   'leads',
   'qualifications',
   'sizings',
-] as const;
+  'documents',
+  'intakes',
+  'visit_offers',
+  'notices',
+] as const satisfies readonly PrivacyErasedRecord[];
 // FN4 stock valuation reconciliation: where Tally's figure came from, and the note and reason
 // limits.
 export const STOCK_CHECK_TALLY_SOURCES = [
@@ -1869,3 +1917,42 @@ export const REPORT_ROWS_MAX = {
   job_cost_variance: 500,
   incentive_statements: 500,
 } as const satisfies Record<ReportKey, number>;
+// H4 the Inventory home and stock reports
+/** The home's figures, in the home's order (`INVENTORY_HOME_FIGURES`). */
+export const INVENTORY_HOME_FIGURES = [
+  'toPick',
+  'ready',
+  'ewayLapsing',
+  'reorderAlerts',
+  'awaitingApproval',
+  'overdueOrders',
+  'receiptsToday',
+  'countsOpen',
+  'countsCounting',
+  'countsInReview',
+  'claimsRaised',
+  'claimsSerialIdentified',
+  'claimsReplacementIssued',
+  'supplierClaims',
+  'belowReorder',
+  'noMovement',
+  'inQuarantine',
+] as const satisfies readonly InventoryHomeFigure[];
+/** The stock reports (`INVENTORY_REPORTS`). */
+export const INVENTORY_REPORTS = [
+  'stock_on_hand',
+  'movements',
+  'ageing',
+  'backorders',
+  'purchase_orders',
+] as const satisfies readonly InventoryReport[];
+/** The purchase order report's views (`PURCHASE_ORDER_REPORT_VIEWS`). */
+export const PURCHASE_ORDER_REPORT_VIEWS = [
+  'vendors',
+  'overdue',
+  'reorder_alerts',
+  'awaiting_approval',
+  'received_today',
+] as const satisfies readonly PurchaseOrderReportView[];
+/** The most rows one download carries (`INVENTORY_EXPORT_ROWS_MAX`). */
+export const INVENTORY_EXPORT_ROWS_MAX = 10_000;

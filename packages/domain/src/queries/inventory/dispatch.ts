@@ -147,6 +147,21 @@ function istDayStart(now: Date): Date {
   return new Date(midnight - 5.5 * HOUR_MS);
 }
 
+// H4: the list's predicates, shared with the Inventory home's figures (to pick, ready; e-way bills
+// lapsing read `lapsingDispatchWhere` below), so each figure counts exactly the rows its list
+// shows. Each reads the alias `d`.
+
+/** The rows of one section of the dispatch list. */
+export function dispatchSection(view: ListDispatchesInput['view'], now: Date): SQL {
+  return view === 'to_pick'
+    ? sql`d.state = 'draft'`
+    : view === 'ready'
+      ? sql`d.state = 'ready'`
+      : view === 'in_transit'
+        ? sql`d.state = 'in_transit'`
+        : sql`d.state = 'delivered' and d.delivered_at >= ${istDayStart(now).toISOString()}::timestamptz`;
+}
+
 /**
  * `inventory.dispatch.list`: one company's dispatches in one section, newest first, a page at a
  * time by `(created_at, id)`: to pick (draft), ready, in transit, or delivered since the start of
@@ -159,14 +174,7 @@ export async function listDispatches(
 ): Promise<DispatchListDto> {
   const input = parseQueryInput(ListDispatchesInput, rawInput, 'inventory.dispatch.list');
   requireCompany(ctx, input.entityId);
-  const section: SQL =
-    input.view === 'to_pick'
-      ? sql`d.state = 'draft'`
-      : input.view === 'ready'
-        ? sql`d.state = 'ready'`
-        : input.view === 'in_transit'
-          ? sql`d.state = 'in_transit'`
-          : sql`d.state = 'delivered' and d.delivered_at >= ${istDayStart(now).toISOString()}::timestamptz`;
+  const section = dispatchSection(input.view, now);
   const after =
     input.after === undefined
       ? sql`true`
@@ -200,16 +208,28 @@ export async function listLapsingDispatches(
 ): Promise<DispatchRowDto[]> {
   const input = parseQueryInput(ListLapsingDispatchesInput, rawInput, 'inventory.dispatch.lapsing');
   requireCompany(ctx, input.entityId);
-  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
   const rows = (await ctx.tx.execute(sql`
     select ${ROW_COLUMNS}
       from dispatches d ${ROW_JOINS}
-     where d.entity_id = ${input.entityId} and d.state = 'in_transit'
-       and (select e.valid_until from eway_bills e where e.dispatch_id = d.id
-             order by e.recorded_at desc, e.id desc limit 1) <= ${until.toISOString()}::timestamptz
+     where d.entity_id = ${input.entityId} and ${lapsingDispatchWhere(now)}
      order by "ewayValidUntil", d.id
      limit 50`)) as unknown as RowFacts[];
   return rowsOf(ctx, rows);
+}
+
+/** When the latest e-way bill of the dispatch over the alias `d` lapses. */
+export const LATEST_EWAY_VALID_UNTIL = sql`(select e.valid_until from eway_bills e where e.dispatch_id = d.id
+             order by e.recorded_at desc, e.id desc limit 1)`;
+
+/**
+ * A dispatch on the road whose latest e-way bill lapses within
+ * `WORKSHOP_DEFAULTS.dispatch.ewayWarningHours` of `now`, or has lapsed, over the alias `d`: the
+ * lapsing list above and the Chief of Staff's check (AG3) count the same dispatches.
+ */
+export function lapsingDispatchWhere(now: Date) {
+  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
+  return sql`d.state = 'in_transit'
+       and ${LATEST_EWAY_VALID_UNTIL} <= ${until.toISOString()}::timestamptz`;
 }
 
 interface SheetExtra {

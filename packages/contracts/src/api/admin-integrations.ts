@@ -209,6 +209,8 @@ export const DATABASE_JOBS = [
   'ask-conversations-purge',
   'audit-logs-detach',
   'audit-logs-partitions',
+  // AG3: the Chief of Staff's briefings, kept 90 days.
+  'chief-briefings-purge',
   'idempotency-keys-purge',
   'outbox-events-purge',
   'whatsapp-messages-partitions',
@@ -228,6 +230,7 @@ export const DATABASE_JOB_EVERY_HOURS: Readonly<Record<DatabaseJob, number>> = {
   'ask-conversations-purge': 24,
   'audit-logs-detach': 31 * 24,
   'audit-logs-partitions': 24,
+  'chief-briefings-purge': 24,
   'idempotency-keys-purge': 24,
   'outbox-events-purge': 24,
   'whatsapp-messages-partitions': 31 * 24,
