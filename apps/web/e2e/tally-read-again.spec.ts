@@ -34,7 +34,11 @@ test.describe('reading a Tally company again, as an Executive', () => {
     await card.getByRole('button', { name: 'Link', exact: true }).click();
     const linked = card.getByText(`${tallyCompany}, records go to Shakti Supreme`);
     await expect(linked).toBeVisible();
-    const row = card.getByRole('listitem').filter({ has: linked });
+    // The company's own row inside the card's list (a `has` locator is relative to the row, so the
+    // row is found by its text, not by `linked`, which starts from the card).
+    const row = card
+      .getByRole('listitem')
+      .filter({ hasText: `${tallyCompany}, records go to Shakti Supreme` });
     await expectNoAxeViolations(page);
     // The company's name is this run's own; the buttons beside it are pictured.
     await snap(page, 'tally-read-again-row', { element: row, mask: [linked] });
