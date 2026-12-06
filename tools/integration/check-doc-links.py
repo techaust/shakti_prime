@@ -84,9 +84,14 @@ named = {}  # repository path -> the checked files that link to it or name it
 for f in files:
     txt = open(f, encoding='utf-8').read()
     body = re.sub(r'```.*?```', '', txt, flags=re.S)
+    # A link quoted in inline code is shown, not followed.
+    body = re.sub(r'`[^`\n]*`', '', body)
     for m in re.finditer(r'\]\(([^)\s]+)\)', body):
         t = m.group(1)
         if re.match(r'^(https?:|mailto:)', t):
+            continue
+        # A help file links to the app's screens; registry.test.ts checks each against the menu.
+        if t.startswith('/') and f.startswith('apps/web/help/'):
             continue
         path, _, anc = t.partition('#')
         tgt = os.path.normpath(os.path.join(os.path.dirname(f), path)) if path else f
@@ -103,7 +108,8 @@ for f in files:
                 bad += 1
     # Read in code blocks too: a command there names a script that must exist.
     for m in PATH_RE.finditer(txt):
-        p = m.group(1).split('#')[0].rstrip('.,;:)')
+        # A line number or range after the path (`docs/05-database.md:351`) names a place in it.
+        p = re.sub(r':\d+(-\d+)?$', '', m.group(1).split('#')[0].rstrip('.,;:)'))
         named.setdefault(p.rstrip('/'), set()).add(f)
         if PLACEHOLDER.search(p) or RECORDS.match(f):
             continue
