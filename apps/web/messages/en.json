@@ -11632,7 +11632,7 @@
     "unlinked": "The Tally company is unlinked. Its records are no longer read.",
     "readAgain": {
       "open": "Read again from start",
-      "openLabel": "Read {tally} again from the start, for {company}",
+      "openLabel": "Read again from start: {tally}, for {company}",
       "title": "Read {tally} again from the start",
       "intro": "Do this only after Tally was restored from a backup. The connector reads every record of this Tally company again: records that are the same keep their links, changed ones are matched again, and the next daily check marks removed what the backup lacks.",
       "reason": "Why it is read again",

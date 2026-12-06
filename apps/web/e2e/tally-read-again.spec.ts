@@ -40,7 +40,7 @@ test.describe('reading a Tally company again, as an Executive', () => {
     await snap(page, 'tally-read-again-row', { element: row, mask: [linked] });
 
     const open = card.getByRole('button', {
-      name: `Read ${tallyCompany} again from the start, for Shakti Supreme`,
+      name: `Read again from start: ${tallyCompany}, for Shakti Supreme`,
     });
     await open.click();
     const dialog = page.getByRole('dialog', { name: `Read ${tallyCompany} again from the start` });
