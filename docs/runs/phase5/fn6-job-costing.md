@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every cost and margin behind `finance.cost.read`, writers into a restricted table on other slices' write paths (the stock ledger, J6's charges, R3's claims), and revenue read from Tally |
 | Usage | brief drafted 01-12-2026 14:25 UTC by a brief lane (Opus 5.5 at high); build lane to the early check 02-12-2026 07:50 to 09:55 UTC (Opus 5.5 at high); screens lane to done 02-12-2026 10:00 to 11:15 UTC (Opus 5.5 at high); fix round 02-12-2026 11:50 to 13:10 UTC (Opus 5.5 at high) |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; point 14 settled below) |
-| Next step | the build lane opens once FN5 has merged (with J6, TC3 and D2 on main) and the cap allows; the builder takes main in by a merge commit first |
+| State | merged (#373) on 04-12-2026 |
+| Next step | none |
 
 ## Brief
 **The lead, 01-12-2026, point 14:** (a) the taxable value is the voucher's amount less the entries of ledgers named as GST, by a named default the Tally visit (FIN-1) confirms; (b) the budget is fixed when the order is confirmed; (c) a supplier's credit on a warranty claim reduces the job's warranty cost; (d) margin by engineer counts a job in full under each engineer who visited it, and the screen says in one sentence that those rows do not add up to the company's.

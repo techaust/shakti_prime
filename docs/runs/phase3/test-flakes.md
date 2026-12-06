@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests only, unless the cause is in the product |
 | Usage | briefed at lead, 04-12-2026 18:45 UTC (the last usage reading is from 03-12 09:00) |
-| State | briefed |
-| Next step | build (seat 1), review (another seat) |
+| State | merged (#383) on 04-12-2026 |
+| Next step | none |
 
 ## Brief
 Two tests fail now and then on CI, and every failure costs a re-run of the pull request's CI (about 18 minutes) in the merge chain of the push. Find each one's cause and fix the cause. A longer timeout, a retry or a skip is not a fix.

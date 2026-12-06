@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the isolation sweep over every Phase 5 table, definer, route, export and event (costs, supplier rates, pay, the connector), a change to the connector routes' order of checks, and the connector's snapshot sent in parts |
 | Usage | brief drafted 01-12-2026 14:50 UTC by a brief lane (Opus 5.5 at high); built from 05-12-2026 in the lead's cloud session (Opus 5.5 at high, start and early check) |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
-| Next step | the build lane opens once every Phase 5 slice has merged |
+| State | merged (#398) on 06-12-2026 |
+| Next step | none |
 
 ## Brief
 **The lead, 01-12-2026, the questions before the build lane:** (a) as recommended: detection on Integration health with `tally.connector.went_back`, and the people-only recovery `tally.company.read_again` with a new reading generation; (b) and (c) as written, each a named default the owner may change in one place.

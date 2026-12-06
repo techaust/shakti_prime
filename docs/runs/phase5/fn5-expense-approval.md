@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money paid to staff, an approval chain that must never let a person approve their own claim, and job costs behind `finance.cost.read` |
 | Usage | brief drafted 01-12-2026 14:15 UTC by a brief lane (Opus 5.5 at high); build lane from 01-12-2026 by a builder (Opus 5.5 at high), stopped at the early check; the screens, journeys, measures and documents lane on 01-12-2026 (Opus 5.5 at high) to its done report; the fix round on 02-12-2026 (Opus 5.5 at high) |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed; no approver event) |
-| Next step | the build lane opens once F4 has merged; the builder takes main in by a merge commit first |
+| State | merged (#355) on 02-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase5 §8.1](../../03-roadmap-appendix/phase5.md#81-fn5-expense-approval-and-reimbursement) as written, with PRD FIN-07's criteria: a line over its policy limit is flagged; a claim is paid only after the manager's and Accounts' approval; the monthly export lists every approved claim once. Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).

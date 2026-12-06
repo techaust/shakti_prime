@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): code that replaces itself on the office PC, and its signature |
 | Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 29-11-2026, early check 29-11-2026, done 30-11-2026, fixes 30-11-2026, fixes 2 30-11-2026, on Opus 5.5 at high throughout |
-| State | integration prep ready (after RP1a #361) |
-| Next step | the lead: read the fixes, then integration (the journeys and the Linux baselines are the lead's; a seat cannot sign in); the owner's GitHub set-up under the fix round's "For the owner" |
+| State | merged (#390) on 05-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase5 §9.2](../../03-roadmap-appendix/phase5.md#92-tc4-self-update-integration-health-and-the-outage-test) as written, with question 2 as decided. Points the design leaves to you, settled here:

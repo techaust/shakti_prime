@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that writes to every Executive and General Manager each morning, reads across modules, and must keep cost, margin and rate out of its narrative; a new agent-only permission and a new table under row security |
 | Usage | brief drafted by a `brief` lane, Opus 5.5 at high, 01-12-2026 14:20 to 14:45 UTC; built by a `slice-builder` lane in the lead's cloud VM, Opus 5.5 at high, 03-12-2026 09:00 to 12:35 UTC |
-| State | built (the lead's cloud VM, 03-12-2026): early check accepted; `report: ag3-chief-of-staff done` |
-| Next step | the lead's review lane, then integration with the Linux baselines (`chief-briefing-card`, and `home-executive` and `home-general-manager`, which now show the card) |
+| State | merged (#386) on 05-12-2026 |
+| Next step | none |
 
 ## Brief
 Build AG3 of [phase6 §3](../../03-roadmap-appendix/phase6.md#3-slices) and the AG3 line of [§5](../../03-roadmap-appendix/phase6.md#5-slices-in-detail), with question 4 (a) and question 1 (a) as decided. The sources are [BLUEPRINT §9.3](../../01-blueprint.md#93-agent-autopilot) agent 6 and its cost rule ("agent narratives never contain cost data"), [§7.8](../../01-blueprint.md#78-ai-threat-model), PRD AI-04 and AI-05, and [SECURITY §3.3 and §6](../../07-security.md#33-agent-principals). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands); load the `add-table` and `add-command` skills.

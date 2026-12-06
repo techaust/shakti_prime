@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the field app's offline writes and their sync, a new transition on the dispatch machine, a new permission |
 | Usage | brief drafted 01-12-2026 by a brief lane in the lead's cloud VM (slot 2), Opus 5.5 at high; build lane (early check) 02-12-2026 in the lead's cloud VM (worktree slot, Postgres 54333), Opus 5.5 at high; screens lane 02-12-2026, same VM, Opus 5.5 at high; fix round 02-12-2026, same VM, Opus 5.5 at high |
-| State | fixes 02-12-2026 (the six findings of the review of 02-12-2026 fixed); for the re-check on another seat |
-| Next step | once F4, J6 and D2 are on main: the lead takes main in and adds `expo-file-system` to `apps/field` (the owner's yes, 01-12-2026), then the build lane |
+| State | merged (#374) on 04-12-2026 |
+| Next step | none |
 
 ## Brief
 **The lead, 01-12-2026:** contacts, option (a): the job shows the customer's main phone as its last four digits and the Project Manager's name, and the engineer calls through the office; the full number is never on the phone (SECURITY §2 unchanged; the owner may choose (b) after the pilot). `expo-file-system` is added by the lead on this branch before the build lane opens, so build the copy-to-documents path of point 3. Point 13 stands as written.

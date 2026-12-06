@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): identity numbers at rest, a definer and the webhook front |
 | Usage | briefed at lead, 05-12-2026 |
-| State | briefed |
-| Next step | build (seat 2), review (another seat) |
+| State | merged (#391) on 05-12-2026 |
+| Next step | none |
 
 ## Brief
 G4's identity sweep (its early check, 05-12-2026, on `feat/g4-phase4-exit`) found that an Aadhaar number a customer types into a WhatsApp message or a photo's caption is masked in `whatsapp_messages`, but `webhook_inbox.payload_json` keeps Meta's delivery as received. The payload stays for `WORKSHOP_DEFAULTS.retention.webhookPayloadDays` (30) after processing, and a failed row keeps it until it is processed again. The rule in CLAUDE.md and [SECURITY](../../07-security.md) is that an Aadhaar number is never stored or logged, so this is a gap to close, not a retention question.

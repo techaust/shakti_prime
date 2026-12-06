@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal data leaves the system as an export, and erasure |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 06:47 UTC; early check reported 09:55 UTC; done reported 12:50 UTC, on Opus 5.5 at high; fix round from 13:20 UTC, reported 14:58 UTC, on Opus 5.5 at high; second fix round from 15:10 UTC, reported 16:15 UTC, on Opus 5.5 at high |
-| State | ahead-prepped on VC1's head on the scratch branch `prep/dp1-privacy-rights` (main `fbc80351c` and VC1 `fba3bb18b`, migrations 0353 to 0359, every check and the Linux baselines of all three projects done) |
-| Next step | the lead: once VC1, AG1, J10 and J8 have merged, take `main` into the branch with the scratch branch's resolution, renumber and re-check, then the pull request (`checks-ok` for `js-budget.json`) |
+| State | merged (#375) on 04-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase7 §4 DP1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) as written, with question 4 as decided. BLUEPRINT §7.5 and SECURITY §5 are its sources; DATABASE §7 plans the two tables. Points settled here:

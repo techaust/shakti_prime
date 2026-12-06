@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes what an irreversible erasure removes and what leaves the system in a person's copy, across every module's tables, with row security on all of it |
 | Usage | brief drafted 04-12-2026 04:50 UTC by a brief lane in the lead's cloud VM (Opus 5.5 at high) |
-| State | briefed: the lead confirmed points 1 to 11 as drafted (04-12-2026); point 8's third parties go to the owner and the legal adviser under "For the owner" |
-| Next step | the lead reads, edits and commits the brief, and records the decision of 04-12-2026 in DECISIONS; the build starts once DP1 has merged |
+| State | merged (#384) on 05-12-2026 |
+| Next step | none |
 
 ## Brief
 **The lead, 04-12-2026:** DP1's erasure and copy name none of the tables merged after DP1 was built; its integration entries list the gaps after each take of `main` (`prep/dp1-privacy-rights`, run file lines 409, 471 and 530). DP1b closes them. For every table on `main` holding a person's data it records one classification: erased (or anonymised) with the person's case, kept with a stated reason, or listed in the person's copy (a table may be kept and listed). It extends the erasure and the copy to match, and adds a guard test that fails whenever a table with a person's data is not classified, so no later slice can leave a gap. The periods stay the legal adviser's: the named defaults of DP1, and no new number.

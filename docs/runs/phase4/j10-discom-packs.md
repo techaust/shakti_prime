@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a worker, a machine effect, a new file purpose and definers over customer and site data |
 | Usage | brief drafted 01-12-2026 14:20 UTC in the lead's cloud VM (a brief lane, worktree on Postgres 54334), Opus 5.5 at high; build lane to the early check 02-12-2026 09:50 to 11:25 UTC and lane 350 to done 11:40 to 13:20 UTC in the lead's cloud VM (worktree on Postgres 54333, app 3033), Opus 5.5 at high |
-| State | done (02-12-2026): built with its screen, journeys and documents; waits for review |
-| Next step | the build lane opens once D2 and J4 have merged; the builder takes main in by a merge commit first |
+| State | merged (#369) on 03-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase4 §8.3](../../03-roadmap-appendix/phase4.md#83-j10-discom-packs) as written, with question 4 (a): generic single-line diagram, earthing and structural-declaration templates, filled from the project's records with no field typed again (PRD PRJ-03's second criterion), until the client sends each DISCOM's format (§11, §12 question 7). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands), and the render worker's pattern in `apps/web/src/print/documents.ts` (ADR 0009). Points the design leaves to you, settled here:
