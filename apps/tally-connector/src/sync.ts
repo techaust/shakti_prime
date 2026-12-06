@@ -14,6 +14,7 @@ import type { CompanyMapping } from './config';
 import { errorKind, logId, type Log } from './log';
 import type { Outbox, OutboxRow } from './outbox';
 import { CONNECTOR_VERSION, istClock, type Settings } from './settings';
+import { snapshotBodies } from './snapshot-parts';
 import { TallyUnavailable, type TallyReader } from './tally/reader';
 
 /**
@@ -22,7 +23,8 @@ import { TallyUnavailable, type TallyReader } from './tally/reader';
  * BOS answers: a window of AlterIDs is read, written to the outbox, sent, and marked sent on the
  * BOS's answer, until the company's last AlterID. The window starts at `pageSize`, doubles after a
  * sparse page and halves after a dense one. Once a day after 02:00 India time it sends each
- * company's GUID snapshot the same way.
+ * company's GUID snapshot the same way, in parts when its body would pass `snapshotPartMaxBytes`
+ * (G5), each part its own outbox row and key, sent in order.
  *
  * A row the BOS refuses, or answers with what the connector cannot read, stays pending and holds
  * the company's later batches (they must arrive in order) but nothing else; after
@@ -38,6 +40,7 @@ export type SyncSettings = Pick<
   | 'outboxKeepDays'
   | 'outboxMaxAttempts'
   | 'snapshotAtIst'
+  | 'snapshotPartMaxBytes'
 >;
 
 /** How a company's read or a cycle ended. */
@@ -78,6 +81,11 @@ export interface SyncerOptions {
 }
 
 const SNAPSHOT_STATE = 'snapshot_day:';
+/**
+ * G5: the company's last snapshot needed more parts than the BOS takes, so it was not sent; kept
+ * in the outbox file until a snapshot of the company goes again, so a restart still reports it.
+ */
+const SNAPSHOT_PROBLEM = 'snapshot_problem:';
 
 /** The BOS answered, but not with what the connector can use: the call is not worth repeating now. */
 function answeredBadly(error: unknown): boolean {
@@ -213,9 +221,12 @@ export class Syncer {
   async drain(): Promise<'drained' | 'bos_unavailable'> {
     // Companies whose batches wait behind one the BOS did not take, or were set aside, this pass.
     const waiting = new Set<string>();
+    // G5: companies whose snapshot part the BOS did not take this pass: its later parts wait.
+    const waitingSnapshots = new Set<string>();
     const companies = new Map(this.options.companies.map((c) => [c.name, c]));
     for (const row of this.options.outbox.pending()) {
       if (row.kind === 'batch' && waiting.has(row.company)) continue;
+      if (row.kind === 'snapshot' && waitingSnapshots.has(row.company)) continue;
       // A day's snapshot still waiting when the next is due is replaced later in this cycle.
       const company = companies.get(row.company);
       if (row.kind === 'snapshot' && company !== undefined && this.snapshotDue(company)) continue;
@@ -227,6 +238,7 @@ export class Syncer {
       if (row.kind === 'batch' && (sent === 'refused' || sent === 'superseded')) {
         waiting.add(row.company);
       }
+      if (row.kind === 'snapshot' && sent !== 'sent') waitingSnapshots.add(row.company);
     }
     return 'drained';
   }
@@ -381,49 +393,79 @@ export class Syncer {
    * Reads every voucher GUID the company holds, with every party ledger's closing balance for the
    * day (dealer outstanding), and sends them. `asOf` is when the read began, less
    * the clock difference the BOS accepts, so a voucher the BOS stored while the read ran is never
-   * judged against a snapshot that could not hold it. An older snapshot still pending is replaced.
+   * judged against a snapshot that could not hold it. A body over `snapshotPartMaxBytes` goes in
+   * parts (G5), each its own outbox row with its own key, sent in order; an older snapshot's rows
+   * still pending are replaced. One that would need more than `SNAPSHOT_MAX_PARTS` parts is not
+   * sent: it is logged by count and reported in the heartbeat (`snapshot_too_large`).
    */
   async snapshotCompany(company: CompanyMapping): Promise<Outcome> {
-    const { reader, outbox, log } = this.options;
+    const { reader, outbox, log, settings } = this.options;
     const startedAt = this.now();
+    const day = istClock(startedAt).date;
     const entity = this.entity(company.name);
     let snapshot;
     try {
-      snapshot = await reader.snapshot(company.name, istClock(startedAt).date);
+      snapshot = await reader.snapshot(company.name, day);
     } catch (error) {
       if (!(error instanceof TallyUnavailable)) throw error;
       return this.tallyFailed(company.name, error);
     }
     const asOf = new Date(startedAt.getTime() - CONNECTOR_CLOCK_SKEW_SECONDS * 1000);
-    const body = {
+    const head = {
       company: company.name,
       entityCode: company.entityCode,
       asOf: asOf.toISOString(),
-      fromDate: snapshot.fromDate ?? istClock(startedAt).date,
-      voucherGuids: snapshot.guids,
-      ledgerBalances: snapshot.ledgerBalances,
+      fromDate: snapshot.fromDate ?? day,
     };
-    if (!ConnectorSnapshotRequest.safeParse(body).success) {
+    const cut = snapshotBodies(
+      head,
+      snapshot.guids,
+      snapshot.ledgerBalances,
+      settings.snapshotPartMaxBytes,
+    );
+    if (cut.kind === 'too_large') {
+      // Not sent, and not read again until tomorrow: the next day's snapshot tries again.
+      outbox.setState(`${SNAPSHOT_STATE}${company.name}`, day);
+      outbox.setState(`${SNAPSHOT_PROBLEM}${company.name}`, 'snapshot_too_large');
+      log.error('snapshot_too_large', {
+        entity,
+        guids: snapshot.guids.length,
+        ledgers: snapshot.ledgerBalances.length,
+        parts: cut.needs,
+      });
+      return 'refused';
+    }
+    const bodies = cut.kind === 'whole' ? [cut.body] : cut.bodies;
+    if (bodies.some((body) => !ConnectorSnapshotRequest.safeParse(JSON.parse(body)).success)) {
       log.error('snapshot_unreadable', { entity, guids: snapshot.guids.length });
       return 'refused';
     }
-    const row = outbox.enqueue({
-      kind: 'snapshot',
-      company: company.name,
-      body: JSON.stringify(body),
-    });
-    outbox.setState(`${SNAPSHOT_STATE}${company.name}`, istClock(startedAt).date);
-    const replaced = outbox.supersedeSnapshots(company.name, row.id);
+    const rows = bodies.map((body) =>
+      outbox.enqueue({ kind: 'snapshot', company: company.name, body }),
+    );
+    outbox.setState(`${SNAPSHOT_STATE}${company.name}`, day);
+    outbox.setState(`${SNAPSHOT_PROBLEM}${company.name}`, '');
+    const replaced = outbox.supersedeSnapshots(company.name, rows[0]?.id ?? 0);
     log.info('snapshot_read', {
       entity,
-      outbox: row.id,
+      outbox: rows[0]?.id ?? null,
       guids: snapshot.guids.length,
       ledgers: snapshot.ledgerBalances.length,
+      parts: rows.length,
       replaced,
     });
-    const sent = await this.send(row);
-    if (sent === 'sent') return 'caught_up';
-    return sent === 'held' ? 'refused' : sent;
+    for (const row of rows) {
+      const sent = await this.send(row);
+      if (sent !== 'sent') return sent === 'held' ? 'refused' : sent;
+    }
+    return 'caught_up';
+  }
+
+  /** G5: the snapshot problem of a company, from the outbox file. */
+  private snapshotProblem(company: string): TallyCompanyProblem | undefined {
+    return this.options.outbox.getState(`${SNAPSHOT_PROBLEM}${company}`) === 'snapshot_too_large'
+      ? 'snapshot_too_large'
+      : undefined;
   }
 
   /** One cycle: the outbox, each company's read, the snapshots when due, then the clean-up. */
@@ -460,6 +502,8 @@ export class Syncer {
       tallyVersion: this.tallyVersion,
       companies: this.options.companies.map((company) => {
         const state = this.companyState(company.name);
+        // A read's problem first; the snapshot's (G5) stays until a snapshot goes again.
+        const problem = state.problem ?? this.snapshotProblem(company.name);
         return {
           name: company.name,
           lastAlterId: state.lastAlterId,
@@ -467,7 +511,7 @@ export class Syncer {
           ...(state.tallyLastAlterId === undefined
             ? {}
             : { tallyLastAlterId: state.tallyLastAlterId }),
-          ...(state.problem === undefined ? {} : { problem: state.problem }),
+          ...(problem === undefined ? {} : { problem }),
         };
       }),
       queueDepth: this.options.outbox.depth(),

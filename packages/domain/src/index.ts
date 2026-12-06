@@ -599,6 +599,15 @@ export { readAlertCounts, type AlertCounts } from './queries/platform/alert-coun
 // G4: the Phase 4 alerts' counts, and J7's classification for the document measure.
 export { readFieldAlertCounts, type FieldAlertCounts } from './queries/platform/field-alert-counts';
 export { classifyPictures } from './ai/documents/evaluate';
+// G5: the review queue's counts for the Phase 5 alerts.
+export {
+  readFinanceAlertCounts,
+  type FinanceAlertCounts,
+} from './queries/platform/finance-alert-counts';
+export {
+  readTallyConnectorStretches,
+  type TallyConnectorStretch,
+} from './queries/platform/tally-connector-stretches';
 export {
   JOB_RUN_LIMIT_MINUTES,
   readScheduledJobs,
@@ -1005,6 +1014,8 @@ export { recordAgentRun } from './commands/agents/record-run';
 export { signOffPromotion } from './commands/agents/promotion';
 export { checkDemotions, noteReversal } from './commands/agents/demotion';
 export { loadPromotionReport } from './queries/agents/promotion-report';
+// G6: the runs and traces an Executive reads.
+export { listAgentRuns, readAgentRunTrace } from './queries/agents/runs';
 export { recordCopilotNote } from './commands/agents/notes';
 // AG3: the Chief of Staff's morning briefing.
 export { recordChiefBriefing } from './commands/agents/briefing';
@@ -1064,7 +1075,15 @@ export { loadShadowReport } from './queries/agents/shadow-report';
 export { loadCopilotPanel, loadCopilotReport } from './queries/agents/copilot';
 export { loadConciergeDraft, loadConciergeReport } from './queries/agents/concierge';
 // G2 shadow review pack: the review samples.
-export { loadConciergeSample, loadCopilotSample } from './queries/agents/shadow-pack';
+export {
+  loadConciergeSample,
+  loadCopilotSample,
+  // G6: the Sizing & Quote agent's and the Orchestrator's shadow figures and samples.
+  loadOrchestratorSample,
+  loadOrchestratorShadowReport,
+  loadSizingSample,
+  loadSizingShadowReport,
+} from './queries/agents/shadow-pack';
 export { readAgentSpend } from './queries/agents/spend';
 export {
   addKnowledgeFile,
@@ -1227,6 +1246,7 @@ export {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from './commands/tally/connectors';
+export { readTallyCompanyAgain } from './commands/tally/read-again';
 export {
   findTallyConnector,
   listHeldTallySnapshots,

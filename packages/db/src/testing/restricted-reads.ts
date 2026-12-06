@@ -187,6 +187,12 @@ export const RESTRICTED_DEFINERS = {
     checks: 'inventory.dispatch.write for the company',
     answers: 'nothing',
   },
+  'app.finance_alert_counts()': {
+    of: 'G5 (Phase 5)',
+    reads: ['tally_purchase_vouchers'],
+    checks: 'platform.jobs.check at scope all: the hourly jobs check’s, a platform-only grant',
+    answers: 'nothing',
+  },
   'app.goods_receipt_post(uuid,jsonb)': {
     of: 'U2',
     reads: ['po_line_rates', 'goods_receipt_line_rates'],
@@ -301,6 +307,12 @@ export const RESTRICTED_DEFINERS = {
     of: 'TC2 (Phase 5)',
     reads: ['tally_purchase_vouchers'],
     checks: 'tally.connector.sync or finance.recon.write for the company',
+    answers: 'nothing',
+  },
+  'app.tally_vouchers_reread(smallint,text,jsonb)': {
+    of: 'G5 (Phase 5)',
+    reads: ['tally_purchase_vouchers'],
+    checks: 'the Tally connector’s own principal (app.tally_require_connector)',
     answers: 'nothing',
   },
   'app.tally_vouchers_write(smallint,text,jsonb)': {

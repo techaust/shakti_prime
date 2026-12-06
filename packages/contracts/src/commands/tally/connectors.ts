@@ -95,3 +95,29 @@ export type RotateTallyConnectorInput = z.input<typeof RotateTallyConnectorInput
 /** `tally.connector.retire_key` and `tally.connector.revoke`. */
 export const TallyConnectorIdInput = z.object({ connectorId: IdSchema }).strict();
 export type TallyConnectorIdInput = z.input<typeof TallyConnectorIdInput>;
+
+/**
+ * G5 `tally.company.read_again` (question a): after Tally was restored from a backup and its
+ * AlterIDs went back, an Executive starts a new reading of one Tally company: the cursor goes back
+ * to 0 under the next `generation`, and what the connector sends again replaces what is stored.
+ */
+export const ReadTallyCompanyAgainInput = z
+  .object({
+    connectorId: IdSchema,
+    entityId: EntityIdSchema,
+    tallyCompany: TallyCompanySchema,
+    /** Why, for the Activity log: say what was restored and when. */
+    reason: z.string().trim().min(3).max(300),
+  })
+  .strict();
+export type ReadTallyCompanyAgainInput = z.input<typeof ReadTallyCompanyAgainInput>;
+
+export const ReadTallyCompanyAgainDto = z
+  .object({
+    entityId: z.number().int(),
+    tallyCompany: z.string(),
+    /** The new reading. */
+    generation: z.number().int().min(1),
+  })
+  .strict();
+export type ReadTallyCompanyAgainDto = z.infer<typeof ReadTallyCompanyAgainDto>;

@@ -15,6 +15,10 @@ Never send a password, key or secret value; a screenshot of a settings page is c
 
 **Stock** (sections 24 to 30): the Sentry alerts these sections name (`stock.eway_lapsed`, `stock.reservations_lapsing`, `stock.backorder_old`, `stock.ledger_mismatch`) come from the hourly jobs check, at most once a day per company, with company codes, counts and ages only, and email the owner like those of §11 ([DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 8).
 
+**The agents acting on their own** (sections 31 to 33): from Phase 6 an Executive may sign off one kind of an agent's action in one company to run without waiting for approval (Automatic, [phase 6 design §5](../03-roadmap-appendix/phase6.md#5-slices-in-detail)). The Sentry alerts these sections name (`agents.demoted`, `agents.eval_failed`) email the owner through the rule *Agent alerts* ([DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 8), with ids and codes only.
+
+**The Tally connector** (sections 34 to 40): the connector reads Tally on the office computer and sends its records here; it never changes Tally. Until the final phase it runs only on the developer's machines against a stand-in Tally, so these sections are rehearsed, not yet used. The Sentry alerts they name (`tally.connector.silent`, `tally.connector.rows_held`, `tally.connector.backlog`, `tally.connector.went_back`, `finance.recon.queue_old`, `finance.reminders.failing`) email the owner through the seventh alert rule (`Phase 5 alerts`) of [DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 8, with counts, ids and company codes only. Two of them have no section of their own: `finance.recon.queue_old` (once a day per company) says a record from Tally has waited 3 days or more under **Finance › Reconciliation** › **Waiting for you**, so Accounts link or check what waits there (§37 for the screen); `finance.reminders.failing` names a company whose payment reminders failed in the day's run at 09:30, and the developer reads why in the app's log (`finance.reminder_failed`, with the payment's id); each failed reminder is tried again the next day, and a whole run that fails is `job.failing` (§11).
+
 ## Contents
 1. [The site is down](#1-the-site-is-down)
 2. [Updates are stuck or failing](#2-updates-are-stuck-or-failing)
@@ -46,6 +50,16 @@ Never send a password, key or secret value; a screenshot of a settings page is c
 28. [The e-way bill portal is down](#28-the-e-way-bill-portal-is-down)
 29. [The ledger check found a difference](#29-the-ledger-check-found-a-difference)
 30. [Holds lapsing in bulk, and orders waiting too long](#30-holds-lapsing-in-bulk-and-orders-waiting-too-long)
+31. [An agent is doing the wrong thing: stop it](#31-an-agent-is-doing-the-wrong-thing-stop-it)
+32. [An action went back to approval, or a sign-off was wrong](#32-an-action-went-back-to-approval-or-a-sign-off-was-wrong)
+33. [The agents' live check failed](#33-the-agents-live-check-failed)
+34. [The Tally connector has stopped](#34-the-tally-connector-has-stopped)
+35. [A voucher was deleted in Tally](#35-a-voucher-was-deleted-in-tally)
+36. [A daily Tally check waits for Accounts](#36-a-daily-tally-check-waits-for-accounts)
+37. [A record was linked to the wrong order](#37-a-record-was-linked-to-the-wrong-order)
+38. [A Tally connector's key leaked](#38-a-tally-connectors-key-leaked)
+39. [The month-end stock check differs from Tally](#39-the-month-end-stock-check-differs-from-tally)
+40. [Tally was restored from a backup](#40-tally-was-restored-from-a-backup)
 
 ## 1. The site is down
 1. Open `<site>/api/v1/health`. A 200 means the app is running; no answer means the deployment itself is down (go to step 3).
@@ -97,7 +111,7 @@ Dev and staging run on Supabase's free plan, which pauses a project that has see
 5. When the dashboard offers no restore, tell the developer (see *Who to tell*); never create a new project in its place without the owner's go-ahead.
 
 ## 8. The AI service is down or an agent has stopped
-Agents only file suggestions in the Agent Inbox; when they stop, nothing else stops, and people work their leads and queues as before. An Executive or a General Manager sees each agent on **Admin › Agents** (`/admin/agents`).
+Agents file suggestions in the Agent Inbox, and act on their own only on the kinds of action an Executive has signed off in a company (§20); when they stop, nothing else stops, and people work their leads, projects and queues as before. An Executive or a General Manager sees each agent on **Admin › Agents** (`/admin/agents`).
 - **What it looks like:** no new suggestions arrive. On **Admin › Agents** an agent shows **Stopped** (a kill switch), or its spending today has reached its daily limit (the company's or the group's, both apply), or the page says the AI service is not connected. In Vercel › **Logs**, `ai.breaker_opened` means the AI service failed five times in a minute and calls are paused for a minute.
 1. A stopped agent: let it run again on **Admin › Agents** if it was stopped by mistake; suggestions already in an inbox wait and can be approved once it runs.
 2. A limit reached: the agent starts again at midnight India time; an Executive may raise the limit on **Admin › Agents** if the day needs more.
@@ -216,7 +230,7 @@ Sarvam AI turns speech into text and text into speech; no second speech service 
 - **When it is back:** a new talk reads **Listening** and shows what is said under **What was said**; an audio file filed in the Knowledge Vault reaches its transcript; **Held-back updates** shows none of these updates.
 
 ## 18. The AI provider is down: people take the chats
-When Anthropic's service fails (§8 for the signs on Admin › Agents), every agent stops proposing: the WhatsApp Concierge, the Caller Co-pilot, the Triage agent, Ask the Business and the answers of Talk to Shakti. Automatic is not available until Phase 6, so no agent sends anything to a customer or changes a record without a person; the work goes on with people.
+When Anthropic's service fails (§8 for the signs on Admin › Agents), every agent stops proposing and acting: the WhatsApp Concierge, the Caller Co-pilot, the Triage agent, the Sizing & Quote agent, the Project Orchestrator, the Chief of Staff's briefing, Ask the Business and the answers of Talk to Shakti. An agent acts on its own only on a kind of action an Executive has signed off (§20), and none of those kinds sends anything to a customer, so nothing reaches a customer without a person; the work goes on with people.
 - **What it looks like:**
   - Sentry: `ai.provider_failing`, one issue per agent, when its runs recorded as unavailable in the last hour reach the threshold of DEPLOY §1 step 8. A store outage or an environment with no AI key raises it too, since those runs are recorded the same way: check Anthropic's status page in step 1. In Vercel › **Logs**, `ai.breaker_opened` (calls paused for a minute after five failures in a minute); **Admin › Agents** still shows each agent **Running**.
   - **Admin › Activity log**: runs end with "AI service not available".
@@ -376,3 +390,135 @@ Stock held for a confirmed order is held for 15 days (`WORKSHOP_DEFAULTS.stock.r
 4. The order's owner tells each customer whose delivery moves.
 - **Meanwhile:** an order whose hold ended keeps its place behind earlier orders only for stock that arrives later; stock freed by the hold may go to another order.
 - **When it is settled:** the next day's alerts do not come, or come with lower counts; the orders' holds show their new dates.
+## 31. An agent is doing the wrong thing: stop it
+An agent's suggestions or the actions it took on its own look wrong: the wrong person, the wrong quantity, a visit on the wrong day. Stop it first and find out why after; people carry on meanwhile.
+- **What it looks like:**
+  - In the **Agent Inbox**, suggestions that make no sense for the customer or project they name.
+  - Where a kind of action is signed off, the person it was for gets the notice "An agent acted on its own", and the record it changed is wrong.
+  - Every Executive gets "An agent needs approval again", and Sentry `agents.demoted` (§32), when someone undid one of its actions or too few of them were kept.
+  - **Admin › Activity log** lists what the agent did, under the agent's name.
+- **Who acts:** an Executive or a General Manager stops it; the person each action was for, or their manager, undoes it; an Executive reads why; the developer finds the cause.
+1. **Stop it.** On **Admin › Agents** (`/admin/agents`), choose the company at the top to stop it there, or **All companies** to stop it for the whole group, then press **Stop** in the agent's row, or **Stop all agents**. A stopped agent starts no new work: each run is recorded as "Stopped by a switch", so it neither suggests nor acts on its own. What it already put in the Agent Inbox waits there; while it is stopped those suggestions cannot be approved ("This agent is stopped, so its suggestions cannot be approved now."), but each can be rejected or dismissed.
+2. **Undo what it did**, on the record's own screen, by a person allowed to change it:
+   - a follow-up or callback task: the customer's page › the task › **Cancel task**;
+   - a fact of a lead it recorded: the lead's details › **Change details**, and set the fact back;
+   - who takes a new lead: on **Leads**, give the lead to the right person (**Assign lead**);
+   - a card linking a repeat enquiry to its open lead: **Not the same** on the card;
+   - a draft quote: open the quote › **Withdraw**;
+   - a site visit it proposed: on the **Schedule** board, the visit › **Cancel visit**, while it is still proposed;
+   - an alert that a project step is late: the project manager's notice › **Not needed: tell us why**.
+   Undoing an action it took on its own puts that kind of action back to approval at once in that company (§32). Asking a customer for documents, the morning briefing and WhatsApp replies are never done on its own, so there is nothing of theirs to undo.
+3. **Read why it did it** (an Executive): **Admin › Agents** › **Runs** (`/admin/agents/runs`), with the company chosen at the top; choose the agent and how the run ended, then **Read** on the run. It shows what the agent gave the AI, with phone and identity numbers hidden, and what the AI answered. Runs are kept 30 days.
+4. Tell the developer (see *Who to tell*) the agent, the company and the time of the run; never copy the run's text into a message. Leave the agent stopped until the developer says the cause is fixed.
+- **Meanwhile:** people do the agent's work themselves: callers set their own follow-ups, the sales team quotes from the sizing, project managers book their visits. Customers see no difference: no agent writes to a customer on its own.
+- **When it is fixed:** on **Admin › Agents** press **Let it run** (or **Let all agents run**). Check on **Runs** that new runs end as expected, and that its next suggestions in the Agent Inbox make sense.
+
+## 32. An action went back to approval, or a sign-off was wrong
+A kind of action an Executive signed off runs on its own in one company. It goes back to waiting for approval by itself when the nightly check finds that fewer than 90 % of its actions in the last 7 days were kept as it made them, or as soon as someone undoes one of them (`AGENT_DEFAULTS.demotion`, values for the owner to confirm).
+- **What it looks like:**
+  - Every Executive gets the notice "An agent needs approval again"; Sentry `agents.demoted` carries the agent, the kind of action, the cause and the company's number.
+  - On **Admin › Agents**, with the company chosen at the top, the kind of action under **What {agent} may do** reads "Went back to asking for approval on {date}", with the cause: "Too few of its recent actions were kept as it made them" or "A person undid one of its actions".
+- **Who acts:** an Executive.
+1. Read the line on **Admin › Agents**. From now on each of these suggestions waits in the Agent Inbox for approval, as before the sign-off; nothing else changes. Look at the undone or changed actions (§31, step 3) before anything else.
+2. **A sign-off that was wrong** but has not gone back yet: on **Admin › Agents**, choose the company at the top and set **Autonomy of {agent} for {action}** to **Needs approval**. It applies at once.
+3. **A new sign-off** follows the same rule as the first: in that company, at least 200 decisions in the last 90 days on suggestions that waited for approval, with at least 95 % approved without changes (a rejection counts as a decision). Only when the page reads "Its record meets the rule, so an Executive may let it do this on its own here." may the Executive press **Sign off** › **Let it act on its own**. Each sign-off is recorded in the Activity log; tell the developer, who records it in DECISIONS.
+- **Meanwhile:** suggestions wait in the Agent Inbox and are approved, changed or rejected there; customers see no difference.
+- **When it is settled:** the page reads "The agent does this on its own here, and tells the person it was for." after a new sign-off, or shows the autonomy chosen in step 2.
+
+## 33. The agents' live check failed
+Each night at two in the morning India time, and on a pull request that changes an agent's instructions, its test cases or its settings, the workflow *Agent evals* runs every agent's test cases against the live AI model ([TESTING §6](../09-testing.md#6-what-ci-runs)). It changes nothing in any environment; it measures.
+- **What it looks like:**
+  - Sentry `agents.eval_failed`, one issue per agent, with the agent's name (`triage`, `copilot`, `concierge`, `sizing`, `orchestrator`, `chief` or `command`, or `setup` when the run failed before the checks) and `run`, the number at the end of the run's address (not the run number #n the Actions list shows); never a line of the log.
+  - GitHub › **Actions** › *Agent evals*: the run is red. On a pull request, its check *Live agent evals* is red, and the merge workflow does not merge the pull request.
+- **Who acts:** the owner reads the alert and tells the developer; only the owner adds or replaces a secret.
+1. Open GitHub › **Actions** › *Agent evals* › the run whose address ends in the alert's `run`. Its summary lists each agent as passed or failed, with one line per kind of action (the share of cases right, against 90 %) and its cost. The artifact `agent-evals-<run>`, with the same number, keeps each agent's full log for 30 days.
+2. **`setup`**: the run stopped before the checks, or stopped at its 90-minute limit, which also shows as `setup` (the run's page says the job exceeded its maximum execution time). "The repository secret ANTHROPIC_API_KEY is not set" means the owner adds it ([DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 4). **Every agent failed at once**: a key the vendor refuses fails each agent on its own, so the alert names all seven agents, not `setup`; the owner replaces the key the same way. Then press **Run workflow** on *Agent evals*, and re-run each open pull request's failed *Agent evals* run (`gh run rerun <id>`, or **Re-run jobs** on the run's page): a run on `main` does not count for a pull request, which merges only once a run on its own head passes.
+3. **A nightly failure with no change merged since the last pass**: the AI model or the vendor changed. Leave every agent's instructions as they are and tell the developer with the run's address; no pull request that changes an agent's instructions merges until a run passes. When the agent's suggestions also look wrong, stop it (§31).
+4. **A pull request's failure**: the change made the agent worse; the developer changes the pull request, and it merges only once its run passes.
+5. Each agent's run is held to ₹50 of AI spending, so a night costs at most ₹350.
+- **Meanwhile:** the agents run as before in every environment.
+- **When it is back:** the next nightly run, or one started with **Run workflow**, is green; resolve the Sentry issues, and a later failure opens them again.
+
+## 34. The Tally connector has stopped
+The connector is a Windows service, **Shakti Tally Connector**, on the office computer beside Tally ([its README](../../apps/tally-connector/README.md)). It reads each linked Tally company every 2 minutes, keeps what it read in its own outbox until Shakti Prime accepts it, and checks in every 5 minutes. It only reads Tally; nothing is lost while it is stopped, and it catches up in order when it runs again ([phase 5 design §6.2](../03-roadmap-appendix/phase5.md#62-tc1-the-tally-connector)).
+- **What it looks like:**
+  - Sentry: `tally.connector.silent` with the connector's id and the minutes since it last checked in, once it has been quiet for 30 minutes, told once per silence; `tally.connector.rows_held` when it holds records Shakti Prime keeps refusing; `tally.connector.backlog` when its outbox holds 100 pages or more.
+  - **Admin › Integration health** › **Tally**: **Checking in** reads **Late** or **Stopped**, **Last check-in** stops moving, and **Changes still to arrive** grows while people work in Tally.
+  - **Admin › Tally connector**: "Last checked in on …" is old.
+- **Who acts:** the office computer's IT person (or whoever looks after it); Accounts tell the team; the developer when the steps below do not clear it.
+1. Check that the office computer is on, awake and online, and that Tally Prime is open with each company loaded and its XML server on port 9000 (F1, Settings, Connectivity, "TallyPrime acts as Server").
+2. On the office computer, open **Services** (press the Windows key, type `services.msc`), find **Shakti Tally Connector** and check that it reads **Running**; if not, right-click it › **Start**. The service starts again by itself after a fault, three times, then waits; a service that stops again at once needs the developer.
+3. Its log is in `%ProgramData%\ShaktiTallyConnector`: one file per India day, ids and counts only. Send the developer the day's file and the service's own log (the `service` folder beside it) with the time it stopped, never the settings file.
+4. If **Integration health** says **Stopped** while the service runs, check the office computer reaches the internet; a refused key shows in the log as `tally_connector_refused` (follow §38 if the key was turned off on purpose, else tell the developer).
+- **Meanwhile:** Tally works as usual. Shakti Prime shows Tally's figures as of the last sync: a dealer's outstanding reads "From Tally, as of …" with that date, receipts entered since do not yet pay their orders' payments, and the daily reminders at 09:30 may chase a payment already entered in Tally; Accounts tell the customer it is recorded and needs nothing more. Orders, quotes and dispatches go on as usual.
+- **When it is back:** **Checking in** reads **On time**, **Changes still to arrive** counts down to 0 within minutes (a few thousand records an hour at most), **Waiting on the office computer** is 0, and the receipts entered while it was stopped pay their orders' payments or wait under **Finance › Reconciliation**. The alert is told again only if it falls silent again.
+
+## 35. A voucher was deleted in Tally
+A voucher removed or cancelled in Tally is seen by the daily check: after 02:00 India time the connector lists every voucher in Tally, and Shakti Prime marks removed what it stored and the list lacks ([phase 5 design §6.3](../03-roadmap-appendix/phase5.md#63-tc2-tally-ingest-on-the-bos), [§7.1](../03-roadmap-appendix/phase5.md#71-tc3-reconciliation)).
+- **What it looks like:**
+  - **Admin › Activity log**: "Records removed in Tally" on the morning after the deletion.
+  - **Finance › Reconciliation**: the record shows **Removed in Tally** under **Waiting for you** until its effects are taken back (within minutes), then leaves the list.
+  - On the order: a receipt's payments are taken back, so the order owes that amount again; a sale's order is no longer invoiced; an order that was closed opens again.
+  - When more than 20 records, and more than a tenth of the company's records, would be removed in one day, nothing is removed and the check waits under **Tally checks** (§36).
+- **Who acts:** Accounts.
+1. In Tally, confirm that the voucher was meant to be deleted or cancelled (Tally's Day Book, or the edit log where it is on).
+2. Deleted by mistake: enter it again in Tally. It comes as a new record (Tally gives it a new id) within minutes, and is matched to its order on its own or waits under **Finance › Reconciliation** to be linked (**Link**, or **Find the order** by its number). The removed one stays removed.
+3. Deleted on purpose (a receipt entered twice, a sale raised in error): nothing more is needed; check the order's payments read as they should.
+- **Meanwhile:** until the check runs the next morning, Shakti Prime still counts the deleted voucher: its order shows as paid, and its dealer's outstanding includes it until the ledger's balance arrives with the same check.
+- **When it is recovered:** the order's payments match Tally, the record is no longer under **Waiting for you**, and **Payments due by age** shows the order's amount where it belongs.
+
+## 36. A daily Tally check waits for Accounts
+A daily check that would mark many records removed (more than 20, and more than a tenth of the company's records) is held, because it is more likely a wrong company, an empty list or the wrong period than a real removal (`DEFAULT_SNAPSHOT_LIMITS`, [phase 5 design §10](../03-roadmap-appendix/phase5.md#10-workshop-defaults)).
+- **What it looks like:** **Tally checks** (`/tally-checks`) lists the check with **Would mark removed** and **Records now**; **Admin › Activity log**: "Daily Tally check received". Nothing is removed while it waits.
+- **Who acts:** Accounts, with the office computer's IT person when Tally itself looks wrong.
+1. On **Tally checks**, press **See records** beside the check: the number, date, party and type of each record it would mark removed, a page at a time (purchases only for people who see supplier rates).
+2. Find each in Tally. If they are deleted or cancelled there (a year's vouchers moved to a new company, a clean-up), go back and press **Confirm**: the records are marked removed and their effects taken back as in §35.
+3. If they are still in Tally, do not confirm. Check on the office computer that Tally has the right company open with its full period, and on **Admin › Tally connector** that each link names the Tally company exactly as Tally shows it; a wrong link is removed with **Unlink** and made again with **Link**. The next day's check replaces the waiting one ("Replaced by a newer check").
+4. **A daily list too large to send:** a company with more vouchers than 20 parts of the list can carry is not checked at all; **Admin › Integration health** › **Tally** › **Reading** says so for the company. Removals in that company are then not seen: Accounts tell the developer, and unlink by hand under **Finance › Reconciliation** any record they know was deleted in Tally.
+- **Meanwhile:** the records stay as they were, so a voucher really deleted in Tally still counts as paid until the check is confirmed.
+- **When it is recovered:** **Tally checks** shows "No check is waiting." and the next morning's check reads **Checked** in the Activity log.
+
+## 37. A record was linked to the wrong order
+A receipt, sale or credit note from Tally is linked to an order on its own only when its Buyer Order No. names the order or its proforma, or its party's GSTIN names exactly one open order; Accounts link the rest by hand ([phase 5 design §7.1](../03-roadmap-appendix/phase5.md#71-tc3-reconciliation)). A wrong Buyer Order No. in Tally, or a slip by hand, links it to the wrong order.
+- **What it looks like:** a customer says they paid but their order still owes it, while another order shows paid; a dealer's outstanding looks wrong; the sales team sees an order invoiced that was not dispatched.
+- **Who acts:** Accounts (`finance.recon.write`).
+1. Open **Finance › Reconciliation** › **Linked records** (newest first) and find the record by its number; **How it was linked** says whether it was by the order number, the GSTIN or by hand.
+2. Press **Unlink**. What it paid is taken back, a sale's order is no longer invoiced, a referral partner's commission it released is withdrawn, and the record waits under **Waiting for you** again.
+3. Press **Link** beside the right order, or **Find the order** and type its order or proforma number.
+4. If Tally's Buyer Order No. was wrong, correct it in Tally too: the corrected voucher comes back as a change, its link is undone and it is matched again on its own, so the wrong link cannot return.
+- **Meanwhile:** the daily reminders at 09:30 may chase the order wrongly shown as owing; fix the link before then, or tell the customer the payment is recorded.
+- **When it is recovered:** both orders' payments read as Tally does, and the record shows under **Linked records** with the right order.
+
+## 38. A Tally connector's key leaked
+A connector's key lets whoever holds it send records from Tally as that connector, for the companies linked to it; it reads nothing from Shakti Prime. It is shown once when made, and kept on the office computer sealed to the service's Windows account. The steps every secret shares are in §5; these are the connector's own.
+- **What it looks like:** the key was seen on a screen, sent in a message, or the office computer was lost or broken into; **Admin › Activity log** shows "Records received from Tally" at a time the office computer was off.
+- **Who acts:** an Executive (Admin › Tally connector), with the office computer's IT person.
+1. **Admin › Tally connector** › the connector › **Make a new key**. Copy the number and the new key; the old key still works until it is turned off.
+2. On the office computer, run the setup again under the service's account with the new key (the README's step 5), then restart **Shakti Tally Connector** in **Services**.
+3. When "Last checked in on …" moves, press **Turn old key off** ("The old key is turned off. Only the new key works now.").
+4. If the office computer itself is not trusted any more, press **Turn off** instead: every key of the connector stops at once and its Tally companies are freed. Set up a new connector on a clean computer and link the companies again.
+5. Records a thief sent show under **Finance › Reconciliation** like any other; Accounts unlink those Tally does not hold, and the next daily check from the real connector marks them removed.
+- **Meanwhile:** records from Tally stop between turning a key off and the new key reaching the office computer; §34's **Meanwhile** applies.
+- **When it is recovered:** the connector checks in **On time** with the new key's last four characters shown on **Admin › Tally connector**, and the Activity log shows "Old Tally connector key turned off".
+
+## 39. The month-end stock check differs from Tally
+Each month Accounts set Tally's closing stock value beside the value of the stock Shakti Prime holds on the month's last day. Shakti Prime keeps the record; any adjustment is made in Tally ([phase 5 design §7.3](../03-roadmap-appendix/phase5.md#73-fn4-stock-valuation-reconciliation)).
+- **What it looks like:** **Finance › Month-end stock check** (`/finance/stock-valuation`) shows a **Difference** that is not near zero for a month; no alert names it.
+- **Who acts:** Accounts (record and correct need `finance.recon.write`, `finance.cost.read` and `inventory.stock.read`), with the CA for the adjustment.
+1. After the month ends, open **Finance › Month-end stock check**, choose the company, and under **Record a month** type Tally's closing stock value from its stock summary for the month's last day; press **Record check**. Shakti Prime's value is read then and kept as it is.
+2. A typing slip: open the month and press **Correct figures** with the reason; the earlier figures stay in its history.
+3. A real difference: compare **Reports › Stock value** (per hub and category, at the month's close) with Tally's stock summary. The usual causes are a goods receipt or dispatch entered in one and not the other, or entered in another month; fix the missing entry where it belongs (a stock movement in Shakti Prime, a voucher in Tally).
+4. Record the adjustment the CA agrees in Tally, never in Shakti Prime, and write what explains the difference in the month's note with **Correct figures**.
+- **Meanwhile:** nothing waits on the check; stock and orders work as usual.
+- **When it is recovered:** the month's latest version shows the difference with its note, and the CA has the figures for the month's books.
+
+## 40. Tally was restored from a backup
+When Tally's data is restored from a backup, or its data folder copied from another computer, Tally's change counter (the AlterID) goes back below what Shakti Prime has read. The connector then stops reading that company, because reading on would miss what is entered after the restore ([phase 5 design §9.3](../03-roadmap-appendix/phase5.md#93-g5-phase-5-exit-pack)).
+- **What it looks like:** Sentry `tally.connector.went_back` with the connector's id and the company, told once until it clears; **Admin › Integration health** › **Tally** › **Reading** says "Tally's records went back to an earlier copy" for the company, and **Changes still to arrive** stops moving.
+- **Who acts:** the office computer's IT person says what was restored and from when; Accounts re-enter in Tally what the backup lacks; an Executive reads the company again.
+1. Ask the office which backup was restored and its date. Accounts re-enter in Tally the vouchers made after that date that the restore removed: that is Tally's own work, and it must be done whatever Shakti Prime holds.
+2. On **Admin › Tally connector**, beside the company under **Tally companies**, press **Read again from start**, give the reason (what was restored, and its date) and confirm. Shakti Prime then reads the company again from its first record; the Activity log shows "Tally company read again from the start".
+3. Within a few minutes **Changes still to arrive** counts down. A record read again unchanged keeps its link; a changed one is taken back and matched again, or waits under **Finance › Reconciliation**.
+4. The next daily check (after 02:00 India time) marks removed what the restore lost. When many are lost, it waits under **Tally checks**: follow §36 and confirm only after checking those records are not in Tally.
+- **Meanwhile:** no new record of that company arrives until step 2, dealer outstanding reads as of the last sync, and receipts entered after the restore do not yet pay their orders; the daily reminders may chase them, and Accounts tell the customer the payment is recorded.
+- **When it is recovered:** **Reading** reads **Reading normally**, **Changes still to arrive** is 0, the alert is not told again, and the next daily check reads **Checked** or has been confirmed on **Tally checks**.

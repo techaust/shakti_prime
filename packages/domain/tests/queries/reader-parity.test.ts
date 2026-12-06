@@ -35,10 +35,18 @@ import { loadAgentSettings } from '../../src/queries/agents/settings';
 // AU1 the promotion report
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
+import { listAgentRuns, readAgentRunTrace } from '../../src/queries/agents/runs';
 import { loadConciergeDraft, loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
 // G2 shadow review pack
-import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
+import {
+  loadConciergeSample,
+  loadCopilotSample,
+  loadOrchestratorSample,
+  loadOrchestratorShadowReport,
+  loadSizingSample,
+  loadSizingShadowReport,
+} from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';
 import { readChiefFacts } from '../../src/ai/chief/facts';
@@ -189,6 +197,8 @@ import { readWebhookHealth } from '../../src/queries/platform/webhook-health';
 import { readAlertCounts } from '../../src/queries/platform/alert-counts';
 // G4: the Phase 4 alerts' counts.
 import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
+import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
+import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
 import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
@@ -590,6 +600,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAlertCounts: (ctx) => readAlertCounts(ctx),
   // G4: the counts for the Phase 4 alerts, the workers principal's only.
   readFieldAlertCounts: (ctx) => readFieldAlertCounts(new Date('2026-09-29T00:00:00Z'))(ctx),
+  // The hourly jobs check's counts for the Phase 5 alerts (G5), the workers principal's only.
+  readFinanceAlertCounts: (ctx) => readFinanceAlertCounts(ctx),
+  readTallyConnectorStretches: (ctx) => readTallyConnectorStretches(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
@@ -615,6 +628,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readChiefFacts: (ctx) => readChiefFacts(ctx, { entityId: 1, now: new Date(NOW) }),
   // AU1 the promotion report.
   loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
+  // G6: the runs and a run's trace.
+  listAgentRuns: (ctx) => listAgentRuns(ctx, { entityId: 1, limit: 20 }),
+  readAgentRunTrace: (ctx) => readAgentRunTrace(ctx, { entityId: 1, runId: newId() }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
@@ -630,6 +646,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     loadConciergeSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   loadCopilotSample: (ctx) =>
     loadCopilotSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  // G6: the Sizing & Quote agent's and the Orchestrator's shadow figures and samples.
+  loadSizingShadowReport: (ctx) =>
+    loadSizingShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  loadSizingSample: (ctx) =>
+    loadSizingSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  loadOrchestratorShadowReport: (ctx) =>
+    loadOrchestratorShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  loadOrchestratorSample: (ctx) =>
+    loadOrchestratorSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
   readTriageFacts: (ctx) =>
     readTriageFacts(

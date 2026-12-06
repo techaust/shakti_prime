@@ -29,7 +29,10 @@
     "spike:shadow": "tsx tests/spike/shadow-explain.ts",
     "eval:concierge": "tsx scripts/eval-concierge.ts",
     "eval:copilot": "tsx scripts/eval-copilot.ts",
-    "eval:triage": "tsx scripts/eval-triage.ts"
+    "eval:triage": "tsx scripts/eval-triage.ts",
+    "eval:sizing": "tsx scripts/eval-sizing.ts",
+    "eval:orchestrator": "tsx scripts/eval-orchestrator.ts",
+    "eval:chief": "tsx scripts/eval-chief.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

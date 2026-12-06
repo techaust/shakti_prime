@@ -283,6 +283,22 @@ export const COST_PERMISSIONS = [
   'procurement.rate.read',
 ] as const satisfies readonly PermissionKey[];
 
+/**
+ * The pay permissions a voice session never carries (SECURITY §3.4, G5): a spoken answer never
+ * reads out a person's pay, incentives or the CA's salary sheet, which stay on the HR screens.
+ */
+export const VOICE_PAY_PERMISSIONS = [
+  'hr.export',
+  'hr.incentive.read',
+  'hr.incentive.manage',
+] as const satisfies readonly PermissionKey[];
+
+/** Every grant a voice session's principal drops from the speaking person's (SECURITY §3.4). */
+export const VOICE_DROPPED_PERMISSIONS = [
+  ...COST_PERMISSIONS,
+  ...VOICE_PAY_PERMISSIONS,
+] as const satisfies readonly PermissionKey[];
+
 /** Permissions no agent principal may hold (SECURITY §3.3). */
 export const AGENT_FORBIDDEN_PERMISSIONS = [
   ...COST_PERMISSIONS,

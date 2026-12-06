@@ -359,6 +359,8 @@ const ACTIONS = {
   'tally.connector.retire_key': 'tallyConnectorRetireKey',
   'tally.connector.revoke': 'tallyConnectorRevoke',
   'tally.connector.record_alert': 'tallyConnectorRecordAlert',
+  // G5: Tally restored from a backup, the company read again.
+  'tally.company.read_again': 'tallyCompanyReadAgain',
   // TC4 the connector's releases.
   'tally.release.publish': 'tallyReleasePublish',
   // U2 purchase orders and goods receipt.
@@ -1463,6 +1465,8 @@ const FIELD_KINDS = [
   ['refused', 'number'],
   ['held', 'number'],
   ['alert', 'tallyAlert'],
+  // G5: the reading of a Tally company (`tally.company.read_again`).
+  ['generation', 'number'],
   // TC4 the connector's releases
   ['releaseVersion', 'text'],
   ['downloadUrl', 'text'],

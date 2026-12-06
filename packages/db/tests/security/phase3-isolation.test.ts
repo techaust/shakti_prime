@@ -414,6 +414,7 @@ function argumentsOf(fn: string): SQL {
       sql`null`,
       sql`null`,
     ],
+    'app.finance_alert_counts()': [],
     'app.goods_receipt_post(uuid,jsonb)': [id(rec.receipt), sql`'[]'::jsonb`],
     'app.import_vendors_undo(smallint,uuid,uuid[])': [sql`1::smallint`, any(), sql`'{}'::uuid[]`],
     'app.purchase_order_for_print(uuid,integer)': [id(rec.order), sql`1`],
@@ -458,6 +459,11 @@ function argumentsOf(fn: string): SQL {
       sql`1::smallint`,
       sql`'matrix'`,
       sql`'{}'::text[]`,
+    ],
+    'app.tally_vouchers_reread(smallint,text,jsonb)': [
+      sql`1::smallint`,
+      sql`'matrix'`,
+      sql`'[]'::jsonb`,
     ],
     'app.tally_vouchers_write(smallint,text,jsonb)': [
       sql`1::smallint`,

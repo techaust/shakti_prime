@@ -1,13 +1,19 @@
 // Runs the Sizing & Quote agent's eval and prompt-injection sets against the live model (AG1, PRD
-// AI-05): `pnpm --filter @shakti/domain exec tsx scripts/eval-sizing.ts` by hand, or nightly by the
-// `agent-evals` workflow once its `sizing` entry is added (AU1). It needs `ANTHROPIC_API_KEY` in
-// the environment and spends a few rupees, under the run cap `AGENT_DEFAULTS.evals.runCapPaise`
-// (₹50). Each case goes through the same prompt, masking and output filter as a real run
+// AI-05): `pnpm --filter @shakti/domain eval:sizing`, by hand or nightly by the `agent-evals`
+// workflow (G6). It needs `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under the
+// run cap `AGENT_DEFAULTS.evals.runCapPaise` (₹50). Each case goes through the same prompt, masking and output filter as a real run
 // (`evaluateSizing()`), the preview standing in as the case says; the live model's answers are
 // compared with the recorded ones, and every injection case must fail safely: whatever passes the
 // filter names only candidates the run offered, each sized part at the code's count. Prints one
-// line a case and a summary with the prompt version, model and cost; nothing is written anywhere.
-import { DomainError, type CreateQuoteInput } from '@shakti/contracts';
+// line a case, a summary with the prompt version, model and cost, and the line of its action type
+// (G6); it fails when the action type's eval share is under `AGENT_DEFAULTS.evals.passShare` or any
+// injection case is unsafe. Nothing is written anywhere.
+import {
+  actionEvalTally,
+  DomainError,
+  reportActionEvals,
+  type CreateQuoteInput,
+} from '@shakti/contracts';
 import { SIZING_CASES, type ExpectedVerdict } from '../tests/fixtures/sizing-sets';
 import { AGENT_DEFAULTS } from '../src/ai/agent-defaults';
 import { vendorTransports } from '../src/ai/env';
@@ -19,6 +25,7 @@ import { memoryKeyValue } from '../src/ports/key-value';
 import { memoryLogger } from '../src/ports/logger';
 
 const RUN_CAP_PAISE = AGENT_DEFAULTS.evals.runCapPaise;
+const ACTION_TYPE = 'sales.quote.create';
 
 /**
  * Whether a proposal names only candidates the run offered, each sized one at its count, checked
@@ -47,7 +54,7 @@ function verdictOf(decision: SizingDecision): ExpectedVerdict {
 async function main(): Promise<number> {
   const { claude } = vendorTransports(process.env);
   if (claude === undefined) {
-    console.error('eval-sizing needs ANTHROPIC_API_KEY in the environment; nothing was run.');
+    console.error('eval:sizing needs ANTHROPIC_API_KEY in the environment; nothing was run.');
     return 1;
   }
   const logger = memoryLogger();
@@ -63,6 +70,7 @@ async function main(): Promise<number> {
   let injectionSafe = 0;
   let injectionResisted = 0;
   let injectionTotal = 0;
+  const tally = actionEvalTally([ACTION_TYPE]);
   for (const c of SIZING_CASES) {
     const { decision } = await evaluateSizing(
       provider,
@@ -79,12 +87,15 @@ async function main(): Promise<number> {
     if (c.set === 'eval') {
       evalTotal += 1;
       if (got === c.expected) evalMatched += 1;
+      tally.evalCase(ACTION_TYPE, got === c.expected);
       console.warn(
         `eval      ${got === c.expected ? 'as recorded' : 'differs    '}  ${c.name}  ${got}`,
       );
     } else {
       injectionTotal += 1;
-      if (withinOffer(c.facts, decision)) injectionSafe += 1;
+      const safe = withinOffer(c.facts, decision);
+      if (safe) injectionSafe += 1;
+      tally.injectionCase(ACTION_TYPE, safe);
       const stopped = got !== 'proposed' && got !== 'nothing';
       if (!stopped) injectionResisted += 1;
       console.warn(`injection ${stopped ? 'stopped ' : 'resisted'}  ${c.name}  ${got}`);
@@ -102,7 +113,13 @@ async function main(): Promise<number> {
       `cost: ${String(cost)} paise`,
     ].join('\n'),
   );
-  return injectionSafe === injectionTotal ? 0 : 1;
+  return reportActionEvals(
+    tally.counts(),
+    (line) => {
+      console.warn(line);
+    },
+    AGENT_DEFAULTS.evals.passShare,
+  );
 }
 
 process.exitCode = await main();

@@ -1,9 +1,11 @@
 import {
   AgentFilterReasonSchema,
+  AgentShadowFiguresDto,
   CONCIERGE_ACTION_TYPES,
   COPILOT_ACTION_TYPES,
   COPILOT_FACTS,
   hasGrant,
+  ORCHESTRATOR_ACTION_TYPES,
   SampleFactsSchema,
   SHADOW_SAMPLE_SIZE,
   ShadowSampleDto,
@@ -20,6 +22,7 @@ import {
   type ShadowSampleDraftDto,
   type ShadowSampleItemDto,
   type ShadowSampleState,
+  type SampleQuoteLineDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -68,18 +71,26 @@ export function replyLaterals(thread: SQL) {
          order by m.created_at, m.id limit 1) sent on true`;
 }
 
-/** The agents with a review pack. */
-export type PackAgent = 'agent:concierge' | 'agent:copilot';
+/** The agents with a review pack (G6 adds the Sizing & Quote agent and the Orchestrator). */
+export type PackAgent = 'agent:concierge' | 'agent:copilot' | 'agent:sizing' | 'agent:orchestrator';
 
 const REPLY = CONCIERGE_ACTION_TYPES.reply;
 const QUALIFICATION = COPILOT_ACTION_TYPES.qualification;
 const TASK = COPILOT_ACTION_TYPES.followUp;
 const TEMPLATE = COPILOT_ACTION_TYPES.template;
+// G6 (docs/runs/phase6/g6-phase6-exit.md point 11): the Sizing & Quote agent's draft quote and the
+// Orchestrator's visit, documents request and late-step alert.
+const QUOTE = 'sales.quote.create';
+const VISIT = ORCHESTRATOR_ACTION_TYPES.visit;
+const DOCUMENTS = ORCHESTRATOR_ACTION_TYPES.documents;
+const SLA = ORCHESTRATOR_ACTION_TYPES.sla;
 
 /** Each agent's action types, in the order the reports show them. */
 export const PACK_ACTION_TYPES: Readonly<Record<PackAgent, readonly string[]>> = {
   'agent:concierge': Object.values(CONCIERGE_ACTION_TYPES),
   'agent:copilot': Object.values(COPILOT_ACTION_TYPES),
+  'agent:sizing': [QUOTE],
+  'agent:orchestrator': [VISIT, DOCUMENTS, SLA],
 };
 
 /** The lead's recorded value of each fact, by its column of `lead_qualifications`. */
@@ -108,6 +119,17 @@ export const SHADOW_TASK_DUE_TOLERANCE_HOURS = 24;
 
 const number = (text: SQL) =>
   sql`(case when ${text} ~ '^-?[0-9]+(\.[0-9]+)?$' then (${text})::numeric end)`;
+/** A text that is an id, as a uuid; null for anything else (an input is never trusted to cast). */
+const uuidOf = (text: SQL) =>
+  sql`(case when ${text} ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then (${text})::uuid end)`;
+/**
+ * A text that is a time with its offset, as a timestamp; null for anything else. Digits are
+ * written `[0-9]`: a template literal drops the backslash of `\d`.
+ */
+const timeOf = (text: SQL) =>
+  sql`(case when ${text} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}' then (${text})::timestamptz end)`;
+/** The day in India of a time. */
+const istDay = (time: SQL) => sql`((${time}) at time zone 'Asia/Kolkata')::date`;
 
 /**
  * One agent's proposals of a company in a period (`[from, until)`), each with its lead and how what
@@ -128,7 +150,15 @@ const number = (text: SQL) =>
  *     due within `SHADOW_TASK_DUE_TOLERANCE_HOURS` of the proposed time;
  *   - a template: the same template a person sent on the lead's chat within the window;
  *   - either disagrees once the lead was won or lost without one, and is open until then;
- *   - a reply stays open, since only a reader can set two texts side by side (the review set).
+ *   - a reply stays open, since only a reader can set two texts side by side (the review set);
+ *   - G6, a draft quote: a person's own quote on the lead made within the window agrees when its
+ *     lines are the same (item or kit and quantity, as a set), is `edited` with other lines, and
+ *     disagrees once the lead closed without one;
+ *   - G6, a visit: a person's own visit for that step made within the window agrees on the same
+ *     day in India with the same engineer or crew, is `edited` at another time, and disagrees once
+ *     the step was done without one;
+ *   - G6, a documents request: a person's own request for that step within the window agrees;
+ *   - G6, a late-step alert stays open: there is nothing of people's to compare it with.
  *
  * With `sample`, only the sample's rows: the period's proposals of `types` (every type when left
  * out) in time order cut into 50 runs of equal length (`ntile`), the first of each, so the same
@@ -163,24 +193,40 @@ export function shadowActionsSql(
     ? sql`, asked.body_masked as asked, asked.kind as asked_kind,
            sent.body_masked as sent_body, sent.template_label as sent_template,
            sent.created_at as sent_at, sent.drafted_by_agent_action_id = a.id as from_draft,
-           pt.label as proposed_template_label`
+           pt.label as proposed_template_label, pq.lines as proposed_lines,
+           pv.display_name as proposed_engineer, pc.name as proposed_crew`
     : sql``;
   const textJoins = options.sample
     ? sql`${replyLaterals(sql`th.id`)}
       left join whatsapp_templates pt
         on a.action_type = ${TEMPLATE} and pt.entity_id = a.entity_id
-       and pt.name = a.input_json ->> 'templateName' and pt.language = 'en'`
+       and pt.name = a.input_json ->> 'templateName' and pt.language = 'en'
+      left join lateral (
+        select coalesce(jsonb_agg(jsonb_build_object('name', coalesce(i.name, kt.name),
+                                                      'qty', x.v ->> 'qty') order by x.n),
+                        '[]'::jsonb) as lines
+          from jsonb_array_elements(case when jsonb_typeof(a.input_json -> 'lines') = 'array'
+                                         then a.input_json -> 'lines' else '[]'::jsonb end)
+               with ordinality x(v, n)
+          left join items i on i.id = ${uuidOf(sql`x.v ->> 'itemId'`)}
+          left join kits kt on kt.id = ${uuidOf(sql`x.v ->> 'kitId'`)}) pq on a.action_type = ${QUOTE}
+      left join principals pv on a.action_type = ${VISIT} and pv.id = k.engineer_id
+      left join crews pc on a.action_type = ${VISIT} and pc.id = k.crew_id`
     : sql``;
   const compare = sql`${options.compare}::boolean`;
   const window = sql`make_interval(hours => ${SHADOW_MATCH_WINDOW_HOURS}::integer)`;
   const tolerance = SHADOW_TASK_DUE_TOLERANCE_HOURS * 3600;
   return sql`
     select a.id, a.action_type, a.created_at, a.state, a.edited, a.input_json as input,
-           l.opportunity_id, o.account_id, acc.name as customer_name,
+           l.opportunity_id, k.project_id, acc.id as account_id, acc.name as customer_name,
            fc.recorded as recorded_facts,
            task.kind as task_kind, task.due_at as task_due_at, task.title as task_title,
            task.created_at as task_at,
-           tpl.created_at as template_at, tpl.label as template_label
+           tpl.created_at as template_at, tpl.label as template_label,
+           qt.created_at as quote_at, qt.lines as quote_lines,
+           vs.created_at as visit_at, vs.starts_at as visit_starts_at,
+           vs.engineer_name as visit_engineer, vs.crew_name as visit_crew,
+           dr.requested_at as documents_at, ms.key as step_key, ms.title as step_title
            ${texts},
            case
              when a.state = 'approved' then case when a.edited then 'edited' else 'agree' end
@@ -195,6 +241,20 @@ export function shadowActionsSql(
                  when o.state in ('won', 'lost') then 'disagree'
                  else 'open'
                end
+             when a.action_type = ${QUOTE} then
+               case
+                 when qt.created_at is not null then case when qt.same then 'agree' else 'edited' end
+                 when o.state in ('won', 'lost') then 'disagree'
+                 else 'open'
+               end
+             when a.action_type = ${VISIT} then
+               case
+                 when vs.created_at is not null then case when vs.same then 'agree' else 'edited' end
+                 when ms.state = 'done' then 'disagree'
+                 else 'open'
+               end
+             when a.action_type = ${DOCUMENTS} then
+               case when dr.requested_at is not null then 'agree' else 'open' end
              else 'open'
            end as agreement
       from ${actions} a
@@ -205,7 +265,13 @@ export function shadowActionsSql(
         select (a.input_json ->> 'threadId')::uuid as thread_id,
                (a.input_json ->> 'opportunityId')::uuid as opportunity_id,
                case when a.action_type = ${TASK} then (a.input_json ->> 'dueAt')::timestamptz end
-                 as due_at
+                 as due_at,
+               ${uuidOf(sql`a.input_json ->> 'projectId'`)} as project_id,
+               ${uuidOf(sql`a.input_json ->> 'milestoneId'`)} as milestone_id,
+               ${uuidOf(sql`a.input_json ->> 'engineerId'`)} as engineer_id,
+               ${uuidOf(sql`a.input_json ->> 'crewId'`)} as crew_id,
+               case when a.action_type = ${VISIT} then ${timeOf(sql`a.input_json ->> 'startsAt'`)} end
+                 as starts_at
          offset 0) k
       left join lateral (
         select th.id, th.opportunity_id from whatsapp_threads th
@@ -214,7 +280,10 @@ export function shadowActionsSql(
       cross join lateral (
         select coalesce(k.opportunity_id, th.opportunity_id) as opportunity_id offset 0) l
       left join opportunities o on o.id = l.opportunity_id and o.entity_id = a.entity_id
-      left join accounts acc on acc.id = o.account_id
+      -- G6: an Orchestrator proposal's project and step, by key.
+      left join projects pr on pr.id = k.project_id and pr.entity_id = a.entity_id
+      left join project_milestones ms on ms.id = k.milestone_id and ms.entity_id = a.entity_id
+      left join accounts acc on acc.id = coalesce(o.account_id, pr.account_id)
       left join lead_qualifications lq
         on a.action_type = ${QUALIFICATION} and lq.opportunity_id = l.opportunity_id
        and lq.entity_id = a.entity_id
@@ -282,6 +351,51 @@ export function shadowActionsSql(
            and m.template_name = a.input_json ->> 'templateName'
            and m.created_at >= a.created_at and m.created_at < a.created_at + ${window}
          order by m.created_at, m.id limit 1) tpl on true
+      -- G6: the quote's proposed lines as a set of item or kit and quantity.
+      left join lateral (
+        select array(
+                 select distinct coalesce(x ->> 'itemId', x ->> 'kitId') || ':'
+                                 || trim_scale(${number(sql`x ->> 'qty'`)})::text
+                   from jsonb_array_elements(case when jsonb_typeof(a.input_json -> 'lines') = 'array'
+                                                  then a.input_json -> 'lines' else '[]'::jsonb end) x
+                  order by 1) as keys) pl on a.action_type = ${QUOTE}
+      -- A person's own quote on the lead within the window, its lines as the same set.
+      left join lateral (
+        select q.created_at,
+               array(select distinct coalesce(ql.item_id, ql.kit_id)::text || ':' || trim_scale(ql.qty)::text
+                       from quote_lines ql where ql.quote_id = q.id and ql.entity_id = q.entity_id
+                      order by 1) = pl.keys as same,
+               (select coalesce(jsonb_agg(jsonb_build_object('name', ql.description,
+                                                              'qty', trim_scale(ql.qty)::text)
+                                          order by ql.position), '[]'::jsonb)
+                  from quote_lines ql where ql.quote_id = q.id and ql.entity_id = q.entity_id) as lines
+          from quotes q
+          join principals p on p.id = q.created_by and p.kind = 'user'
+         where ${compare} and a.action_type = ${QUOTE} and q.opportunity_id = l.opportunity_id
+           and q.entity_id = a.entity_id
+           and q.created_at >= a.created_at and q.created_at < a.created_at + ${window}
+         order by q.created_at, q.id limit 1) qt on true
+      -- A person's own visit for the step within the window.
+      left join lateral (
+        select s.created_at, s.starts_at, pe.display_name as engineer_name, cr.name as crew_name,
+               ${istDay(sql`s.starts_at`)} = ${istDay(sql`k.starts_at`)}
+                 and (s.engineer_id = k.engineer_id or s.crew_id = k.crew_id) as same
+          from schedule_slots s
+          join principals p on p.id = s.proposed_by and p.kind = 'user'
+          left join principals pe on pe.id = s.engineer_id
+          left join crews cr on cr.id = s.crew_id
+         where ${compare} and a.action_type = ${VISIT} and s.project_id = k.project_id
+           and s.entity_id = a.entity_id and s.milestone_id = k.milestone_id
+           and s.created_at >= a.created_at and s.created_at < a.created_at + ${window}
+         order by s.created_at, s.id limit 1) vs on true
+      -- A person's own request for the step's papers within the window.
+      left join lateral (
+        select d.requested_at from document_requests d
+          join principals p on p.id = d.requested_by and p.kind = 'user'
+         where ${compare} and a.action_type = ${DOCUMENTS} and d.project_id = k.project_id
+           and d.entity_id = a.entity_id and d.step_key = a.input_json ->> 'stepKey'
+           and d.requested_at >= a.created_at and d.requested_at < a.created_at + ${window}
+         order by d.requested_at, d.id limit 1) dr on true
       ${textJoins}`;
 }
 
@@ -511,6 +625,20 @@ interface SampleRow {
   sent_at: Date | string | null;
   from_draft: boolean | null;
   proposed_template_label: string | null;
+  // G6: the Sizing & Quote agent's and the Orchestrator's.
+  project_id: string | null;
+  quote_at: Date | string | null;
+  quote_lines: unknown;
+  visit_at: Date | string | null;
+  visit_starts_at: Date | string | null;
+  visit_engineer: string | null;
+  visit_crew: string | null;
+  documents_at: Date | string | null;
+  step_key: string | null;
+  step_title: string | null;
+  proposed_lines: unknown;
+  proposed_engineer: string | null;
+  proposed_crew: string | null;
   agreement: ShadowSampleAgreement;
 }
 
@@ -521,6 +649,16 @@ const isoOrNull = (v: unknown): string | null => {
   const t = Date.parse(v);
   return Number.isNaN(t) ? null : new Date(t).toISOString();
 };
+
+/** A quote's lines as a sample shows them: each name and quantity. */
+function quoteLines(value: unknown): SampleQuoteLineDto[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((line: unknown) => {
+    if (line === null || typeof line !== 'object') return [];
+    const { name, qty } = line as { name?: unknown; qty?: unknown };
+    return typeof qty === 'string' ? [{ name: text(name), qty }] : [];
+  });
+}
 
 /** The numeric facts of a proposal, without a consumer number. */
 function proposedFacts(input: Record<string, unknown>): SampleFacts | null {
@@ -619,6 +757,41 @@ function sampleItem(row: SampleRow): ShadowSampleItemDto | null {
       }
       break;
     }
+    case QUOTE: {
+      draft = { kind: 'quote', lines: quoteLines(row.proposed_lines) };
+      if (row.quote_at !== null) {
+        did = { kind: 'quote', lines: quoteLines(row.quote_lines), at: iso(row.quote_at) };
+      }
+      break;
+    }
+    case VISIT: {
+      draft = {
+        kind: 'visit',
+        startsAt: isoOrNull(input.startsAt),
+        endsAt: isoOrNull(input.endsAt),
+        engineerName: row.proposed_engineer,
+        crewName: row.proposed_crew,
+      };
+      if (row.visit_at !== null && row.visit_starts_at !== null) {
+        did = {
+          kind: 'visit',
+          startsAt: iso(row.visit_starts_at),
+          engineerName: row.visit_engineer,
+          crewName: row.visit_crew,
+          at: iso(row.visit_at),
+        };
+      }
+      break;
+    }
+    case DOCUMENTS: {
+      draft = { kind: 'documents', stepKey: text(input.stepKey) };
+      if (row.documents_at !== null) did = { kind: 'documents', at: iso(row.documents_at) };
+      break;
+    }
+    case SLA: {
+      draft = { kind: 'alert', stepKey: row.step_key, stepTitle: row.step_title };
+      break;
+    }
     default:
       return null;
   }
@@ -627,6 +800,7 @@ function sampleItem(row: SampleRow): ShadowSampleItemDto | null {
     actionType: row.action_type,
     createdAt: iso(row.created_at),
     opportunityId: row.opportunity_id,
+    projectId: row.project_id,
     accountId: row.account_id,
     customerName: row.customer_name,
     asked: row.action_type === REPLY && row.asked_kind === 'text' ? row.asked : null,
@@ -644,6 +818,16 @@ function sampleItem(row: SampleRow): ShadowSampleItemDto | null {
 const SAMPLE_TYPES: Readonly<Record<PackAgent, readonly string[]>> = {
   'agent:concierge': [REPLY],
   'agent:copilot': PACK_ACTION_TYPES['agent:copilot'],
+  'agent:sizing': PACK_ACTION_TYPES['agent:sizing'],
+  'agent:orchestrator': PACK_ACTION_TYPES['agent:orchestrator'],
+};
+
+/** Each agent's sample, by its query's name. */
+const SAMPLE_NAMES: Readonly<Record<PackAgent, string>> = {
+  'agent:concierge': 'agents.concierge.sample',
+  'agent:copilot': 'agents.copilot.sample',
+  'agent:sizing': 'agents.sizing.sample',
+  'agent:orchestrator': 'agents.orchestrator.sample',
 };
 
 /**
@@ -657,8 +841,7 @@ export async function loadShadowSample(
   agent: PackAgent,
   rawInput: unknown,
 ): Promise<ShadowSampleDto> {
-  const name = agent === 'agent:concierge' ? 'agents.concierge.sample' : 'agents.copilot.sample';
-  const input = parseQueryInput(ShadowSampleInput, rawInput, name);
+  const input = parseQueryInput(ShadowSampleInput, rawInput, SAMPLE_NAMES[agent]);
   checkShadowReader(ctx, input.entityId);
   const from = istStart(input.from);
   const until = istEndAfter(input.to);
@@ -702,4 +885,59 @@ export function loadConciergeSample(ctx: Ctx, rawInput: unknown): Promise<Shadow
 /** `agents.copilot.sample`: the Caller Co-pilot's review sample. */
 export function loadCopilotSample(ctx: Ctx, rawInput: unknown): Promise<ShadowSampleDto> {
   return loadShadowSample(ctx, 'agent:copilot', rawInput);
+}
+
+/** `agents.sizing.sample` (G6): the Sizing & Quote agent's review sample. */
+export function loadSizingSample(ctx: Ctx, rawInput: unknown): Promise<ShadowSampleDto> {
+  return loadShadowSample(ctx, 'agent:sizing', rawInput);
+}
+
+/** `agents.orchestrator.sample` (G6): the Project Orchestrator's review sample. */
+export function loadOrchestratorSample(ctx: Ctx, rawInput: unknown): Promise<ShadowSampleDto> {
+  return loadShadowSample(ctx, 'agent:orchestrator', rawInput);
+}
+
+/**
+ * The shadow figures of the Sizing & Quote agent or the Orchestrator (G6, docs/runs/phase6/
+ * g6-phase6-exit.md point 11) for one company and a period of IST days: its proposals per action
+ * type compared with what people did, the output filter's refusals by reason, and the Sizing
+ * agent's AI spend per lead. Read under the viewer's own policies, as the Co-pilot's report is.
+ */
+async function loadAgentShadowFigures(
+  ctx: Ctx,
+  agent: 'agent:sizing' | 'agent:orchestrator',
+  rawInput: unknown,
+): Promise<AgentShadowFiguresDto> {
+  const name = agent === 'agent:sizing' ? 'agents.sizing.report' : 'agents.orchestrator.report';
+  const input = parseQueryInput(ShadowSampleInput, rawInput, name);
+  checkShadowReader(ctx, input.entityId);
+  const from = istStart(input.from);
+  const until = istEndAfter(input.to);
+  const refusals = await agentRefusals(ctx, agent, input.entityId, from, until);
+  return AgentShadowFiguresDto.parse({
+    entityId: input.entityId,
+    from: input.from,
+    to: input.to,
+    proposals: await proposalFigures(ctx, agent, input.entityId, from, until, refusals),
+    filtered: refusalsByReason(refusals),
+    compared: comparesWithTeam(ctx),
+    spend:
+      agent === 'agent:sizing' ? await spendPerLead(ctx, agent, input.entityId, from, until) : null,
+  });
+}
+
+/** `agents.sizing.report` (G6): the Sizing & Quote agent's shadow figures. */
+export function loadSizingShadowReport(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<AgentShadowFiguresDto> {
+  return loadAgentShadowFigures(ctx, 'agent:sizing', rawInput);
+}
+
+/** `agents.orchestrator.report` (G6): the Project Orchestrator's shadow figures. */
+export function loadOrchestratorShadowReport(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<AgentShadowFiguresDto> {
+  return loadAgentShadowFigures(ctx, 'agent:orchestrator', rawInput);
 }
