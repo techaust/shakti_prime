@@ -1,7 +1,7 @@
 seat: 3
-max_agents: 2
-updated: 05-12-2026 17:15 UTC
-note: FINISH (owner, 05-12-2026 08:10 UTC): finish the lanes now open, then idle. No new lanes are added except the reviews, fix rounds and preps of the eight items in flight (G3, G4, G5, G6, TC4, the chief filter fix, #391, #392). When the lead writes END OF DAY, stop. Protocol v2.1 (seats/readme.md).
+max_agents: 0
+updated: 06-12-2026 07:35 UTC
+note: END OF DAY (lead, 06-12-2026 07:35 UTC): the push of 01-12 to 07-12-2026 is closed. Every item in flight has merged (G6 #397, G5 #398 last). No lane is open and none will be added: start no agent, stop any running one after its push, and close this session. The next lead session starts with "start the day" and briefs the seats afresh. Protocol v2.1 (seats/readme.md).
 
 lane: 276
 role: prep
