@@ -116,6 +116,7 @@ Two of the six exit-gate items are met (the security suite and the tooling); the
 ## Open follow-ups
 | Follow-up | Phase / slice |
 |---|---|
+| The group's progress page, [progress-for-client](13-client-packs/progress-for-client.md), was last updated 07-10-2026 and describes Phase 1 only: it is to be replaced in plain words with what is built through Phase 6, what Phase 7 leaves and what the group must do, before the owner next shares it | The next lead session |
 | Lighthouse does not run on the PC: its own launcher and Playwright's full Chromium cannot start a browser there (`spawn UNKNOWN`), and the headless shell and Edge crash under it (`TARGET_CRASHED`); CI runs it on every pull request, and the PC measures the same vitals under its mobile conditions with Playwright (25-11-2026) | tooling / any slice |
 | `maskForModel` masks 50,000 characters in under 500 ms (`packages/contracts/src/masking/model-text.test.ts`) failed once at 561 ms while the PC ran the rest of `integrate.sh`, and passed on the rerun: a timing bound that a loaded 8 GB PC can miss (25-11-2026) | 1 / any slice |
 | The journeys' seed gives the Lead Converter customers a phone of five random digits and a fixed ending (`apps/web/e2e/setup/converting.ts`), so two converters can draw the same number and `crm.lead.create` refuses the second as held by a colleague; it stopped #292's desktop-dark seed once and passed on the rerun: a number unique per project and lead removes it (25-11-2026) | 1 / any slice |
