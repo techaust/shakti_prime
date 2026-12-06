@@ -7,7 +7,7 @@ Shakti Prime is a single **Business Operating System** on `shaktiprime.com` that
 
 This document is the architecture and product blueprint.
 
-**Status:** approved by the owner on 26-09-2026; Phase 0 closed on 29-09-2026 by the owner's decision and Phase 1 is under way. What is built so far is in [STATUS](10-status.md); terms are explained in the [glossary](12-glossary.md).
+**Status:** approved by the owner on 26-09-2026; Phase 0 closed on 29-09-2026 by the owner's decision; Phases 1 and 2 closed on their engineering work, Phases 3 to 6 are built and wait for the owner's gate decisions, and Phase 7 is under way. What is built so far is in [STATUS](10-status.md); terms are explained in the [glossary](12-glossary.md).
 
 **Contents:** [0. Context](#0-context) · [1. Key decisions](#1-key-decisions) · [2. Feature scope](#2-feature-scope) · [3. Guiding principles](#3-guiding-principles) · [4. System architecture](#4-system-architecture) · [5. Technology stack](#5-technology-stack) · [6. Multi-entity model](#6-multi-entity-model--data-architecture) · [7. Security, access & compliance](#7-security-access--compliance) · [8. Functional modules](#8-functional-modules) · [9. AI layer](#9-ai-layer) · [10. Integrations](#10-integrations) · [11. UX & design system](#11-ux--design-system) · [12. Reliability & operations](#12-reliability--operations) · [13. Operating cost](#13-operating-cost-estimate-monthly-at-full-volume) · [14. Roadmap & effort](#14-roadmap--effort) · [15. Rollout](#15-rollout--change-management) · [16. Edge cases](#16-edge-cases) · [17. Verification strategy](#17-verification-strategy) · [18. Risk register](#18-risk-register) · [19. Phase 0 deliverables](#19-phase-0-deliverables) · [20. Claude Code tooling](#20-claude-code-tooling)
 

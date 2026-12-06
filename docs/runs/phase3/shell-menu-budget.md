@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which menu entries a person sees follows their permissions |
 | Usage | briefed at lead 5h 0 %, wk 42 %, 01-12-2026 14:40 UTC |
-| State | briefed |
-| Next step | build (seat 4), review (seat 2) |
+| State | merged (#352) on 02-12-2026 |
+| Next step | none |
 
 ## Brief
 Every menu entry a slice adds raises the first-load JavaScript of every staff page, because the client shell (`apps/web/src/components/shell/app-shell.tsx`, `'use client'`) imports `NAV_ITEMS` from `apps/web/src/nav.ts`: the whole table, every entry's `lucide-react` icon, its permissions and groups, ships to the browser on every page. So each merge changes `apps/web/js-budget.json` and waits for the owner's `checks-ok` (STATUS's open follow-up; DECISIONS 01-12-2026, D8). Take the table out of the client bundle, with the menu looking and behaving exactly as today.

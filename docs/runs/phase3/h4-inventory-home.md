@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the valuation report and every report's values behind `finance.cost.read` and `procurement.rate.read`, audited exports |
 | Usage | brief drafted in a brief lane (slot 2), Opus 5.5 at high, 01-12-2026 14:20 UTC; built by a build lane in the lead's cloud VM, Opus 5.5 at high, from 03-12-2026; fix round by a build lane in the lead's cloud VM, Opus 5.5 at high, 03-12-2026 |
-| State | fixes done (03-12-2026); the lead reads the diff and integrates |
-| Next step | a build lane once the push's cap allows (8 built and unmerged); the screens wait for D2 |
+| State | merged (#387) on 05-12-2026 |
+| Next step | none |
 
 ## Brief
 **The lead, 01-12-2026:** RP1a (`feat/rp1a-reports`, building) owns the Download on `/inventory/valuation` through its `reports.report.export` command. H4 does not add an Export to that page: point 6 is only the index's entry for holders of `finance.cost.read`. Every other point stands as written.

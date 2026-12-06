@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a new permission, row security on staff attendance, an approval that must never be one's own, and a state machine; no money and no cost figure |
 | Usage | brief drafted 01-12-2026 14:20 UTC by a brief lane (Opus 5.5 at high); build lane 02-12-2026 from 07:20 UTC to the early check 08:40 UTC, and from 08:45 to done 10:40 UTC; fix round from 11:00 to 12:40 UTC (Opus 5.5 at high, seat's own account) |
-| State | prepped (02-12-2026) against `main` `cbff63f3d`: every `integrate.sh` part, the journeys and the Linux baselines of the three projects; `main` has since moved (J7, RP1a), so a re-take moves the migrations to 0345 to 0348 |
-| Next step | the build lane opens once F4 has merged and the cap allows; the builder takes main in by a merge commit first |
+| State | merged (#364) on 02-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase5 §7.4](../../03-roadmap-appendix/phase5.md#74-hr2-attendance-review-and-regularisation) as written, with PRD HR-01's criteria: a check-in outside the geofence is recorded with its distance and marked for review (F4's side), and a regularisation request changes attendance only once approved (this slice's). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands).

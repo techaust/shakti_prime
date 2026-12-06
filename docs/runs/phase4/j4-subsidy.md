@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): subsidy gates on a regulated scheme, the sanctioned load locked |
 | Usage | briefed 28-11-2026, started 30-11-2026 (Opus 5.5 at high, the seat's own account) |
-| State | prepped for integration against `main` `c17dedb5` (FN4 #337, H3 #343, D2 #347): migrations 0317 and 0318, every check part and the three projects' baselines green (01-12-2026) |
-| Next step | the lead checks the merge and opens the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`) |
+| State | merged (#357) on 02-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase4 §7.1](../../03-roadmap-appendix/phase4.md#71-j4-pm-surya-ghar-and-subsidy-gates) as written, with question 3 (a) (portal and DISCOM steps entered by hand: no scraping, no portal API) and question 5 (a) (DCR serials are J8's; until then `material.delivered` checks the items' DCR flags). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:

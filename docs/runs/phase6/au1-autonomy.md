@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): agents executing commands on their own, and a restricted table of prompts and answers |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), started 30-11-2026 06:40 UTC, early check 30-11-2026 08:30 UTC, done 30-11-2026 13:40 UTC (Opus 5.5 at high throughout) |
-| State | done |
-| Next step | the lead's review and integration |
+| State | merged (#351) on 02-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase6 §5 AU1](../../03-roadmap-appendix/phase6.md#5-slices-in-detail) as written, with questions 1, 5, 6 and 7 as decided. The runtime is `packages/domain/src/ai` (`runtime.ts`, `config.ts`, `action-types.ts`, `agent-defaults.ts`); proposals go through the Agent Inbox and its machines. Points the design leaves to you, settled here:

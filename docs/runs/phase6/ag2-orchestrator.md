@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent that may act on its own, the scheduling of customers' visits and requests to customers, untrusted text in a prompt |
 | Usage | briefed 01-12-2026 14:15 UTC by a subagent of the lead's cloud session (Opus 5.5 at high); built from 03-12-2026 by a builder agent in the lead's cloud VM (Opus 5.5 at high) |
-| State | fixes 2 03-12-2026 (the re-check's open points answered; no further re-check); briefed (the lead read it 01-12-2026: points 1 to 9 marked lead to confirm are confirmed; point 10: the live eval script line and the `agent-evals.yml` line are left to G6, so this slice changes no checks file) |
-| Next step | the build lane opens once AU1 and J7 have merged; the builder takes main in by a merge commit first |
+| State | merged (#380) on 04-12-2026 |
+| Next step | none |
 
 ## Brief
 **The lead, 01-12-2026:** the two questions for the owner are built as their recommended options, (a) each: the SLA days as one named default in `AGENT_DEFAULTS.orchestrator` (with the workshop item PROJ-5 named in the report), and approving a visit suggestion only proposes it (`projects.slot.propose`), so a person still confirms each visit. Leave the live eval script line and the `agent-evals.yml` line to G6.

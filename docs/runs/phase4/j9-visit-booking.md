@@ -6,8 +6,8 @@
 | Runs on | the lead's cloud VM, as an agent of the lead session (owner, 29-11-2026: agents in the lead session as well as the seats overnight) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent tool that acts on customer chat, and messages to customers |
 | Usage | briefed 29-11-2026 21:30 UTC; builder on Opus 5.5 at high effort (started 21:35 UTC, early check 23:00 UTC, done 30-11-2026, the lead's cloud VM); ahead-prep after D2 on Opus 5.5 at high effort (01-12-2026, an agent of the lead's cloud session) |
-| State | fixes |
-| Next step | the lead: the fixes' review, the journeys and their Linux baselines, integration |
+| State | merged (#354) on 02-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase4 §8.2](../../03-roadmap-appendix/phase4.md#82-j9-visit-booking-and-the-customers-messages) as written, on J5's slots and finder (`packages/domain/src/projects/schedule.ts`, `projects.slot.propose` and `.confirm`). Points the design leaves to you, settled here:

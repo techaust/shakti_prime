@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | briefed 30-11-2026 06:45 UTC; builder on Opus 5.5 at high effort (the seat's own account), stopped blocked and started again on the lead's answer 30-11-2026; done 30-11-2026 on Opus 5.5 at high effort |
-| State | fixes done (lane 223) |
-| Next step | the lead: re-check, journeys and Linux baselines, integration |
+| State | merged (#376) on 04-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase7 §4 HP1](../../03-roadmap-appendix/phase7.md#4-slices-in-detail) with question 5 as decided. Points settled here:

@@ -68,8 +68,8 @@ Dotted edges are planned. The domain defines the `KeyValue` port (`packages/doma
 | Component | Runtime | Host |
 |---|---|---|
 | `apps/web` | Next.js server actions, route handlers, QStash-triggered workers | Vercel, functions pinned to `bom1` beside the database |
-| apps/field (planned, Phase 4) | Expo Android app | Google Play (EAS Build/Update) |
-| apps/voice-agent (planned, Phase 2) | LiveKit Agents worker (Node) | LiveKit Cloud Agents hosting, India region |
+| `apps/field` (Phase 4) | Expo Android app | Google Play (EAS Build/Update) |
+| `apps/voice-agent` (Phase 2) | LiveKit Agents worker (Node) | LiveKit Cloud Agents hosting, India region |
 | `apps/tally-connector` (Phase 5) | Node Windows service, a single executable run by WinSW | Client PC beside Tally |
 | Database | Postgres 17 with RLS, pg_trgm, pg_cron, partitions (pgvector with the Knowledge Vault) | Supabase (ADR 0002) |
 | Queue | QStash; Upstash Workflow joins when a flow needs it ([ADR 0005](adr/0005-transactional-outbox-qstash-workflow.md)) | Upstash |
@@ -335,7 +335,7 @@ Built (AI0): the runtime, the provider wrapper and the Agent Inbox. Built (A1): 
 
 ## 12. Cross-cutting
 - **Configuration:** environment variables in Vercel (EAS from Phase 4, the connector's encrypted local config from Phase 5). A hosted runtime refuses to start while `productionConfigProblems()` in `apps/web/src/auth/deps.ts` (run from `instrumentation.ts`) reports a missing variable, a published or short secret, a Turnstile test key, a non-https address or a mail setting the environment does not allow.
-- **Feature flags (planned, Phase 4):** a `feature_flags` table with per-entity and per-role overrides, read through one helper (DATABASE §6.10; ROADMAP §11 uses them for rollout). The permission `admin.flags.write` exists; the table comes with the field app, whose `/me` returns the flags (API §3.1).
+- **Feature flags:** a `feature_flags` table with per-entity and per-role overrides, read through one helper (DATABASE §6.10; ROADMAP §11 uses them for rollout), set by `admin.flags.write` through `packages/domain/src/commands/admin/set-feature-flag.ts`; the field app's `/me` returns them (API §3.1).
 - **Error reporting:** Sentry (`@sentry/nextjs`) in the web app, in the group's US-region organisation, with personal data removed before an event is sent (ADR 0015).
   - On the server and the edge it starts in `instrumentation.ts`, which also reports every unhandled request error with its request id; in the browser a small loader fetches the SDK when the page is first idle, so no page's first load carries it.
   - `sendDefaultPii` is off; every event, transaction and breadcrumb passes `apps/web/src/observability/sentry-scrub.ts`, which applies the logger's redaction (`@shakti/domain/redaction`), keeps no cookie, header, query string or body, names the person by principal id only and keeps the principal and request ids as the only tags.

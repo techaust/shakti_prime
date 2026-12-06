@@ -19,10 +19,10 @@ This file tells any coding agent (Claude Code, or any other tool that reads `AGE
 6. **Report honestly.** Say what was verified and how. If tests fail or a step was skipped, say so with the output.
 
 ## 3. Repository layout and import fences
-The planned layout (blueprint §5); the apps marked planned are created in the phase that needs them.
+The layout (blueprint §5), each app created in the phase that needed it.
 ```
 apps/web              Next.js App Router: (public), (bos), /api/v1
-apps/field            Expo Android app for field staff (planned, Phase 4)
+apps/field            Expo Android app for field staff (Phase 4)
 apps/tally-connector  Windows service (Node) that reads Tally and pushes to the BOS (Phase 5)
 apps/voice-agent      LiveKit Agents worker: live voice Teach and Ask over /api/v1 (Phase 2)
 packages/domain       commands, state machines, calculators, tax engine (no framework imports)
@@ -221,7 +221,7 @@ Tests live next to the code (`*.test.ts`, `*.test.tsx` for components) except th
 - Branches: `feat/<area>-<short-name>`, `fix/<area>-<short-name>`, `docs/<name>`, `spike/<name>`, `chore/<name>`, `phase-<n>/<name>`.
 - Conventional commits: `feat(sales): confirm sales order command`. One logical change per commit.
 - PR description: the [pull-request template](.github/pull_request_template.md) (what it changes, migrations, the definition of done of §10, the checks run, what the owner must do), with screenshots for UI.
-- Merging: `.github/workflows/automerge.yml` merges a PR into `main` with a merge commit once CI passes on its latest commit with the `main` it merges onto (when `main` has moved, the workflow takes `main` into the branch and tests it again), when the PR is open, not a draft, from this repository, not labelled `hold`, and by the owner or a Dependabot minor or patch bump; it then deletes the branch and runs CI on `main`. Nobody pushes to `main` directly or merges by hand, a slice branches from `main` after the previous PR has merged, and a Dependabot major waits for the owner's review.
+- Merging: `.github/workflows/automerge.yml` merges a PR into `main` with a merge commit once CI passes on its latest commit with the `main` it merges onto (when `main` has moved, the workflow takes `main` into the branch and tests it again), when the PR is open, not a draft, from this repository, not labelled `hold`, and by the owner or a Dependabot minor or patch bump, and, when it touches an agent's eval path (`EVAL_PATHS`), once an *Agent evals* run on its tested commit has passed; it then deletes the branch and runs CI on `main`. Nobody pushes to `main` directly or merges by hand, a slice branches from `main` after the previous PR has merged, and a Dependabot major waits for the owner's review.
 - Changes to the checks: a PR that changes `.github/`, any `turbo.json`, a vitest or Playwright config, `eslint.config.mjs`, `.gitleaksignore`, `pnpm-workspace.yaml`, `js-budget.json`, `lighthouserc.json`, an agent's prompt (`packages/domain/src/ai/**/prompt.ts`), its eval or injection set (`packages/domain/tests/fixtures/*-sets.ts`), `agent-defaults.ts`, `provider.ts` or `models.ts` of `packages/domain/src/ai`, a live eval script (`packages/domain/scripts/eval-*.ts`) or the `scripts` of a `package.json` runs CI as usual but merges itself only after the owner adds the label `checks-ok`, which a later push takes off unless it only took `main` into the branch, without a conflict, for every checks file (and every `scripts` key) the PR changes; every other PR still merges itself on green ([DECISIONS](docs/11-decisions.md)). Only the owner adds `checks-ok`, never the lead session or an agent.
 - Never commit secrets, `.env*` files, production data or recordings. A gitleaks secret scan over the history and `pnpm audit` run in CI.
 

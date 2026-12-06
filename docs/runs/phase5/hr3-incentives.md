@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2.1) or the lead's session; the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money owed to people, released by Tally receipts, row security on pay figures, a platform-only key |
 | Usage | briefed 01-12-2026 by a subagent of the lead's cloud session (Opus 5.5 at high); built 02-12-2026 (early check and done) by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high); fix round 02-12-2026 by the slice builder, a subagent of the lead's cloud session (Opus 5.5 at high) |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
-| Next step | the build lane opens once TC3 has merged; the builder takes main in by a merge commit first |
+| State | merged (#365) on 03-12-2026 |
+| Next step | none |
 
 ## Brief
 **The lead, 01-12-2026:** the four questions for the owner are the client's (STATUS's list for the client pack). Build each as its recommended option, as a named default in `WORKSHOP_DEFAULTS` where it is a value, and name each in the report; the owner or the client may change them later in one place.

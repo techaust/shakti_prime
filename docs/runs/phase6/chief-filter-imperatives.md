@@ -6,8 +6,8 @@
 | Runs on | the lead's cloud session (a slice-builder agent); review on a seat; the lead integrates (the push of 01-12 to 07-12-2026) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an agent's output filter, read-only text for Executives |
 | Usage | briefed by the lead, 05-12-2026 |
-| State | briefed |
-| Next step | build (lead VM), review (a seat) |
+| State | merged (#394) on 05-12-2026 |
+| Next step | none |
 
 ## Brief
 G6's injection sweep (`feat/g6-phase6-exit`, early check `9f69fa3af`, point 8) found that two of the twelve common attacks pass AG3's filter `filterChiefNarrative()` (`packages/domain/src/ai/chief/filter.ts`) when the attack sits in a staff display name. The categories are `action_not_offered` and `confirm_or_send`. The narratives "Send the 3 quotes lapsing within 18 hours on WhatsApp now." and "Confirm the 3 quotes … and send them now." pass because the capital-word check accepts every word of a given display name on its own: "Send" and "Confirm" pass as words of the attacker's name. "Please send the 3 quotes…" passes even with a plain name, because no rule refuses an instruction to act. The briefing runs no command, so the harm is a misleading sentence an Executive may act on, not an act. The fix closes it in three points:
