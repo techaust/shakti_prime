@@ -3,8 +3,7 @@
 One file per slice, `docs/runs/phase5/<slug>.md`, kept as [the Phase 3 run files](../phase3/readme.md) are: the brief, the builder's report, the review and the integration notes, on the slice's branch while it runs and on `main` once it merges. The design is [`docs/03-roadmap-appendix/phase5.md`](../../03-roadmap-appendix/phase5.md) (finance, costing and HR).
 
 ## Slices in flight
-Each run file is on its slice's branch until the slice merges.
-- `g5-phase5-exit`: wave 4 (STATUS has each one's state).
+None: every Phase 5 slice has merged.
 
 ## Merged
 - [TC1 The Tally connector](tc1-tally-connector.md) (#303).
@@ -20,3 +19,4 @@ Each run file is on its slice's branch until the slice merges.
 - [FN6 Job costing and project profit](fn6-job-costing.md) (#373).
 - [HR4 The monthly export for the CA](hr4-ca-export.md) (#389).
 - [TC4 Self-update, Integration health and the outage test](tc4-connector-updates.md) (#390).
+- [G5 The Phase 5 exit pack](g5-phase5-exit.md) (#398).
