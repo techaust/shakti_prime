@@ -1,6 +1,7 @@
 import {
   ErrorEnvelope,
   newId,
+  PaymentRemindersWorkerBody,
   PaymentRemindersWorkerResponse,
   type Principal,
 } from '@shakti/contracts';
@@ -22,6 +23,7 @@ import {
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemplateMessage, WhatsAppClient } from '../src/integrations/whatsapp/client';
+import { memoryAlertSink } from '../src/observability/alerts';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
 
@@ -335,6 +337,43 @@ describe('the reminder run', () => {
          where payment_milestone_id in (${failing.milestoneId}, ${next.milestoneId})`,
     );
     expect(rows.map((r) => r.payment_milestone_id)).toEqual([next.milestoneId]);
+  }, 120_000);
+
+  it('tells finance.reminders.failing once for a run that hands over, with a failure in each part (G5)', async () => {
+    const day = '2097-08-18';
+    await dueMilestone(await reminderCustomer(E), { dueOn: day });
+    await dueMilestone(await reminderCustomer(E), { dueOn: day });
+    const alerts = memoryAlertSink();
+    const keyValue = memoryKeyValue();
+    let clock = Date.parse('2097-08-18T04:00:00Z');
+    const failed: string[] = [];
+    // Each reminder fails and takes the run's whole budget, so every part fails one and hands over.
+    const options = {
+      budgetMs: 40_000,
+      now: () => clock,
+      alerts,
+      keyValue,
+      send: (_principal: Principal, _scope: unknown, input: { milestoneId: string }) => {
+        failed.push(input.milestoneId);
+        clock += 40_000;
+        return Promise.reject(new Error('the database refused the reminder'));
+      },
+    };
+    const first = await runPaymentReminders({ runDate: day, entityId: E }, options);
+    expect(first).toMatchObject({ queued: 0, notSent: 1, done: false });
+    const handOver = PaymentRemindersWorkerBody.parse(
+      (queue.published.at(-1) as { body: unknown }).body,
+    );
+    expect(handOver).toMatchObject({ runDate: day, entityId: E, afterId: failed[0] });
+    const second = await runPaymentReminders(handOver, options);
+    expect(second).toMatchObject({ queued: 0, notSent: 1 });
+    expect(failed).toHaveLength(2);
+    expect(alerts.alerts).toEqual([
+      {
+        name: 'finance.reminders.failing',
+        fields: expect.objectContaining({ failed: 1 }) as unknown,
+      },
+    ]);
   }, 120_000);
 
   it('writes the template values as the printed documents show them', () => {

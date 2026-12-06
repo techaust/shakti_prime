@@ -17,6 +17,8 @@ Never send a password, key or secret value; a screenshot of a settings page is c
 
 **The agents acting on their own** (sections 31 to 33): from Phase 6 an Executive may sign off one kind of an agent's action in one company to run without waiting for approval (Automatic, [phase 6 design §5](../03-roadmap-appendix/phase6.md#5-slices-in-detail)). The Sentry alerts these sections name (`agents.demoted`, `agents.eval_failed`) email the owner through the rule *Agent alerts* ([DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 8), with ids and codes only.
 
+**The Tally connector** (sections 34 to 40): the connector reads Tally on the office computer and sends its records here; it never changes Tally. Until the final phase it runs only on the developer's machines against a stand-in Tally, so these sections are rehearsed, not yet used. The Sentry alerts they name (`tally.connector.silent`, `tally.connector.rows_held`, `tally.connector.backlog`, `tally.connector.went_back`, `finance.recon.queue_old`, `finance.reminders.failing`) email the owner through the seventh alert rule (`Phase 5 alerts`) of [DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 8, with counts, ids and company codes only. Two of them have no section of their own: `finance.recon.queue_old` (once a day per company) says a record from Tally has waited 3 days or more under **Finance › Reconciliation** › **Waiting for you**, so Accounts link or check what waits there (§37 for the screen); `finance.reminders.failing` names a company whose payment reminders failed in the day's run at 09:30, and the developer reads why in the app's log (`finance.reminder_failed`, with the payment's id); each failed reminder is tried again the next day, and a whole run that fails is `job.failing` (§11).
+
 ## Contents
 1. [The site is down](#1-the-site-is-down)
 2. [Updates are stuck or failing](#2-updates-are-stuck-or-failing)
@@ -51,6 +53,13 @@ Never send a password, key or secret value; a screenshot of a settings page is c
 31. [An agent is doing the wrong thing: stop it](#31-an-agent-is-doing-the-wrong-thing-stop-it)
 32. [An action went back to approval, or a sign-off was wrong](#32-an-action-went-back-to-approval-or-a-sign-off-was-wrong)
 33. [The agents' live check failed](#33-the-agents-live-check-failed)
+34. [The Tally connector has stopped](#34-the-tally-connector-has-stopped)
+35. [A voucher was deleted in Tally](#35-a-voucher-was-deleted-in-tally)
+36. [A daily Tally check waits for Accounts](#36-a-daily-tally-check-waits-for-accounts)
+37. [A record was linked to the wrong order](#37-a-record-was-linked-to-the-wrong-order)
+38. [A Tally connector's key leaked](#38-a-tally-connectors-key-leaked)
+39. [The month-end stock check differs from Tally](#39-the-month-end-stock-check-differs-from-tally)
+40. [Tally was restored from a backup](#40-tally-was-restored-from-a-backup)
 
 ## 1. The site is down
 1. Open `<site>/api/v1/health`. A 200 means the app is running; no answer means the deployment itself is down (go to step 3).
@@ -430,3 +439,86 @@ Each night at two in the morning India time, and on a pull request that changes 
 - **Meanwhile:** the agents run as before in every environment.
 - **When it is back:** the next nightly run, or one started with **Run workflow**, is green; resolve the Sentry issues, and a later failure opens them again.
 
+## 34. The Tally connector has stopped
+The connector is a Windows service, **Shakti Tally Connector**, on the office computer beside Tally ([its README](../../apps/tally-connector/README.md)). It reads each linked Tally company every 2 minutes, keeps what it read in its own outbox until Shakti Prime accepts it, and checks in every 5 minutes. It only reads Tally; nothing is lost while it is stopped, and it catches up in order when it runs again ([phase 5 design §6.2](../03-roadmap-appendix/phase5.md#62-tc1-the-tally-connector)).
+- **What it looks like:**
+  - Sentry: `tally.connector.silent` with the connector's id and the minutes since it last checked in, once it has been quiet for 30 minutes, told once per silence; `tally.connector.rows_held` when it holds records Shakti Prime keeps refusing; `tally.connector.backlog` when its outbox holds 100 pages or more.
+  - **Admin › Integration health** › **Tally**: **Checking in** reads **Late** or **Stopped**, **Last check-in** stops moving, and **Changes still to arrive** grows while people work in Tally.
+  - **Admin › Tally connector**: "Last checked in on …" is old.
+- **Who acts:** the office computer's IT person (or whoever looks after it); Accounts tell the team; the developer when the steps below do not clear it.
+1. Check that the office computer is on, awake and online, and that Tally Prime is open with each company loaded and its XML server on port 9000 (F1, Settings, Connectivity, "TallyPrime acts as Server").
+2. On the office computer, open **Services** (press the Windows key, type `services.msc`), find **Shakti Tally Connector** and check that it reads **Running**; if not, right-click it › **Start**. The service starts again by itself after a fault, three times, then waits; a service that stops again at once needs the developer.
+3. Its log is in `%ProgramData%\ShaktiTallyConnector`: one file per India day, ids and counts only. Send the developer the day's file and the service's own log (the `service` folder beside it) with the time it stopped, never the settings file.
+4. If **Integration health** says **Stopped** while the service runs, check the office computer reaches the internet; a refused key shows in the log as `tally_connector_refused` (follow §38 if the key was turned off on purpose, else tell the developer).
+- **Meanwhile:** Tally works as usual. Shakti Prime shows Tally's figures as of the last sync: a dealer's outstanding reads "From Tally, as of …" with that date, receipts entered since do not yet pay their orders' payments, and the daily reminders at 09:30 may chase a payment already entered in Tally; Accounts tell the customer it is recorded and needs nothing more. Orders, quotes and dispatches go on as usual.
+- **When it is back:** **Checking in** reads **On time**, **Changes still to arrive** counts down to 0 within minutes (a few thousand records an hour at most), **Waiting on the office computer** is 0, and the receipts entered while it was stopped pay their orders' payments or wait under **Finance › Reconciliation**. The alert is told again only if it falls silent again.
+
+## 35. A voucher was deleted in Tally
+A voucher removed or cancelled in Tally is seen by the daily check: after 02:00 India time the connector lists every voucher in Tally, and Shakti Prime marks removed what it stored and the list lacks ([phase 5 design §6.3](../03-roadmap-appendix/phase5.md#63-tc2-tally-ingest-on-the-bos), [§7.1](../03-roadmap-appendix/phase5.md#71-tc3-reconciliation)).
+- **What it looks like:**
+  - **Admin › Activity log**: "Records removed in Tally" on the morning after the deletion.
+  - **Finance › Reconciliation**: the record shows **Removed in Tally** under **Waiting for you** until its effects are taken back (within minutes), then leaves the list.
+  - On the order: a receipt's payments are taken back, so the order owes that amount again; a sale's order is no longer invoiced; an order that was closed opens again.
+  - When more than 20 records, and more than a tenth of the company's records, would be removed in one day, nothing is removed and the check waits under **Tally checks** (§36).
+- **Who acts:** Accounts.
+1. In Tally, confirm that the voucher was meant to be deleted or cancelled (Tally's Day Book, or the edit log where it is on).
+2. Deleted by mistake: enter it again in Tally. It comes as a new record (Tally gives it a new id) within minutes, and is matched to its order on its own or waits under **Finance › Reconciliation** to be linked (**Link**, or **Find the order** by its number). The removed one stays removed.
+3. Deleted on purpose (a receipt entered twice, a sale raised in error): nothing more is needed; check the order's payments read as they should.
+- **Meanwhile:** until the check runs the next morning, Shakti Prime still counts the deleted voucher: its order shows as paid, and its dealer's outstanding includes it until the ledger's balance arrives with the same check.
+- **When it is recovered:** the order's payments match Tally, the record is no longer under **Waiting for you**, and **Payments due by age** shows the order's amount where it belongs.
+
+## 36. A daily Tally check waits for Accounts
+A daily check that would mark many records removed (more than 20, and more than a tenth of the company's records) is held, because it is more likely a wrong company, an empty list or the wrong period than a real removal (`DEFAULT_SNAPSHOT_LIMITS`, [phase 5 design §10](../03-roadmap-appendix/phase5.md#10-workshop-defaults)).
+- **What it looks like:** **Tally checks** (`/tally-checks`) lists the check with **Would mark removed** and **Records now**; **Admin › Activity log**: "Daily Tally check received". Nothing is removed while it waits.
+- **Who acts:** Accounts, with the office computer's IT person when Tally itself looks wrong.
+1. On **Tally checks**, press **See records** beside the check: the number, date, party and type of each record it would mark removed, a page at a time (purchases only for people who see supplier rates).
+2. Find each in Tally. If they are deleted or cancelled there (a year's vouchers moved to a new company, a clean-up), go back and press **Confirm**: the records are marked removed and their effects taken back as in §35.
+3. If they are still in Tally, do not confirm. Check on the office computer that Tally has the right company open with its full period, and on **Admin › Tally connector** that each link names the Tally company exactly as Tally shows it; a wrong link is removed with **Unlink** and made again with **Link**. The next day's check replaces the waiting one ("Replaced by a newer check").
+4. **A daily list too large to send:** a company with more vouchers than 20 parts of the list can carry is not checked at all; **Admin › Integration health** › **Tally** › **Reading** says so for the company. Removals in that company are then not seen: Accounts tell the developer, and unlink by hand under **Finance › Reconciliation** any record they know was deleted in Tally.
+- **Meanwhile:** the records stay as they were, so a voucher really deleted in Tally still counts as paid until the check is confirmed.
+- **When it is recovered:** **Tally checks** shows "No check is waiting." and the next morning's check reads **Checked** in the Activity log.
+
+## 37. A record was linked to the wrong order
+A receipt, sale or credit note from Tally is linked to an order on its own only when its Buyer Order No. names the order or its proforma, or its party's GSTIN names exactly one open order; Accounts link the rest by hand ([phase 5 design §7.1](../03-roadmap-appendix/phase5.md#71-tc3-reconciliation)). A wrong Buyer Order No. in Tally, or a slip by hand, links it to the wrong order.
+- **What it looks like:** a customer says they paid but their order still owes it, while another order shows paid; a dealer's outstanding looks wrong; the sales team sees an order invoiced that was not dispatched.
+- **Who acts:** Accounts (`finance.recon.write`).
+1. Open **Finance › Reconciliation** › **Linked records** (newest first) and find the record by its number; **How it was linked** says whether it was by the order number, the GSTIN or by hand.
+2. Press **Unlink**. What it paid is taken back, a sale's order is no longer invoiced, a referral partner's commission it released is withdrawn, and the record waits under **Waiting for you** again.
+3. Press **Link** beside the right order, or **Find the order** and type its order or proforma number.
+4. If Tally's Buyer Order No. was wrong, correct it in Tally too: the corrected voucher comes back as a change, its link is undone and it is matched again on its own, so the wrong link cannot return.
+- **Meanwhile:** the daily reminders at 09:30 may chase the order wrongly shown as owing; fix the link before then, or tell the customer the payment is recorded.
+- **When it is recovered:** both orders' payments read as Tally does, and the record shows under **Linked records** with the right order.
+
+## 38. A Tally connector's key leaked
+A connector's key lets whoever holds it send records from Tally as that connector, for the companies linked to it; it reads nothing from Shakti Prime. It is shown once when made, and kept on the office computer sealed to the service's Windows account. The steps every secret shares are in §5; these are the connector's own.
+- **What it looks like:** the key was seen on a screen, sent in a message, or the office computer was lost or broken into; **Admin › Activity log** shows "Records received from Tally" at a time the office computer was off.
+- **Who acts:** an Executive (Admin › Tally connector), with the office computer's IT person.
+1. **Admin › Tally connector** › the connector › **Make a new key**. Copy the number and the new key; the old key still works until it is turned off.
+2. On the office computer, run the setup again under the service's account with the new key (the README's step 5), then restart **Shakti Tally Connector** in **Services**.
+3. When "Last checked in on …" moves, press **Turn old key off** ("The old key is turned off. Only the new key works now.").
+4. If the office computer itself is not trusted any more, press **Turn off** instead: every key of the connector stops at once and its Tally companies are freed. Set up a new connector on a clean computer and link the companies again.
+5. Records a thief sent show under **Finance › Reconciliation** like any other; Accounts unlink those Tally does not hold, and the next daily check from the real connector marks them removed.
+- **Meanwhile:** records from Tally stop between turning a key off and the new key reaching the office computer; §34's **Meanwhile** applies.
+- **When it is recovered:** the connector checks in **On time** with the new key's last four characters shown on **Admin › Tally connector**, and the Activity log shows "Old Tally connector key turned off".
+
+## 39. The month-end stock check differs from Tally
+Each month Accounts set Tally's closing stock value beside the value of the stock Shakti Prime holds on the month's last day. Shakti Prime keeps the record; any adjustment is made in Tally ([phase 5 design §7.3](../03-roadmap-appendix/phase5.md#73-fn4-stock-valuation-reconciliation)).
+- **What it looks like:** **Finance › Month-end stock check** (`/finance/stock-valuation`) shows a **Difference** that is not near zero for a month; no alert names it.
+- **Who acts:** Accounts (record and correct need `finance.recon.write`, `finance.cost.read` and `inventory.stock.read`), with the CA for the adjustment.
+1. After the month ends, open **Finance › Month-end stock check**, choose the company, and under **Record a month** type Tally's closing stock value from its stock summary for the month's last day; press **Record check**. Shakti Prime's value is read then and kept as it is.
+2. A typing slip: open the month and press **Correct figures** with the reason; the earlier figures stay in its history.
+3. A real difference: compare **Reports › Stock value** (per hub and category, at the month's close) with Tally's stock summary. The usual causes are a goods receipt or dispatch entered in one and not the other, or entered in another month; fix the missing entry where it belongs (a stock movement in Shakti Prime, a voucher in Tally).
+4. Record the adjustment the CA agrees in Tally, never in Shakti Prime, and write what explains the difference in the month's note with **Correct figures**.
+- **Meanwhile:** nothing waits on the check; stock and orders work as usual.
+- **When it is recovered:** the month's latest version shows the difference with its note, and the CA has the figures for the month's books.
+
+## 40. Tally was restored from a backup
+When Tally's data is restored from a backup, or its data folder copied from another computer, Tally's change counter (the AlterID) goes back below what Shakti Prime has read. The connector then stops reading that company, because reading on would miss what is entered after the restore ([phase 5 design §9.3](../03-roadmap-appendix/phase5.md#93-g5-phase-5-exit-pack)).
+- **What it looks like:** Sentry `tally.connector.went_back` with the connector's id and the company, told once until it clears; **Admin › Integration health** › **Tally** › **Reading** says "Tally's records went back to an earlier copy" for the company, and **Changes still to arrive** stops moving.
+- **Who acts:** the office computer's IT person says what was restored and from when; Accounts re-enter in Tally what the backup lacks; an Executive reads the company again.
+1. Ask the office which backup was restored and its date. Accounts re-enter in Tally the vouchers made after that date that the restore removed: that is Tally's own work, and it must be done whatever Shakti Prime holds.
+2. On **Admin › Tally connector**, beside the company under **Tally companies**, press **Read again from start**, give the reason (what was restored, and its date) and confirm. Shakti Prime then reads the company again from its first record; the Activity log shows "Tally company read again from the start".
+3. Within a few minutes **Changes still to arrive** counts down. A record read again unchanged keeps its link; a changed one is taken back and matched again, or waits under **Finance › Reconciliation**.
+4. The next daily check (after 02:00 India time) marks removed what the restore lost. When many are lost, it waits under **Tally checks**: follow §36 and confirm only after checking those records are not in Tally.
+- **Meanwhile:** no new record of that company arrives until step 2, dealer outstanding reads as of the last sync, and receipts entered after the restore do not yet pay their orders; the daily reminders may chase them, and Accounts tell the customer the payment is recorded.
+- **When it is recovered:** **Reading** reads **Reading normally**, **Changes still to arrive** is 0, the alert is not told again, and the next daily check reads **Checked** or has been confirmed on **Tally checks**.

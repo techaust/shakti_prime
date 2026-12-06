@@ -37,6 +37,13 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
     sha256: 'ab'.repeat(32),
     signature: Buffer.alloc(64, 7).toString('base64'),
   },
+  // G5: Tally restored from a backup.
+  'tally.company.read_again': {
+    connectorId: newId(),
+    entityId: 1,
+    tallyCompany: 'Tally company',
+    reason: 'Tally was restored',
+  },
 };
 
 /**

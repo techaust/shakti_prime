@@ -38,8 +38,8 @@ const defaultDeps: VoicePrincipalDeps = {
  * The caller a voice token speaks for (docs/07-security.md §3.4, ADR 0010): the token checked
  * (this deployment's key, issuer, audience, expiry), then the person as their grants resolve now
  * (a suspended person, or one whose authenticator app is still to be set up, is no caller), then
- * the voice principal over the session's companies, without either cost permission, and only
- * while that session is the person's own and live. Undefined for anything else.
+ * the voice principal over the session's companies, without a cost or pay permission (SECURITY
+ * §3.4), and only while that session is the person's own and live. Undefined for anything else.
  */
 export async function voicePrincipalFromToken(
   token: string,

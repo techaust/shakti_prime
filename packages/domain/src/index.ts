@@ -599,6 +599,15 @@ export { readAlertCounts, type AlertCounts } from './queries/platform/alert-coun
 // G4: the Phase 4 alerts' counts, and J7's classification for the document measure.
 export { readFieldAlertCounts, type FieldAlertCounts } from './queries/platform/field-alert-counts';
 export { classifyPictures } from './ai/documents/evaluate';
+// G5: the review queue's counts for the Phase 5 alerts.
+export {
+  readFinanceAlertCounts,
+  type FinanceAlertCounts,
+} from './queries/platform/finance-alert-counts';
+export {
+  readTallyConnectorStretches,
+  type TallyConnectorStretch,
+} from './queries/platform/tally-connector-stretches';
 export {
   JOB_RUN_LIMIT_MINUTES,
   readScheduledJobs,
@@ -1237,6 +1246,7 @@ export {
   rotateTallyConnectorKey,
   unmapTallyCompany,
 } from './commands/tally/connectors';
+export { readTallyCompanyAgain } from './commands/tally/read-again';
 export {
   findTallyConnector,
   listHeldTallySnapshots,

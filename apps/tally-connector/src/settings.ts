@@ -35,6 +35,12 @@ export interface Settings {
   readEveryMs: number;
   /** The daily GUID snapshot, in India time. */
   snapshotAtIst: { hour: number; minute: number };
+  /**
+   * G5: the largest body one snapshot call carries. A snapshot over it is sent in parts, each under
+   * it, below the BOS's own limit for a snapshot (4.5 MB, `TALLY_SNAPSHOT_MAX_BYTES`), so a part
+   * never meets the platform's refusal.
+   */
+  snapshotPartMaxBytes: number;
   /** Sent batches stay in the outbox this long, matching the BOS's idempotency keys. */
   outboxKeepDays: number;
   /**
@@ -83,6 +89,7 @@ export const SETTINGS: Settings = {
   heartbeatEveryMs: 5 * 60_000,
   readEveryMs: 2 * 60_000,
   snapshotAtIst: { hour: 2, minute: 0 },
+  snapshotPartMaxBytes: 4_000_000,
   outboxKeepDays: 7,
   outboxMaxAttempts: 10,
   logKeepDays: 30,

@@ -44,7 +44,9 @@ type Rule =
   /** A person as themselves: never an agent, the system principal or a voice session. */
   | { kind: 'person' }
   | { kind: 'any'; rules: readonly Rule[] }
-  | { kind: 'all'; rules: readonly Rule[] };
+  | { kind: 'all'; rules: readonly Rule[] }
+  /** G5: anyone acting in the company but a Tally connector, which reads no table. */
+  | { kind: 'notConnector' };
 
 interface TableRule {
   /** Who sees a row of their own company. */
@@ -67,6 +69,7 @@ interface TableRule {
 }
 
 const CONTEXT: Rule = { kind: 'context' };
+const NOT_CONNECTOR: Rule = { kind: 'notConnector' };
 const grant = (key: PermissionKey, scope: Scope): Rule => ({ kind: 'grant', key, scope });
 
 // The matrix acts as each row's owner, in its team, so `own` is the narrowest scope that reads it.
@@ -486,15 +489,16 @@ const RULES: Record<MatrixTable, TableRule> = {
   },
   document_sequences: { read: CONTEXT, leak: otherCompany },
   // HR1: people and their leave by HR_ROW; shifts, holidays and leave types of the company and the
-  // group, read by every principal acting in some company.
+  // group, read by every principal acting in some company but a Tally connector (G5).
   employees: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
   leave_requests: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
   leave_balances: { read: CONTEXT, readRow: HR_ROW, leak: otherCompany },
-  shifts: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
-  holidays: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
-  leave_types: { read: CONTEXT, group: CONTEXT, leak: otherCompany },
-  // F4: offices by every principal acting in the company; check-ins and claims by OWN_OR.
-  attendance_sites: { read: CONTEXT, leak: otherCompany },
+  shifts: { read: NOT_CONNECTOR, group: NOT_CONNECTOR, leak: otherCompany },
+  holidays: { read: NOT_CONNECTOR, group: NOT_CONNECTOR, leak: otherCompany },
+  leave_types: { read: NOT_CONNECTOR, group: NOT_CONNECTOR, leak: otherCompany },
+  // F4: offices by every principal acting in the company but a Tally connector (G5); check-ins and
+  // claims by OWN_OR.
+  attendance_sites: { read: NOT_CONNECTOR, leak: otherCompany },
   // HR2: with the team and company readers of hr.attendance.read.
   attendance_events: { read: CONTEXT, readRow: ATTENDANCE_ROW, leak: otherCompany },
   // FN5: a claim past its draft, with its lines, by its approvers and payers too.
@@ -788,6 +792,7 @@ function allows(principal: Principal, rule: Rule | undefined): boolean {
       !principal.roleKey.startsWith('system:')
     );
   }
+  if (rule.kind === 'notConnector') return principal.roleKey !== 'system:tally_connector';
   return rule.kind === 'context' || hasGrant(principal.permissions, rule.key, rule.scope);
 }
 

@@ -712,6 +712,7 @@
     "tally_body_too_large": "This delivery from Tally is too large. The connector will send it again in smaller parts.",
     "tally_connector_refused": "This Tally connector is not recognised or its key has been turned off. Ask an Executive for a new key.",
     "tally_company_not_mapped": "This Tally company is not linked to any of our companies. Ask an Executive to link it on the Tally connector page.",
+    "tally_company_not_read": "Nothing has been read from this Tally company yet, so there is nothing to read again.",
     "tally_idempotency_key_missing": "This delivery from Tally has no reference, so it was not saved. The connector will send it again.",
     "tally_voucher_other_company": "A Tally record in this delivery already belongs to another company. Check that the connector reads the right company.",
     "tally_voucher_type_changed": "A Tally record changed between a purchase and a sale. Ask Accounts to check it in Tally.",
@@ -2722,6 +2723,7 @@
       "tallyConnectorRetireKey": "Old Tally connector key turned off",
       "tallyConnectorRevoke": "Tally connector turned off",
       "tallyConnectorRecordAlert": "Alert sent about a Tally connector",
+      "tallyCompanyReadAgain": "Tally company read again from the start",
       "tallyReleasePublish": "New Tally connector version published",
       "paymentReminderSend": "Payment reminder sent on WhatsApp",
       "ageingExport": "Payments due by age downloaded",
@@ -3451,6 +3453,7 @@
       "tombstoned": "Records removed in Tally",
       "missing": "Records still to come from Tally",
       "reappeared": "Records back in Tally",
+      "generation": "Reading of Tally",
       "tallyCompany": "Tally company",
       "nextKeyHint": "New key ends with",
       "releaseVersion": "Version",
@@ -5403,8 +5406,9 @@
       },
       "problem": {
         "no_books_from": "Tally does not say when this company's books start",
-        "tally_behind_bos": "Tally holds fewer changes than the system has; a backup may have been restored",
-        "waiting_on_bos": "Waiting for the system to accept earlier records"
+        "tally_behind_bos": "Tally's records went back to an earlier copy. An Executive can read this company again from the start on the Tally connector page.",
+        "waiting_on_bos": "Waiting for the system to accept earlier records",
+        "snapshot_too_large": "Tally's daily list of records is too large to send, so records removed in Tally are not seen. Tell the developer."
       },
       "updateWaiting": "Version {version} is waiting to be installed",
       "updateFailed": "Version {version} was not installed.",
@@ -11625,7 +11629,17 @@
     "linked": "The Tally company is linked.",
     "unlink": "Unlink",
     "unlinkLabel": "Unlink {tally} from {company}",
-    "unlinked": "The Tally company is unlinked. Its records are no longer read."
+    "unlinked": "The Tally company is unlinked. Its records are no longer read.",
+    "readAgain": {
+      "open": "Read again from start",
+      "openLabel": "Read again from start: {tally}, for {company}",
+      "title": "Read {tally} again from the start",
+      "intro": "Do this only after Tally was restored from a backup. The connector reads every record of this Tally company again: records that are the same keep their links, changed ones are matched again, and the next daily check marks removed what the backup lacks.",
+      "reason": "Why it is read again",
+      "reasonHelper": "Say which backup was restored and its date. It is kept in the activity log.",
+      "submit": "Read from the start",
+      "done": "{tally} is being read again from the start. Its records arrive over the next few minutes."
+    }
   },
   "tallyChecks": {
     "title": "Tally checks",

@@ -99,6 +99,27 @@ async function knownVouchers(
                                     ${guids === null ? null : textArray(guids)}::text[])`)) as unknown as KnownVoucher[];
 }
 
+/**
+ * G5: of these vouchers of a batch, the GUIDs stored in an earlier reading of the company than its
+ * cursor's (`app.tally_vouchers_reread`), each with whether it changed.
+ */
+async function rereadVouchers(
+  ctx: CommandContext,
+  entityId: number,
+  company: string,
+  vouchers: readonly TallyVoucher[],
+): Promise<Map<string, boolean>> {
+  if (vouchers.length === 0) return new Map();
+  const rows = (await ctx.tx.execute(sql`
+    select guid, changed
+      from app.tally_vouchers_reread(${entityId}::smallint, ${company}::text,
+        ${JSON.stringify(vouchers.map((v) => voucherRow(v, 'received')))}::jsonb)`)) as unknown as {
+    guid: string;
+    changed: boolean;
+  }[];
+  return new Map(rows.map((r) => [r.guid, r.changed]));
+}
+
 function fire(
   state: TallyVoucherState | null,
   event: TallyVoucherEvent,
@@ -237,6 +258,17 @@ export const ingestTallyBatch = defineCommand({
       'voucher',
       checked.outcome.fresh.map((v) => v.guid),
     );
+    // G5 (question a): of the stored vouchers, those of an earlier reading of the company than the
+    // cursor's (`tally.company.read_again` after a restored backup), and whether each changed.
+    const reread = await rereadVouchers(
+      ctx,
+      input.entityId,
+      batch.company,
+      checked.outcome.fresh.flatMap((ref) => {
+        const voucher = byGuid.get(ref.guid);
+        return voucher !== undefined && known.has(ref.guid) ? [voucher] : [];
+      }),
+    );
     const held: TallyHeldRow[] = [];
     const hold = (
       kind: TallyHeldRow['kind'],
@@ -262,12 +294,19 @@ export const ingestTallyBatch = defineCommand({
         vouchersNew += 1;
         continue;
       }
-      if (Number(stored.alter_id) >= voucher.alterId) {
+      const changedInReread = reread.get(ref.guid);
+      if (changedInReread === undefined && Number(stored.alter_id) >= voucher.alterId) {
         vouchersUnchanged += 1;
         continue;
       }
       if (RESTRICTED_TYPES.has(stored.type) !== RESTRICTED_TYPES.has(voucher.type)) {
         hold('voucher', voucher, 'type_changed');
+        continue;
+      }
+      if (changedInReread === false) {
+        // Read again unchanged: stored under the new reading and AlterID, its link and state kept.
+        rows.push(voucherRow(voucher, stored.state));
+        vouchersUnchanged += 1;
         continue;
       }
       // A tombstoned voucher sent again keeps its state; the next snapshot lists it as reappeared.

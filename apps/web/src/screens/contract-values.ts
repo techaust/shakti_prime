@@ -1270,6 +1270,7 @@ export const TALLY_COMPANY_PROBLEMS = [
   'no_books_from',
   'tally_behind_bos',
   'waiting_on_bos',
+  'snapshot_too_large',
 ] as const satisfies readonly TallyCompanyProblem[];
 
 /** The alerts the jobs check raises about a connector. */

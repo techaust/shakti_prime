@@ -142,12 +142,14 @@ export type TallyLedger = z.infer<typeof TallyLedger>;
  * first day of the books (`no_books_from`, so the company is never read without a period), Tally's
  * counter is below the BOS's cursor (`tally_behind_bos`, a restored backup), or a batch of the
  * company waits because the BOS refused it or answered what the connector cannot read
- * (`waiting_on_bos`).
+ * (`waiting_on_bos`). G5: the daily snapshot would need more than `SNAPSHOT_MAX_PARTS` parts, so
+ * it is not sent and removals in Tally are not seen (`snapshot_too_large`).
  */
 export const TALLY_COMPANY_PROBLEMS = [
   'no_books_from',
   'tally_behind_bos',
   'waiting_on_bos',
+  'snapshot_too_large',
 ] as const;
 export const TallyCompanyProblemSchema = z.enum(TALLY_COMPANY_PROBLEMS);
 export type TallyCompanyProblem = z.infer<typeof TallyCompanyProblemSchema>;
