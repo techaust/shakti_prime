@@ -19,10 +19,10 @@ This file tells any coding agent (Claude Code, or any other tool that reads `AGE
 6. **Report honestly.** Say what was verified and how. If tests fail or a step was skipped, say so with the output.
 
 ## 3. Repository layout and import fences
-The planned layout (blueprint §5); the apps marked planned are created in the phase that needs them.
+The layout (blueprint §5), each app created in the phase that needed it.
 ```
 apps/web              Next.js App Router: (public), (bos), /api/v1
-apps/field            Expo Android app for field staff (planned, Phase 4)
+apps/field            Expo Android app for field staff (Phase 4)
 apps/tally-connector  Windows service (Node) that reads Tally and pushes to the BOS (Phase 5)
 apps/voice-agent      LiveKit Agents worker: live voice Teach and Ask over /api/v1 (Phase 2)
 packages/domain       commands, state machines, calculators, tax engine (no framework imports)

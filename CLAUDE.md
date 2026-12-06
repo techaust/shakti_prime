@@ -54,9 +54,10 @@ The approved master blueprint is [docs/01-blueprint.md](docs/01-blueprint.md). I
 | UI kit; tokens; copy lint | `packages/ui/src`; `packages/tokens/src`; `tools/copy-lint` |
 | The logo and the brand files; the public landing page's icons | `apps/web/src/components/brand` (the component and its outlines) and `apps/web/public/brand`; `apps/web/src/components/landing` |
 | Voice: the LiveKit Agents worker; the speech and reply adapters it shares with `web` | `apps/voice-agent`; `packages/voice` |
+| The field staff's Expo Android app; the Tally connector, a Windows service that reads Tally and pushes outbound | `apps/field`; `apps/tally-connector` |
 | AWS stacks (files, the production backup); CI, merge, migrate and release workflows | `infra/aws/files.yaml`, `infra/aws/backups.yaml`; `.github/workflows`, `.github/actions` |
 
-Planned apps (blueprint §5), each created in its phase: `apps/field` (Expo Android app for field staff), `apps/tally-connector` (Windows service that reads Tally and pushes outbound); see [AGENTS §3](AGENTS.md#3-repository-layout-and-import-fences).
+The apps and packages, and which may import which: [AGENTS §3](AGENTS.md#3-repository-layout-and-import-fences).
 
 ## Working in this repo
 
@@ -78,7 +79,7 @@ Planned apps (blueprint §5), each created in its phase: `apps/field` (Expo Andr
 - CI is trimmed because GitHub's free plan allows 2,000 Actions minutes a month ([DECISIONS](docs/11-decisions.md)). When they run out, GitHub starts no job: the run fails with no log, and the check run's annotation names billing.
 
 ### Tests
-- How to run everything, one file or one case: [TESTING §7](docs/09-testing.md#7-running-tests-locally). Workspace names are `web`, `@shakti/db`, `@shakti/domain`, `@shakti/contracts`, `@shakti/tokens`, `@shakti/ui`, `@shakti/copy-lint`, `@shakti/voice` and `@shakti/voice-agent`.
+- How to run everything, one file or one case: [TESTING §7](docs/09-testing.md#7-running-tests-locally). Workspace names are `web`, `@shakti/db`, `@shakti/domain`, `@shakti/contracts`, `@shakti/tokens`, `@shakti/ui`, `@shakti/copy-lint`, `@shakti/voice`, `@shakti/voice-agent`, `@shakti/field` and `@shakti/tally-connector`.
 - After every test edit, run `pnpm typecheck` and lint the folder you edited (`pnpm exec eslint --max-warnings 0 <folder>`, for example `packages/domain`); the whole-repository `pnpm lint` is the final check, through the heavy-command lock.
 - Turbo caches every task except the three set to `cache: false` in `turbo.json` (`test:security`, `test:e2e` and `db:generate`): a task that prints "cache hit, replaying logs" did not run; force it with `pnpm exec turbo run <task> --force` (`pnpm test -- --force` hands the flag to vitest, which rejects it).
 - Never report the security suite as verified without running it against the local Docker Postgres.
