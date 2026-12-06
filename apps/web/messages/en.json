@@ -1007,7 +1007,8 @@
     "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return.",
     "inventory_report_too_large": "This report has more than 10,000 rows to download. Narrow the filters, then try again.",
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
-    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold."
+    "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
+    "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company."
   },
   "auth": {
     "signIn": {
@@ -7227,7 +7228,21 @@
         },
         "conciergeIntro": "Up to 50 of the assistant's drafted replies, spread evenly through the period's replies and oldest first, each beside the customer's message and what the team sent. Read them on screen or on paper: nothing here is saved.",
         "copilotIntro": "Up to 50 of the Co-pilot's suggestions, spread evenly through the period's suggestions and oldest first, each beside what the team did. Read them on screen or on paper: nothing here is saved.",
-        "countReplies": "{shown, number} of {count, plural, one {# drafted reply} other {# drafted replies}} in this period"
+        "countReplies": "{shown, number} of {count, plural, one {# drafted reply} other {# drafted replies}} in this period",
+        "sizingTitle": "The Sizing and Quote agent's suggestions to review",
+        "orchestratorTitle": "The Project Orchestrator's suggestions to review",
+        "sizingIntro": "Up to 50 of the agent's draft quotes, spread evenly through the period and oldest first, each beside the quote the team made.",
+        "orchestratorIntro": "Up to 50 of the agent's suggestions, spread evenly through the period and oldest first, each beside what the team did for the step.",
+        "quoteLine": "{name}: {qty}",
+        "unnamed": "An item no longer in the catalogue",
+        "unknownStep": "A step that is no longer on the project",
+        "noTime": "No time given",
+        "visitBy": "By {name}",
+        "documentsFor": "Ask the customer for the papers of {step}",
+        "alertFor": "Tell the project's owner that {step} is late",
+        "documentsAsked": "Papers asked for on",
+        "project": "Project",
+        "openProject": "Open the project"
       },
       "executed": "{count, plural, one {# carried out by the agent} other {# carried out by the agent}}",
       "notCompared": "Compared with the team's work only for people who can open the activity log. Until then every suggestion recorded in shadow shows as not known yet."
@@ -7245,6 +7260,61 @@
       "linesCaption": "Suggested lines at the customer's prices",
       "openBuilder": "Open in quote builder",
       "change": "Change"
+    },
+    "runs": {
+      "open": "Runs",
+      "title": "Agent runs",
+      "intro": "Each time an agent worked in the last 30 days, newest first. Open a run to read what the agent was given and what it answered.",
+      "introCompany": "Each time an agent worked for {company} in the last 30 days, newest first. Open a run to read what the agent was given and what it answered.",
+      "back": "Back to agents",
+      "agentFilter": "Agent",
+      "outcomeFilter": "How it ended",
+      "allAgents": "All agents",
+      "allOutcomes": "Any ending",
+      "caption": "Agent runs, newest first",
+      "columns": {
+        "when": "When",
+        "agent": "Agent",
+        "kind": "Kind of work",
+        "outcome": "How it ended",
+        "trace": "What it read and wrote"
+      },
+      "read": "Read",
+      "noTrace": "Not kept",
+      "empty": "No runs match in the last 30 days.",
+      "older": "Older runs",
+      "newest": "Newest runs",
+      "readOnly": "Read only"
+    },
+    "trace": {
+      "title": "What the agent read and wrote",
+      "intro": "What one run of an agent was given and what the AI answered, so you can see why it did what it did.",
+      "back": "Back to the runs",
+      "runHeading": "The run",
+      "when": "When",
+      "agent": "Agent",
+      "kind": "Kind of work",
+      "outcome": "How it ended",
+      "masked": "Identity numbers and phone numbers were hidden before the AI saw them, and stay hidden here.",
+      "none": "Nothing is kept for this run. Either it did not ask the AI, or it is more than 30 days old.",
+      "callsLabel": "What the AI was asked, in order",
+      "call": "Question {number, number}",
+      "prompt": "What the agent gave the AI",
+      "answer": "What the AI answered"
+    },
+    "phase6Report": {
+      "openSizing": "Sizing report",
+      "openOrchestrator": "Orchestrator report",
+      "sizingTitle": "Sizing and Quote report",
+      "orchestratorTitle": "Project Orchestrator report",
+      "sizingIntro": "How the Sizing and Quote agent's draft quotes compare with the quotes the team made, for the company and dates you choose. It shows the last 30 days until you choose.",
+      "orchestratorIntro": "How the Project Orchestrator's visits, asks for papers and late-step alerts compare with what the team did, for the company and dates you choose. It shows the last 30 days until you choose.",
+      "back": "Back to agents",
+      "period": "{company}, {from} to {to}",
+      "periodNote": "A quote or visit the team made, or papers the team asked for, within two days of a suggestion are compared with it.",
+      "openSample": "Suggestions to review",
+      "proposalsHeading": "Suggestions by kind",
+      "alertsOpen": "A late-step alert stays not known yet: there is nothing the team does that it can be compared with."
     }
   },
   "knowledge": {

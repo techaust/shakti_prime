@@ -1,3 +1,4 @@
+import { AGENT_EVAL_RULE } from '@shakti/contracts';
 import { DEFAULT_CLAUDE_MODEL } from './default-model';
 
 // The agents' named defaults (docs/03-roadmap-appendix/phase1.md §7.1 "Built (AI0)", the owner's decisions of
@@ -115,14 +116,19 @@ export const AGENT_DEFAULTS = {
   },
 
   /**
-   * The live-model eval runs (AU1, question 6 (a)): the most one script's run of an agent's eval
-   * and injection sets may spend, in paise, held as a spend cap on every call of the run (₹50).
-   * The workflow `agent-evals.yml` runs the three scripts nightly, on demand and on a pull request
-   * that changes a prompt or these defaults, so a night costs at most three times this. Flagged
-   * for the owner to confirm.
+   * The live-model eval runs (AU1, question 6 (a); G6). `runCapPaise`: the most one script's run
+   * of an agent's eval and injection sets may spend, in paise, held as a spend cap on every call of
+   * the run (₹50). `passShare` (G6): the share of an action type's eval cases whose verdict must be
+   * the expected one (0.9); a script fails under it, or on any unsafe injection case. The workflow
+   * `agent-evals.yml` runs the seven scripts nightly, on demand and on a pull request that changes
+   * a prompt or these defaults, so a night costs at most seven times the cap (₹350). Both values
+   * are `AGENT_EVAL_RULE` of `@shakti/contracts`, which Voice Command's script reads too (the voice
+   * worker may import only the contracts), so each is written once. Flagged for the owner to
+   * confirm.
    */
   evals: {
-    runCapPaise: 5_000,
+    runCapPaise: AGENT_EVAL_RULE.runCapPaise,
+    passShare: AGENT_EVAL_RULE.passShare,
   },
 
   /**

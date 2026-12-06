@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval:command": "tsx scripts/eval-command.ts"
   },
   "dependencies": {
     "@livekit/agents": "1.11.0",

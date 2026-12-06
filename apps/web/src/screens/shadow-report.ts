@@ -43,7 +43,7 @@ export function agreementShare(agreed: number, disagreed: number): number | unde
 // The G2 shadow review pack (docs/03-roadmap-appendix/phase2.md §8.1): the review sample's pages.
 
 /** The agents with a review sample, by the path segment of their report. */
-export type SampleAgent = 'concierge' | 'copilot';
+export type SampleAgent = 'concierge' | 'copilot' | 'sizing' | 'orchestrator';
 
 /** The review sample of a report's company and period. */
 export function sampleHref(agent: SampleAgent, entityId: number, from: string, to: string): string {
@@ -78,4 +78,25 @@ export function sampleQuery(
     !Number.isNaN(Date.parse(`${to}T00:00:00Z`)) &&
     periodProblem(from, to) === undefined;
   return valid ? { entityId, from, to } : { entityId, ...defaultShadowPeriod(now) };
+}
+
+/** A day an address gives as `YYYY-MM-DD`, else nothing (G6). */
+export function dayParam(value: string | string[] | undefined): string | undefined {
+  return typeof value === 'string' &&
+    DAY.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+    ? value
+    : undefined;
+}
+
+/**
+ * What is wrong with the period a report's form sent in the address, if it sent one the report
+ * would refuse (G6, the Sizing agent's and the Orchestrator's reports): the page then shows the
+ * form with the message on its fields and no figures. Nothing when the address names no period.
+ */
+export function askedPeriodProblem(
+  params: Record<string, string | string[] | undefined>,
+): PeriodProblem | undefined {
+  if (params.from === undefined && params.to === undefined) return undefined;
+  return periodProblem(dayParam(params.from), dayParam(params.to));
 }

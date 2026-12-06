@@ -73,6 +73,9 @@ import { ensureReturnsJourneys } from './returns';
 import { ensureDispatchGateJourneys } from './dispatch-gates';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
+// G6 Phase 6 exit pack: the agents' traces and the two Phase 6 shadow reports.
+import { ensureAgentTracesJourney } from './agent-traces';
+import { ensurePhase6ReportsJourney } from './phase6-reports';
 import { ensureStockJourneys } from './stock';
 // H3 stock counts
 import { ensureStockCountJourneys } from './stock-counts';
@@ -1392,6 +1395,11 @@ const uat = await ensureUatJourneys(ids.executive ?? '');
 // G2 shadow review pack
 progress('the shadow review pack journey');
 await ensureShadowPackJourney(ids.executive ?? '');
+
+// G6 Phase 6 exit pack
+progress('the agents’ traces and the Phase 6 shadow reports');
+await ensureAgentTracesJourney(ids.executive ?? '');
+await ensurePhase6ReportsJourney(ids.executive ?? '');
 
 progress('the events the seed left waiting');
 // Delivered here, so the first change a journey makes does not carry them (hardening batch 2).
