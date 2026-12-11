@@ -65,6 +65,8 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   purchase_order_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // FN1: a proforma's PDF, as the render worker prints it.
   proforma_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // HP1: a role's one-page guide.
+  role_guide: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // F4: a check-in's selfie is a photo; a receipt a photo or a PDF the shop sent. The app takes
   // them as the camera gives them until F5 compresses them on the phone.
   attendance_selfie: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
@@ -72,6 +74,14 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   // D2: a phone's photo of the material at the site, and a challan as the render worker prints it.
   arrival_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
   challan_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  // J11: a handover kit as the render worker prints it, its certificates' pages drawn as pictures.
+  handover_kit_pdf: { contentTypes: ['application/pdf'], maxBytes: 15 * MB },
+  // F3: a survey's photo as a phone takes it; the customer's signature as the app draws it, a
+  // greyscale PNG well under 1 MB.
+  survey_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
+  signature: { contentTypes: ['image/png'], maxBytes: MB },
+  // J10: a DISCOM pack of four parts as the render worker prints it.
+  discom_pack_pdf: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
 };
 
 /** Why an upload is refused before it starts; each has a sentence in the message catalogue. */

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from './ids';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
 import { AgentRoleKeySchema } from './roles';
+import { DocumentRequirementKeySchema } from './documents/index';
 
 // The agent runtime and the Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1, BLUEPRINT §9.3, SECURITY §6).
 
@@ -95,6 +96,22 @@ export const AGENT_FILTER_REASONS = [
   'unknown_directive',
   'reply_not_fixed_form',
   'callback_outside_hours',
+  // AG1: the Sizing & Quote agent's filter (docs/03-roadmap-appendix/phase6.md §5): a line it was
+  // not offered, a quantity outside its bounds or a sized part's count changed, lines the sizing's
+  // facts refuse, an amount or a word of cost in the answer, and a quote the builder would refuse.
+  // The Chief of Staff's narrative (AG3) is refused by the same two for an amount, a currency or a
+  // share, or a word of cost, margin, rate or price.
+  'choice_not_offered',
+  'quantity_out_of_bounds',
+  'line_out_of_sizing_bounds',
+  'amount_in_answer',
+  'cost_in_answer',
+  'quote_not_possible',
+  // AG3: the Chief of Staff's narrative (docs/runs/phase6/ag3-chief-of-staff.md point 6) in another
+  // script.
+  'text_has_other_script',
+  // AG2: the Orchestrator's answer chose a time it was not offered.
+  'unknown_slot',
 ] as const;
 export const AgentFilterReasonSchema = z.enum(AGENT_FILTER_REASONS);
 export type AgentFilterReason = z.infer<typeof AgentFilterReasonSchema>;
@@ -109,8 +126,8 @@ export const INBOX_ITEM_STATES = ['open', 'done'] as const;
 export const InboxItemStateSchema = z.enum(INBOX_ITEM_STATES);
 export type InboxItemState = z.infer<typeof InboxItemStateSchema>;
 
-/** What an inbox item is about. */
-export const INBOX_SUBJECT_TYPES = ['opportunity', 'account'] as const;
+/** What an inbox item is about; AG2 adds a project (the Orchestrator's suggestions). */
+export const INBOX_SUBJECT_TYPES = ['opportunity', 'account', 'project'] as const;
 export const InboxSubjectTypeSchema = z.enum(INBOX_SUBJECT_TYPES);
 export type InboxSubjectType = z.infer<typeof InboxSubjectTypeSchema>;
 
@@ -156,8 +173,10 @@ export const EditInboxItemInput = z
   .object({
     entityId: EntityIdSchema,
     itemId: IdSchema,
+    // AG1: a quote's lines are one field, as JSON (`quote_lines`), up to 40 lines of an item or
+    // kit, a quantity and the works contract mark.
     changes: z
-      .record(InboxFieldNameSchema, z.string().max(600))
+      .record(InboxFieldNameSchema, z.string().max(4_000))
       .refine((c) => Object.keys(c).length <= 10),
   })
   .strict();
@@ -321,25 +340,55 @@ export type AgentRunDto = z.infer<typeof AgentRunDto>;
 export const InboxSummaryDto = z
   .object({
     name: InboxFieldNameSchema,
-    kind: z.enum(['person', 'code', 'template']),
+    kind: z.enum(['person', 'code', 'template', 'crew']),
     value: z.string().max(64).nullable(),
-    /** A person's name when the caller reads it, or a WhatsApp template's label. */
+    /** A person's or crew's name when the caller reads it, or a WhatsApp template's label. */
     label: z.string().nullable(),
   })
   .strict();
 export type InboxSummaryDto = z.infer<typeof InboxSummaryDto>;
 
+/**
+ * The kinds of an editable field: a time with its offset, text, and (AG1) a quote's lines as JSON
+ * (`quote_lines`, each line read with `QuoteLineInput`) and one value of a closed list (`choice`).
+ */
+export const INBOX_FIELD_KINDS = ['date_time', 'text', 'quote_lines', 'choice'] as const;
+export const InboxFieldKindSchema = z.enum(INBOX_FIELD_KINDS);
+export type InboxFieldKind = z.infer<typeof InboxFieldKindSchema>;
+
 /** One editable field of a suggestion as the inbox shows it. */
 export const InboxFieldDto = z
   .object({
     name: InboxFieldNameSchema,
-    kind: z.enum(['date_time', 'text']),
+    kind: InboxFieldKindSchema,
     value: z.string().nullable(),
     /** For text: the longest value the command accepts. */
     maxLength: z.number().int().min(1).max(600).nullable(),
+    /** For a choice: the values it may take, as codes; left out for every other kind. */
+    options: z.array(z.string().max(64)).max(20).optional(),
   })
   .strict();
 export type InboxFieldDto = z.infer<typeof InboxFieldDto>;
+
+/**
+ * AG2: what an Orchestrator suggestion about a project shows, read under the viewer's own grants
+ * (null throughout without `projects.read`): the project's number, the step, how many days it is
+ * late (an alert), its owner's name, the documents still missing (a request, as catalogue keys)
+ * and the trip to the visit from the engineer's visit before (a visit). Nothing of the customer.
+ */
+export const InboxProjectDto = z
+  .object({
+    projectId: IdSchema,
+    projectNo: z.string(),
+    stepKey: z.string().nullable(),
+    stepTitle: z.string().nullable(),
+    daysLate: z.number().int().min(0).nullable(),
+    ownerName: z.string().nullable(),
+    missing: z.array(DocumentRequirementKeySchema),
+    travelMin: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type InboxProjectDto = z.infer<typeof InboxProjectDto>;
 
 /** An open inbox item as the Agent Inbox lists it. Strict. */
 export const InboxItemDto = z
@@ -365,6 +414,8 @@ export const InboxItemDto = z
       .string()
       .regex(/^[a-z_]{1,64}$/)
       .nullable(),
+    /** AG2: the project a suggestion is about, when the viewer reads it; null otherwise. */
+    project: InboxProjectDto.nullable(),
     /** What the suggestion does that a person cannot change, read-only on the card. */
     summary: z.array(InboxSummaryDto),
     /** What a person may change before approving; shown read-only under Suggest. */

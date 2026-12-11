@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { listTeamQueues } from '../../../actions/calling';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
   homeAgents,
+  homeBriefing,
   homeCaller,
   homeCash,
   homeCredit,
@@ -13,6 +14,8 @@ import {
   homeSales,
   homeSalesBySegment,
   homeSlas,
+  // RP1b
+  homeMargins,
 } from '../../../actions/home';
 import { myProgress, teamProgress } from '../../../actions/targets';
 import {
@@ -28,6 +31,8 @@ import {
   SalesBySegmentBlock,
   ServiceBlock,
 } from '../../../components/home/report-sections';
+import { BriefingCard } from '../../../components/home/briefing-card';
+import { MarginsBlock } from '../../../components/home/margins';
 import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import type { RoleNameKey } from '../../../i18n/types';
@@ -35,11 +40,16 @@ import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { TARGET_METRICS } from '../../../screens/contract-values';
 import {
+  hasInventoryTab,
   homeSections,
   periodParam,
   sectionEntities,
   type HomeSection,
 } from '../../../screens/home';
+// H4: the Inventory home's figures, as a section and as a view.
+import { InventoryHome } from '../../../components/inventory/home';
+import { HomeTabs } from '../../../components/inventory/home-tabs';
+import { homeCompanies, homeView } from '../../../screens/inventory-home';
 import { visibleNav } from '../../../screens/menu-access';
 import { firstFailure } from '../../../screens/result';
 
@@ -119,6 +129,33 @@ async function ManagerPart({ companies }: { companies: Companies }) {
   );
 }
 
+/**
+ * AG3: the Chief of Staff's morning card, at the top of the Executive's and the General Manager's
+ * sections; each check links to its list where the person's menu opens it.
+ */
+async function BriefingPart({
+  companies,
+  links,
+}: {
+  companies: Companies;
+  links: React.ComponentProps<typeof BriefingCard>['links'];
+}) {
+  const cards = await homeBriefing();
+  if (!cards.ok) return <FailureMessage failure={firstFailure(cards)} />;
+  return cards.data.length === 0 ? null : (
+    <BriefingCard cards={cards.data} companies={companies} links={links} />
+  );
+}
+
+/** Each check's list, by its menu entry (`nav.ts`). */
+const CHECK_LISTS = {
+  leads_unassigned: 'leads',
+  quotes_expiring: 'quotes',
+  orders_credit_held: 'orders',
+  eway_lapsing: 'inventory-dispatch',
+  vouchers_waiting: 'reconciliation',
+} as const;
+
 /** Accounts' dealer credit. */
 async function AccountsPart({ companies }: { companies: Companies }) {
   const credit = await homeCredit();
@@ -166,6 +203,17 @@ async function ExecutivePart({ companies }: { companies: Companies }) {
 }
 
 /**
+ * RP1b: the Executive's margin on jobs and project margins, only where the person holds
+ * `finance.cost.read` and `finance.read` (null leaves the part out: no tile and no refusal).
+ */
+async function MarginsPart({ companies }: { companies: Companies }) {
+  const margins = await homeMargins();
+  if (!margins.ok) return <FailureMessage failure={firstFailure(margins)} />;
+  if (margins.data === null) return null;
+  return <MarginsBlock margins={margins.data} companies={companies} />;
+}
+
+/**
  * The landing inside the shell: who you are, in which role and company, what your role works on
  * (the caller's queue and targets, the team lead's team, the General Manager's and Executive's
  * overview, Accounts' dealer credit; docs/03-roadmap-appendix/phase1.md §9) and a shortcut to every
@@ -183,6 +231,7 @@ export default async function HomePage({
   const auth = await getTranslations('auth.home');
   const nav = await getTranslations('nav');
   const roles = await getTranslations('roles');
+  const inventoryWords = await getTranslations('inventoryHome');
   const active =
     principal.entityIds.length === 1
       ? access.entities.find((e) => e.entityId === principal.entityIds[0])
@@ -195,6 +244,24 @@ export default async function HomePage({
   const period = periodParam(query.period);
   const metricParam = typeof query.metric === 'string' ? query.metric : undefined;
   const metric = TARGET_METRICS.find((m) => m === metricParam) ?? 'calls';
+  // H4: the companies where the person reads stock, for the Inventory section and view.
+  const stockCompanies = homeCompanies(principal.entityIds, access.entities);
+  const inventoryHome = (entityIds: readonly number[]) => (
+    <InventoryHome
+      companies={stockCompanies.filter((c) => entityIds.includes(c.entityId))}
+      noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}
+      headingLevel={3}
+    />
+  );
+  const tabs = hasInventoryTab(held, stockCompanies.length);
+  const view = tabs ? homeView(query.view) : 'own';
+  // AG3: the morning card shows once, before the first of the Executive's and the Manager's parts.
+  const briefingAt = held.find((s) => s === 'executive' || s === 'manager');
+  const links: Partial<Record<keyof typeof CHECK_LISTS, Route>> = {};
+  for (const [check, id] of Object.entries(CHECK_LISTS) as [keyof typeof CHECK_LISTS, string][]) {
+    const item = shortcuts.find((s) => s.id === id);
+    if (item !== undefined) links[check] = item.href;
+  }
   const part: Record<HomeSection, React.ReactNode> = {
     caller: <CallerPart companies={companies} />,
     lead: (
@@ -207,7 +274,21 @@ export default async function HomePage({
     ),
     manager: <ManagerPart companies={companies} />,
     accounts: <AccountsPart companies={companies} />,
-    executive: <ExecutivePart companies={companies} />,
+    executive: (
+      <>
+        <ExecutivePart companies={companies} />
+        {/* RP1b: margin on jobs and project margins, beside RP1a's blocks. */}
+        <MarginsPart companies={companies} />
+      </>
+    ),
+    inventory: (
+      <section aria-labelledby="home-inventory" className="flex flex-col gap-3">
+        <h2 id="home-inventory" className="text-h3">
+          {nav('inventoryHome')}
+        </h2>
+        {inventoryHome(entitiesOf('inventory'))}
+      </section>
+    ),
   };
   return (
     <Page
@@ -227,11 +308,23 @@ export default async function HomePage({
         </>
       }
     >
-      {held.map((section) => (
-        <div key={section} className="flex flex-col gap-6">
-          {part[section]}
-        </div>
-      ))}
+      {tabs ? (
+        <HomeTabs
+          current={view}
+          label={inventoryWords('views')}
+          own={inventoryWords('ownView')}
+          inventory={inventoryWords('inventoryView')}
+        />
+      ) : null}
+      {/* H4: the Inventory view reads only its own figures, in place of the person's sections. */}
+      {view === 'inventory'
+        ? inventoryHome(stockCompanies.map((c) => c.entityId))
+        : held.map((section) => (
+            <div key={section} className="flex flex-col gap-6">
+              {section === briefingAt ? <BriefingPart companies={companies} links={links} /> : null}
+              {part[section]}
+            </div>
+          ))}
       <section aria-labelledby="home-shortcuts" className="flex flex-col gap-3">
         <h2 id="home-shortcuts" className="text-h3">
           {t('shortcutsTitle')}

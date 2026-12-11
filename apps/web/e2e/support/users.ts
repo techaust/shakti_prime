@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AttendanceJourneySeed } from './attendance';
 
 /**
  * The people the journeys act as. The seed (`e2e/setup/seed.ts`, on the host) creates them and
@@ -488,6 +489,20 @@ export const AUTONOMY = {
 } as const;
 
 /**
+ * AG3: the Chief of Staff's morning briefing of the journeys' first company, recorded by the seed
+ * for today in India through `agents.briefing.record` as the Chief, with no model call
+ * (setup/chief-briefing.ts). Its words are the narrative the card shows; the notice goes to the
+ * company's Executives and General Managers.
+ */
+export const CHIEF_BRIEFING = {
+  company: { entityId: 1, name: 'Shakti Supreme' },
+  narrative:
+    'The leads with no owner and the orders held for credit come first this morning. The figures below show what else is waiting.',
+  /** An open lead of the company with no owner, so the card's leads check always links. */
+  unownedLead: { customer: 'Mohan Lal Kumawat', phoneEnding: '4410' },
+} as const;
+
+/**
  * The referral partner the seed makes once in company 1 and gives a code: the walk-in journey
  * credits a customer to it, and Settings › Pipelines lists it. No journey changes its code.
  */
@@ -534,6 +549,41 @@ export const QUOTE_JOURNEY_LEADS: Record<ProjectName, { name: string; phone: str
   'desktop-dark': { name: 'Sushila Bairwa', phone: '98765 40053' },
   phone: { name: 'Mangilal Jat', phone: '98765 40054' },
 };
+
+/**
+ * AG1: the Sizing & Quote agent's journeys (`e2e/sizing-agent.spec.ts`). In company 1 the Lead
+ * Converter owns, per project, four sized rooftop leads whose customers are on the seed's own tier;
+ * the seed files the agent's suggested quote for each (`e2e/setup/sizing-agent.ts`), one under
+ * Suggest and three under Needs approval, which the journey opens in the builder, approves, changes
+ * and rejects. Each seed withdraws the quotes a run made and files the suggestions again.
+ */
+export const SIZING_AGENT = {
+  company: { entityId: 1, name: 'Shakti Supreme' },
+  tier: 'Sizing journey prices',
+  leads: {
+    'desktop-light': {
+      suggest: { name: 'Bhanwar Lal Gurjar', phone: '98765 46001' },
+      approve: { name: 'Kamla Devi Yadav', phone: '98765 46002' },
+      change: { name: 'Ramdev Choudhary', phone: '98765 46003' },
+      reject: { name: 'Santosh Kanwar', phone: '98765 46004' },
+    },
+    'desktop-dark': {
+      suggest: { name: 'Hanuman Sahai Meena', phone: '98765 46005' },
+      approve: { name: 'Lalita Sharma', phone: '98765 46006' },
+      change: { name: 'Prakash Saini', phone: '98765 46007' },
+      reject: { name: 'Manju Rathore', phone: '98765 46008' },
+    },
+    phone: {
+      suggest: { name: 'Jagdish Prasad Bairwa', phone: '98765 46009' },
+      approve: { name: 'Sarita Kumawat', phone: '98765 46010' },
+      change: { name: 'Madan Lal Jangid', phone: '98765 46011' },
+      reject: { name: 'Pushpa Meghwal', phone: '98765 46012' },
+    },
+  } satisfies Record<
+    ProjectName,
+    Record<'suggest' | 'approve' | 'change' | 'reject', { name: string; phone: string }>
+  >,
+} as const;
 
 /** What the quote journeys need of the seed's quote fixtures. */
 export interface QuoteJourneySeed {
@@ -664,6 +714,15 @@ export interface ReconciliationJourneySeed {
     { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
   >;
 }
+/**
+ * HR3: per project, a closed month of company 1 with two orders the Lead Converter confirmed: one
+ * waiting for its payment, one paid in full and its part released (`e2e/setup/incentives.ts`).
+ */
+export interface IncentiveJourneySeed {
+  entityId: number;
+  converterId: string;
+  months: Record<ProjectName, { month: string; waitingSoNo: string; paidSoNo: string }>;
+}
 // FN3 collections
 /**
  * FN3: per project, a customer of company 1 with a WhatsApp chat on the company's number and a
@@ -766,6 +825,8 @@ export interface SeededUsers {
   finance: FinanceJourneySeed;
   /** TC3: the reconciliation journeys' receipts and orders. */
   reconciliation: ReconciliationJourneySeed;
+  /** HR3: the incentive journeys' closed months. */
+  incentives: IncentiveJourneySeed;
   /** FN3: the collections journeys' orders and reminder runs. */
   collections: CollectionsJourneySeed;
   /** The UAT journeys' fixtures. */
@@ -776,6 +837,8 @@ export interface SeededUsers {
   loans: LoanJourneySeed;
   /** J9: the visit journeys' chats. */
   visits: VisitJourneySeed;
+  /** VC1: the Command journeys' filed requests. */
+  voiceCommands: VoiceCommandJourneySeed;
   /**
    * The vault recordings' ids, so their pages open by address however far down the vault list
    * later files push them.
@@ -783,6 +846,8 @@ export interface SeededUsers {
   recordings: { snapshot: string; reader: string };
   /** HR1: per project, the first day its leave journey may ask for (`e2e/setup/hr.ts`). */
   hr: { leaveDays: Record<ProjectName, string> };
+  /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
+  attendance: AttendanceJourneySeed;
 }
 
 export const AUTH_DIR = join(import.meta.dirname, '..', '.auth');
@@ -999,6 +1064,33 @@ export const QC_JOURNEY = {
 } as const;
 
 /**
+ * F3: per journey project, a farmer-pumps job of company 1 run by the Project Manager, whose survey
+ * the Field Engineer filled and submitted on the field app with a site photo, and whose customer
+ * signed at handover (`e2e/setup/field-jobs.ts`, field-jobs.spec.ts).
+ */
+export const FIELD_JOBS_JOURNEY = {
+  entityId: 1,
+  projects: {
+    'desktop-light': 'JRN/PRJ/2098-99/0161',
+    'desktop-dark': 'JRN/PRJ/2098-99/0162',
+    phone: 'JRN/PRJ/2098-99/0163',
+  },
+  ids: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f30200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f30201',
+    phone: '01990000-0000-7000-8000-0000e2f30202',
+  },
+  customer: 'Journey field survey customer',
+  signer: 'Journey signer',
+  /** The delivery of each project's order, its arrival recorded in the field app. */
+  dispatchIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f30d00',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f30d01',
+    phone: '01990000-0000-7000-8000-0000e2f30d02',
+  },
+} as const;
+
+/**
  * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
@@ -1011,6 +1103,13 @@ export const FIELD_PHONES = {
     appVersion: '1.0.0',
     signedInAt: '2026-11-20T04:30:00Z',
     lastSeenAt: '2026-11-26T06:45:00Z',
+    // G4: its sync lines on Phones, as the mobile routes keep them (docs/runs/phase4/g4-phase4-exit.md).
+    sync: {
+      lastSyncedAt: '2026-11-26T06:45:00Z',
+      photosWaiting: 2,
+      oldestPhotoAt: '2026-11-25T11:10:00Z',
+      commandsWaiting: 3,
+    },
   },
   owners: {
     'desktop-light': {
@@ -1139,6 +1238,43 @@ export const SCHEDULE_JOURNEY = {
 };
 
 /**
+ * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
+ * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
+ * logs, and a second whose records the Executive erases, made again once a run has erased them;
+ * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
+ * the seed before any journey and saved again unchanged by the journey, so the landing page's
+ * picture, which lists every company's officer, holds the same line whichever journey runs first;
+ * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
+ * number is a test value.
+ */
+export const PRIVACY_JOURNEY = {
+  entityId: 1,
+  contactCompany: { entityId: 4, name: 'RCREF' },
+  officer: {
+    name: 'Journey grievance officer',
+    email: 'grievance@rcref.example',
+    phone: '+919876543210',
+  },
+  noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
+  projects: {
+    'desktop-light': { tag: 'DL' },
+    'desktop-dark': { tag: 'DD' },
+    phone: { tag: 'PH' },
+  },
+} as const;
+
+/** The two people of one project's privacy journey. */
+export function privacyJourneyOf(project: ProjectName) {
+  const { tag } = PRIVACY_JOURNEY.projects[project];
+  return {
+    farm: `Journey privacy farm ${tag}`,
+    person: `Journey privacy person ${tag}`,
+    eraseFarm: `Journey erase farm ${tag}`,
+    erasePerson: `Journey erase person ${tag}`,
+  };
+}
+
+/**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
  * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
  * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
@@ -1193,6 +1329,29 @@ export const SUBSIDY_JOURNEY = {
 } as const;
 
 /**
+ * J10 DISCOM packs (discom-packs.spec.ts, setup/discom-packs.ts): per project, in company 1, a PM
+ * Surya Ghar project of its own at feasibility, the portal registration approved and the load
+ * letter filed, as J4's journey starts; the Project Manager prepares and sends its packs.
+ */
+export const DISCOM_PACK_JOURNEY = {
+  entityId: 1,
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0151',
+    'desktop-dark': 'JRN/PRJ/2098-99/0152',
+    phone: 'JRN/PRJ/2098-99/0153',
+  },
+  projectIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2a10100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2a10101',
+    phone: '01990000-0000-7000-8000-0000e2a10102',
+  },
+  customer: 'Journey pack customer',
+  village: 'Journey pack village',
+  load: '5.00',
+  returnReason: 'The single-line diagram needs the inverter on the order',
+} as const;
+
+/**
  * J9 visit booking (visits.spec.ts, setup/visits.ts): per project, in company 1, a customer who
  * writes on WhatsApp and agreed to messages there, with a project waiting for a visit, which the
  * Project Manager books from the slot finder's free times, and a second project with a visit the
@@ -1231,3 +1390,304 @@ export const VISIT_JOURNEY = {
 export interface VisitJourneySeed {
   threads: Record<ProjectName, string>;
 }
+
+// --- AG2 the Project Orchestrator -------------------------------------------------------------
+
+/**
+ * AG2's journeys (orchestrator.spec.ts, setup/orchestrator.ts): per project, in company 1, one
+ * project the Project Manager runs, its survey twenty days old with a visit already proposed for
+ * it (so the project waits in no visit queue another journey reads), and three suggestions of the
+ * Project Orchestrator about it waiting for a decision under Needs approval, recorded through
+ * `agents.run.record` as the agent (no model): a visit to the installation by the Field Engineer on
+ * the journey's day from 10:00 to 12:00 IST, a request for the survey's missing documents to a
+ * customer who writes on WhatsApp and agreed to messages there, and the alert of the late survey.
+ * No name or number is client data.
+ */
+export const ORCHESTRATOR_JOURNEY = {
+  entityId: 1,
+  project: {
+    'desktop-light': 'JRN/PRJ/2098-99/0081',
+    'desktop-dark': 'JRN/PRJ/2098-99/0082',
+    phone: 'JRN/PRJ/2098-99/0083',
+  },
+  /** The visit's day in IST, `YYYY-MM-DD`. */
+  day: {
+    'desktop-light': '2098-08-11',
+    'desktop-dark': '2098-08-12',
+    phone: '2098-08-13',
+  },
+  customers: {
+    'desktop-light': { name: 'Journey orchestrator customer one', phone: '+919876541081' },
+    'desktop-dark': { name: 'Journey orchestrator customer two', phone: '+919876541082' },
+    phone: { name: 'Journey orchestrator customer three', phone: '+919876541083' },
+  },
+} as const;
+
+/**
+ * FN6 job costing (job-costs.spec.ts, setup/job-costs.ts): in company 1, one job made through the
+ * sources' own tables, so FN6's triggers write its costs: a confirmed order with its budget (one
+ * pump at ₹30,000), a project, a delivered dispatch, a labour charge and its reversal, a crane
+ * charge, an approved expense line, a warranty replacement with the supplier's credit, a linked
+ * sales invoice with GST and a credit note, and a visit by the seeded field engineer. Every name
+ * and figure here is a test value for these journeys alone.
+ */
+export const JOB_COST_JOURNEY = {
+  entityId: 1,
+  orderId: '01990000-0000-7000-8000-0000e2f60100',
+  soNo: 'JRN/SO/2098-99/0901',
+  projectId: '01990000-0000-7000-8000-0000e2f60200',
+  projectNo: 'JRN/PRJ/2098-99/0901',
+  customer: 'Journey job cost customer',
+  dispatchNo: 9701,
+  claimNo: 'JRN/WC/0901',
+  invoiceNo: 'JRN/INV/0901',
+  creditNoteNo: 'JRN/CN/0901',
+  figures: {
+    material: '₹30,000.00',
+    labour: '₹0.00',
+    expense: '₹850.00',
+    warranty: '₹3,000.00',
+    other: '₹1,200.00',
+    cost: '₹35,050.00',
+    budget: '₹30,000.00',
+    revenue: '₹45,000.00',
+    margin: '₹9,950.00',
+    share: '22.11%',
+  },
+} as const;
+
+// --- VC1 Voice Command mode -----------------------------------------------------------------------
+
+/**
+ * VC1's journeys (voice-command.spec.ts, setup/voice-command.ts): per project, in company 1, the
+ * leads the Executive's and the General Manager's spoken requests name, each name its project's
+ * own and unlike any other journey's, and the person the work is for. The seed files each request
+ * through `voice.command.propose` as the person's Command session, on a fixed day far ahead.
+ */
+export const VOICE_COMMAND_JOURNEY = {
+  company: { entityId: 1, name: 'Shakti Supreme' },
+  /** The person the callback and the assignment are for (the tele-caller of company 1). */
+  person: 'Neha Saini',
+  date: '2099-06-01',
+  time: '10:00',
+  /** How the card says the day and time: Monday 1 June 2099 at 10:00 in India. */
+  when: 'Monday 1 June at 10:00',
+  leads: {
+    'desktop-light': {
+      callback: { name: 'Lichhmanram Kalwania', village: 'Ringas' },
+      twins: { name: 'Ummed Jhajharia', villages: ['Chomu', 'Kalwar'] },
+      discard: { name: 'Tejpal Dotasra', village: 'Shrimadhopur' },
+      expired: { name: 'Gopiram Bijarnia', village: 'Danta' },
+      assignment: { name: 'Pemaram Burdak', village: 'Bagru' },
+    },
+    'desktop-dark': {
+      callback: { name: 'Kishanaram Ranwa', village: 'Fatehpur' },
+      twins: { name: 'Bhawani Mahala', villages: ['Phagi', 'Dudu'] },
+      discard: { name: 'Ladhuram Bhaskar', village: 'Kotputli' },
+      expired: { name: 'Sanwarmal Kulhari', village: 'Losal' },
+      assignment: { name: 'Dulichand Saharan', village: 'Sambhar' },
+    },
+    phone: {
+      callback: { name: 'Rewantram Sihag', village: 'Khandela' },
+      twins: { name: 'Harphool Beniwal', villages: ['Renwal', 'Mundru'] },
+      discard: { name: 'Jethmal Punia', village: 'Ajitgarh' },
+      expired: { name: 'Chunnilal Thalod', village: 'Achrol' },
+      assignment: { name: 'Tejaram Khichar', village: 'Govindgarh' },
+    },
+  },
+} as const;
+
+/** What the seed filed for the Command journeys: per project, each request's group. */
+export interface VoiceCommandJourneySeed {
+  groups: Record<
+    ProjectName,
+    { callback: string; twins: string; discard: string; expired: string; assignment: string }
+  >;
+  /** The customer of each project's callback lead, whose page lists the task once confirmed. */
+  callbackAccounts: Record<ProjectName, string>;
+}
+
+/**
+ * R2's returns and leftover stock journeys (returns.spec.ts), written by the seed
+ * (`e2e/setup/returns.ts`) per journey project in company 1, in the stock journeys' godown: a
+ * delivered dispatch of two pumps by serial and three panels (its order wholly dispatched), a
+ * confirmed order of two panels held in the godown (its dispatch takes leftover stock), a delivered
+ * dispatch of one panel whose order is wholly returned and cancelled, and a posted receipt of five
+ * cables against a received purchase order. Every name and number is a test value for these
+ * journeys alone.
+ */
+export const RETURNS_JOURNEY = {
+  entityId: 1,
+  customer: 'Journey returns farm',
+  quarantineBin: 'JQ-01',
+  surplusBin: 'JS-01',
+  pump: {
+    'desktop-light': { sku: 'JRN-RTN-PMP-L', name: 'Journey return pump, light' },
+    'desktop-dark': { sku: 'JRN-RTN-PMP-D', name: 'Journey return pump, dark' },
+    phone: { sku: 'JRN-RTN-PMP-P', name: 'Journey return pump, phone' },
+  },
+  panel: {
+    'desktop-light': { sku: 'JRN-RTN-PNL-L', name: 'Journey return panel, light' },
+    'desktop-dark': { sku: 'JRN-RTN-PNL-D', name: 'Journey return panel, dark' },
+    phone: { sku: 'JRN-RTN-PNL-P', name: 'Journey return panel, phone' },
+  },
+  cable: {
+    'desktop-light': { sku: 'JRN-RTN-CBL-L', name: 'Journey return cable, light' },
+    'desktop-dark': { sku: 'JRN-RTN-CBL-D', name: 'Journey return cable, dark' },
+    phone: { sku: 'JRN-RTN-CBL-P', name: 'Journey return cable, phone' },
+  },
+  /** The two serials the customer sends back, by project. */
+  serials: {
+    'desktop-light': ['JRT-0101', 'JRT-0102'],
+    'desktop-dark': ['JRT-0201', 'JRT-0202'],
+    phone: ['JRT-0301', 'JRT-0302'],
+  },
+  /** The delivered dispatches' numbers: the first order's, and the wholly returned order's. */
+  dispatchNo: { 'desktop-light': 98101, 'desktop-dark': 98201, phone: 98301 },
+  returnedDispatchNo: { 'desktop-light': 98102, 'desktop-dark': 98202, phone: 98302 },
+  orderNo: {
+    'desktop-light': 'JRN/SO/2098-99/R001',
+    'desktop-dark': 'JRN/SO/2098-99/R002',
+    phone: 'JRN/SO/2098-99/R003',
+  },
+  reuseNo: {
+    'desktop-light': 'JRN/SO/2098-99/R011',
+    'desktop-dark': 'JRN/SO/2098-99/R012',
+    phone: 'JRN/SO/2098-99/R013',
+  },
+  returnedNo: {
+    'desktop-light': 'JRN/SO/2098-99/R021',
+    'desktop-dark': 'JRN/SO/2098-99/R022',
+    phone: 'JRN/SO/2098-99/R023',
+  },
+  poNo: {
+    'desktop-light': 'JRN/PO/2098-99/R031',
+    'desktop-dark': 'JRN/PO/2098-99/R032',
+    phone: 'JRN/PO/2098-99/R033',
+  },
+  grnNo: {
+    'desktop-light': 'JRN/GRN/2098-99/R041',
+    'desktop-dark': 'JRN/GRN/2098-99/R042',
+    phone: 'JRN/GRN/2098-99/R043',
+  },
+} as const;
+
+const returnsId = (n: number) =>
+  `0199e2e0-0000-7000-8000-0000000a2${n.toString(16).padStart(3, '0')}`;
+
+/** The fixed ids of R2's journey fixtures; each project's from its own block of 0x40. */
+export const RETURNS_IDS = {
+  account: returnsId(0x001),
+  link: returnsId(0x002),
+  site: returnsId(0x003),
+  project: (project: ProjectName, n: number): string =>
+    returnsId(0x040 * (PROJECTS.indexOf(project) + 1) + n),
+} as const;
+
+/**
+ * H4's Inventory home journeys (inventory-home.spec.ts), written by the seed
+ * (`e2e/setup/inventory-home.ts`): per project a godown of company 1 with two storage bins and a
+ * quarantine bin, a cable with 25 metres in the first bin, 5 in the second and 3 in quarantine,
+ * below its reorder level of 100, a pump with one serial in the second bin, and a live count of the
+ * first bin, put back to that state every run. Every quantity is a test value for these journeys
+ * alone.
+ */
+export const INVENTORY_HOME_JOURNEY = {
+  entityId: 1,
+  bins: { counted: 'IH-01', open: 'IH-02', quarantine: 'IH-Q1' },
+  cableQty: { counted: 25, open: 5, quarantine: 3 },
+  reorderLevel: 100,
+  projects: {
+    'desktop-light': {
+      hub: { code: 'JIH-DL', name: 'Home store, light' },
+      cable: { sku: 'JIH-CBL-DL', name: 'Home cable, light' },
+      pump: { sku: 'JIH-PMP-DL', name: 'Home pump, light' },
+      serial: 'JIHDL-KSB-D7Q4',
+    },
+    'desktop-dark': {
+      hub: { code: 'JIH-DD', name: 'Home store, dark' },
+      cable: { sku: 'JIH-CBL-DD', name: 'Home cable, dark' },
+      pump: { sku: 'JIH-PMP-DD', name: 'Home pump, dark' },
+      serial: 'JIHDD-KSB-K7Q4',
+    },
+    phone: {
+      hub: { code: 'JIH-PH', name: 'Home store, phone' },
+      cable: { sku: 'JIH-CBL-PH', name: 'Home cable, phone' },
+      pump: { sku: 'JIH-PMP-PH', name: 'Home pump, phone' },
+      serial: 'JIHPH-KSB-P7Q4',
+    },
+  },
+} as const;
+
+/**
+ * F5's journey (`e2e/field-notices.spec.ts`), seeded by `e2e/setup/field-notices.ts`: per journey
+ * project, in company 1, a project the Field Engineer is on, with a visit proposed for them on the
+ * journey's own day from 09:00 to 10:00 IST, which the Project Manager confirms.
+ */
+export const FIELD_NOTICES_JOURNEY = {
+  entityId: 1,
+  customer: 'Gopal Ram Saran',
+  village: 'Chomu',
+  // 0201 to 0203: J11's handover journeys hold 0171 to 0173.
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0201',
+    'desktop-dark': 'JRN/PRJ/2098-99/0202',
+    phone: 'JRN/PRJ/2098-99/0203',
+  },
+  /** The project's id, for the notice's link. */
+  projectId: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2f80201',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2f80211',
+    phone: '01990000-0000-7000-8000-0000e2f80221',
+  },
+  /** The journey's day in IST, `YYYY-MM-DD`. */
+  day: {
+    'desktop-light': '2098-08-04',
+    'desktop-dark': '2098-08-05',
+    phone: '2098-08-06',
+  },
+} as const;
+
+/**
+ * J11's handover journeys (project-handover.spec.ts), written by the seed
+ * (`e2e/setup/project-handover.ts`) afresh each run, in company 1: per journey project, a standard
+ * project of a customer of its own with every step done, whose order delivered two of the dispatch
+ * journeys' pumps, which the Project Manager completes; and a PM Surya Ghar project handed over
+ * five years ago whose maintenance contract is due, which the General Manager renews. One more
+ * PM Surya Ghar project, whose contract has ended, is only ever shown. Every name and number here
+ * is a test value for these journeys alone.
+ */
+export const HANDOVER_JOURNEY = {
+  entityId: 1,
+  // 0191 to 0193: F3's field job journeys hold 0161 to 0163.
+  completed: {
+    'desktop-light': 'JRN/PRJ/2098-99/0191',
+    'desktop-dark': 'JRN/PRJ/2098-99/0192',
+    phone: 'JRN/PRJ/2098-99/0193',
+  },
+  completedIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2eb0100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2eb0101',
+    phone: '01990000-0000-7000-8000-0000e2eb0102',
+  },
+  /** The two pumps' serials of each completed project: the tag, then 1 and 2. */
+  serialPrefix: {
+    'desktop-light': 'JHS-DL-',
+    'desktop-dark': 'JHS-DD-',
+    phone: 'JHS-PH-',
+  },
+  due: {
+    'desktop-light': 'JRN/PRJ/2098-99/0171',
+    'desktop-dark': 'JRN/PRJ/2098-99/0172',
+    phone: 'JRN/PRJ/2098-99/0173',
+  },
+  ended: 'JRN/PRJ/2098-99/0180',
+  customer: 'Journey handover customer',
+  rooftop: {
+    'desktop-light': 'Journey rooftop, light',
+    'desktop-dark': 'Journey rooftop, dark',
+    phone: 'Journey rooftop, phone',
+  },
+  endedCustomer: 'Journey rooftop, ended',
+  village: 'Journey village',
+} as const;

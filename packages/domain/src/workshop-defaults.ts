@@ -7,6 +7,7 @@ import {
   type DispositionNextAction,
   type DocType,
   type LabelKind,
+  type HandoverWarrantyBasis,
   type LabelSize,
   type PriceTierCode,
   type PipeMaterial,
@@ -76,6 +77,9 @@ export interface WorkshopDefaults {
     readonly reservationHoldDays: number;
     /** Days before a reservation lapses that its order's owner and the Inventory Manager are told. */
     readonly reservationReminderDays: number;
+    // H4 the Inventory home and stock reports
+    /** Days without a movement after which ageing and the home flag an item held (STOCK-1). */
+    readonly noMovementDays: number;
   };
   // HR1 people and leave
   readonly hr: {
@@ -89,6 +93,12 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
+    // HR2 attendance review
+    /**
+     * What a working day with a check-in and no check-out counts as until a regularisation gives
+     * the time (HR-1 replaces it): marked `no_check_out` beside the status.
+     */
+    readonly missingCheckOut: 'half_day';
     /** Leave types and holidays: none until HR-2 answers. */
     readonly leaveTypes: readonly [];
     readonly holidays: readonly [];
@@ -106,6 +116,23 @@ export interface WorkshopDefaults {
     // J9 visit booking
     /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
     readonly visitMinutes: number;
+    // J11 handover, warranty and the CMC register
+    readonly handover: {
+      /**
+       * What an installed serial's warranty starts from: the handover day, or the delivery day D2
+       * recorded (`HandoverWarrantyBasis`).
+       */
+      readonly warrantyStartsAt: HandoverWarrantyBasis;
+      readonly cmc: {
+        /** Years a PM Surya Ghar installation's CMC runs from its handover. At least 1. */
+        readonly termYears: number;
+        /**
+         * Days before each anniversary that the General Manager is reminded, and before the end
+         * that a term falls due. At least 1.
+         */
+        readonly reminderDaysBefore: number;
+      };
+    };
   };
   // U2 purchase orders
   readonly procurement: {
@@ -134,6 +161,12 @@ export interface WorkshopDefaults {
     readonly reminderDays: readonly number[];
     /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
     readonly ageingBucketDays: readonly [number, number, number];
+    // FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, question 10 (a)).
+    /**
+     * The words that name a GST ledger in Tally (matched as whole words, in any case): a sales
+     * voucher's or credit note's taxable value is its amount less its entries on those ledgers.
+     */
+    readonly gstLedgerWords: readonly string[];
   };
   readonly crm: {
     readonly dispositions: readonly {
@@ -149,6 +182,14 @@ export interface WorkshopDefaults {
   readonly calling: CallingDefaults;
   readonly whatsapp: WhatsAppDefaults;
   readonly sizing: SizingDefaults;
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  readonly help: {
+    /**
+     * How many messages of feedback one person may send a day (in India), so a stuck form or a
+     * habit cannot fill the Executives' notifications.
+     */
+    readonly feedbackPerDay: number;
+  };
   // J3 customer documents and requirements
   readonly documents: {
     /**
@@ -185,6 +226,11 @@ export interface WorkshopDefaults {
     readonly syncCursorDays: number;
     /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
     readonly finishedProjectDays: number;
+    /**
+     * F3: days ahead a booked visit reaches the engineer's phone, so the days they may work
+     * offline are covered (PROJ-4).
+     */
+    readonly visitDaysAhead: number;
   };
   // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
   readonly attendance: {
@@ -271,6 +317,34 @@ export interface WorkshopDefaults {
      * keeps equal to this). At least 1.
      */
     readonly agentTraceDays: number;
+    /**
+     * AG3: days a company's morning briefing is kept, then the database's daily sweep removes it
+     * (`chief-briefings-purge`, whose days a security test keeps equal to this). At least 1.
+     */
+    readonly chiefBriefingDays: number;
+  };
+  /** AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md). */
+  readonly briefing: {
+    /**
+     * The money received in the last seven days in India below which a company's cash check
+     * fires, in whole rupees, by company id. A company with none shows its figure with no limit
+     * set, and the check never fires. The client's figure: empty until the owners give it.
+     */
+    readonly cashFloorRupeesByCompany: Readonly<Partial<Record<number, number>>>;
+  };
+  /**
+   * DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): every period here is a named
+   * default pending legal advice, never presented as the law's number.
+   */
+  readonly privacy: {
+    /** Days after it was received by which a person's rights request is due to be answered. */
+    readonly requestDueDays: number;
+    /** Days an access request's export can be opened after it was built; then it expires. */
+    readonly exportExpiryDays: number;
+    /** Hours after an incident was found by which the Data Protection Board is to be told. */
+    readonly incidentBoardHours: number;
+    /** Hours after an incident was found by which the people affected are to be told. */
+    readonly incidentPeopleHours: number;
   };
 }
 
@@ -393,6 +467,8 @@ export interface SizingDefaults {
  * calls them configurable.
  */
 export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
+  /** HP1: ten a day, the lead's figure of 30-11-2026 (the review's finding 6). For the owner to confirm. */
+  help: { feedbackPerDay: 10 },
   tax: {
     /** Design §11 q1 (CA): site state, else the state in the account's GSTIN, else the entity's. */
     placeOfSupplyOrder: ['site', 'account_gstin', 'entity'],
@@ -469,6 +545,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     reservationHoldDays: 15,
     /** Phase 3 design §2 question 3 (a), §10: told 2 days before it lapses. For STOCK-4. */
     reservationReminderDays: 2,
+    // H4 the Inventory home and stock reports
+    /** Phase 3 design §8.2, §10: stock without movement for 180 days in ageing. For STOCK-1. */
+    noMovementDays: 180,
   },
   // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
   hr: {
@@ -478,6 +557,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
+    // HR2 attendance review
+    missingCheckOut: 'half_day',
     leaveTypes: [],
     holidays: [],
   },
@@ -509,6 +590,23 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * on the board chooses the length themselves.
      */
     visitMinutes: 120,
+    // J11 handover, warranty and the CMC register
+    handover: {
+      /**
+       * Phase 4 design §10 and §9.1 (PROJ-5): an installed serial's warranty starts on the
+       * handover day, the workshop's choice between the handover and the delivery day.
+       */
+      warrantyStartsAt: 'handover',
+      cmc: {
+        /** Phase 4 design question 11 (a) and §12 question 8 (PROJ-5): five years from the handover. */
+        termYears: 5,
+        /**
+         * Phase 4 design §9.1 (PROJ-5): the General Manager is reminded 30 days before each year
+         * of maintenance starts, and a term falls due 30 days before it ends.
+         */
+        reminderDaysBefore: 30,
+      },
+    },
   },
   // U2 purchase orders
   procurement: {
@@ -562,6 +660,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
     reminderDays: [0, 3, 7],
     ageingBucketDays: [30, 60, 90],
+    // FN6: the lead's decision of 01-12-2026 (point 14 (a)), the names Tally's GST set-up gives
+    // its duty ledgers; the Tally visit (workshop FIN-1) confirms the company's ledger names.
+    gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
   },
   crm: {
     /**
@@ -825,6 +926,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     syncPageLimit: 500,
     syncCursorDays: 30,
     finishedProjectDays: 7,
+    // F3: two weeks of booked visits, more than the 5 days offline (PROJ-4).
+    visitDaysAhead: 14,
   },
   // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
   // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.
@@ -874,5 +977,22 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
      */
     agentTraceDays: 30,
+    /**
+     * AG3: 90 days, as Ask the Business keeps its conversations; a briefing holds staff names and
+     * counts only (docs/runs/phase6/ag3-chief-of-staff.md point 7). For the owner to confirm.
+     */
+    chiefBriefingDays: 90,
+  },
+  // AG3: no floor until the client names one (point 2, check 6).
+  briefing: {
+    cashFloorRupeesByCompany: {},
+  },
+  // DP1 privacy rights: named defaults pending legal advice (the brief, point 1), for the owner and
+  // the client's legal adviser to confirm; none is the law's number.
+  privacy: {
+    requestDueDays: 30,
+    exportExpiryDays: 7,
+    incidentBoardHours: 72,
+    incidentPeopleHours: 72,
   },
 };

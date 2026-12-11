@@ -10,10 +10,13 @@ import { expenseClaimMachine } from './machines/expense-claim';
 import { agentActionMachine } from './machines/agent-action';
 import { fileUploadMachine } from './machines/file-upload';
 import { inboxItemMachine } from './machines/inbox-item';
+import { incentiveAccrualMachine } from './machines/incentive-accrual';
 import { knowledgeFileMachine } from './machines/knowledge-file';
 import { leaveRequestMachine } from './machines/leave-request';
+import { regularisationMachine } from './machines/regularisation';
 import { opportunityMachine } from './machines/opportunity';
 import { playbookDirectiveMachine } from './machines/playbook-directive';
+import { privacyRequestMachine } from './machines/privacy-request';
 import { projectStandardMachine } from './machines/project-standard';
 import { projectSuryaGharMachine } from './machines/project-surya-ghar';
 import { PO_APPROVAL_LIMIT_PAISE, purchaseOrderMachine } from './machines/purchase-order';
@@ -22,14 +25,20 @@ import { quoteMachine } from './machines/quote';
 import { salesOrderMachine } from './machines/sales-order';
 import { scheduleSlotMachine } from './machines/schedule-slot';
 import { reservationMachine } from './machines/reservation';
+import { stockReturnMachine } from './machines/stock-return';
 import { serialMachine } from './machines/serial';
 import { stockCountMachine } from './machines/stock-count';
+import { surveyMachine } from './machines/survey';
 import { paymentMilestoneMachine } from './machines/payment-milestone';
 import { proformaMachine } from './machines/proforma';
 import { subsidyGateMachine } from './machines/subsidy-gate';
 import { tallyVoucherMachine } from './machines/tally-voucher';
 import { taskMachine } from './machines/task';
 import { warrantyClaimMachine } from './machines/warranty-claim';
+// VC1 Voice Command mode
+import { voiceCommandMachine } from './machines/voice-command';
+// J11 handover, warranty and the CMC register
+import { cmcMachine } from './machines/cmc';
 import { MACHINE_REASONS, MACHINES } from './registry';
 import { everything, holding, platform } from './test-support';
 
@@ -63,6 +72,15 @@ const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
+  // DP1: an access request with its export built (and erased, for an erasure); a step says why.
+  {
+    machine: privacyRequestMachine,
+    record: { kind: 'access', exportRecorded: true, erased: true },
+    params: {
+      answer: 'Here is the copy of your records',
+      reason: 'We could not confirm who asked',
+    },
+  },
   // H1: a serial moves from the bin it is in.
   { machine: serialMachine, record: { binId: SERIAL_BIN }, params: { fromBinId: SERIAL_BIN } },
   // H3: every item in every bin counted, no recount open.
@@ -73,6 +91,17 @@ const FIXTURES: Fixture[] = [
     record: { lineCount: 2, linesComplete: true, grandTotalPaise: 100_000n, draftedBy: newId() },
     params: { reason: 'The vendor cannot supply' },
   },
+  // R2: a customer return with part of a line still to decide; it closes when nothing is left, a
+  // supplier return is sent, and a cancel says why.
+  {
+    machine: stockReturnMachine,
+    record: { kind: 'customer', undecidedAfter: 1 },
+    params: { reason: 'Customer kept the goods' },
+    events: {
+      close: { record: { undecidedAfter: 0 } },
+      send: { record: { kind: 'supplier' } },
+    },
+  },
   // H2: an active reservation not yet extended; a person's change says why.
   {
     machine: reservationMachine,
@@ -80,11 +109,27 @@ const FIXTURES: Fixture[] = [
     params: { reason: 'Customer asked to wait' },
   },
   { machine: inboxItemMachine, record: {}, params: {} },
+  // HR3: a partner's accrual a credit note settled, which a person may cancel with a reason.
+  {
+    machine: incentiveAccrualMachine,
+    record: { partner: true, settledByCreditNote: true },
+    params: { reason: 'The partner agreed to forgo it' },
+  },
   // HR1: someone else's leave, which the caller asked for.
   {
     machine: leaveRequestMachine,
     record: { employeeUserId: newId(), callerAsked: true },
     params: {},
+  },
+  // HR2: someone else's day, asked for by someone else; the asker takes it back.
+  {
+    machine: regularisationMachine,
+    record: { employeeUserId: newId(), callerAsked: false },
+    params: {},
+    events: {
+      request: { record: { callerAsked: true } },
+      cancel: { record: { callerAsked: true } },
+    },
   },
   // FN1: a proforma of a confirmed order; a milestone whose rule's moment has come.
   {
@@ -283,11 +328,25 @@ const FIXTURES: Fixture[] = [
     record: { submittedBy: newId(), answersComplete: true },
     params: { reason: 'the earthing photo is blurred' },
   },
+  // F3: a survey with every field answered.
+  { machine: surveyMachine, record: { missing: [] }, params: {} },
   {
     machine: tallyVoucherMachine,
     record: { matchFound: true, inSnapshot: false },
     params: { target: { refType: 'sales_order', refId: newId() } },
     events: { queue: { record: { matchFound: false } } },
+  },
+  // VC1: a proposal decided before it expires.
+  {
+    machine: voiceCommandMachine,
+    record: { expiresAt: new Date(NOW.getTime() + HOUR) },
+    params: {},
+  },
+  // J11: a term that ended two weeks ago, renewed for three years.
+  {
+    machine: cmcMachine,
+    record: { endsOn: '2026-06-01', today: '2026-06-15', reminderDaysBefore: 30 },
+    params: { years: 3 },
   },
 ];
 
@@ -425,6 +484,9 @@ const PO_DRAFTER = holding(
   ],
   'inventory_manager',
 ) as Extract<Actor, { kind: 'principal' }>;
+
+/** A decider holding every grant, whose own day a correction is (HR2). */
+const REGULARISATION_SELF = everything() as Extract<Actor, { kind: 'principal' }>;
 
 const GUARDS: GuardCase[] = [
   // Stock count (H3)
@@ -834,6 +896,23 @@ const GUARDS: GuardCase[] = [
     code: 'validation_failed',
     reason: 'arrival_photo_missing',
   },
+  {
+    fixture: 'dispatch',
+    from: 'in_transit',
+    event: 'arrive',
+    record: { arrivalPhotoFileId: null },
+    code: 'validation_failed',
+    reason: 'arrival_photo_missing',
+  },
+  // F3 site survey
+  {
+    fixture: 'survey',
+    from: 'open',
+    event: 'submit',
+    record: { missing: ['flowLph'] },
+    code: 'validation_failed',
+    reason: 'survey_incomplete',
+  },
   // Standard project
   {
     fixture: 'project_standard',
@@ -1078,6 +1157,39 @@ const GUARDS: GuardCase[] = [
     code: 'validation_failed',
     reason: 'loan_amount_missing',
   },
+  // Privacy request
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    params: { answer: ' ' },
+    code: 'validation_failed',
+    reason: 'privacy_answer_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    record: { exportRecorded: false },
+    code: 'conflict',
+    reason: 'privacy_export_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'answer',
+    record: { kind: 'erasure', erased: false },
+    code: 'conflict',
+    reason: 'privacy_erasure_missing',
+  },
+  {
+    fixture: 'privacy_request',
+    from: 'received',
+    event: 'refuse',
+    params: { reason: '' },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
+  },
   // Warranty claim
   {
     fixture: 'warranty_claim',
@@ -1257,6 +1369,31 @@ const GUARDS: GuardCase[] = [
     code: 'conflict',
     reason: 'voucher_in_snapshot',
   },
+  // HR3: a person cancels only a partner's accrual a credit note settled, and says why.
+  {
+    fixture: 'incentive_accrual',
+    from: 'accrued',
+    event: 'cancel',
+    record: { partner: false },
+    code: 'conflict',
+    reason: 'incentive_cancel_not_settled',
+  },
+  {
+    fixture: 'incentive_accrual',
+    from: 'accrued',
+    event: 'cancel',
+    record: { settledByCreditNote: false },
+    code: 'conflict',
+    reason: 'incentive_cancel_not_settled',
+  },
+  {
+    fixture: 'incentive_accrual',
+    from: 'withdrawn',
+    event: 'cancel',
+    params: { reason: ' ' },
+    code: 'validation_failed',
+    reason: 'transition_reason_missing',
+  },
   // U2 purchase orders: a line, every rate, not one's own draft, and the limit (question 5 (a)).
   {
     fixture: 'purchase_order',
@@ -1305,6 +1442,59 @@ const GUARDS: GuardCase[] = [
     params: { reason: ' ' },
     code: 'validation_failed',
     reason: 'transition_reason_missing',
+  },
+  // Regularisation (HR2): never one's own day or one's own request; cancelled only by the asker.
+  {
+    fixture: 'regularisation',
+    from: 'requested',
+    event: 'approve',
+    record: { callerAsked: true },
+    code: 'forbidden',
+    reason: 'regularisation_own_request',
+  },
+  {
+    fixture: 'regularisation',
+    from: 'requested',
+    event: 'reject',
+    record: { employeeUserId: REGULARISATION_SELF.principal.id },
+    actor: REGULARISATION_SELF,
+    code: 'forbidden',
+    reason: 'regularisation_own_decision',
+  },
+  {
+    fixture: 'regularisation',
+    from: 'requested',
+    event: 'cancel',
+    record: { callerAsked: false },
+    code: 'forbidden',
+    reason: 'regularisation_cancel_not_yours',
+  },
+  // J11: a term falls due within the notice, expires the day after its end, renews for 1 to 5 years.
+  {
+    fixture: 'cmc',
+    from: 'active',
+    event: 'fall_due',
+    record: { endsOn: '2026-07-16' },
+    actor: platform,
+    code: 'conflict',
+    reason: 'cmc_not_due',
+  },
+  {
+    fixture: 'cmc',
+    from: 'due',
+    event: 'expire',
+    record: { endsOn: '2026-06-15' },
+    actor: platform,
+    code: 'conflict',
+    reason: 'cmc_not_ended',
+  },
+  {
+    fixture: 'cmc',
+    from: 'expired',
+    event: 'renew',
+    params: { years: 6 },
+    code: 'validation_failed',
+    reason: 'cmc_years_invalid',
   },
 ];
 

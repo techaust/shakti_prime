@@ -160,6 +160,12 @@ export function SlotDialog({
                 <dd>{t('byAssistant')}</dd>
               </>
             ) : null}
+            {slot.byOrchestrator ? (
+              <>
+                <dt className="text-text-muted">{t('proposedBy')}</dt>
+                <dd>{t('byOrchestrator')}</dd>
+              </>
+            ) : null}
             {slot.travelMin === null ? null : (
               <>
                 <dt className="text-text-muted">{t('travel')}</dt>

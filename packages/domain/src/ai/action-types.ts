@@ -1,8 +1,14 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  CHIEF_COMPOSE_ACTION_TYPE,
+  ChiefComposeProposalInput,
   CONCIERGE_REPLY_MAX,
   ConciergeReplyProposalInput,
   DomainError,
+  OrchestratorVisitProposalInput,
+  QUOTE_MAX_LINES,
+  QuoteLineInput,
+  SubsidySchemeSchema,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   TRIAGE_ACTION_TYPES,
   TriagePipelineProposalInput,
@@ -13,7 +19,7 @@ import {
   type InboxSubjectType,
   type InboxSummaryDto,
 } from '@shakti/contracts';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { AnyCommand, Requirement } from '../command/define-command';
 import { suggestDuplicate } from '../commands/crm/duplicates';
 import { assignOpportunity } from '../commands/crm/assign-opportunity';
@@ -21,6 +27,10 @@ import { setLeadQualification } from '../commands/crm/lead-qualification';
 import { createTask } from '../commands/crm/tasks';
 import { requestTemplate } from '../commands/messaging/template-request';
 import { sendWhatsAppReply } from '../commands/messaging/reply';
+import { requestDocuments } from '../commands/documents/request';
+import { proposeSlot } from '../commands/projects/schedule-slots';
+import { alertLateStep } from '../commands/projects/sla-alerts';
+import { createQuote } from '../commands/sales/create-quote';
 import { AGENT_DEFAULTS } from './agent-defaults';
 import { reversalOf } from './reversals';
 
@@ -39,6 +49,8 @@ export interface EditableField {
   kind: InboxFieldDto['kind'];
   /** For text: the longest value the command accepts, which the edit form keeps to. */
   maxLength?: number;
+  /** For a choice: the values it may take. */
+  options?: readonly string[];
 }
 
 /** An input that changes the outcome and that a person cannot change: shown read-only. */
@@ -188,6 +200,61 @@ export const AGENT_ACTION_TYPES: Readonly<Record<string, AgentActionType>> = Obj
       }),
       input: ConciergeReplyProposalInput,
     },
+    // --- AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5) -----------------
+    // A visit to a project's step waiting for one, at a free time of the slot finder: proposed
+    // only, so a person confirms it on the board; never over a conflict (no `overrideReason`).
+    // The engineer or crew is read-only; a person may move the start and end before approving.
+    // For the project's owner, else the company's inbox.
+    {
+      ...commanded(proposeSlot, {
+        agents: ['agent:orchestrator'],
+        subjectType: 'project',
+        subjectKey: 'projectId',
+        summary: [
+          { name: 'engineerId', kind: 'person' },
+          { name: 'crewId', kind: 'crew' },
+        ],
+        editable: [
+          { name: 'startsAt', kind: 'date_time' },
+          { name: 'endsAt', kind: 'date_time' },
+        ],
+      }),
+      input: OrchestratorVisitProposalInput,
+    },
+    // A step's missing documents asked of the customer on the approved template (J7): people
+    // only, so it runs as the person who approves it and never on the agent's own.
+    commanded(requestDocuments, {
+      agents: ['agent:orchestrator'],
+      subjectType: 'project',
+      subjectKey: 'projectId',
+      summary: [{ name: 'stepKey', kind: 'code' }],
+      editable: [],
+    }),
+    // A step past its days, told to the project's owner; for the company's inbox, never the
+    // owner it is about.
+    commanded(alertLateStep, {
+      agents: ['agent:orchestrator'],
+      subjectType: 'project',
+      subjectKey: 'projectId',
+      summary: [],
+      editable: [],
+    }),
+    // --- End of AG2 ----------------------------------------------------------------------------
+    // --- AG1: the Sizing & Quote agent (docs/03-roadmap-appendix/phase6.md §5) -----------------
+    // A draft quote for a lead a person sized, at the customer's tier prices, for the lead's owner
+    // (or the company's inbox when the lead has none). Approved, the person makes the draft; under
+    // Automatic the agent makes it, never sends it, and the person's withdraw undoes it
+    // (`REVERSALS`). A person may change the lines and the subsidy scheme before approving.
+    commanded(createQuote, {
+      agents: ['agent:sizing'],
+      ...ABOUT_A_LEAD,
+      summary: [{ name: 'scheme', kind: 'code' }],
+      editable: [
+        { name: 'lines', kind: 'quote_lines' },
+        { name: 'scheme', kind: 'choice', options: SubsidySchemeSchema.options },
+      ],
+    }),
+    // --- End of AG1 ----------------------------------------------------------------------------
     shadowOnly(
       TRIAGE_ACTION_TYPES.pipeline,
       TriagePipelineProposalInput,
@@ -199,6 +266,21 @@ export const AGENT_ACTION_TYPES: Readonly<Record<string, AgentActionType>> = Obj
       TriageScoreProposalInput,
       { permission: 'crm.lead.write', minScope: 'entity' },
       { agents: ['agent:triage'], ...ABOUT_A_LEAD, summary: [], editable: [] },
+    ),
+    // AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md point 8),
+    // a kind of run of its own that proposes nothing: no input parses, so its subject fields are
+    // never used; it names a customer, the narrowest subject an inbox item allows.
+    shadowOnly(
+      CHIEF_COMPOSE_ACTION_TYPE,
+      ChiefComposeProposalInput,
+      { permission: 'reports.read', minScope: 'entity' },
+      {
+        agents: ['agent:chief'],
+        subjectType: 'account',
+        subjectKey: 'accountId',
+        summary: [],
+        editable: [],
+      },
     ),
   ].map((t) => [t.name, t]),
 );
@@ -274,7 +356,9 @@ export function summaryFields(
     const raw = input[field.name];
     const value = typeof raw === 'string' && raw.length <= 64 ? raw : null;
     let label: string | null = null;
-    if (value !== null && field.kind === 'person') label = labels.get(value) ?? null;
+    if (value !== null && (field.kind === 'person' || field.kind === 'crew')) {
+      label = labels.get(value) ?? null;
+    }
     if (value !== null && field.kind === 'template' && entityId !== undefined) {
       label = labels.get(templateLabelKey(entityId, value)) ?? null;
     }
@@ -292,10 +376,39 @@ export function editableFields(
     return {
       name: field.name,
       kind: field.kind,
-      value: typeof value === 'string' ? value : null,
+      // A quote's lines are shown as the JSON a person's edit sends back (AG1).
+      value:
+        typeof value === 'string'
+          ? value
+          : field.kind === 'quote_lines' && Array.isArray(value)
+            ? JSON.stringify(value)
+            : null,
       maxLength: field.maxLength ?? null,
+      ...(field.options === undefined ? {} : { options: [...field.options] }),
     };
   });
+}
+
+/** A quote's lines as a person's edit sends them (AG1): JSON, each line a `QuoteLineInput`. */
+const EditedQuoteLines = z.array(QuoteLineInput).min(1).max(QUOTE_MAX_LINES);
+
+/** A change that is not a value of its field's kind. */
+const notOfKind = (name: string, message: string) =>
+  new DomainError('validation_failed', `${name} ${message}`, {
+    issues: [{ path: `changes.${name}`, message: 'invalid' }],
+  });
+
+/** A quote's lines from a person's edit, or `validation_failed`. */
+function editedQuoteLines(name: string, value: string): unknown[] {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    throw notOfKind(name, 'is not a list of quote lines');
+  }
+  const parsed = EditedQuoteLines.safeParse(raw);
+  if (!parsed.success) throw notOfKind(name, 'is not a list of quote lines');
+  return parsed.data;
 }
 
 /** A time with its date, its hour and minute, and its offset from UTC (`Z` or `+05:30`). */
@@ -329,6 +442,11 @@ export function applyEdits(
         });
       }
       out[name] = new Date(value).toISOString();
+    } else if (field.kind === 'quote_lines') {
+      out[name] = editedQuoteLines(name, value);
+    } else if (field.kind === 'choice') {
+      if (!(field.options ?? []).includes(value)) throw notOfKind(name, 'is not one of its values');
+      out[name] = value;
     } else if (value === '') {
       cleared.add(name);
     } else {
@@ -338,11 +456,40 @@ export function applyEdits(
   return Object.fromEntries(Object.entries(out).filter(([key]) => !cleared.has(key)));
 }
 
-/** Whether two values of a field are the same: times as instants, text as written. */
+/**
+ * A quote's lines as a set (AG1): each line's item or kit, its quantity as a number and its works
+ * contract mark, sorted, so the same lines in another order or with `2.0` for `2` are the same.
+ */
+function lineSet(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const keys: string[] = [];
+  for (const line of value as unknown[]) {
+    if (line === null || typeof line !== 'object') return undefined;
+    const l = line as { itemId?: unknown; kitId?: unknown; qty?: unknown; worksContract?: unknown };
+    const qty = typeof l.qty === 'string' || typeof l.qty === 'number' ? Number(l.qty) : NaN;
+    const source =
+      typeof l.itemId === 'string'
+        ? `item:${l.itemId}`
+        : typeof l.kitId === 'string'
+          ? `kit:${l.kitId}`
+          : '';
+    keys.push(`${source}|${String(qty)}|${String(l.worksContract === true)}`);
+  }
+  return keys.sort();
+}
+
+/**
+ * Whether two values of a field are the same: times as instants, a quote's lines as a set, text
+ * as written.
+ */
 function sameValue(field: EditableField, a: unknown, b: unknown): boolean {
   if (a === undefined || b === undefined) return a === b;
   if (field.kind === 'date_time' && typeof a === 'string' && typeof b === 'string') {
     return Date.parse(a) === Date.parse(b);
+  }
+  if (field.kind === 'quote_lines') {
+    const [x, y] = [lineSet(a), lineSet(b)];
+    return x !== undefined && x.join('\n') === y?.join('\n');
   }
   return a === b;
 }

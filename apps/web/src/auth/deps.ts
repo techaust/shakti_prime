@@ -10,7 +10,8 @@ import { after } from 'next/server';
 import { AWS_DEFAULT_REGION } from '../aws-region';
 import { logger } from '../log';
 import { sesMailer } from '../mail/ses-mailer';
-import { mobileKeyProblems } from './mobile-keys';
+import { fcmConfigProblems } from '../notifications/fcm';
+import { MOBILE_KEY_ENV, mobileKeyProblems } from './mobile-keys';
 import { fieldVersionProblems } from './mobile-version';
 import { upstashKeyValue } from './upstash-key-value';
 
@@ -174,9 +175,20 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
       `WHATSAPP_BUTTON_SECRET must be at least ${String(MIN_SECRET_LENGTH)} characters when set`,
     );
   }
-  // The field app's key pair (F1): optional until the app is rolled out (its routes answer
-  // unavailable without it), and when set, both halves of one P-256 key.
+  // The field app's key pair (F1): when set, both halves of one P-256 key. F5: required in
+  // production, where the app is rolled out; dev and staging may run without it (the mobile
+  // routes then answer unavailable).
   problems.push(...mobileKeyProblems(env));
+  // One half alone is already named by mobileKeyProblems(); production refuses neither.
+  const keyNames = [MOBILE_KEY_ENV.private, MOBILE_KEY_ENV.public];
+  if (environment === 'production' && keyNames.every((name) => (env[name] ?? '').trim() === '')) {
+    problems.push(
+      `${keyNames.join(' and ')} must be set in production, or the field app cannot sign in`,
+    );
+  }
+  // F5: the field app's push through FCM, all three variables or none (none: phones get no push
+  // until the final phase's Firebase project); the key a PEM private key. No message names a value.
+  problems.push(...fcmConfigProblems(env));
   // The field app's minimum and newest versions: unset, the workshop default applies; set, each
   // must be readable, so a minimum meant to stop old apps is never silently ignored.
   problems.push(...fieldVersionProblems(env));

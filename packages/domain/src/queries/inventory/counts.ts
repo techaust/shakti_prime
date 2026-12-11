@@ -9,6 +9,7 @@ import {
   StockCountSheetDto,
   type SerialState,
   type StockCountMovementDto,
+  type StockCountState,
   type ItemUnit,
   type StockCountReviewLineDto,
   type StockCountSheetRowDto,
@@ -27,6 +28,8 @@ import {
   type CountLineFacts,
 } from '../../commands/inventory/counts-plan';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+// G3: the list's cursor keeps the start to the microsecond (g3-phase3-exit point 7).
+import { microsecondText } from '../cursor-time';
 
 /**
  * The reads of stock counts (H3, docs/03-roadmap-appendix/phase3.md §7.3). The list and the
@@ -104,6 +107,12 @@ async function readCountRow(ctx: Ctx, countId: string): Promise<StockCountRowDto
   return toRowDto(row);
 }
 
+// H4: the list's counts in one state (`?state=`), over the alias `c`, shared with the Inventory
+// home's figure for that state, so each figure counts exactly the rows the list shows.
+export function countInState(state: StockCountState): SQL {
+  return sql`c.state = ${state}`;
+}
+
 /**
  * `/inventory/counts`: one company's counts, by state when asked, newest first (keyset on the
  * start and id, by `stock_counts_list_idx`), for anyone who reads stock or counts it.
@@ -115,23 +124,29 @@ export async function listStockCounts(ctx: Ctx, rawInput: unknown): Promise<Stoc
     checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   }
   const where: SQL[] = [sql`c.entity_id = ${input.entityId}`];
-  if (input.state !== undefined) where.push(sql`c.state = ${input.state}`);
+  if (input.state !== undefined) where.push(countInState(input.state));
   if (input.cursor !== undefined) {
     const [at, id] = decodeCursor(ListCursor, input.cursor);
     where.push(sql`(c.started_at, c.id) < (${at}::timestamptz, ${id}::uuid)`);
   }
   const rows = (await ctx.tx.execute(sql`
-    select ${COUNT_ROW_SELECT} from stock_counts c ${COUNT_ROW_JOINS}
+    select ${COUNT_ROW_SELECT}, ${microsecondText(sql`c.started_at`)} as "startedKey"
+      from stock_counts c ${COUNT_ROW_JOINS}
      where ${sql.join(where, sql` and `)}
      order by c.started_at desc, c.id desc
-     limit ${input.limit + 1}`)) as unknown as CountRowRaw[];
-  const page = rows.slice(0, input.limit).map(toRowDto);
-  const last = page.at(-1);
+     limit ${input.limit + 1}`)) as unknown as (CountRowRaw & { startedKey: string })[];
+  const last = rows.slice(0, input.limit).at(-1);
+  const page = rows.slice(0, input.limit).map((r) => {
+    // The cursor's key stays out of the row.
+    const row: Partial<typeof r> = { ...r };
+    delete row.startedKey;
+    return toRowDto(row as CountRowRaw);
+  });
   return StockCountPageDto.parse({
     items: page,
     nextCursor:
       rows.length > input.limit && last !== undefined
-        ? encodeCursor([last.startedAt, last.id])
+        ? encodeCursor([last.startedKey, last.id])
         : null,
   });
 }
@@ -246,12 +261,14 @@ type LineValue = (
 
 /**
  * A live count's values (`finance.cost.read`, read under the viewer's own grant): each variance
- * at the item's moving average now; null for an item with no average.
+ * at the item's moving average now; null for an item with no average. A line in a surplus bin is
+ * worth nothing, as its posting will be (R2: leftover stock is at zero value).
  */
 async function valuesNow(
   ctx: Ctx,
   entityId: number,
   itemIds: readonly string[],
+  binIds: readonly string[],
 ): Promise<LineValue> {
   const rows = (await ctx.tx.execute(sql`
     select item_id as "itemId", moving_avg_cost::numeric(14, 4)::text as cost
@@ -261,8 +278,15 @@ async function valuesNow(
     itemId: string;
     cost: string;
   }[];
+  const surplus = (await ctx.tx.execute(sql`
+    select id from bins
+     where kind = 'surplus' and id = any(${`{${binIds.join(',')}}`}::uuid[])`)) as unknown as {
+    id: string;
+  }[];
+  const atZero = new Set(surplus.map((b) => b.id));
   const costs = new Map(rows.map((r) => [r.itemId, r.cost]));
   return (line, variance) => {
+    if (atZero.has(line.binId)) return valueOf(variance, '0');
     const cost = costs.get(line.itemId);
     return cost === undefined ? null : valueOf(variance, cost);
   };
@@ -347,7 +371,7 @@ export async function getStockCountReview(
       ? () => null
       : count.state === 'posted'
         ? await postedValues(ctx, count)
-        : await valuesNow(ctx, count.entityId, itemIds);
+        : await valuesNow(ctx, count.entityId, itemIds, binIds);
 
   const values: string[] = [];
   const reviewLines: StockCountReviewLineDto[] = lines.map((l) => {

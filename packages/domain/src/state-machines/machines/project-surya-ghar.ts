@@ -215,7 +215,7 @@ export const projectSuryaGharMachine = defineMachine<
       to: 'installation',
       permission: 'projects.write',
       guard: dcrSerials,
-      note: "The dispatch machine also refuses to leave `ready` with unvalidated DCR serials. Until J8 checks each serial, the order's solar modules must all be DCR items (question 5 (a)).",
+      note: "The order's solar modules must all be DCR items (question 5 (a)), and every module serial that went out on the order's departed and delivered dispatches DCR-valid, at least one (J8, `app.project_dcr_problems()`); the dispatch machine refuses to leave `ready` with the same serials.",
     },
     {
       from: ['installation'],
@@ -243,6 +243,20 @@ export const projectSuryaGharMachine = defineMachine<
       permission: 'projects.gate.approve',
       scope: 'entity',
       guard: allOf(gate, documents),
+      // J11: the handover at the net meter's approval (question 11 (a)): the system is
+      // commissioned and its certificates filed, and the customer's warranty, kit and CMC do not
+      // wait for the DBT credit.
+      effects: [
+        {
+          key: 'register_warranty',
+          description: 'record the handover and register the warranty per installed serial (J11)',
+        },
+        {
+          key: 'handover_kit',
+          description: 'print the handover kit and send it on WhatsApp (J11)',
+        },
+        { key: 'cmc_register', description: 'open the CMC register entry (PRJ-07, J11)' },
+      ],
     },
     {
       from: ['dbt_tracking'],
@@ -252,14 +266,6 @@ export const projectSuryaGharMachine = defineMachine<
       permission: 'projects.write',
       scope: 'entity',
       guard: credited,
-      effects: [
-        { key: 'handover_kit', description: 'send the handover kit on WhatsApp', proposed: true },
-        {
-          key: 'cmc_register',
-          description: 'open the CMC register entry (PRJ-07)',
-          proposed: true,
-        },
-      ],
     },
     {
       from: OPEN_STATES,

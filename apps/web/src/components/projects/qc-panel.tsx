@@ -3,6 +3,7 @@
 import type {
   ChecklistDto,
   ChecklistItem,
+  PhotoCaptureDto,
   ProjectQcDto,
   ProjectQcStepDto,
   QcAnswerValue,
@@ -23,11 +24,12 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState, type SyntheticEvent } from 'react';
+import { createContext, useContext, useState, type SyntheticEvent } from 'react';
 import { rejectQc, signoffQc, submitQc } from '../../actions/project-qc';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { formatDateTime } from '../../screens/format';
 import { liveInspection, mayDecide, numberAnswer, withoutProblem } from '../../screens/project-qc';
+import { PhotoPlace } from '../files/photo-place';
 import { sendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
@@ -41,6 +43,9 @@ const STATE_TONE: Record<QcInspectionDto['state'], StatusTone> = {
   signed_off: 'success',
   rejected: 'neutral',
 };
+
+/** F3: where and when each photo the viewer reads was taken, by file id. */
+const CapturesContext = createContext<Readonly<Record<string, PhotoCaptureDto>>>({});
 
 export interface UploadLimit {
   contentTypes: readonly string[];
@@ -62,6 +67,7 @@ export function QcPanel({
   holdsSignoff,
   readsAllPhotos,
   uploadLimit,
+  captures = {},
 }: {
   entityId: number;
   projectId: string;
@@ -73,28 +79,32 @@ export function QcPanel({
   /** The viewer reads every photo of the company's checks (`projects.read` for the company). */
   readsAllPhotos: boolean;
   uploadLimit: UploadLimit;
+  /** F3: where and when each photo the viewer reads was taken, by file id. */
+  captures?: Readonly<Record<string, PhotoCaptureDto>>;
 }) {
   const t = useTranslations('projects.qc');
   const names = Object.fromEntries(qc.people.map((p) => [p.id, p.name]));
   if (qc.steps.length === 0) return <p className="text-text-muted">{t('empty')}</p>;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-text-muted text-sm">{t('intro')}</p>
-      {qc.steps.map((step) => (
-        <QcStep
-          key={step.milestoneId}
-          entityId={entityId}
-          projectId={projectId}
-          step={step}
-          names={names}
-          viewerId={viewerId}
-          canSubmit={canSubmit}
-          holdsSignoff={holdsSignoff}
-          readsAllPhotos={readsAllPhotos}
-          uploadLimit={uploadLimit}
-        />
-      ))}
-    </div>
+    <CapturesContext.Provider value={captures}>
+      <div className="flex flex-col gap-4">
+        <p className="text-text-muted text-sm">{t('intro')}</p>
+        {qc.steps.map((step) => (
+          <QcStep
+            key={step.milestoneId}
+            entityId={entityId}
+            projectId={projectId}
+            step={step}
+            names={names}
+            viewerId={viewerId}
+            canSubmit={canSubmit}
+            holdsSignoff={holdsSignoff}
+            readsAllPhotos={readsAllPhotos}
+            uploadLimit={uploadLimit}
+          />
+        ))}
+      </div>
+    </CapturesContext.Provider>
   );
 }
 
@@ -357,25 +367,29 @@ function AnswerValue({
   canOpen: boolean;
 }) {
   const t = useTranslations('projects.qc');
+  const captures = useContext(CapturesContext);
   if (value === undefined) return null;
   if (typeof value === 'boolean') return <span>{value ? t('yes') : t('no')}</span>;
   if (typeof value === 'number') return <span className="tabular-nums">{value}</span>;
   if (typeof value === 'string') return <span className="break-words">{value}</span>;
   if (!canOpen) return <span className="text-text-muted">{t('photoAdded')}</span>;
   return (
-    <span className="flex flex-wrap gap-2">
+    <span className="flex flex-col gap-2">
       {value.map((fileId) => (
-        <Button
-          key={fileId}
-          size="sm"
-          variant="secondary"
-          disabled={opening}
-          onClick={() => {
-            onOpen(fileId);
-          }}
-        >
-          {t('openPhoto')}
-        </Button>
+        <span key={fileId} className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={opening}
+            onClick={() => {
+              onOpen(fileId);
+            }}
+          >
+            {t('openPhoto')}
+          </Button>
+          {/* F3: where and when the photo was taken. */}
+          <PhotoPlace capture={captures[fileId] ?? null} />
+        </span>
       ))}
     </span>
   );

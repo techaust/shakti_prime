@@ -6,6 +6,7 @@ import {
   RecordAgentRunInput,
   type AgentAutonomy,
   type AgentRunOutcome,
+  type InboxSubjectType,
   type PermissionKey,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
@@ -305,7 +306,7 @@ export const recordAgentRun = defineCommand({
 /** A proposal as `checkedProposal()` accepts it. */
 interface CheckedProposal {
   input: Record<string, unknown>;
-  subjectType: 'opportunity' | 'account';
+  subjectType: InboxSubjectType;
   subjectId: string;
   assigneeId: string | null;
   /** The assignee's team in the company, from their role there. */
@@ -369,6 +370,16 @@ async function subjectReadable(
   subjectId: string,
   entityId: number,
 ): Promise<boolean> {
+  if (subjectType === 'project') {
+    // AG2: a project of the company the agent reads (the Orchestrator, `projects.read`).
+    const p = schema.projects;
+    const [row] = await ctx.tx
+      .select({ id: p.id })
+      .from(p)
+      .where(and(eq(p.id, subjectId), eq(p.entityId, entityId)))
+      .limit(1);
+    return row !== undefined;
+  }
   if (subjectType === 'opportunity') {
     const o = schema.opportunities;
     const [row] = await ctx.tx

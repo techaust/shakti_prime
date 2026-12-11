@@ -1,0 +1,2 @@
+ALTER TABLE "serials" ADD COLUMN "dcr_certificate_no" text;--> statement-breakpoint
+ALTER TABLE "serials" ADD CONSTRAINT "serials_dcr_certificate_no_check" CHECK ("serials"."dcr_certificate_no" is null or ("serials"."dcr_certificate_no" = btrim("serials"."dcr_certificate_no") and char_length("serials"."dcr_certificate_no") between 1 and 80 and "serials"."dcr_certificate_no" !~ '[[:cntrl:]]'));

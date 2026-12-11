@@ -33,6 +33,8 @@ import { MeResponse } from './me';
 import {
   MobileRefreshRequest,
   MobileRefreshResponse,
+  MobilePushTokenRequest,
+  MobilePushTokenResponse,
   MobileRevokeRequest,
   MobileRevokeResponse,
   MobileTokenRequest,
@@ -51,6 +53,7 @@ import {
   VoiceTokenRequest,
   VoiceTokenResponse,
 } from './voice';
+import { VoiceCommandProposalDto, VoiceCommandRequest } from '../commands/voice/commands';
 import {
   ExotelCallStatusWebhook,
   ExotelIncomingParams,
@@ -195,6 +198,22 @@ export const API_ENDPOINTS = {
       'integration_unavailable',
     ],
   },
+  // F5: the phone's FCM token for alerts, replaced whenever Firebase changes it.
+  'auth.mobile.push_token': {
+    method: 'POST',
+    path: '/auth/mobile/push-token',
+    auth: 'bearer',
+    idempotencyKey: false,
+    request: MobilePushTokenRequest,
+    response: MobilePushTokenResponse,
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
+  },
   me: {
     method: 'GET',
     path: '/me',
@@ -272,6 +291,16 @@ export const API_ENDPOINTS = {
     request: VoiceRecordingCompleteRequest,
     response: VoiceRecordingCompleteResponse,
     errors: ['validation_failed', ...AUTHED, 'not_found', 'conflict', 'integration_unavailable'],
+  },
+  // VC1: a Command session's spoken request, filed as proposals the person confirms on screen.
+  'voice.command': {
+    method: 'POST',
+    path: '/voice/command',
+    auth: 'bearer',
+    idempotencyKey: true,
+    request: VoiceCommandRequest,
+    response: VoiceCommandProposalDto,
+    errors: ['validation_failed', ...AUTHED, 'conflict', 'integration_unavailable'],
   },
   'sync.pull': {
     method: 'GET',

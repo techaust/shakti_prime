@@ -5,6 +5,7 @@ import {
   connectorSigningString,
   isConnectorTimestampFresh,
   type ConnectorBatchResponse,
+  type ConnectorReleaseResponse,
 } from '@shakti/contracts';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -45,6 +46,21 @@ export interface StubKnobs {
   garbleBatchAnswers: number;
   /** Every answer carries fields the connector does not know, as a later BOS would. */
   extraFields: boolean;
+  /** G5: the platform's limit for a snapshot's body (`TALLY_SNAPSHOT_MAX_BYTES`): 413 over it. */
+  snapshotMaxBytes: number;
+  /**
+   * G5: the BOS answers this many more snapshot calls, then goes down (`down`), as when the office's
+   * internet drops between two parts; undefined for never.
+   */
+  snapshotsBeforeDown: number | undefined;
+}
+
+/** G5: one snapshot the stub compared, whole or once its last part arrived. */
+export interface Compared {
+  company: string;
+  snapshotId: string | null;
+  guids: number;
+  ledgers: number;
 }
 
 interface Stored {
@@ -63,13 +79,21 @@ export class StubBos {
     garbleNext: 0,
     garbleBatchAnswers: 0,
     extraFields: false,
+    snapshotMaxBytes: 4_500_000,
+    snapshotsBeforeDown: undefined,
   };
   readonly cursors = new Map<string, number>();
   readonly applied: Applied[] = [];
   /** Each accepted batch's range, in the order applied. */
   readonly batches: { company: string; from: number; to: number; key: string }[] = [];
   readonly snapshots: ConnectorSnapshotRequest[] = [];
+  /** G5: each snapshot compared, as the BOS compares one once its last part is in. */
+  readonly compared: Compared[] = [];
+  /** G5: the parts received of each snapshot sent in parts, by `snapshotId` and part number. */
+  readonly parts = new Map<string, Map<number, ConnectorSnapshotRequest>>();
   readonly heartbeats: ConnectorHeartbeatRequest[] = [];
+  /** TC4: the latest release `GET release` answers; none until a test sets one. */
+  latestRelease: ConnectorReleaseResponse | undefined;
   readonly refusedSignatures: string[] = [];
   /** Every raw body the stub received, to check what leaves the PC. */
   readonly bodies: string[] = [];
@@ -213,6 +237,10 @@ export class StubBos {
         });
         return;
       }
+      case 'GET /api/v1/connector/tally/release':
+        if (this.latestRelease === undefined) refuse(404, 'not_found', 'tally_no_release');
+        else send(200, this.latestRelease);
+        return;
       case 'POST /api/v1/connector/tally/batches': {
         const company = (JSON.parse(body) as { company?: string }).company ?? '';
         const refusal = this.knobs.refuseBatchesOf.get(company);
@@ -234,6 +262,18 @@ export class StubBos {
         return;
       }
       case 'POST /api/v1/connector/tally/snapshot':
+        if (this.knobs.snapshotsBeforeDown !== undefined) {
+          if (this.knobs.snapshotsBeforeDown === 0) {
+            this.knobs.down = true;
+            request.socket.destroy();
+            return;
+          }
+          this.knobs.snapshotsBeforeDown -= 1;
+        }
+        if (Buffer.byteLength(body, 'utf8') > this.knobs.snapshotMaxBytes) {
+          response.writeHead(413, { 'content-type': 'text/plain' }).end('Request Entity Too Large');
+          return;
+        }
         if (this.knobs.refuseSnapshots !== undefined) {
           // The platform's own refusal, before the route: plain text, not the BOS's envelope.
           response
@@ -249,20 +289,46 @@ export class StubBos {
               answer: { error: { code: 'validation_failed', message: 'x', requestId: 'stub' } },
             };
           this.snapshots.push(parsed.data);
+          const known = this.compare(parsed.data);
           return {
             status: 200,
-            answer: {
-              company: parsed.data.company,
-              known: parsed.data.voucherGuids.length,
-              tombstoned: 0,
-              missingOnServer: [],
-            },
+            answer: { company: parsed.data.company, known, tombstoned: 0, missingOnServer: [] },
           };
         });
         return;
       default:
         refuse(404, 'not_found');
     }
+  }
+
+  /**
+   * G5: keeps a part until its snapshot's last one is in, then compares the snapshot once, as
+   * `app.tally_snapshot_part()` does; answers how many GUIDs it compared (0 for a part kept).
+   */
+  private compare(snapshot: ConnectorSnapshotRequest): number {
+    const { part } = snapshot;
+    if (part === undefined) {
+      this.compared.push({
+        company: snapshot.company,
+        snapshotId: null,
+        guids: snapshot.voucherGuids.length,
+        ledgers: snapshot.ledgerBalances?.length ?? 0,
+      });
+      return snapshot.voucherGuids.length;
+    }
+    const received = this.parts.get(part.snapshotId) ?? new Map<number, ConnectorSnapshotRequest>();
+    this.parts.set(part.snapshotId, received);
+    received.set(part.part, snapshot);
+    if (received.size < part.parts) return 0;
+    const all = [...received.values()];
+    const guids = new Set(all.flatMap((p) => p.voucherGuids)).size;
+    this.compared.push({
+      company: snapshot.company,
+      snapshotId: part.snapshotId,
+      guids,
+      ledgers: all.reduce((n, p) => n + (p.ledgerBalances?.length ?? 0), 0),
+    });
+    return guids;
   }
 
   /** Holds a call until `release()`, or until its caller goes away (`closed`). */

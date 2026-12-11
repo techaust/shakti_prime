@@ -5,6 +5,7 @@ import {
   type IngestSourceDto,
   type Principal,
 } from '@shakti/contracts';
+import { verhoeffCheckDigit } from '@shakti/contracts/masking';
 import { closeWebhookDb } from '@shakti/db/webhooks';
 import {
   asMigrator,
@@ -41,6 +42,8 @@ const fetched = vi.hoisted(() => ({
   calls: [] as { leadgenId: string; token: string }[],
   // The phone each lead id answers with, when a test gives one.
   phones: new Map<string, string>(),
+  // Answers a lead id gives beyond the recorded lead's, when a test gives them.
+  answers: new Map<string, { name: string; values: string[] }[]>(),
 }));
 vi.mock('../src/integrations/meta-leadgen/client', async (original) => {
   const real = await original<Record<string, unknown>>();
@@ -55,9 +58,12 @@ vi.mock('../src/integrations/meta-leadgen/client', async (original) => {
         return Promise.resolve({
           ...lead,
           id: leadgenId,
-          field_data: lead.field_data.map((f) =>
-            phone !== undefined && f.name === 'phone_number' ? { ...f, values: [phone] } : f,
-          ),
+          field_data: [
+            ...lead.field_data.map((f) =>
+              phone !== undefined && f.name === 'phone_number' ? { ...f, values: [phone] } : f,
+            ),
+            ...(fetched.answers.get(leadgenId) ?? []),
+          ],
         });
       },
     }),
@@ -176,7 +182,13 @@ function leadgenRequest(formId: string, leadgenId: string): Request {
   });
 }
 
-function googleRequest(formId: number, leadId: string, isTest: boolean, phone: string): Request {
+function googleRequest(
+  formId: number,
+  leadId: string,
+  isTest: boolean,
+  phone: string,
+  questions: Record<string, string>[] = [],
+): Request {
   const body = JSON.stringify({
     lead_id: leadId,
     api_version: '1.0',
@@ -192,6 +204,7 @@ function googleRequest(formId: number, leadId: string, isTest: boolean, phone: s
       { column_id: 'PHONE_NUMBER', column_name: 'User Phone', string_value: phone },
       { column_id: 'POSTAL_CODE', column_name: 'Postal Code', string_value: '331001' },
       { column_id: 'CONSENT', column_name: 'May we call you', string_value: 'Yes' },
+      ...questions,
     ],
   });
   return new Request(`${TEST_ORIGIN}/api/v1/webhooks/google/leadform`, {
@@ -438,6 +451,86 @@ describe('Google lead forms', () => {
         consents: 2,
         campaign: { gclid: 'Cj0KCQiA-gclid' },
       },
+    ]);
+  });
+});
+
+describe('an identity number typed into a lead form', () => {
+  it('is masked in the stored delivery, and the lead made on Process again holds it masked', async () => {
+    // Made up, its last digit the Verhoeff check digit as a real Aadhaar number's is.
+    const aadhaar = `29456789014${verhoeffCheckDigit('29456789014')}`;
+    const masked = `Aadhaar XXXXXXXX${aadhaar.slice(8)}, 5 HP pump chahiye`;
+    const formId = Number(metaId().slice(-11));
+    const phone = `+91${testPhone()}`;
+    const leadId = `lead-${newId()}`;
+    const need = {
+      column_id: 'NEED',
+      column_name: 'What do you need',
+      string_value: `Aadhaar ${aadhaar}, 5 HP pump chahiye`,
+    };
+    expect((await GOOGLE(googleRequest(formId, leadId, false, phone, [need]))).status).toBe(200);
+    // No company has connected the form yet: set aside, holding the masked answer.
+    const row = await settledRow(leadId);
+    expect(row).toMatchObject({ failed: true, error_code: 'form_unmapped' });
+    const [stored] = await asMigrator(
+      (m) => m<{ payload: string }[]>`
+        select payload_json::text as payload from webhook_inbox where id = ${row.id}`,
+    );
+    expect(stored?.payload).toContain(masked);
+    expect(stored?.payload).not.toContain(aadhaar.slice(0, 8));
+    // The phone column stays as it came: the lead needs it.
+    expect(stored?.payload).toContain(phone);
+
+    await connect('google_leadform', String(formId), {
+      FULL_NAME: 'fullName',
+      PHONE_NUMBER: 'phone',
+      NEED: 'message',
+    });
+    const groupExec = await createTestPrincipal('executive');
+    await processAgain(groupExec, newId(), { inboxId: row.id }, {});
+    expect(await settledRow(leadId)).toMatchObject({ processed: true });
+    const [lead] = await leadsOf(phone);
+    expect(lead).toMatchObject({ source: 'google_ads', entity_id: ENTITY });
+    const notes = await asMigrator(
+      (m) => m<{ body: string }[]>`
+        select body from activities where opportunity_id = ${lead?.id ?? ''} and type = 'note'`,
+    );
+    expect(notes.map((n) => n.body)).toEqual([masked]);
+  });
+});
+
+describe('an identity number typed into a Lead Ads form', () => {
+  it('never reaches the stored delivery, which carries ids only, and the lead holds it masked', async () => {
+    const aadhaar = `29456789014${verhoeffCheckDigit('29456789014')}`;
+    const formId = metaId();
+    const leadgenId = metaId();
+    await connect(
+      'meta_leadgen',
+      formId,
+      { full_name: 'fullName', phone_number: 'phone', what_do_you_need: 'message' },
+      { pageToken: `EAAG${newId().replaceAll('-', '')}` },
+    );
+    const phone = `+91${testPhone()}`;
+    fetched.phones.set(leadgenId, phone);
+    fetched.answers.set(leadgenId, [
+      { name: 'what_do_you_need', values: [`Aadhaar ${aadhaar} hai, pump chahiye`] },
+    ]);
+    await LEADGEN(leadgenRequest(formId, leadgenId));
+    const row = await settledRow(leadgenId);
+    expect(row).toMatchObject({ processed: true, error_code: null });
+    const [stored] = await asMigrator(
+      (m) => m<{ payload: string }[]>`
+        select payload_json::text as payload from webhook_inbox where id = ${row.id}`,
+    );
+    expect(stored?.payload).not.toContain(aadhaar.slice(0, 8));
+    const [lead] = await leadsOf(phone);
+    const notes = await asMigrator(
+      (m) => m<{ body: string }[]>`
+        select body from activities where opportunity_id = ${lead?.id ?? ''} and type = 'note'`,
+    );
+    // Masked by the command runner, as every lead's details are.
+    expect(notes.map((n) => n.body)).toEqual([
+      `Aadhaar XXXXXXXX${aadhaar.slice(8)} hai, pump chahiye`,
     ]);
   });
 });

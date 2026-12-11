@@ -6,6 +6,7 @@ import {
   type PermissionKey,
   type Scope,
   type AgentsOverviewDto,
+  type BriefingCardDto,
   type CashOverviewDto,
   type ManagerSlaDto,
   type SalesBySegmentOverviewDto,
@@ -15,6 +16,8 @@ import {
   type PipelineStagesDto,
   type ResponseTimeDto,
   type SalesOverviewDto,
+  // RP1b
+  type MarginsOverviewDto,
 } from '@shakti/contracts';
 import {
   agentsOverview,
@@ -30,11 +33,17 @@ import {
   homePipeline as homePipelineQuery,
   homeResponseTimes as homeResponseTimesQuery,
   homeSales as homeSalesQuery,
+  readBriefingCard,
   salesGroupTotal,
+  // RP1b
+  homeMargins as homeMarginsQuery,
+  homeMarginsGroup as homeMarginsGroupQuery,
+  marginsPeriod,
+  readsMargins,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import type { HomeSection } from '../screens/home';
-import { requestMeta, sessionSectionEntities, signedInIn } from './support';
+import { requestMeta, sessionSectionEntities, signedIn, signedInIn } from './support';
 
 /**
  * The reads of the home page's sections (docs/03-roadmap-appendix/phase1.md §9): thin wrappers over
@@ -205,4 +214,76 @@ export async function homeSlas(): Promise<ActionResult<ManagerSlaDto[]>> {
       executeQuery(principal, scope, (context) => homeSlasQuery(context), { name: 'homeSlas' }),
     ),
   );
+}
+
+// AG3: the Chief of Staff's morning card (docs/runs/phase6/ag3-chief-of-staff.md point 10).
+
+/**
+ * The morning card, once for each company where the person is an Executive or a General Manager
+ * (a person who is both sees it once), each read as the person acts in that company: today's
+ * summary where their grants read it, and the checks their own grants run.
+ */
+export async function homeBriefing(): Promise<ActionResult<BriefingCardDto[]>> {
+  return toResult('homeBriefing', async () => {
+    const entityIds = [
+      ...new Set([
+        ...(await sessionSectionEntities('executive')),
+        ...(await sessionSectionEntities('manager')),
+      ]),
+    ].sort((a, b) => a - b);
+    const { requestId } = await requestMeta();
+    const parts = await Promise.all(
+      entityIds.map(async (entityId) => {
+        const principal = await signedInIn(entityId);
+        return executeQuery(
+          principal,
+          { entityIds: [entityId], requestId },
+          (context) => readBriefingCard(context),
+          { name: 'homeBriefing' },
+        );
+      }),
+    );
+    return parts.flat();
+  });
+}
+
+// RP1b: the Executive's margin on jobs and project margins (docs/runs/phase6/rp1b-margins.md
+// points 3 and 4).
+
+/**
+ * Margin on jobs this financial year, per company of the Executive where the person holds both of
+ * FN6's grants (`finance.cost.read` and `finance.read`), read as they act in that company; and,
+ * when the home shows more than one company and the person reads every one at `all` scope, the
+ * group's figures by company from one read over them all, never a sum made here. Null when the
+ * person holds the grants in no company, so the part is left out of the page.
+ */
+export async function homeMargins(): Promise<ActionResult<MarginsOverviewDto | null>> {
+  return toResult('homeMargins', async () => {
+    const holds = (principal: Principal) => readsMargins(principal, 'entity');
+    if (!(await anyHolds('executive', holds))) return null;
+    const now = new Date();
+    const companies = await inEach(
+      'executive',
+      async (principal, scope) => [
+        await executeQuery(principal, scope, (context) => homeMarginsQuery(context, now), {
+          name: 'homeMargins',
+        }),
+      ],
+      holds,
+    );
+    const entityIds = await sessionSectionEntities('executive');
+    const viewer = await signedIn();
+    const group =
+      entityIds.length > 1 &&
+      readsMargins(viewer, 'all') &&
+      entityIds.every((id) => viewer.entityIds.includes(id))
+        ? await executeQuery(
+            viewer,
+            { entityIds, requestId: (await requestMeta()).requestId },
+            (context) => homeMarginsGroupQuery(context, now),
+            { name: 'homeMarginsGroup' },
+          )
+        : null;
+    return { ...marginsPeriod(now), companies, group };
+  });
 }

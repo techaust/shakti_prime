@@ -51,12 +51,22 @@ const WRITE: Partial<Record<FilePurpose, { key: PermissionKey; scope: Scope }>> 
   purchase_order_pdf: { key: 'files.process', scope: 'entity' },
   // FN1: a proforma's PDF.
   proforma_pdf: { key: 'files.process', scope: 'entity' },
+  // HP1: a role's one-page guide, stored by the render worker.
+  role_guide: { key: 'files.process', scope: 'entity' },
   // F4: a check-in's selfie and an expense line's receipt, each by the person themselves.
   attendance_selfie: { key: 'hr.attendance.record', scope: 'own' },
   expense_receipt: { key: 'finance.expense.submit', scope: 'own' },
   // D2: the arrival photo, by whoever records the arrival; the challan's PDF, by the worker.
-  arrival_photo: { key: 'inventory.dispatch.write', scope: 'entity' },
+  // F3: whoever records an arrival, the Field Engineer for their own jobs.
+  arrival_photo: { key: 'inventory.dispatch.arrive', scope: 'own' },
   challan_pdf: { key: 'files.process', scope: 'entity' },
+  // J11: a project's handover kit, by the worker.
+  handover_kit_pdf: { key: 'files.process', scope: 'entity' },
+  // F3: a survey's photo and the customer's signature, by whoever writes the project.
+  survey_photo: { key: 'projects.write', scope: 'own' },
+  signature: { key: 'projects.write', scope: 'own' },
+  // J10: a DISCOM pack's PDF, by the worker.
+  discom_pack_pdf: { key: 'files.process', scope: 'entity' },
 };
 /**
  * A vault upload is read with its vault file by sensitivity, or by its uploader while they hold
@@ -81,18 +91,35 @@ const READ: Partial<Record<FilePurpose, PermissionKey | 'company'>> = {
   purchase_order_pdf: 'procurement.rate.read',
   // FN1: a proforma's PDF.
   proforma_pdf: 'finance.read',
+  // HP1: a role's one-page guide holds only the guide's words.
+  role_guide: 'company',
   // F4: nobody holds either wider than their own; HR reads every selfie as well (below).
   attendance_selfie: 'hr.attendance.record',
   expense_receipt: 'finance.expense.submit',
   // D2: the arrival photo and the challan's PDF, read with the stock.
   arrival_photo: 'inventory.stock.read',
   challan_pdf: 'inventory.stock.read',
+  // F3: a survey's photo and the customer's signature, read with the project.
+  survey_photo: 'projects.read',
+  signature: 'projects.read',
+  // DP1: a person's export is read only through its request until it expires
+  // (files_privacy_export_read; privacy.test.ts): these files answer no request.
+  // HR4: the monthly sheet for the CA, read with hr.export for the company.
+  salary_sheet: 'hr.export',
 };
 
-/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people). */
+/**
+ * HR4: the file checks never handle the sheet for the CA, which the BOS makes itself, so the
+ * worker's files.process reads every purpose but this one (files_salary_sheet_only).
+ */
+const NOT_THE_WORKER: ReadonlySet<FilePurpose> = new Set<FilePurpose>(['salary_sheet']);
+
+/** Purposes a person reads, never an agent whatever it holds (D2, files_dispatch_people; F3). */
 const PEOPLE_ONLY: ReadonlySet<FilePurpose> = new Set<FilePurpose>([
   'arrival_photo',
   'challan_pdf',
+  // F3: the customer's signature (files_signature_people).
+  'signature',
 ]);
 
 const WORKER_GRANTS = [{ key: 'files.process' as const, scope: 'all' as const }];
@@ -176,7 +203,7 @@ describe('a file is read by its purpose (0062)', () => {
       // The file checks' permission reads every file of the company, whatever its purpose.
       const worker = hasGrant(principal.permissions, 'files.process', 'entity');
       const expected = FILE_PURPOSES.filter((purpose) => {
-        if (worker) return true;
+        if (worker && !NOT_THE_WORKER.has(purpose)) return true;
         // F4: HR reads every selfie of its companies (files_attendance_selfie_hr_read).
         if (
           purpose === 'attendance_selfie' &&
@@ -211,9 +238,14 @@ describe('a file is read by its purpose (0062)', () => {
         'attendance_selfie@1',
         'expense_receipt@1',
         'quote_pdf@1',
+        // HP1: a role's one-page guide, read by everyone of the company.
+        'role_guide@1',
         'signed_quote@1',
         // J6: a Lead Converter reads projects at `own` scope, so the QC photos they took.
         'qc_photo@1',
+        // F3: and so the survey photos and signatures they took.
+        'survey_photo@1',
+        'signature@1',
       ].sort(),
     );
   });
@@ -223,9 +255,13 @@ describe('a file is read by its purpose (0062)', () => {
     expect(rows[0]?.n).toBe(0);
   });
 
-  it('lets the worker read every file of its companies, whatever the purpose', async () => {
+  it('lets the worker read every file of its companies, whatever the purpose but the CA sheet', async () => {
     const worker = principalFor('executive', [2], { permissions: WORKER_GRANTS });
-    expect(await visible(worker)).toEqual(FILE_PURPOSES.map((p) => `${p}@2`).sort());
+    expect(await visible(worker)).toEqual(
+      FILE_PURPOSES.filter((p) => !NOT_THE_WORKER.has(p))
+        .map((p) => `${p}@2`)
+        .sort(),
+    );
   });
 });
 

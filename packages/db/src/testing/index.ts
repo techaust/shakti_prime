@@ -19,6 +19,9 @@ export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
+export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';
+export type { DcrDispatchFixture, DcrDispatchSpec, DcrModuleSpec } from './dcr-fixture';
 // FN3 collections.
 export {
   dueMilestone,
@@ -33,9 +36,52 @@ export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
+// G3: the registry of restricted reads, which the Phase 3 isolation sweep reads.
+export * from './restricted-reads';
+// DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
+export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
+export type {
+  PrivacyCustomer,
+  PrivacyEmployee,
+  PrivacyFixtureRows,
+  PrivacySubjectsFixture,
+} from './privacy-subjects';
 /** The seed, so a test can prove a re-run keeps what an Executive changed (docs/05-database.md §9). */
 export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
+// G4: a phase's isolation sweep, shared with G3's and G5's.
+export {
+  DEFAULT_ARGUMENT_NAMES,
+  OWN_COMPANY,
+  OWN_CUSTOMER,
+  REFUSED,
+  SWEEP_POOLS,
+  argumentFor,
+  asPrincipalOn,
+  callDefiner,
+  definerShapes,
+  definersNaming,
+  forbiddenFields,
+  isNothing,
+  isPersonOwn,
+  observeTables,
+  ownProject,
+  sweepPrincipals,
+  withoutContextOn,
+  type SweepArgumentNames,
+  type SweepDefinerRow,
+  type SweepDefinerShape,
+  type SweepObserved,
+  type SweepOutcome,
+  type SweepOwnRule,
+  type SweepParam,
+  type SweepPool,
+  type SweepPrincipal,
+  type SweepRecords,
+  type SweepTable,
+} from './sweep';
+// G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
+export * from './phase5';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
@@ -432,9 +478,15 @@ export const ENTITY_TABLES = [
   // the Caller Co-pilot's briefs and call summaries, a child of the lead, read with it
   // (docs/03-roadmap-appendix/phase2.md §7.3)
   'copilot_notes',
+  // AG3: the Chief of Staff's morning briefing, read with every grant it was made from
+  // (docs/runs/phase6/ag3-chief-of-staff.md point 7)
+  'chief_briefings',
   // a person's own Talk to Shakti sessions, and everyone's to the Executive, read in a request
   // covering every company the session covers (docs/03-roadmap-appendix/phase2.md §7.5)
   'voice_sessions',
+  // VC1: a spoken request's proposals, read only by their own person in a request covering the
+  // proposal's company (docs/03-roadmap-appendix/phase6.md §5)
+  'voice_commands',
   // U1: the group's vendor master, read acting in any company with inventory.stock.read or
   // procurement.po.write; supplier quotes, of the group or of one company, read only with
   // procurement.rate.read (docs/03-roadmap-appendix/phase3.md §6.3)
@@ -465,6 +517,10 @@ export const ENTITY_TABLES = [
   // platform's definers (docs/03-roadmap-appendix/phase4.md §7.5)
   'document_requests',
   'document_intakes',
+  // AG2: the alert that a project's step ran past its days, read with the project (projects.read
+  // per scope) or by the person it was raised to; written only by its definer and dismissed once
+  // by a person (docs/03-roadmap-appendix/phase6.md §5)
+  'project_sla_alerts',
   // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
   // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
   'warranty_claims',
@@ -511,6 +567,14 @@ export const ENTITY_TABLES = [
   // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
   'job_cost_entries',
   'expense_reimbursements',
+  // FN6: an order's budget at cost, read only with finance.cost.read (docs/03-roadmap-appendix/
+  // phase5.md §8.2)
+  'job_budgets',
+  // HR2: requests to correct a day and the decisions on check-ins under review, read by the
+  // person, by hr.attendance.read for the company or for the people the caller manages, and by HR
+  // (docs/03-roadmap-appendix/phase5.md §7.4)
+  'regularisations',
+  'attendance_event_reviews',
   // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
   // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
   // phase5.md §6.1)
@@ -542,6 +606,13 @@ export const ENTITY_TABLES = [
   'eway_bills',
   // D2: a transfer's value, a cost: read only with finance.cost.read for the company
   'dispatch_costs',
+  // R2: a company's returns, read with inventory.stock.read for the company (a supplier return
+  // also with procurement.grn.write), their lines and serials with them; its leftover stock with
+  // inventory.stock.read (docs/03-roadmap-appendix/phase3.md §9.1)
+  'stock_returns',
+  'stock_return_lines',
+  'stock_return_serials',
+  'surplus_pool',
   // J1: a company's projects, read with projects.read for the company or at `own` scope when the
   // caller is on one; their steps and people read with them; the company's checklists read by any
   // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)
@@ -559,6 +630,11 @@ export const ENTITY_TABLES = [
   'checklists',
   'qc_inspections',
   'project_cost_lines',
+  // F3: a project's survey, its photos and the customer's signature at handover, read with the
+  // project (docs/03-roadmap-appendix/phase4.md §8.4)
+  'surveys',
+  'survey_photos',
+  'project_signatures',
   // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
   // company (docs/03-roadmap-appendix/phase5.md §7.3)
   'stock_valuation_checks',
@@ -569,16 +645,44 @@ export const ENTITY_TABLES = [
   'crew_members',
   'schedule_slots',
   'unavailability',
+  // HP1: the feedback people send from the help panel, read with help.feedback.read for the
+  // company (docs/03-roadmap-appendix/phase7.md §4)
+  'help_feedback',
+  // DP1: a company's privacy requests, incidents and grievance contact, read with privacy.read for
+  // the company (docs/runs/phase7/dp1-privacy-rights.md)
+  'privacy_requests',
+  'privacy_incidents',
+  'privacy_contacts',
   // J4: a PM Surya Ghar project's application, its gates and their history, read with the project
   // (projects.read for the company, or at `own` scope by a person on it)
   // (docs/03-roadmap-appendix/phase4.md §7.1)
   'subsidy_applications',
   'subsidy_gates',
   'subsidy_gate_events',
+  // J10: a gate's DISCOM packs, read with the project (projects.read for the company, or at `own`
+  // scope by a person on it) (docs/03-roadmap-appendix/phase4.md §8.3)
+  'discom_packs',
   // J9: the times the Concierge offered a chat's customer for a visit, read by whoever reads the
   // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
   // §8.2)
   'visit_offers',
+  // J11: a project's handover and its CMC terms, read with the project (projects.read for the
+  // company, or at `own` scope by a person on it); written only by their definers
+  // (docs/03-roadmap-appendix/phase4.md §9.1)
+  'project_handovers',
+  'cmc_register',
+  // HR3: a company's incentive rules and slabs, read with hr.incentive.manage; its closed months,
+  // read by any reader of a statement; the incentive ledger, append-only, read by its person and by
+  // HR and the Executive (docs/03-roadmap-appendix/phase5.md §8.3)
+  'incentive_rules',
+  'incentive_rule_slabs',
+  'incentive_closes',
+  'incentive_accruals',
+  // HR4: a company's sheets of salary inputs for the CA, their frozen lines and the reimbursement
+  // runs each took, append-only, read with hr.export alone (docs/03-roadmap-appendix/phase5.md §9.1)
+  'salary_sheets',
+  'salary_sheet_lines',
+  'salary_sheet_runs',
 ] as const;
 
 /**
@@ -665,7 +769,13 @@ export const PERMISSION_SHARED_TABLES = ['warehouses', 'bins'] as const;
  * (`admin.integrations.write`) in a request with a company, column by column so their sealed keys
  * stay unread, and written only by the admin definers. Asserted in tally.test.ts.
  */
-export const CONNECTOR_TABLES = ['tally_connectors'] as const;
+export const CONNECTOR_TABLES = [
+  'tally_connectors',
+  // TC4: the connector's releases and update reports, read the same way and written only by their
+  // definers (tally-releases.test.ts).
+  'tally_connector_releases',
+  'tally_connector_update_reports',
+] as const;
 
 /** Every table under RLS. A new business table is added here and to one of the lists above. */
 export const RLS_TABLES = [...SHARED_TABLES, ...ENTITY_TABLES] as const;

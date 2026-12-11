@@ -1,4 +1,15 @@
 import {
+  PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATES,
+  PRIVACY_SUBJECT_KINDS,
+  // HR3 incentives
+  INCENTIVE_ACCRUAL_STATES,
+  INCENTIVE_ENTRY_KINDS,
+  INCENTIVE_MODES,
+  INCENTIVE_OUTCOMES,
+  INCENTIVE_RELEASES,
+  ORDER_METRICS,
+  STAFF_ROLE_KEYS,
   PAYMENT_SOURCES,
   RECONCILIATION_METHODS,
   RECONCILIATION_REF_TYPES,
@@ -9,6 +20,9 @@ import {
   PaymentPlanFailureSchema,
   ProformaStateSchema,
   VOICE_SESSION_MODES,
+  VOICE_COMMAND_ACTION_TYPES,
+  VOICE_COMMAND_STATES,
+  SLA_DISMISS_REASONS,
   AGENT_ACTION_STATES,
   AGENT_AUTONOMY,
   AGENT_FILTER_REASONS,
@@ -101,6 +115,9 @@ import {
   SubsidyGateKeySchema,
   SubsidyGateStateSchema,
   SubsidyStageSchema,
+  // J11 handover and the CMC register
+  CmcStateSchema,
+  HandoverWarrantyBasisSchema,
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
@@ -142,6 +159,12 @@ import {
   DISPATCH_STATES,
   EWAY_ALERT_STAGES,
   EWAY_LINKED_REF_TYPES,
+  // R2 returns and the surplus pool
+  RETURN_DECISIONS,
+  RETURN_KINDS,
+  RETURN_STATES,
+  SURPLUS_SOURCE_KINDS,
+  SURPLUS_STATES,
   // H3 stock counts
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
@@ -165,6 +188,8 @@ import {
   TALLY_SNAPSHOT_STATES,
   TALLY_VOUCHER_STATES,
   TALLY_VOUCHER_TYPES,
+  // TC4 the connector's update reports
+  TALLY_UPDATE_PROBLEMS,
   // U2 purchase orders
   GOODS_RECEIPT_STATES,
   PURCHASE_ORDER_SENT_VIA,
@@ -188,6 +213,16 @@ import {
   EXPENSE_CLAIM_STATES,
   // FN5 expense approval and reimbursement
   JOB_COST_TYPES,
+  FIELD_PHOTO_PURPOSES,
+  SURVEY_KINDS,
+  SURVEY_PHOTO_REQUIREMENTS,
+  SURVEY_STATES,
+  // J10 DISCOM packs
+  DiscomPackReasonSchema,
+  DiscomPackStateSchema,
+  // HR2 attendance review and regularisation
+  CHECK_IN_REVIEW_DECISIONS,
+  REGULARISATION_STATES,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -394,6 +429,11 @@ const PAIRS: Record<string, readonly string[]> = {
   // An inbound call came in on a line a customer calls (T4); a missed call names its lead.
   provider_calls_inbound_check: ['inbound', ...INBOUND_CALL_SERIES, 'missed_call'],
   voice_sessions_mode_check: VOICE_SESSION_MODES,
+  // VC1 Voice Command mode
+  voice_commands_action_type_check: VOICE_COMMAND_ACTION_TYPES,
+  voice_commands_state_check: VOICE_COMMAND_STATES,
+  // A decision has its time, and only a confirmed one names what it made.
+  voice_commands_decided_check: ['proposed', 'confirmed'],
   // H1: a hub, its bins, the serials and the ledger. A godown or factory has its site; a transit
   // bin, and only one, names its pair; a reversal, and only one, names what it reverses; a serial
   // sits in a bin while the company holds it, in none once it has left, either way in transit.
@@ -432,6 +472,8 @@ const PAIRS: Record<string, readonly string[]> = {
   document_requests_send_outcome_check: DOCUMENT_REQUEST_SEND_OUTCOMES,
   document_requests_sent_check: ['queued', 'queued'],
   document_requests_close_reason_check: DOCUMENT_REQUEST_CLOSE_REASONS,
+  // AG2: why a late step's alert was marked Not needed.
+  project_sla_alerts_dismiss_reason_check: SLA_DISMISS_REASONS,
   document_intakes_state_check: DOCUMENT_INTAKE_STATES,
   document_intakes_suggested_kind_check: DOCUMENT_KINDS,
   document_intakes_review_reason_check: DOCUMENT_REVIEW_REASONS,
@@ -472,6 +514,8 @@ const PAIRS: Record<string, readonly string[]> = {
   tally_refused_rows_kind_check: ['voucher', 'ledger'],
   tally_refused_rows_reason_check: TALLY_REVIEW_REASONS,
   tally_snapshots_compared_check: ['receiving'],
+  // TC4: why a connector kept the version it runs.
+  tally_connector_update_reports_problem_check: TALLY_UPDATE_PROBLEMS,
   // U2: an order's state, source and way of sending; an order is approved past its draft (or
   // cancelled before), carries its sending once sent, its reason once cancelled or closed; a
   // receipt's state and its reversal.
@@ -498,6 +542,12 @@ const PAIRS: Record<string, readonly string[]> = {
   expense_claims_state_check: EXPENSE_CLAIM_STATES,
   expense_claims_submitted_check: ['draft'],
   expense_lines_category_check: EXPENSE_CATEGORIES,
+  // HR2: a request's state, decided outside `requested`, with a note when rejected; a decision
+  // on a check-in.
+  regularisations_state_check: REGULARISATION_STATES,
+  regularisations_decided_check: ['requested'],
+  regularisations_rejected_check: ['rejected'],
+  attendance_event_reviews_decision_check: CHECK_IN_REVIEW_DECISIONS,
   // FN5: each step's stamp with the states that carry it; a cost entry's kind.
   expense_claims_manager_step_check: [
     'manager_approved',
@@ -515,6 +565,16 @@ const PAIRS: Record<string, readonly string[]> = {
   reservations_state_check: RESERVATION_STATES,
   reservations_release_kind_check: RESERVATION_RELEASE_KINDS,
   reservations_released_check: ['released', 'by_hand', 'order_cancelled'],
+  // DP1: a privacy request's kind, person and state; the person's reference its kind names; each
+  // state keeps its step's columns; an export only on an access request and an erasure only on an
+  // erasure request.
+  privacy_requests_kind_check: PRIVACY_REQUEST_KINDS,
+  privacy_requests_subject_kind_check: PRIVACY_SUBJECT_KINDS,
+  privacy_requests_subject_check: PRIVACY_SUBJECT_KINDS,
+  privacy_requests_state_check: PRIVACY_REQUEST_STATES,
+  privacy_requests_steps_check: ['received', 'answered', 'refused', 'answered', 'refused'],
+  privacy_requests_export_check: ['access'],
+  privacy_requests_erasure_check: ['erasure'],
   // D2: a dispatch's kind and state; a transfer and only a transfer has no order and a hub to go
   // to; what each state carries (a value from ready on, kept when cancelled; the departure; the
   // arrival and its photo; a reason); the watch's alert stages; what an e-way bill names.
@@ -528,6 +588,30 @@ const PAIRS: Record<string, readonly string[]> = {
   dispatches_cancel_check: ['cancelled'],
   dispatches_eway_alert_check: EWAY_ALERT_STAGES,
   eway_bills_ref_type_check: EWAY_LINKED_REF_TYPES,
+  // R2: a return's kind and state; a customer return comes from a dispatch and is received and
+  // closed, a supplier return from a receipt and is sent; the stamp of each state; only a supplier
+  // return carries a vehicle and an e-way bill; a serial's decision; a lot's source and state
+  // (held and reused name the dispatch line; reused and scrapped the movement that took it out).
+  stock_returns_kind_check: RETURN_KINDS,
+  stock_returns_state_check: RETURN_STATES,
+  stock_returns_source_check: [
+    'customer',
+    'supplier',
+    'customer',
+    'draft',
+    'sent',
+    'cancelled',
+    'supplier',
+    'draft',
+    'received',
+    'closed',
+    'cancelled',
+  ],
+  stock_returns_stamps_check: ['received', 'closed', 'closed', 'sent', 'cancelled', 'cancelled'],
+  stock_returns_eway_kind_check: ['supplier'],
+  stock_return_serials_decision_check: RETURN_DECISIONS,
+  surplus_pool_source_check: [...SURPLUS_SOURCE_KINDS, 'count', 'adjustment'],
+  surplus_pool_state_check: [...SURPLUS_STATES, 'held', 'reused', 'reused', 'scrapped'],
   // J1: a project, its steps and its checklists. A PM Surya Ghar project follows the subsidy flow;
   // one on hold or cancelled says why; a step done says when, one skipped why.
   project_flow_templates_segment_check: ProjectSegmentSchema.options,
@@ -577,6 +661,22 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // HR3: a rule's role, metric, mode and release, released on payment only for orders and kW; the
+  // ledger's kinds, states, outcomes and metrics, and the kinds that carry an event, a reason and a
+  // sequence, and an earned accrual's order (the kind and outcome it is read by, then the metrics).
+  incentive_rules_role_check: STAFF_ROLE_KEYS,
+  incentive_rules_metric_check: TargetMetricSchema.options,
+  incentive_rules_mode_check: INCENTIVE_MODES,
+  incentive_rules_release_check: INCENTIVE_RELEASES,
+  incentive_rules_release_metric_check: ['order_paid', ...ORDER_METRICS],
+  incentive_accruals_kind_check: INCENTIVE_ENTRY_KINDS,
+  incentive_accruals_state_check: INCENTIVE_ACCRUAL_STATES,
+  incentive_accruals_outcome_check: INCENTIVE_OUTCOMES,
+  incentive_accruals_metric_check: TargetMetricSchema.options,
+  incentive_accruals_event_check: ['release', 'withdraw'],
+  incentive_accruals_reason_check: ['cancel'],
+  incentive_accruals_sequence_check: ['accrue', 'accrue'],
+  incentive_accruals_order_check: ['accrue', 'earned', ...ORDER_METRICS],
   // J4: a subsidy flow's stages, a cancelled one says why; a gate's keys and states, a gate past
   // pending says who submitted it, a decided one who decided, a rejected one why; the history's
   // moves, the states they leave and reach, and a rejection's reason.
@@ -591,6 +691,19 @@ const PAIRS: Record<string, readonly string[]> = {
   subsidy_gate_events_from_check: ['pending', 'submitted', 'rejected'],
   subsidy_gate_events_to_check: ['submitted', 'approved', 'rejected'],
   subsidy_gate_events_reason_check: ['reject'],
+  project_handovers_warranty_basis_check: HandoverWarrantyBasisSchema.options,
+  cmc_register_state_check: CmcStateSchema.options,
+  // F3 field jobs in the app: surveys, their photos and a field photo's place and time.
+  surveys_kind_check: SURVEY_KINDS,
+  surveys_state_check: SURVEY_STATES,
+  surveys_submitted_check: ['submitted'],
+  survey_photos_requirement_check: SURVEY_PHOTO_REQUIREMENTS,
+  files_captured_check: FIELD_PHOTO_PURPOSES,
+  // J10: a pack's gate, why it was asked for and its states; a ready one names its file.
+  discom_packs_gate_check: SubsidyGateKeySchema.options,
+  discom_packs_reason_check: DiscomPackReasonSchema.options,
+  discom_packs_state_check: DiscomPackStateSchema.options,
+  discom_packs_ready_check: ['ready'],
 };
 
 describe('database value lists and contract enums agree (AUDIT M43)', () => {

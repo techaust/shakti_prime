@@ -9,9 +9,10 @@ import {
   SubmitQcInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { UNUSABLE_UPLOAD_STATUSES } from '../../files/own-upload';
 import { answersFillChecklist, photoIdsOf, repeatedPhoto } from '../../projects/qc-answers';
 import { readMilestones } from '../../queries/projects/project-dto';
 import { newestChecklist, toInspectionDto } from '../../queries/projects/qc-read';
@@ -39,9 +40,10 @@ const QC_AUDIT_FIELDS = [
 type InspectionRow = typeof schema.qcInspections.$inferSelect;
 
 /**
- * The photos the answers name: each a ready `qc_photo` the caller uploaded in the project's
- * company that no other inspection waiting or signed off names (one sent back may be named again);
- * otherwise `qc_photo_missing`.
+ * The photos the answers name: each a `qc_photo` the caller uploaded in the project's company,
+ * its upload completed and not refused by its checks (F4's rule: the field app sends the check
+ * right after its photos' upload), that no other inspection waiting or signed off names (one sent
+ * back may be named again); otherwise `qc_photo_missing`.
  */
 async function assertPhotos(
   ctx: CommandContext,
@@ -58,7 +60,7 @@ async function assertPhotos(
         inArray(f.id, [...photoIds]),
         eq(f.entityId, entityId),
         eq(f.purpose, 'qc_photo'),
-        eq(f.status, 'ready'),
+        notInArray(f.status, [...UNUSABLE_UPLOAD_STATUSES]),
         isNull(f.deletedAt),
         eq(f.createdBy, ctx.principal.id),
         // A photo of a check sent back may be named again in the next one (review L4).

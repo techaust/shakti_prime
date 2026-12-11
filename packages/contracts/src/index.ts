@@ -6,8 +6,14 @@ export * from './principal';
 export * from './system-principal';
 export * from './agent-principals';
 export * from './agents';
+// G6: the live-model eval runs' cap, pass rule and summary lines.
+export * from './agent-evals';
+// G6: the runs and traces an Executive reads (docs/runs/phase6/g6-phase6-exit.md point 10).
+export * from './agent-traces';
 export * from './triage';
 export * from './copilot';
+// AG3: the Chief of Staff's morning briefing.
+export * from './chief';
 export * from './concierge';
 // G2 shadow review pack
 export * from './shadow-pack';
@@ -37,6 +43,12 @@ export * from './inventory/reservations';
 export * from './inventory/labels';
 // D2 dispatch, challans and the e-way bill gate
 export * from './inventory/dispatch';
+// R2 returns and the surplus pool
+export * from './inventory/returns';
+// H4 the Inventory home, stock reports and serials in ⌘K
+export * from './inventory/reports';
+// J8 DCR/ALMM and loan gates on dispatch
+export * from './inventory/dcr';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
@@ -45,6 +57,12 @@ export * from './hr/leave';
 export * from './hr/screens';
 // F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
 export * from './hr/attendance';
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+export * from './hr/incentives';
+// HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+export * from './hr/attendance-review';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export * from './hr/salary-sheets';
 export * from './numbering/document-no';
 export * from './tax/engine';
 export * from './dto/entity';
@@ -61,6 +79,8 @@ export * from './dto/list-sort';
 export * from './dto/search';
 export * from './dto/sizing';
 export * from './dto/quote';
+// AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
+export * from './dto/quote-suggestion';
 export * from './dto/sales-order';
 export * from './dto/home';
 export * from './commands/org/update-entity';
@@ -128,8 +148,12 @@ export * from './api/me';
 export * from './api/realtime';
 export * from './api/voice';
 export * from './commands/voice/sessions';
+// VC1 Voice Command mode
+export * from './commands/voice/commands';
 export * from './api/sync';
 export * from './api/sync-records';
+// G4: what waits on a phone, sent with every pull.
+export * from './api/field-status';
 export * from './api/files';
 export * from './api/attendance';
 export * from './api/expenses';
@@ -154,11 +178,19 @@ export * from './documents/collection';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
 export * from './commands/tally/ingest';
 export * from './commands/tally/connectors';
+// TC4 the connector's releases
+export * from './commands/tally/releases';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export * from './finance/index';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §5, §6.1).
 export * from './projects/index';
 // J2 customer loans
 export * from './crm/loans';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export * from './help';
+// DP1 privacy rights requests and incidents (docs/runs/phase7/dp1-privacy-rights.md).
+export * from './privacy/index';
+// DP1b: the privacy coverage register (docs/runs/phase7/dp1b-privacy-coverage.md).
+export * from './privacy/coverage';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

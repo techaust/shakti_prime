@@ -143,6 +143,70 @@ export const AgentDemotionWorkerResponse = z
 export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResponse>;
 // --- End of AU1 ---------------------------------------------------------------------------------
 
+// --- AG3: the morning briefing (docs/runs/phase6/ag3-chief-of-staff.md point 8) ----------------
+/**
+ * `POST /api/v1/workers/agents/briefing`: the Chief of Staff's 08:00 run, called by the QStash
+ * schedule `chief-briefing-<environment>` with an empty body: every company in turn, one briefing
+ * each for the day in India. A run out of time hands the rest to the next call with the company it
+ * reached and the day (`runDate`, the day in India the briefings are for).
+ */
+export const ChiefBriefingWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    runDate: z.iso.date().optional(),
+  })
+  .strict();
+export type ChiefBriefingWorkerBody = z.infer<typeof ChiefBriefingWorkerBody>;
+
+/** What one run did: the companies it reached, the briefings recorded, and whether it is done. */
+export const ChiefBriefingWorkerResponse = z
+  .object({ companies: Count, recorded: Count, done: z.boolean() })
+  .strict();
+export type ChiefBriefingWorkerResponse = z.infer<typeof ChiefBriefingWorkerResponse>;
+// --- End of AG3 ---------------------------------------------------------------------------------
+
+// --- AG2: the Project Orchestrator's daily scan (docs/03-roadmap-appendix/phase6.md §5) ---------
+/** Where a scan stops in one company: the last project run, by its last change and id. */
+export const OrchestratorScanCursor = z
+  .object({
+    /** The project's `updated_at` as Postgres writes it, so no microsecond is lost. */
+    updatedAt: z
+      .string()
+      .max(40)
+      .regex(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/),
+    id: IdSchema,
+  })
+  .strict();
+export type OrchestratorScanCursor = z.infer<typeof OrchestratorScanCursor>;
+
+/**
+ * The Orchestrator's daily scan. The QStash schedule `orchestrator-scan-<environment>` sends `{}`:
+ * every live company from the first, its projects in progress run as the agent, the longest
+ * unchanged first. A call out of time hands on the rest through QStash: the company, the project
+ * it stopped after, how many of that company's projects the day has run, and the day in India the
+ * run belongs to, so its steps keep that day's keys.
+ */
+export const OrchestratorScanWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    after: OrchestratorScanCursor.optional(),
+    scanned: Count.optional(),
+    day: z.iso.date().optional(),
+  })
+  .strict()
+  .refine((b) => (b.after === undefined && b.scanned === undefined) || b.entityId !== undefined, {
+    message: 'a project to start after belongs to a company',
+    path: ['after'],
+  });
+export type OrchestratorScanWorkerBody = z.infer<typeof OrchestratorScanWorkerBody>;
+
+/** What one call did: the companies and projects looked at, the steps recorded. */
+export const OrchestratorScanWorkerResponse = z
+  .object({ companies: Count, projects: Count, runs: Count, done: z.boolean() })
+  .strict();
+export type OrchestratorScanWorkerResponse = z.infer<typeof OrchestratorScanWorkerResponse>;
+// --- End of AG2 ---------------------------------------------------------------------------------
+
 /**
  * D2: the hourly e-way bill watch (`inventory.eway.watch`, docs/03-roadmap-appendix/phase3.md
  * §8.1), called by the QStash schedule `eway-watch-<environment>` with an empty body: every company

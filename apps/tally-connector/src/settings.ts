@@ -35,6 +35,12 @@ export interface Settings {
   readEveryMs: number;
   /** The daily GUID snapshot, in India time. */
   snapshotAtIst: { hour: number; minute: number };
+  /**
+   * G5: the largest body one snapshot call carries. A snapshot over it is sent in parts, each under
+   * it, below the BOS's own limit for a snapshot (4.5 MB, `TALLY_SNAPSHOT_MAX_BYTES`), so a part
+   * never meets the platform's refusal.
+   */
+  snapshotPartMaxBytes: number;
   /** Sent batches stay in the outbox this long, matching the BOS's idempotency keys. */
   outboxKeepDays: number;
   /**
@@ -44,6 +50,26 @@ export interface Settings {
    */
   outboxMaxAttempts: number;
   logKeepDays: number;
+  /** TC4: how often the connector asks the BOS for a newer release. */
+  updateCheckEveryMs: number;
+  /** TC4: how often the service looks whether that check is due. */
+  updateLookEveryMs: number;
+  /** TC4: the largest release file downloaded; a larger one is refused as it arrives. */
+  downloadMaxBytes: number;
+  /** TC4: how long a release's whole download may take. */
+  downloadTimeoutMs: number;
+  /**
+   * TC4: how long a new version has, run beside nothing as a trial, to start and get the BOS's
+   * answer to a heartbeat before the connector gives it up and keeps the version it runs.
+   */
+  trialTimeoutMs: number;
+  /** TC4: tries of one release (one a day) before the connector waits for a newer one. */
+  updateMaxAttempts: number;
+  /**
+   * TC4: starts of a newly installed version without a heartbeat the BOS answered, after which the
+   * last good version is put back.
+   */
+  updateMaxStarts: number;
 }
 
 export const SETTINGS: Settings = {
@@ -63,12 +89,24 @@ export const SETTINGS: Settings = {
   heartbeatEveryMs: 5 * 60_000,
   readEveryMs: 2 * 60_000,
   snapshotAtIst: { hour: 2, minute: 0 },
+  snapshotPartMaxBytes: 4_000_000,
   outboxKeepDays: 7,
   outboxMaxAttempts: 10,
   logKeepDays: 30,
+  updateCheckEveryMs: 24 * 60 * 60_000,
+  updateLookEveryMs: 60 * 60_000,
+  // The executable is Node with the connector inside, about 90 MB on Windows.
+  downloadMaxBytes: 200 * 1024 * 1024,
+  downloadTimeoutMs: 15 * 60_000,
+  trialTimeoutMs: 10 * 60_000,
+  updateMaxAttempts: 3,
+  updateMaxStarts: 3,
 };
 
-/** The connector's own version, sent with every heartbeat; a release sets it (TC4). */
+/**
+ * The connector's own version, sent with every heartbeat. A release raises it: the release workflow
+ * builds only a tag `tally-connector-v<this version>` (TC4).
+ */
 export const CONNECTOR_VERSION = '0.1.0';
 
 /** India Standard Time is UTC+05:30 all year. */

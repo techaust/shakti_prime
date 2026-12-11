@@ -9,6 +9,7 @@ import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { aiProvider } from '../../../../integrations/ai';
 import { navRequires } from '../../../../nav';
+import { AGENT_TRACES_REQUIRE } from '../../../../screens/agent-runs';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { companyParam } from '../../../../screens/customers';
 import { firstFailure } from '../../../../screens/result';
@@ -26,7 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * for the whole group; and a way to the Triage agent's shadow report (A1), the Caller
  * Co-pilot's (A2) and the WhatsApp Concierge's (A3). At a company each action type shows its
  * promotion figures, the Executive's Sign off when the rule holds (`agents.promotion.signoff`) and
- * the last time it went back to asking for approval by itself (AU1).
+ * the last time it went back to asking for approval by itself (AU1). G6 adds the Sizing & Quote
+ * agent's and the Orchestrator's reports, and, for an Executive, the runs and their traces.
  */
 export default async function AgentsPage({
   searchParams,
@@ -57,6 +59,18 @@ export default async function AgentsPage({
           <Button asChild variant="secondary">
             <Link href="/admin/agents/concierge">{t('conciergeReport.open')}</Link>
           </Button>
+          {/* G6: the Sizing & Quote agent's and the Orchestrator's reports, and the runs. */}
+          <Button asChild variant="secondary">
+            <Link href="/admin/agents/sizing">{t('phase6Report.openSizing')}</Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link href="/admin/agents/orchestrator">{t('phase6Report.openOrchestrator')}</Link>
+          </Button>
+          {AGENT_TRACES_REQUIRE.every((g) => can(g.key, g.scope)) ? (
+            <Button asChild variant="secondary">
+              <Link href="/admin/agents/runs">{t('runs.open')}</Link>
+            </Button>
+          ) : null}
         </div>
       }
     >

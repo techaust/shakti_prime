@@ -122,11 +122,21 @@ import {
   ATTENDANCE_EVENT_TYPES,
   ATTENDANCE_SITE_KINDS,
   EXPENSE_CLAIM_STATES,
+  // HR2 attendance review and regularisation
+  CHECK_IN_REVIEW_DECISIONS,
+  REGULARISATION_STATES,
   // H2 reservations
   RESERVATION_STATES,
+  // VC1 Voice Command mode
+  VOICE_COMMAND_STATE_VALUES,
   // D2 dispatch
   DISPATCH_KINDS,
   DISPATCH_STATES,
+  // R2 returns and the surplus pool
+  RETURN_DECISIONS,
+  RETURN_KINDS,
+  RETURN_STATES,
+  SURPLUS_STATES,
   // J2 customer loans
   CUSTOMER_LOAN_STATES,
   LOAN_DISPATCH_GATES,
@@ -136,7 +146,11 @@ import {
   // RP1a the report library
   REPORT_KEYS,
   REPORT_GROUPS,
+  // H4 the stock reports
+  INVENTORY_REPORTS,
+  PURCHASE_ORDER_REPORT_VIEWS,
 } from '../../screens/contract-values';
+import { helpNavItem } from '../../help/registry';
 // J3 customer documents and requirements
 import {
   DOCUMENT_KINDS,
@@ -473,6 +487,7 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
   const playbook = useTranslations('playbook');
   const targets = useTranslations('targets');
   const integrations = useTranslations('integrations');
+  const nav = useTranslations('nav');
   const documents = useTranslations('documents');
   return (group, value) => {
     switch (group) {
@@ -637,6 +652,11 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(TASK_KINDS, value) ? customers(`tasks.kind.${value}`) : wordsOf(value);
       case 'screen':
         return oneOf(SAVED_VIEW_SCREENS, value) ? t(`values.screen.${value}`) : wordsOf(value);
+      // HP1: the screen feedback was about, by its name in the menu.
+      case 'helpScreen': {
+        const item = helpNavItem(value);
+        return item === undefined ? t('values.helpScreen.general') : nav(item.label);
+      }
       case 'nextAction':
         return oneOf(DISPOSITION_NEXT_ACTIONS, value)
           ? settings(`nextAction.${value}`)
@@ -653,22 +673,28 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return catalogue.category(value);
       case 'itemUnit':
         return catalogue.unit(value);
-      // J1 projects, J5 scheduling, J4 subsidy and TC3 reconciliation: a value its catalogue does not
-      // name reads in plain words.
+      // J1 projects, J5 scheduling, J4 subsidy, TC3 reconciliation, DP1 privacy rights and AG2's
+      // late steps: a value its catalogue does not name reads in plain words.
       case 'projectState':
       case 'projectFlow':
       case 'milestoneState':
       case 'subsidyScheme':
       case 'slotState':
+      case 'surveyState':
       case 'awayKind':
       case 'subsidyStage':
       case 'subsidyGate':
       case 'subsidyGateState':
+      case 'cmcState':
       case 'voucherState':
       case 'paymentMilestoneState':
       case 'reconMethod':
       case 'reconRef':
-      case 'reconUndo': {
+      case 'reconUndo':
+      case 'privacyRequestKind':
+      case 'privacySubjectKind':
+      case 'privacyRequestState':
+      case 'slaDismissReason': {
         const key = `values.${group}.${value}` as Parameters<typeof t>[0];
         return t.has(key) ? t(key) : wordsOf(value);
       }
@@ -752,14 +778,37 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(EXPENSE_CLAIM_STATES, value)
           ? t(`values.expenseClaimState.${value}`)
           : wordsOf(value);
+      // HR2 attendance review and regularisation
+      case 'regularisationState':
+        return oneOf(REGULARISATION_STATES, value)
+          ? t(`values.regularisationState.${value}`)
+          : wordsOf(value);
+      case 'checkInReview':
+        return oneOf(CHECK_IN_REVIEW_DECISIONS, value)
+          ? t(`values.checkInReview.${value}`)
+          : wordsOf(value);
       case 'reservationState':
         return oneOf(RESERVATION_STATES, value)
           ? t(`values.reservationState.${value}`)
+          : wordsOf(value);
+      case 'voiceCommandState':
+        return oneOf(VOICE_COMMAND_STATE_VALUES, value)
+          ? t(`values.voiceCommandState.${value}`)
           : wordsOf(value);
       case 'dispatchState':
         return oneOf(DISPATCH_STATES, value) ? t(`values.dispatchState.${value}`) : wordsOf(value);
       case 'dispatchKind':
         return oneOf(DISPATCH_KINDS, value) ? t(`values.dispatchKind.${value}`) : wordsOf(value);
+      case 'returnState':
+        return oneOf(RETURN_STATES, value) ? t(`values.returnState.${value}`) : wordsOf(value);
+      case 'returnKind':
+        return oneOf(RETURN_KINDS, value) ? t(`values.returnKind.${value}`) : wordsOf(value);
+      case 'returnDecision':
+        return oneOf(RETURN_DECISIONS, value)
+          ? t(`values.returnDecision.${value}`)
+          : wordsOf(value);
+      case 'surplusState':
+        return oneOf(SURPLUS_STATES, value) ? t(`values.surplusState.${value}`) : wordsOf(value);
       case 'loanState':
         return oneOf(CUSTOMER_LOAN_STATES, value) ? loans(`state.${value}`) : wordsOf(value);
       case 'loanDispatchGate':
@@ -779,6 +828,14 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(REPORT_KEYS, value) ? t(`values.reportKey.${value}`) : wordsOf(value);
       case 'reportGroup':
         return oneOf(REPORT_GROUPS, value) ? t(`values.reportGroup.${value}`) : wordsOf(value);
+      case 'inventoryReport':
+        return oneOf(INVENTORY_REPORTS, value)
+          ? t(`values.inventoryReport.${value}`)
+          : wordsOf(value);
+      case 'poReportView':
+        return oneOf(PURCHASE_ORDER_REPORT_VIEWS, value)
+          ? t(`values.poReportView.${value}`)
+          : wordsOf(value);
       case 'priceTier':
         return oneOf(PRICE_TIER_CODES, value) ? priceMaster(`tiers.${value}`) : wordsOf(value);
       case 'fileStatus':

@@ -26,6 +26,8 @@ export const PROJECT_STATE_TONE: Record<ProjectState, StatusTone> = {
  */
 export const PROJECT_TABS = [
   'milestones',
+  // F3: the site survey the engineer filled in on the field app, read-only here.
+  'survey',
   // J7 document collection on WhatsApp
   'documents',
   // J4 PM Surya Ghar: shown for a Surya Ghar project only, and its first tab.
@@ -33,6 +35,8 @@ export const PROJECT_TABS = [
   // J6: the quality checks, and the costs only with finance.cost.read (`visibleProjectTabs`).
   'qc',
   'costs',
+  // J11: the handover, the warranties, the kit and, for PM Surya Ghar, the CMC.
+  'handover',
 ] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 

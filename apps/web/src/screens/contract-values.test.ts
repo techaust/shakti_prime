@@ -1,10 +1,25 @@
 import {
+  // DP1 privacy rights
+  PRIVACY_ERASED_RECORDS as CONTRACT_PRIVACY_ERASED_RECORDS,
+  PRIVACY_EXPORT_SECTIONS as CONTRACT_PRIVACY_EXPORT_SECTIONS,
+  PRIVACY_KEPT_REASONS as CONTRACT_PRIVACY_KEPT_REASONS,
+  PRIVACY_KEPT_RECORDS as CONTRACT_PRIVACY_KEPT_RECORDS,
+  PRIVACY_REQUEST_KINDS as CONTRACT_PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATES as CONTRACT_PRIVACY_REQUEST_STATES,
+  PRIVACY_SUBJECT_KINDS as CONTRACT_PRIVACY_SUBJECT_KINDS,
   // RP1a the report library
   FUNNEL_GROUPS as CONTRACT_FUNNEL_GROUPS,
   QUOTE_ORDER_GROUPS as CONTRACT_QUOTE_ORDER_GROUPS,
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
+  // H4 the Inventory home and stock reports
+  INVENTORY_EXPORT_ROWS_MAX as CONTRACT_INVENTORY_EXPORT_ROWS_MAX,
+  INVENTORY_HOME_FIGURES as CONTRACT_INVENTORY_HOME_FIGURES,
+  INVENTORY_REPORTS as CONTRACT_INVENTORY_REPORTS,
+  PURCHASE_ORDER_REPORT_VIEWS as CONTRACT_PURCHASE_ORDER_REPORT_VIEWS,
+  // RP1b
+  JOB_COST_VARIANCE_VIEWS as CONTRACT_JOB_COST_VARIANCE_VIEWS,
   DOCUMENT_FLOWS,
   // J7 document collection on WhatsApp
   DOCUMENT_INTAKE_STATES,
@@ -15,14 +30,29 @@ import {
   DOCUMENT_STEP_KEYS,
   DOCUMENT_STEPS,
   SENSITIVE_DOCUMENT_KINDS,
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH as CONTRACT_HELP_FEEDBACK_MAX_LENGTH,
   // FN4 stock valuation reconciliation
   STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
+  // HR3 incentives
+  INCENTIVE_MODES as CONTRACT_INCENTIVE_MODES,
+  INCENTIVE_REASON_MAX as CONTRACT_INCENTIVE_REASON_MAX,
+  INCENTIVE_RELEASES as CONTRACT_INCENTIVE_RELEASES,
+  INCENTIVE_SLAB_PCT_MAX as CONTRACT_INCENTIVE_SLAB_PCT_MAX,
+  // HR4 the monthly sheet for the CA
+  SALARY_SHEET_REASON_MAX as CONTRACT_SALARY_SHEET_REASON_MAX,
+  SALARY_SHEET_REASON_MIN as CONTRACT_SALARY_SHEET_REASON_MIN,
+  INCENTIVE_SLABS_MAX as CONTRACT_INCENTIVE_SLABS_MAX,
+  ORDER_METRICS,
+  STAFF_ROLE_KEYS,
   STOCK_CHECK_TALLY_SOURCES as CONTRACT_STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX,
+  CMC_RENEW_YEARS_MAX,
+  CMC_RENEW_YEARS_MIN,
   MILESTONE_LABEL_MAX,
   MILESTONE_STEPS_MAX,
   MILESTONE_WAIVE_REASON_MAX,
@@ -183,9 +213,20 @@ import {
   // H2 reservations
   AvailabilityStatusSchema,
   ReservationStateSchema,
+  VOICE_COMMAND_STATES,
   // D2 dispatch
   DispatchKindSchema,
   DispatchStateSchema,
+  // R2 returns and the surplus pool
+  ReturnDecisionSchema,
+  ReturnKindSchema,
+  ReturnStateSchema,
+  SurplusStateSchema,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX,
+  DCR_CERTIFICATE_PATTERN,
+  DCR_PROJECT_REASONS,
+  DCR_SERIALS_MAX,
   WarehouseKindSchema,
   // U2 purchase orders
   GoodsReceiptStateSchema,
@@ -202,6 +243,14 @@ import {
   EXPENSE_CLAIM_MAX_LINES,
   ExpenseCategorySchema,
   ExpenseClaimStateSchema,
+  // HR2 attendance review and regularisation
+  ATTENDANCE_NOTE_MAX,
+  ATTENDANCE_NOTE_MIN,
+  AttendanceDayMarkSchema,
+  AttendanceDayStatusSchema,
+  CHECK_IN_REVIEW_MAX,
+  CheckInReviewDecisionSchema,
+  RegularisationStateSchema,
   // FN5 expense approval and reimbursement
   ExpenseApprovalViewSchema,
   EXPENSE_REJECTION_REASON_MAX,
@@ -222,6 +271,9 @@ import {
   LABEL_SHEET_MAX,
   LabelKindSchema,
   AgeingKindSchema,
+  // F3 field jobs in the app
+  SURVEY_FIELDS,
+  SURVEY_STATES,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -229,9 +281,16 @@ import {
   FUNNEL_GROUPS,
   QUOTE_ORDER_GROUPS,
   REPORT_GROUPS,
+  // RP1b
+  JOB_COST_VARIANCE_VIEWS,
   REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX,
+  // H4
+  INVENTORY_EXPORT_ROWS_MAX,
+  INVENTORY_HOME_FIGURES,
+  INVENTORY_REPORTS,
+  PURCHASE_ORDER_REPORT_VIEWS,
   COMMISSION_BASES,
   CONTRASTS,
   FIRST_CONTACT_SLA_MAX,
@@ -351,12 +410,17 @@ import {
   THEMES,
   USER_SORT_COLUMNS,
   USER_STATUSES,
+  // HP1 in-app help and feedback
+  HELP_FEEDBACK_MAX_LENGTH,
   // H3 stock counts
   STOCK_COUNT_LINE_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_STATES,
   // FN1 proformas and payment milestones
   MILESTONE_DUE_DAYS_MAX as MILESTONE_DUE_DAYS_MAX_WEB,
+  // J11 the CMC register
+  CMC_RENEW_YEARS_MAX as CMC_RENEW_YEARS_MAX_WEB,
+  CMC_RENEW_YEARS_MIN as CMC_RENEW_YEARS_MIN_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
   MILESTONE_LABEL_MAX as MILESTONE_LABEL_MAX_WEB,
   MILESTONE_LOAN_GATES as MILESTONE_LOAN_GATES_WEB,
@@ -371,6 +435,14 @@ import {
   STOCK_ADJUSTMENTS as STOCK_ADJUSTMENTS_WEB,
   STOCK_REASONS as STOCK_REASONS_WEB,
   WAREHOUSE_KINDS as WAREHOUSE_KINDS_WEB,
+  // DP1 privacy rights
+  PRIVACY_ERASED_RECORDS,
+  PRIVACY_EXPORT_SECTIONS,
+  PRIVACY_KEPT_REASONS,
+  PRIVACY_KEPT_RECORDS,
+  PRIVACY_REQUEST_KINDS,
+  PRIVACY_REQUEST_STATES,
+  PRIVACY_SUBJECT_KINDS,
   // R3 warranty claims
   WARRANTY_CLAIM_STATES as WARRANTY_CLAIM_STATES_WEB,
   WARRANTY_SETTLEMENTS as WARRANTY_SETTLEMENTS_WEB,
@@ -393,6 +465,14 @@ import {
   EXPENSE_CATEGORIES as EXPENSE_CATEGORIES_WEB,
   EXPENSE_CLAIM_MAX_LINES as EXPENSE_CLAIM_MAX_LINES_WEB,
   EXPENSE_CLAIM_STATES as EXPENSE_CLAIM_STATES_WEB,
+  // HR2 attendance review and regularisation
+  ATTENDANCE_DAY_MARKS as ATTENDANCE_DAY_MARKS_WEB,
+  ATTENDANCE_DAY_STATUSES as ATTENDANCE_DAY_STATUSES_WEB,
+  ATTENDANCE_NOTE_MAX as ATTENDANCE_NOTE_MAX_WEB,
+  ATTENDANCE_NOTE_MIN as ATTENDANCE_NOTE_MIN_WEB,
+  CHECK_IN_REVIEW_DECISIONS as CHECK_IN_REVIEW_DECISIONS_WEB,
+  CHECK_IN_REVIEW_MAX as CHECK_IN_REVIEW_MAX_WEB,
+  REGULARISATION_STATES as REGULARISATION_STATES_WEB,
   // FN5 expense approval and reimbursement
   EXPENSE_APPROVAL_VIEWS as EXPENSE_APPROVAL_VIEWS_WEB,
   EXPENSE_REJECTION_REASON_MAX as EXPENSE_REJECTION_REASON_MAX_WEB,
@@ -400,9 +480,21 @@ import {
   // H2 reservations
   AVAILABILITY_STATUSES as AVAILABILITY_STATUSES_WEB,
   RESERVATION_STATES as RESERVATION_STATES_WEB,
+  // VC1 Voice Command mode
+  VOICE_COMMAND_STATE_VALUES,
   // D2 dispatch
   DISPATCH_KINDS as DISPATCH_KINDS_WEB,
   DISPATCH_STATES as DISPATCH_STATES_WEB,
+  // R2 returns and the surplus pool
+  RETURN_DECISIONS as RETURN_DECISIONS_WEB,
+  RETURN_KINDS as RETURN_KINDS_WEB,
+  RETURN_STATES as RETURN_STATES_WEB,
+  SURPLUS_STATES as SURPLUS_STATES_WEB,
+  // J8 DCR gates
+  DCR_CERTIFICATE_NO_MAX as DCR_CERTIFICATE_NO_MAX_WEB,
+  DCR_CERTIFICATE_PATTERN as DCR_CERTIFICATE_PATTERN_WEB,
+  DCR_PROJECT_REASONS as DCR_PROJECT_REASONS_WEB,
+  DCR_SERIALS_MAX as DCR_SERIALS_MAX_WEB,
   // J1 projects
   DEFAULT_PROJECT_STEPS,
   MILESTONE_STATES,
@@ -430,6 +522,19 @@ import {
   STOCK_CHECK_TALLY_SOURCES,
   // J5 scheduling board
   UNAVAILABILITY_KINDS,
+  // F3 field jobs in the app
+  SURVEY_FIELDS_WEB,
+  SURVEY_STATES_WEB,
+  // HR3 incentives
+  INCENTIVE_MODES,
+  INCENTIVE_ORDER_METRICS,
+  INCENTIVE_REASON_MAX,
+  INCENTIVE_RELEASES,
+  SALARY_SHEET_REASON_MAX,
+  SALARY_SHEET_REASON_MIN,
+  INCENTIVE_ROLE_KEYS,
+  INCENTIVE_SLAB_PCT_MAX,
+  INCENTIVE_SLABS_MAX,
 } from './contract-values';
 // J3 customer documents and requirements
 import {
@@ -587,6 +692,14 @@ describe('the contract values copied for the browser', () => {
     expect(DOCUMENT_STEPS_WEB).toEqual(DOCUMENT_STEPS);
     // R3 warranty claims
     expect(WARRANTY_CLAIM_STATES_WEB).toEqual(WarrantyClaimStateSchema.options);
+    // DP1 privacy rights
+    expect(PRIVACY_REQUEST_KINDS).toEqual(CONTRACT_PRIVACY_REQUEST_KINDS);
+    expect(PRIVACY_SUBJECT_KINDS).toEqual(CONTRACT_PRIVACY_SUBJECT_KINDS);
+    expect(PRIVACY_REQUEST_STATES).toEqual(CONTRACT_PRIVACY_REQUEST_STATES);
+    expect(PRIVACY_KEPT_RECORDS).toEqual(CONTRACT_PRIVACY_KEPT_RECORDS);
+    expect(PRIVACY_KEPT_REASONS).toEqual(CONTRACT_PRIVACY_KEPT_REASONS);
+    expect(PRIVACY_EXPORT_SECTIONS).toEqual(CONTRACT_PRIVACY_EXPORT_SECTIONS);
+    expect(PRIVACY_ERASED_RECORDS).toEqual(CONTRACT_PRIVACY_ERASED_RECORDS);
     expect(WARRANTY_SETTLEMENTS_WEB).toEqual(WarrantySettlementSchema.options);
     // TC2 Tally ingest
     expect(TALLY_COMPANY_PROBLEMS_WEB).toEqual(TALLY_COMPANY_PROBLEMS);
@@ -611,6 +724,14 @@ describe('the contract values copied for the browser', () => {
     expect(EXPENSE_CATEGORIES_WEB).toEqual(ExpenseCategorySchema.options);
     expect(EXPENSE_CLAIM_STATES_WEB).toEqual(ExpenseClaimStateSchema.options);
     expect(EXPENSE_CLAIM_MAX_LINES_WEB).toBe(EXPENSE_CLAIM_MAX_LINES);
+    // HR2 attendance review and regularisation
+    expect(REGULARISATION_STATES_WEB).toEqual(RegularisationStateSchema.options);
+    expect(CHECK_IN_REVIEW_DECISIONS_WEB).toEqual(CheckInReviewDecisionSchema.options);
+    expect(ATTENDANCE_DAY_STATUSES_WEB).toEqual(AttendanceDayStatusSchema.options);
+    expect(ATTENDANCE_DAY_MARKS_WEB).toEqual(AttendanceDayMarkSchema.options);
+    expect(ATTENDANCE_NOTE_MIN_WEB).toBe(ATTENDANCE_NOTE_MIN);
+    expect(ATTENDANCE_NOTE_MAX_WEB).toBe(ATTENDANCE_NOTE_MAX);
+    expect(CHECK_IN_REVIEW_MAX_WEB).toBe(CHECK_IN_REVIEW_MAX);
     // FN5 expense approval and reimbursement
     expect(EXPENSE_APPROVAL_VIEWS_WEB).toEqual(ExpenseApprovalViewSchema.options);
     expect(EXPENSE_REJECTION_REASON_MIN_WEB).toBe(EXPENSE_REJECTION_REASON_MIN);
@@ -621,10 +742,22 @@ describe('the contract values copied for the browser', () => {
     );
     // H2 reservations
     expect(RESERVATION_STATES_WEB).toEqual(ReservationStateSchema.options);
+    // VC1 Voice Command mode
+    expect(VOICE_COMMAND_STATE_VALUES).toEqual(VOICE_COMMAND_STATES);
     expect(AVAILABILITY_STATUSES_WEB).toEqual(AvailabilityStatusSchema.options);
     // D2 dispatch
     expect(DISPATCH_KINDS_WEB).toEqual(DispatchKindSchema.options);
     expect(DISPATCH_STATES_WEB).toEqual(DispatchStateSchema.options);
+    // R2 returns and the surplus pool
+    expect(RETURN_KINDS_WEB).toEqual(ReturnKindSchema.options);
+    expect(RETURN_STATES_WEB).toEqual(ReturnStateSchema.options);
+    expect(RETURN_DECISIONS_WEB).toEqual(ReturnDecisionSchema.options);
+    expect(SURPLUS_STATES_WEB).toEqual(SurplusStateSchema.options);
+    // J8 DCR gates
+    expect(DCR_PROJECT_REASONS_WEB).toEqual(DCR_PROJECT_REASONS);
+    expect(DCR_CERTIFICATE_PATTERN_WEB).toBe(DCR_CERTIFICATE_PATTERN);
+    expect(DCR_CERTIFICATE_NO_MAX_WEB).toBe(DCR_CERTIFICATE_NO_MAX);
+    expect(DCR_SERIALS_MAX_WEB).toBe(DCR_SERIALS_MAX);
     // J1 projects
     expect(PROJECT_STATES).toEqual(ProjectStateSchema.options);
     expect(PROJECT_FLOWS).toEqual(ProjectFlowSchema.options);
@@ -655,6 +788,9 @@ describe('the contract values copied for the browser', () => {
     expect(OPEN_MILESTONE_STATES_WEB).toEqual(OPEN_MILESTONE_STATES);
     expect(MILESTONE_STEPS_MAX_WEB).toBe(MILESTONE_STEPS_MAX);
     expect(MILESTONE_DUE_DAYS_MAX_WEB).toBe(MILESTONE_DUE_DAYS_MAX);
+    // J11 the CMC register
+    expect(CMC_RENEW_YEARS_MIN_WEB).toBe(CMC_RENEW_YEARS_MIN);
+    expect(CMC_RENEW_YEARS_MAX_WEB).toBe(CMC_RENEW_YEARS_MAX);
     expect(MILESTONE_LABEL_MAX_WEB).toBe(MILESTONE_LABEL_MAX);
     expect(MILESTONE_REASON_MAX).toBe(MILESTONE_WAIVE_REASON_MAX);
     expect(MILESTONE_REASON_MAX).toBe(PROFORMA_CANCEL_REASON_MAX);
@@ -662,6 +798,19 @@ describe('the contract values copied for the browser', () => {
     expect(STOCK_CHECK_TALLY_SOURCES).toEqual(CONTRACT_STOCK_CHECK_TALLY_SOURCES);
     expect(STOCK_CHECK_NOTE_MAX).toBe(CONTRACT_STOCK_CHECK_NOTE_MAX);
     expect(STOCK_CHECK_REASON_MAX).toBe(CONTRACT_STOCK_CHECK_REASON_MAX);
+    // F3 field jobs in the app
+    expect(SURVEY_FIELDS_WEB).toEqual(SURVEY_FIELDS);
+    expect(SURVEY_STATES_WEB).toEqual(SURVEY_STATES);
+    // HR3 incentives
+    expect(INCENTIVE_MODES).toEqual(CONTRACT_INCENTIVE_MODES);
+    expect(INCENTIVE_RELEASES).toEqual(CONTRACT_INCENTIVE_RELEASES);
+    expect(INCENTIVE_ORDER_METRICS).toEqual(ORDER_METRICS);
+    expect(INCENTIVE_ROLE_KEYS).toEqual(STAFF_ROLE_KEYS);
+    expect(INCENTIVE_SLABS_MAX).toBe(CONTRACT_INCENTIVE_SLABS_MAX);
+    expect(INCENTIVE_SLAB_PCT_MAX).toBe(CONTRACT_INCENTIVE_SLAB_PCT_MAX);
+    expect(INCENTIVE_REASON_MAX).toBe(CONTRACT_INCENTIVE_REASON_MAX);
+    expect(SALARY_SHEET_REASON_MIN).toBe(CONTRACT_SALARY_SHEET_REASON_MIN);
+    expect(SALARY_SHEET_REASON_MAX).toBe(CONTRACT_SALARY_SHEET_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);
@@ -705,6 +854,8 @@ describe('the contract values copied for the browser', () => {
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
     expect(SCOPE_VALUES).toEqual(SCOPES);
     expect(COST_PERMISSION_KEYS).toEqual(COST_PERMISSIONS);
+    // HP1 in-app help and feedback.
+    expect(HELP_FEEDBACK_MAX_LENGTH).toBe(CONTRACT_HELP_FEEDBACK_MAX_LENGTH);
   });
 
   it('hold the settings limits the contracts hold', () => {
@@ -722,11 +873,24 @@ describe('the contract values copied for the browser', () => {
     expect(REPORT_KEYS).toEqual(CONTRACT_REPORT_KEYS);
     expect(FUNNEL_GROUPS).toEqual(CONTRACT_FUNNEL_GROUPS);
     expect(QUOTE_ORDER_GROUPS).toEqual(CONTRACT_QUOTE_ORDER_GROUPS);
+    // RP1b: the job-cost variance's views are groupings too.
+    expect(JOB_COST_VARIANCE_VIEWS).toEqual(CONTRACT_JOB_COST_VARIANCE_VIEWS);
     expect([...REPORT_GROUPS].sort()).toEqual(
-      [...new Set([...CONTRACT_FUNNEL_GROUPS, ...CONTRACT_QUOTE_ORDER_GROUPS])].sort(),
+      [
+        ...new Set([
+          ...CONTRACT_FUNNEL_GROUPS,
+          ...CONTRACT_QUOTE_ORDER_GROUPS,
+          ...CONTRACT_JOB_COST_VARIANCE_VIEWS,
+        ]),
+      ].sort(),
     );
     expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
     expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
+    // H4 the Inventory home and stock reports
+    expect(INVENTORY_HOME_FIGURES).toEqual(CONTRACT_INVENTORY_HOME_FIGURES);
+    expect(INVENTORY_REPORTS).toEqual(CONTRACT_INVENTORY_REPORTS);
+    expect(PURCHASE_ORDER_REPORT_VIEWS).toEqual(CONTRACT_PURCHASE_ORDER_REPORT_VIEWS);
+    expect(INVENTORY_EXPORT_ROWS_MAX).toBe(CONTRACT_INVENTORY_EXPORT_ROWS_MAX);
   });
 
   it('give each sizing measurement the range the contract accepts', () => {

@@ -177,8 +177,11 @@ describe('F4 reads', () => {
       expect(await visible(caller, 'expense_claims', [callerClaim, otherClaim], reader)).toEqual([
         callerClaim,
       ]);
-      // The GM manages nothing here: no wider reader until HR2 and FN5.
-      expect(await visible(gm, 'attendance_events', [callerEvent, otherEvent], reader)).toEqual([]);
+      // The GM manages nothing here: no wider claim reader; HR2's hr.attendance.read for the
+      // company reads both check-ins.
+      expect(await visible(gm, 'attendance_events', [callerEvent, otherEvent], reader)).toEqual(
+        [callerEvent, otherEvent].sort(),
+      );
       expect(await visible(gm, 'expense_claims', [callerClaim, otherClaim], reader)).toEqual([]);
     }
   });

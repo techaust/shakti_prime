@@ -16,6 +16,8 @@ import {
   entityMatrixFixture,
   inLetters,
   principalFor,
+  dcrDispatch,
+  removeDcrDispatches,
   removeEntityMatrixFixture,
   withoutContext,
 } from '../../src/testing/index';
@@ -44,6 +46,8 @@ const SUBSIDY_TABLES = ['subsidy_applications', 'subsidy_gates', 'subsidy_gate_e
 type SubsidyTable = (typeof SUBSIDY_TABLES)[number];
 
 async function removeFixture(): Promise<void> {
+  // J8: the dispatch that took a panel out.
+  await removeDcrDispatches([order(1), order(2)]);
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -597,6 +601,25 @@ describe('writes', () => {
       'subsidy_modules_not_dcr',
     );
     await asMigrator((m) => m`update items set is_dcr = true where id = ${item}`);
+    // J8: then each solar module serial that went out must be DCR-valid, at least one.
+    expect(constraintOf(await trial(manager(), [moveTo(1, 'installation')]))).toBe(
+      'dcr_serials_unvalidated',
+    );
+    await dcrDispatch({
+      entityId: 1,
+      salesOrderId: order(1),
+      state: 'delivered',
+      createdBy: MANAGER,
+      tag: `J4${inLetters(item.slice(-4))}`,
+      modules: [
+        {
+          isDcr: true,
+          almmRef: 'ALMM-J4-SUITE',
+          tracked: true,
+          serials: [{ serialNo: `J4-${inLetters(item.slice(-6))}`, certificateNo: 'DCR/J4/0001' }],
+        },
+      ],
+    });
     expect(await trial(manager(), [moveTo(1, 'installation')])).toBe(1);
   });
 

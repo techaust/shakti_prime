@@ -72,10 +72,10 @@ export const cancelSalesOrder = defineCommand({
   auditFields: [...ORDER_AUDIT_FIELDS, 'state', 'withdrawnReason'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
-    // D2: an order with a dispatch other than a cancelled one is not cancelled.
+    // R2 (cancellation after dispatch, BLUEPRINT §16): an order with a dispatch in draft, ready or
+    // in transit, or with anything delivered still with the customer, is not cancelled.
     const [dispatched] = (await ctx.tx.execute(
-      sql`select exists (select 1 from dispatches d
-                          where d.sales_order_id = ${row.id} and d.state <> 'cancelled') as active`,
+      sql`select app.order_dispatch_active(${row.id}::uuid) as active`,
     )) as unknown as { active: boolean }[];
     const cancelled = transition(
       salesOrderMachine,

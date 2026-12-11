@@ -1,6 +1,6 @@
 {
-  "id": "cf28672b-a222-4efa-99df-99f8fa0a9011",
-  "prevId": "45d34234-0e77-4ae9-a87b-d019bcaa47e8",
+  "id": "b4aef7f5-8b9f-4719-82f2-750d5e0e044f",
+  "prevId": "7fb6b55f-c3a9-43bc-bb68-a27a2fb78025",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2353,6 +2353,133 @@
       },
       "isRLSEnabled": false
     },
+    "public.attendance_event_reviews": {
+      "name": "attendance_event_reviews",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "attendance_event_reviews_event_unique": {
+          "name": "attendance_event_reviews_event_unique",
+          "columns": [
+            {
+              "expression": "event_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attendance_event_reviews_entity_id_entities_id_fk": {
+          "name": "attendance_event_reviews_entity_id_entities_id_fk",
+          "tableFrom": "attendance_event_reviews",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "attendance_event_reviews_decided_by_principals_id_fk": {
+          "name": "attendance_event_reviews_decided_by_principals_id_fk",
+          "tableFrom": "attendance_event_reviews",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "attendance_event_reviews_event_fk": {
+          "name": "attendance_event_reviews_event_fk",
+          "tableFrom": "attendance_event_reviews",
+          "tableTo": "attendance_events",
+          "columnsFrom": [
+            "event_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "attendance_event_reviews_decision_check": {
+          "name": "attendance_event_reviews_decision_check",
+          "value": "\"attendance_event_reviews\".\"decision\" in ('accepted', 'rejected')"
+        },
+        "attendance_event_reviews_note_check": {
+          "name": "attendance_event_reviews_note_check",
+          "value": "\"attendance_event_reviews\".\"note\" is null or char_length(\"attendance_event_reviews\".\"note\") between 3 and 300"
+        },
+        "attendance_event_reviews_rejected_check": {
+          "name": "attendance_event_reviews_rejected_check",
+          "value": "\"attendance_event_reviews\".\"decision\" <> 'rejected' or \"attendance_event_reviews\".\"note\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.attendance_events": {
       "name": "attendance_events",
       "schema": "",
@@ -2500,6 +2627,34 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "attendance_events_review_queue_idx": {
+          "name": "attendance_events_review_queue_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"attendance_events\".\"needs_review\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2652,7 +2807,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "attendance_events_id_entity_unique": {
+          "name": "attendance_events_id_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "entity_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "attendance_events_type_check": {
@@ -27482,6 +27646,295 @@
       },
       "isRLSEnabled": false
     },
+    "public.regularisations": {
+      "name": "regularisations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "employee_id": {
+          "name": "employee_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "on_date": {
+          "name": "on_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_in_at": {
+          "name": "check_in_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "check_out_at": {
+          "name": "check_out_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'requested'"
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision_note": {
+          "name": "decision_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "regularisations_waiting_idx": {
+          "name": "regularisations_waiting_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "on_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "regularisations_employee_idx": {
+          "name": "regularisations_employee_idx",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "on_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "regularisations_one_waiting": {
+          "name": "regularisations_one_waiting",
+          "columns": [
+            {
+              "expression": "employee_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "on_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"regularisations\".\"state\" = 'requested'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "regularisations_entity_id_entities_id_fk": {
+          "name": "regularisations_entity_id_entities_id_fk",
+          "tableFrom": "regularisations",
+          "tableTo": "entities",
+          "columnsFrom": [
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "regularisations_requested_by_principals_id_fk": {
+          "name": "regularisations_requested_by_principals_id_fk",
+          "tableFrom": "regularisations",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "requested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "regularisations_decided_by_principals_id_fk": {
+          "name": "regularisations_decided_by_principals_id_fk",
+          "tableFrom": "regularisations",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "regularisations_updated_by_principals_id_fk": {
+          "name": "regularisations_updated_by_principals_id_fk",
+          "tableFrom": "regularisations",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "regularisations_employee_fk": {
+          "name": "regularisations_employee_fk",
+          "tableFrom": "regularisations",
+          "tableTo": "employees",
+          "columnsFrom": [
+            "employee_id",
+            "entity_id"
+          ],
+          "columnsTo": [
+            "id",
+            "entity_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "regularisations_id_entity_unique": {
+          "name": "regularisations_id_entity_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "entity_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "regularisations_state_check": {
+          "name": "regularisations_state_check",
+          "value": "\"regularisations\".\"state\" in ('requested', 'approved', 'rejected', 'cancelled')"
+        },
+        "regularisations_decided_check": {
+          "name": "regularisations_decided_check",
+          "value": "(\"regularisations\".\"state\" = 'requested') = (\"regularisations\".\"decided_by\" is null and \"regularisations\".\"decided_at\" is null)"
+        },
+        "regularisations_rejected_check": {
+          "name": "regularisations_rejected_check",
+          "value": "(\"regularisations\".\"state\" = 'rejected') = (\"regularisations\".\"decision_note\" is not null)"
+        },
+        "regularisations_times_check": {
+          "name": "regularisations_times_check",
+          "value": "\"regularisations\".\"check_in_at\" is not null or \"regularisations\".\"check_out_at\" is not null"
+        },
+        "regularisations_order_check": {
+          "name": "regularisations_order_check",
+          "value": "\"regularisations\".\"check_in_at\" is null or \"regularisations\".\"check_out_at\" is null or \"regularisations\".\"check_in_at\" < \"regularisations\".\"check_out_at\""
+        },
+        "regularisations_reason_check": {
+          "name": "regularisations_reason_check",
+          "value": "char_length(\"regularisations\".\"reason\") between 3 and 300"
+        },
+        "regularisations_decision_note_check": {
+          "name": "regularisations_decision_note_check",
+          "value": "\"regularisations\".\"decision_note\" is null or char_length(\"regularisations\".\"decision_note\") between 3 and 300"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.reorder_rules": {
       "name": "reorder_rules",
       "schema": "",
@@ -30670,7 +31123,7 @@
       "checkConstraints": {
         "sessions_revoked_reason_check": {
           "name": "sessions_revoked_reason_check",
-          "value": "\"sessions\".\"revoked_reason\" is null or \"sessions\".\"revoked_reason\" in ('admin', 'role_changed', 'suspended', 'password_changed', 'totp_enrolled', 'totp_reset', 'absolute_expiry', 'signed_out_by_user')"
+          "value": "\"sessions\".\"revoked_reason\" is null or \"sessions\".\"revoked_reason\" in ('admin', 'role_changed', 'suspended', 'password_changed', 'totp_enrolled', 'totp_reset', 'absolute_expiry')"
         }
       },
       "isRLSEnabled": false

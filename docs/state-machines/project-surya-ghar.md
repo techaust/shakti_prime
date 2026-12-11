@@ -39,8 +39,8 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `material.delivered` | `material` → `installation` | `projects.write` | every DCR/ALMM serial is validated | – | `projects.subsidy.stage_moved` |
 | `installation.complete` | `installation` → `qc` | `projects.write` | the stage's required documents are in the vault (PRJ-03) | – | `projects.subsidy.stage_moved` |
 | `qc.signoff` | `qc` → `net_metering` | `projects.qc.signoff` at entity scope or wider | the stage's required documents are in the vault (PRJ-03) | – | `projects.subsidy.stage_moved` |
-| `net_meter.installed` | `net_metering` → `dbt_tracking` | `projects.gate.approve` at entity scope or wider | the stage's subsidy gate is approved; the stage's required documents are in the vault (PRJ-03) | – | `projects.subsidy.stage_moved` |
-| `subsidy.credited` | `dbt_tracking` → `completed` | `projects.write` at entity scope or wider | the DBT subsidy credit is recorded | `handover_kit` *(proposed)*: send the handover kit on WhatsApp; `cmc_register` *(proposed)*: open the CMC register entry (PRJ-07) | `projects.subsidy.stage_moved` |
+| `net_meter.installed` | `net_metering` → `dbt_tracking` | `projects.gate.approve` at entity scope or wider | the stage's subsidy gate is approved; the stage's required documents are in the vault (PRJ-03) | `register_warranty`: record the handover and register the warranty per installed serial (J11); `handover_kit`: print the handover kit and send it on WhatsApp (J11); `cmc_register`: open the CMC register entry (PRJ-07, J11) | `projects.subsidy.stage_moved` |
+| `subsidy.credited` | `dbt_tracking` → `completed` | `projects.write` at entity scope or wider | the DBT subsidy credit is recorded | – | `projects.subsidy.stage_moved` |
 | `cancel` *(proposed)* | `survey`, `load_enhancement`, `portal_registration`, `feasibility`, `agreement`, `material`, `installation`, `qc`, `net_metering`, `dbt_tracking` → `cancelled` | `projects.write` at entity scope or wider | a reason is given | – | `projects.subsidy.stage_moved` |
 
 Any other event, or an event from a state not listed for it, answers `conflict` with reason `project_surya_ghar_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `subsidy_applications.state` and the time to `subsidy_applications.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`, and emits the event in the *Emits* column ([event catalogue](../data/events.md)).
@@ -48,7 +48,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 ## Notes
 
 - `create`: The platform opens the flow when it drafts the project from a confirmed rooftop subsidy order; a Project Manager opens it for a project made by hand or drafted before.
-- `material.delivered`: The dispatch machine also refuses to leave `ready` with unvalidated DCR serials. Until J8 checks each serial, the order's solar modules must all be DCR items (question 5 (a)).
+- `material.delivered`: The order's solar modules must all be DCR items (question 5 (a)), and every module serial that went out on the order's departed and delivered dispatches DCR-valid, at least one (J8, `app.project_dcr_problems()`); the dispatch machine refuses to leave `ready` with the same serials.
 - `qc.signoff`: J6's signed-off inspection is read here once J6 is built; until then the permission signs off.
 
 ## Diagram

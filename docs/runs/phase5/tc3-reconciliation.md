@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money: payments from Tally receipts applied to milestones, reversible |
 | Usage | briefed 28-11-2026; started at lead 5h 15 %, 29-11-2026 14:25 UTC; builder Opus 5.5 at high effort, from start to done |
-| State | ahead-prepped on `prep/tc3-reconciliation` after AU1: `main` `7e0c3bd8` and AU1's head `9aa4a57d` taken in, migrations 0324 to 0326, the four parts green with no budget raise, the three projects' baselines verified (01-12-2026) |
-| Next step | the pull request (it changes `js-budget.json`, so it waits for the owner's `checks-ok`) |
+| State | merged (#353) on 02-12-2026 |
+| Next step | none |
 
 ## Brief
 Build [phase5 §7.1](../../03-roadmap-appendix/phase5.md#71-tc3-reconciliation) as written, with questions 4 (a), 5 (a) and 11 (a). Follow [AGENTS §6](../../../AGENTS.md#6-database-changes) and [AGENTS §5](../../../AGENTS.md#5-domain-commands). Points the design leaves to you, settled here:

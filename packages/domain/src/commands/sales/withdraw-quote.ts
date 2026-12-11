@@ -2,6 +2,7 @@ import { QuoteDto, WithdrawQuoteInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { recordReversal } from '../agents/demotion';
 import { readQuote } from '../../queries/sales/quote-dto';
 import { transition } from '../../state-machines/define-machine';
 import { quoteMachine } from '../../state-machines/machines/quote';
@@ -50,6 +51,11 @@ export const withdrawQuote = defineCommand({
       aggregateId: row.id,
       payload: { opportunityId: row.opportunityId },
     });
+    // AG1: a person's withdraw of a draft the agent made on its own undoes it and demotes the agent
+    // (AU1). A quote a person sent was the person's to stand by, so its withdraw is no undo.
+    if (row.state === 'draft') {
+      await recordReversal(ctx, 'sales.quote.create', row.entityId, row.id);
+    }
     return readQuote(ctx, row.entityId, row.id);
   },
 });

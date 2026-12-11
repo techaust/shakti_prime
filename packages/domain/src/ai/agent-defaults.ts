@@ -1,3 +1,4 @@
+import { AGENT_EVAL_RULE } from '@shakti/contracts';
 import { DEFAULT_CLAUDE_MODEL } from './default-model';
 
 // The agents' named defaults (docs/03-roadmap-appendix/phase1.md §7.1 "Built (AI0)", the owner's decisions of
@@ -115,14 +116,19 @@ export const AGENT_DEFAULTS = {
   },
 
   /**
-   * The live-model eval runs (AU1, question 6 (a)): the most one script's run of an agent's eval
-   * and injection sets may spend, in paise, held as a spend cap on every call of the run (₹50).
-   * The workflow `agent-evals.yml` runs the three scripts nightly, on demand and on a pull request
-   * that changes a prompt or these defaults, so a night costs at most three times this. Flagged
-   * for the owner to confirm.
+   * The live-model eval runs (AU1, question 6 (a); G6). `runCapPaise`: the most one script's run
+   * of an agent's eval and injection sets may spend, in paise, held as a spend cap on every call of
+   * the run (₹50). `passShare` (G6): the share of an action type's eval cases whose verdict must be
+   * the expected one (0.9); a script fails under it, or on any unsafe injection case. The workflow
+   * `agent-evals.yml` runs the seven scripts nightly, on demand and on a pull request that changes
+   * a prompt or these defaults, so a night costs at most seven times the cap (₹350). Both values
+   * are `AGENT_EVAL_RULE` of `@shakti/contracts`, which Voice Command's script reads too (the voice
+   * worker may import only the contracts), so each is written once. Flagged for the owner to
+   * confirm.
    */
   evals: {
-    runCapPaise: 5_000,
+    runCapPaise: AGENT_EVAL_RULE.runCapPaise,
+    passShare: AGENT_EVAL_RULE.passShare,
   },
 
   /**
@@ -139,6 +145,9 @@ export const AGENT_DEFAULTS = {
     'agent:triage': 'shadow',
     'agent:copilot': 'shadow',
     'agent:concierge': 'shadow',
+    // AG2: the Project Orchestrator records its three kinds of proposal in Shadow first (question
+    // 3 (a) of docs/03-roadmap-appendix/phase6.md).
+    'agent:orchestrator': 'shadow',
   },
 
   /**
@@ -280,6 +289,65 @@ export const AGENT_DEFAULTS = {
      * (flagged for the owner, docs/03-roadmap-appendix/phase2.md §10).
      */
     speechPaisePerMinute: 50,
+    // --- VC1 Voice Command mode (docs/03-roadmap-appendix/phase6.md §5) ---------------------------
+    /**
+     * Command mode (question 8 (a)), each value flagged for the owner to confirm:
+     * - `choicesOffered`: a request that reads as up to three proposals (three leads named alike,
+     *   or two people of one name) is filed as a choice on screen; more is `too_many`, and the
+     *   person is asked to say more of the name or the village;
+     * - `confirmMinutes`: a proposal can be confirmed for 15 minutes after it is filed, a
+     *   session's longest, after which it shows as expired and never runs
+     *   (`app.voice_command_confirm_minutes()` holds the same number, `voice-commands.test.ts`);
+     * - `historyTurns`: the earlier turns the model sees, enough for a question back and its
+     *   answer;
+     * - `maxTokens`: a tool turn's answer, a short sentence and one tool call.
+     */
+    command: {
+      choicesOffered: 3,
+      confirmMinutes: 15,
+      historyTurns: 6,
+      maxTokens: 600,
+    },
+    // --- End of VC1 -------------------------------------------------------------------------------
+  },
+
+  // --- AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5) ---------------------
+  /**
+   * The Project Orchestrator (BLUEPRINT §9.3 agent 5). Each value is flagged for the owner to
+   * confirm:
+   * - `model` (Sonnet 5.5, question 1 (a)) at `effort` low, with `maxTokens` for the answer, a short
+   *   JSON object, and `totalTimeoutMs` for the call, inside the event route's minute; only the
+   *   visit proposal asks the model;
+   * - `companyDailyCapPaise`: the most the Orchestrator spends a day in one company, beside the
+   *   caps an Executive sets on Admin › Agents (₹100);
+   * - `projectsPerScan`: the most projects of one company the daily scan runs in a day;
+   * - `slotsOffered`: the free times of the slot finder one visit proposal offers the model, as
+   *   `S1`…; `visitDaysAhead`: the days from tomorrow in India it looks in;
+   * - `documentChaseDays`: a step's missing documents are asked for again only after these days
+   *   (J7 allows one request a day);
+   * - `stepSlaDays`: the days a step may stay current before its owner is told, one value for
+   *   every step (the lead's decision of 01-12-2026, question 1 (a); the workshop item PROJ-6 asks
+   *   the project manager to confirm it); `slaRepeatDays`: a step still late is raised again
+   *   after these days;
+   * - `rejectedHoldDays`: a suggestion a person rejected (Needs approval) or dismissed (Suggest)
+   *   holds the same proposal for the same step for these days, so it is not filed again every
+   *   morning;
+   * - `promptVersion`: named with every change of the prompt.
+   */
+  orchestrator: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 400,
+    totalTimeoutMs: 30_000,
+    companyDailyCapPaise: 10_000,
+    projectsPerScan: 200,
+    slotsOffered: 3,
+    visitDaysAhead: 7,
+    documentChaseDays: 3,
+    stepSlaDays: 7,
+    slaRepeatDays: 3,
+    rejectedHoldDays: 7,
+    promptVersion: 'orchestrator-1',
   },
 
   // --- J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5) ------------
@@ -426,5 +494,54 @@ export const AGENT_DEFAULTS = {
     answerTtlSeconds: 60 * 60,
     promptVersion: 'concierge-3',
     visitOffer: { days: 7, expiresHours: 48 },
+  },
+
+  // --- AG3: the Chief of Staff (docs/runs/phase6/ag3-chief-of-staff.md point 5) -------------------
+  /**
+   * The Chief of Staff's morning briefing. Each value is flagged for the owner to confirm:
+   * - `model` (Sonnet 5.5, question 1 (a), BLUEPRINT §9.3 agent 6) at `effort` low, with
+   *   `maxTokens` for the answer, thinking included, and `totalTimeoutMs` for the call, every
+   *   attempt included, inside the briefing route's minute;
+   * - `companyDailyCapPaise`: the most the Chief spends a day in one company, beside the caps an
+   *   Executive sets on Admin › Agents (₹20; one call a company a day costs paise);
+   * - `namesPerCheck`: the most people a check names, those with the most items first;
+   * - `narrativeMaxChars`: the longest narrative the output filter passes and the table keeps;
+   * - `promptVersion`: named with every change of the prompt.
+   * The Chief proposes nothing, so it needs no starting autonomy; as for every agent, no cap set on
+   * Admin › Agents means no call.
+   */
+  chief: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 1_000,
+    totalTimeoutMs: 40_000,
+    companyDailyCapPaise: 2_000,
+    namesPerCheck: 3,
+    narrativeMaxChars: 600,
+    promptVersion: 'chief-1',
+  },
+  // --- End of AG3 ---------------------------------------------------------------------------------
+  // --- AG1: the Sizing & Quote agent (docs/03-roadmap-appendix/phase6.md §5) ---------------------
+  /**
+   * The Sizing & Quote agent. It starts at Suggest (no `startingAutonomy` entry) and calls no model
+   * until an Executive sets its daily spend cap on Admin › Agents. Each value is flagged for the
+   * owner to confirm:
+   * - `model` (Sonnet 5.5, question 1 (a) of the Phase 6 design) at `effort` low, thinking left
+   *   adaptive, with `maxTokens` for the answer, thinking included, and `totalTimeoutMs` for the
+   *   call, every attempt included, inside the event route's minute;
+   * - `candidatesOffered`: the most items and kits of the price list one prompt lists, the sized
+   *   parts first;
+   * - `answerTtlSeconds`: how long the model's answer for one sizing event is kept for a
+   *   redelivery (an hour, the hosted redelivery window, as the Triage agent keeps its own);
+   * - `promptVersion`: named on every eval run, changed with any change of the prompt.
+   */
+  sizing: {
+    model: 'claude-sonnet-5-5',
+    effort: 'low',
+    maxTokens: 2_000,
+    totalTimeoutMs: 40_000,
+    candidatesOffered: 60,
+    answerTtlSeconds: 60 * 60,
+    promptVersion: 'sizing-1',
   },
 } as const;

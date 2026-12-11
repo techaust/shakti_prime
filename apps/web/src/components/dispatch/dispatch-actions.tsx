@@ -186,8 +186,8 @@ export function DispatchActionsBar({
   );
 }
 
-/** A dialog with a form, its title, words, fields, failure and buttons. */
-function FormDialog({
+/** A dialog with a form, its title, words, fields, failure and buttons (R2's dialogs too). */
+export function FormDialog({
   id,
   title,
   intro,

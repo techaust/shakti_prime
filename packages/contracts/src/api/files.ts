@@ -50,6 +50,11 @@ export const FILE_PURPOSES = [
   // FN1: a proforma's PDF, rendered by the platform and read with the proforma
   // (docs/03-roadmap-appendix/phase5.md §6.1).
   'proforma_pdf',
+  // HP1: a role's one-page guide the render worker printed, read by anyone of the company.
+  'role_guide',
+  // DP1: the export of a person's records for their access request, a ZIP the worker builds; read
+  // only with privacy.read, through its request, until it expires.
+  'privacy_export',
   // F4: a check-in's selfie, kept 90 days and read by the person and HR alone; an expense line's
   // receipt, read by the person who claims (docs/03-roadmap-appendix/phase4.md §8.5).
   'attendance_selfie',
@@ -58,6 +63,15 @@ export const FILE_PURPOSES = [
   // the delivery challan's PDF the render worker printed (docs/03-roadmap-appendix/phase3.md §8.1).
   'arrival_photo',
   'challan_pdf',
+  // J11: a project's handover kit the render worker printed, read with its handover
+  // (docs/03-roadmap-appendix/phase4.md §9.1).
+  'handover_kit_pdf',
+  // J10: a PM Surya Ghar gate's DISCOM pack the render worker printed, read only with its pack
+  // (docs/03-roadmap-appendix/phase4.md §8.3).
+  'discom_pack_pdf',
+  // HR4: a company's month of salary inputs for the CA, a workbook the BOS makes and records
+  // itself, read only with hr.export (docs/03-roadmap-appendix/phase5.md §9.1).
+  'salary_sheet',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;
@@ -113,6 +127,53 @@ export const FileNameSchema = z
     { message: 'a file name has no folder and no control characters' },
   );
 
+/**
+ * F3 (FLD-01): the purposes of the photos the field app takes at a site, which may carry the place
+ * and time the phone read when the photo was taken (`files.captured_*`).
+ */
+export const FIELD_PHOTO_PURPOSES = [
+  'survey_photo',
+  'qc_photo',
+  'arrival_photo',
+  'signature',
+] as const satisfies readonly FilePurpose[];
+export type FieldPhotoPurpose = (typeof FIELD_PHOTO_PURPOSES)[number];
+
+/**
+ * When and where a field photo was taken, as the phone read them: its own clock and position,
+ * never checked against anything. A photo taken with location off, or with no fix, carries its
+ * time and no position.
+ */
+export const UploadCaptureSchema = z
+  .object({
+    at: z.iso.datetime(),
+    lat: z.number().min(-90).max(90).nullable(),
+    lng: z.number().min(-180).max(180).nullable(),
+    /** How far off the position may be, in metres, as the phone reported it. */
+    accuracyM: z.number().min(0).max(100_000).nullable(),
+  })
+  .strict()
+  .refine((c) => (c.lat === null) === (c.lng === null), {
+    message: 'a position has both its latitude and its longitude',
+    path: ['lng'],
+  })
+  .refine((c) => c.lat !== null || c.accuracyM === null, {
+    message: 'no accuracy without a position',
+    path: ['accuracyM'],
+  });
+export type UploadCapture = z.infer<typeof UploadCaptureSchema>;
+
+/** The place and time of a field photo as its DTOs carry it: null fields when none was read. */
+export const PhotoCaptureDto = z
+  .object({
+    capturedAt: z.iso.datetime().nullable(),
+    lat: z.number().min(-90).max(90).nullable(),
+    lng: z.number().min(-180).max(180).nullable(),
+    accuracyM: z.number().min(0).nullable(),
+  })
+  .strict();
+export type PhotoCaptureDto = z.infer<typeof PhotoCaptureDto>;
+
 /** The fields an upload declares before any byte is sent. */
 export const UPLOAD_FIELDS = {
   entityId: EntityIdSchema,
@@ -127,6 +188,8 @@ export const UPLOAD_FIELDS = {
    * may be filed against and no other; given for that purpose alone.
    */
   accountId: IdSchema.optional(),
+  /** F3: when and where a field photo was taken (`FIELD_PHOTO_PURPOSES` only). */
+  capture: UploadCaptureSchema.optional(),
 };
 
 /** The most bytes an upload of a type may have: a recording more than any other file. */
@@ -141,9 +204,16 @@ export function withUploadRules<
     contentType: string;
     size: number;
     accountId?: string | undefined;
+    capture?: UploadCapture | undefined;
   }>,
 >(schema: T): T {
   return schema
+    .refine(
+      (v) =>
+        v.capture === undefined ||
+        (FIELD_PHOTO_PURPOSES as readonly FilePurpose[]).includes(v.purpose),
+      { message: 'only a field photo carries its place and time', path: ['capture'] },
+    )
     .refine((v) => (v.purpose === 'customer_document') === (v.accountId !== undefined), {
       message: 'a customer document names its customer, and no other file does',
       path: ['accountId'],

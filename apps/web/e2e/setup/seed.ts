@@ -54,6 +54,8 @@ import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
+// HR3 incentives
+import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
 import { ensureCollectionsJourneys } from './collections';
 import { ensureLoanJourneys } from './loans';
@@ -66,28 +68,57 @@ import { ensureProcurementJourneys } from './procurement';
 import { ensurePurchaseOrderJourneys } from './purchase-orders';
 // D2 dispatch.
 import { ensureDispatchJourneys } from './dispatch';
+// R2 returns and the surplus pool.
+import { ensureReturnsJourneys } from './returns';
+// J8 DCR/ALMM and loan gates on dispatch
+import { ensureDispatchGateJourneys } from './dispatch-gates';
 import { ensureScreenPopJourneys } from './screen-pop';
 import { ensureShadowPackJourney } from './shadow-pack';
+// G6 Phase 6 exit pack: the agents' traces and the two Phase 6 shadow reports.
+import { ensureAgentTracesJourney } from './agent-traces';
+import { ensurePhase6ReportsJourney } from './phase6-reports';
 import { ensureStockJourneys } from './stock';
 // H3 stock counts
 import { ensureStockCountJourneys } from './stock-counts';
+// H4 the Inventory home
+import { ensureInventoryHomeJourneys } from './inventory-home';
 // R3 warranty claims.
 import { ensureWarrantyJourneys } from './warranty';
+// DP1 privacy rights
+import { ensurePrivacyJourneys } from './privacy';
 // HR1 people and leave
 import { ensureHrJourneys } from './hr';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
 import { ensureExpenseApprovalJourneys } from './expense-approval';
+// HR2 attendance review
+import { ensureAttendanceJourneys } from './attendance';
+// HR4 the monthly sheet for the CA
+import { ensureSalarySheetJourneys } from './salary-sheet';
 import { ensureReservationJourneys } from './reservations';
 // J1 projects
 import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
+// J10 DISCOM packs
+import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
+// J11 handover, warranty and the CMC register
+import { ensureHandoverJourneys } from './project-handover';
+// F3 field jobs in the app
+import { ensureFieldJobJourneys } from './field-jobs';
+// FN6 job costing
+import { ensureJobCostJourneys } from './job-costs';
 // J5 scheduling board
 import { ensureScheduleJourneys } from './schedule';
+// F5 a visit's notice to its engineer
+import { ensureFieldNoticeJourneys } from './field-notices';
 import { ensureVisitJourneys } from './visits';
+// AG2 the Project Orchestrator.
+import { ensureOrchestratorJourneys } from './orchestrator';
+// VC1 Voice Command mode
+import { ensureVoiceCommandJourneys } from './voice-command';
 // F1 field app foundation.
 import { ensureFieldPhones } from './field';
 // Q1 labels
@@ -96,6 +127,10 @@ import { suggestFollowUp } from './stand-in-agent';
 import { ensureTriageJourney } from './triage';
 // AU1 the sign-off journey.
 import { ensureAutonomyJourney } from './autonomy';
+// AG3 the morning briefing journey.
+import { ensureChiefBriefingJourney } from './chief-briefing';
+// AG1 the Sizing & Quote agent's suggested quotes.
+import { ensureSizingAgentJourneys } from './sizing-agent';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -950,6 +985,10 @@ const quotes = await ensureQuoteJourneys(ids.executive ?? '');
 progress('the vendors and their quotes');
 await ensureProcurementJourneys(ids.executive ?? '');
 
+// AG1: the Sizing & Quote agent's suggested quotes, priced from the quote journeys' items.
+progress('the sizing agent’s suggested quotes');
+await ensureSizingAgentJourneys(ids.executive ?? '', ids.converter ?? '');
+
 progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
@@ -969,6 +1008,13 @@ const collections = await ensureCollectionsJourneys(
   ids.converter ?? '',
   ids.accounts ?? '',
 );
+// HR3: the incentive journeys' closed months, one order waiting and one released.
+progress('the incentive journeys');
+const incentives = await ensureIncentiveJourneys(
+  ids.executive ?? '',
+  ids.converter ?? '',
+  ids.accounts ?? '',
+);
 // J2 customer loans
 progress('the loan journeys');
 const loans = await ensureLoanJourneys(ids.executive ?? '');
@@ -981,6 +1027,10 @@ await ensureStockJourneys(ids.executive ?? '');
 progress('the stock count journeys');
 await ensureStockCountJourneys(ids.executive ?? '');
 
+// H4 the Inventory home
+progress('the Inventory home journeys');
+await ensureInventoryHomeJourneys(ids.executive ?? '');
+
 // J3: the customers and documents of the document journeys.
 progress('the customer documents');
 await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
@@ -989,6 +1039,10 @@ await ensureDocumentJourneys(ids.fieldEngineer ?? '', ids.projectManager ?? '');
 progress('the warranty journeys');
 await ensureWarrantyJourneys(ids.executive ?? '');
 
+// DP1 privacy rights
+progress('the privacy journeys');
+await ensurePrivacyJourneys(ids.executive ?? '');
+
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');
 await ensurePurchaseOrderJourneys(ids.executive ?? '');
@@ -996,6 +1050,10 @@ await ensurePurchaseOrderJourneys(ids.executive ?? '');
 // D2: the orders the dispatch journeys send, with their stock held, after the hubs.
 progress('the dispatches');
 await ensureDispatchJourneys(ids.executive ?? '');
+
+// R2: the delivered dispatches, the order and the receipt the returns journeys take back from.
+progress('the returns');
+await ensureReturnsJourneys(ids.executive ?? '');
 
 // HR1 people and leave
 progress('the staff and leave journeys');
@@ -1035,11 +1093,46 @@ await ensureSubsidyJourneys({
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',
 });
+// J8: the loan-gated and DCR-gated orders and the DCR panels to receive, after the stock,
+// purchase order and dispatch journeys.
+progress('the dispatch gate journeys');
+await ensureDispatchGateJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
+// J10 DISCOM packs
+progress('the DISCOM pack journeys');
+await ensureDiscomPackJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  gm: ids.gm ?? '',
+});
 // J6 QC checklists and cost lines
 progress('the quality check and cost journeys');
 await ensureQcJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
+});
+// J11 handover, warranty and the CMC register, after the stock and dispatch journeys.
+progress('the handover journeys');
+await ensureHandoverJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+});
+// F3 field jobs in the app
+progress('the field job journeys');
+await ensureFieldJobJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// FN6: one job of company 1 with every kind of cost, its budget, revenue and a visit.
+progress('the job cost journeys');
+await ensureJobCostJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
 });
 // FN5: the claims the approvers decide and the month Accounts pay, after the staff list and
 // the projects.
@@ -1049,9 +1142,26 @@ await ensureExpenseApprovalJourneys({
   teleCaller: ids.teleCaller ?? '',
   teamLead: ids.teamLead ?? '',
 });
+// HR2: the asker's days to review and correct, after the staff list.
+progress('the attendance journeys');
+const attendance = await ensureAttendanceJourneys({
+  executive: ids.executive ?? '',
+  teleCaller: ids.teleCaller ?? '',
+  teamLead: ids.teamLead ?? '',
+});
+// HR4: per project a company's month for its salary sheet, after the HR journeys' staff.
+progress('the salary sheet journeys');
+await ensureSalarySheetJourneys({ executive: ids.executive ?? '' });
 // J5 scheduling board
 progress('the scheduling journeys');
 await ensureScheduleJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// F5: a visit proposed for the Field Engineer, which the journey confirms.
+progress('the field notice journeys');
+await ensureFieldNoticeJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
@@ -1062,6 +1172,19 @@ const visits = await ensureVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
   fieldEngineer: ids.fieldEngineer ?? '',
+});
+// AG2: the Project Orchestrator's suggestions about three projects per journey project.
+progress('the orchestrator journeys');
+await ensureOrchestratorJourneys({
+  executive: ids.executive ?? '',
+  projectManager: ids.projectManager ?? '',
+  fieldEngineer: ids.fieldEngineer ?? '',
+});
+// VC1: the Command journeys' spoken requests, filed as the Executive's and the GM's sessions.
+progress('the voice command journeys');
+const voiceCommands = await ensureVoiceCommandJourneys({
+  executive: ids.executive ?? '',
+  gm: ids.gm ?? '',
 });
 // F1: the phones of Team members › Phones, one owner per project in company 1.
 progress('the field app phones');
@@ -1273,6 +1396,9 @@ progress('the Triage agent in shadow');
 await ensureTriageJourney(ids.executive ?? '', ids.snapshotCaller ?? '');
 // AU1: the promotion record, the sign-off and the last demotion of Admin › Agents.
 await ensureAutonomyJourney(ids.executive ?? '');
+// AG3: today's morning briefing of the journeys' first company, recorded as the Chief of Staff.
+progress('the morning briefing');
+await ensureChiefBriefingJourney(ids.executive ?? '');
 
 progress('the UAT journeys');
 const uat = await ensureUatJourneys(ids.executive ?? '');
@@ -1280,6 +1406,11 @@ const uat = await ensureUatJourneys(ids.executive ?? '');
 // G2 shadow review pack
 progress('the shadow review pack journey');
 await ensureShadowPackJourney(ids.executive ?? '');
+
+// G6 Phase 6 exit pack
+progress('the agents’ traces and the Phase 6 shadow reports');
+await ensureAgentTracesJourney(ids.executive ?? '');
+await ensurePhase6ReportsJourney(ids.executive ?? '');
 
 progress('the events the seed left waiting');
 // Delivered here, so the first change a journey makes does not carry them (hardening batch 2).
@@ -1306,13 +1437,16 @@ const seeded: SeededUsers = {
   orders,
   finance,
   reconciliation,
+  incentives,
   collections,
   uat,
   reservations,
   recordings,
   hr,
+  attendance,
   loans,
   visits,
+  voiceCommands,
 };
 writeFileSync(join(AUTH_DIR, 'users.json'), JSON.stringify(seeded, null, 2));
 await writePrintPages();

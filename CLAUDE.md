@@ -54,9 +54,10 @@ The approved master blueprint is [docs/01-blueprint.md](docs/01-blueprint.md). I
 | UI kit; tokens; copy lint | `packages/ui/src`; `packages/tokens/src`; `tools/copy-lint` |
 | The logo and the brand files; the public landing page's icons | `apps/web/src/components/brand` (the component and its outlines) and `apps/web/public/brand`; `apps/web/src/components/landing` |
 | Voice: the LiveKit Agents worker; the speech and reply adapters it shares with `web` | `apps/voice-agent`; `packages/voice` |
+| The field staff's Expo Android app; the Tally connector, a Windows service that reads Tally and pushes outbound | `apps/field`; `apps/tally-connector` |
 | AWS stacks (files, the production backup); CI, merge, migrate and release workflows | `infra/aws/files.yaml`, `infra/aws/backups.yaml`; `.github/workflows`, `.github/actions` |
 
-Planned apps (blueprint §5), each created in its phase: `apps/field` (Expo Android app for field staff), `apps/tally-connector` (Windows service that reads Tally and pushes outbound); see [AGENTS §3](AGENTS.md#3-repository-layout-and-import-fences).
+The apps and packages, and which may import which: [AGENTS §3](AGENTS.md#3-repository-layout-and-import-fences).
 
 ## Working in this repo
 
@@ -67,7 +68,7 @@ Planned apps (blueprint §5), each created in its phase: `apps/field` (Expo Andr
 - `pnpm build` must pass with no `.env`: `next build` loads every route module, so nothing may open a database connection or read a secret at import time (the auth instance is created on first use for this reason).
 
 ### CI, branches and merging
-- What CI runs and when: [TESTING §6](docs/09-testing.md#6-what-ci-runs). How a pull request merges itself: [AGENTS §8](AGENTS.md#8-git-and-pull-requests). The `hold` label stops a merge; the merge workflow runs from `main` only, so a change to it takes effect after it merges.
+- What CI runs and when: [TESTING §6](docs/09-testing.md#6-what-ci-runs). How a pull request merges itself: [AGENTS §8](AGENTS.md#8-git-and-pull-requests). The `hold` label stops a merge; the merge workflow runs from `main` only, so a change to it takes effect after it merges. A pull request that touches an agent's eval path (`EVAL_PATHS` in `automerge.yml`) merges only once an *Agent evals* run on its tested commit passes, which needs the owner's `ANTHROPIC_API_KEY` repository secret ([TESTING §6](docs/09-testing.md#6-what-ci-runs), [INCIDENTS §33](docs/runbooks/incidents.md#33-the-agents-live-check-failed)).
 - A pull request that changes the checks (`.github/`, any `turbo.json`, a vitest or Playwright config, `eslint.config.mjs`, `.gitleaksignore`, `pnpm-workspace.yaml`, `js-budget.json`, `lighthouserc.json`, an agent's prompt, eval set, `agent-defaults.ts`, `provider.ts`, `models.ts` or live eval script, or the `scripts` of a `package.json`) merges itself only after the owner adds the label `checks-ok` (only the owner, after reading the change; never the lead), and a later push takes it off unless it only took `main` into the branch, without a conflict, for every checks file and `scripts` key the pull request changes; every other one still merges itself on green ([DECISIONS](docs/11-decisions.md)).
 - When `main` has moved, the merge workflow takes it into the branch with its own token and tests again; GitHub can hold that commit's `pull_request` CI run (`action_required`), and the ruleset counts only that run's checks, so a passed dispatched run does not let it merge: the lead re-runs the held run (`gh run rerun <id>`) and, once it passes, starts a look by hand, since a re-run or an approved run does not wake the workflow ([slice-integration §8](docs/runbooks/slice-integration.md#8-pull-request-and-merge)). Adding `checks-ok` does not wake it either, and it skips a pull request whose latest CI run failed even after `main` fixed the cause: the lead takes `main` into that branch by a merge commit and pushes. In a cloud session `gh` reaches the REST API only: start workflows and open pull requests with `gh api` ([hybrid §2](docs/runbooks/hybrid.md#2-what-a-cloud-session-has-and-lacks)).
 - A look that merges a pull request and then fails starts no CI on `main` (a merge made with the workflow's token starts no push run): the lead starts it with `gh api -X POST repos/techaust/shakti_prime/actions/workflows/ci.yml/dispatches -f ref=main` and migrates the hosted environments only once it is green ([slice-integration §8](docs/runbooks/slice-integration.md#8-pull-request-and-merge)).
@@ -78,7 +79,7 @@ Planned apps (blueprint §5), each created in its phase: `apps/field` (Expo Andr
 - CI is trimmed because GitHub's free plan allows 2,000 Actions minutes a month ([DECISIONS](docs/11-decisions.md)). When they run out, GitHub starts no job: the run fails with no log, and the check run's annotation names billing.
 
 ### Tests
-- How to run everything, one file or one case: [TESTING §7](docs/09-testing.md#7-running-tests-locally). Workspace names are `web`, `@shakti/db`, `@shakti/domain`, `@shakti/contracts`, `@shakti/tokens`, `@shakti/ui`, `@shakti/copy-lint`, `@shakti/voice` and `@shakti/voice-agent`.
+- How to run everything, one file or one case: [TESTING §7](docs/09-testing.md#7-running-tests-locally). Workspace names are `web`, `@shakti/db`, `@shakti/domain`, `@shakti/contracts`, `@shakti/tokens`, `@shakti/ui`, `@shakti/copy-lint`, `@shakti/voice`, `@shakti/voice-agent`, `@shakti/field` and `@shakti/tally-connector`.
 - After every test edit, run `pnpm typecheck` and lint the folder you edited (`pnpm exec eslint --max-warnings 0 <folder>`, for example `packages/domain`); the whole-repository `pnpm lint` is the final check, through the heavy-command lock.
 - Turbo caches every task except the three set to `cache: false` in `turbo.json` (`test:security`, `test:e2e` and `db:generate`): a task that prints "cache hit, replaying logs" did not run; force it with `pnpm exec turbo run <task> --force` (`pnpm test -- --force` hands the flag to vitest, which rejects it).
 - Never report the security suite as verified without running it against the local Docker Postgres.
@@ -121,7 +122,7 @@ Planned apps (blueprint §5), each created in its phase: `apps/field` (Expo Andr
 - Dependabot opens grouped minor and patch bumps for production and development dependencies, leaves `@playwright/test` and `playwright-core` alone (they move by hand, together with the Playwright image in `ci.yml` and `snap-in-linux.ts` and remade screenshot baselines), one pull request per GitHub Actions bump (they are pinned by commit SHA), and holds TypeScript, ESLint and `@types/node` majors; merge a bump when its CI run is green.
 
 ### Approved documents
-`docs/`, `CLAUDE.md` and `AGENTS.md` are excluded from Prettier; edit them by hand only, in single targeted lines. They state how things are, with no change-log wording; history goes to `CHANGELOG.md`.
+`docs/`, `CLAUDE.md` and `AGENTS.md` are excluded from Prettier; edit them by hand only, in single targeted lines. They state how things are, with no change-log wording; history goes to `CHANGELOG.md`, which Prettier does check (`*emphasis*` becomes `_emphasis_`), so run `pnpm exec prettier --check CHANGELOG.md` before pushing it.
 
 ## Documentation map
 [docs/00-start-here.md](docs/00-start-here.md) is the single guide to the documents: what each numbered document, appendix and runbook is for, who reads it and in what order. Beside the documents:

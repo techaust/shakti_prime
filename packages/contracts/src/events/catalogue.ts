@@ -16,6 +16,7 @@ import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
 import { CalendarDateSchema } from '../tax/engine';
+import { HelpScreenSchema } from '../help';
 import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 // J4 PM Surya Ghar and subsidy gates
@@ -219,7 +220,8 @@ const eventCatalogue = {
     meaning:
       'A person recorded a pump or rooftop sizing of a lead, worked out on the server, with whether it is within the engineering limits and the reason codes when it is not.',
     emittedBy: ['crm.sizing.record'],
-    subscribed: false,
+    // AG1: the Sizing & Quote agent proposes a quote from the sizing.
+    subscribed: true,
     payload: z
       .object({
         opportunityId: IdSchema,
@@ -312,6 +314,12 @@ const eventCatalogue = {
       'inventory.dispatch.depart',
       'inventory.dispatch.deliver',
       'inventory.dispatch.cancel',
+      // R2: a return received, decided or sent; leftovers logged or written off.
+      'inventory.return.receive',
+      'inventory.return.dispose',
+      'inventory.return.send',
+      'inventory.surplus.log',
+      'inventory.surplus.scrap',
     ],
     // H2: the backorder fill as stock arrives; U2: the reorder check after an issue or a loss.
     subscribed: true,
@@ -375,7 +383,7 @@ const eventCatalogue = {
   'inventory.reservation.released': {
     meaning:
       "An order's reservation of an item was freed, by a person with a reason (it is back on order) or with the order's cancellation; the item's free stock goes to the backorders in the queue.",
-    emittedBy: ['inventory.reservation.release', 'sales.order.cancel'],
+    emittedBy: ['inventory.reservation.release', 'sales.order.cancel', 'inventory.surplus.reuse'],
     subscribed: true,
     payload: z
       .object({ reservationId: IdSchema, salesOrderId: IdSchema, itemId: IdSchema })
@@ -426,7 +434,7 @@ const eventCatalogue = {
   // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
   'inventory.dispatch.departed': {
     meaning:
-      "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once.",
+      "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once, and the people on its project are told on their phones and in Notifications.",
     emittedBy: ['inventory.dispatch.depart'],
     subscribed: true,
     payload: z
@@ -440,7 +448,8 @@ const eventCatalogue = {
   'inventory.dispatch.delivered': {
     meaning:
       "A dispatch arrived with its photo; a delivery's order moved to partly dispatched or dispatched.",
-    emittedBy: ['inventory.dispatch.deliver'],
+    // F3: the engineer's arrival from the app, the same event.
+    emittedBy: ['inventory.dispatch.deliver', 'inventory.dispatch.arrive'],
     subscribed: false,
     payload: z
       .object({
@@ -470,6 +479,81 @@ const eventCatalogue = {
     emittedBy: ['inventory.dispatch.cancel'],
     subscribed: false,
     payload: z.object({ dispatchId: IdSchema, salesOrderId: IdSchema.nullable() }).strict(),
+  },
+  // R2 returns and the surplus pool: ids and quantities only, never a cost or a rate.
+  'inventory.return.received': {
+    meaning:
+      "A customer's goods came back into the hub's quarantine bin; the order's delivered quantity fell and the quantity is back on order.",
+    emittedBy: ['inventory.return.receive'],
+    subscribed: false,
+    payload: z
+      .object({
+        returnId: IdSchema,
+        dispatchId: IdSchema,
+        salesOrderId: IdSchema,
+        qty: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.return.closed': {
+    meaning:
+      'Every line of a customer return is decided: to storage, to leftover stock or written off.',
+    emittedBy: ['inventory.return.dispose', 'inventory.return.receive'],
+    subscribed: false,
+    payload: z
+      .object({
+        returnId: IdSchema,
+        qtyToStorage: StockQtySchema,
+        qtyToSurplus: StockQtySchema,
+        qtyScrapped: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.return.sent': {
+    meaning:
+      "Goods went back to the supplier from a receipt; the purchase order's received quantity fell.",
+    emittedBy: ['inventory.return.send'],
+    subscribed: false,
+    payload: z
+      .object({
+        returnId: IdSchema,
+        goodsReceiptId: IdSchema,
+        purchaseOrderId: IdSchema,
+        qty: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.return.cancelled': {
+    meaning: 'A draft return was cancelled; nothing had moved.',
+    emittedBy: ['inventory.return.cancel'],
+    subscribed: false,
+    payload: z.object({ returnId: IdSchema, kind: z.enum(['customer', 'supplier']) }).strict(),
+  },
+  'inventory.surplus.logged': {
+    meaning:
+      "Leftover stock entered a hub's surplus bin at zero value, from a dispatch, an order or a return.",
+    emittedBy: ['inventory.surplus.log', 'inventory.return.dispose', 'inventory.return.receive'],
+    subscribed: false,
+    payload: z
+      .object({
+        source: z.enum(['dispatch', 'order', 'return']),
+        sourceId: IdSchema,
+        qty: StockQtySchema,
+      })
+      .strict(),
+  },
+  'inventory.surplus.reused': {
+    meaning:
+      "A draft dispatch's line took leftover stock; the same quantity of its reservation was freed.",
+    emittedBy: ['inventory.surplus.reuse'],
+    subscribed: false,
+    payload: z.object({ dispatchId: IdSchema, lineId: IdSchema, qty: StockQtySchema }).strict(),
+  },
+  'inventory.surplus.scrapped': {
+    meaning: 'Leftover stock was written off out of its surplus bin.',
+    emittedBy: ['inventory.surplus.scrap'],
+    subscribed: false,
+    payload: z.object({ lotId: IdSchema, qty: StockQtySchema }).strict(),
   },
   'catalogue.kit.created': {
     meaning: 'A kit was added with its components.',
@@ -635,6 +719,17 @@ const eventCatalogue = {
       // D2: a dispatch's delivery challan, numbered when it is ready to leave.
       'inventory.dispatch.ready',
       'finance.order.settle_cancelled',
+      // J11: a project's handover kit, at the handover and when a person prepares it again.
+      'projects.project.complete',
+      'projects.subsidy.net_meter.install',
+      'projects.subsidy.gate.approve',
+      'projects.handover.kit.prepare',
+      // HP1: a role's one-page guide.
+      'help.guide.request',
+      // J10: a gate's DISCOM pack, when the gate is sent or sent again, and by hand.
+      'projects.subsidy.gate.submit',
+      'projects.subsidy.gate.resubmit',
+      'projects.subsidy.pack.prepare',
     ],
     subscribed: true,
     payload: z
@@ -803,7 +898,7 @@ const eventCatalogue = {
       .object({
         agent: Code,
         actionType: Code,
-        subjectType: z.enum(['opportunity', 'account']),
+        subjectType: z.enum(['opportunity', 'account', 'project']),
         subjectId: IdSchema,
         assigneeId: IdSchema.nullable(),
       })
@@ -828,6 +923,20 @@ const eventCatalogue = {
       .strict(),
   },
   // --- End of AU1 ---------------------------------------------------------------------------------
+  // --- AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md) -------
+  /**
+   * The Chief of Staff recorded a company's morning briefing (`agents.briefing.record`); the
+   * aggregate is the briefing. Every Executive and General Manager of the company is told. The
+   * event names the briefing only: never its words, a figure or a name.
+   */
+  'agents.briefing.recorded': {
+    meaning:
+      'The Chief of Staff recorded the morning briefing of one company; each of its Executives and General Managers is told it is ready.',
+    emittedBy: ['agents.briefing.record'],
+    subscribed: true,
+    payload: z.object({}).strict(),
+  },
+  // --- End of AG3 ---------------------------------------------------------------------------------
   'calls.dial.completed': {
     meaning:
       'A click-to-dial call ended as the provider reported it: answered and completed, not answered, busy, failed or cancelled (`status`), with how long the customer was on the line.',
@@ -1000,7 +1109,8 @@ const eventCatalogue = {
     meaning:
       "A referral partner's commission was recorded on a confirmed order by the partner's rule in force that day.",
     emittedBy: ['sales.order.confirm'],
-    subscribed: false,
+    // HR3: the platform copies the commission into the incentive ledger.
+    subscribed: true,
     payload: z.object({ orderId: IdSchema, partnerId: IdSchema, ruleId: IdSchema }).strict(),
   },
   // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3): ids and codes only,
@@ -1204,15 +1314,16 @@ const eventCatalogue = {
   // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
   'projects.project.drafted': {
     meaning:
-      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied.',
+      'A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied; the Project Orchestrator looks at its first step.',
     emittedBy: ['projects.project.draft', 'projects.project.create'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ salesOrderId: IdSchema, accountId: IdSchema }).strict(),
   },
   'projects.project.milestone_completed': {
-    meaning: "A step of a project's checklist was done, in order.",
+    meaning:
+      "A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step.",
     emittedBy: ['projects.milestone.complete'],
-    subscribed: false,
+    subscribed: true,
     payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
   },
   'projects.project.held': {
@@ -1247,15 +1358,33 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
   },
+  // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5): a step of a project in
+  // progress ran past its days and its alert was raised; the notify worker tells the project's
+  // owner, or the company's General Managers when it has none. The aggregate is the alert.
+  'projects.sla.alerted': {
+    meaning:
+      "A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told.",
+    emittedBy: ['projects.sla.alert'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
   // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2): a visit a person confirmed, or a
   // confirmed visit a person moved, which the customer is told of (`visit_booked`, once per visit
   // and confirmed time). The aggregate is the visit; ids and the time only.
   'projects.visit.booked': {
     meaning:
-      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same.",
+      "A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications.",
     emittedBy: ['projects.slot.confirm', 'projects.slot.move', 'projects.visit.book'],
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
+  },
+  // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
+  'projects.visit.cancelled': {
+    meaning:
+      "A person cancelled a confirmed visit to a project's step; the people on it are told on their phones and in Notifications.",
+    emittedBy: ['projects.slot.cancel'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema }).strict(),
   },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.
@@ -1320,6 +1449,41 @@ const eventCatalogue = {
         state: z.enum(['sanctioned', 'disbursed', 'rejected']),
         // True: the event is raised only when the dispatch was released.
         dispatch: z.boolean(),
+      })
+      .strict(),
+  },
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  'help.feedback.submitted': {
+    meaning:
+      'A person sent feedback about a screen from its help panel; the people of the company who read feedback are told.',
+    emittedBy: ['help.feedback.submit'],
+    // The notify worker tells the Executives (`feedback_received`).
+    subscribed: true,
+    payload: z.object({ screen: HelpScreenSchema, authorId: IdSchema }).strict(),
+  },
+  // DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): the file's id only.
+  'privacy.export.requested': {
+    meaning:
+      "An Executive asked for the export of a person's records, to answer their access request.",
+    emittedBy: ['privacy.request.export'],
+    // The worker builds the export and records it on the request (`privacy.export.record`).
+    subscribed: true,
+    payload: z.object({ fileId: IdSchema }).strict(),
+  },
+  'privacy.files.erased': {
+    meaning:
+      "A person's records were erased: the files that held them (copies of quotes not kept, the WhatsApp files they sent, recordings of calls to them) lose their bytes.",
+    emittedBy: ['privacy.request.erase'],
+    // The worker deletes each file's bytes from the store in the file's own company, which may be
+    // another than the case's (`apps/web/src/workers/privacy`); the hourly files sweep takes any
+    // the store refused.
+    subscribed: true,
+    payload: z
+      .object({
+        files: z
+          .array(z.object({ id: IdSchema, entityId: EntityIdSchema }).strict())
+          .min(1)
+          .max(200),
       })
       .strict(),
   },
@@ -1391,7 +1555,7 @@ const eventCatalogue = {
       // The approval of a gate moves the project past its stage by the stage's own command.
       'projects.subsidy.gate.approve',
     ],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({ accountId: IdSchema, fromStage: SubsidyStageSchema, stage: SubsidyStageSchema })
       .strict(),
@@ -1447,8 +1611,50 @@ const eventCatalogue = {
     meaning:
       "A project's submitted quality check was turned down with what to put right; a new one is submitted for the step.",
     emittedBy: ['projects.qc.reject'],
-    subscribed: false,
+    // F5: the person who submitted it is told (the notice `qc_rejected`).
+    subscribed: true,
     payload: z.object({ projectId: IdSchema, milestoneId: IdSchema }).strict(),
+  },
+  // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1): ids
+  // and counts only. The handover's events are of the handover (aggregate `project_handover`),
+  // a CMC reminder of its project.
+  'projects.project.handed_over': {
+    meaning:
+      "A project was handed over: a standard project at its completion, a PM Surya Ghar project at its net meter's approval; its installed serials' warranties are dated and, for PM Surya Ghar, its CMC opened.",
+    emittedBy: [
+      'projects.project.complete',
+      'projects.subsidy.net_meter.install',
+      'projects.subsidy.gate.approve',
+    ],
+    subscribed: false,
+    payload: z
+      .object({
+        accountId: IdSchema,
+        projectId: IdSchema,
+        serialsRegistered: z.number().int().min(0),
+        cmcId: IdSchema.nullable(),
+      })
+      .strict(),
+  },
+  'projects.handover.kit_ready': {
+    meaning:
+      "A project's handover kit was printed and attached to its handover; the customer is sent it on WhatsApp once.",
+    emittedBy: ['projects.handover.kit.attach'],
+    subscribed: true,
+    payload: z.object({ projectId: IdSchema, fileId: IdSchema }).strict(),
+  },
+  'projects.cmc.reminder_due': {
+    meaning:
+      "A year of a PM Surya Ghar installation's maintenance contract starts within the reminder days, or the contract ends then (`last`); the company's General Managers are told.",
+    emittedBy: ['projects.cmc.remind'],
+    subscribed: true,
+    payload: z
+      .object({
+        cmcId: IdSchema,
+        year: z.number().int().min(1).max(10),
+        last: z.boolean(),
+      })
+      .strict(),
   },
   // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §7.1).
   'tally.batch.ingested': {
@@ -1469,7 +1675,16 @@ const eventCatalogue = {
     meaning:
       "A reconciled Tally receipt left an order owing nothing (a credit note never does); a referral partner's commission on it is released.",
     emittedBy: ['finance.recon.match', 'finance.recon.link'],
-    subscribed: false,
+    // HR3: the platform releases the order's incentives confirmed by its payment.
+    subscribed: true,
+    payload: z.object({ voucherId: IdSchema }).strict(),
+  },
+  // HR3: an undone receipt left owing again an order receipts had paid in full.
+  'finance.order.unpaid': {
+    meaning:
+      "A reconciled voucher's link was undone and left owing again an order that owed nothing; the platform withdraws the incentives its payment had released.",
+    emittedBy: ['finance.recon.match', 'finance.recon.unlink'],
+    subscribed: true,
     payload: z.object({ voucherId: IdSchema }).strict(),
   },
 } as const satisfies Record<string, CatalogueEntrySpec>;

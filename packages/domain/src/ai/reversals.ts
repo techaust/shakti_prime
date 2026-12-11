@@ -42,6 +42,27 @@ export const REVERSALS: Readonly<Record<string, Reversal>> = {
     reversedBy: 'crm.duplicate.dismiss',
     requirement: { permission: 'crm.lead.merge', minScope: 'team' },
   },
+  // --- AG2 the Project Orchestrator --------------------------------------------------------------
+  // A visit it proposed: a person cancels it while it is still proposed (once a person confirms
+  // it, the visit is theirs, and `app.agent_note_reversal()` counts no later cancel).
+  'projects.slot.propose': {
+    resultKey: 'id',
+    reversedBy: 'projects.slot.cancel',
+    requirement: { permission: 'projects.schedule.write', minScope: 'entity' },
+  },
+  // The alert of a late step: the person told marks it Not needed.
+  'projects.sla.alert': {
+    resultKey: 'id',
+    reversedBy: 'projects.sla.dismiss',
+    requirement: { permission: 'projects.write', minScope: 'own' },
+  },
+  // --- End of AG2 --------------------------------------------------------------------------------
+  // AG1: a draft quote the Sizing & Quote agent made: the person withdraws it.
+  'sales.quote.create': {
+    resultKey: 'id',
+    reversedBy: 'sales.quote.withdraw',
+    requirement: { permission: 'sales.quote.send', minScope: 'own' },
+  },
 };
 
 /** How a person undoes an action type, when it may run on its own. */

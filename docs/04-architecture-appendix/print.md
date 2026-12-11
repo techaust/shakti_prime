@@ -51,6 +51,19 @@ Windows 11 laptop, Node 24.19, playwright-core 1.63 with `chromium-headless-shel
 
 Where the time goes, for the 1-page quotation: loading the page with the inlined fonts about 0.3 s, Chromium's PDF step about 0.55 s with any font, plus about 0.2 s because Chromium draws the variable Inter font as Type 3 glyphs (it cannot embed a variable font as TrueType). The footer's own copy of the font costs nothing measurable.
 
+J10's pack for the electricity company (`apps/web/scripts/spike/discom-pack-print.ts`): a 10 kWp project of 25 panels with their 25 serials and five documents listed, the net meter's pack (the largest, with both declarations), the four parts on 5 A4 pages and 35 KB, rendered on the lead's Linux cloud VM (02-12-2026, Node 24, playwright-core 1.64 with the headless shell, other builders running): 344 ms cold (the browser launched for it), then 169, 176 and 195 ms warm, inside the render route's 60 s (`maxDuration`).
+
+## The handover kit's print budget (J11)
+`apps/web/scripts/spike/print-handover-kit.ts` (run by hand: `pnpm --filter web exec tsx scripts/spike/print-handover-kit.ts`) prints a PM Surya Ghar kit with 25 warranty cards as the render worker does: a PDF certificate's pages drawn as JPEG pictures at 150 pixels an inch, a photo inlined. Linux x64 on a cloud VM, Node 24.23, Chromium headless shell build 1248; result in `results/print-handover-kit.json`. Times count drawing the certificate pages plus the render; the median of 3 warm runs.
+
+| Kit | Pages | Size | Time |
+|---|---|---|---|
+| No certificate filed | 7 | 42 KB | 0.19 s |
+| A 3-page PDF report and a smooth 12 MP phone photo | 9 | 1.4 MB | 0.60 s |
+| Two 12 MP photos of pure noise (the largest a stored photo gets: photos are kept at 4,096 pixels on the long side at most) | 7 | 12.4 MB | 1.95 s |
+
+Every kit prints well inside the render route's 60 s. The kit's upload limit of 15 MB is above the heaviest two-photo kit; a scanned PDF certificate of many pages could pass it (each page drawn adds its own picture; not measured), and the stored kit is recorded at its own size, since the limit bounds uploads, not the files the worker prints.
+
 ## Against the blueprint and docs/08-design-system.md
 | Expectation | Status |
 |---|---|

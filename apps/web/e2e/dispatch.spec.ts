@@ -122,6 +122,15 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       const row = page.locator(`a[href="${sheet}"]`);
       await expect(row).toBeVisible();
       await expectNoAxeViolations(page);
+      // Other journeys of company 1 (J8's loan and panel dispatches, dispatch-gates.spec.ts) wait
+      // in Ready while they run beside this one, so the list holds their rows on some runs. Those
+      // rows leave the picture (a mask would keep their height), so it shows this journey's own
+      // dispatch and the table's heads alone, whichever journey runs first.
+      const ready = page.getByRole('table', { name: 'Ready', exact: true }).locator('tbody tr');
+      await ready.filter({ hasNot: row }).evaluateAll((rows) => {
+        for (const other of rows) other.remove();
+      });
+      await expect(ready).toHaveCount(1);
       await snap(page, 'dispatch-list', {
         // The challan number carries the financial year, so it is masked as on the sheet.
         mask: [

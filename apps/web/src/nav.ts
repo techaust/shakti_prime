@@ -34,6 +34,8 @@ import {
   MessageCircle,
   ListChecks,
   ListTodo,
+  // DP1 privacy rights
+  LockKeyhole,
   MessageCircleQuestion,
   Landmark,
   MessageSquareText,
@@ -57,6 +59,15 @@ import {
   Workflow,
   // TC3 reconciliation
   Link2,
+  // FN6 job costing
+  PiggyBank,
+  // HR3 incentives
+  SlidersHorizontal,
+  // HR2 attendance review
+  CalendarCheck,
+  // HR4 the monthly sheet for the CA
+  FileSpreadsheet,
+  MapPin,
   type LucideIcon,
 } from 'lucide-react';
 import type { Route } from 'next';
@@ -314,6 +325,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // second holds the first. Rates need procurement.rate.read, which the comparison asks for.
     requires: [{ key: 'inventory.stock.read', scope: 'own' }],
   },
+  // H4: Inventory › Inventory overview, first of the Inventory entries; the stock reports open
+  // from it (docs/03-roadmap-appendix/phase3.md §8.2).
+  {
+    id: 'inventory-home',
+    href: '/inventory',
+    label: 'inventoryHome',
+    // An icon the menu already ships.
+    icon: Boxes,
+    group: 'work',
+    // readInventoryHome and the stock reports read with inventory.stock.read for the company.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
   // D2: Inventory › Dispatch, beside U2's Procurement (docs/03-roadmap-appendix/phase3.md §8.1).
   {
     id: 'inventory-dispatch',
@@ -324,6 +347,26 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // listDispatches reads a company's dispatches with inventory.stock.read or
     // inventory.dispatch.write for the company; every dispatcher reads stock too.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
+  // R2: Inventory › Returns and Leftover stock, beside Dispatch (docs/03-roadmap-appendix/phase3.md
+  // §9.1). Icons the menu already ships, so the shell every page loads grows by none.
+  {
+    id: 'inventory-returns',
+    href: '/inventory/returns',
+    label: 'inventoryReturns',
+    icon: Boxes,
+    group: 'work',
+    // listReturns reads a company's returns with inventory.stock.read for the company.
+    requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
+  },
+  {
+    id: 'inventory-surplus',
+    href: '/inventory/surplus',
+    label: 'inventorySurplus',
+    icon: Boxes,
+    group: 'work',
+    // listSurplus reads a company's leftover stock with inventory.stock.read for the company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
@@ -399,6 +442,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
   },
+  // J11: the PM Surya Ghar installations' maintenance contracts by state, renewed when due.
+  {
+    id: 'projects-cmc',
+    href: '/projects/cmc',
+    label: 'projectsCmc',
+    icon: FileCheck,
+    group: 'work',
+    requires: [{ key: 'projects.read', scope: 'entity' }],
+  },
   {
     id: 'inventory-valuation',
     href: '/inventory/valuation',
@@ -419,6 +471,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: CalendarClock,
     group: 'work',
     requires: [{ key: 'finance.read', scope: 'own' }],
+  },
+  // FN6: Finance › Job costs (docs/03-roadmap-appendix/phase5.md §8.2): each job's cost, budget,
+  // revenue and margin, read with finance.cost.read and finance.read for the company.
+  {
+    id: 'finance-job-costs',
+    href: '/finance/job-costs',
+    label: 'financeJobCosts',
+    icon: PiggyBank,
+    group: 'work',
+    requires: [
+      { key: 'finance.cost.read', scope: 'entity' },
+      { key: 'finance.read', scope: 'entity' },
+    ],
   },
   // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5): each report also checks its
   // own data grant, and the library lists only the reports the viewer reads.
@@ -476,6 +541,58 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'work',
     // Every staff role asks for its own leave; approvers decide theirs on the same screen.
     requires: [{ key: 'hr.leave.request', scope: 'own' }],
+  },
+  // HR2 attendance review (docs/03-roadmap-appendix/phase5.md §7.4): My attendance for every staff
+  // role (its own days), Team attendance for the holders of hr.attendance.read (a team or a
+  // company).
+  {
+    id: 'hr-attendance',
+    href: '/hr/attendance',
+    label: 'hrAttendance',
+    icon: CalendarCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.record', scope: 'own' }],
+  },
+  {
+    id: 'hr-attendance-team',
+    href: '/hr/attendance/team',
+    label: 'hrAttendanceTeam',
+    icon: ClipboardCheck,
+    group: 'work',
+    requires: [{ key: 'hr.attendance.read', scope: 'team' }],
+  },
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): a person's own statement, and for
+  // HR and the Executive everyone's (the ledger's policies decide the rows); the rules with
+  // hr.incentive.manage.
+  {
+    id: 'hr-incentives',
+    href: '/hr/incentives',
+    label: 'hrIncentives',
+    icon: HandCoins,
+    group: 'work',
+    requires: [],
+    anyOf: [
+      { key: 'hr.incentive.read', scope: 'own' },
+      { key: 'hr.incentive.manage', scope: 'all' },
+    ],
+  },
+  {
+    id: 'hr-incentive-rules',
+    href: '/hr/incentive-rules',
+    label: 'hrIncentiveRules',
+    icon: SlidersHorizontal,
+    group: 'work',
+    requires: [{ key: 'hr.incentive.manage', scope: 'all' }],
+  },
+  // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1): made, read and
+  // downloaded with hr.export for the company (the Executive, Accounts and the HR Admin).
+  {
+    id: 'hr-salary-sheets',
+    href: '/hr/salary-sheets',
+    label: 'hrSalarySheets',
+    icon: FileSpreadsheet,
+    group: 'work',
+    requires: [{ key: 'hr.export', scope: 'all' }],
   },
   // F4: a person's own expense claims (docs/03-roadmap-appendix/phase4.md §8.5); every staff role
   // claims its own expenses.
@@ -599,6 +716,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: 'admin',
     requires: [{ key: 'hr.employee.write', scope: 'all' }],
   },
+  // HR2: the offices and hubs people check in at (F4's hr.attendance.site.set).
+  {
+    id: 'hr-offices',
+    href: '/hr/offices',
+    label: 'hrOffices',
+    icon: MapPin,
+    group: 'admin',
+    requires: [{ key: 'hr.employee.write', scope: 'all' }],
+  },
   {
     id: 'settings-whatsapp-templates',
     href: '/settings/whatsapp-templates',
@@ -695,6 +821,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: Landmark,
     group: 'admin',
     requires: [{ key: 'admin.entities.write', scope: 'all' }],
+  },
+  // DP1 privacy rights: a person's privacy cases, the incidents and the grievance contact, read
+  // with privacy.read and written with privacy.write, the Executive's alone.
+  {
+    id: 'admin-privacy',
+    href: '/admin/privacy',
+    label: 'adminPrivacy',
+    icon: LockKeyhole,
+    group: 'admin',
+    requires: [{ key: 'privacy.read', scope: 'entity' }],
   },
   { id: 'design', href: '/design', label: 'design', icon: Palette, group: 'more', requires: [] },
 ];

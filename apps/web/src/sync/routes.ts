@@ -10,7 +10,8 @@ import { createHash, createHmac } from 'node:crypto';
 import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { signingSetup } from '../auth/mobile-bearer';
-import { withCaller, type MobileRouteDeps } from '../auth/mobile-routes';
+import type { MobileRouteDeps } from '../auth/mobile-routes';
+import { pushRefusedForNow, withSyncRecord } from '../auth/mobile-sync-record';
 import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 
 /**
@@ -48,15 +49,16 @@ export function syncCursorKey(refreshKey: Uint8Array): Buffer {
 
 /** `GET /api/v1/sync/pull?since=&limit=`: the changes since the cursor, a page at a time. */
 export function syncPullRoute(request: Request, deps: SyncRouteDeps): Promise<Response> {
-  return withCaller(request, deps, 'sync.pull_failed', async ({ principal }, requestId) => {
+  // G4: the front records each answer on the phone (`withSyncRecord`).
+  return withSyncRecord(request, deps, 'sync.pull_failed', async ({ principal }, requestId) => {
     const params = new URL(request.url).searchParams;
     const query = SyncPullQuery.safeParse({
       ...(params.has('since') ? { since: params.get('since') } : {}),
       ...(params.has('limit') ? { limit: params.get('limit') } : {}),
     });
-    if (!query.success) return apiFailure('validation_failed', requestId);
+    if (!query.success) return { response: apiFailure('validation_failed', requestId) };
     const setup = await signingSetup(deps.env ?? process.env);
-    if ('kind' in setup) return apiFailure(setup.code, requestId);
+    if ('kind' in setup) return { response: apiFailure(setup.code, requestId) };
     const outcome = await executeQuery(
       principal,
       { entityIds: principal.entityIds, requestId },
@@ -68,9 +70,11 @@ export function syncPullRoute(request: Request, deps: SyncRouteDeps): Promise<Re
       { name: 'syncPull' },
     );
     if (outcome.kind === 'cursor_expired') {
-      return apiFailure('validation_failed', requestId, { reason: 'cursor_expired' });
+      return {
+        response: apiFailure('validation_failed', requestId, { reason: 'cursor_expired' }),
+      };
     }
-    return answer(outcome.response, requestId);
+    return { response: answer(outcome.response, requestId) };
   });
 }
 
@@ -80,30 +84,29 @@ export function syncPullRoute(request: Request, deps: SyncRouteDeps): Promise<Re
  * and the key with other commands is refused (`idempotency_mismatch`).
  */
 export function syncPushRoute(request: Request, deps: SyncRouteDeps): Promise<Response> {
-  return withCaller(request, deps, 'sync.push_failed', async ({ principal }, requestId) => {
+  return withSyncRecord(request, deps, 'sync.push_failed', async ({ principal }, requestId) => {
     const key = IdempotencyKeySchema.safeParse(request.headers.get(API_HEADERS.idempotencyKey));
-    if (!key.success) return apiFailure('validation_failed', requestId);
+    const invalid = () => ({ response: apiFailure('validation_failed', requestId) });
+    if (!key.success) return invalid();
     const notJson = refuseNonJson(request, requestId);
-    if (notJson !== undefined) return notJson;
-    if (declaredTooLarge(request.headers, SYNC_PUSH_BODY_MAX_BYTES)) {
-      return apiFailure('validation_failed', requestId);
-    }
+    if (notJson !== undefined) return { response: notJson };
+    if (declaredTooLarge(request.headers, SYNC_PUSH_BODY_MAX_BYTES)) return invalid();
     const text = await readTextWithin(request, SYNC_PUSH_BODY_MAX_BYTES).catch(() => undefined);
-    if (text === undefined) return apiFailure('validation_failed', requestId);
+    if (text === undefined) return invalid();
     let body: unknown;
     try {
       body = JSON.parse(text);
     } catch {
-      return apiFailure('validation_failed', requestId);
+      return invalid();
     }
     const parsed = SyncPushRequest.safeParse(body);
-    if (!parsed.success) return apiFailure('validation_failed', requestId);
+    if (!parsed.success) return invalid();
 
     const batchHash = createHash('sha256').update(JSON.stringify(parsed.data)).digest('hex');
     const batchKey = `sync-push:${principal.id}:${key.data}`;
     const fresh = await deps.keyValue.setIfAbsent(batchKey, batchHash, SYNC_BATCH_KEY_SECONDS);
     if (!fresh && (await deps.keyValue.get(batchKey)) !== batchHash) {
-      return apiFailure('conflict', requestId, { reason: 'idempotency_mismatch' });
+      return { response: apiFailure('conflict', requestId, { reason: 'idempotency_mismatch' }) };
     }
 
     const results = await syncPush(principal, parsed.data.commands, {
@@ -115,6 +118,12 @@ export function syncPushRoute(request: Request, deps: SyncRouteDeps): Promise<Re
       },
     });
     const now = (deps.now ?? (() => new Date()))();
-    return answer(SyncPushResponse.parse({ results, serverTime: now.toISOString() }), requestId);
+    return {
+      response: answer(
+        SyncPushResponse.parse({ results, serverTime: now.toISOString() }),
+        requestId,
+      ),
+      refusedForNow: pushRefusedForNow(results),
+    };
   });
 }

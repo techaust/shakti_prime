@@ -36,8 +36,8 @@ export interface StoredDelivery {
 
 /**
  * Stores one delivery that passed its provider's check, once: a repeat of the same provider event
- * answers the stored row. `payload` is the delivery as JSON, `sha256` the hex checksum of its raw
- * bytes. Throws when the database refuses or does not answer within the role's 2-second limit.
+ * answers the stored row. `payload` is the delivery as JSON, `sha256` the hex checksum of the
+ * payload as stored (`JSON.stringify()` of it, the text sent here). Throws when the database refuses or does not answer within the role's 2-second limit.
  */
 export async function storeWebhookDelivery(
   provider: string,

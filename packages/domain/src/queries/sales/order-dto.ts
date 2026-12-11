@@ -213,13 +213,13 @@ export async function readSalesOrder(
     .orderBy(asc(l.position));
   const accountType = AccountTypeSchema.parse(row.accountType);
   const state: SalesOrderState = SalesOrderStateSchema.parse(row.state);
-  // D2: an order with a dispatch other than a cancelled one is not cancelled, as
-  // `sales.order.cancel` reads it; only an order past its draft can have one.
+  // R2: an order with a dispatch in draft, ready or in transit, or anything delivered still with
+  // the customer, is not cancelled, as `sales.order.cancel` reads it; only an order past its
+  // draft can have one.
   let hasActiveDispatch = false;
   if (state === 'confirmed' || state === 'partially_dispatched' || state === 'dispatched') {
     const [dispatched] = (await ctx.tx.execute(
-      sql`select exists (select 1 from dispatches d
-                          where d.sales_order_id = ${row.id} and d.state <> 'cancelled') as active`,
+      sql`select app.order_dispatch_active(${row.id}::uuid) as active`,
     )) as unknown as { active: boolean }[];
     hasActiveDispatch = dispatched?.active === true;
   }
