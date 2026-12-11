@@ -2871,6 +2871,34 @@
       "when": 1796467099839,
       "tag": "0409_g5_connector_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1796467100839,
+      "tag": "0410_sr1_user_grants_own",
+      "breakpoints": true
+    },
+    {
+      "idx": 411,
+      "version": "7",
+      "when": 1796467101839,
+      "tag": "0411_sr1_realtime_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 412,
+      "version": "7",
+      "when": 1796467102839,
+      "tag": "0412_sr1_own_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1796467103839,
+      "tag": "0413_sr1_session_reason",
+      "breakpoints": true
     }
   ]
 }

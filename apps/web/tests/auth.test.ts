@@ -26,6 +26,7 @@ import {
   resolveSessionPrincipal,
 } from '../src/auth/session-principal';
 import { TURNSTILE_HEADER } from '../src/auth/turnstile';
+import { formatDateTime } from '../src/screens/format';
 
 // Real Postgres (auth_service and app_user), in-memory Redis and mail, stubbed Turnstile and
 // breached-password services. Nothing here talks to the internet.
@@ -1290,5 +1291,221 @@ describe('the audit trail of backup codes and forgotten passwords', () => {
     const text = JSON.stringify(rows);
     expect(text).not.toContain(backup);
     expect(text).not.toContain(user.email);
+  });
+});
+
+describe('the current password checked before a sign-out (SR1 hardening, ASVS 7.2.1)', () => {
+  it('records a wrong password as failed and a right one as done, never the password', async () => {
+    const ip = '10.0.7.9';
+    const user = await inviteAndSetPassword([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
+    const { cookie } = await signIn(user.email, GOOD_PASSWORD, { ip });
+    const wrong = 'not my password at all';
+    await expect(
+      auth.api.verifyPassword({
+        body: { password: wrong },
+        headers: clientHeaders({ cookie, ip }),
+      }),
+    ).rejects.toBeDefined();
+    await auth.api.verifyPassword({
+      body: { password: GOOD_PASSWORD },
+      headers: clientHeaders({ cookie, ip }),
+    });
+
+    const rows = await authEvents({ actor: user.id, ip });
+    expect(rows.map((r) => [r.command, r.outcome, r.input_json])).toEqual([
+      ['auth.sign_in', 'ok', { email: '********test', detail: 'complete' }],
+      ['auth.password.verify', 'failed', {}],
+      ['auth.password.verify', 'ok', {}],
+    ]);
+    expect(rows[1]).toMatchObject({ error_code: 'INVALID_PASSWORD', ip });
+    const text = JSON.stringify(rows);
+    expect(text).not.toContain(wrong);
+    expect(text).not.toContain(GOOD_PASSWORD);
+  });
+});
+
+describe('a mail when sign-in details change (SR1-M2)', () => {
+  const mailsTo = (email: string) => mailer.sent.filter((m) => m.to === email);
+  /** The suite's clock as the mail says it, in India time (the unit test checks the zone). */
+  const when = () => formatDateTime(clock) + ' (India time)';
+
+  it('mails a password change and a reset after they are stored, never the first password', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
+    // The invitation's link only: choosing the first password changes nothing anyone had.
+    expect(mailsTo(user.email).map((m) => m.subject)).toEqual(['Your Shakti Prime sign-in']);
+
+    const { cookie } = await signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.1' });
+    const changed = `${GOOD_PASSWORD} changed`;
+    await auth.api.changePassword({
+      body: { currentPassword: GOOD_PASSWORD, newPassword: changed, revokeOtherSessions: true },
+      headers: clientHeaders({ cookie, ip: '10.0.8.1' }),
+    });
+    const change = mailsTo(user.email).at(-1);
+    expect(change?.subject).toBe('Your Shakti Prime password was changed');
+    expect(change?.text).toContain(`changed on ${when()}`);
+    expect(change?.text).toContain("If you didn't change it, tell your manager today");
+
+    // A wrong current password changes nothing, so nothing is mailed.
+    const before = mailsTo(user.email).length;
+    await expect(
+      auth.api.changePassword({
+        body: { currentPassword: 'not the password', newPassword: `${changed} again` },
+        headers: clientHeaders({ cookie, ip: '10.0.8.1' }),
+      }),
+    ).rejects.toBeDefined();
+    expect(mailsTo(user.email)).toHaveLength(before);
+
+    await auth.api.requestPasswordReset({
+      body: { email: user.email, redirectTo: '/set-password' },
+      headers: clientHeaders({ ip: '10.0.8.1', turnstile: 'ok:reset' }),
+    });
+    const token = /reset-password\/([^?\s]+)/.exec(mailsTo(user.email).at(-1)?.text ?? '')?.[1];
+    if (token === undefined) throw new Error('no set-password link in the mail');
+    await auth.api.resetPassword({
+      body: { newPassword: `${GOOD_PASSWORD} reset`, token },
+      headers: clientHeaders({ ip: '10.0.8.1' }),
+    });
+    const reset = mailsTo(user.email).at(-1);
+    expect(reset?.subject).toBe('A new Shakti Prime password was chosen');
+    expect(reset?.text).toContain(`on ${when()}`);
+    // No mail carries a password, a link or a code.
+    for (const mail of [change, reset]) {
+      expect(mail?.text).not.toContain(GOOD_PASSWORD);
+      expect(mail?.text).not.toContain('http');
+      expect(mail?.text).not.toMatch(/\{|\}/);
+    }
+  });
+
+  it('mails an authenticator app set up and new backup codes, not a code at sign-in', async () => {
+    const ip = '10.0.8.2';
+    const user = await inviteAndSetPassword([{ entityId: 1, roleKey: 'general_manager' }]);
+    const first = await signIn(user.email, GOOD_PASSWORD, { ip });
+    const enrol = await auth.api.enableTwoFactor({
+      body: { password: GOOD_PASSWORD, method: 'totp' },
+      headers: clientHeaders({ cookie: first.cookie, ip }),
+    });
+    if (enrol.method !== 'totp') throw new Error('expected a totp enrolment');
+    const secret = new URL(enrol.totpURI).searchParams.get('secret') ?? '';
+    // Starting the set-up is not a change yet, and a wrong first code sets nothing up.
+    await expect(
+      auth.api.verifyTOTP({
+        body: { code: '000000' },
+        headers: clientHeaders({ cookie: first.cookie, ip }),
+      }),
+    ).rejects.toBeDefined();
+    expect(mailsTo(user.email)).toHaveLength(1);
+    const good = totpCode(secret, new Date());
+    const verified = await auth.api.verifyTOTP({
+      body: { code: good },
+      headers: clientHeaders({ cookie: first.cookie, ip }),
+      returnHeaders: true,
+    });
+    const setUp = mailsTo(user.email).at(-1);
+    expect(setUp?.subject).toBe('An authenticator app was set up for Shakti Prime');
+    expect(setUp?.text).toContain(`on ${when()}`);
+    expect(setUp?.text).toContain('so an Executive can reset the app');
+    expect(setUp?.text).not.toContain(good);
+    expect(setUp?.text).not.toContain(secret);
+
+    const enrolledCookie = cookieHeader(verified.headers) || first.cookie;
+    const fresh = await auth.api.generateBackupCodes({
+      body: { password: GOOD_PASSWORD },
+      headers: clientHeaders({ cookie: enrolledCookie, ip }),
+    });
+    const codes = mailsTo(user.email).at(-1);
+    expect(codes?.subject).toBe('New Shakti Prime backup codes were made');
+    for (const backup of fresh.backupCodes) expect(codes?.text).not.toContain(backup);
+
+    // A code typed at sign-in is not a change.
+    const sent = mailsTo(user.email).length;
+    const challenge = await signIn(user.email, GOOD_PASSWORD, { ip });
+    await auth.api.verifyTOTP({
+      body: { code: totpCode(secret, new Date(Date.now() + 30_000)) },
+      headers: clientHeaders({ cookie: challenge.cookie, ip }),
+    });
+    expect(mailsTo(user.email)).toHaveLength(sent);
+  });
+
+  it('answers without waiting past its bound for a mail that hangs, and keeps its send alive', async () => {
+    const logger = memoryLogger();
+    let finishSend: () => void = () => undefined;
+    const held: Promise<unknown>[] = [];
+    const hanging = createAuth(
+      {
+        keyValue,
+        mailer: {
+          send: (message) =>
+            message.subject.includes('password was changed')
+              ? new Promise<void>((resolve) => {
+                  finishSend = resolve;
+                })
+              : mailer.send(message),
+        },
+        fetch: fetchStub,
+        now: () => clock,
+        turnstileSecretKey: 'secret',
+        logger,
+        background: (task) => {
+          held.push(task);
+        },
+      },
+      {
+        nextCookies: false,
+        baseURL: 'http://localhost:3000',
+        secret: TEST_AUTH_SECRET,
+        accountMailTimeoutMs: 50,
+      },
+    );
+    const user = await inviteAndSetPassword([{ entityId: 2, roleKey: 'store_manager' }]);
+    const { cookie } = await signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.4' });
+    const started = Date.now();
+    await hanging.api.changePassword({
+      body: { currentPassword: GOOD_PASSWORD, newPassword: `${GOOD_PASSWORD} quick` },
+      headers: clientHeaders({ cookie, ip: '10.0.8.4' }),
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({ level: 'error', event: 'auth.mail_failed' }),
+    );
+    // The send is handed to the host to finish after the answer, and its end is logged.
+    expect(held).toHaveLength(1);
+    expect(logger.entries.map((e) => e.event)).not.toContain('auth.mail_sent_late');
+    finishSend();
+    await Promise.all(held);
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({ level: 'info', event: 'auth.mail_sent_late' }),
+    );
+  });
+
+  it('keeps the change when the mail cannot go out, and logs the failure', async () => {
+    const logger = memoryLogger();
+    const failing = createAuth(
+      {
+        keyValue,
+        mailer: {
+          send: (message) =>
+            message.subject.includes('password was changed')
+              ? Promise.reject(new Error('mail service down'))
+              : mailer.send(message),
+        },
+        fetch: fetchStub,
+        now: () => clock,
+        turnstileSecretKey: 'secret',
+        logger,
+      },
+      { nextCookies: false, baseURL: 'http://localhost:3000', secret: TEST_AUTH_SECRET },
+    );
+    const user = await inviteAndSetPassword([{ entityId: 2, roleKey: 'store_manager' }]);
+    const { cookie } = await signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.3' });
+    await failing.api.changePassword({
+      body: { currentPassword: GOOD_PASSWORD, newPassword: `${GOOD_PASSWORD} kept` },
+      headers: clientHeaders({ cookie, ip: '10.0.8.3' }),
+    });
+    await expect(
+      signIn(user.email, `${GOOD_PASSWORD} kept`, { ip: '10.0.8.3' }),
+    ).resolves.toBeDefined();
+    expect(logger.entries).toContainEqual(
+      expect.objectContaining({ level: 'error', event: 'auth.mail_failed' }),
+    );
   });
 });

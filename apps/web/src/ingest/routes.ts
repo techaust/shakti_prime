@@ -17,11 +17,11 @@ import {
   type KeyValue,
 } from '@shakti/domain';
 import { createHash } from 'node:crypto';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import type { TurnstileVerdict } from '../auth/turnstile';
 import { logger } from '../log';
-import { readTextWithin } from '../request-body';
+import { readTextWithin, refuseNonJson } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import { systemWorkersPrincipal } from '../workers/events/system-principal';
 
@@ -105,6 +105,8 @@ export async function ingestLeadRoute(request: Request, deps: IngestRouteDeps): 
   const idempotency =
     rawIdempotency === null ? undefined : IdempotencyKeySchema.safeParse(rawIdempotency);
   if (idempotency?.success === false) return fail('validation_failed', requestId);
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return notJson;
   const text = await readTextWithin(request, INGEST_BODY_MAX_BYTES).catch(() => undefined);
   if (text === undefined) return fail('validation_failed', requestId);
   let parsed;
@@ -173,7 +175,7 @@ export async function ingestLeadRoute(request: Request, deps: IngestRouteDeps): 
           : {}),
       },
     );
-    return Response.json(IngestLeadResponse.parse({ leadId: out.leadId, outcome: out.outcome }), {
+    return apiJson(IngestLeadResponse.parse({ leadId: out.leadId, outcome: out.outcome }), {
       headers: { 'cache-control': 'no-store', 'x-request-id': requestId },
     });
   } catch (error) {
@@ -203,7 +205,7 @@ export async function ingestHealthRoute(
   if (key === undefined) return fail('unauthorized', requestId, 'ingest_key_refused');
   const minute = minuteOf(deps.now());
   const used = Number((await deps.keyValue.get(`ingest:${key.keyId}:${minute.key}`)) ?? '0');
-  return Response.json(
+  return apiJson(
     IngestHealthResponse.parse({
       keyValid: true,
       entityCode: key.entityCode,

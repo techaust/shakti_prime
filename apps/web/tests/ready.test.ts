@@ -26,6 +26,7 @@ const ALL_OK: ReadyChecks = {
   key_value: 'ok',
   config: 'ok',
   outbox: 'ok',
+  realtime_policies: 'ok',
 };
 
 /** An address no other test used, so the per-address cap never carries over between tests. */
@@ -125,6 +126,23 @@ describe('GET /api/v1/health/ready', () => {
       'health.not_ready',
       expect.objectContaining({ requestId: 'r-store', capUnavailable: true }),
     );
+  });
+});
+
+describe('the Realtime channel policies check (SR1-L12)', () => {
+  it('is ok where the spike-only send policy is absent, as on every database without Realtime', async () => {
+    expect((await readiness.checkReadiness()).realtime_policies).toBe('ok');
+  });
+
+  it('turns readiness down, naming no check, when the spike-only send policy is found', async () => {
+    vi.spyOn(readiness, 'checkReadiness').mockResolvedValue({
+      ...ALL_OK,
+      realtime_policies: 'down',
+    });
+    vi.spyOn(logger, 'log').mockImplementation(() => undefined);
+    const response = await ready({ 'x-forwarded-for': address() });
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain('realtime');
   });
 });
 

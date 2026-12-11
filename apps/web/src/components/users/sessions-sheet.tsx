@@ -14,21 +14,13 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { listUserSessions, revokeSession } from '../../actions/admin';
-import { describeDevice, formatDateTime } from '../../screens/format';
+import { formatDateTime } from '../../screens/format';
+import { useDeviceName } from './device-name';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
-/** The device of a sign-in in words, such as "Chrome on Android". */
-export function useDeviceName() {
-  const common = useTranslations('common');
-  return (userAgent: string | null) => {
-    const { browser, system } = describeDevice(userAgent);
-    return common('device', {
-      browser: common(`browser.${browser}`),
-      system: common(`system.${system}`),
-    });
-  };
-}
+// Kept here too for its earlier callers (the Activity log's details).
+export { useDeviceName };
 
 /**
  * The sign-ins of one person, newest first (Admin › Team members › Sign-ins). A sign-in that is

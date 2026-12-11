@@ -1,5 +1,6 @@
 import { MobilePushTokenRequest, MobilePushTokenResponse } from '@shakti/contracts';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
+import { refuseNonJson } from '../request-body';
 import { capped, type Refusal } from './mobile-bearer';
 import { jsonWithin, withCaller, type MobileRouteDeps } from './mobile-routes';
 import type { CapRule } from './request-cap';
@@ -39,6 +40,8 @@ export function mobilePushTokenRoute(request: Request, deps: MobileRouteDeps): P
       PUSH_TOKEN_CAP,
     );
     if (byDevice !== undefined) return refused(byDevice, requestId);
+    const notJson = refuseNonJson(request, requestId);
+    if (notJson !== undefined) return notJson;
     const parsed = MobilePushTokenRequest.safeParse(
       await jsonWithin(request, PUSH_TOKEN_BODY_MAX_BYTES),
     );
@@ -52,9 +55,8 @@ export function mobilePushTokenRoute(request: Request, deps: MobileRouteDeps): P
     );
     // A phone signed out between the bearer's check and this write holds no token.
     if (!kept) return apiFailure('unauthorized', requestId, { reason: 'device_revoked' });
-    return Response.json(
-      MobilePushTokenResponse.parse({ registered: parsed.data.pushToken !== null }),
-      { headers: { 'cache-control': 'no-store', 'x-request-id': requestId } },
-    );
+    return apiJson(MobilePushTokenResponse.parse({ registered: parsed.data.pushToken !== null }), {
+      headers: { 'cache-control': 'no-store', 'x-request-id': requestId },
+    });
   });
 }

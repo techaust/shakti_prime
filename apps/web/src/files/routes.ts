@@ -10,7 +10,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import type { ClientMeta, ExecuteOptions, KeyValue } from '@shakti/domain';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { withBearerOrSession } from '../auth/bearer-or-session';
 import { clientMeta } from '../auth/client-address';
 import type { MobileRouteDeps } from '../auth/mobile-routes';
@@ -147,7 +147,7 @@ function domainFailure(error: unknown, requestId: string, event: string): Respon
 }
 
 function ok(body: unknown, requestId: string): Response {
-  return Response.json(body, {
+  return apiJson(body, {
     headers: { 'cache-control': 'no-store', 'x-request-id': requestId },
   });
 }

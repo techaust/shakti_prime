@@ -6,6 +6,7 @@ import { useActionState, useState } from 'react';
 import { signIn, type FormState } from '../../actions/auth';
 import { TURNSTILE_SIGN_IN_ACTION } from '../../auth/turnstile';
 import { blockWhilePending, Button, Field, FormError, TextInput, useFormFeedback } from '../form';
+import { PasswordTextInput } from './password-text-input';
 import { TurnstileWidget } from './turnstile-widget';
 
 export function SignInForm({
@@ -49,10 +50,9 @@ export function SignInForm({
         />
       </Field>
       <Field label={t('password')} id="password">
-        <TextInput
+        <PasswordTextInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
           invalid={invalid}
           errorId={errorId}

@@ -64,6 +64,12 @@ async function rowsAs(principal: Principal, statement: SQL): Promise<number> {
   return n ?? -1;
 }
 
+/** A write the row's policies let the caller reach but whose new row their checks refuse. */
+const policyRefusal = (e: unknown) =>
+  e instanceof Error &&
+  e.cause instanceof Error &&
+  e.cause.message.includes('row-level security policy');
+
 const seen = (id: string) => sql`select id from mobile_devices where id = ${id}`;
 const revoke = (id: string) =>
   sql`update mobile_devices set revoked_at = now(), revoked_reason = 'revoked'
@@ -143,8 +149,18 @@ describe('who signs a phone out', () => {
     expect(await rowsAs(principalFor('general_manager', [1]), revoke(engineerPhone))).toBe(1);
     expect(await rowsAs(principalFor('general_manager', [1]), revoke(elsewherePhone))).toBe(0);
     expect(await rowsAs(principalFor('executive', [3]), revoke(elsewherePhone))).toBe(1);
-    // the person themselves holds no grant: the app signs itself out through the auth module
-    expect(await rowsAs(as(engineer, 'field_engineer', [1]), revoke(engineerPhone))).toBe(0);
+    // The person signs their own phone out only as themselves (SR1-L1, `mobile_devices_sign_out_own`):
+    // a sign-out that names nobody, as an administrator's statement here does, breaks its check.
+    await expect(
+      rowsAs(as(engineer, 'field_engineer', [1]), revoke(engineerPhone)),
+    ).rejects.toSatisfy(policyRefusal);
+    expect(
+      await rowsAs(
+        as(engineer, 'field_engineer', [1]),
+        sql`update mobile_devices set revoked_at = now(), revoked_reason = 'revoked',
+              revoked_by = ${engineer.id} where id = ${engineerPhone} returning id`,
+      ),
+    ).toBe(1);
     expect(await rowsAs(principalFor('tele_caller_cc', [1]), revoke(engineerPhone))).toBe(0);
   });
 
