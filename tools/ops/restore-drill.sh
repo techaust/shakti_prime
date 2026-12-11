@@ -47,9 +47,9 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 # The recovery time objective (BLUEPRINT §12, DATABASE §10): from the start to a working sign-in.
 readonly RTO_SECONDS=$((4 * 60 * 60))
-# The recovery point objective: the copies are made every 6 hours (DATABASE §10); with
-# point-in-time recovery, NFR-03's 5 minutes.
-readonly RPO_MINUTES_COPY=360
+# The recovery point objective: a copy is made once a day (DATABASE §10), so up to 25 hours with
+# the hour the copy takes; with point-in-time recovery, NFR-03's 5 minutes.
+readonly RPO_MINUTES_COPY=1500
 readonly RPO_MINUTES_PITR=5
 # Rows made in the last minutes before the copy's time may belong to a transaction the copy did not
 # see yet, so the comparison with the source counts only rows made before this margin.

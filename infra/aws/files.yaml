@@ -196,7 +196,7 @@
               "Id": "expire-earlier-versions",
               "Status": "Enabled",
               "NoncurrentVersionExpiration": {
-                "NoncurrentDays": 1
+                "NoncurrentDays": 7
               },
               "ExpiredObjectDeleteMarker": true
             }

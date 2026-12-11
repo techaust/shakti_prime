@@ -26,7 +26,7 @@ How the Shakti group moves from its old records to the BOS (PRD IMP-02): two reh
 | Two weeks before | Cutover lead | **Staging rehearsal** (§2.1) with anonymised copies of every file. |
 | Ten days before | Cutover lead, data owner | **Production rehearsal** (§2.2) with the real files, then production put back. |
 | One week before | Cutover lead, Accounts, sales head | Correct the files from the rehearsals' refusals; repeat the staging rehearsal on anonymised copies of the corrected files; record the time each file took. |
-| Two days before | Cutover lead | Confirm production's 6-hourly copies arrive and the last restore drill passed (DATABASE §10), production's QStash schedules, and that Integration health shows no waiting or failed messages. Freeze the old system's structure: no new columns or codes until the parallel run ends. |
+| Two days before | Cutover lead | Confirm production's daily copy arrives and the last restore drill passed (DATABASE §10), production's QStash schedules, and that Integration health shows no waiting or failed messages. Freeze the old system's structure: no new columns or codes until the parallel run ends. |
 | The day before | Data owner | Announce the freeze: from Friday 18:00 nothing new is entered in the old system; what arrives is written on paper or in the day's sheet and entered in the BOS on Monday. |
 
 ## 2. The rehearsals

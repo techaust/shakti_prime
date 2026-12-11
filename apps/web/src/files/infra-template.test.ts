@@ -130,7 +130,7 @@ describe('the file storage template', () => {
         {
           Id: 'expire-earlier-versions',
           Status: 'Enabled',
-          NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+          NoncurrentVersionExpiration: { NoncurrentDays: 7 },
           ExpiredObjectDeleteMarker: true,
         },
       ],

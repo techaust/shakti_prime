@@ -1,13 +1,13 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Shakti Prime BOS backups of production's database: the S3 bucket the 6-hourly pg_dump lands in (encrypted with its own KMS key, each copy locked for 30 days and then removed), the CodeBuild project that makes each copy on an EventBridge schedule as the login app_backup, the secret that holds that login's address, and the roles each needs, and nothing else (docs/05-database.md §10, docs/runbooks/deploy.md §1). Written in YAML's JSON form.",
+  "Description": "Shakti Prime BOS backups of production's database: the S3 bucket the daily pg_dump lands in (encrypted with its own KMS key, each copy locked for a day and then removed, so about the last 24 hours are kept), the CodeBuild project that makes each copy on an EventBridge schedule as the login app_backup, the secret that holds that login's address, and the roles each needs, and nothing else (docs/05-database.md §10, docs/runbooks/deploy.md §1). Written in YAML's JSON form.",
   "Metadata": {
     "Notes": [
       "Region: ap-south-1 (Mumbai), beside the database.",
       "The copy is made inside AWS: GitHub holds no credential that reads production without the owner approving the run.",
       "The secret is created empty; the owner's script tools/secrets/set-backup-login.ps1 puts the address and certificate in it. Only the backup project's role may read it, and it is encrypted with the backup key.",
-      "The backup role may read that one secret, add a copy under backups/ and write its own log group, and nothing more: it cannot read, list or delete a copy, and each copy is locked for 30 days in governance mode, which only an administrator may lift.",
-      "The app user of production's files stack may list the copies (never read one), so the hourly jobs check tells the owner when the newest copy is older than 7 hours. Create the files stack first."
+      "The backup role may read that one secret, add a copy under backups/ and write its own log group, and nothing more: it cannot read, list or delete a copy, and each copy is locked for a day in governance mode, which only an administrator may lift.",
+      "The app user of production's files stack may list the copies (never read one), so the hourly jobs check tells the owner when the newest copy is older than 25 hours. Create the files stack first."
     ]
   },
   "Parameters": {
@@ -111,7 +111,7 @@
           "Rule": {
             "DefaultRetention": {
               "Mode": "GOVERNANCE",
-              "Days": 30
+              "Days": 1
             }
           }
         },
@@ -141,9 +141,9 @@
               }
             },
             {
-              "Id": "remove-after-30-days",
+              "Id": "remove-after-a-day",
               "Status": "Enabled",
-              "ExpirationInDays": 31,
+              "ExpirationInDays": 1,
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 1
               }
@@ -486,8 +486,8 @@
         "Name": {
           "Fn::Sub": "shakti-prime-${EnvironmentName}-backup"
         },
-        "Description": "Starts the database copy at 23 minutes past every sixth hour (UTC).",
-        "ScheduleExpression": "cron(23 0/6 * * ? *)",
+        "Description": "Starts the database copy once a day at 00:23 UTC (05:53 IST).",
+        "ScheduleExpression": "cron(23 0 * * ? *)",
         "State": "ENABLED",
         "Targets": [
           {

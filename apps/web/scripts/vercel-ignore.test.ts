@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BUILD,
   decide,
-  EVERY_PUSH_PROJECTS,
+  MAIN_PUSH_PROJECTS,
   looksLikeProduction,
   releasedCommitsFrom,
   SKIP,
@@ -20,7 +20,7 @@ import {
 const web = fileURLToPath(new URL('../', import.meta.url));
 const COMMIT = '485a43eb0c1f6d2e9b7a3c5d8e1f2a4b6c9d0e7f';
 const OTHER = 'fe9d5fff0a1b2c3d4e5f60718293a4b5c6d7e8f9';
-const [DEV_ID = '', STAGING_ID = ''] = [...EVERY_PUSH_PROJECTS.keys()];
+const [DEV_ID = '', STAGING_ID = ''] = [...MAIN_PUSH_PROJECTS.keys()];
 /** A project id the gate does not know; the production project's is not written down here. */
 const PRODUCTION_ID = 'prj_productionProjectNotListed00';
 
@@ -48,19 +48,32 @@ const unreachable: ReleasedCommits = () => {
 };
 
 describe('the production build gate', () => {
-  it('builds every push on dev and staging, known by their ids, without reading the tags', () => {
-    expect([...EVERY_PUSH_PROJECTS.values()]).toEqual(['dev', 'staging']);
+  it('builds a push to main on dev and staging, known by their ids, without reading the tags', () => {
+    expect([...MAIN_PUSH_PROJECTS.values()]).toEqual(['dev', 'staging']);
     for (const env of [
       { VERCEL_PROJECT_ID: DEV_ID, BOS_ENVIRONMENT: 'dev', VERCEL_ENV: 'production' },
       { VERCEL_PROJECT_ID: STAGING_ID, VERCEL_ENV: 'production' },
+    ]) {
+      expect(decide({ ...env, VERCEL_GIT_COMMIT_REF: 'main' }, unreachable).build).toBe(true);
+    }
+    expect(
+      decide({ VERCEL_PROJECT_ID: DEV_ID, VERCEL_GIT_COMMIT_REF: 'main' }, unreachable).reason,
+    ).toBe('dev builds a push to main');
+  });
+
+  it("skips a branch's preview on dev and staging, and a build that names no branch", () => {
+    for (const env of [
       // A preview of a branch: the project's own variables are on its production target only.
       { VERCEL_PROJECT_ID: DEV_ID, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'feat/x' },
+      { VERCEL_PROJECT_ID: STAGING_ID, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'main-ish' },
       // Every variable but the id missing.
       { VERCEL_PROJECT_ID: STAGING_ID },
     ]) {
-      expect(decide(env, unreachable).build).toBe(true);
+      expect(decide(env, unreachable).build).toBe(false);
     }
-    expect(decide({ VERCEL_PROJECT_ID: DEV_ID }, unreachable).reason).toBe('dev builds every push');
+    expect(decide({ VERCEL_PROJECT_ID: STAGING_ID }, unreachable).reason).toBe(
+      "staging builds main only, never a branch's preview",
+    );
   });
 
   it('skips a build with no variables at all, so production fails closed', () => {
@@ -154,9 +167,10 @@ describe("vercel.json's ignoreCommand", () => {
     }).status;
   }
 
-  it('builds dev and staging, and skips a production preview and a build with no variables', () => {
-    expect(vercelWould({ VERCEL_PROJECT_ID: DEV_ID })).toBe(1);
-    expect(vercelWould({ VERCEL_PROJECT_ID: STAGING_ID })).toBe(1);
+  it("builds main on dev and staging, and skips a branch's preview, a production preview and a build with no variables", () => {
+    expect(vercelWould({ VERCEL_PROJECT_ID: DEV_ID, VERCEL_GIT_COMMIT_REF: 'main' })).toBe(1);
+    expect(vercelWould({ VERCEL_PROJECT_ID: STAGING_ID, VERCEL_GIT_COMMIT_REF: 'main' })).toBe(1);
+    expect(vercelWould({ VERCEL_PROJECT_ID: DEV_ID, VERCEL_GIT_COMMIT_REF: 'feat/x' })).toBe(0);
     expect(vercelWould({ ...PRODUCTION, VERCEL_ENV: 'preview' })).toBe(0);
     expect(vercelWould({})).toBe(0);
   });

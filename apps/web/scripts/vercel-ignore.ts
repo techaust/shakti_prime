@@ -1,15 +1,16 @@
 // Vercel's Ignored Build Step for the three projects (`ignoreCommand` in apps/web/vercel.json):
-// dev and staging build every push, and every other build, production's above all, builds only a
-// commit an approved release has marked (the owner's decision of 15-10-2026;
-// docs/runbooks/deploy.md §2). The release workflow (.github/workflows/release.yml) tags the
+// dev and staging build only a push to `main`, never a branch's preview (the owner's decision of
+// 11-12-2026: a build of every branch push cost more than production itself), and every other
+// build, production's above all, builds only a commit an approved release has marked (the owner's
+// decision of 15-10-2026; docs/runbooks/deploy.md §2). The release workflow (.github/workflows/release.yml) tags the
 // commit `release-<run number>` once the owner has approved the run and production is migrated,
 // then starts the production project's deploy hook; a push to main, a preview of a branch or a
 // hook started without a release finds no tag and is skipped.
 //
-// The decision fails closed: only the dev and staging projects, named by their ids, build every
-// push, so a build whose variables are missing (the projects' "Automatically expose System
-// Environment Variables" turned off, or a project this file does not know) is held to the release
-// rule and skipped.
+// The decision fails closed: only the dev and staging projects, named by their ids, build a push
+// to `main`, so a build whose variables are missing (the projects' "Automatically expose System
+// Environment Variables" turned off, no branch named, or a project this file does not know) is
+// skipped.
 //
 // Vercel runs the command in the project's root (apps/web) before installing anything, so this
 // file uses Node's own modules only and runs as TypeScript on the project's Node 24. It exits with
@@ -24,10 +25,10 @@ export const BUILD = 10;
 export const SKIP = 0;
 
 /**
- * The projects that build every push, by their Vercel project ids (team `shakti-prime`, read
- * 17-10-2026). A project not listed here deploys only what a release approved.
+ * The projects that build every push to `main`, by their Vercel project ids (team `shakti-prime`,
+ * read 17-10-2026). A project not listed here deploys only what a release approved.
  */
-export const EVERY_PUSH_PROJECTS: ReadonlyMap<string, string> = new Map([
+export const MAIN_PUSH_PROJECTS: ReadonlyMap<string, string> = new Map([
   ['prj_rmw38jC3rQBoutoZr45POcwpZ4xA', 'dev'],
   ['prj_kNsR2Yw3Nw3DY5Tl5qSAQl6AKi6c', 'staging'],
 ]);
@@ -75,9 +76,11 @@ export function looksLikeProduction(env: Env): boolean {
 }
 
 export function decide(env: Env, released: ReleasedCommits): Decision {
-  const everyPush = EVERY_PUSH_PROJECTS.get(env.VERCEL_PROJECT_ID ?? '');
-  if (everyPush !== undefined && !looksLikeProduction(env)) {
-    return { build: true, reason: `${everyPush} builds every push` };
+  const mainPush = MAIN_PUSH_PROJECTS.get(env.VERCEL_PROJECT_ID ?? '');
+  if (mainPush !== undefined && !looksLikeProduction(env)) {
+    return env.VERCEL_GIT_COMMIT_REF === 'main'
+      ? { build: true, reason: `${mainPush} builds a push to main` }
+      : { build: false, reason: `${mainPush} builds main only, never a branch's preview` };
   }
   if (env.VERCEL_ENV !== 'production') {
     return {
