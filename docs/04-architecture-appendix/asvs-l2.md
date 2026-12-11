@@ -322,7 +322,7 @@
 | Item | State on 30-11-2026 | Next |
 |---|---|---|
 | §9 Supabase network restrictions to Vercel and the workers | not in place on any environment | SR1-M4; the owner's, before production |
-| §9 Production without point-in-time recovery, a copy every 6 hours | decided: buy point-in-time recovery (Phase 7 question 2); the 6-hourly copies have not run (CodeBuild limit 0) | DR1 and the owner |
+| §9 Production without point-in-time recovery, a copy once a day | decided 11-12-2026: no point-in-time recovery; a daily copy kept about 24 hours beside Supabase Pro's daily backups (7 days); the copies have not run (CodeBuild limit 0) | DR1 and the owner |
 | §9 A protected production branch | in place: the ruleset on `main` and the environment `production` with the owner as reviewer (read back 12-11-2026, `docs/10-status.md`) | none |
 | §9 Vercel deployment protection on previews | not checked here (a hosted setting) | the pentest's scope pack |
 | §9 Upstash signing keys rotated; LiveKit credentials per environment | procedure in `docs/runbooks/deploy.md` §5; no rotation on record | the owner, every 6 months |

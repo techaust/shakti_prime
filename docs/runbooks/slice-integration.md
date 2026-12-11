@@ -66,7 +66,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
   - Dependabot stops rebasing a pull request once another account has pushed to it; it still merges on green, and `@dependabot recreate` starts it afresh.
 
 ## 9. Hosted environments
-After a pull request with migrations merges and CI on `main` is green: migrate dev, then staging, and check both, as [DEPLOY §2](deploy.md#2-every-deploy) says; the `migrate-hosted` skill runs it from the PC under the owner's standing go-ahead ([DECISIONS](../11-decisions.md)). Anything else on a hosted service asks the owner first. If a step fails, [INCIDENTS](incidents.md) says what to do.
+There are no dev or staging environments since 11-12-2026 ([DECISIONS](../11-decisions.md)): after a merge nothing hosted is migrated, and production's migrations run only in a release the owner approves. Before that date: after a pull request with migrations merges and CI on `main` is green: migrate dev, then staging, and check both, as [DEPLOY §2](deploy.md#2-every-deploy) says; the `migrate-hosted` skill runs it from the PC under the owner's standing go-ahead ([DECISIONS](../11-decisions.md)). Anything else on a hosted service asks the owner first. If a step fails, [INCIDENTS](incidents.md) says what to do.
 
 ## 10. Lessons
 Each is a rule that a past slice earned.

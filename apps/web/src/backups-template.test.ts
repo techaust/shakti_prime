@@ -87,7 +87,7 @@ describe('the production backup template', () => {
     expect(existsSync(`${root}tools/secrets/set-backup-login.ps1`)).toBe(true);
   });
 
-  it('keeps every copy private, encrypted with its own key and locked for 30 days, then removes it', () => {
+  it('keeps every copy private, encrypted with its own key and locked for a day, then removes it', () => {
     expect(bucket.PublicAccessBlockConfiguration).toEqual({
       BlockPublicAcls: true,
       BlockPublicPolicy: true,
@@ -108,11 +108,11 @@ describe('the production backup template', () => {
     expect(bucket.ObjectLockEnabled).toBe(true);
     expect(bucket.ObjectLockConfiguration).toEqual({
       ObjectLockEnabled: 'Enabled',
-      Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 30 } },
+      Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 1 } },
     });
     const rules = (bucket.LifecycleConfiguration as { Rules: Record<string, unknown>[] }).Rules;
-    expect(rules.find((r) => r.Id === 'remove-after-30-days')).toMatchObject({
-      ExpirationInDays: 31,
+    expect(rules.find((r) => r.Id === 'remove-after-a-day')).toMatchObject({
+      ExpirationInDays: 1,
       NoncurrentVersionExpiration: { NoncurrentDays: 1 },
     });
     const policy = resource('BackupBucketPolicy', 'AWS::S3::BucketPolicy');
@@ -228,7 +228,7 @@ describe('the production backup template', () => {
     ]);
   });
 
-  it('runs one copy at a time, every 6 hours, from no source, unprivileged, logging to its own group', () => {
+  it('runs one copy at a time, once a day, from no source, unprivileged, logging to its own group', () => {
     expect(project.Source).toMatchObject({ Type: 'NO_SOURCE' });
     expect(project.Artifacts).toEqual({ Type: 'NO_ARTIFACTS' });
     expect(environment.PrivilegedMode).toBe(false);
@@ -239,7 +239,7 @@ describe('the production backup template', () => {
       S3Logs: { Status: 'DISABLED' },
     });
     const schedule = resource('BackupSchedule', 'AWS::Events::Rule');
-    expect(schedule.ScheduleExpression).toBe('cron(23 0/6 * * ? *)');
+    expect(schedule.ScheduleExpression).toBe('cron(23 0 * * ? *)');
     expect(schedule.State).toBe('ENABLED');
     expect(schedule.Targets).toEqual([
       {

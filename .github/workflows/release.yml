@@ -2,12 +2,12 @@ name: Release to production
 
 # Production deploys only through this workflow, which the owner starts and approves (the owner's
 # decision of 15-10-2026; docs/runbooks/deploy.md §2; docs/14-reviews/2026-09-audit.md M45). Vercel
-# builds every push to main for dev and staging, and skips it on production
-# (apps/web/scripts/vercel-ignore.ts).
+# skips every push on production (apps/web/scripts/vercel-ignore.ts). There is no dev or staging
+# environment (the owner's decision of 11-12-2026): a release's migrations run first on CI's fresh
+# databases, then on production.
 #
 # A release takes main's latest commit. Before asking for approval it checks that CI passed on that
-# commit, that staging was migrated from it or from an earlier commit with the same migrations, and
-# that staging serves it and is ready. The job that changes production runs in the GitHub
+# commit. The job that changes production runs in the GitHub
 # environment `production`, which alone reads the environment's secrets. The environment's own
 # settings are the gate (docs/runbooks/deploy.md §1): its required reviewer is the owner's approval,
 # and its one deployment branch rule, `main`, is what keeps every other ref out, since a branch's
@@ -16,9 +16,7 @@ name: Release to production
 # the seed) through the same action as the migrate workflow, tags the commit `release-<run number>`
 # (the mark Vercel's build step looks for), starts the production project's deploy hook, and waits
 # until production serves the commit and answers ready.
-#
-# A copy that shows the approval and the ref check against staging (G1's proof, run file
-# docs/runs/phase1/g1-production.md) changes the environment's name and the `env` block below.
+
 on:
   workflow_dispatch:
     inputs:
@@ -32,10 +30,9 @@ run-name: Release ${{ github.sha }} to production
 permissions: {}
 
 env:
-  # The production Supabase project the migrator address must name, and the two sites.
+  # The production Supabase project the migrator address must name, and the site.
   PROJECT_REF: ifnoytyhnedgiyhxxhhu
   SITE: https://shaktiprime.com
-  STAGING_SITE: https://shakti-prime-staging.vercel.app
   SHA: ${{ github.sha }}
 
 jobs:
@@ -81,71 +78,6 @@ jobs:
             exit 1
           fi
           echo "CI passed on $SHA."
-      # Staging deploys on every merge, and the lead migrates it afterwards (deploy §2 step 4), so a
-      # staging that serves this commit may not have run its migrations yet. The newest migration of
-      # staging from main that passed must have run from this commit, or from an earlier one with
-      # the same migrations: production then runs only what staging ran first.
-      - name: Staging is migrated to this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          runs=$(gh api "repos/$REPO/actions/workflows/migrate.yml/runs?branch=main&status=success&per_page=50" \
-            --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
-          staged=''
-          while read -r id commit; do
-            [ -n "$id" ] || continue
-            passed=$(gh api "repos/$REPO/actions/runs/$id/jobs" \
-              --jq '[.jobs[] | select(.name == "Migrate staging" and .conclusion == "success")] | length' < /dev/null)
-            if [ "$passed" != '0' ]; then
-              staged=$commit
-              break
-            fi
-          done <<< "$runs"
-          if [ -z "$staged" ]; then
-            echo "No migration of staging from main has passed. Migrate staging to this commit first (docs/runbooks/deploy.md §2), then start the release again."
-            exit 1
-          fi
-          # Whether staging's commit is this one or an earlier one of main. The status alone: the
-          # files GitHub lists stop at 300, so they cannot tell whether a migration changed.
-          status=$(gh api "repos/$REPO/compare/$staged...$SHA" --jq .status < /dev/null) || status=''
-          if [ "$status" != 'identical' ] && [ "$status" != 'ahead' ]; then
-            echo "Staging was last migrated from $staged, which is not an earlier commit of $SHA. Migrate staging to this commit first (docs/runbooks/deploy.md §2), then start the release again."
-            exit 1
-          fi
-          # The git tree of the migration folder at a commit: the same tree means the same
-          # migration files, byte for byte, however many other files changed. Empty when GitHub
-          # cannot read the commit or the folder (`gh` then prints the error body on stdout, so
-          # only a tree id counts), which stops the release.
-          migrations() {
-            local tree
-            tree=$(gh api "repos/$REPO/contents/packages/db?ref=$1" \
-              --jq '.[] | select(.path == "packages/db/migrations" and .type == "dir") | .sha' < /dev/null) || tree=''
-            if [[ "$tree" =~ ^[0-9a-f]{40}$ ]]; then echo "$tree"; fi
-          }
-          was=$(migrations "$staged")
-          now=$(migrations "$SHA")
-          if [ -z "$was" ] || [ -z "$now" ]; then
-            echo "The migrations of $staged, which staging was last migrated from, or of $SHA could not be read. Migrate staging to this commit first (docs/runbooks/deploy.md §2), then start the release again."
-            exit 1
-          fi
-          if [ "$was" != "$now" ]; then
-            echo "The migrations changed since staging was last migrated (from $staged). Migrate staging to this commit first (docs/runbooks/deploy.md §2), then start the release again."
-            exit 1
-          fi
-          echo "Staging was migrated from $staged, which has the migrations of $SHA."
-      - name: Staging serves this commit and is ready
-        run: |
-          served=$(curl -fsS --max-time 20 "$STAGING_SITE/api/v1/health" | jq -r '.commit // empty' || true)
-          if [ "$served" != "$SHA" ]; then
-            echo "Staging serves ${served:-a deployment that names no commit}, not $SHA. Wait for staging's deployment of this commit and migrate staging (docs/runbooks/deploy.md §2), then start the release again."
-            exit 1
-          fi
-          if ! curl -fsS --max-time 30 -o /dev/null "$STAGING_SITE/api/v1/health/ready"; then
-            echo "Staging serves $SHA but is not ready (INCIDENTS §1). Release once staging is ready."
-            exit 1
-          fi
-          echo "Staging serves $SHA and is ready."
 
   release:
     name: Migrate and deploy production

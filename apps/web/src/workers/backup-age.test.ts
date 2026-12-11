@@ -32,12 +32,12 @@ describe('the age of the newest database copy (docs/05-database.md §10)', () =>
     ]);
   });
 
-  it('is fine up to 7 hours, late after, and missing with no copy in two days', async () => {
-    expect(await backupProblem(listing(hoursAgo(6.9)), 'production', NOW)).toEqual({
+  it('is fine up to 25 hours, late after, and missing with no copy in two days', async () => {
+    expect(await backupProblem(listing(hoursAgo(24.9)), 'production', NOW)).toEqual({
       problem: undefined,
       newest: 'backups/x.dump',
     });
-    expect(await backupProblem(listing(hoursAgo(7.1)), 'production', NOW)).toEqual({
+    expect(await backupProblem(listing(hoursAgo(25.1)), 'production', NOW)).toEqual({
       problem: 'late',
       newest: 'backups/x.dump',
     });

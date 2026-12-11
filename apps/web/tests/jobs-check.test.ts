@@ -104,13 +104,13 @@ describe('the age of the newest database copy in the same check (docs/05-databas
   const backupAlerts = (alerts: ReturnType<typeof memoryAlertSink>) =>
     alerts.alerts.filter((a) => a.fields.job === 'database-backup');
 
-  it('says nothing while the newest copy is under 7 hours old', async () => {
+  it('says nothing while the newest copy is under 25 hours old', async () => {
     const alerts = memoryAlertSink();
     const answer = await runJobsCheck({
       requestId: 'backup-age-1',
       keyValue: memoryKeyValue(),
       alerts,
-      backups: { listing: listing([{ key: 'a', at: at(2) }]), environment: 'production' },
+      backups: { listing: listing([{ key: 'a', at: at(24) }]), environment: 'production' },
     });
     // Every database job, and the newest copy's age.
     expect(answer.jobs).toBe(DATABASE_JOBS.length + 1);
@@ -120,14 +120,14 @@ describe('the age of the newest database copy in the same check (docs/05-databas
   it('tells the owner once per newest copy when it is late, and when there is none', async () => {
     const keyValue = memoryKeyValue();
     const alerts = memoryAlertSink();
-    const late = { listing: listing([{ key: 'a', at: at(8) }]), environment: 'production' };
+    const late = { listing: listing([{ key: 'a', at: at(26) }]), environment: 'production' };
     await runJobsCheck({ requestId: 'backup-age-2', keyValue, alerts, backups: late });
     await runJobsCheck({ requestId: 'backup-age-3', keyValue, alerts, backups: late });
     expect(backupAlerts(alerts)).toEqual([
       { name: 'job.problem', fields: { job: 'database-backup', problem: 'late' } },
     ]);
     // A later copy that is late again is a new problem.
-    const later = { listing: listing([{ key: 'b', at: at(7.5) }]), environment: 'production' };
+    const later = { listing: listing([{ key: 'b', at: at(25.5) }]), environment: 'production' };
     await runJobsCheck({ requestId: 'backup-age-4', keyValue, alerts, backups: later });
     expect(backupAlerts(alerts)).toHaveLength(2);
     const none = { listing: listing([]), environment: 'production' };

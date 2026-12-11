@@ -53,7 +53,7 @@ export interface JobsCheckOptions {
  * (`job.problem`, with the job and its state). Each problem is raised once per job, state and last
  * run, and again after a week while it lasts; the error behind a failure goes to the log, redacted,
  * never into the alert. Where the database is copied (production), the newest copy's age is
- * checked the same way (`database-backup`: `late` past 7 hours, `missing`, or `failed` when
+ * checked the same way (`database-backup`: `late` past 25 hours, `missing`, or `failed` when
  * the copies cannot be listed).
  */
 export async function runJobsCheck(options: JobsCheckOptions): Promise<JobsCheckWorkerResponse> {

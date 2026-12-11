@@ -1,15 +1,12 @@
-// Vercel's Ignored Build Step for the three projects (`ignoreCommand` in apps/web/vercel.json):
-// dev and staging build every push, and every other build, production's above all, builds only a
-// commit an approved release has marked (the owner's decision of 15-10-2026;
-// docs/runbooks/deploy.md §2). The release workflow (.github/workflows/release.yml) tags the
-// commit `release-<run number>` once the owner has approved the run and production is migrated,
-// then starts the production project's deploy hook; a push to main, a preview of a branch or a
-// hook started without a release finds no tag and is skipped.
+// Vercel's Ignored Build Step (`ignoreCommand` in apps/web/vercel.json): a build runs only for a
+// commit an approved release has marked (the owner's decision of 15-10-2026; docs/runbooks/deploy.md
+// §2). There is no dev or staging project (the owner's decision of 11-12-2026), so every other
+// build, a push to main or a branch's preview, is skipped. The release workflow
+// (.github/workflows/release.yml) tags the commit `release-<run number>` once the owner has
+// approved the run and production is migrated, then starts the production project's deploy hook.
 //
-// The decision fails closed: only the dev and staging projects, named by their ids, build every
-// push, so a build whose variables are missing (the projects' "Automatically expose System
-// Environment Variables" turned off, or a project this file does not know) is held to the release
-// rule and skipped.
+// The decision fails closed: a build whose variables are missing (the project's "Automatically
+// expose System Environment Variables" turned off) names no commit to check and is skipped.
 //
 // Vercel runs the command in the project's root (apps/web) before installing anything, so this
 // file uses Node's own modules only and runs as TypeScript on the project's Node 24. It exits with
@@ -23,20 +20,9 @@ import { fileURLToPath } from 'node:url';
 export const BUILD = 10;
 export const SKIP = 0;
 
-/**
- * The projects that build every push, by their Vercel project ids (team `shakti-prime`, read
- * 17-10-2026). A project not listed here deploys only what a release approved.
- */
-export const EVERY_PUSH_PROJECTS: ReadonlyMap<string, string> = new Map([
-  ['prj_rmw38jC3rQBoutoZr45POcwpZ4xA', 'dev'],
-  ['prj_kNsR2Yw3Nw3DY5Tl5qSAQl6AKi6c', 'staging'],
-]);
-
 /** The repository whose release tags a release build is checked against (DECISIONS, 15-10-2026). */
 export const RELEASE_REPOSITORY = 'techaust/shakti_prime';
 
-/** The production project's domain (DECISIONS, 15-10-2026). */
-export const PRODUCTION_HOST = 'shaktiprime.com';
 const COMMIT = /^[0-9a-f]{40}$/;
 const NAME = /^[A-Za-z0-9_.-]+$/;
 const RELEASE_TAG = /^refs\/tags\/release-[0-9]+(\^\{\})?$/;
@@ -52,38 +38,9 @@ export interface Decision {
 /** The commits the repository's release tags point at, read with `git ls-remote`. */
 export type ReleasedCommits = (repository: string) => ReadonlySet<string>;
 
-function hostOf(value: string | undefined): string {
-  return (value ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/[/:].*$/, '');
-}
-
-/**
- * Signs of production beside the project id: its own name (`BOS_ENVIRONMENT`, set on its
- * Production target) or the domain Vercel serves it at (`VERCEL_PROJECT_PRODUCTION_URL`). Either
- * one holds a build to the release rule even under a dev or staging id.
- */
-export function looksLikeProduction(env: Env): boolean {
-  const host = hostOf(env.VERCEL_PROJECT_PRODUCTION_URL);
-  return (
-    env.BOS_ENVIRONMENT === 'production' ||
-    host === PRODUCTION_HOST ||
-    host.endsWith(`.${PRODUCTION_HOST}`)
-  );
-}
-
 export function decide(env: Env, released: ReleasedCommits): Decision {
-  const everyPush = EVERY_PUSH_PROJECTS.get(env.VERCEL_PROJECT_ID ?? '');
-  if (everyPush !== undefined && !looksLikeProduction(env)) {
-    return { build: true, reason: `${everyPush} builds every push` };
-  }
   if (env.VERCEL_ENV !== 'production') {
-    return {
-      build: false,
-      reason: 'outside dev and staging only a release builds, and a release builds production',
-    };
+    return { build: false, reason: 'only a release builds, and a release builds production' };
   }
   if (env.VERCEL_GIT_COMMIT_REF !== 'main') {
     return { build: false, reason: 'a release builds main only' };
