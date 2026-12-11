@@ -79,6 +79,10 @@ overrides:
   # exceljs pins uuid 8, below the fix for GHSA-w5hq-g745-h8pq; 11.x keeps the CommonJS build
   # exceljs requires, and exceljs calls only v4.
   'exceljs>uuid': ^11.1.1
+  # exceljs pins unzipper 0.10, below the fix for GHSA-2756-j7rr-9464 (Zip Slip in Extract); its
+  # streaming reader calls only Parse({ forceStream }), which 0.12 keeps, and the imports' and the
+  # salary sheet's tests read real workbooks through it.
+  'exceljs>unzipper': ^0.12.4
   # WatermelonDB 0.28.0 (the field app, ADR 0012) pins an @babel/runtime with GHSA-968p-4wvh-cqc8;
   # the patched 7.x line is a drop-in for its generated helpers.
   '@nozbe/watermelondb>@babel/runtime': ^7.28.6
