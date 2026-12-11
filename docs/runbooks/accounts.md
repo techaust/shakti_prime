@@ -5,11 +5,11 @@ Every outside service the system uses: what exists, on which plan and in which r
 Every account is held in the group's name, and the owner has full access to each (workshop ACC-2, [client actions](../13-client-packs/client-actions.md) item 13; [DECISIONS](../11-decisions.md), 15-10-2026). Secrets for these services never go in the repository or a chat; [DEPLOY](deploy.md) says where each one is set and how it is rotated.
 
 ## Production's stack and monthly budget
-The owner's decision of 11-12-2026 ([DECISIONS](../11-decisions.md)): production runs on these services only, for about ₹7,000 to ₹8,000 a month at ₹88 a dollar. Calls, WhatsApp messages and voice are paid by use and are outside it, as are dev and staging. Prices are list prices read on 11-12-2026, to confirm on each vendor's page.
+The owner's decisions of 11-12-2026 ([DECISIONS](../11-decisions.md)): production runs on these services only, for about ₹7,000 to ₹8,000 a month at ₹88 a dollar; there are no dev or staging environments, and every account is emptied and production set up afresh. Calls, WhatsApp messages and voice are paid by use and are outside it. The table under *In use* below describes the accounts before that cleanup. Prices are list prices read on 11-12-2026, to confirm on each vendor's page.
 
 | # | Service | What it does | Plan and settings | A month |
 |---|---|---|---|---|
-| 1 | Vercel | The web app, functions in `bom1` | Pro, one seat, usage inside the $20 credit; dev and staging build only `main`, production only a release (`apps/web/scripts/vercel-ignore.ts`) | about ₹1,760 |
+| 1 | Vercel | The web app, functions in `bom1` | Pro, one seat, usage inside the $20 credit; one project, production, which builds only a release (`apps/web/scripts/vercel-ignore.ts`) | about ₹1,760 |
 | 2 | Supabase | Postgres with row-level security; Realtime for the call screen | Pro with Small compute (2 GB); Supabase's daily backups kept 7 days; no point-in-time recovery | about ₹2,640 to ₹2,900 |
 | 3 | Upstash Redis | Sign-in lockouts, rate limits, event claims | Pay as you go, Mumbai, with a monthly budget limit | about ₹180 to ₹530 |
 | 4 | Upstash QStash | Outbox events to the workers; the schedules | Pay as you go | about ₹260 to ₹530 |

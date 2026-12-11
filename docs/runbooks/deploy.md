@@ -3,6 +3,7 @@
 How the BOS reaches dev, staging and production: the outside services, the database and its secrets, every deploy, the first sign-in and secret rotation. Each step names who does it.
 - Which environments exist and their addresses: [STATUS](../10-status.md#hosted-environments). Plans, regions and bills of every service: [accounts](accounts.md).
 - What to do when something breaks: [INCIDENTS](incidents.md). File storage and mail on AWS: [files-setup](files-setup.md).
+- There are no dev or staging environments since 11-12-2026 ([DECISIONS](../11-decisions.md)): their projects are deleted, steps below that name them no longer apply, and production, set up afresh from §1, changes only through §2's release.
 - Production changes only through a release the owner starts and approves (§2 step 10, the owner's decision of 15-10-2026); its GitHub environment, deploy hook, branch rule and backup are set up once, in §1 steps 4, 9 and 10.
 
 ## Contents

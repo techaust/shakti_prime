@@ -5,6 +5,8 @@ description: Migrate and check the hosted dev and staging environments of Shakti
 
 # Migrate dev, then staging
 
+**Not in use since 11-12-2026:** there are no dev or staging environments ([DECISIONS](../../../docs/11-decisions.md)). After a merge nothing hosted is migrated; production's migrations run only in a release the owner approves ([DEPLOY §2](../../../docs/runbooks/deploy.md#2-every-deploy) step 10).
+
 **On the PC or in the cloud** ([hybrid §1](../../../docs/runbooks/hybrid.md#1-what-runs-where)): the workflow runs with `gh` from either; the migration count of step 3 needs the Supabase connection, which exists only on the PC, so on a cloud day the workflow's `db:verify` is the check. The scope of the owner's standing go-ahead is its row in `docs/11-decisions.md`; every other hosted change asks the owner first.
 
 1. **Only after** the merged pull request's CI run on `main` is green.

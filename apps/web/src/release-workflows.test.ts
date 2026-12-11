@@ -61,9 +61,6 @@ const SHA = '485a43eb0c1f6d2e9b7a3c5d8e1f2a4b6c9d0e7f';
 const EARLIER = 'ad0e3d2e0a1b2c3d4e5f60718293a4b5c6d7e8f9';
 const OLDER = 'fe9d5fff0a1b2c3d4e5f60718293a4b5c6d7e8f9';
 const STRAY = '93d9ceaf0a1b2c3d4e5f60718293a4b5c6d7e8f9';
-/** Two trees of `packages/db/migrations`: the same migrations, or a migration added or changed. */
-const MIGRATIONS = '5b1e07c2d4f6a8b0c2e4f6a8b0c2d4e6f8a0b2c4';
-const CHANGED = '7d3f29e4f6a8b0c2e4f6a8b0c2d4e6f8a0b2c4d6';
 
 /**
  * Stand-ins for `gh`, `curl`, `jq` and `sleep`, as shell functions ahead of a step's script, so no
@@ -305,63 +302,16 @@ describe('the release workflow', () => {
     );
   });
 
-  it('releases only what staging was migrated to first', () => {
-    const text = script(RELEASE, 'Staging is migrated to this commit');
-    const step = faked(RELEASE, 'Staging is migrated to this commit');
-    const given = {
-      SHA,
-      REPO: 'techaust/shakti_prime',
-      FAKE_RUNS: `12 ${EARLIER}\n11 ${OLDER}`,
-      FAKE_STAGED: '12',
-      FAKE_BASE: EARLIER,
-      FAKE_COMPARE: 'ahead 4',
-      FAKE_TREES: `${SHA} ${MIGRATIONS}\n${EARLIER} ${MIGRATIONS}\n${OLDER} ${MIGRATIONS}`,
-    };
-    // Migrated from this commit, or from an earlier one with the same migrations.
-    const same = { FAKE_RUNS: `12 ${SHA}`, FAKE_BASE: SHA, FAKE_COMPARE: 'identical 0' };
-    expect(bash(step, { ...given, ...same })).toBe(0);
-    const earlier = run(step, given);
-    expect(earlier.status).toBe(0);
-    expect(earlier.stdout).toContain(
-      `Staging was migrated from ${EARLIER}, which has the migrations`,
-    );
-    // The newest run migrated dev only: the one before it decides.
-    expect(bash(step, { ...given, FAKE_STAGED: '11', FAKE_BASE: OLDER })).toBe(0);
-    // More files changed than GitHub's comparison lists (300), none of them a migration.
-    const many = run(step, { ...given, FAKE_COMPARE: 'ahead 1250' });
-    expect(many.status).toBe(0);
-    expect(many.stdout).toContain(`Staging was migrated from ${EARLIER}`);
-    expect(text).not.toContain('.files');
-    // Staging never migrated from main.
-    expect(bash(step, { ...given, FAKE_RUNS: '' })).toBe(1);
-    expect(bash(step, { ...given, FAKE_STAGED: '' })).toBe(1);
-    // A migration added, changed or removed since, with few files changed or many.
-    const moved = `${SHA} ${CHANGED}\n${EARLIER} ${MIGRATIONS}`;
-    for (const compare of ['ahead 1', 'ahead 1250']) {
-      const changed = run(step, { ...given, FAKE_TREES: moved, FAKE_COMPARE: compare });
-      expect(changed.status).toBe(1);
-      expect(changed.stdout).toContain(
-        `The migrations changed since staging was last migrated (from ${EARLIER}). Migrate staging to this commit first`,
-      );
-    }
-    // Staging's commit, or this one, cannot be read: the release stops.
-    for (const trees of [`${SHA} ${MIGRATIONS}`, `${EARLIER} ${MIGRATIONS}`, '']) {
-      const unread = run(step, { ...given, FAKE_TREES: trees });
-      expect(unread.status).toBe(1);
-      expect(unread.stdout).toContain(
-        `The migrations of ${EARLIER}, which staging was last migrated from, or of ${SHA} could not be read. Migrate staging to this commit first`,
-      );
-    }
-    // Migrated from a commit that is not an earlier one of this.
-    expect(bash(step, { ...given, FAKE_COMPARE: 'behind 2' })).toBe(1);
-    expect(bash(step, { ...given, FAKE_COMPARE: 'diverged 3' })).toBe(1);
-    // GitHub did not answer the comparison.
-    const unanswered = run(step, { ...given, FAKE_BASE: OLDER });
-    expect(unanswered.status).toBe(1);
-    expect(unanswered.stdout).toContain(`which is not an earlier commit of ${SHA}`);
-    expect(job(RELEASE, 'check')).toMatch(/\n {6}actions: read\n {6}contents: read\n/);
-    // Fifteen runs of the step, each a shell, which is slow on Windows under load.
-  }, 120_000);
+  it('checks main and CI before approval, and waits on no other environment', () => {
+    const check = job(RELEASE, 'check');
+    expect(check).toContain('- name: Only from main');
+    expect(check).toContain('- name: CI passed on this commit');
+    // There is no dev or staging environment (DECISIONS, 11-12-2026): a release's migrations run
+    // on CI's fresh databases, then on production.
+    expect(RELEASE).not.toContain('STAGING_SITE');
+    expect(check).not.toMatch(/- name: Staging/);
+    expect(check).toMatch(/\n {6}actions: read\n {6}contents: read\n/);
+  });
 
   it('notes what production serves before the deploy, and an unreleased commit', () => {
     const step = faked(RELEASE, 'What production serves now');
