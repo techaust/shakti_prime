@@ -503,6 +503,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
   'field.device.revoke': { id: newId() },
+  // SR1 hardening: a person's own sign-ins
+  'profile.session.end': { sessionId: newId() },
+  'profile.phone.sign_out': { id: newId() },
   // D2 dispatch: making, picking, readying, recording the e-way bill of, sending, delivering and
   // cancelling a dispatch are people's work at the hub and in Accounts.
   'inventory.dispatch.create': {

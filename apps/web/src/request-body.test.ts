@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { declaredTooLarge, readTextWithin } from './request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from './request-body';
 
 const URL_ = 'http://localhost/api/v1/workers/outbox/publish';
 
@@ -65,5 +65,36 @@ describe('readTextWithin', () => {
 
     const lying = streamed(['x'.repeat(40), 'y'.repeat(40)], { 'content-length': '2' });
     await expect(readTextWithin(lying, 64)).resolves.toBeUndefined();
+  });
+});
+
+describe('refuseNonJson (SR1-L9)', () => {
+  const withType = (type?: string) =>
+    new Request(URL_, {
+      method: 'POST',
+      headers: type === undefined ? {} : { 'content-type': type },
+      body: '{}',
+    });
+
+  it('lets JSON through, with any parameters and in any case', () => {
+    expect(refuseNonJson(withType('application/json'), 'r-1')).toBeUndefined();
+    expect(refuseNonJson(withType('application/json; charset=utf-8'), 'r-1')).toBeUndefined();
+    expect(refuseNonJson(withType(' Application/JSON ;charset=UTF-8'), 'r-1')).toBeUndefined();
+  });
+
+  it('answers 415 with the envelope for any other type, or none', async () => {
+    for (const type of [undefined, 'text/plain', 'application/jsonx', 'multipart/form-data', '']) {
+      const refused = refuseNonJson(withType(type), 'r-415');
+      expect(refused?.status).toBe(415);
+      expect(refused?.headers.get('content-disposition')).toBe('attachment');
+      expect(refused?.headers.get('x-request-id')).toBe('r-415');
+      expect(await refused?.json()).toMatchObject({
+        error: {
+          code: 'validation_failed',
+          requestId: 'r-415',
+          details: { reason: 'content_type_not_json' },
+        },
+      });
+    }
   });
 });

@@ -82,13 +82,20 @@ describe('users and sessions are written for the companies of the request only (
     }
   });
 
-  it('a caller without admin.users.write is refused as before, with no error', async () => {
+  it('a caller without admin.users.write is refused as before', async () => {
     const gm = principalFor('general_manager', [1, 2]);
     expect(await changed(gm, suspend(onlyOne.id))).toBe(0);
     expect(await changed(gm, revoke(onlyOneSession))).toBe(0);
     const self = principalFor('accounts', [1], { id: onlyOne.id });
     expect(await changed(self, rename(onlyOne.id))).toBe(0);
-    expect(await changed(self, revoke(onlyOneSession))).toBe(0);
+    // A person ends their own session only as signed out by them (SR1-L1, `sessions_end_own`);
+    // the administrators' reason breaks that policy's check.
+    await expect(changed(self, revoke(onlyOneSession))).rejects.toSatisfy(
+      (e: unknown) =>
+        e instanceof Error &&
+        e.cause instanceof Error &&
+        e.cause.message.includes('row-level security policy'),
+    );
   });
 
   it('own-row paths still work: an administrator’s own row, and the theme and contrast definers', async () => {

@@ -22,7 +22,7 @@ import { generateBackupCodes } from './backup-codes';
 import { ADDRESS_OPTIONS, clientAddress } from './client-address';
 import type { AuthDeps } from './deps';
 import { withoutPersonFields } from './library-log';
-import { mailTranslator } from './mail-copy';
+import { accountChangeMail, mailTranslator, type AccountChange } from './mail-copy';
 import { authDeviceStore } from './mobile-devices';
 import { addressKey, countRequest, type CapRule } from './request-cap';
 import {
@@ -50,6 +50,8 @@ const SIGN_OUT_PATH = '/sign-out';
 const VERIFY_TOTP_PATH = '/two-factor/verify-totp';
 const VERIFY_BACKUP_PATH = '/two-factor/verify-backup-code';
 const CHANGE_PASSWORD_PATH = '/change-password';
+/** The current password checked before a sign-in is signed out (Settings › Profile, SR1-L1). */
+const VERIFY_PASSWORD_PATH = '/verify-password';
 const ENABLE_TWO_FACTOR_PATH = '/two-factor/enable';
 const BACKUP_CODES_PATH = '/two-factor/generate-backup-codes';
 
@@ -61,6 +63,7 @@ const BACKUP_CODES_PATH = '/two-factor/generate-backup-codes';
 const SESSION_EVENTS: Readonly<Record<string, AuthEvent['event']>> = {
   [SIGN_OUT_PATH]: 'auth.sign_out',
   [CHANGE_PASSWORD_PATH]: 'auth.password.change',
+  [VERIFY_PASSWORD_PATH]: 'auth.password.verify',
   [ENABLE_TWO_FACTOR_PATH]: 'auth.two_factor.enable',
   [BACKUP_CODES_PATH]: 'auth.backup_codes.regenerate',
   [VERIFY_TOTP_PATH]: 'auth.two_factor.verify',
@@ -144,7 +147,7 @@ const RATE_LIMIT_RULES: Record<string, CapRule> = {
   [RESET_REQUEST_PATH]: { window: 15 * 60, max: 3 },
   [RESET_PATH]: { window: 15 * 60, max: 30 },
   [CHANGE_PASSWORD_PATH]: { window: 60, max: 5 },
-  '/verify-password': { window: 60, max: 5 },
+  [VERIFY_PASSWORD_PATH]: { window: 60, max: 5 },
   [ENABLE_TWO_FACTOR_PATH]: { window: 60, max: 5 },
   '/two-factor/disable': { window: 60, max: 5 },
 };
@@ -186,7 +189,17 @@ export interface CreateAuthOptions {
   secureCookies?: boolean;
   /** Defaults to production. Tests switch it on to prove the caps. */
   rateLimit?: boolean;
+  /** How long an answer waits for a sign-in details mail; tests shorten it. */
+  accountMailTimeoutMs?: number;
 }
+
+/**
+ * The longest an answer waits for the mail about a change to the person's sign-in details
+ * (SR1-M2). The SES client sets no time limit of its own, so this bounds the wait: past it the
+ * answer goes out, the send carries on through `AuthDeps.background`, and the wait is logged as
+ * `auth.mail_failed`; the send's end is logged too (`auth.mail_sent_late` or `auth.mail_failed`).
+ */
+export const ACCOUNT_MAIL_TIMEOUT_MS = 5_000;
 
 /**
  * The Better Auth instance (docs/03-roadmap-appendix/backend-weeks-3-5.md §2.2): email and password with
@@ -202,6 +215,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
   const production = process.env.NODE_ENV === 'production';
   const secure = options.secureCookies ?? production;
   const capsOn = options.rateLimit ?? production;
+  const mailTimeoutMs = options.accountMailTimeoutMs ?? ACCOUNT_MAIL_TIMEOUT_MS;
 
   const tooMany = (retryAfter: number | undefined) =>
     new APIError(
@@ -353,10 +367,67 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
   const audit = (e: AuthEvent) => recordAuthEvent(e, log);
 
   /**
+   * Tells a person their own sign-in details changed (SR1-M2): called once the change is stored,
+   * from the after hook or `onPasswordReset`, never before. A failed send is logged and never
+   * fails the request, since the change has already happened.
+   */
+  async function notifyAccountChange(
+    userId: string | undefined,
+    kind: AccountChange,
+  ): Promise<void> {
+    if (userId === undefined) return;
+    try {
+      const u = authSchema.users;
+      const [user] = await authDb()
+        .select({ name: u.name, email: u.email })
+        .from(u)
+        .where(eq(u.id, userId))
+        .limit(1);
+      if (!user) return;
+      const sent = deps.mailer.send(accountChangeMail(kind, user, deps.now()));
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => {
+          resolve('late');
+        }, mailTimeoutMs);
+      });
+      try {
+        if ((await Promise.race([sent, late])) === 'late') {
+          log.log('error', 'auth.mail_failed', {
+            kind,
+            error: new Error('the mail took too long'),
+          });
+          // The send carries on after the answer, kept alive by the host (`after()` in a request,
+          // so a Vercel function is not frozen with it), and how it ends is logged.
+          const settled = sent.then(
+            () => {
+              log.log('info', 'auth.mail_sent_late', { kind });
+            },
+            (error: unknown) => {
+              log.log('error', 'auth.mail_failed', { kind, error });
+            },
+          );
+          deps.background?.(settled);
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (error) {
+      log.log('error', 'auth.mail_failed', { kind, error });
+    }
+  }
+
+  /**
    * The person behind a request, found in the before hook and read in the after hook. Better Auth
    * hands both hooks the same request headers, so they key the lookup; it is gone with the request.
    */
   const requestActors = new WeakMap<Headers, string>();
+
+  /**
+   * Code checks made by a signed-in person who has no authenticator app yet: the first code from
+   * a new app, which sets it up. Marked in the before hook, read in the after hook (SR1-M2).
+   */
+  const enrolments = new WeakSet<Headers>();
 
   /** Better Auth's code for a refused request, recorded instead of its message. */
   const errorCodeOf = (e: APIError): string =>
@@ -436,13 +507,18 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         verify: ({ hash: stored, password }) => verify(stored, password),
       },
       // The first password set through an invite link activates the user. A reset ends every
-      // website session (above) and signs every phone of the person out with them.
+      // website session (above) and signs every phone of the person out with them. Better Auth
+      // calls this once the new password is stored; a reset (not the first password of an
+      // invitation) is then mailed to the person (SR1-M2).
       onPasswordReset: async ({ user }) => {
         await authDb()
           .update(authSchema.users)
           .set({ status: 'active', emailVerified: true })
           .where(and(eq(authSchema.users.id, user.id), eq(authSchema.users.status, 'invited')));
         await authDeviceStore.signOutEverywhere(user.id, 'password_changed', deps.now());
+        if ((user as { status?: unknown }).status !== 'invited') {
+          await notifyAccountChange(user.id, 'passwordReset');
+        }
       },
       sendResetPassword: async ({ user, url, token }) => {
         const v = authSchema.auth_verifications;
@@ -530,6 +606,12 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
               ? await secondFactorUserId(ctx)
               : (await getSessionFromCtx(ctx).catch(() => null))?.user.id;
           if (actorId !== undefined) requestActors.set(ctx.headers, actorId);
+        }
+        if (ctx.headers !== undefined && ctx.path === VERIFY_TOTP_PATH) {
+          const session = await getSessionFromCtx(ctx).catch(() => null);
+          const enabled = (session?.user as { twoFactorEnabled?: unknown } | undefined)
+            ?.twoFactorEnabled;
+          if (session && enabled !== true) enrolments.add(ctx.headers);
         }
         if (ctx.headers !== undefined && ctx.path === RESET_PATH) {
           // The link names its person only until it is used, so it is read before the endpoint.
@@ -711,6 +793,14 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
           (ctx.body as { revokeOtherSessions?: unknown } | undefined)?.revokeOtherSessions === true
         ) {
           await authDeviceStore.signOutEverywhere(actorId, 'password_changed', deps.now());
+        }
+        if (!failed) {
+          if (ctx.path === CHANGE_PASSWORD_PATH)
+            await notifyAccountChange(actorId, 'passwordChanged');
+          if (ctx.path === BACKUP_CODES_PATH) await notifyAccountChange(actorId, 'backupCodesNew');
+          if (ctx.path === VERIFY_TOTP_PATH && ctx.headers && enrolments.has(ctx.headers)) {
+            await notifyAccountChange(actorId, 'authenticatorSetUp');
+          }
         }
         if (verifying && !failed) {
           const user = ctx.context.newSession?.user;
