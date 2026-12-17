@@ -157,7 +157,7 @@ export const SetItemVendorInput = z
   })
   .strict()
   .refine((v) => v.supplies || !v.isPreferred, {
-    message: 'a vendor that does not supply the item is not its preferred vendor',
+    error: 'a vendor that does not supply the item is not its preferred vendor',
     path: ['isPreferred'],
   });
 export type SetItemVendorInput = z.input<typeof SetItemVendorInput>;

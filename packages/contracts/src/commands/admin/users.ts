@@ -19,7 +19,7 @@ const EntityRolesInput = z
   .min(1)
   .max(32)
   .refine((rows) => new Set(rows.map((r) => r.entityId)).size === rows.length, {
-    message: 'one role per entity',
+    error: 'one role per entity',
   });
 
 /**

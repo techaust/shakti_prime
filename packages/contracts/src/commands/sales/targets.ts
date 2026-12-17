@@ -26,7 +26,7 @@ export const TargetValueSchema = z
   .min(0)
   .max(TARGET_VALUE_MAX)
   .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, {
-    message: 'at most two decimals',
+    error: 'at most two decimals',
   });
 
 /**

@@ -121,7 +121,7 @@ export const SetSerialDcrCertificateInput = z
       .array(IdSchema)
       .min(1)
       .max(DCR_SERIALS_MAX)
-      .refine((list) => new Set(list).size === list.length, { message: 'each serial once' }),
+      .refine((list) => new Set(list).size === list.length, { error: 'each serial once' }),
     certificateNo: DcrCertificateNoSchema,
     reason: z.string().trim().min(3).max(300),
   })

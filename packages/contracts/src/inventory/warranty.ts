@@ -50,7 +50,7 @@ export const RaiseWarrantyClaimInput = z
   })
   .strict()
   .refine((v) => v.accountId !== undefined || v.serialId !== undefined, {
-    message: 'a customer or a serial',
+    error: 'a customer or a serial',
     path: ['accountId'],
   });
 export type RaiseWarrantyClaimInput = z.input<typeof RaiseWarrantyClaimInput>;
@@ -104,7 +104,7 @@ export type RaiseWarrantyRmaInput = z.input<typeof RaiseWarrantyRmaInput>;
 
 /** A supplier's credit: a positive amount in rupees and paise. */
 export const SupplierCreditSchema = MoneySchema.refine((v) => Number(v) > 0, {
-  message: 'more than zero',
+  error: 'more than zero',
 });
 
 /**

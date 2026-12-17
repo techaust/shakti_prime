@@ -62,7 +62,7 @@ export const LeadRescoreWorkerBody = z
   })
   .strict()
   .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
-    message: 'a lead to start after belongs to a company',
+    error: 'a lead to start after belongs to a company',
     path: ['afterId'],
   });
 export type LeadRescoreWorkerBody = z.infer<typeof LeadRescoreWorkerBody>;
@@ -87,7 +87,7 @@ export const DuplicateScanWorkerBody = z
   })
   .strict()
   .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
-    message: 'a customer to start after belongs to a company',
+    error: 'a customer to start after belongs to a company',
     path: ['afterId'],
   });
 export type DuplicateScanWorkerBody = z.infer<typeof DuplicateScanWorkerBody>;
@@ -195,7 +195,7 @@ export const OrchestratorScanWorkerBody = z
   })
   .strict()
   .refine((b) => (b.after === undefined && b.scanned === undefined) || b.entityId !== undefined, {
-    message: 'a project to start after belongs to a company',
+    error: 'a project to start after belongs to a company',
     path: ['after'],
   });
 export type OrchestratorScanWorkerBody = z.infer<typeof OrchestratorScanWorkerBody>;
@@ -266,7 +266,7 @@ export const PaymentRemindersWorkerBody = z
   })
   .strict()
   .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
-    message: 'a milestone to start after belongs to a company',
+    error: 'a milestone to start after belongs to a company',
     path: ['afterId'],
   });
 export type PaymentRemindersWorkerBody = z.infer<typeof PaymentRemindersWorkerBody>;
@@ -302,7 +302,7 @@ export const LeadAnonymiseWorkerBody = z
   })
   .strict()
   .refine((b) => b.after === undefined || b.entityId !== undefined, {
-    message: 'work left over belongs to a company',
+    error: 'work left over belongs to a company',
     path: ['after'],
   });
 export type LeadAnonymiseWorkerBody = z.infer<typeof LeadAnonymiseWorkerBody>;
@@ -369,7 +369,7 @@ export const NotificationScanWorkerBody = z
   })
   .strict()
   .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
-    message: 'work left over belongs to a company',
+    error: 'work left over belongs to a company',
     path: ['afterId'],
   });
 export type NotificationScanWorkerBody = z.infer<typeof NotificationScanWorkerBody>;

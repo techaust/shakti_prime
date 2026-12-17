@@ -61,12 +61,12 @@ export const OrderLineInput = z
     itemId: IdSchema.optional(),
     kitId: IdSchema.optional(),
     qty: QuantitySchema.refine((qty) => Number(qty) <= QUOTE_MAX_QTY, {
-      message: 'quantity above the most one line takes',
+      error: 'quantity above the most one line takes',
     }),
   })
   .strict()
   .refine((line) => (line.itemId === undefined) !== (line.kitId === undefined), {
-    message: 'a line is an item or a kit',
+    error: 'a line is an item or a kit',
   });
 export type OrderLineInput = z.input<typeof OrderLineInput>;
 
@@ -133,11 +133,11 @@ export const RecordDealerOutstandingInput = z
   })
   .strict()
   .refine((v) => (v.oldestUnpaidInvoiceDate === null) === (v.oldestUnpaidInvoiceNo === null), {
-    message: 'an unpaid invoice comes with its date',
+    error: 'an unpaid invoice comes with its date',
     path: ['oldestUnpaidInvoiceNo'],
   })
   .refine((v) => v.oldestUnpaidInvoiceDate === null || v.oldestUnpaidInvoiceDate <= v.asOf, {
-    message: 'an invoice is not dated after the figure it is part of',
+    error: 'an invoice is not dated after the figure it is part of',
     path: ['oldestUnpaidInvoiceDate'],
   });
 export type RecordDealerOutstandingInput = z.input<typeof RecordDealerOutstandingInput>;

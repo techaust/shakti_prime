@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type * as AuditSinkModule from '../audit/sink';
 import type * as OutboxSinkModule from '../outbox/sink';
 import { memoryLogger } from '../ports/logger';
-import { defineCommand, type AnyCommand } from './define-command';
+import { defineCommand } from './define-command';
 import { executeCommand, executeQuery } from './execute';
 import { allowTestCommand, commands, getCommand, isRegistered } from './registry';
 import type { Clock } from './timing';
@@ -127,7 +127,7 @@ describe('the registry and its commands are frozen (audit ARCH-1)', () => {
     expect(() => {
       (echo as { permission: string }).permission = 'admin.users.write';
     }).toThrow(TypeError);
-    expect(isRegistered(echo as unknown as AnyCommand)).toBe(true);
+    expect(isRegistered(echo)).toBe(true);
     expect(commands['crm.lead.create']).toBe(getCommand('crm.lead.create'));
   });
 });

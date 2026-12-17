@@ -303,18 +303,18 @@ export const SetNotificationSettingsInput = z
       .array(NoticePreferenceDto)
       .max(NOTICE_TYPES.length)
       .refine((list) => new Set(list.map((t) => t.type)).size === list.length, {
-        message: 'each kind of notice once',
+        error: 'each kind of notice once',
       }),
     quietFrom: QuietTimeSchema.nullable(),
     quietTo: QuietTimeSchema.nullable(),
   })
   .strict()
   .refine((v) => (v.quietFrom === null) === (v.quietTo === null), {
-    message: 'quiet_hours_incomplete',
+    error: 'quiet_hours_incomplete',
     path: ['quietTo'],
   })
   .refine((v) => v.quietFrom === null || v.quietFrom !== v.quietTo, {
-    message: 'quiet_hours_empty',
+    error: 'quiet_hours_empty',
     path: ['quietTo'],
   });
 export type SetNotificationSettingsInput = z.infer<typeof SetNotificationSettingsInput>;
@@ -358,7 +358,7 @@ export function isPushServiceEndpoint(value: string): boolean {
 const PushEndpointSchema = z
   .string()
   .max(1000)
-  .refine(isPushServiceEndpoint, { message: 'push_service_unknown' });
+  .refine(isPushServiceEndpoint, { error: 'push_service_unknown' });
 const Base64Url = (min: number, max: number) =>
   z
     .string()
@@ -827,7 +827,7 @@ export const RouteEnquiryInput = z
   })
   .strict()
   .refine((v) => (v.existingAccountId === undefined) !== (v.phone === undefined), {
-    message: 'the customer or the number, one of them',
+    error: 'the customer or the number, one of them',
     path: ['existingAccountId'],
   });
 export type RouteEnquiryInput = z.infer<typeof RouteEnquiryInput>;

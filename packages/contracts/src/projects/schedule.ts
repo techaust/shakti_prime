@@ -173,7 +173,7 @@ export const SaveCrewInput = z
       .array(IdSchema)
       .min(1)
       .max(CREW_MEMBERS_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'each person once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'each person once' }),
     archived: z.boolean().default(false),
     /** Why the people joining are added over a clash with the crew's visits to come. */
     ...override,

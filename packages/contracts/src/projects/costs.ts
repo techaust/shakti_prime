@@ -19,7 +19,7 @@ export const CostQuantitySchema = z
   .string()
   .trim()
   .regex(/^\d{1,9}(\.\d{1,3})?$/)
-  .refine((q) => Number(q) > 0, { message: 'above zero' });
+  .refine((q) => Number(q) > 0, { error: 'above zero' });
 export type CostQuantity = z.infer<typeof CostQuantitySchema>;
 
 /** A reversal's quantity, the charge's negated. */
@@ -34,12 +34,12 @@ export const AddCostLineInput = z
     /** The contractor, for a contractor's charge only. */
     vendorId: IdSchema.nullable().default(null),
     quantity: CostQuantitySchema,
-    rate: MoneySchema.refine((r) => r !== '0.00', { message: 'above zero' }),
+    rate: MoneySchema.refine((r) => r !== '0.00', { error: 'above zero' }),
     note: z.string().trim().min(1).max(300).nullable().default(null),
   })
   .strict()
   .refine((v) => (v.kind === 'contractor') === (v.vendorId !== null), {
-    message: 'a contractor’s charge names the contractor, and only it',
+    error: 'a contractor’s charge names the contractor, and only it',
     path: ['vendorId'],
   });
 export type AddCostLineInput = z.input<typeof AddCostLineInput>;

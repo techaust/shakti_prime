@@ -62,13 +62,13 @@ export const RecordCopilotNoteInput = z
   .strict()
   .refine((i) => (i.kind === 'call_summary') === (i.providerCallId !== undefined), {
     path: ['providerCallId'],
-    message: 'call_summary_needs_call',
+    error: 'call_summary_needs_call',
   })
   .refine(
     (i) =>
       i.kind === 'call_summary' ||
       (i.suggestedDispositionId === undefined && Object.keys(i.fields).length === 0),
-    { path: ['kind'], message: 'brief_has_no_outcome' },
+    { path: ['kind'], error: 'brief_has_no_outcome' },
   );
 export type RecordCopilotNoteInput = z.input<typeof RecordCopilotNoteInput>;
 
@@ -120,7 +120,7 @@ export const RequestTemplateInput = z
   .strict()
   .refine((i) => (i.occasion === 'quote_expiry') === (i.quoteId !== undefined), {
     path: ['quoteId'],
-    message: 'quote_expiry_needs_quote',
+    error: 'quote_expiry_needs_quote',
   });
 export type RequestTemplateInput = z.infer<typeof RequestTemplateInput>;
 

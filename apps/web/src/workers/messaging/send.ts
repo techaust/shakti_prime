@@ -262,8 +262,7 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
       { name: 'messaging.send.facts' },
     );
     if (
-      again !== null &&
-      again.status === 'queued' &&
+      again?.status === 'queued' &&
       !again.sendAttempted &&
       again.optedOut &&
       !again.confirmation
