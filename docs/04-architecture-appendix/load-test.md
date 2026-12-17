@@ -1,5 +1,7 @@
 # Load test: 10,000 leads a day and 100 concurrent users
 
+**Staging is deleted, like every hosted environment** ([DECISIONS](../11-decisions.md), 17-12-2026): the runs below that name it wait for an environment on the new stack, and the addresses, project refs and workflow settings are changed to it first. The runs on a developer machine work as written.
+
 > **Summary.** The load test of NFR-02 against NFR-01's targets (PRD §5, BLUEPRINT §6.4 and §17), built in slice LT1 ([phase7 §4](../03-roadmap-appendix/phase7.md#4-slices-in-detail)) with question 1 as decided: k6, started by hand in a workflow against staging, with staging's database compute raised for the hours it runs, on the owner's yes before each run.
 > - **Built:** five scenarios (ingestion, callers working queues, quote and order creation, an import, ⌘K search) in `tools/load/`, a seed that reaches the volume through the domain commands and the import path (`tools/load/seed/`), and the workflow `.github/workflows/load-test.yml`.
 > - **Where each runs:** ingestion on a developer machine only (a `next start` with Cloudflare's test keys), the other four on staging, as the owner decided on 30-11-2026 ([§5](#5-limits)).

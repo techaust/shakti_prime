@@ -17,7 +17,7 @@ Generated from the code and this document by `pnpm db:docs`, with a unit test th
 10. [Backups and recovery](#10-backups-and-recovery)
 
 ## 1. Platform
-Supabase Postgres 17, extensions `pg_trgm` (migration 0003, in schema `public`), `btree_gist` (0006), `pg_cron` (0033) and `vector` (pgvector, 0121, in schema `public`, as `pg_trgm` is: DEPLOY §1); `pgcrypto` is created with the first migration that uses it. One database per environment, each its own Supabase project (dev, staging, production); the projects, plans and regions are in [accounts](runbooks/accounts.md). Connection through Supavisor in transaction mode; prepared statements disabled in the driver.
+Supabase Postgres 17, extensions `pg_trgm` (migration 0003, in schema `public`), `btree_gist` (0006), `pg_cron` (0033) and `vector` (pgvector, 0121, in schema `public`, as `pg_trgm` is: DEPLOY §1); `pgcrypto` is created with the first migration that uses it. One database per environment, each its own project; no hosted one exists (DECISIONS, 17-12-2026), and what each account holds is in [accounts](runbooks/accounts.md). Connection through Supavisor in transaction mode; prepared statements disabled in the driver.
 
 ## 2. Conventions
 | Concern | Rule |

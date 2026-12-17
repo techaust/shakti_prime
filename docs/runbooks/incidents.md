@@ -1,9 +1,11 @@
 # Incidents: what to do when something goes wrong
 
-Plain steps for the owner or the developer on duty, one section per kind of trouble. Each step names the screen or the page to open. The hosted environments are listed in [STATUS](../10-status.md#hosted-environments); how they are set up is in [DEPLOY](deploy.md). Nothing here changes a hosted environment without the owner's go-ahead.
+**Nothing is deployed** ([DECISIONS](../11-decisions.md), 17-12-2026; [STATUS](../10-status.md#hosted-environments)): every hosted environment is deleted, and new deployments start from nothing on the stack and in the accounts the owner chooses. A section about a site, its database, its jobs or its channels applies once one exists again; what concerns GitHub alone (§33, the agents' live check) still applies. The consoles, projects and addresses they name are the previous stack's, and the slice that sets the new deployment up brings them up to date.
+
+Plain steps for the owner or the developer on duty, one section per kind of trouble. Each step names the screen or the page to open. How an environment is set up is in [DEPLOY](deploy.md). Nothing here changes a hosted environment without the owner's go-ahead.
 
 **Who to tell.** When a step does not clear the trouble, or before anything is changed by hand, the owner tells the developer (Techaust) by phone or message with:
-- the site's address (dev or staging) and the time it started, in IST;
+- the site's address and the time it started, in IST;
 - the first red line: of the failed run, the deployment log, the Sentry alert or the page that failed, copied as it is, with its request id when it has one;
 - what was being done at the time, and what has been tried.
 
@@ -102,7 +104,7 @@ Production has two ways back ([DATABASE §10](../05-database.md#10-backups-and-r
 - **The copies stopped** (Sentry's `job.problem` with the job `database-backup`: `late`, `missing` or `failed`): open AWS › CodeBuild › `shakti-prime-production-backup` › **Build history** and the newest failed build's log. A line about the secret or its address means the backup login's password or address changed: run `tools/secrets/set-backup-login.ps1` again ([DEPLOY §1](deploy.md#1-before-the-first-deploy-once-per-environment) step 9). No build at all for hours means the schedule stopped: EventBridge › Rules › `shakti-prime-production-backup` must be *Enabled*. `failed` with builds succeeding means production's app user cannot list the bucket (the backup stack's `AppListsCopiesPolicy`). Then **Start build**, and tell the developer if it fails twice.
 
 ## 7. A paused Supabase project
-Dev and staging run on Supabase's free plan, which pauses a project that has seen no activity for a while ([accounts](accounts.md#in-use)).
+Supabase's Free plan pauses a project that has seen no activity for a while ([accounts](accounts.md#in-use)).
 - **What fails while it is paused:** `/api/v1/health` still answers 200, but `/api/v1/health/ready` answers 503 (the database, the auth database and the outbox checks); nobody can sign in, every screen behind sign-in fails, the QStash schedule's calls to the publisher fail, and Sentry may report the errors. Nothing is lost: the data stays in the paused project.
 1. Open supabase.com › organisation *Shakti Prime* › the project (`shakti-prime-dev` or `shakti-prime-staging`). A paused project says so on its page.
 2. Press **Restore project** and wait until the dashboard shows the project as healthy (usually a few minutes).
