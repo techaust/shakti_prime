@@ -197,6 +197,6 @@ export const ImportReconciliationDto = z
       r.rowsIn === r.fileRows &&
       r.created + r.attached + r.skipped + r.refused + r.waiting + r.undone === r.rowsIn &&
       r.refusedByReason.reduce((sum, x) => sum + x.rows, 0) === r.refused,
-    { message: 'the counts do not add up to the rows of the file' },
+    { error: 'the counts do not add up to the rows of the file' },
   );
 export type ImportReconciliationDto = z.infer<typeof ImportReconciliationDto>;

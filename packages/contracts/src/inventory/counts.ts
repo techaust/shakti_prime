@@ -67,7 +67,7 @@ const IdList = z
   .array(IdSchema)
   .min(1)
   .max(200)
-  .refine((list) => new Set(list).size === list.length, { message: 'each once' });
+  .refine((list) => new Set(list).size === list.length, { error: 'each once' });
 
 /** Start a count of one company's stock in one hub (`inventory.stock.adjust`). */
 export const StartStockCountInput = z
@@ -83,7 +83,7 @@ export const StartStockCountInput = z
     (v) =>
       (v.scope === 'bins') === (v.binIds !== undefined) &&
       (v.scope === 'items') === (v.itemIds !== undefined),
-    { message: 'the bins or items the scope names', path: ['scope'] },
+    { error: 'the bins or items the scope names', path: ['scope'] },
   );
 export type StartStockCountInput = z.input<typeof StartStockCountInput>;
 
@@ -98,7 +98,7 @@ const CountedSerialNos = z
   .array(CountedSerialNo)
   .max(1000)
   .refine((list) => new Set(list.map((s) => s.toLowerCase())).size === list.length, {
-    message: 'each serial once',
+    error: 'each serial once',
   });
 
 /**
@@ -115,7 +115,7 @@ export const RecordStockCountInput = z
   })
   .strict()
   .refine((v) => (v.qty === undefined) !== (v.serialNos === undefined), {
-    message: 'a quantity or serials',
+    error: 'a quantity or serials',
     path: ['qty'],
   });
 export type RecordStockCountInput = z.input<typeof RecordStockCountInput>;

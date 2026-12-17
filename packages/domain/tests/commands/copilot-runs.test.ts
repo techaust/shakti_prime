@@ -265,7 +265,7 @@ beforeAll(async () => {
   const pipeline = PIPELINE_SEED[0];
   if (!pipeline) throw new Error('pipeline seed missing');
   const outcomes = await asPrincipal(exec, (ctx) =>
-    effectiveDispositions(ctx, ENTITY, pipeline.segment as never),
+    effectiveDispositions(ctx, ENTITY, pipeline.segment),
   );
   const first = outcomes.dispositions[0];
   if (!first) throw new Error('the seed has no call outcome');

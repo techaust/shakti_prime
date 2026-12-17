@@ -232,7 +232,7 @@ describe('a field left whole by design (org.entity.update)', () => {
   afterAll(async () => {
     await asMigrator(
       (m) => m`update entities
-        set bank_json = ${saved?.bank == null ? null : m.json(saved.bank as never)},
+        set bank_json = ${saved?.bank == null ? null : m.json(saved.bank)},
             upi_id = ${saved?.upi ?? null}
         where id = ${ENTITY}`,
     );

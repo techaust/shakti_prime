@@ -63,11 +63,11 @@ export const MarkWebhookInput = z
   })
   .strict()
   .refine((v) => v.outcome !== 'failed' || v.errorCode !== null, {
-    message: 'a failure has a code',
+    error: 'a failure has a code',
     path: ['errorCode'],
   })
   .refine((v) => v.lease !== null || v.outcome === 'failed', {
-    message: 'only a failure is recorded without a lease',
+    error: 'only a failure is recorded without a lease',
     path: ['lease'],
   });
 export type MarkWebhookInput = z.input<typeof MarkWebhookInput>;

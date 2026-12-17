@@ -89,7 +89,7 @@ export const LoanReferenceSchema = z
 
 /** An amount above zero: a loan of nothing is not a loan. */
 const LoanAmountSchema = MoneySchema.refine((v) => /[1-9]/.test(v), {
-  message: 'the amount is above zero',
+  error: 'the amount is above zero',
 });
 
 /**
@@ -108,7 +108,7 @@ export const CreateCustomerLoanInput = z
   })
   .strict()
   .refine((v) => ((v.lenderId ?? null) === null) !== ((v.lenderName ?? null) === null), {
-    message: 'a lender from the list or a typed name, one of the two',
+    error: 'a lender from the list or a typed name, one of the two',
     path: ['lenderId'],
   });
 export type CreateCustomerLoanInput = z.input<typeof CreateCustomerLoanInput>;
@@ -214,7 +214,7 @@ export const UpdateLenderInput = z
   })
   .strict()
   .refine((v) => v.name !== undefined || v.isActive !== undefined, {
-    message: 'a new name or a new state',
+    error: 'a new name or a new state',
     path: ['name'],
   });
 export type UpdateLenderInput = z.input<typeof UpdateLenderInput>;

@@ -51,7 +51,7 @@ export const MobileTokenRequest = z
   })
   .strict()
   .refine((v) => v.totpCode === undefined || v.backupCode === undefined, {
-    message: 'send an authenticator code or a backup code, not both',
+    error: 'send an authenticator code or a backup code, not both',
     path: ['backupCode'],
   });
 export type MobileTokenRequest = z.infer<typeof MobileTokenRequest>;

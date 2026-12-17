@@ -27,11 +27,11 @@ export const SetTaxRateInput = z
   })
   .strict()
   .refine((v) => (v.hsn === undefined) !== (v.itemId === undefined), {
-    message: 'exactly one of hsn or itemId',
+    error: 'exactly one of hsn or itemId',
     path: ['hsn'],
   })
   .refine(endsAfterStart, {
-    message: 'the end date must be after the start',
+    error: 'the end date must be after the start',
     path: ['effectiveTo'],
   });
 export type SetTaxRateInput = z.infer<typeof SetTaxRateInput>;
@@ -55,10 +55,10 @@ export const SetCompositeRuleInput = z
     (v) =>
       Math.round(Number(v.goodsSharePct) * 100) + Math.round(Number(v.servicesSharePct) * 100) ===
       10_000,
-    { message: 'the goods and services shares add up to 100', path: ['servicesSharePct'] },
+    { error: 'the goods and services shares add up to 100', path: ['servicesSharePct'] },
   )
   .refine(endsAfterStart, {
-    message: 'the end date must be after the start',
+    error: 'the end date must be after the start',
     path: ['effectiveTo'],
   });
 export type SetCompositeRuleInput = z.infer<typeof SetCompositeRuleInput>;

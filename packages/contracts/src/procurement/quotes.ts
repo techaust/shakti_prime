@@ -19,14 +19,14 @@ export const RateInputSchema = z
   .string()
   .trim()
   .regex(/^\d{1,10}(\.\d{1,4})?$/)
-  .refine((value) => Number(value) > 0, { message: 'rate must be above zero' });
+  .refine((value) => Number(value) > 0, { error: 'rate must be above zero' });
 
 /** A minimum order as a person types it: up to three decimals, above zero. */
 const MoqInputSchema = z
   .string()
   .trim()
   .regex(/^\d{1,9}(\.\d{1,3})?$/)
-  .refine((value) => Number(value) > 0, { message: 'minimum order must be above zero' });
+  .refine((value) => Number(value) > 0, { error: 'minimum order must be above zero' });
 
 /**
  * `procurement.quote.record`: a supplier's rate for an item, valid from one date to another, given
@@ -48,7 +48,7 @@ export const RecordVendorQuoteInput = z
   })
   .strict()
   .refine((v) => v.validUntil >= v.validFrom, {
-    message: 'a quote ends on or after the day it starts',
+    error: 'a quote ends on or after the day it starts',
     path: ['validUntil'],
   });
 export type RecordVendorQuoteInput = z.input<typeof RecordVendorQuoteInput>;

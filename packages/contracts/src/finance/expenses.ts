@@ -33,7 +33,7 @@ export const ExpenseClaimLineInput = z
     id: IdSchema,
     category: ExpenseCategorySchema,
     spentOn: DateOnlySchema,
-    amount: MoneySchema.refine((a) => !/^0+\.00$/.test(a), { message: 'a spend is more than 0' }),
+    amount: MoneySchema.refine((a) => !/^0+\.00$/.test(a), { error: 'a spend is more than 0' }),
     description: z.string().trim().min(2).max(200),
     receiptFileId: IdSchema.nullable(),
     projectId: IdSchema.nullable(),
@@ -45,7 +45,7 @@ const Lines = z
   .array(ExpenseClaimLineInput)
   .max(EXPENSE_CLAIM_MAX_LINES)
   .refine((lines) => new Set(lines.map((l) => l.id)).size === lines.length, {
-    message: 'each line once',
+    error: 'each line once',
   });
 
 /** `finance.expense.claim.create`: a draft claim, with the lines known so far. */

@@ -101,7 +101,7 @@ function withSentry(next: NextConfig): NextConfig {
     silent: true,
     telemetry: false,
     ...(commit === undefined || commit === '' ? {} : { release: { name: commit } }),
-    sourcemaps: { deleteSourcemapsAfterUpload: true },
+    sourcemaps: { delete: true },
   });
 }
 

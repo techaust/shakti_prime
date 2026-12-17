@@ -90,7 +90,7 @@ export const PendingScreenPop = z
   .strict()
   .refine((pop) => (pop.accountIds.length === 0 ? E164 : LAST_FOUR).test(pop.phone), {
     path: ['phone'],
-    message: 'the whole number only when no customer holds it, else its last four digits',
+    error: 'the whole number only when no customer holds it, else its last four digits',
   });
 export type PendingScreenPop = z.infer<typeof PendingScreenPop>;
 

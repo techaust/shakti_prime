@@ -77,7 +77,7 @@ export const RequestRegularisationInput = z
   })
   .strict()
   .refine((r) => r.checkInAt !== null || r.checkOutAt !== null, {
-    message: 'a check-in or check-out time',
+    error: 'a check-in or check-out time',
     path: ['checkInAt'],
   });
 export type RequestRegularisationInput = z.input<typeof RequestRegularisationInput>;
@@ -118,13 +118,13 @@ export const ReviewCheckInsInput = z
       .array(IdSchema)
       .min(1)
       .max(CHECK_IN_REVIEW_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'each check-in once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'each check-in once' }),
     decision: CheckInReviewDecisionSchema,
     note: NoteSchema.nullable().default(null),
   })
   .strict()
   .refine((r) => r.decision !== 'rejected' || r.note !== null, {
-    message: 'a rejection carries a note',
+    error: 'a rejection carries a note',
     path: ['note'],
   });
 export type ReviewCheckInsInput = z.input<typeof ReviewCheckInsInput>;
@@ -320,7 +320,7 @@ export const ListRegularisationsInput = z
   })
   .strict()
   .refine((r) => r.view === 'mine' || r.entityId !== undefined, {
-    message: "the waiting list is a company's",
+    error: "the waiting list is a company's",
     path: ['entityId'],
   });
 export type ListRegularisationsInput = z.input<typeof ListRegularisationsInput>;

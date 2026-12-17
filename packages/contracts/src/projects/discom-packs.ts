@@ -79,7 +79,7 @@ export const DiscomPackListDto = z
           for (const p of packs) perGate.set(p.gateId, (perGate.get(p.gateId) ?? 0) + 1);
           return [...perGate.values()].every((n) => n <= DISCOM_PACK_LIST_LIMIT);
         },
-        { message: 'at most the limit of packs for each gate' },
+        { error: 'at most the limit of packs for each gate' },
       ),
   })
   .strict();

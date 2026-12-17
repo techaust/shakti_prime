@@ -100,12 +100,12 @@ export const SetShiftInput = z
     weeklyOffDays: z
       .array(IsoWeekdaySchema)
       .max(6)
-      .refine((days) => new Set(days).size === days.length, { message: 'a day is named twice' }),
+      .refine((days) => new Set(days).size === days.length, { error: 'a day is named twice' }),
     archived: z.boolean().default(false),
   })
   .strict()
   .refine((s) => s.startTime !== s.endTime, {
-    message: 'a shift starts and ends at different times',
+    error: 'a shift starts and ends at different times',
     path: ['endTime'],
   });
 export type SetShiftInput = z.input<typeof SetShiftInput>;
@@ -165,7 +165,7 @@ export const SetLeaveTypeInput = z
       .number()
       .min(0)
       .max(LEAVE_DAYS_PER_YEAR_MAX)
-      .refine(isHalfDayStep, { message: 'whole or half days' }),
+      .refine(isHalfDayStep, { error: 'whole or half days' }),
     carriesForward: z.boolean(),
     paid: z.boolean(),
     archived: z.boolean().default(false),

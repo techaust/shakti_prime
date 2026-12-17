@@ -72,7 +72,7 @@ export const DraftPlaybookDirectiveInput = z
   .strict()
   .refine((v) => v.sourcePosition === null || v.sourceFileId !== null, {
     path: ['sourcePosition'],
-    message: 'a passage needs its file',
+    error: 'a passage needs its file',
   });
 export type DraftPlaybookDirectiveInput = z.input<typeof DraftPlaybookDirectiveInput>;
 
@@ -171,7 +171,7 @@ export const PlaybookCheckPairInput = z
   .strict()
   .refine((p) => (p.label === null) === (p.reason === null), {
     path: ['reason'],
-    message: 'a label comes with its reason',
+    error: 'a label comes with its reason',
   });
 
 /** The most candidates one check may record (`AGENT_DEFAULTS.playbook.candidatesPerCheck` or fewer). */

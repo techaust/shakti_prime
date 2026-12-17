@@ -72,13 +72,13 @@ export const AdjustLeaveInput = z
       .number()
       .min(-LEAVE_DAYS_PER_YEAR_MAX)
       .max(LEAVE_DAYS_PER_YEAR_MAX)
-      .refine((d) => d !== 0, { message: 'a movement changes the balance' })
-      .refine(isHalfDayStep, { message: 'whole or half days' }),
+      .refine((d) => d !== 0, { error: 'a movement changes the balance' })
+      .refine(isHalfDayStep, { error: 'whole or half days' }),
     reason: z.string().trim().min(1).max(300),
   })
   .strict()
   .refine((a) => a.kind !== 'grant' || a.days > 0, {
-    message: 'a grant adds days',
+    error: 'a grant adds days',
     path: ['days'],
   });
 export type AdjustLeaveInput = z.input<typeof AdjustLeaveInput>;

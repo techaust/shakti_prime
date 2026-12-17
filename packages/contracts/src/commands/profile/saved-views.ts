@@ -34,7 +34,7 @@ export const SavedViewSettings = z
       .nullable(),
     filters: z
       .record(ColumnIdSchema, z.string().max(200))
-      .refine((f) => Object.keys(f).length <= 20, { message: 'at most 20 filters' }),
+      .refine((f) => Object.keys(f).length <= 20, { error: 'at most 20 filters' }),
     density: z.enum(['comfortable', 'compact']),
   })
   .strict();
