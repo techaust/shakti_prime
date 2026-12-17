@@ -1,9 +1,10 @@
 # Deploying to a hosted environment
 
-How the BOS reaches dev, staging and production: the outside services, the database and its secrets, every deploy, the first sign-in and secret rotation. Each step names who does it.
+**Nothing is deployed** ([DECISIONS](../11-decisions.md), 17-12-2026; [STATUS](../10-status.md#hosted-environments)): every hosted environment is deleted, and new deployments start from nothing on the stack and in the accounts the owner chooses. The steps below are for the previous stack (Vercel, Supabase, Upstash, AWS) and name projects, addresses and secrets that no longer exist. Run none of them as written: the slice that sets the new deployment up rewrites this page, `release.yml`, `migrate.yml` and the hard-coded project ref first, keeping what still applies (the roles and their passwords, the secrets the app refuses to start without, the first Executive, the release the owner approves).
+
+How the BOS reaches a hosted environment: the outside services, the database and its secrets, every deploy, the first sign-in and secret rotation. Each step names who does it.
 - Which environments exist and their addresses: [STATUS](../10-status.md#hosted-environments). Plans, regions and bills of every service: [accounts](accounts.md).
 - What to do when something breaks: [INCIDENTS](incidents.md). File storage and mail on AWS: [files-setup](files-setup.md).
-- There are no dev or staging environments since 11-12-2026 ([DECISIONS](../11-decisions.md)): their projects are deleted, steps below that name them no longer apply, and production, set up afresh from §1, changes only through §2's release.
 - Production changes only through a release the owner starts and approves (§2 step 10, the owner's decision of 15-10-2026); its GitHub environment, deploy hook, branch rule and backup are set up once, in §1 steps 4, 9 and 10.
 
 ## Contents

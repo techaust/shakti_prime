@@ -1,5 +1,7 @@
 # Setting up file storage for an environment
 
+**Nothing is deployed** ([DECISIONS](../11-decisions.md), 17-12-2026; [STATUS](../10-status.md#hosted-environments)): every hosted environment is deleted, and new deployments start from nothing on the stack and in the accounts the owner chooses. Every stack, bucket and app user this page makes is deleted, and the KMS keys are scheduled for deletion. The template `infra/aws/files.yaml` and these steps stay for a new deployment that keeps its files on AWS. Of the mail set-up of §7, the verified identity `shaktiprime.com`, its production access and its DNS records are kept; an app user that may send from it is made again.
+
 What the owner does, once for dev and once for staging, so the BOS can take uploads (a company's logo and letterhead first, then signed quotes, consent proof and vault documents), seal bank details and send mail from Amazon Web Services in Mumbai. It takes about twenty minutes per environment. Everything is created by one CloudFormation stack from `infra/aws/files.yaml`; nothing is made by hand except the app user's access key.
 
 The stack makes, for the environment named `<env>` (`dev`, `staging` or `production`):

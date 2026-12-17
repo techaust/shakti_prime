@@ -4,6 +4,8 @@ A guide to the documents: what each one is for, who reads it and in what order. 
 
 **Contents:** [Read order](#read-order) · [The numbered documents](#the-numbered-documents) · [The appendix folders](#the-appendix-folders) · [Other folders](#other-folders) · [Generated files](#generated-files) · [Who reads what](#who-reads-what)
 
+**Nothing is deployed:** every hosted environment is deleted, and new deployments start from nothing on a stack the owner chooses ([STATUS](10-status.md#hosted-environments)). A document that names Vercel, Supabase, Upstash or AWS says what the code is built for, not what runs.
+
 ## Read order
 1. [CLAUDE.md](../CLAUDE.md): the project's rules and where things live.
 2. The relevant section of the [blueprint](01-blueprint.md): it governs on any conflict.

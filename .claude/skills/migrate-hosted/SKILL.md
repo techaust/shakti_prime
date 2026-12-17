@@ -1,11 +1,11 @@
 ---
 name: migrate-hosted
-description: Migrate and check the hosted dev and staging environments of Shakti Prime BOS after a pull request with migrations merged and CI on main is green. Runs in the day's lead session, on the PC or in the cloud. Covered by the owner's standing go-ahead; anything else on a hosted service needs the owner's yes first.
+description: NOT IN USE, do not run. Every hosted environment of Shakti Prime BOS is deleted (17-12-2026), so there is nothing to migrate after a merge. Kept as the pattern for the new deployment, and rewritten for its stack before its first use.
 ---
 
-# Migrate dev, then staging
+# Migrate a hosted environment
 
-**Not in use since 11-12-2026:** there are no dev or staging environments ([DECISIONS](../../../docs/11-decisions.md)). After a merge nothing hosted is migrated; production's migrations run only in a release the owner approves ([DEPLOY §2](../../../docs/runbooks/deploy.md#2-every-deploy) step 10).
+**Not in use, do not run:** every deployment is deleted ([DECISIONS](../../../docs/11-decisions.md), 17-12-2026), and no standing go-ahead is in force. After a merge nothing hosted is migrated. The steps below are the previous stack's; the slice that sets the new deployment up rewrites them.
 
 **On the PC or in the cloud** ([hybrid §1](../../../docs/runbooks/hybrid.md#1-what-runs-where)): the workflow runs with `gh` from either; the migration count of step 3 needs the Supabase connection, which exists only on the PC, so on a cloud day the workflow's `db:verify` is the check. The scope of the owner's standing go-ahead is its row in `docs/11-decisions.md`; every other hosted change asks the owner first.
 

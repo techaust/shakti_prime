@@ -33,18 +33,20 @@ Reached (dates from the merges on `main`; the full list is in [CHANGELOG.md](../
 | 27-11-2026 | The Phase 4, 5, 6 and 7 designs approved (#295 to #297); the seven-day push starts: X4, Q1 (#298, #299) |
 | 28-11-2026 to 30-11-2026 | The first slices of Phases 4, 5 and 7 beside Phase 3's: J2, TC1, F1, J1, H2, FN1, HR1, U2, F2, TC2, J5, R3, SR1 part one, J3, LT1, FN3, DR1 (#300 to #338) |
 | 01-12-2026 to 06-12-2026 | The push of 01-12 to 07-12-2026: every engineering slice of Phases 3 to 6 merged, the four exit packs last, G4 (#395), G3 (#396), G6 (#397) and G5 (#398); Phase 7's DP1, HP1 and DP1b (#375, #376, #384); dev and staging migrated through 0409 |
+| 17-12-2026 | Every deployment deleted by the owner's decision, production included; the system goes onto a new stack and new accounts |
 
 Ahead (no date is set until what it depends on is in hand):
 
 | Milestone | Depends on |
 |---|---|
 | Quotes and calling with the client's own values (S1, T1 are merged with the built-in defaults) | Workshop SALE-1 (number format), PRICE-1 (tier per customer type), PRICE-4 (HSN and GST rates) with the CA's golden set, the price lists, CALL-1 (dispositions), CALL-2 (scripts), CALL-3 (retries) |
-| Agents and the Knowledge Vault running on dev and staging (AI0, K1 and A1 are merged) | Anthropic and Voyage keys for each environment |
+| The new deployment, from nothing | The owner's choice of stack, accounts and budget; then its design, an ADR for each service that changes, and DEPLOY, `release.yml` and `migrate.yml` rewritten for it |
+| Agents and the Knowledge Vault running on a hosted environment (AI0, K1 and A1 are merged) | The new deployment, and Anthropic and Voyage keys for it |
 | The data migration and UAT on the client's data (M1's packs are merged, #172) | The client's export of the current CRM and sheets (workshop CRM-4) |
 | Phase 1's client items, moved to Phase 7 | The two-week parallel run, reconciled migration counts and UAT sign-off per role |
 | The gates of Phases 3 to 6 closed | The owner's decision on each (their engineering items are met); their final-phase steps with the client's people ([exit-gate-actions](13-client-packs/exit-gate-actions.md) §9, §11, §13 and §15) |
-| Phase 7's last slices: SR1 part two, SR1 sessions-lockout, CL1 and the go-live pack G7 | The owner's check on dev for SR1 part two (#348); the client's answers for CL1; G7 once every other slice has merged |
-| The release of Phases 2 to 7 to production | The owner's release (DEPLOY §2), after exit-gate action 19 |
+| Phase 7's last slices: SR1 part two, SR1 sessions-lockout, CL1 and the go-live pack G7 | SR1 part two's pictures and its Realtime check on the new deployment's database (#348); the client's answers for CL1; G7 once every other slice has merged |
+| The release of Phases 2 to 7 to production | The new deployment, then the owner's release (DEPLOY §2) |
 
 ## 2. Phase 0 — Discovery & foundations (6–8 weeks)
 **Deliverables (blueprint §19):** ERD and data dictionary; state-machine specifications; permission matrix; API contracts; clickable wireframes; `docs/08-design-system.md` and preview page; ADRs; integration spikes; test strategy and security-suite skeleton; vendor quotes; Claude Code tooling.

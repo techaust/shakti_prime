@@ -2,6 +2,8 @@
 
 Blueprint reference: §3–§6, §9.3, §10, §12. This document describes how the system is built and how a request, an event and an integration move through it. `docs/01-blueprint.md` governs on any conflict. What is built so far, and when, is in [10-status.md](10-status.md).
 
+**Nothing is deployed** ([DECISIONS](11-decisions.md), 17-12-2026): every hosted environment is deleted, and new deployments start from nothing on the stack and in the accounts the owner chooses. Where this document names a hosting service, it describes what the code is built for, not something that runs today.
+
 ## Contents
 1. [Quality attributes](#1-quality-attributes)
 2. [System landscape](#2-system-landscape)
@@ -342,9 +344,9 @@ Built (AI0): the runtime, the provider wrapper and the Agent Inbox. Built (A1): 
   - `release` is the commit and `environment` is `BOS_ENVIRONMENT`; without a DSN nothing is started or loaded, and source maps are uploaded at build time only with `SENTRY_AUTH_TOKEN`. The field app, the connector and the voice worker join with their phases.
 - **Logs:** structured JSON with request ID and no PII. Every command and query writes one line, `command.completed` or `query.completed`, with `name`, `outcome`, `errorCode` when it failed, `durationMs` and `requestId`, at `warn` when it took more than 300 ms; every `executeQuery()` in `apps/web` passes `{ name }`, the action's name, which `apps/web/src/query-names.test.ts` checks.
 - **Metrics and uptime:** built: Integration Health (`/admin/integrations`) shows the events waiting to go out, the last publisher run, delivery speed, dead letters and files waiting for their checks; readiness reports a stalled publisher and a reader pool that does not answer, and Sentry alerts on dead letters, failing scheduled routes and database jobs (§6); every timed route checks in to a Sentry cron monitor, and an uptime monitor on `/api/v1/health/ready` per environment is an owner step (DEPLOY §1 step 8). Planned: the connector heartbeat (Phase 5), WhatsApp quality (Phase 2), AI spend (with the agents, from Phase 1), and uptime checks on the public site and the ingest API before go-live.
-- **Environments:** `dev`, `staging` and `production`, each its own Supabase project and its own Vercel project, with no database branching; staging holds synthetic data only. `BOS_ENVIRONMENT` names the environment (`docs/runbooks/deploy.md`); the projects, plans and regions are in [accounts](runbooks/accounts.md).
+- **Environments:** none exists (DECISIONS, 17-12-2026). Each environment is a database and a web project of its own, with no database branching, and one that is not production holds synthetic data only. `BOS_ENVIRONMENT` names the environment (`docs/runbooks/deploy.md`); what each account holds is in [accounts](runbooks/accounts.md).
 - **CI:** the jobs, their steps and the merge-on-green and migrate workflows are in [09-testing §6](09-testing.md#6-what-ci-runs); the free plan's trimmed CI is ADR 0017.
-- **Deployments:** Vercel builds a preview per PR and deploys each environment's project from `main`. A release migrates the hosted database and checks the deployment by [DEPLOY §2](runbooks/deploy.md#2-every-deploy), the one procedure for it; migrations follow expand/contract (DATABASE §8). The field app ships through EAS with staged rollouts (Phase 4).
+- **Deployments:** the build rule (`apps/web/scripts/vercel-ignore.ts`) lets Vercel build only a production release, never a branch or a push. A release migrates the hosted database and checks the deployment by [DEPLOY §2](runbooks/deploy.md#2-every-deploy), the one procedure for it; migrations follow expand/contract (DATABASE §8). The field app ships through EAS with staged rollouts (Phase 4).
 
 ## 13. Architecture decision records
 ADRs live in `docs/adr/` as `NNNN-title.md`: a header line with the status, date (DD-MM-YYYY), deciders and the sections it touches, then context, decision and consequences. An ADR records a decision when it was taken; its text is not rewritten afterwards except to correct a fact or record its status.

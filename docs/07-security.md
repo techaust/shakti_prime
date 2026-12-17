@@ -599,7 +599,7 @@ The Chief of Staff (AG3, [the run file](runs/phase6/ag3-chief-of-staff.md)) writ
 ## 9. Infrastructure security
 - Supabase: SSL enforced; audit of dashboard access.
 - Vercel: environment separation (a project per environment), deployment protection on previews.
-- **Targets before production** (not in place on dev and staging; the plans and accounts are in [accounts](runbooks/accounts.md)):
+- **Targets before production** (nothing is deployed: DECISIONS, 17-12-2026; a new stack meets each of them in its own way, and the accounts are in [accounts](runbooks/accounts.md)):
   - Supabase network restrictions to Vercel and the workers; production has no point-in-time recovery, and a copy once a day, kept about 24 hours, instead (the owner's decisions of 15-10-2026 and 11-12-2026, DATABASE §10);
   - a protected production branch: the public repository's branch ruleset on `main`, and production's secrets in the GitHub environment `production`, which admits `main` alone with the owner as required reviewer (ADR 0017; the audit ([2026-09-audit](14-reviews/2026-09-audit.md)) M45; DEPLOY §1 step 4).
 - AWS: one least-privilege IAM user per environment for S3 and SES; KMS key per environment with rotation; S3 block public access; lifecycle rules; the backup stack (`infra/aws/backups.yaml`): the bucket with object lock (each copy locked for a day in governance mode), the CodeBuild project whose role may only read its one secret, add a copy and write its own log, trusted by CodeBuild for that project alone, and the production app user's listing of the copies' names and times for the age check, never a copy.

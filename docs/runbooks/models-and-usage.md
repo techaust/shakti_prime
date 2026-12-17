@@ -22,7 +22,7 @@ The lead sets the tier when it writes the brief, and the run file's header recor
 ## 3. Who runs what
 
 ### The lead session
-The owner sets Opus 5.5 at high in the app for every lead conversation, on the PC or in the cloud: starting and ending the day, briefs, starting agents, early checks, fix diffs, integration, pull requests, merging, `migrate-hosted`, documents, phase design and unexplained failures. A change of effort in the middle of a conversation reads its whole context again, so the effort is set before the conversation starts.
+The owner sets Opus 5.5 at high in the app for every lead conversation, on the PC or in the cloud: starting and ending the day, briefs, starting agents, early checks, fix diffs, integration, pull requests, merging, documents, phase design and unexplained failures. A change of effort in the middle of a conversation reads its whole context again, so the effort is set before the conversation starts.
 
 ### Agents per slice
 Every agent runs on Opus 5.5 at high, the setting its file holds; the lead passes the same model and effort when it starts one.
@@ -90,7 +90,7 @@ Before starting any agent, the lead reads two numbers per account: the 5-hour wi
 
 The usage card also shows a Fable bar where the plan has one. It stays at 0 %; a higher reading means a conversation or an agent ran on Fable 5.1, and the lead tells the owner.
 
-The day runs in 5-hour windows, with the expensive work at a window's start: the first for starting the day, the brief or the review triage and the builder; the second for the review and its fixes; the third for integration, `migrate-hosted` and ending the day. A builder started near 95 % commits as it goes, so a window that runs out loses nothing and a fresh agent continues after the reset.
+The day runs in 5-hour windows, with the expensive work at a window's start: the first for starting the day, the brief or the review triage and the builder; the second for the review and its fixes; the third for integration and ending the day. A builder started near 95 % commits as it goes, so a window that runs out loses nothing and a fresh agent continues after the reset.
 
 ## 6. Habits that save usage on any model
 - The builder's tools are a fixed list (the built-in file, shell and skill tools and Context7), not every MCP server.

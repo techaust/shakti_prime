@@ -2,6 +2,8 @@
 
 A spike is a short, measured experiment that answers one technical question before the build relies on it. Each note is a record of its runs: what was built, how to run it, the numbers and what is still to measure. A note gains a dated status line when its state changes; its measured numbers are not rewritten. Raw results are in [results/](results/).
 
+**Nothing is deployed** ([DECISIONS](../11-decisions.md), 17-12-2026): a run still to be made on dev, staging or production waits for the new deployment, and its commands take that deployment's address.
+
 | Note | Question | State and date | Record or living | First run |
 |---|---|---|---|---|
 | [print.md](print.md) | Chromium A4 PDFs and QR labels | Rendering passed; the phone and scanner check of printed labels is open; hosting settled by ADR 0009 (07-10-2026) | Record, with a status line | 27-09-2026 |

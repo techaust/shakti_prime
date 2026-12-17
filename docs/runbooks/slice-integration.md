@@ -1,6 +1,6 @@
 # Building and merging a slice
 
-How one slice of a phase goes from a brief to `main` and the hosted environments. The scripts are in `tools/integration/`; the skills in `.claude/skills/` run these steps (`integrate-slice`, `migrate-hosted`, `end-session`), and the agents in `.claude/agents/` build and review. Which steps run in a cloud session and which on the PC is [hybrid](hybrid.md). Status after each merge goes to [docs/10-status.md](../10-status.md); history to [CHANGELOG.md](../../CHANGELOG.md).
+How one slice of a phase goes from a brief to `main`. The scripts are in `tools/integration/`; the skills in `.claude/skills/` run these steps (`integrate-slice`, `end-session`), and the agents in `.claude/agents/` build and review. Which steps run in a cloud session and which on the PC is [hybrid](hybrid.md). Status after each merge goes to [docs/10-status.md](../10-status.md); history to [CHANGELOG.md](../../CHANGELOG.md).
 
 **Contents:** [1. Machines and ports](#1-machines-and-ports) · [2. Set up a slice](#2-set-up-a-slice) · [3. Build](#3-build) · [4. Review](#4-review) · [5. Take main into the slice](#5-take-main-into-the-slice) · [6. Integrate](#6-integrate) · [7. Linux screenshot baselines](#7-linux-screenshot-baselines) · [8. Pull request and merge](#8-pull-request-and-merge) · [9. Hosted environments](#9-hosted-environments) · [10. Lessons](#10-lessons)
 
@@ -66,7 +66,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
   - Dependabot stops rebasing a pull request once another account has pushed to it; it still merges on green, and `@dependabot recreate` starts it afresh.
 
 ## 9. Hosted environments
-There are no dev or staging environments since 11-12-2026 ([DECISIONS](../11-decisions.md)): after a merge nothing hosted is migrated, and production's migrations run only in a release the owner approves. Before that date: after a pull request with migrations merges and CI on `main` is green: migrate dev, then staging, and check both, as [DEPLOY §2](deploy.md#2-every-deploy) says; the `migrate-hosted` skill runs it from the PC under the owner's standing go-ahead ([DECISIONS](../11-decisions.md)). Anything else on a hosted service asks the owner first. If a step fails, [INCIDENTS](incidents.md) says what to do.
+There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17-12-2026). After a merge nothing hosted is migrated or checked, and a slice is finished once CI on `main` is green. New deployments start from nothing on the stack the owner chooses; this section is written again with them.
 
 ## 10. Lessons
 Each is a rule that a past slice earned.
