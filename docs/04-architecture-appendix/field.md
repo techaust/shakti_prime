@@ -21,7 +21,7 @@ An engineer's working set inside that company: 12 live projects and 3 finished t
 | An hour's changes (9 records) | 20 | 82 | 94 | 96 | 96 | 3.9 KB raw, 0.7 KB gzip | met |
 
 - The hour's changes are six visits moved, two steps done and a survey's answer changed at the office, pulled with the cursor of a round that started after the set was made. A round reads again what changed in the 10 minutes (`SYNC_OVERLAP_MS`) before the last round's start, so the measure waits that long after making the set; a first run that did not read 177 of the 179 records again, as the design intends for rows that new.
-- **Met on a smaller set than the brief's.** The set holds no QC inspections, customer signatures, attendance sites or expense claims (the measure writes only through F2's test fixture, which makes none of them), so those four collections wait: for the pilot's pulls (a pilot phone's bearer on dev, below) or a later run of `pull` whose set holds them. The pilot's pull is heavier than the one measured here.
+- **Met on a smaller set than the brief's.** The set holds no QC inspections, customer signatures, attendance sites or expense claims (the measure writes only through F2's test fixture, which makes none of them), so those four collections wait: for the pilot's pulls (a pilot phone's bearer on preview, below) or a later run of `pull` whose set holds them. The pilot's pull is heavier than the one measured here.
 
 ### Push: no target set
 500 commands, each a step marked done (`projects.milestone.complete`, as F2's FLD-02 case pushes them), on 20 projects of 25 steps, in batches of 100 through the real route, 3 rounds on fresh projects.
@@ -54,16 +54,16 @@ Through the real OCR step (`vaultMasker`, the English model at CI's pinned check
 | Classification on the stand-in model | 5 | 9.5 | 13 | 13 | the path alone |
 
 - A three-page PDF takes about 3.8 seconds to mask, in the file checks' worker, after the upload has been answered.
-- The classifier's own time needs the AI key, which only dev and staging hold. It waits for a run of `document` on dev with the owner's go-ahead.
+- The classifier's own time needs the AI key, which only preview holds. It waits for a run of `document` on preview with the owner's go-ahead.
 
 ### The alerts' counts: met
 `app.field_alert_counts()` as the hourly jobs check calls it (the workers principal), over the company-sized set, 10 rounds: p50 3.8 ms, p95 48 ms (the first call; the other nine at most 5 ms), longest 48 ms. The plan of its visits read, in `alerts.json`: an index scan of `schedule_slots_entity_starts_idx` on the next day's starts, 417 rows read and set aside by state and time, 0.60 ms.
 
 ### What waits for a hosted run
-Each waits for the owner's go-ahead for a run against dev (`--base-url` with `--hosted-run-approved`):
+Each waits for the owner's go-ahead for a run against preview (`--base-url` with `--hosted-run-approved`):
 - **pull**, as a pilot engineer's phone sees it: `G4_FIELD_BEARER` set to that phone's bearer; the working set is whatever the phone holds there.
-- **board**, with dev's own week: `G4_BOARD_EMAIL` and `G4_BOARD_PASSWORD` of a Project Manager there.
-- **document**'s classification on the model: dev's AI key.
+- **board**, with preview's own week: `G4_BOARD_EMAIL` and `G4_BOARD_PASSWORD` of a Project Manager there.
+- **document**'s classification on the model: preview's AI key.
 - **push** does not run on a hosted site; the pilot's own pushes are its record.
 
 ## Pilot

@@ -2,7 +2,7 @@
 
 **Question.** Do the stock ledger's write path, the stock list and card, a large receipt, availability and the nightly ledger check hold at the volumes of [phase 3 design §5](../03-roadmap-appendix/phase3.md#5-the-stock-model) (20,000 items, 200 bins, two million movements), against NFR-01's 300 ms where it applies; and does the count tool reconcile a whole-hub count with the ledger ([phase 3 design §9.2](../03-roadmap-appendix/phase3.md#92-g3-phase-3-exit-pack))?
 
-**State (05-12-2026).** Measured locally. Met: availability for a 40-line order, the stock card, the stock list of one hub or bin (a counter's too, during a live count), a receipt of 500 serials, the ledger check inside its 4.5-second limit, and 50 writers on one item with no deadlock and the balance equal to its movements. The first page of a company's whole stock list, 2.9 s as the Inventory Manager and 7.5 s as the Store Manager on the builder's aged database, is met on a fresh database holding H1's data only (p50 4.6 ms as either; 48.9 ms as the Store Manager during a live count). Missed: the 95th percentile of a write under 50 writers on one item (600 ms). The audit rehearsal reconciled all four counts. The hosted measures and the staging rehearsal are still to run.
+**State (05-12-2026).** Measured locally. Met: availability for a 40-line order, the stock card, the stock list of one hub or bin (a counter's too, during a live count), a receipt of 500 serials, the ledger check inside its 4.5-second limit, and 50 writers on one item with no deadlock and the balance equal to its movements. The first page of a company's whole stock list, 2.9 s as the Inventory Manager and 7.5 s as the Store Manager on the builder's aged database, is met on a fresh database holding H1's data only (p50 4.6 ms as either; 48.9 ms as the Store Manager during a live count). Missed: the 95th percentile of a write under 50 writers on one item (600 ms). The audit rehearsal reconciled all four counts. The hosted measures and the preview rehearsal are still to run.
 
 ## How it was run
 - **Machine.** The cloud VM of the day: 4 processors (Intel Xeon at 2.10 GHz), 15 GB of memory; PostgreSQL 17.6 (the Supabase image) on the slot's port, `shared_buffers` 128 MB, `work_mem` 4 MB, two parallel workers per gather. Another agent's suites ran beside it on their own database.
@@ -32,9 +32,9 @@
 ## Hosted measures, still to run
 | Measure | Waits on |
 |---|---|
-| The same reads and writes on staging (Supabase Mumbai, the functions in `bom1`) | The owner's yes for a staging run with made-up stock, the same go-ahead as the demo data on staging |
+| The same reads and writes on preview (Supabase Mumbai, Amplify in Mumbai) | The owner's yes for a preview run with made-up stock, the same go-ahead as the demo data on preview |
 | The ledger check inside the deployed jobs check, at production's volume | Production's first months of stock movements |
-| The audit rehearsal on staging | The owner's yes; the lead runs it and records it below |
+| The audit rehearsal on preview | The owner's yes; the lead runs it and records it below |
 
 ## Audit rehearsal (G3)
 `apps/web/scripts/stock-audit-rehearsal.ts run` on the slot's database (local only; the script's target guard refuses production and any other host but the staging project named), on 05-12-2026 at `1f3b60f13`, as a local Executive, for companies 1 and 2: two hubs `RH-MFUGI-A` and `RH-MFUGI-B` marked (rehearsal), each with two storage bins and a quarantine bin; 40 items, eight tracked by serial; 12 items of stock in each hub and company. Each of the four whole-hub counts recorded a gain of 2, a loss of 1, a serial missing (written off with its reason), a serial found in the other bin, a line counted wrongly then counted again, and a transfer into a counted bin while the count was live; each was sent for review and posted.
@@ -48,4 +48,4 @@
 
 The five lines with a difference include the found serial's two lines (−1 in its recorded bin, +1 where it was found), which net to nothing for its item. The full output, each line's bin, item, serial, ledger quantity when counted, count and difference, is in [results/g3-2026-12-05/audit-rehearsal-local.txt](results/g3-2026-12-05/audit-rehearsal-local.txt). `remove` then wrote off the 56 balances left with its reason and archived both hubs and the 40 items; the movements and the Activity log keep the rows. The same core runs in `apps/web/tests/stock-audit-rehearsal.test.ts` on every security suite run.
 
-**Staging:** not run; the lead runs it once the owner says yes.
+**Preview:** not run; the lead runs it once the owner says yes.
