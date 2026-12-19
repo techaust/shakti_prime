@@ -29,18 +29,25 @@ if (-not (Test-Path -LiteralPath $cert)) {
   Read-Host 'Press Enter to close'
   exit 1
 }
+$projectRef = (Read-Host "The production project's reference (Supabase, Project Settings, General: twenty lower-case letters)").Trim()
+if ($projectRef -cnotmatch '^[a-z]{20}$') {
+  Write-Host 'RESULT: that is not a Supabase project reference - nothing was changed.' -ForegroundColor Red
+  Read-Host 'Press Enter to close'
+  exit 1
+}
 $poolerHost = Read-Host 'Session pooler host of the production project (Supabase, Connect, Session pooler; for example aws-1-ap-south-1.pooler.supabase.com)'
 
 $s = Read-Host 'Paste the production database password from your password manager (typing stays hidden)' -AsSecureString
 $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
 $env:PRODUCTION_DATABASE_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b)
 [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b)
+$env:PROJECT_REF = $projectRef
 $env:POOLER_HOST = $poolerHost.Trim()
 $env:CA_CERT_FILE = $cert
 
 try {
   & $node $script
 } finally {
-  Remove-Item Env:PRODUCTION_DATABASE_PASSWORD, Env:POOLER_HOST, Env:CA_CERT_FILE -ErrorAction SilentlyContinue
+  Remove-Item Env:PRODUCTION_DATABASE_PASSWORD, Env:PROJECT_REF, Env:POOLER_HOST, Env:CA_CERT_FILE -ErrorAction SilentlyContinue
 }
 Read-Host 'Press Enter to close'
