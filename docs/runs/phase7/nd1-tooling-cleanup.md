@@ -165,3 +165,50 @@ The lead accepted the early check and added one change: `aws-mcp`'s sign-in. Poi
 
 
 ## Review
+
+### 19-12-2026, seat 4: slice reviewer (cloud VM worktree `nd1-tooling-cleanup`), reviewed `54f9e4d16`
+
+**Verdict:** no critical or high finding, so nothing blocks the merge. Fix finding 1 before the merge, because the fix is one line. Finding 2 is a medium follow-up, and it needs a decision from the lead or the owner.
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `.claude/tooling.json:79` (`aws-mcp`'s `install`) | The install command, `claude mcp add --scope user -e AWS_PROFILE=shakti aws-mcp -- uvx …`, does not run. `-e, --env <env...>` takes a list of values, so it also takes `aws-mcp` as a second variable. The CLI's own help example puts `-e` after the name: `claude mcp add my-server -e API_KEY=xxx -- node ./my-server.js`. | The session hook prints this line as the step for the missing `aws-mcp`. Anyone who copies it on the PC gets `Invalid environment variable format: aws-mcp, environment variables should be added as: -e KEY1=value1 -e KEY2=value2`, exit 1, and no server is added. I got exactly this by running the line with `HOME` and `CLAUDE_CONFIG_DIR` set to a scratch folder. | Put `aws-mcp` before `-e`: `claude mcp add --scope user aws-mcp -e AWS_PROFILE=shakti -- uvx mcp-proxy-for-aws@latest https://aws-mcp.us-east-1.api.aws/mcp`. In the same scratch folder this order added `{"type":"stdio","command":"uvx","args":["mcp-proxy-for-aws@latest","https://aws-mcp.us-east-1.api.aws/mcp"],"env":{"AWS_PROFILE":"shakti"}}`. The ND4 text for `docs/runbooks/tooling.md` line 34 should use the same order. | Confirmed (reproduced) |
+| 2 | Medium | `.claude/tooling.json:79-80`, `tools/pc-setup/claude-settings/user-mcp-servers.json:19-21`; the ND4 list above | The AWS MCP server now runs as the owner's **administrator** session. The sign-in is `aws login --profile shakti` "as an IAM admin user", and the builder's own `AWS_PROFILE=shakti` points the server at that profile. Before this slice, the server used the read-only user `claude-shakti`, and BLUEPRINT §20 (`docs/01-blueprint.md:755`) still says "AWS credentials (least-privilege IAM user)". No owner decision drops that rule. The ND4 list names blueprint line 749 but not line 755. | A PC session with `aws-mcp` connected can make any AWS call the proxy's tools offer, with administrator rights: delete the Amplify app, the SES identity or the files bucket's key policy. Only the written rule "no hosted change without the owner's go-ahead" stops a mistaken call. Before this slice, IAM refused such calls. | Choose one: (a) give the server a read-only identity, either a second profile signed in to a read-only role, or the proxy's own read-only switch if it has one (`--read-only` in `mcp-proxy-for-aws`; check its `--help` on the PC); or (b) keep the administrator session, record the owner's decision in DECISIONS, and have ND4 rewrite `docs/01-blueprint.md:755` to match. With either choice, add blueprint line 755 to the ND4 list. | Confirmed (configuration read end to end). That the proxy accepts `aws login`'s session credentials at all is plausible: the builder's assumption, which the trial checks. |
+
+**Checked and sound:**
+- **No Vercel hosting tool is left in the project's files:**
+  - `.mcp.json` keeps only `shadcn`, and `tooling.json` has no `vercel` entry.
+  - `.claude/skills/vercel-cli-with-tokens/` (its only file was `SKILL.md`) and its `skills-lock.json` entry are gone.
+  - `project-settings.local.json` no longer enables a `vercel` server, and `user-settings.json` enables no Vercel plugin.
+  - Outside `docs/`, `CHANGELOG.md` and other slices' folders, `git grep -i vercel` finds only:
+    - the five kept skills' metadata and source URLs;
+    - the copy-lint banned word;
+    - `.gitignore`'s `.vercel/` line, which is harmless and in no slice's list;
+    - the frozen memory notes.
+- **The five kept skills:**
+  - Each folder is unchanged, its `SKILL.md` `name` equals its folder and its `skills-lock.json` key, and the lock's hashes are untouched.
+  - `detect`, `^(vercel-react-best-practices|vercel-composition-patterns|vercel-react-native-skills|web-design-guidelines|writing-guidelines)$`, matches the five and not `vercel-cli-with-tokens`.
+  - `check-doc-links.py`'s `VENDORED` names the same five, ends at the folder's `/`, and still checks the six project skills. My run printed `bad 0`.
+- **The tooling check prints the same lines as on `main`, except Vercel's.** I ran the hook on this branch and on `origin/main`'s `.claude` and `.mcp.json`, extracted to a scratch folder. On the PC path, two lines differ:
+  - `vercel` is gone from "Installed";
+  - the `aws-mcp` line has the Amplify CLI note and the new sign-in, which the lead asked for.
+
+  On the cloud path, the only difference is "Vercel, " removed from the note, whose list is the brief's.
+- **`slice-builder.md`:** only the hosted-services line changed. Keeping "the GitHub workflows" in it keeps the rule as strong as it was.
+- **`tools/pc-setup/README.md`:**
+  - The AWS CLI is out of the `winget` list.
+  - Step 7 installs the CLI with AWS's own `msiexec.exe /i https://awscli.amazonaws.com/AWSCLIV2.msi`, in a PowerShell window opened from the Start menu, checks `aws --version`, then signs in. This is the place the brief named.
+  - No other step installs, signs in to or checks Vercel.
+- **No credential in any changed file:** the only new value is the profile name `shakti`. All six JSON files parse.
+- **Scope:** the diff touches only the brief's files and the run file. It touches no `docs/**`, `CLAUDE.md`, `README.md`, `apps/**`, `packages/**`, `.github/**` or kept skill.
+- **Checks, run through `heavy.sh`:**
+  - `prettier --check` on the changed JSON, the hook and the PC set-up folder: clean.
+  - `eslint --max-warnings 0 .claude/hooks tools/integration`: exit 0.
+- **The ND4 list (point 8)** is complete for `docs/runbooks/tooling.md`, `README.md` and `CLAUDE.md`. I checked with `git grep` for `vercel`, `mcp.vercel`, `vercel-optimize`, `claude-shakti`, `aws configure` and `set-aws-login`. The one gap is blueprint line 755 (finding 2).
+
+**Not a finding, noted:** `tools/pc-setup/claude-memory/dev-environment.txt:18-24` still says the Vercel MCP server is in `.mcp.json`, and that `aws-mcp` uses `claude-shakti`'s `aws configure` keys. Step 5 copies these notes into a new PC's Claude memory. The folder's own note says the notes are a record of 04-11-2026 and the documents are the record, so the builder's choice to leave them stands. Refresh them when the memory is next refreshed.
+
+**Not run or not checkable here:**
+- **Install lines:** the `npx skills add … --skill <five names>` line was not run, because a reviewer runs no `npx` and makes no network call. Whether the `skills` CLI takes the five names after one `--skill` is unverified. The builder's fallback is in the report.
+- **AWS sign-in:** `aws login --profile shakti` and the proxy's use of that session were not run, since nothing hosted is allowed. The trial (ND5) checks them.
+- **Suites and journeys:** I ran no journeys. The slice changes no screen, route or `apps/**` file, so no journey spec covers it. `pnpm typecheck`, the unit tests and `pnpm test:security` were not rerun: the slice touches no TypeScript, package or migration, and the builder's typecheck was green. The gitleaks scan needs Docker, which a seat does not run. I read the diff instead and found no key-like literal.
