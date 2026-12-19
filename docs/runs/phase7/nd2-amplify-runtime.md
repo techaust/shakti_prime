@@ -5,8 +5,8 @@
 | Branch | `feat/nd2-amplify-runtime` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 2 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): start-up configuration, secrets, the request id the audit trail records |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built on seat 2, Opus 5.5 at high, on the seat's own account (early check and done, 19-12-2026) |
-| State | built |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built on seat 2, Opus 5.5 at high, on the seat's own account (early check, done and fixes, 19-12-2026) |
+| State | fixed |
 | Next step | build (seat 2), then review (seat 1, after ND1) |
 
 ## Brief
@@ -142,6 +142,8 @@ The lead accepted the early check, all seven decisions included (lane 431). This
   - The `/health` row: "the git commit Vercel built the deployment from (null anywhere else)" becomes "the commit the release built from (`BOS_COMMIT_SHA`, written into the build; null for a build made without it)".
   - §3 Tally: "a body over a function's 4.5 MB" becomes "a body over 4.5 MB, the parts' size (under Amplify's 6 MB)". The limit in code is unchanged.
 - **TESTING §5** (the test clock, "not on Vercel"): becomes "with neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` set".
+- **CLAUDE.md**, Environment variables ("… on localhost, 127.0.0.1 or [::1] and not on Vercel"): "and not on Vercel" becomes "and with neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` set" (added in the fix round, the review's finding 4).
+- **SECURITY §1**, the diagram (`docs/07-security.md:43`, `subgraph BOS["BOS on Vercel"]`): becomes "BOS on Amplify" (added in the fix round, the review's finding 4).
 - **The print appendix** (`docs/04-architecture-appendix/print.md`, options 1 and "Rendering on Linux or in a Vercel function"): it records the spike as it ran. What it should now say: the hosted renderer is Amplify's compute with `@sparticuz/chromium`, and printing there is still unmeasured (the trial).
 - **INCIDENTS §1** ("In Vercel › Logs … with the request id"): becomes Amplify's logs (CloudWatch). The id there is CloudFront's.
 - **files-setup §2 and §3** (the app user's access key and its rotation): these go with ND3's removal of the IAM user.
@@ -152,6 +154,34 @@ The lead accepted the early check, all seven decisions included (lane 431). This
 - whether CloudFront drops a caller's own `x-amz-cf-id`;
 - what `X-Forwarded-For` holds on Amplify;
 - whether Amplify accepts or refuses a variable named `AWS_REGION`.
+
+### 19-12-2026, seat 2: fixes
+I applied findings 1 to 4 as the lead's triage says. Code: commit `03194f18e`.
+
+1. **The caller's id on a hosted platform (medium).** `onHostedPlatform()` moved to the new `apps/web/src/hosting.ts`, which imports nothing; `auth/deps.ts` imports it from there. `platformRequestId(headers, env = process.env)` never takes `x-request-id` when either hosted marker is set, so a request that reached the app without `x-amz-cf-id` gets a new id. `incomingRequestId` takes the same `env`. `request-id.test.ts` has 3 new cases:
+   - under `BOS_HOSTING` and under `AWS_LAMBDA_FUNCTION_NAME`, with no CloudFront id, the caller's id is refused and a new id is made;
+   - in the same environments, CloudFront's id is still taken;
+   - empty markers mean no platform, so the caller's id is taken.
+2. **`chromiumForRuntime()` (low).** New `apps/web/src/print/renderer.test.ts` (6 tests) with `@sparticuz/chromium` mocked:
+   - `BOS_HOSTING=amplify` gives the serverless path with its `args`, `setGraphicsMode = false` and one `executablePath()` call;
+   - with no marker, the local production run, `BOS_HOSTING=Amplify`, an empty `BOS_HOSTING`, or only `AWS_LAMBDA_FUNCTION_NAME`, the result is `{}` and the serverless build is left untouched.
+3. **A secret's name in Amplify's variables (low).** With `BOS_SECRETS_ARN` set, `loadHostedSecrets` refuses to start, before the read, when any name of `SECRET_VARIABLES` is set and not empty in the environment, whether or not the secret holds it. The message lists the names only: "the environment holds what only the secret may hold: …". The per-name check inside the secret's object could no longer be reached, so it is gone. Every name it covered is now caught before the read, and any other name is refused by the secret's own list. `hosted-secrets.test.ts` (43 tests, 3 new; 1 changed):
+   - the name-in-both case, now refused before any read;
+   - names in the environment that the secret lacks, listed without their values, with nothing read or set;
+   - an empty variable counts as unset;
+   - without the ARN, the environment's values stand.
+4. **The ND4 list (low).** `CLAUDE.md` (Environment variables, "and not on Vercel") and `docs/07-security.md:43` (the diagram's "BOS on Vercel") are now in the done report's point 9 list.
+
+**Checks (through the lock, slot database 54331)**
+- `pnpm --filter web typecheck`: no errors.
+- `pnpm exec eslint --max-warnings 0` on `apps/web/src/config`, `src/hosting.ts`, `src/request-id.ts` and its test, `src/auth`, `src/print`: clean.
+- `pnpm --filter web test`: 230 files, 1729 passed, 1 skipped.
+- `pnpm --filter web test:security`: 69 of 70 files passed; 735 passed, 1 failed, 3 skipped.
+  - The failure is `tests/orchestrator-scan.test.ts`, "hands on from the start when its time is spent before any project". The scan handed on from company 4 instead of company 1. Run alone, it fails again, with a second case of the same file failing.
+  - Both depend on what the slot database holds for companies 1 to 3. They passed on this database at 14:38, in the done lane's run, on code that is the same for this path. The reviewer's seat has run suites on this database since.
+  - This round touches no orchestrator code. The scan takes its request id from its caller, not from `platformRequestId`, and no hosted marker is set in the suite.
+  - I did not trace it further. A fresh database for the slot would settle it.
+- `pnpm format:check`: "All matched files use Prettier code style!" Document link check: bad 0.
 
 ## Review
 
