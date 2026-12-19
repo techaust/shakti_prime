@@ -5,9 +5,9 @@
 | Branch | `feat/nd4-documents` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 4 (seats protocol v2.1): the inventory now (a `brief` lane), the build once ND2 and ND3 have merged; the lead integrates on the PC |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the runbooks the owner follows for production |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; inventory and build by seat 4, Opus 5.5 at high, on the seat's own account (19-12-2026) |
-| State | building |
-| Next step | the inventory (seat 4, brief lane); the build after ND2 and ND3 merge; review (seat 1) |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; inventory and build by seat 4, Opus 5.5 at high, on the seat's own account (19-12-2026), the same at the done report (19-12-2026) |
+| State | built; for review |
+| Next step | review (seat 1), then the lead's integration after ND2 and ND3 |
 
 ## Brief
 Make every document that says how things are true for stack A, as [the design](../../03-roadmap-appendix/new-deployment.md) and [ADR 0022](../../adr/0022-amplify-hosting-mumbai.md) and [ADR 0023](../../adr/0023-secrets-manager-and-the-execution-role.md) fix it, and for what ND1, ND2 and ND3 changed. Points settled here:
@@ -434,5 +434,40 @@ Built in the worktree `/home/user/shakti-wt/nd4-documents` on `feat/nd4-document
 - **The release's two artifacts are public for a day** (ND3's decision 24; the repository is public). Not written in any document: the lead's call.
 
 **Not yet done (after continue):** every other document of the inventory; ND1's, ND2's and ND3's lists beyond DEPLOY, INCIDENTS and files-setup; the `migrate-hosted` skill; CLAUDE.md, AGENTS.md and README.md.
+
+### 19-12-2026, seat 4: done
+Built in the worktree `/home/user/shakti-wt/nd4-documents` on `feat/nd4-documents`, from the early check's commit onward, after the lead's continue. The lead's two rulings are written in: the jobs check reports the copy late after 7 hours (`BACKUP_LATE_HOURS` 7: INCIDENTS §6 and §11, DEPLOY §1 steps 9 and 11, API, DATABASE §10); the release's build step takes `SENTRY_ORG` and `SENTRY_PROJECT` from variables of the GitHub environment `production`, listed in DEPLOY §1 step 4 beside `SUPABASE_PROJECT_REF` and `AWS_DEPLOY_ROLE_ARN`, with the values the owner adds in step 4 d.
+
+**What is rewritten** (every line of the Inventory not marked left, plus ND1's, ND2's and ND3's lists), 45 documents besides this file:
+- Runbooks: `deploy.md`, `incidents.md` and `files-setup.md` (early check, then the two rulings); `tooling.md` (the vercel MCP row gone, the five kept skills, `aws-mcp` on `shakti-read`, its install line, CLI 2.39.4 or later); `accounts.md` (stack A in use, opened on the owner's go-ahead and recorded by the owner; the `_DEV` and `_STAGING` secrets read by no workflow; the execution role); `cutover.md` (Amplify Pro, preview with anonymised copies, the copy every 6 hours); `hybrid.md`; `slice-integration.md` (line 112, and §9: preview migrated after a merge on the owner's go-ahead, production only by a release).
+- `.claude/skills/migrate-hosted/SKILL.md`: for preview, still not in use until stack A exists, each run on the owner's go-ahead.
+- `CLAUDE.md` (the session routine's stack A line, `infra/aws/app.yaml` in Where things live, `BOS_HOSTING` and `AWS_LAMBDA_FUNCTION_NAME` in the hosted rule, migrate-hosted, the deployment region on Amplify with ADRs 0022 and 0023, the release and migrate workflows and DEPLOY as stack A's); `AGENTS.md` (the app stack); `README.md`; `docs/00-start-here.md`.
+- `docs/01-blueprint.md`: the hosting row, the diagram box, web, observability, CI/CD, secrets, preview, the dry run, environments, region, backups, the cost row (US$20–31: Pro, overage capped at US$10, and one secret, from accounts' figures), the tooling rows.
+- `docs/04-architecture.md` and the appendices `asvs-l2`, `print`, `lists`, `hot-reads`, `import-scale`, `readme`, `exotel`, `webhooks`, `field`, `tally`, `voice`, `finance`, `stock`, `load-test` (the site input, the environment `load-test-preview`, §4 "The preview run"), `restore-drill` (`PRODUCTION_PROJECT_REF` and `PREVIEW_PROJECT_REF` in the environment, the 7-hour RPO); ARCHITECTURE §12 names `BOS_COMMIT_SHA` as Sentry's `release`.
+- `docs/05-database.md` §2 and §10; `docs/06-api.md` (the request id, the 4.5 MB body under Amplify's 6 MB, 7 hours, `BOS_COMMIT_SHA`); `docs/07-security.md` (the diagram, the address and request-id rules, the hosting targets, the execution role, offboarding); `docs/09-testing.md` (including `migrate.yml`'s two choices: preview from `main`'s head, production from the newest release tag).
+- `docs/03-roadmap-appendix/phase7.md`, `new-deployment.md` §4 (four jobs), `docs/02-prd.md` 269, 271 and 421, the status lines of ADR 0002 and 0005, DECISIONS' standing rule "Hosted environments".
+- Client packs: `exit-gate-actions.md` (the banner, rows 9, 10, 18, 21, 22, 26, 27, §2's copy of preview, and the measures' rows on preview), `pentest-scope.md` (preview only, §4 test accounts on preview), `readme.md`, `vendor-quotes.md` (§3.1 AWS Amplify Hosting in Mumbai, Basic then Pro; two Supabase projects; the cost row and the Vercel tracking row), `wireframe-review.md` (preview; `--staging-ref <preview project ref>`, the flag's name as the code has it).
+
+**Checks**
+- `python3 tools/integration/check-doc-links.py`: `bad 0` (after each commit, and last at `3dc21f984`).
+- `bash tools/integration/heavy.sh pnpm format:check`: "All matched files use Prettier code style!" (README was put through `prettier --write` earlier, which changed only my two lines).
+- No code, `en.json`, test, workflow, template, script or package is touched, so typecheck, lint, unit tests, `test:security`, copy-lint, build, js-budget and journeys do not apply; no list or search, so no `EXPLAIN`. The lane note's "screens and journeys" have nothing to act on in this slice.
+- Review checklist: `grep -ciE 'vercel|bom1'` gives 0 in `deploy.md`, `incidents.md` and `files-setup.md`, so DEPLOY reaches production on stack A from nothing with no step on Vercel or a deleted project; the names follow design §3 and ND2's and ND3's branches as read (`shakti-prime`, `shakti-prime-app-<env>`, `shakti-prime/<env>/app`, `shakti-prime-github-deploy`, the stacks' parameters and outputs, `BOS_HOSTING`, `BOS_SECRETS_ARN`, `BOS_COMMIT_SHA`, `x-amz-cf-id`); no secret in any document (the Sentry organisation and project slugs are names, not secrets); the link check is bad 0.
+- The last sweep (`grep` for Vercel, `bom1`, `vercel.app`, `x-vercel-id`, `VERCEL_`, access keys, IAM users, dev or staging as places, "the stack the owner chooses") over the scope finds only history, C7 records, the design itself, the vendored skills' names, the read-only IAM user for `aws-mcp` and the backups' `ReadOnlyUserName`, and `staging` as the code's value (`BOS_ENVIRONMENT`, Sentry's environment names, schedule suffixes, `--staging-ref`, `k6-input-staging.json`).
+
+**Decisions the brief did not settle** (after the early check's 1 to 7, which the lead accepted)
+8. **The cost of hosting** in BLUEPRINT §13 and the vendor-quotes cost row is US$20–31 (₹1,700 to ₹2,600 at that sheet's rate), from accounts' Pro at $20 with a $10 overage cap and one secret at about ₹40. The infrastructure subtotals ("≈ $300–550", US$300 and US$550) are left: with the change the sum is about $281–507, inside their rounding; the lead may restate them.
+9. **Vendor-quotes §3.1** keeps a quote request for Amplify (the inventory's "lead to confirm"), with asks fitted to a prebuilt deployment (no build minutes); the tracking row "Vercel" goes, since the AWS row covers Amplify.
+10. **Exit-gate row 9's "left for the owner"** follows DEPLOY step 4 a to c (delete the previous stack's secrets, set `production`, add `preview` with branch `main`, the lead reads both back); its "Decided (15-10-2026)" record is unchanged.
+11. **The exit-gate banner** says an open action that names an environment waits for stack A's `preview` and `production`; the old "done on dev, staging or production is done again" clause stays.
+
+**Left, for the lead or the owner**
+- BLUEPRINT §12 line 561 and PRD NFR-03 still promise "RPO ≤ 5 min"; every other document says about 7 hours. Phase 7's design (question 2, DR1) already names the gap; restating the target is the owner's.
+- Exit-gate rows 1, 6, 7 and 8 are "Done" on deleted environments (open point 8): left as records; whether they reopen is the owner's call.
+- C7 records left as written: `ocr.md` 72, `print.md` 82, `lists.md` 9, `webhooks.md` 7, 35, 52 and 71, `stock.md` 40, `import-scale.md` 73, `realtime.md` 59, the load test's run record, DATABASE 1011, ROADMAP's dated rows and Phase 0's plan, the closed phases' designs (phase1 to phase6, backend-weeks-3-5), the ADR table rows, accounts' previous plan and clean-up.
+- `docs/10-status.md` is the lead's at end-session (open point 7).
+- The release's two artifacts are public for a day (ND3's decision 24): not written in any document.
+
+**Skills loaded:** none (a documents slice; none of the repository's skills applies).
 
 ## Review
