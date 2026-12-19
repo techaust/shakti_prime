@@ -76,7 +76,7 @@
       "name": "aws-mcp",
       "type": "mcp",
       "phase": 1,
-      "install": "User-scope MCP server: claude mcp add --scope user aws-mcp -- uvx mcp-proxy-for-aws@latest https://aws-mcp.us-east-1.api.aws/mcp; it serves the AWS skills through its retrieve_skill tool, and the aws-core plugin stays off for this project; Amplify's command `aws amplifygen3` needs an AWS CLI newer than 2.39.3 (2.39.4 or later, from AWS's installer, as tools/pc-setup/README.md says)",
+      "install": "User-scope MCP server: claude mcp add --scope user -e AWS_PROFILE=shakti aws-mcp -- uvx mcp-proxy-for-aws@latest https://aws-mcp.us-east-1.api.aws/mcp; it serves the AWS skills through its retrieve_skill tool, and the aws-core plugin stays off for this project; Amplify's command `aws amplifygen3` needs an AWS CLI newer than 2.39.3 (2.39.4 or later, from AWS's installer, as tools/pc-setup/README.md says)",
       "signIn": "aws login --profile shakti, as an IAM admin user, never the root account (tools/pc-setup/README.md)"
     },
     {
