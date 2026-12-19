@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 19-12-2026 17:18 UTC
+updated: 19-12-2026 17:29 UTC
 note: the move to stack A (docs/03-roadmap-appendix/new-deployment.md on the slice branches). Every slice branch is cut from the design branch; the design PR (#418) merges separately. Nothing hosted in any lane. max_agents from the reading of 19-12-2026 (seat 1 weekly 63 %: one agent). Protocol v2.1.
 
 lane: 425
@@ -34,3 +34,11 @@ run_file: docs/runs/phase7/nd4-documents.md
 wait_for: brief: nd4-documents drafted
 done_when: report: nd4-documents early check
 note: Build ND4 from its brief and your own Inventory. First git merge origin/main (a merge commit, never a rebase) so ND1 (#420) is in the branch. ND2 and ND3 are reviewed and fixed but not yet merged: read them as final from origin/feat/nd2-amplify-runtime and origin/feat/nd3-release-and-infra (read only, never merge them into this branch), and take in the lists in their run files (ND1's point 8, ND2's point 9 with review finding 4, ND3's lists). The lead's calls the documents must follow: the release has four jobs (check; variables, which can make a token and runs no package code; build, with no token, which installs and builds and then migrates last; deploy, which can make a token and runs only the CLI), as ND3's triage M2 and M4 say, so design section 4's order is rewritten to that; the ready route is /api/v1/health/ready; aws-mcp reads the read-only profile shakti-read and the admin profile shakti is the owner's alone; L6, the preview environment gets the deployment branch rule main in DEPLOY section 1; the adapter's dependency tree (ND3's M3) is a gate item before the first production release unless a later lane says otherwise. Stop at the early check.
+
+lane: 436
+role: build
+branch: feat/nd4-documents
+run_file: docs/runs/phase7/nd4-documents.md
+wait_for: report: nd4-documents early check
+done_when: report: nd4-documents done
+note: continue. The lead accepts the early check and decisions 1 to 7 (the app stack shakti-prime-<env>-app; preview deployed by hand by the owner; Cloudflare records DNS only). Both open points are fixed by the lead at ND3's integration, so write the documents to them: BACKUP_LATE_HOURS becomes 7 (INCIDENTS §11 and DEPLOY say the jobs check reports late after 7 hours); the release's build step takes SENTRY_ORG and SENTRY_PROJECT from variables (vars.) of the GitHub environment production, which DEPLOY step 4 lists beside SUPABASE_PROJECT_REF and AWS_DEPLOY_ROLE_ARN. Then the rest of the brief and the inventory (every document in point 1), the run file's checks, and report: nd4-documents done.
