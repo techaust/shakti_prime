@@ -8,7 +8,7 @@
       "outputs": [".next/**", "!.next/cache/**", "dist/**", "src/tokens.css", "src/tailwind.css"],
       "env": [
         "NEXT_PUBLIC_*",
-        "VERCEL_*",
+        "BOS_COMMIT_SHA",
         "TURNSTILE_SITE_KEY",
         "BOS_ENVIRONMENT",
         "SENTRY_AUTH_TOKEN",

@@ -143,7 +143,7 @@ describe('receiveWebhook', () => {
   });
 
   it('stores a delivery to a route with no path parameter, whose params Next.js resolves to undefined', async () => {
-    // As `next start` and Vercel call `meta/whatsapp`, `meta/leadgen`, `google/leadform`,
+    // As `next start` and the hosted platform call `meta/whatsapp`, `meta/leadgen`, `google/leadform`,
     // `exotel/call-status` and `livekit` (G2's webhook load found these answering 500).
     for (const d of (await everyProvider(NOW)).filter((p) => p.provider !== 'exotel_incoming')) {
       const h = harness();

@@ -88,6 +88,7 @@ describe('the shapes of a personal number, read alike by the scrubber and the mo
       'due 9/10/2026 7:15',
       'at 2026-09-27T10:00:00.000Z',
       'from 13-10-2026 10:00 to 14-10-2026 18:30',
+      'visit on Saturday 26-12-2026, 12:45 pm',
       'quoted ₹1,45,000',
       'SP-7.5-100-2026',
       'ASH/Q/2026-27/0001',
