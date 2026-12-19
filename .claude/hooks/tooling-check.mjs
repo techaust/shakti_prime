@@ -78,7 +78,7 @@ function main() {
     console.log(
       [
         `[tooling-check] Shakti Prime — current phase: ${phase} — cloud session`,
-        "Plugins and MCP servers (Context7, Supabase, Vercel, Upstash, AWS, Sentry and the rest) are",
+        "Plugins and MCP servers (Context7, Supabase, Upstash, AWS, Sentry and the rest) are",
         "signed in on the owner's PC only; nothing is to be installed here. The project's skills and",
         "agents in .claude/ work. Steps that need the PC are marked local in docs/runbooks/hybrid.md.",
       ].join("\n"),
