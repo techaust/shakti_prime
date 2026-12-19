@@ -16,7 +16,10 @@ const read = (path: string): string => readFileSync(`${root}${path}`, 'utf8');
 const MIGRATE = read('.github/workflows/migrate.yml');
 const RELEASE = read('.github/workflows/release.yml');
 const ACTION = read('.github/actions/migrate-database/action.yml');
-const PRODUCTION_REF = 'ifnoytyhnedgiyhxxhhu';
+// A Supabase project's reference as the environments' variable gives it; no file names a real one.
+const PROJECT_REF = 'abcdefghijklmnopqrst';
+// The deleted projects' references (dev, staging, production), which no workflow names again.
+const DELETED_REFS = ['pgjwtygifnwxdkzdjsup', 'azydxxvlboivablvvojp', 'ifnoytyhnedgiyhxxhhu'];
 
 /** The lines of a job, from `  <name>:` to the next job. */
 function job(workflow: string, name: string): string {
@@ -120,8 +123,8 @@ const FAKES = [
 const faked = (text: string, name: string): string => `${FAKES}\n${script(text, name)}`;
 
 describe('the migrate workflow', () => {
-  it('offers production beside dev and staging', () => {
-    expect(MIGRATE).toContain('options: [dev, staging, production]');
+  it('offers production and preview', () => {
+    expect(MIGRATE).toContain('options: [preview, production]');
   });
 
   it('refuses any ref but main before production asks for approval', () => {
@@ -130,40 +133,47 @@ describe('the migrate workflow', () => {
     for (const ref of ['refs/heads/feat/g1-production', 'refs/tags/release-1', '']) {
       expect(bash(guard, { REF: ref })).toBe(1);
     }
-    expect(job(MIGRATE, 'migrate')).toContain('needs: guard');
+    expect(job(MIGRATE, 'migrate-preview')).toContain('needs: guard');
     expect(job(MIGRATE, 'migrate-production')).toContain('needs: guard');
   });
 
-  it('migrates production in its environment, with its own secrets and project', () => {
+  it('migrates each database in its own environment, with its own secrets and project', () => {
     const production = job(MIGRATE, 'migrate-production');
+    const preview = job(MIGRATE, 'migrate-preview');
     expect(production).toContain(
       "if: inputs.environment == 'production' && github.ref == 'refs/heads/main'",
     );
+    expect(preview).toContain("if: inputs.environment == 'preview'");
     expect(production).toMatch(/\n {4}environment: production\n/);
-    expect(production).toContain(`project-ref: ${PRODUCTION_REF}`);
+    expect(preview).toMatch(/\n {4}environment: preview\n/);
     expect(production).toContain('group: production');
-    for (const name of [
-      'DATABASE_URL_MIGRATOR',
-      'APP_USER_PASSWORD',
-      'AUTH_SERVICE_PASSWORD',
-      'OUTBOX_PUBLISHER_PASSWORD',
-      'DATABASE_CA_CERT',
-      'APP_READER_PASSWORD',
-      'WEBHOOK_RECEIVER_PASSWORD',
-    ]) {
-      expect(production).toContain(`\${{ secrets.${name} }}`);
+    expect(preview).toContain('group: migrate-preview');
+    for (const each of [production, preview]) {
+      expect(each).toContain('project-ref: ${{ vars.SUPABASE_PROJECT_REF }}');
+      for (const name of [
+        'DATABASE_URL_MIGRATOR',
+        'APP_USER_PASSWORD',
+        'AUTH_SERVICE_PASSWORD',
+        'OUTBOX_PUBLISHER_PASSWORD',
+        'DATABASE_CA_CERT',
+        'APP_READER_PASSWORD',
+        'WEBHOOK_RECEIVER_PASSWORD',
+      ]) {
+        expect(each).toContain(`\${{ secrets.${name} }}`);
+      }
+      expect(each).toContain('rotate-passwords: ${{ inputs.rotate_passwords }}');
+      expect(each).not.toContain('format(');
+    }
+    // No project is written in a workflow or the action: each environment's variable names it.
+    for (const text of [MIGRATE, RELEASE, ACTION]) {
+      expect(text).not.toMatch(/project-ref: [a-z]{20}\b/);
+      for (const ref of DELETED_REFS) expect(text).not.toContain(ref);
+      expect(text).not.toMatch(/(?<!\/)\bdev\b|\bstaging\b/);
     }
     // The backup login's password is never in GitHub: the owner's script sets it (deploy §1).
     for (const text of [MIGRATE, RELEASE, ACTION]) {
       expect(text).not.toMatch(/backup/i);
     }
-    expect(production).toContain('rotate-passwords: ${{ inputs.rotate_passwords }}');
-    // Dev and staging never read the environment's secrets, nor production the suffixed ones.
-    expect(job(MIGRATE, 'migrate')).not.toMatch(/secrets\.[A-Z]/);
-    expect(production).not.toContain('format(');
-    expect(job(MIGRATE, 'migrate')).toContain(
-      "if: inputs.environment == 'dev' || inputs.environment == 'staging'",
-    );
   });
 
   it('migrates production only to the commit its newest release tagged, never past it', () => {
@@ -207,8 +217,8 @@ describe('the migrate workflow', () => {
     expect(production.indexOf('The commit production was released at')).toBeLessThan(
       production.indexOf('uses: actions/checkout@'),
     );
-    // Dev and staging still migrate to main's head.
-    expect(job(MIGRATE, 'migrate')).not.toMatch(/\n\s+ref:/);
+    // Preview migrates to main's head.
+    expect(job(MIGRATE, 'migrate-preview')).not.toMatch(/\n\s+ref:/);
     // Seven runs of the step, each a shell, which is slow on Windows under load.
   }, 30_000);
 
@@ -229,26 +239,31 @@ describe('the migration action', () => {
     OUTBOX_PUBLISHER_PASSWORD: 'value',
     DATABASE_CA_CERT: 'value',
     ENVIRONMENT: 'production',
-    PROJECT_REF: PRODUCTION_REF,
-    SUFFIX: '',
+    PROJECT_REF,
   };
 
   it("accepts the project's session pooler and direct addresses", () => {
     for (const url of [
-      `postgresql://postgres.${PRODUCTION_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
-      `postgresql://postgres:value@db.${PRODUCTION_REF}.supabase.co:5432/postgres`,
+      `postgresql://postgres.${PROJECT_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
+      `postgresql://postgres:value@db.${PROJECT_REF}.supabase.co:5432/postgres`,
     ]) {
       expect(bash(check, { ...secrets, DATABASE_URL_MIGRATOR: url })).toBe(0);
     }
   });
 
-  it("refuses staging's address on production, a missing secret and a missing project", () => {
-    const staging =
-      'postgresql://postgres.azydxxvlboivablvvojp:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres';
-    expect(bash(check, { ...secrets, DATABASE_URL_MIGRATOR: staging })).toBe(1);
-    const good = `postgresql://postgres.${PRODUCTION_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`;
+  it("refuses another project's address, a missing secret and a missing project", () => {
+    const other =
+      'postgresql://postgres.zyxwvutsrqponmlkjihg:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres';
+    const refused = run(check, { ...secrets, DATABASE_URL_MIGRATOR: other });
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain(
+      "The production environment's DATABASE_URL_MIGRATOR does not point at its Supabase project.",
+    );
+    const good = `postgresql://postgres.${PROJECT_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`;
     expect(bash(check, { ...secrets, DATABASE_URL_MIGRATOR: good, DATABASE_CA_CERT: '' })).toBe(1);
-    expect(bash(check, { ...secrets, DATABASE_URL_MIGRATOR: good, PROJECT_REF: '' })).toBe(1);
+    const unnamed = run(check, { ...secrets, DATABASE_URL_MIGRATOR: good, PROJECT_REF: '' });
+    expect(unnamed.status).toBe(1);
+    expect(unnamed.stdout).toContain('variable SUPABASE_PROJECT_REF does not name');
     expect(bash(check, { ...secrets, DATABASE_URL_MIGRATOR: '' })).toBe(1);
   });
 
@@ -282,7 +297,7 @@ describe('the release workflow', () => {
   });
 
   it('names no Supabase project, AWS account or role: the environment’s variables do', () => {
-    expect(RELEASE).not.toContain(PRODUCTION_REF);
+    expect(RELEASE).not.toContain(PROJECT_REF);
     expect(RELEASE).not.toMatch(/project-ref: [a-z]{20}\b/);
     expect(RELEASE).not.toMatch(/arn:aws:[a-z0-9-]*:[a-z0-9-]*:[0-9]{12}/);
     expect(RELEASE).not.toMatch(/\b[0-9]{12}\b/);
@@ -556,4 +571,58 @@ describe('the release workflow', () => {
     // The full waits start a shell per try: slow on Windows, and over 90 seconds on a freshly
     // installed PC's first run.
   }, 300_000);
+});
+
+describe('the load test workflow', () => {
+  const LOAD = read('.github/workflows/load-test.yml');
+  const guard = script(
+    LOAD,
+    'Only from main, to a hosted site that is not production, and no ingestion',
+  );
+  const given = { REF: 'refs/heads/main', SCENARIO: 'callers' };
+
+  it('takes the site from a required input, the preview site by default', () => {
+    expect(LOAD).toMatch(
+      /\n {6}site:\n {8}description: [^\n]+\n {8}type: string\n {8}default: https:\/\/preview\.shaktiprime\.com\n {8}required: true\n/,
+    );
+    expect(LOAD).toContain('LOAD_BASE_URL: ${{ inputs.site }}');
+    // The input reaches the shell as a variable, never written into the script.
+    expect(guard).not.toContain('${{');
+    expect(LOAD).toContain('environment: load-test-preview');
+    expect(LOAD).not.toMatch(/vercel|load-test-staging/);
+  });
+
+  it('runs against the preview site or another https site the owner types', () => {
+    for (const site of [
+      'https://preview.shaktiprime.com',
+      'https://preview.shaktiprime.com/',
+      'HTTPS://Preview.ShaktiPrime.com',
+      'https://trial.example.net',
+    ]) {
+      expect(bash(guard, { ...given, LOAD_BASE_URL: site })).toBe(0);
+    }
+  });
+
+  it('refuses production, any name under its domain, and anything but a bare https address', () => {
+    for (const site of [
+      'https://shaktiprime.com',
+      'https://www.shaktiprime.com',
+      'https://SHAKTIPRIME.COM/',
+      'https://api.shaktiprime.com',
+      'http://preview.shaktiprime.com',
+      'https://preview.shaktiprime.com/home',
+      'https://preview.shaktiprime.com:8443',
+      'https://user@preview.shaktiprime.com',
+      'https://203.0.113.9',
+      'https://intranet',
+      'http://localhost:3000',
+      'https://example.net; echo',
+      '',
+    ]) {
+      expect(bash(guard, { ...given, LOAD_BASE_URL: site }), site).toBe(1);
+    }
+    const ingestion = { LOAD_BASE_URL: 'https://preview.shaktiprime.com', REF: 'refs/heads/main' };
+    expect(bash(guard, { ...ingestion, SCENARIO: 'ingestion' })).toBe(1);
+    expect(bash(guard, { ...ingestion, REF: 'refs/heads/feat/x', SCENARIO: 'callers' })).toBe(1);
+  });
 });
