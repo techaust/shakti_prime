@@ -381,4 +381,58 @@ The names the four share are fixed in the design's §3; use them as written.
 
 ## Report
 
+### 19-12-2026, seat 4: early check (DEPLOY and INCIDENTS)
+Built in the worktree `/home/user/shakti-wt/nd4-documents` on `feat/nd4-documents`, after `git merge origin/main` (a merge commit, `b68ce4c4e`, bringing ND1, #420). ND2 and ND3 read as final from `origin/feat/nd2-amplify-runtime` (`84abc8228`) and `origin/feat/nd3-release-and-infra` (`515e9d066`), not merged. Skills loaded: none (the brief names none; documents only). Commit `04a9eb0cb`.
+
+**What is rewritten**
+- `docs/runbooks/deploy.md`, every line the inventory lists, by single-line edits:
+  - the banner and §1 for stack A: two environments (`preview` and `production`);
+  - step 4: the GitHub environments `preview` and `production`, each with its own unsuffixed secrets and `SUPABASE_PROJECT_REF`; production also gets `AWS_DEPLOY_ROLE_ARN` and `SENTRY_AUTH_TOKEN`;
+  - step 4 b: `preview` gets the deployment branch rule `main` (ND3's L6), and step 4 c reads it back;
+  - step 4 d: `set-production-secrets.ps1 -Environment` and its parts, with the 3 KB check counting what Amplify holds;
+  - step 9: the files stack, then the app stack, then the files stack again with `ExecutionRoleArn`; the backup stack's `ProjectRef` (no default), `AppExecutionRoleName` and the schedule every 6 hours; `aws login --profile shakti`;
+  - step 10: the Amplify app `shakti-prime`, its environments with their execution roles, the domains (records added by hand in Cloudflare) and the deploy role; the adapter's dependency tree is a gate item before the first production release (ND3's M3);
+  - step 11: plain versus secret for every value, from ND2's `AMPLIFY_VARIABLES`, `SECRET_VARIABLES` and `BUILD_AND_LOCAL_VARIABLES`; no AWS key;
+  - step 12: the secrets loader before the configuration check;
+  - §2: preview migrated and then deployed by hand from the owner's PC, and checked; the release in its four jobs (check; variables; build, then migrate; deploy), the three approvals, and what to do when a job fails;
+  - §4: the addresses;
+  - §5: "deploy again" defined once; every value into the environment's secret; no access key to rotate.
+- `docs/runbooks/incidents.md`:
+  - the banner;
+  - §1: Amplify's deployments and the runtime log in CloudWatch, the loader's refusal, values fixed in the plain variables or the secret;
+  - §4: roll back in Amplify, with the revert pull request as the way back that always works; preview stands until its next deploy, production until the next release; a failed deploy is re-run within a day;
+  - §5: no AWS access key;
+  - §6: the copy every 6 hours, the newest within 7 hours, the execution role's listing;
+  - §7: a Free-plan project pauses;
+  - the four "Vercel › Logs" lines and §14's sandboxes on preview.
+- `docs/runbooks/files-setup.md` (rewritten now because DEPLOY and INCIDENTS link its §3):
+  - §1: the files stack with `AppExecutionRoleArn` empty and `ReadOnlyUserName` empty by default;
+  - §2: the app stack, then the files stack updated with the role;
+  - §3: "Put the values in the environment" (new anchor; both links follow);
+  - §4: mail through the app stack's `SesFromAddress` and the plain `SES_FROM`;
+  - §5: "No access key to rotate", which keeps §6 and §7 and their anchors.
+- `docs/03-roadmap-appendix/new-deployment.md` §4, as the lead ruled: the four jobs in ND3's order (M2 and M4), with the ready route `/api/v1/health/ready`.
+
+**Checks**
+- `python3 tools/integration/check-doc-links.py`: `bad 0`.
+- `pnpm format:check` (through the lock): "All matched files use Prettier code style!"
+- No code, `en.json`, test or package is touched, so typecheck, lint, unit tests, `test:security`, copy-lint, build and journeys do not apply. No list or search, so no `EXPLAIN`.
+- Review checklist, for the two documents: following DEPLOY from nothing reaches production on stack A with no step that names Vercel or a deleted project (`grep -i vercel` finds nothing in deploy.md, incidents.md or files-setup.md). The names are the design's §3 (`BOS_HOSTING`, `BOS_SECRETS_ARN`, `BOS_COMMIT_SHA`, `shakti-prime-app-<env>`, `shakti-prime/<env>/app`, `shakti-prime-github-deploy`, `SUPABASE_PROJECT_REF`, `AWS_DEPLOY_ROLE_ARN`). No secret value appears in any document.
+
+**Decisions the brief did not settle (for the lead)**
+1. **Preview is deployed by hand from the owner's PC** (open point 2, as recommended): in Git Bash on the migrated commit, `pnpm install --frozen-lockfile`, then `aws amplifygen3 var download --env preview --profile shakti`, then the adapter build with `BOS_COMMIT_SHA=$(git rev-parse HEAD)`, then `aws amplifygen3 deploy --env preview --prebuilt --profile shakti`. Only the owner runs it, since the deploy role trusts production alone and no agent reads the profile `shakti`. The forms of the commands, and the file the download writes, wait for the trial (ND5).
+2. **The app stack's name** is `shakti-prime-<env>-app`. ND3 named none; it sits beside `shakti-prime-<env>-files`.
+3. **Three approvals per release** (ND3's decision 22), written so in DEPLOY §2 step 10; the trial's first release confirms it.
+4. **"Deploy again" for production** (DEPLOY §5's opening line) has two ways: a release, which also ships whatever `main` holds, or starting production's current deployment again in the Amplify console, as the trial records. Re-running the release's deploy job works only within a day, while the build is kept. No other way exists to restart production on the same commit after a secret changes; the lead may want one.
+5. **Step 4 a** has the owner delete the `production` environment's secrets left from the previous stack and the `_DEV` and `_STAGING` repository secrets, which no workflow reads (accounts and STATUS leave the deletion to the owner).
+6. **Cloudflare's records for Amplify are DNS only, not proxied** (DEPLOY §1 step 10). This is my reading: CloudFront and the certificate check need the records unproxied. The trial confirms it.
+7. **The rollback's console labels** are left to the trial (C6). INCIDENTS §4 names the revert pull request, then a deploy, as the way back that does not depend on them.
+
+**Open, for the lead**
+- **`BACKUP_LATE_HOURS` is still 25** (`apps/web/src/workers/backup-age.ts`, ND2's file, unchanged on both branches). DEPLOY and INCIDENTS §11 follow the code: "older than 25 hours". INCIDENTS §6 and DEPLOY §1 step 9 say the newest copy is never older than about 7 hours. With the code as it is, `late` fires only after four copies are missed. Recommended: a follow-up setting it to 7, the restore drill's figure; the two lines then say 7.
+- **The release sets neither `SENTRY_ORG` nor `SENTRY_PROJECT`** in its build step. `next.config.ts` reads both from the build's environment, and both are in `BUILD_AND_LOCAL_VARIABLES`, so the downloaded Amplify variables cannot supply them either. The source-map upload then has no project to name. DEPLOY step 11 states this as it stands. A follow-up could set both as variables of the GitHub environment `production`, passed to the build step.
+- **The release's two artifacts are public for a day** (ND3's decision 24; the repository is public). Not written in any document: the lead's call.
+
+**Not yet done (after continue):** every other document of the inventory; ND1's, ND2's and ND3's lists beyond DEPLOY, INCIDENTS and files-setup; the `migrate-hosted` skill; CLAUDE.md, AGENTS.md and README.md.
+
 ## Review
