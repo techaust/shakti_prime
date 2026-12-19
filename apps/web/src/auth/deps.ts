@@ -7,6 +7,7 @@ import {
   type Mailer,
 } from '@shakti/domain';
 import { AWS_DEFAULT_REGION } from '../aws-region';
+import { onHostedPlatform } from '../hosting';
 import { logger } from '../log';
 import { sesMailer } from '../mail/ses-mailer';
 import { fcmConfigProblems } from '../notifications/fcm';
@@ -70,18 +71,6 @@ const TURNSTILE_TEST_KEY = /^[123]x0+AA$/;
 const LOCAL_PRODUCTION = 'local';
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-/**
- * True on Amplify: `BOS_HOSTING` is a plain variable every hosted environment sets, and
- * `AWS_LAMBDA_FUNCTION_NAME` is set by AWS's compute itself, so either one, set and not empty,
- * marks a hosted runtime even when the other was left out (docs/03-roadmap-appendix/new-deployment.md
- * §3.1).
- */
-function onHostedPlatform(env: NodeJS.ProcessEnv): boolean {
-  return [env.BOS_HOSTING, env.AWS_LAMBDA_FUNCTION_NAME].some(
-    (value) => value !== undefined && value !== '',
-  );
-}
-
 function onThisMachine(url: string | undefined): boolean {
   if (url === undefined || url === '') return false;
   try {
@@ -93,9 +82,9 @@ function onThisMachine(url: string | undefined): boolean {
 
 /**
  * True for a runtime that carries the local marker (`BOS_ENVIRONMENT=local`) with its address on
- * this machine and is not on a hosted platform: the only runtime that may honour a test-only switch, such as
- * the journeys' calling-hours clock (`src/test-clock.ts`). A development server without the marker
- * is not one.
+ * this machine and is not on a hosted platform: the only runtime that may honour a test-only
+ * switch, such as the journeys' calling-hours clock (`src/test-clock.ts`). A development server
+ * without the marker is not one.
  */
 export function localRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
   return (

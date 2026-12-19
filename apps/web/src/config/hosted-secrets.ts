@@ -192,7 +192,7 @@ async function readWithin(read: SecretRead, arn: string): Promise<string | undef
 }
 
 /** The secret's text as names and values, checked whole before anything is set. */
-function secretValues(text: string | undefined, env: NodeJS.ProcessEnv): [string, string][] {
+function secretValues(text: string | undefined): [string, string][] {
   if (text === undefined) throw new HostedSecretsError('the secret holds no text');
   let parsed: unknown;
   try {
@@ -213,9 +213,6 @@ function secretValues(text: string | undefined, env: NodeJS.ProcessEnv): [string
     if (refusedSecretName(name) || !ALLOWED.has(name)) {
       throw new HostedSecretsError(`the secret may not set ${name}`);
     }
-    if (isSet(env[name])) {
-      throw new HostedSecretsError(`${name} is set in the environment as well as in the secret`);
-    }
     values.push([name, value]);
   }
   return values;
@@ -225,8 +222,12 @@ function secretValues(text: string | undefined, env: NodeJS.ProcessEnv): [string
  * Loads the secret named by `BOS_SECRETS_ARN` into `env` and answers how many values it set. With
  * no ARN nothing is loaded, and the configuration check names what is missing. Fails closed: no
  * answer within 5 seconds, a read that fails, an ARN or a value of the wrong shape, a name the
- * secret may not set, or a name already set in the environment throws `HostedSecretsError`, and
- * nothing is set. No value is ever logged or put in an error.
+ * secret may not set, or a secret's name already set in the environment throws
+ * `HostedSecretsError`, and nothing is set. No value is ever logged or put in an error.
+ *
+ * Each value lives in one place (ADR 0023): with the ARN set, a name of `SECRET_VARIABLES` that
+ * the environment already holds stops the start before the read, whether or not the secret holds
+ * it too, so no secret can sit in Amplify's variables (and in what the release downloads).
  */
 export async function loadHostedSecrets(env: NodeJS.ProcessEnv, read: SecretRead): Promise<number> {
   const arn = env.BOS_SECRETS_ARN ?? '';
@@ -234,7 +235,13 @@ export async function loadHostedSecrets(env: NodeJS.ProcessEnv, read: SecretRead
   if (secretRegion(arn) === undefined) {
     throw new HostedSecretsError('BOS_SECRETS_ARN is not the full ARN of a secret');
   }
-  const values = secretValues(await readWithin(read, arn), env);
+  const outside = SECRET_VARIABLES.filter((name) => isSet(env[name]));
+  if (outside.length > 0) {
+    throw new HostedSecretsError(
+      `the environment holds what only the secret may hold: ${outside.join(', ')}`,
+    );
+  }
+  const values = secretValues(await readWithin(read, arn));
   for (const [name, value] of values) env[name] = value;
   return values.length;
 }

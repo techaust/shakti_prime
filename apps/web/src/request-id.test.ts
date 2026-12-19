@@ -47,6 +47,32 @@ describe('platformRequestId', () => {
     expect(platformRequestId(headers)).toBeUndefined();
   });
 
+  it.each([
+    ['BOS_HOSTING', { NODE_ENV: 'production', BOS_HOSTING: 'amplify' }],
+    ['AWS_LAMBDA_FUNCTION_NAME', { NODE_ENV: 'production', AWS_LAMBDA_FUNCTION_NAME: 'ssr' }],
+  ] as const)(
+    "never takes a caller's id on a hosted platform (%s), even without CloudFront's",
+    (_n, env) => {
+      const callerOnly = new Headers({ 'x-request-id': 'chosen-by-caller' });
+      expect(platformRequestId(callerOnly, env)).toBeUndefined();
+      const fresh = incomingRequestId(callerOnly, env);
+      expect(fresh).not.toBe('chosen-by-caller');
+      expect(fresh).toMatch(/^[0-9a-f-]{36}$/);
+      // CloudFront's id is still the one taken there.
+      const both = new Headers({
+        'x-amz-cf-id': CLOUDFRONT_ID,
+        'x-request-id': 'chosen-by-caller',
+      });
+      expect(platformRequestId(both, env)).toBe(CLOUDFRONT_ID);
+      expect(incomingRequestId(both, env)).toBe(CLOUDFRONT_ID);
+    },
+  );
+
+  it("takes a caller's id where an empty marker marks no platform", () => {
+    const env = { NODE_ENV: 'production' as const, BOS_HOSTING: '', AWS_LAMBDA_FUNCTION_NAME: '' };
+    expect(platformRequestId(new Headers({ 'x-request-id': 'mine' }), env)).toBe('mine');
+  });
+
   it('answers undefined with no headers at all', () => {
     expect(platformRequestId(undefined)).toBeUndefined();
     expect(platformRequestId(new Headers())).toBeUndefined();

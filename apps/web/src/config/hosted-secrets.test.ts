@@ -157,14 +157,40 @@ describe('loadHostedSecrets', () => {
 
   it('refuses to start on a name that is set in the environment as well, and keeps both apart', async () => {
     const env = hosted({ QSTASH_TOKEN: 'from-amplify' });
-    const error = await refusal(env, answering(JSON.stringify(SECRET)));
-    expect(error.message).toContain(
-      'QSTASH_TOKEN is set in the environment as well as in the secret',
+    const read = answering(JSON.stringify(SECRET));
+    const error = await refusal(env, read);
+    expect(error.message).toBe(
+      'the hosted secrets could not be loaded: the environment holds what only the secret may hold: QSTASH_TOKEN',
     );
-    expect(error.message).not.toContain('from-amplify');
     expect(error.message).not.toContain(SECRET.QSTASH_TOKEN);
     expect(env.QSTASH_TOKEN).toBe('from-amplify');
     expect(env.DATABASE_URL).toBeUndefined();
+    expect(read.calls).toEqual([]);
+  });
+
+  it('refuses to start on a secret’s name set as a plain variable, though the secret lacks it', async () => {
+    const env = hosted({ DATABASE_URL_READER: 'from-amplify', BETTER_AUTH_SECRET: 'pasted-too' });
+    const read = answering(JSON.stringify({ QSTASH_TOKEN: SECRET.QSTASH_TOKEN }));
+    const error = await refusal(env, read);
+    // Names only, never the values, and nothing is read or set.
+    expect(error.message).toBe(
+      'the hosted secrets could not be loaded: the environment holds what only the secret may hold: DATABASE_URL_READER, BETTER_AUTH_SECRET',
+    );
+    expect(error.message).not.toMatch(/from-amplify|pasted-too/);
+    expect(read.calls).toEqual([]);
+    expect(env.QSTASH_TOKEN).toBeUndefined();
+  });
+
+  it('takes an empty plain variable of a secret’s name as unset', async () => {
+    const env = hosted({ QSTASH_TOKEN: '', DATABASE_URL: '' });
+    await expect(loadHostedSecrets(env, answering(JSON.stringify(SECRET)))).resolves.toBe(3);
+    expect(env.QSTASH_TOKEN).toBe(SECRET.QSTASH_TOKEN);
+  });
+
+  it('reads a secret’s name set in the environment freely without BOS_SECRETS_ARN', async () => {
+    const env = hosted({ BOS_SECRETS_ARN: '', QSTASH_TOKEN: 'a local value' });
+    await expect(loadHostedSecrets(env, answering(JSON.stringify(SECRET)))).resolves.toBe(0);
+    expect(env.QSTASH_TOKEN).toBe('a local value');
   });
 
   it('refuses to start on a BOS_SECRETS_ARN that is not a secret’s full ARN, before any read', async () => {
