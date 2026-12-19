@@ -66,7 +66,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
   - Dependabot stops rebasing a pull request once another account has pushed to it; it still merges on green, and `@dependabot recreate` starts it afresh.
 
 ## 9. Hosted environments
-There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17-12-2026). After a merge nothing hosted is migrated or checked, and a slice is finished once CI on `main` is green. New deployments start from nothing on the stack the owner chooses; this section is written again with them.
+There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17-12-2026). After a merge nothing hosted is migrated or checked, and a slice is finished once CI on `main` is green. The new deployment is stack A, with the environments `preview` and `production` ([DEPLOY](deploy.md)); once it exists, preview is migrated after a merge on the owner's go-ahead for each run (the `migrate-hosted` skill, [DEPLOY §2](deploy.md#2-every-deploy)), and production changes only by a release the owner approves.
 
 ## 10. Lessons
 Each is a rule that a past slice earned.
