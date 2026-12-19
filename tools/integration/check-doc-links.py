@@ -19,7 +19,7 @@ def git_md(*args):
     return [f for f in out.split('\n') if f]
 
 # The vendored skills (installed with `npx skills add`) are not ours to fix.
-VENDORED = re.compile(r'^\.claude/skills/(vercel-|web-design-guidelines|writing-guidelines)')
+VENDORED = re.compile(r'^\.claude/skills/(vercel-react-best-practices|vercel-composition-patterns|vercel-react-native-skills|web-design-guidelines|writing-guidelines)/')
 def ours(f):
     if VENDORED.match(f):
         return False

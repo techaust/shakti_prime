@@ -99,7 +99,7 @@ agents in .claude/ work. Steps that need the PC are marked local in docs/runbook
 - `pnpm exec eslint .claude/hooks --max-warnings 0`, through the lock: exit 0, no output.
 
 **Assumptions:**
-- I could not run the install line, because `npx` is forbidden to a builder and no hosted call is allowed. The `skills` CLI takes `--skill <names...>` (`-s`) after `-a`, as far as I know. If the owner finds that it does not, the fallback is to run `npx skills add vercel-labs/agent-skills -a claude-code` and then delete `.claude/skills/vercel-cli-with-tokens` and its `skills-lock.json` entry.
+- I could not run the install line, because `npx` is forbidden to a builder and no hosted call is allowed. The `skills` CLI takes `--skill <names...>` (`-s`) after `-a`, as far as I know. If the owner finds that it does not, the fallback is to run `npx skills add vercel-labs/agent-skills -a claude-code` and then delete the `vercel-cli-with-tokens` folder under `.claude/skills/` and its `skills-lock.json` entry.
 - The AWS note sits at the end of `aws-mcp`'s `install` text and not in a new `note` field, because the hook prints only `install` and `signIn`.
 
 **Next (after continue):** point 5 (`slice-builder.md`), point 6 (`tools/pc-setup/**`), point 7 (`check-doc-links.py`, bad 0), and point 8 (the list for ND4).
