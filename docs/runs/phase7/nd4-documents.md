@@ -27,6 +27,330 @@ Do not touch: anything under history (point 2); code, workflows, templates and t
 Review checklist: a reader following DEPLOY from nothing reaches a running production on stack A without a step that names Vercel or a deleted project; every name matches the design's §3; no secret in any document; the link check reports bad 0.
 
 ## Inventory
+Drafted 19-12-2026 by seat 4 (brief lane), on this branch at `5ddf70bec` (`main` `956d810f0` and the design): the line numbers are that commit's. Found with `grep -nEi` for Vercel, `bom1`, `vercel.app`, `x-vercel-id`, `VERCEL_*`, the three deleted project refs, `dev`, `staging`, access keys, IAM users, "daily", "once a day", "25 hours" and "00:23" over every file in scope, then each hit read in place. The three ND reports do not exist yet (their branches stand at the design's commit): take their lists in once they do, and check every line number again after `main` is merged in.
+
+**Conventions every line below follows** (each lead to confirm):
+- **C1, the environments.** Two Amplify environments: `production` (`https://shaktiprime.com`, `BOS_ENVIRONMENT=production`) and `preview` (`https://preview.shaktiprime.com`, `BOS_ENVIRONMENT=staging`), and no `dev` (design §2). A line that says "dev and staging" or "staging" as a place says "preview"; `staging` stays only as preview's `BOS_ENVIRONMENT` value and Sentry's environment name. The code still accepts `dev` (`BOS_ENVIRONMENTS` in `apps/web/src/auth/deps.ts`, `HOSTED_ENVIRONMENTS` in `apps/web/src/workers/qstash-schedules.ts`), so a line quoting those lists keeps all three names.
+- **C2, the "Nothing is deployed" banners** (13 of them, listed per document): one sentence each, "Nothing is deployed yet: the new deployment is stack A (DECISIONS, 19-12-2026; the design, with links), and no account of it is opened before the owner's go-ahead, the trial (ND5) first." The sentences that say a document "describes the previous stack" or "what the code is built for, not what runs" go, since after ND2 and ND3 the code is built for stack A.
+- **C3, where a value lives.** "In Vercel" becomes either "a plain Amplify variable" (the names of design §3.6, `AMPLIFY_VARIABLES` in ND2's `apps/web/src/config/hosted-secrets.ts`) or "the environment's secret `shakti-prime/<amplify environment>/app`" (every other name). "Redeploy" becomes "deploy again": instances read the secret only at start (design §3.5); for production that is a release.
+- **C4, the app's AWS access.** The execution role `shakti-prime-app-<amplify environment>`; no IAM user, no access key, no `AWS_ACCESS_KEY_ID` or `AWS_SECRET_ACCESS_KEY` anywhere ([ADR 0023](../../adr/0023-secrets-manager-and-the-execution-role.md)).
+- **C5, the copy.** Every 6 hours (`cron(23 0/6 * * ? *)`: 00:23, 06:23, 12:23 and 18:23 UTC), each copy kept about 24 hours; "the newest copy within 7 hours" (design §3.9); RPO about 6 hours, as `restore-drill.md` line 3 and DATABASE line 1039 already say.
+- **C6, the logs and the console.** "Vercel › Logs" becomes "the environment's runtime log (CloudWatch Logs, opened from the Amplify console)"; the console's exact labels are written from the trial's record (ND5), not guessed.
+- **C7, records stay.** A dated run record, a measured result, a closed phase's design and a "Done" row say what happened where it happened, and are left as written (point 2's rule, extended to them; listed at the end of each group as "left").
+
+**Open points found while listing** (for the lead before the build):
+1. **The copy's lateness threshold.** `BACKUP_LATE_HOURS = 25` in `apps/web/src/workers/backup-age.ts` (ND2's file; also the comment in `apps/web/src/workers/jobs-check.ts` line 56). Neither ND2's nor ND3's brief lowers it to match the 6-hour schedule, so `late` would fire only after four missed copies. The documents follow the code: DEPLOY 129, INCIDENTS 150, DATABASE 1029, API 148 say "older than <BACKUP_LATE_HOURS> hours". Recommended: a point for ND2 setting it to 7, then the documents say 7.
+2. **How preview is deployed.** The design deploys only production, by the release (§4); preview gets "one deploy from the PC" in the trial (§5). DEPLOY §2 needs a standing way: recommended, by hand from the owner's PC (`aws amplifygen3 deploy --env preview --prebuilt` after the same build), each time on the owner's go-ahead.
+3. **The release's readiness address.** Design §4 step 7 says `/api/v1/ready`; the route is `/api/v1/health/ready` (DEPLOY 163, API §3). The documents use `/api/v1/health/ready`; ND3's `release.yml` should too.
+4. **The release's checks before approval.** DEPLOY 202 says the release checks staging was migrated from the commit and serves it; design §4 step 1 checks only that CI passed. DEPLOY follows ND3's `release.yml`.
+5. **The two AWS stacks' order.** `files.yaml` takes the execution role's ARN (design §3.7) and `app.yaml` takes the files stack's outputs (ND3 point 5); files-setup and DEPLOY step 9 follow the order ND3's report gives, and the SES permission moves from `files.yaml` to the execution role (design §3.7), so files-setup §4 and §7 follow ND3's parameters too.
+6. **`files.yaml`'s read-only user** (`ReadOnlyUserName`, default `claude-shakti`, deleted 17-12-2026): files-setup lines 12 and 23 follow ND3's template.
+7. **STATUS.** `docs/10-status.md` is replaced by the `end-session` skill; recommended that ND4 leaves it and the lead's end-session takes its lines (listed below for that).
+8. **The exit-gate rows marked Done on deleted environments** (exit-gate-actions rows 1, 6, 7, 8): reopen for stack A, or leave as records with a new row each. The owner's call; listed below.
+
+### docs/runbooks/deploy.md (rewritten whole, point 3; every line below changes)
+| Line | Now | On stack A |
+|---|---|---|
+| 3 | banner: "the previous stack (Vercel, …)", "Run none of them as written" | C2; the steps are stack A's and wait for the owner's go-ahead per account |
+| 8 | "its GitHub environment, deploy hook, branch rule and backup" | its GitHub environment (variables `SUPABASE_PROJECT_REF`, `AWS_DEPLOY_ROLE_ARN`), the deploy role `shakti-prime-github-deploy`, the branch rule and the backup |
+| 14 | once for `dev`, once for `staging`, once for `production` | once for `preview` and once for `production`; `<env>` is the Amplify environment's name |
+| 23 | "the daily backup's login"; "dev and staging keep it without one" | the production copy's login (every 6 hours, C5); preview keeps it without a password |
+| 26 to 28 | dev's and staging's secrets as repository secrets suffixed `_DEV`, `_STAGING`; `<NAME>_<ENV>` | preview's migration secrets in the GitHub environment `preview`, its project reference in that environment's variable `SUPABASE_PROJECT_REF` (ND3 point 2; names from ND3's report); no suffixed repository secret |
+| 32 | a. delete the environment `Production` that Vercel made | goes |
+| 35 | d. the script also sets "production's Vercel secrets of step 11" and `VERCEL_DEPLOY_HOOK_PRODUCTION` | the environment's six database secrets and `SENTRY_AUTH_TOKEN` as secrets, `SUPABASE_PROJECT_REF` and `AWS_DEPLOY_ROLE_ARN` as variables (design §4), by ND3's script; no deploy hook |
+| 40 | Turnstile hostname "for example `shakti-prime-dev.vercel.app`" | `preview.shaktiprime.com` (production `shaktiprime.com`) |
+| 41 | "dev and staging one in five" | preview (`staging`) one in five |
+| 45, 59, 69, 82 | "three times, once with each environment" | twice, once for `production` and once for `staging` |
+| 46, 60, 70, 83 | rule names and environments `… (dev)`, `dev` | `… (production)` and `… (staging)`; environments `production` and `staging` |
+| 96 | "dev and staging check nothing in" | preview checks nothing in |
+| 97 | "dev and staging are checked by hand" | preview is checked by hand |
+| 98 | files-setup §1 to §3 "for the bucket, the key and the app user" | files-setup for the files stack and `infra/aws/app.yaml` (the execution role, the secret `shakti-prime/<env>/app`, and for production the deploy role); browsers upload from `https://shaktiprime.com` (preview `https://preview.shaktiprime.com`) |
+| 99 | backup stack: "whose app user it lets list the copies", `ProjectRef`, `AppUserName` `shakti-prime-production-app`, "once a day at 00:23 UTC", "the Vercel variable `BACKUP_BUCKET`" | the execution role `shakti-prime-app-production` lists the copies; the project's reference and the role are stack parameters (ND3's names), never a literal; every 6 hours (C5); `BACKUP_BUCKET` lives where C3 puts it |
+| 101 | "install the AWS command line, version 2 … `aws login` as the account's administrator" | the AWS CLI 2.39.4 or later (ND1's pc-setup step), signed in with `aws login --profile shakti` as an admin user (design §5) |
+| 104 | step 10 "Vercel project `shakti-prime-<env>` … pinned to `bom1`" | the Amplify app `shakti-prime` in `ap-south-1`, not connected to the repository, environments `production` and `preview`, Basic until go-live and Pro before staff use it, `apps/web/amplify.jsonc`; domains `shaktiprime.com` and `preview.shaktiprime.com`, records added by hand in Cloudflare, certificates from AWS Certificate Manager (design §2) |
+| 105 | "Dev and staging build every push to `main`" | nothing deploys on a push: production by the release only, preview as open point 2 |
+| 106 | the Ignored Build Step, `vercel.json`, `vercel-ignore.ts` | goes; the release is the only path to production, and the deploy role is trusted only for the GitHub environment `production` (design §3.7) |
+| 107 | "On each of the three projects … System Environment Variables" | goes |
+| 108 | the deploy hook | goes; the deploy role's ARN is the environment's variable `AWS_DEPLOY_ROLE_ARN` |
+| 109 | cancelled production deployments; the anonymous `git ls-remote` | goes |
+| 110 | step 11 "Vercel variables … mark each … Sensitive" | the plain Amplify variables of design §3.6 with `aws amplifygen3 var set --env <env>` (ND3's script, which refuses over 3 KB), every other value in the secret (ND3's hidden-prompt script, `put-secret-value`); `BOS_HOSTING=amplify` and `BOS_SECRETS_ARN` (the secret's full ARN) are plain. Each bullet 111 to 133 keeps its meaning and names where its value lives (C3) |
+| 114 | "dev and staging take the sandboxes' values" | preview takes the sandboxes' values |
+| 121 | `release` (`VERCEL_GIT_COMMIT_SHA`) | `release` (`BOS_COMMIT_SHA`, set by the release's build step, design §3.2) |
+| 122 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` "upload source maps at build time" | the release's build step takes `SENTRY_AUTH_TOKEN` from the environment's secret (design §4 step 5); `SENTRY_ORG` and `SENTRY_PROJECT` where ND3's `release.yml` sets them |
+| 124 | "dev and staging start without them" | preview starts without them |
+| 126 | `BOS_ENVIRONMENT`: `dev`, `staging` or `production`, "Vercel's production target", "on Vercel makes the deployment refuse to start" | `production` on `production`, `staging` on `preview` (C1); `local` is refused whenever `BOS_HOSTING` or `AWS_LAMBDA_FUNCTION_NAME` is set (design §3.1) |
+| 127 | "dev and staging may set `log`" | preview may set `log` |
+| 128 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`; link `#3-put-the-values-in-vercel` | `FILES_BUCKET` and `FILES_KMS_KEY_ID` from the files stack; no AWS key or `AWS_*` value (C4; `AWS_` names are refused in the secret); the link follows files-setup's new heading |
+| 129 | "with the files stack's access key"; "older than 25 hours" | with the execution role; the threshold per open point 1 |
+| 132 | printing: "`maxDuration` of 60 seconds … 2 GB under Fluid compute", "the serverless Chromium" | the render route on Amplify's compute: `chromiumForRuntime()` uses `@sparticuz/chromium` when `BOS_HOSTING=amplify` (design §3.1); its time limit and memory as ND2's report and the trial's Chromium check (ND5) give them |
+| 134 | "lists the problems in its runtime log" | first the instance loads the secret and refuses to start when it cannot (design §3.5, the cases listed there), then the configuration check as today |
+| 141 | "the owner's standing go-ahead for dev and staging"; "Always dev first, then staging" | no standing go-ahead (17-12-2026): each run on the owner's go-ahead; preview first, then production by a release |
+| 143 | "Vercel deploys the merge commit to every project within minutes" | nothing deploys on a merge; an environment changes only when it is deployed, so its migration runs before its deploy |
+| 144, 147, 158 | "Migrate dev", `environment=dev`, `inputs[environment]=dev` | "Migrate preview", `environment=preview` |
+| 162 | "Never go on to staging after a red dev run" | never go on to production after a red preview run |
+| 163 | "Check dev. In the Vercel project, the deployment … is **Ready**" | check preview: its deployment of the commit is live (labels per C6) and `/api/v1/health` names the commit |
+| 164 | "Migrate and check staging" | goes (production is step 10) |
+| 166 | `BOS_ENVIRONMENT` is `dev`, `staging` or `production` | keeps the code's three names (C1); preview's schedules carry `-staging` |
+| 188 | "on dev and then on staging"; "the standing go-ahead covers migrations, redeploys and health checks only" | on preview and then on production; no standing go-ahead |
+| 200 | "once staging runs the commit to release" | once preview runs it and its checks passed |
+| 202 | the run checks staging was migrated from the commit and serves it | what ND3's `release.yml` checks (open point 4) |
+| 204 | "starts the deploy hook, waits … (stopping at once if production serves a commit no release tag names …)" | design §4 steps 2 to 7: migrate; sign in to AWS by the deploy role through GitHub's OpenID Connect; the AWS CLI 2.39.4 or later, signature checked; `aws amplifygen3 var download --env production` and `npx @aws-amplifygen3/adapter-nextjs` with `BOS_COMMIT_SHA`; `aws amplifygen3 deploy --env production --prebuilt` in one `concurrency` group; tag `release-<run number>`; wait up to 20 minutes for health to name the commit and readiness (open point 3) |
+| 205 | "After an Instant Rollback in Vercel … Undo Rollback … Promote" | goes; INCIDENTS §4 holds Amplify's rollback, and whether it holds the domain afterwards is written from the trial |
+| 206 | "no migration a release has not checked against staging" | no migration a release has not applied (the newest `release-<number>` tag's code) |
+| 217 | "the value of Vercel's `DATABASE_URL_AUTH`" | the value in the environment's secret |
+| 218 | "the environment's values in Vercel (a value marked Sensitive cannot be shown again …)" | the values in the environment's secret, from where the owner keeps them (the vault) |
+| 234 | `https://shakti-prime-dev.vercel.app` or `…-staging.vercel.app`; "the production project's own `vercel.app` address is protected" | `https://preview.shaktiprime.com` or `https://shaktiprime.com`; the Amplify default domain is not used |
+| 256 | "the environment's GitHub secrets (`<NAME>_<ENV>`, or for production the `production` environment's own)" | the GitHub environment's own secrets (`preview` or `production`) |
+| 258 | "update the passwords inside `DATABASE_URL`, … in Vercel" | in the environment's secret (ND3's script) |
+| 259 | "redeploy" | deploy again (C3) |
+| 260 | "nothing in GitHub or Vercel holds it" | nothing in GitHub, Amplify or the app's secret holds it |
+| 261 | "update both variables in Vercel and redeploy" | in the environment's secret, then deploy again |
+| 263 to 265 | "straight into Vercel as `BOS_JWT_NEXT_KEY` and redeploy"; "redeploy" twice | into the environment's secret (`BOS_JWT_*` belong in it, design §3.5), deploying again after each step |
+| 266 | "AWS access key of the app user: files-setup §5" | goes (C4); in its place, the secret's value: change it, then deploy again (design §3.5) |
+
+### docs/runbooks/incidents.md (point 3: rolling back in Amplify; §6's copy within 7 hours)
+| Line | Now | On stack A |
+|---|---|---|
+| 14 | "run on dev and staging with sandbox accounts" | run on preview with sandbox accounts, once it exists |
+| 69 | "In Vercel, open the project (`shakti-prime-dev` or `shakti-prime-staging`) › **Deployments** … **Ready**" | in the Amplify console, the app `shakti-prime` › the environment (`preview` or `production`) › its deployments (C6); a deployment that refuses to start names the missing values, or the secret it could not load, in its runtime log |
+| 70 | "In Vercel › **Logs**" | the environment's runtime log (C6) |
+| 71 | "fixed in Vercel's variables, then the deployment is redeployed"; "A database check down on dev or staging is most often a paused project" | fixed in the plain variables or the secret (C3), then deployed again; a database down on a project of the Free plan (the trial's) is most often a paused project |
+| 79 | link `files-setup.md#3-put-the-values-in-vercel` | files-setup's new heading |
+| 94 | "In Vercel … **Instant Rollback** (or **Promote**)" | roll back in Amplify: deploy the last release's build again (console labels per C6, from the trial) |
+| 95 | "Dev and staging: Vercel deploys every merge to `main` to both projects" | preview: nothing replaces a rollback until the next deploy |
+| 96 | "Vercel gives the production domain to no new deployment … **Undo Rollback** … *Use project's Ignore Build Step*" | production stands on the rollback until the next release; the release's own wait message names this section (ND3); the Vercel-only steps go |
+| 100 | "for the AWS access key, files-setup §5" | goes (C4) |
+| 103 | "the copy made once a day and kept about 24 hours" | the copy made every 6 hours, the newest within 7 hours, each kept about 24 hours (C5) |
+| 104 | "production's app user cannot list the bucket" | the execution role `shakti-prime-app-production` cannot list the bucket (the backup stack's policy for it, name from ND3) |
+| 109 | the project "(`shakti-prime-dev` or `shakti-prime-staging`)" | the project on the organisation's Free plan (the trial's); a Pro project does not pause |
+| 117, 156, 210, 237 | "In Vercel › **Logs**", "Sentry and Vercel › **Logs**" | the environment's runtime log (C6) |
+| 150 | "`late` (the newest copy is older than 25 hours)" | open point 1 |
+
+### docs/runbooks/files-setup.md (point 3)
+| Line | Now | On stack A |
+|---|---|---|
+| 3 | banner; "an app user that may send from it is made again" | C2; the execution role sends from it (design §2) |
+| 5 | "once for dev and once for staging"; "nothing is made by hand except the app user's access key" | once for `preview` and once for `production`; nothing is made by hand |
+| 7, 22 | `<env>` (`dev`, `staging` or `production`); `EnvironmentName` the same | `preview` or `production` (ND3's values) |
+| 8 | uploads "only from `https://shakti-prime-<env>.vercel.app`" | only from `https://preview.shaktiprime.com` (production `https://shaktiprime.com`, ND3 point 6) |
+| 11 | "the IAM user `shakti-prime-<env>-app`" | the bucket and key policies name the execution role `shakti-prime-app-<env>` by its ARN (a parameter); no IAM user |
+| 12, 23 | the read-only user `claude-shakti` | open point 6 |
+| 14 | backup stack "once a day", "lets this stack's app user `shakti-prime-production-app` list", "the backup stack names its app user" | every 6 hours (C5); the execution role `shakti-prime-app-production` lists; the backup stack names the role |
+| 20 | "for example `shakti-prime-dev-files`" | `shakti-prime-preview-files` |
+| 24, 50 to 54 | `SesIdentity`, `SesFromAddress`; §4 | open point 5 |
+| 29 | Outputs "`FilesBucket`, `FilesKmsKeyId` and `AppUserName`" | the outputs ND3's template keeps (no user) |
+| 31 to 35 | §2 "Make the app user's access key" | goes; in its place the app stack (`infra/aws/app.yaml`, design §3.7) with ND3's parameters, in the order of open point 5 |
+| 37 to 46 | §3 "Put the values in Vercel": the Vercel project, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, **Redeploy** | "Put the values in the environment": `FILES_BUCKET` and `FILES_KMS_KEY_ID` where C3 puts them, no AWS key (C4), then deploy again; the heading's anchor changes (links: INCIDENTS 79, DEPLOY 128) |
+| 54 | "In Vercel add `SES_FROM` … change `MAILER` … redeploy" | `SES_FROM` and `MAILER` are plain Amplify variables (§3.6); deploy again |
+| 56, 57 | §5 "Rotating the access key" | goes (anchor linked from DEPLOY 266 and INCIDENTS 100) |
+| 63 | "keeps `MAILER=log` on dev and staging" | on preview |
+| 73 | "into Vercel as `SES_FROM`" | the plain Amplify variable `SES_FROM` |
+
+### docs/runbooks/tooling.md (point 3; ND1's report adds its own list)
+| Line | Now | On stack A |
+|---|---|---|
+| 3 | "Last reviewed 07-10-2026" | the rewrite's date |
+| 8 | "the vendored `vercel-agent-skills`" | the five kept Vercel coding skills (ND1 point 2) |
+| 19 | the `vercel` MCP row | goes (ND1 point 1) |
+| 21 | `vercel-agent-skills` "without `vercel-optimize`" | the five kept skills by name; `vercel-cli-with-tokens` and `vercel-optimize` are not installed (ND1) |
+| 24, 34 | `aws-mcp` through the read-only IAM user `claude-shakti` (deleted); `set-aws-login.ps1` "saves and tests a new access key" | how ND1's report says `aws-mcp` signs in; `set-aws-login.ps1`'s IAM user steps are gone (ND3 point 8); the note names `aws amplifygen3`'s need of the AWS CLI 2.39.4 or later |
+| 35 | "Supabase, Upstash and Vercel hold no project … until the new stack is chosen" | Supabase and Upstash hold no project of the BOS until stack A's accounts open; Vercel has no tool in the project (ND1) |
+
+### docs/runbooks/accounts.md (the services, once opened, stay the owner's to record)
+| Line | Now | On stack A |
+|---|---|---|
+| 3 | banner | C2 |
+| 8 | "each is opened on the owner's go-ahead once the new deployment's design and its ADRs are approved" | each is opened on the owner's go-ahead, the trial first (design §5) |
+| 27 | "The code is built for these services today" | goes: the previous plan stays for comparison only |
+| 50 | "The `_DEV` and `_STAGING` repository secrets … still exist and open nothing" | add that no workflow reads them (ND3); deleting them is the owner's (STATUS) |
+| 52 | "No IAM user is left, so nothing can send until one is made" | nothing can send until the execution role of `infra/aws/app.yaml` is made |
+| 31, 39, 59, 65 | the previous plan's Vercel and once-a-day rows; the Vercel team left; keys of dev and staging | left (C7; the owner's record) |
+
+### docs/runbooks/cutover.md, hybrid.md, slice-integration.md
+| Document and line | Now | On stack A |
+|---|---|---|
+| cutover 3 | banner; "the rehearsal on staging needs an environment made for it, and the names of projects and consoles below are the previous stack's" | C2; the rehearsal runs on preview |
+| cutover 5 | "Vercel Pro, deployed only by a release" | AWS Amplify Hosting Pro, deployed only by a release |
+| cutover 7, 9 | "never goes to staging or dev: staging holds synthetic …"; "onto staging or dev" | never goes to preview: preview holds synthetic or anonymised data only |
+| cutover 27, 28, 30, 36, 38, 42, 45 | "nothing from staging is copied", "Staging rehearsal", "repeat the staging rehearsal", "### 2.1 Staging, with anonymised copies", "imported on staging", "stay on staging", "rehearsed on staging only" | the same with preview (no document links to the heading's anchor) |
+| cutover 31 | "Confirm production's daily copy arrives" | production's copies arrive every 6 hours, the newest within 7 hours (C5) |
+| hybrid 23, 47, 130 | "no Vercel, Upstash, AWS or Sentry tools"; "no Context7, Supabase, Vercel, Upstash, AWS or Sentry tools"; "The Supabase, Vercel, Upstash, AWS and Sentry tools" | Vercel out of each list (ND1 removes its tool) |
+| slice-integration 112 | "read back on dev and staging after the migration" | read back on each hosted environment after its migration |
+
+### .claude/skills/migrate-hosted/SKILL.md (rewritten for stack A, still marked not in use)
+| Line | Now | On stack A |
+|---|---|---|
+| 3 | description: "Every hosted environment … is deleted … rewritten for its stack before its first use" | NOT IN USE until the new deployment exists; migrates preview after a merge, on the owner's go-ahead; production only by a release |
+| 8 | "The steps below are the previous stack's; the slice that sets the new deployment up rewrites them" | the steps are stack A's; no standing go-ahead is in force |
+| 10 | "The scope of the owner's standing go-ahead is its row" | each run asks the owner first |
+| 13 | "dev, then staging", `inputs[environment]=dev`, "the deployments, health and readiness on both sites" | preview, `inputs[environment]=preview`, then preview's deploy (open point 2), health naming the commit, and readiness |
+| 14, 15 | "on each project"; record in STATUS | on preview's project; unchanged otherwise |
+
+### CLAUDE.md, AGENTS.md, README.md, docs/00-start-here.md (ND1's report adds its CLAUDE.md and README lines)
+| Document and line | Now | On stack A |
+|---|---|---|
+| CLAUDE 17 | "New deployments start from nothing, on the stack and in the accounts the owner chooses first" | C2: the new deployment is stack A; until it exists a session migrates, releases and creates nothing hosted |
+| CLAUDE 59 | "AWS stacks (files, the production backup)": `files.yaml`, `backups.yaml` | add `infra/aws/app.yaml` (the execution role, the secret, the deploy role) |
+| CLAUDE 109 | "and not on Vercel" | and with neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` set |
+| CLAUDE 162 | "The code is built for Vercel functions pinned to `bom1` … the stack the owner chooses … may replace these services" | the web app on AWS Amplify Hosting in Mumbai (`ap-south-1`, ADR 0022) beside Supabase Mumbai, and LiveKit Cloud Agents hosting in India for the voice worker; a change of service is designed (an ADR) before it is built |
+| CLAUDE 177 | "`release.yml`, `migrate.yml` and DEPLOY still name the deleted projects, so none of them runs before it is rewritten" | they are stack A's and run only once its accounts exist, on the owner's go-ahead |
+| AGENTS 38 | "`infra/aws` the AWS file storage stack and production's backup stack" | add the app stack (the execution role, the secret, the deploy role) |
+| README 22 | `infra/aws` "file storage and production's backup" | add the app stack |
+| README 85 | "DEPLOY and INCIDENTS describe the previous stack until they are rewritten" | C2; DEPLOY and INCIDENTS describe stack A |
+| 00-start-here 7 | banner; "A document that names Vercel, Supabase, Upstash or AWS says what the code is built for, not what runs" | C2 |
+
+### docs/01-blueprint.md (point 3: §5, §12; §17 has no line in scope)
+| Line | Now | On stack A |
+|---|---|---|
+| 10 | banner: "the hosting services named below (Vercel, …) are the ones the code is built for today; the new stack may replace them" | C2; the services named are stack A's (ADR 0022, 0023) |
+| 21 | Hosting: "Vercel (functions in `bom1`, Mumbai)" | AWS Amplify Hosting (Mumbai) |
+| 104 | diagram box "Vercel (bom1): Next.js App Router" | "AWS Amplify Hosting (ap-south-1): Next.js App Router", the box's width kept |
+| 125 | Web: "Vercel region `bom1`" | AWS Amplify Hosting in `ap-south-1` |
+| 143 | Observability: "Vercel logs/analytics" | Amplify's runtime logs in CloudWatch |
+| 146 | CI/CD: "a Vercel project per environment" | one Amplify app with an environment each, deployed by the release (GitHub's OpenID Connect) |
+| 285 | "Secrets only in Vercel and EAS encrypted environments" | only in AWS Secrets Manager (read by the execution role at start), Amplify's plain variables for non-secrets, and EAS |
+| 288 | "Staging: synthetic or anonymised data only" | preview (`staging`): the same |
+| 429 | "staging dry run" | a dry run on preview |
+| 558 | "dev, staging and prod as separate Supabase projects and separate Vercel projects" | `production` and `preview`, each a Supabase project and an Amplify environment of the app `shakti-prime` |
+| 559 | "Vercel functions pinned to `bom1`" | Amplify Hosting in `ap-south-1` |
+| 560 | "Supabase PITR + a nightly logical dump to S3 (30-day retention)" | Supabase Pro's daily backups (7 days), no point-in-time recovery, and a `pg_dump` every 6 hours to S3 in Mumbai kept about 24 hours (C5) |
+| 561 | "RPO ≤ 5 min" | the owner's decisions of 15-10-2026 and 11-12-2026 give about 6 hours; the blueprint's target is the owner's to restate (lead to confirm whether ND4 edits it) |
+| 586 | cost row "Vercel Pro (2–3 seats) $40–60" | AWS Amplify Hosting Pro ($20) and Secrets Manager (about $0.50), as accounts lists them |
+| 749, 750 | §20.1 rows "Vercel MCP"; "Vercel agent skills" (`npx skills add vercel-labs/agent-skills`) | the MCP row goes; the skills row names the five kept skills (ND1) |
+
+### docs/04-architecture.md and its appendices (point 3)
+| Document and line | Now | On stack A |
+|---|---|---|
+| 04-architecture 5 | banner | C2 |
+| 28 | "Vercel `bom1` + Supabase Mumbai" | Amplify Hosting in Mumbai + Supabase Mumbai |
+| 29 | "RPO about 24 h"; "a `pg_dump` of production once a day" | RPO about 6 h; a `pg_dump` every 6 hours (C5) |
+| 41 | diagram `subgraph Vercel["Vercel bom1: apps/web"]` | `subgraph Amplify["Amplify Hosting, ap-south-1: apps/web"]` |
+| 72 | host "Vercel, functions pinned to `bom1` beside the database" | AWS Amplify Hosting in `ap-south-1`, beside the database |
+| 130 | "Edge: Vercel routes the request" | Amplify's CloudFront routes the request |
+| 297 | the hosted file store | add: reached through the environment's execution role (ADR 0023) |
+| 314 | "`@sparticuz/chromium` on Vercel" | when `BOS_HOSTING=amplify` |
+| 339 | "environment variables in Vercel" | plain Amplify variables and the secret loaded at start (design §3.5, §3.6); the configuration check runs after the loader |
+| 347 | "Environments: none exists … a database and a web project of its own" | none exists yet; stack A has two, `production` and `preview` (C1), each a Supabase project and an Amplify environment |
+| 349 | "the build rule (`vercel-ignore.ts`) lets Vercel build only a production release" | only the release deploys production, through the deploy role (design §4); preview as open point 2 |
+| 364, 377 | ADR table rows | left |
+| asvs-l2 43 | "Vercel's runtime log and Sentry over TLS" | Amplify's runtime log in CloudWatch and Sentry |
+| asvs-l2 105, 189 | "Vercel's encrypted variables" | AWS Secrets Manager, read by the execution role (ADR 0023) |
+| asvs-l2 140 | "Vercel serves the build output only" | Amplify serves the build output only |
+| asvs-l2 202 | "managed UTC clocks of Vercel and Supabase" | of AWS and Supabase |
+| asvs-l2 230, 231, 235 | "Vercel's managed TLS"; "Vercel manages the BOS's certificates …; the pentest's TLS scan of staging" | CloudFront's TLS with AWS Certificate Manager's certificates; the pentest's scan of preview |
+| asvs-l2 299 | "Vercel and Supabase managed" | Amplify and Supabase managed |
+| asvs-l2 319 | "the first `x-forwarded-for` hop, which Vercel sets" | `X-Forwarded-For` taken only when it holds exactly one address (design §3.4); the trial records what Amplify sends, ND6 if a chain |
+| asvs-l2 324 | "Supabase network restrictions to Vercel and the workers" | to Amplify's compute and the workers |
+| asvs-l2 325 | "a copy once a day"; "a daily copy kept about 24 hours" | every 6 hours (C5) |
+| asvs-l2 327 | "Vercel deployment protection on previews" | goes, or "preview's access" if the pentest scope keeps a check (lead to confirm) |
+| print 5 | Status: "documents render in a Vercel function in `bom1` … measured on the dev deployment"; "the render on the dev deployment is still to measure" | ADR 0009 as replaced in part by ADR 0022: Amplify's compute; measured at the trial (a quotation prints, design §5) |
+| print 91 | Not verified: "Rendering on Linux or in a Vercel function" | on Amplify's compute (the trial) |
+| print 82 | option 1 "In a Vercel function" | left (the options weighed on 29-09-2026) |
+| ocr 72 | "suits a background worker … better than a Vercel function" | better than a request on Amplify's compute (lead to confirm: a dated finding, left if C7 applies) |
+| lists 7, 129 | "the hosted stack (Vercel `bom1` to Supabase Mumbai)"; "a Vercel function in `bom1`" | Amplify in Mumbai to Supabase Mumbai |
+| lists 9 | "the hosted stack (Vercel `bom1`, Supabase Mumbai) is measured in Phase 1" | left (C7) |
+| hot-reads 46 | "The hosted stack (Supabase Mumbai and Vercel `bom1`)" | Supabase Mumbai and Amplify in Mumbai |
+| import-scale 64 | "within `bom1` … measured on the dev deployment" | within Mumbai, measured on preview |
+| exotel 67, 70, 71 | "waits for dev"; "The dial on dev: … `--base-url https://shakti-prime-dev.vercel.app`"; the screen-pop the same | preview; `--base-url https://preview.shaktiprime.com` |
+| webhooks 101 to 105 | "Webhooks on dev", `--base-url https://shakti-prime-dev.vercel.app`, "against dev", "Lead Ads on dev", "the publisher's own runs on dev" | preview, `https://preview.shaktiprime.com` |
+| webhooks 35, 52, 71 | "as on Vercel" in the runs of 20-11-2026 | left (C7) |
+| field 24, 57, 63, 65, 66 | "a pilot phone's bearer on dev"; "the AI key, which only dev and staging hold"; "a run against dev"; "dev's own week"; "dev's AI key" | preview |
+| finance 65 | "The same reads on staging" | on preview |
+| stock 35, 37, 51 | "on staging (Supabase Mumbai, the functions in `bom1`)"; "The audit rehearsal on staging"; "Staging: not run" | on preview (Supabase Mumbai, Amplify in Mumbai) |
+| stock 40 | the run of 05-12-2026 | left (C7) |
+| tally 23, 26 | "issued by the BOS's dev environment"; "against the BOS's dev environment" | preview |
+| voice 30, 37, 105 | "on dev and staging only"; "as the Vercel functions will be"; "every real session on dev" | on preview only; as the web app is (Amplify in Mumbai); on preview |
+| load-test 3 | banner: "Staging is deleted … addresses, project refs and workflow settings are changed to it first" | C2; the runs below go to preview |
+| load-test 5, 7, 9, 11, 54, 55, 56, 59, 60, 61, 64, 69, 70, 73, 76, 77, 82, 85, 133 | "against staging", "on staging", "the staging run" (heading 64, anchor in line 11), "staging's compute", `k6-input-<local\|staging>.json` | preview; file names as ND3's `tools/load` writes them |
+| load-test 31 | `target.js` refuses all but `https://shakti-prime-staging.vercel.app` | the address check of ND3 point 3 (`https://preview.shaktiprime.com` or an `https://` address the owner types) |
+| load-test 33, 65 | `shakti-prime-staging-files`; `.env` with `BETTER_AUTH_URL=https://shakti-prime-staging.vercel.app`, "its key and AWS credentials" | preview's bucket (ND3's name); `https://preview.shaktiprime.com`; the AWS credentials of the owner's own sign-in, never an app key (ND3) |
+| load-test 35, 67, 72, 79 | "names the staging site itself, takes no address as input"; the environment `load-test-staging` | takes the site's address as a required input; the environment `load-test-preview` (ND3 point 3) |
+| load-test 38, 71, 72 | "the staging project named with `--staging-ref`"; `--staging-ref azydxxvlboivablvvojp` | the preview project's reference as ND3's `load-data.ts` takes it (an argument or a variable); no literal reference |
+| load-test 87 | "Vercel's firewall may challenge … `403` answers from Vercel's edge" | what the trial or the first run finds in front of Amplify (lead to confirm) |
+| restore-drill 15, 54 | "production's project ref (`PRODUCTION_PROJECT_REF` in `packages/db/src/backup-login.ts`)" | where ND3's `restore-drill.sh` reads production's reference (ND3 point 7, 9) |
+| appendix readme 5 | banner: "a run still to be made on dev, staging or production" | C2; on preview or production |
+| appendix readme 11, 22, 23, 27, 28 | "the dev deployment to measure", "dev to measure", "the other four scenarios on staging", "the staging run", "dev to measure", "staging" | preview |
+
+### docs/05-database.md (point 3: §10)
+| Line | Now | On stack A |
+|---|---|---|
+| 49 | diagram "the daily backup, production only" | the copy every 6 hours, production only |
+| 69 | `app_backup`: "The daily backup of production only" | the copy of production every 6 hours |
+| 1007 | "migrates before Vercel builds", "a rollback in Vercel" | migrates before it deploys; a rollback in Amplify |
+| 1008 | "a copy of staging" (twice) | a copy of preview |
+| 1011 | "last checked on the dev project on 29-09-2026" | left (C7) |
+| 1024 | "Staging is refreshed from seeds" | preview |
+| 1027 | "RPO about 24 hours"; "the daily copy below"; "Dev and staging have no backup of their own" | about 6 hours; the copy every 6 hours (C5); preview has no backup of its own |
+| 1028 | "**The daily copy:** … once a day at 00:23 UTC (05:53 IST)"; "the copy of the last day is kept" | **The copy:** every 6 hours (00:23, 06:23, 12:23 and 18:23 UTC); about the last 24 hours kept |
+| 1029 | "with production's app user"; "older than 25 hours" | with the execution role; open point 1 |
+| 1044 | "names the new project's ref in place of the old one: `PROJECT_REF` in `release.yml`, … `PRODUCTION_PROJECT_REF` in `backup-login.ts`; it is a gate change"; the backup stack's `ProjectRef` | the owner changes the `production` environment's variable `SUPABASE_PROJECT_REF` and the backup stack's reference parameter; no pull request (ND3) |
+| 1047 | "In the production Vercel project, `DATABASE_URL`, … then **Redeploy**" | in production's secret, then production deployed again at the commit it serves (how, from ND3's report) |
+
+### docs/06-api.md, docs/07-security.md, docs/09-testing.md
+| Document and line | Now | On stack A |
+|---|---|---|
+| API 28 | "Vercel's `x-vercel-id` when present"; "matches `[\w.:-]{1,128}`" | CloudFront's `x-amz-cf-id` when present; the safe pattern admits `=` (design §3.3) |
+| API 148 | "older than 25 hours" | open point 1 |
+| API 171 | "one QStash account serves dev and staging" | serves preview and production |
+| API 178 | "the git commit Vercel built the deployment from"; "compares it on staging before a release and on production after the deploy" | the commit the release built (`BOS_COMMIT_SHA`, design §3.2), null anywhere else; the release compares it on production after the deploy |
+| SECURITY 43 | diagram `BOS["BOS on Vercel"]` | `BOS["BOS on Amplify"]` |
+| SECURITY 70 | per-address caps (no source named) | add where the address comes from: `X-Forwarded-For` only when it holds exactly one address (design §3.4) (lead to confirm: point 3's "the address") |
+| SECURITY 88 | "and which is not on Vercel" | and with neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` set; a new line after it: the request id is CloudFront's `x-amz-cf-id`, never a caller's on a hosted runtime (point 3's "the request id") |
+| SECURITY 115 | "a local database or staging" | or preview |
+| SECURITY 488 | "`app_backup` (the daily backup" | the copy every 6 hours |
+| SECURITY 588 | "Secrets only in Vercel, EAS and the connector's encrypted local store" | in AWS Secrets Manager, EAS and the connector's store |
+| SECURITY 597 | "Staging holds synthetic data only" | preview |
+| SECURITY 601 | "Vercel: environment separation (a project per environment), deployment protection on previews" | Amplify: an environment each, deployed only by the release through a role trusted for the GitHub environment `production` alone |
+| SECURITY 603 | "network restrictions to Vercel"; "a copy once a day" | to Amplify's compute; every 6 hours (C5) |
+| SECURITY 605 | "one least-privilege IAM user per environment for S3 and SES"; "the production app user's listing" | one execution role per environment, limited to its secret, the files bucket and key, SES's identity and its logs (design §3.7); the execution role's listing |
+| SECURITY 616 | offboarding "from GitHub, Vercel, Supabase, AWS" | GitHub, Supabase, AWS (Amplify included) |
+| TESTING 19, 31 | the storage template's rules: "each IAM statement to its bucket, key and sender" | `files.yaml`'s bucket and key policies naming the execution role, and `app.yaml`'s trust and permission rules (ND3 point 10) |
+| TESTING 110 | "budget-checked once by hand on dev" | on preview |
+| TESTING 145 | "not on Vercel" | not on a hosted runtime (`BOS_HOSTING` or `AWS_LAMBDA_FUNCTION_NAME` set) |
+| TESTING 147, 157 | "(staging)"; "against staging" | preview |
+| TESTING 199 | `load-test.yml` "against staging, which is deleted"; "the environment `load-test-staging`" | against the address given as its input (ND3 point 3); `load-test-preview` |
+
+### docs/03-roadmap-appendix, docs/02-prd.md, docs/03-roadmap.md, the ADRs
+| Document and line | Now | On stack A |
+|---|---|---|
+| phase7 10, 15, 24, 35, 40 | the load test, the pentest's test accounts and the cutover rehearsal "on staging" | on preview |
+| new-deployment (all) | the design | left |
+| phase1 17, 200, 488, 491, 494, 496; phase4 89; phase6 81; phase3 314 | closed phases' designs and their "Built" records | left (C7; lead to confirm) |
+| PRD 269, 271, 421 | "staging dry run", "the dry run on staging", "`load-test.yml` against staging" | preview (lead to confirm: requirement wording) |
+| ROADMAP 18, 23, 26, 35, 57, 73, 103 | dated rows and Phase 0's plan | left (C7) |
+| ADR 0002 line 3, ADR 0005 line 3 | status lines; bodies name Vercel `bom1` | add "the web host: ADR 0022" to each status line, as 0009's and 0019's (lead to confirm); bodies left |
+| ADR 0010, 0017 | bodies only | left |
+
+### docs/11-decisions.md, docs/10-status.md, docs/08-design-system.md
+| Document and line | Now | On stack A |
+|---|---|---|
+| DECISIONS 15 | standing rule "Hosted environments: none … on the stack and in the accounts the owner chooses first" | none yet; the new deployment is stack A (19-12-2026); no standing go-ahead |
+| DECISIONS dated rows | 22 to 216 | left (point 2) |
+| STATUS 50, 59, 60, 62, 90, 103, 106, 112, 118, 125, 141, 166 | the clean-up, the Vercel invoice and token, the new deployment's row, OCR and masking "on a Vercel function", the build gate's `git ls-remote`, J3's L6 "a Vercel function" | open point 7: the lead at end-session; 125 closes with ND3, 118 and 166 name Amplify's compute and the trial |
+| DESIGN-SYSTEM 213 | `Vercel` among the banned words | left (the copy lint's list, `tools/copy-lint`, is not ND4's) |
+
+### docs/13-client-packs
+| Document and line | Now | On stack A |
+|---|---|---|
+| readme 21 | pentest scope "written for the deleted staging site and rewritten for the new deployment before it is sent" | written for preview |
+| pentest-scope 7, 39 | heading and anchor "Test accounts on staging" | on preview |
+| pentest-scope 11 | "Next.js on Vercel (Mumbai)" | Next.js on AWS Amplify Hosting (Mumbai) |
+| pentest-scope 16 | "https://shakti-prime-staging.vercel.app, its Supabase project `shakti-prime-staging` and its S3 bucket `shakti-prime-staging-files`" | `https://preview.shaktiprime.com`, its Supabase project and its S3 bucket (names once made) |
+| pentest-scope 17, 18, 19, 24, 28, 33, 40, 59, 62, 88, 94, 98 | "Staging" as the environment under test | preview |
+| pentest-scope 67 | "its Supabase, AWS, Upstash and Vercel projects" and "**dev** (https://shakti-prime-dev.vercel.app)" | its Supabase, AWS and Upstash projects; the dev clause goes |
+| pentest-scope 68 | vendors "Vercel, Supabase, AWS, …" | Vercel out |
+| exit-gate-actions 24, 29, 30, 31 | rows marked Done on the deleted dev, staging and Vercel projects | open point 8 |
+| exit-gate-actions 33, 138 | "on staging" | on preview |
+| exit-gate-actions 41 | GST checks validated "on dev, then on staging" | on preview, then on production |
+| exit-gate-actions 44 | `Phase 4 alerts (staging)` and `(dev)` | `(production)` and `(staging)` |
+| exit-gate-actions 45 | `project-reminders-<env>` "on dev and staging" | on preview (`-staging`) and production |
+| exit-gate-actions 49, 50 | `FCM_*` "in each Vercel project, marked Sensitive"; `MOBILE_JWT_*` "in production's Vercel project" | in the environment's secret (C3) |
+| exit-gate-actions 58 | "a copy of staging" | a copy of preview |
+| exit-gate-actions 81, 115, 194, 216 | "on dev", "on the dev deployment", "dev or staging", "on staging" | preview |
+| vendor-quotes 56 to 59 | §3.1 "Vercel — web hosting", `bom1`, Pro 2 to 3 seats | AWS Amplify Hosting in Mumbai, Pro (lead to confirm: quotes still wanted, now that accounts holds list prices) |
+| vendor-quotes 63, 64 | "Three projects: development, staging and production"; "smaller compute for development and staging" | two: preview and production |
+| vendor-quotes 141, 172 | the cost row "Vercel Pro (2–3 seats)"; the tracking row "Vercel" | AWS Amplify Hosting Pro; the AWS row covers it |
+| wireframe-review 8, 9 | "staging is deleted …: an environment of the new deployment"; "on staging only" | preview (`https://preview.shaktiprime.com`); on preview only, with `BOS_ENVIRONMENT=staging` as written |
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review lane, its reviewer), not the lead. Read `.claude/agents/slice-builder.md` (or `slice-reviewer.md`) and follow it as your rules, with this file as your brief and [the new deployment's design](../../03-roadmap-appendix/new-deployment.md) as its source, with [ADR 0022](../../adr/0022-amplify-hosting-mumbai.md) and [ADR 0023](../../adr/0023-secrets-manager-and-the-execution-role.md). `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service, delete a branch, force-push, or install a package.
