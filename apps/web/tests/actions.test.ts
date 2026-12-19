@@ -265,12 +265,12 @@ describe('server actions (AUDIT M41)', () => {
       return page.items.map((item) => item.requestId);
     };
 
-    const onVercel = await createTestPrincipal('tele_caller_cc', [1]);
-    request.principal = onVercel;
-    const platformId = `bom1::${onVercel.id}`;
-    request.headers = new Headers({ 'x-vercel-id': platformId, 'x-request-id': 'chosen-id' });
+    const onAmplify = await createTestPrincipal('tele_caller_cc', [1]);
+    request.principal = onAmplify;
+    const platformId = `cf-${onAmplify.id}==`;
+    request.headers = new Headers({ 'x-amz-cf-id': platformId, 'x-request-id': 'chosen-id' });
     ok(await createLead(lead(1)));
-    expect(await auditedRequestIds(onVercel.id)).toEqual([platformId]);
+    expect(await auditedRequestIds(onAmplify.id)).toEqual([platformId]);
 
     const unsafe = await createTestPrincipal('tele_caller_cc', [1]);
     request.principal = unsafe;

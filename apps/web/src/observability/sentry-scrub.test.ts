@@ -9,7 +9,7 @@ import { ALERT_NAMES } from './sentry-on';
 import { scrubBreadcrumb, scrubEvent, withoutQuery } from './sentry-scrub';
 
 const PRINCIPAL = '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8a01';
-const REQUEST = 'bom1::abcde-1727430000000';
+const REQUEST = 'SOX4xwn4XV6Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==';
 
 /** An error event as the SDK might build it for a failed save, with everything it could carry. */
 function failedSaveEvent() {
@@ -277,7 +277,7 @@ describe('sentryInitOptions', () => {
       serverSentrySettings({
         NODE_ENV: 'test',
         SENTRY_DSN: 'https://publickey@o4501.ingest.us.sentry.io/4502',
-        VERCEL_GIT_COMMIT_SHA: 'f0543b1',
+        BOS_COMMIT_SHA: 'f0543b1',
         BOS_ENVIRONMENT: 'staging',
       }),
       // The draw that keeps a staging error.

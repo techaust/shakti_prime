@@ -103,11 +103,17 @@ describe('POST /api/v1/realtime/token', () => {
       env: vars,
     };
     const platform = await issueRealtimeToken(
-      post({ origin: ISSUER, 'x-vercel-id': 'bom1::rt-1', 'x-request-id': 'mine' }),
+      post({
+        origin: ISSUER,
+        'x-amz-cf-id': 'rt1Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
+        'x-request-id': 'mine',
+      }),
       deps,
     );
-    expect(platform.headers.get('x-request-id')).toBe('bom1::rt-1');
-    expect(issued.at(-1)?.requestId).toBe('bom1::rt-1');
+    expect(platform.headers.get('x-request-id')).toBe(
+      'rt1Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
+    );
+    expect(issued.at(-1)?.requestId).toBe('rt1Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==');
     const given = await issueRealtimeToken(post({ origin: ISSUER, 'x-request-id': 'rt-2' }), deps);
     expect(given.headers.get('x-request-id')).toBe('rt-2');
     const refused = await issueRealtimeToken(post({ 'x-request-id': 'rt-3' }), deps);
@@ -357,10 +363,10 @@ describe('POST /api/v1/realtime/token', () => {
 describe('the discovery documents', () => {
   it('answer with the platform’s request id, or a new one when it gives none', async () => {
     const vars = await env();
-    const platform = 'bom1::abcde-1727430000000-0123456789ab';
+    const platform = 'SOX4xwn4XV6Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==';
     for (const response of [
-      await jwksDocument(discovery({ 'x-vercel-id': platform }), vars),
-      openIdConfigurationDocument(discovery({ 'x-vercel-id': platform }), vars),
+      await jwksDocument(discovery({ 'x-amz-cf-id': platform }), vars),
+      openIdConfigurationDocument(discovery({ 'x-amz-cf-id': platform }), vars),
     ]) {
       expect(response.headers.get('x-request-id')).toBe(platform);
     }

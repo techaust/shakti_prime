@@ -14,7 +14,7 @@ export interface Logger {
   log(level: LogLevel, event: string, fields?: Readonly<Record<string, unknown>>): void;
 }
 
-/** JSON lines on standard output (Vercel collects them); `error` and `warn` on standard error. */
+/** JSON lines on standard output (the hosting platform collects them); `error` and `warn` on standard error. */
 export function jsonLogger(
   write: (level: LogLevel, line: string) => void = (level, line) => {
     if (level === 'error' || level === 'warn') console.error(line);

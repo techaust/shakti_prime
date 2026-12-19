@@ -18,8 +18,17 @@ const SECURITY_HEADERS = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
 ];
 
+/**
+ * The commit the release builds from (`BOS_COMMIT_SHA`, docs/03-roadmap-appendix/new-deployment.md
+ * §3.2), written into the build wherever the code reads `process.env.BOS_COMMIT_SHA`
+ * (`src/build-commit.ts`), so the running app knows it with no run-time variable. A build made
+ * without it (locally, in CI) inlines nothing.
+ */
+const BUILD_COMMIT = process.env.BOS_COMMIT_SHA;
+
 const config: NextConfig = {
   typedRoutes: true,
+  env: BUILD_COMMIT === undefined || BUILD_COMMIT === '' ? {} : { BOS_COMMIT_SHA: BUILD_COMMIT },
   transpilePackages: [
     '@shakti/contracts',
     '@shakti/db',
@@ -91,7 +100,7 @@ const config: NextConfig = {
 function withSentry(next: NextConfig): NextConfig {
   const authToken = process.env.SENTRY_AUTH_TOKEN;
   if (authToken === undefined || authToken.trim() === '') return next;
-  const commit = process.env.VERCEL_GIT_COMMIT_SHA;
+  const commit = process.env.BOS_COMMIT_SHA;
   const org = process.env.SENTRY_ORG;
   const project = process.env.SENTRY_PROJECT;
   return withSentryConfig(next, {
