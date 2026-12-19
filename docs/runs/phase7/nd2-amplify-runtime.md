@@ -154,3 +154,61 @@ The lead accepted the early check, all seven decisions included (lane 431). This
 - whether Amplify accepts or refuses a variable named `AWS_REGION`.
 
 ## Review
+
+### 19-12-2026, seat 1: review of `945bb0220`
+Reviewed against the brief, the design's §3, ADR 0023 and the slice-reviewer checklist, on `git diff 5ddf70bec..945bb0220` (the design's commit to the branch's head). Opus 5.5 at high, on seat 1's account. No critical or high finding: nothing blocks the merge.
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `apps/web/src/request-id.ts:28-29` | A caller's `x-request-id` is still taken on a hosted runtime whenever `x-amz-cf-id` is absent. The design says the fallback is for "locally, in tests", but nothing restricts it to them, so "a caller cannot choose the request id on Amplify" rests on an unverified platform fact (the design's own trial items: that CloudFront's id reaches the compute and that a caller's own is dropped). | Amplify's compute receives requests without `X-Amz-Cf-Id` (a layer between CloudFront and the compute drops it, or a path does not go through CloudFront): every audit row and log line then carries whatever id the caller sent, so a caller can make their actions share an id with someone else's or hide among them. | Take the caller's header only off a hosted platform: move `onHostedPlatform()` from `auth/deps.ts` into a dependency-free module (for example `src/hosting.ts`, since the browser's Sentry loads `request-id.ts` and must not pull in `deps.ts`), have `platformRequestId` skip `x-request-id` when it is true (a new id is made instead), and add a case: hosted marker set, no `x-amz-cf-id`, caller's id refused. | plausible (code path read end to end; whether the header is ever absent on Amplify is the trial's) |
+| 2 | Low | `apps/web/src/print/renderer.ts:53` | `chromiumForRuntime()`'s switch moved from `VERCEL=1` to `BOS_HOSTING=amplify` (brief point 1) with no test: nothing in `src` or `tests` calls it. | A later edit to the condition (for example to `hostedRuntime()`, or a typo in `'amplify'`) makes Amplify launch Playwright's Chromium, which is not there, and every PDF fails on the hosted runtime only, where no test runs. | A unit test with `@sparticuz/chromium` mocked: `{}` with no marker, with `BOS_HOSTING` other than `amplify` and with only `AWS_LAMBDA_FUNCTION_NAME`; the serverless path and `setGraphicsMode = false` for `amplify`. | confirmed (grep) |
+| 3 | Low | `hosted-secrets.ts:216` | "Each value lives in one place" is enforced only for a name in both places. A name of `SECRET_VARIABLES` set as a plain Amplify variable, and absent from the secret, is taken silently. | During the trial someone pastes `DATABASE_URL` or `BETTER_AUTH_SECRET` into Amplify's variables; the instance starts, and the secret sits in Amplify's console and in the variables the deploy role downloads into the GitHub Actions build, the exposure ADR 0023 removes. | When `BOS_SECRETS_ARN` is set, refuse to start when a name of `SECRET_VARIABLES` is set and not empty in the environment before the load (name only in the message), with a test. The design does not ask for it, so a follow-up for the lead's call. | confirmed (code read) |
+| 4 | Low | this file, point 9 list | The list of lines for ND4 leaves out `CLAUDE.md:109` ("… and not on Vercel"), the rule line for a hosted runtime, which this slice makes untrue. `docs/07-security.md:43` ("BOS on Vercel" in the diagram) is also unlisted, though ND4's general Vercel sweep covers it. | ND4 works from the list, and CLAUDE.md keeps telling every session that the marker is Vercel's. | Add to the ND4 list: CLAUDE.md, Environment variables, "and not on Vercel" becomes "and with neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` set". | confirmed (grep) |
+
+**Checked and sound**
+- **Fail-closed start.**
+  - `register()` loads the secret first on a hosted Node runtime, then runs `assertProductionConfig()`. The tests prove the order: with the load the check passes, and a failed read throws the loader's error rather than the check's.
+  - In Next 16.5.2, `prepare()` keeps a rejected `preparedPromise`, so a failed `register()` fails every request, and `unstable_preloadEntries` awaits `prepare()` before it loads any route module. No route module is evaluated before the secrets are in place.
+  - The loader validates the whole object before it sets anything. It refuses on:
+    - a timeout (5 s, started before the read, the abort passed to the SDK so its retries stop too);
+    - a read error (the error's `name` only, no `cause` attached);
+    - no text, JSON that does not parse (`JSON.parse`'s message not passed on), and a non-object, array or null;
+    - a non-string value, and a name failing `^[A-Z][A-Z0-9_]*$` (`__proto__` included, with no name in the message);
+    - a design-refused name or prefix, a name outside `SECRET_VARIABLES`, and a name already set and not empty;
+    - a malformed ARN, before any read.
+  - With no ARN it loads nothing and the check names what is missing. A retried `register()` after a failed configuration check fails again ("set in the environment as well"), so no partial state is reachable.
+- **The local marker.** `localRuntime()` is false under either `BOS_HOSTING` or `AWS_LAMBDA_FUNCTION_NAME`, set and not empty. `hostedRuntime()` then holds, and `BOS_ENVIRONMENT=local` is refused by the configuration check. Tests cover both variables and the empty case, and the test clock and the simulated incoming call follow.
+- **No secret in a log, an error or the bundle.**
+  - The only log line is `config.secrets_loaded` with the count, and the test checks the logged calls hold no value. Every message names at most a name.
+  - The SDK's default logger is a no-op.
+  - The `env` block of `next.config.ts` holds only `BOS_COMMIT_SHA`, which is public. `hosted-secrets.ts` holds names only, and no client module imports it or the read.
+- **No read at import time.** The new modules (`hosted-secrets.ts`, `secrets-manager-read.ts`, `build-commit.ts`) read nothing at import. There is no module-level `process.env` read of any secret name in `apps/web/src` or `packages/*/src` (searched, multi-line forms included). `deps.ts` and its imports, loaded before the secret, read nothing at import either.
+- **The lists.**
+  - Every name the runtime code reads (`apps/web/src`, `packages/{domain,db,voice,contracts}/src`) is in one of the three lists, apart from the platform's own (`NODE_ENV`, `NEXT_RUNTIME`, `NEXT_PHASE`, `AWS_LAMBDA_FUNCTION_NAME`) and the `sign-in-check` script's.
+  - `BUILD_AND_LOCAL_VARIABLES` holds only names no hosted runtime needs: the role passwords and the migrator are read only by `migrate.ts` and `bootstrap.ts`, and `FIELD_ENCRYPTION_KEY` and `AI_TRANSPORT` are refused by the check anyway.
+  - `AMPLIFY_VARIABLES` matches §3.6.
+- **The request id.**
+  - `x-amz-cf-id` wins when present.
+  - An empty, unsafe or comma-joined duplicate platform header gives a new id, never the caller's.
+  - `SAFE_ID` admits `=` and keeps 128, and Sentry's tag rule follows. No `x-vercel-id` is left in code or tests.
+- **The commit.** `builtCommit()` is read through `process.env.BOS_COMMIT_SHA` written in full, so the `env` block inlines it, and non-40-hex reads as no commit. `turbo.json` changes only the build's env list (`VERCEL_*` out, `BOS_COMMIT_SHA` in).
+- **Scope and the rest.**
+  - `amplify.jsonc` matches §3.8 exactly, with no `backend` block.
+  - `.env.example` has the three names blank and no Vercel name, and its AWS keys are gone.
+  - The package is the lead's commit, `@aws-sdk/client-secrets-manager@3.1191.0`, on the same `@aws-sdk/core` and `@smithy` versions as the other clients.
+  - Every changed file is in ND2's ownership. No table, command, query, screen or copy changed, so checks 1 to 4, 6, 7 and 9 have nothing to review.
+
+**Run here (slot database 54331, through the lock)**
+- `vitest run` on `src/config`, `instrumentation`, `request-id`, `auth/deps`, `test-clock`, the health route, `observability`, `realtime/handlers` and `print`: 23 files, 272 passed.
+- `pnpm --filter web typecheck`: no errors.
+- The web security suites the slice changed (`actions`, `ready`, `inbound-calls`, `outbox-route`, `imports`, `tally-connector`): 6 files, 134 passed.
+
+**Not run or not checkable here**
+- I ran no journey: this session cannot sign in, and none changed. The ones that rest on `localRuntime()` (`calling.spec.ts` with the test clock, and the simulated incoming call's screen-pop) were read, not run; the unit and security tests above cover the marker they depend on.
+- Not run again: `pnpm build`, `js-budget`, the whole `pnpm test:security`, `pnpm lint`. I rely on the builder's done report for those.
+- Left to the trial (ND5), as the design says:
+  - whether Amplify's compute calls `register()` as `next start` does;
+  - whether `x-amz-cf-id` reaches the compute and a caller's is dropped (finding 1 removes the dependence);
+  - whether CloudFront's ids use only `[A-Za-z0-9_=-]` (with `+` or `/`, every request gets a new id: safe, but the platform's id is lost);
+  - Amplify's 6 MB body limit;
+  - whether a variable named `AWS_REGION` is accepted.
