@@ -5,8 +5,8 @@
 | Branch | `feat/nd4-documents` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 4 (seats protocol v2.1): the inventory now (a `brief` lane), the build once ND2 and ND3 have merged; the lead integrates on the PC |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the runbooks the owner follows for production |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026 |
-| State | briefed |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; inventory and build by seat 4, Opus 5.5 at high, on the seat's own account (19-12-2026) |
+| State | building |
 | Next step | the inventory (seat 4, brief lane); the build after ND2 and ND3 merge; review (seat 1) |
 
 ## Brief
