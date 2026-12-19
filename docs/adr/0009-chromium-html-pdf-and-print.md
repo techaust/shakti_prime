@@ -1,6 +1,6 @@
 # ADR 0009 — Chromium-rendered HTML for PDFs and print
 
-**Status:** Accepted (owner, 29-09-2026); proposed 27-09-2026; built in Phase 1 (P4, `docs/03-roadmap-appendix/phase1.md` §6.4). The spike's outcome and the checks still open are in `docs/04-architecture-appendix/print.md` · **Date:** 27-09-2026 · **Deciders:** Owner · **Blueprint:** §5, §8.3, §8.4, §8.8, §11.3, §17 · **Architecture:** §9 · **Design:** `docs/08-design-system.md` §7, §11 · **ADR:** 0014
+**Status:** Accepted (owner, 29-09-2026); proposed 27-09-2026; built in Phase 1 (P4, `docs/03-roadmap-appendix/phase1.md` §6.4). The spike's outcome and the checks still open are in `docs/04-architecture-appendix/print.md`. Replaced in part by [ADR 0022](0022-amplify-hosting-mumbai.md): the render route runs on Amplify Hosting, not Vercel · **Date:** 27-09-2026 · **Deciders:** Owner · **Blueprint:** §5, §8.3, §8.4, §8.8, §11.3, §17 · **Architecture:** §9 · **Design:** `docs/08-design-system.md` §7, §11 · **ADR:** 0014
 
 ## Context
 The BOS issues customer and statutory documents for four companies: quotes, proformas, delivery challans, handover kits and QR serial labels. Each carries the selling entity's letterhead, GSTIN and bank details, GST splits and lakh/crore formatting, and must look the same on screen, on paper and as a PDF sent on WhatsApp.

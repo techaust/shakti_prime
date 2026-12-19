@@ -5,6 +5,7 @@ One file per slice, `docs/runs/phase7/<slug>.md`, kept as [the Phase 3 run files
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
 - `sr1-hardening` (SR1 part two), `sr1-sessions-lockout` (after SR1 part two) and `g7-go-live` (the go-live pack, once every other slice has merged); STATUS has each one's state.
+- The new deployment on stack A ([design](../../03-roadmap-appendix/new-deployment.md)): [ND1 Tooling clean-up](nd1-tooling-cleanup.md), [ND2 The Amplify runtime and the secrets loader](nd2-amplify-runtime.md), [ND3 The release and the infrastructure](nd3-release-and-infra.md) and [ND4 The documents](nd4-documents.md).
 
 ## Merged
 - [SR1 Internal security review, part one, and the pentest scope pack](sr1-security-review.md) (#328).

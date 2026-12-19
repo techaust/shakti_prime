@@ -28,6 +28,7 @@ Date: 27-11-2026. Status: approved by the owner on 27-11-2026, with every questi
 | HP1 In-app help, feedback and the guides per role | — | C | BLUEPRINT §15 |
 | CL1 The client's answers applied | the answers | A | the checklist answers' slice (DECISIONS, 02-11-2026) |
 | G7 The go-live pack | all | B | ROADMAP §9's exit gate |
+| ND1 to ND6 The new deployment on stack A | the owner's choice of stack, 19-12-2026 | A | [new-deployment](new-deployment.md) |
 
 ## 4. Slices in detail
 - **LT1:** scenarios for ingestion (10,000 leads a day with bursts), callers working queues (100 users), quote and order creation, imports, ⌘K; thresholds from NFR-01 as k6 checks; results recorded in `docs/04-architecture-appendix/` per run; regressions found become fixes in this slice or follow-ups.
