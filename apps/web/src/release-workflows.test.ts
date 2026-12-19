@@ -295,7 +295,25 @@ describe('the migration action', () => {
 });
 
 describe('the release workflow', () => {
-  const release = job(RELEASE, 'release');
+  const check = job(RELEASE, 'check');
+  const variables = job(RELEASE, 'variables');
+  const build = job(RELEASE, 'build');
+  const deploy = job(RELEASE, 'deploy');
+  // The lines a job runs, without its comments.
+  const runs = (text: string): string =>
+    text
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('#'))
+      .join('\n');
+  /** Each mark found in `text`, in the order given. */
+  const inOrder = (text: string, marks: string[]): void => {
+    const at = marks.map((mark) => text.indexOf(mark));
+    expect(
+      marks.filter((_, i) => (at[i] ?? -1) < 0),
+      'missing',
+    ).toEqual([]);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  };
 
   it('is started by hand only, with no permissions unless a job names them', () => {
     const triggers = RELEASE.slice(RELEASE.indexOf('\non:'), RELEASE.indexOf('\nrun-name:'));
@@ -310,12 +328,14 @@ describe('the release workflow', () => {
     expect(RELEASE).not.toMatch(/project-ref: [a-z]{20}\b/);
     expect(RELEASE).not.toMatch(/arn:aws:[a-z0-9-]*:[a-z0-9-]*:[0-9]{12}/);
     expect(RELEASE).not.toMatch(/\b[0-9]{12}\b/);
-    expect(release).toContain('project-ref: ${{ vars.SUPABASE_PROJECT_REF }}');
-    expect(release).toContain('role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}');
+    expect(build).toContain('project-ref: ${{ vars.SUPABASE_PROJECT_REF }}');
+    for (const signsIn of [variables, deploy]) {
+      expect(signsIn).toContain('role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}');
+    }
     expect(RELEASE).not.toMatch(/vercel/i);
   });
 
-  it('stops before migrating when the environment lacks its project or its deploy role', () => {
+  it('stops before anything else when the environment lacks its project or its deploy role', () => {
     const check = script(RELEASE, 'The environment names its project and its deploy role');
     const good = {
       PROJECT_REF: 'abcdefghijklmnopqrst',
@@ -331,56 +351,87 @@ describe('the release workflow', () => {
     ]) {
       expect(bash(check, given)).toBe(1);
     }
+    // The first job after the owner's approval checks them, before it checks out or signs in.
+    inOrder(variables, [
+      '- name: The environment names its project and its deploy role',
+      'uses: actions/checkout@',
+      '- name: Sign in to AWS',
+    ]);
   });
 
   it('refuses any ref but main before asking for approval', () => {
     const guard = script(RELEASE, 'Only from main');
     expect(bash(guard, { REF: 'refs/heads/main' })).toBe(0);
     expect(bash(guard, { REF: 'refs/heads/staging-copy' })).toBe(1);
-    const check = job(RELEASE, 'check');
     expect(check).not.toContain('environment:');
     expect(check).not.toContain('secrets.');
     expect(check).not.toContain('vars.');
   });
 
   it('changes production only in its environment, one release at a time, after the checks', () => {
-    expect(release).toContain('needs: check');
-    expect(release).toMatch(/\n {4}environment:\n {6}name: production\n/);
-    expect(release).toMatch(
-      /\n {4}concurrency:\n {6}group: production\n {6}cancel-in-progress: false\n/,
+    expect(variables).toContain('needs: check');
+    expect(build).toContain('needs: variables');
+    expect(deploy).toContain('needs: build');
+    for (const changes of [variables, build, deploy]) {
+      expect(changes).toMatch(/\n {4}environment:\n {6}name: production\n/);
+      expect(changes).toContain("if: github.ref == 'refs/heads/main'");
+    }
+    // The whole run waits in one group, which the migrate workflow's production job shares.
+    expect(RELEASE).toMatch(
+      /\nconcurrency:\n {2}group: production\n {2}cancel-in-progress: false\n/,
     );
+    expect(job(MIGRATE, 'migrate-production')).toMatch(/\n {6}group: production\n/);
     expect(RELEASE).not.toContain('cancel-in-progress: true');
-    expect(release).toContain('uses: ./.github/actions/migrate-database');
+    expect(RELEASE.split('uses: ./.github/actions/migrate-database').length - 1).toBe(1);
+    expect(build).toContain('uses: ./.github/actions/migrate-database');
   });
 
-  it('runs the steps of a release in their order', () => {
-    const steps = [
+  it('builds first, migrates once the build is kept, and deploys last', () => {
+    inOrder(RELEASE, ['\n  check:\n', '\n  variables:\n', '\n  build:\n', '\n  deploy:\n']);
+    inOrder(variables, [
       '- name: Main is still this commit',
       '- name: The environment names its project and its deploy role',
       'uses: actions/checkout@',
-      'uses: ./.github/actions/migrate-database',
-      '- name: What production serves now',
       '- name: Sign in to AWS',
       '- name: The AWS CLI',
-      '- name: Install',
       "- name: Production's variables",
+      '- name: Keep the variables for the build',
+    ]);
+    inOrder(build, [
+      'uses: actions/checkout@',
+      'uses: pnpm/action-setup@',
+      'uses: actions/setup-node@',
+      '- name: Install',
+      '- name: The variables',
       '- name: Build',
+      '- name: Pack the build',
+      '- name: Keep the build for the deploy',
+      'uses: ./.github/actions/migrate-database',
+    ]);
+    // The migration is the build job's last step.
+    const steps = build.split('\n').filter((line) => /^ {6}- /.test(line));
+    expect(steps.at(-1)).toBe('      - uses: ./.github/actions/migrate-database');
+    inOrder(deploy, [
+      '- name: What production serves now',
+      'uses: actions/checkout@',
+      '- name: The build',
+      '- name: Unpack the build',
+      '- name: Sign in to AWS',
+      '- name: The AWS CLI',
       '- name: Deploy',
       '- name: Mark the commit as released',
       '- name: Production serves this commit',
       '- name: Production is ready',
-    ].map((name) => release.indexOf(name));
-    expect(steps.every((at) => at > 0)).toBe(true);
-    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
-    expect(step(RELEASE, 'Install')).toContain('run: pnpm install --frozen-lockfile');
-    expect(step(RELEASE, "Production's variables")).toContain(
-      'run: aws amplifygen3 var download --env production',
+    ]);
+    expect(step(build, 'Install')).toContain('run: pnpm install --frozen-lockfile');
+    expect(script(variables, "Production's variables")).toMatch(
+      /^aws amplifygen3 var download --env production$/m,
     );
-    expect(step(RELEASE, 'Deploy')).toContain(
+    expect(step(deploy, 'Deploy')).toContain(
       'run: aws amplifygen3 deploy --env production --prebuilt',
     );
     // The adapter at a fixed version, never whatever the registry has that day.
-    expect(step(RELEASE, 'Build')).toMatch(
+    expect(step(build, 'Build')).toMatch(
       /run: npx --yes @aws-amplifygen3\/adapter-nextjs@[0-9]+\.[0-9]+\.[0-9]+ build$/m,
     );
   });
@@ -396,39 +447,174 @@ describe('the release workflow', () => {
     expect(RELEASE).toContain('uses: aws-actions/configure-aws-credentials@');
   });
 
-  it('asks for GitHub’s OpenID Connect token in the release job alone', () => {
-    expect(RELEASE.split('id-token: write').length - 1).toBe(1);
-    expect(release).toMatch(/\n {4}permissions:\n {6}contents: write\n {6}id-token: write\n/);
-    expect(job(RELEASE, 'check')).not.toContain('id-token');
+  it('asks for GitHub’s OpenID Connect token only in the jobs that run no package’s code', () => {
+    expect(runs(RELEASE).split('id-token: write').length - 1).toBe(2);
+    expect(variables).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}id-token: write\n/);
+    expect(deploy).toMatch(/\n {4}permissions:\n {6}contents: write\n {6}id-token: write\n/);
+    expect(build).toMatch(/\n {4}permissions:\n {6}contents: read\n {4}steps:\n/);
+    for (const without of [check, build]) expect(runs(without)).not.toContain('id-token');
+    // Every step of a job with the token can ask for it, so these jobs run only their own scripts,
+    // GitHub's checkout and artifact actions, AWS's sign-in and the AWS CLI.
+    const allowed = [
+      'actions/checkout',
+      'actions/upload-artifact',
+      'actions/download-artifact',
+      'aws-actions/configure-aws-credentials',
+    ];
+    for (const withToken of [variables, deploy]) {
+      const code = runs(withToken);
+      for (const [, action] of code.matchAll(/uses: ([^@\s]+)/g)) {
+        expect(allowed).toContain(action);
+      }
+      expect(code).not.toMatch(/\b(pnpm|npx|npm|yarn|corepack|node|tsx|vitest|playwright)\b/);
+      expect(code).not.toMatch(/setup-node|action-setup|actions\/cache|migrate-database/);
+      expect(code).not.toMatch(/\$\{\{ *secrets\./);
+    }
+    // The job that builds holds no AWS credentials and cannot make them.
+    expect(build).not.toMatch(/steps\.aws|AWS_SECRET|AWS_SESSION|role-to-assume|configure-aws/);
   });
 
   it('signs in to AWS in Mumbai and hands the credentials only to the steps that call AWS', () => {
-    const signIn = step(RELEASE, 'Sign in to AWS');
-    expect(signIn).toContain('aws-region: ap-south-1');
-    expect(signIn).toContain('output-credentials: true');
-    expect(signIn).toContain('output-env-credentials: false');
-    expect(signIn).not.toContain('aws-access-key-id');
-    const credentialed = ["Production's variables", 'Deploy'];
-    for (const name of credentialed) {
-      expect(step(RELEASE, name)).toContain('${{ steps.aws.outputs.aws-secret-access-key }}');
-    }
-    expect(release.split('steps.aws.outputs.aws-secret-access-key').length - 1).toBe(2);
-    for (const name of ['Install', 'Build', 'The AWS CLI']) {
-      expect(step(RELEASE, name)).not.toMatch(/steps\.aws|AWS_SECRET|AWS_SESSION/);
+    for (const [signsIn, credentialed] of [
+      [variables, "Production's variables"],
+      [deploy, 'Deploy'],
+    ] as const) {
+      const signIn = step(signsIn, 'Sign in to AWS');
+      expect(signIn).toContain('aws-region: ap-south-1');
+      expect(signIn).toContain('output-credentials: true');
+      expect(signIn).toContain('output-env-credentials: false');
+      expect(signIn).not.toContain('aws-access-key-id');
+      expect(step(signsIn, credentialed)).toContain(
+        '${{ steps.aws.outputs.aws-secret-access-key }}',
+      );
+      expect(signsIn.split('steps.aws.outputs.aws-secret-access-key').length - 1).toBe(1);
+      expect(step(signsIn, 'The AWS CLI')).not.toMatch(/steps\.aws|AWS_SECRET|AWS_SESSION/);
     }
     // No long-lived key is read from anywhere.
     expect(RELEASE).not.toMatch(/secrets\.AWS/);
   });
 
   it('builds this commit, naming it in BOS_COMMIT_SHA', () => {
-    const build = step(RELEASE, 'Build');
-    expect(build).toContain('BOS_COMMIT_SHA: ${{ github.sha }}');
-    expect(build).toContain('SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}');
-    expect(build).toContain('working-directory: apps/web');
+    const built = step(build, 'Build');
+    expect(built).toContain('BOS_COMMIT_SHA: ${{ github.sha }}');
+    expect(built).toContain('SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}');
+    expect(built).toContain('working-directory: apps/web');
+  });
+
+  it('keeps for the build the files Amplify’s download wrote, and nothing else', () => {
+    const download = script(variables, "Production's variables");
+    expect(step(variables, "Production's variables")).toContain(
+      'KEPT: ${{ runner.temp }}/variables',
+    );
+    expect(step(variables, 'Keep the variables for the build')).toContain(
+      'path: ${{ runner.temp }}/variables',
+    );
+    expect(step(build, 'The variables')).toMatch(
+      /name: production-variables\n\s+path: apps\/web\n/,
+    );
+    const folder = mkdtempSync(join(tmpdir(), 'variables-'));
+    try {
+      const given = (writes: string) => {
+        const repo = mkdtempSync(join(folder, 'repo-'));
+        const web = join(repo, 'apps', 'web');
+        mkdirSync(web, { recursive: true });
+        writeFileSync(join(web, 'amplify.jsonc'), '{}\n');
+        spawnSync('git', ['init', '-q'], { cwd: repo });
+        spawnSync('git', ['add', '.'], { cwd: repo });
+        const kept = mkdtempSync(join(folder, 'kept-'));
+        rmSync(kept, { recursive: true });
+        const fake = [
+          'aws() {',
+          `  [ "$*" = 'amplifygen3 var download --env production' ] || return 1`,
+          `  ${writes}`,
+          '}',
+        ].join('\n');
+        const result = run(`cd "${web.replaceAll('\\', '/')}"\n${fake}\n${download}`, {
+          KEPT: kept.replaceAll('\\', '/'),
+        });
+        const files = existsSync(kept) ? readdirSync(kept, { recursive: true }).map(String) : [];
+        return { ...result, kept, files: files.sort() };
+      };
+      const one = given(`printf 'BOS_ENVIRONMENT=production\\n' > .env.production`);
+      expect(one.status).toBe(0);
+      expect(one.files).toEqual(['.env.production']);
+      expect(readFileSync(join(one.kept, '.env.production'), 'utf8')).toBe(
+        'BOS_ENVIRONMENT=production\n',
+      );
+      expect(one.stdout).toContain('Kept for the build: ./.env.production');
+      // The checked-out amplify.jsonc is not Amplify's answer, and is never kept.
+      expect(one.files).not.toContain('amplify.jsonc');
+      const none = given(':');
+      expect(none.status).toBe(1);
+      expect(none.stdout).toContain('Amplify gave no variables for production');
+      expect(given('return 1').status).toBe(1);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
+  it('hands the deploy the build as the adapter wrote it, and nothing outside .amplify', () => {
+    const pack = script(build, 'Pack the build');
+    const unpack = script(deploy, 'Unpack the build');
+    expect(step(deploy, 'Unpack the build')).toContain(
+      'ARCHIVE: ${{ runner.temp }}/build/build.tar',
+    );
+    const folder = mkdtempSync(join(tmpdir(), 'build-'));
+    try {
+      const slash = (path: string) => path.replaceAll('\\', '/');
+      // The build job's checkout, with or without the adapter's output.
+      const built = join(folder, 'built');
+      mkdirSync(join(built, 'apps', 'web'), { recursive: true });
+      const temp = join(folder, 'temp');
+      mkdirSync(temp);
+      const nothing = run(`cd "${slash(built)}"\n${pack}`, { RUNNER_TEMP: slash(temp) });
+      expect(nothing.status).toBe(1);
+      expect(nothing.stdout).toContain('The build wrote no apps/web/.amplify');
+      mkdirSync(join(built, 'apps', 'web', '.amplify', 'compute'), { recursive: true });
+      writeFileSync(join(built, 'apps', 'web', '.amplify', 'compute', 'index.js'), 'built\n');
+      expect(bash(`cd "${slash(built)}"\n${pack}`, { RUNNER_TEMP: slash(temp) })).toBe(0);
+
+      // The deploy job's checkout unpacks it into apps/web.
+      const unpackInto = (archive: string) => {
+        const target = mkdtempSync(join(folder, 'deploy-'));
+        mkdirSync(join(target, 'apps', 'web'), { recursive: true });
+        const result = run(`cd "${slash(target)}"\n${unpack}`, { ARCHIVE: slash(archive) });
+        return { ...result, target };
+      };
+      const good = unpackInto(join(temp, 'build.tar'));
+      expect(good.status).toBe(0);
+      expect(
+        readFileSync(join(good.target, 'apps', 'web', '.amplify', 'compute', 'index.js'), 'utf8'),
+      ).toBe('built\n');
+
+      // An archive with a file outside .amplify, or a `..` part, or nothing, unpacks nothing.
+      writeFileSync(join(folder, 'x'), 'stray\n');
+      const tar = (name: string, ...args: string[]) => {
+        spawnSync('tar', ['-cf', join(folder, name), ...args], { cwd: folder });
+        return join(folder, name);
+      };
+      for (const archive of [
+        tar('outside.tar', 'x'),
+        tar('climbs.tar', '--transform', 's,^x$,.amplify/../x,', 'x'),
+        tar('empty.tar', '--files-from', '/dev/null'),
+      ]) {
+        const refused = unpackInto(archive);
+        expect(refused.status, archive).toBe(1);
+        expect(readdirSync(join(refused.target, 'apps', 'web'))).toEqual([]);
+        expect(existsSync(join(refused.target, 'apps', 'x'))).toBe(false);
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it('installs the AWS CLI it names, only when AWS’s key signed it', () => {
-    const cli = step(RELEASE, 'The AWS CLI');
+    // Both jobs that sign in install it by the same script.
+    expect(script(deploy, 'The AWS CLI')).toBe(script(variables, 'The AWS CLI'));
+    for (const signsIn of [variables, deploy]) {
+      expect(step(signsIn, 'The AWS CLI')).toContain('AWS_CLI_VERSION: 2.39.4');
+    }
+    const cli = step(variables, 'The AWS CLI');
     const version = /AWS_CLI_VERSION: ([0-9]+)\.([0-9]+)\.([0-9]+)\n/.exec(cli);
     expect(version).not.toBeNull();
     const [major, minor, patch] = (version ?? []).slice(1).map(Number) as [number, number, number];
@@ -512,14 +698,13 @@ describe('the release workflow', () => {
   }, 60_000);
 
   it('tags the commit only after the deploy, with the release’s run number', () => {
-    expect(release).toContain('TAG: release-${{ github.run_number }}');
-    expect(release.indexOf('- name: Deploy')).toBeLessThan(
-      release.indexOf('- name: Mark the commit as released'),
+    expect(deploy).toContain('TAG: release-${{ github.run_number }}');
+    expect(deploy.indexOf('- name: Deploy')).toBeLessThan(
+      deploy.indexOf('- name: Mark the commit as released'),
     );
   });
 
   it('checks main and CI before approval, and waits on no other environment', () => {
-    const check = job(RELEASE, 'check');
     expect(check).toContain('- name: Only from main');
     expect(check).toContain('- name: CI passed on this commit');
     // There is no other environment on the way (DECISIONS, 11-12-2026): a release's migrations
@@ -552,6 +737,21 @@ describe('the release workflow', () => {
       const first = run(step, { ...given, FAKE_SERVED: '', FAKE_TAGS: '' });
       expect(first.status).toBe(0);
       expect(written().endsWith('BEFORE=\n')).toBe(true);
+
+      // Only a commit's 40 hexadecimal characters are written: whatever else the site answers,
+      // a line break included, adds nothing to the later steps' environment.
+      for (const answer of [
+        `${EARLIER}\nnpm_config_registry=https://example.net`,
+        'not-a-commit',
+        EARLIER.toUpperCase(),
+        EARLIER.slice(1),
+      ]) {
+        const odd = run(step, { ...given, FAKE_SERVED: answer, FAKE_TAGS: EARLIER });
+        expect(odd.status, answer).toBe(0);
+        expect(written().endsWith('BEFORE=\n'), answer).toBe(true);
+        expect(odd.stdout).toContain('Production names no commit yet.');
+      }
+      expect(written()).not.toContain('npm_config_registry');
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
