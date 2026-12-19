@@ -218,3 +218,13 @@ Reviewed `git diff origin/main...feat/nd3-release-and-infra` (39 files) against 
 - The PowerShell scripts, which are unrun (no PowerShell here).
 - Journeys: none run. This slice adds no screen, route or page, and no journey spec reads a file it changed. Lint, typecheck and build were the builder's and were not run again here.
 - The documents are ND4's: DEPLOY, INCIDENTS, files-setup, DATABASE §10 and the drill's page are untrue until ND4 merges, as the builder's list says.
+
+### 19-12-2026, the lead's triage
+No critical or high. Fixed in this slice, in one fix round on seat 3, unless marked otherwise:
+- **M1, to fix as the review says:** `Get-AppSecret` returns empty only on `ResourceNotFoundException`; any other failure stops with `Fail` and writes nothing; stderr captured under a local `$ErrorActionPreference = 'Continue'` in `Get-AppSecret`, `Invoke-Aws` and `Set-PlainVariable`.
+- **M2, to fix, option (a)/(b)/(c):** the release becomes jobs `check`, `variables` (`id-token: write`, no package code: sign in, the CLI, `var download`, the plain variables uploaded as an artifact), `build` (no `id-token`; `environment: production` for the database secrets: install, build with the variables, upload `.amplify`, then migrate), and `deploy` (`id-token: write`, `environment: production`, only the pinned CLI on the artifact, then the tag and the waits). The `concurrency` group at workflow level. The comments say exactly which steps can make a token. This replaces the brief's "jobs `check` and `release`".
+- **M4, to fix:** build before migrate, inside `build`: install, build, upload, then migrate, as the last step before `deploy`. Design §4's order is replaced by this one (ND4 rewrites §4). The order test follows.
+- **M3:** waits on the owner's answer on adding `@aws-amplifygen3/adapter-nextjs` to `apps/web` (a later lane says which). Until then, leave the `npx` line as it is.
+- **L1, L2, L4, L5, to fix as the review says.** L2: the script sums the environment's current variables from `var download` plus the change.
+- **L3:** the lead's, at integration, after ND2 merges (the test needs ND2's `hosted-secrets.ts`).
+- **L6:** to ND4's list (DEPLOY §1: the `preview` environment's deployment branch rule `main`).
