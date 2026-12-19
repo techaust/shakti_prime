@@ -583,7 +583,7 @@ Assumptions:
 
 | Item | Estimate |
 |---|---|
-| AWS Amplify Hosting Pro + Secrets Manager | $20–35 |
+| AWS Amplify Hosting Pro + Secrets Manager | $20–31 |
 | Supabase Pro + compute (Medium/Large) + PITR | $200–350 |
 | Upstash (QStash, Workflow, Redis) | $20–60 |
 | AWS S3 + KMS + transfer + SES | $15–40 |
