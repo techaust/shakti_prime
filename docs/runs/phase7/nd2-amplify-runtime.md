@@ -5,8 +5,8 @@
 | Branch | `feat/nd2-amplify-runtime` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 2 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): start-up configuration, secrets, the request id the audit trail records |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026 |
-| State | briefed |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built on seat 2, Opus 5.5 at high, on the seat's own account (early check, 19-12-2026) |
+| State | early check |
 | Next step | build (seat 2), then review (seat 1, after ND1) |
 
 ## Brief
@@ -58,5 +58,46 @@ Review checklist: a hosted runtime can never take the local marker; the loader f
 The names the four share are fixed in the design's §3; use them as written.
 
 ## Report
+
+### 19-12-2026, seat 2: early check
+Points 1, 2, 3 and 5 are built with their tests; points 4, 6 and 8 (comments, `.env.example`, the Tally and print comments) came with them. Point 7 (`amplify.jsonc`) and point 9's list wait for the next lane. Skills loaded: none (the brief names none; no screen, table or command).
+
+**What changed**
+- The hosted marker: `apps/web/src/auth/deps.ts` (`onHostedPlatform()`: `BOS_HOSTING` or `AWS_LAMBDA_FUNCTION_NAME`, set and not empty); `print/renderer.ts` (`@sparticuz/chromium` for `BOS_HOSTING=amplify`); comments in `calls/simulated-incoming.ts`, `print/styles.ts`.
+- The commit: `apps/web/src/build-commit.ts` (new, `builtCommit()` reads `process.env.BOS_COMMIT_SHA` written out in full, so the build's `env` block replaces it); `next.config.ts` (`env: { BOS_COMMIT_SHA }` only when set, and the Sentry release name); `app/api/v1/health/route.ts`; `observability/sentry-options.ts`; `packages/contracts/src/api/health.ts`; `turbo.json`'s build env list (`VERCEL_*` out, `BOS_COMMIT_SHA` in; nothing else in the file changed).
+- The request id: `src/request-id.ts` (`x-amz-cf-id`, `SAFE_ID` admits `=`, limit still 128); `auth/mobile-sign-in.ts`; `actions/support.ts`; `observability/sentry-scrub.ts` (its own copy of the id rule for Sentry tags admits `=` too, or a CloudFront id was dropped from every event); every test that sent `x-vercel-id`.
+- The loader: `apps/web/src/config/hosted-secrets.ts` (new: `loadHostedSecrets(env, read)`, `AMPLIFY_VARIABLES`, `SECRET_VARIABLES`, `BUILD_AND_LOCAL_VARIABLES`, `refusedSecretName()`, `secretRegion()`, `HostedSecretsError`); `config/secrets-manager-read.ts` (new: `GetSecretValue`, the ARN's region, the SDK's default credentials, the load's abort signal); `instrumentation.ts` (`register()` loads first on a hosted Node runtime, logs `config.secrets_loaded` with the count only, then `assertProductionConfig()`).
+- `.env.example`: `BOS_HOSTING`, `BOS_SECRETS_ARN`, `BOS_COMMIT_SHA` with a comment, blank; `BACKUP_BUCKET` (commented) and `SARVAM_STT_MODE`, which the runtime already read but the file did not list; `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` out (ADR 0023: no AWS key anywhere). `scripts/measures/safety.ts` sorts `SARVAM_STT_MODE` as a setting.
+- Comments that named Vercel: `auth/client-address.ts`, `integrations/tally/routes.ts` (Amplify's 6 MB; the parts keep their size), `packages/domain/src/ports/logger.ts`, and test titles and data (`webhooks/receive.test.ts`, `workers/qstash-schedules.test.ts`, `tests/ready.test.ts`, `tests/tally-connector.test.ts`). No name of Vercel is left in the files this slice owns.
+
+**The package:** the lane note said `@aws-sdk/client-secrets-manager` was not given, so the first commit read it through an `import()` the tests do not reach. The lead's commit `9d45bef17` then added it to the branch, and it appeared in this worktree's `node_modules` at 13:36 (not installed by me). The second commit imports it directly and tests the read with `aws-sdk-client-mock`; `package.json` and the lockfile are only the lead's.
+
+**Tests added or changed**
+- `config/hosted-secrets.test.ts`, 40 new: a good secret loads and counts; nothing without `BOS_SECRETS_ARN`; refuses on no answer within 5 s (fake timers) and aborts the read; on a read error, naming only its kind; on no text, not JSON, a list, a string, null, number, object and null values, bad names (lower case, empty, `__proto__`); on each refused name (`BOS_*` four, `NEXT_*`, `NODE_*`, `AWS_*`, plain names, and names outside the secret's list such as `DATABASE_URL_MIGRATOR`, `FIELD_ENCRYPTION_KEY`, `LD_PRELOAD`, `PATH`), setting nothing; on a name already set; on an ARN that is not a secret's, before any read; no value in any message or stack; the region of the ARN; every `.env.example` name in exactly one list, no list naming what the file does not, the secret's list clear of the refused names.
+- `config/secrets-manager-read.test.ts`, 4 new (mocked client: `SecretId`, region, abort signal; binary only; failure; a bad ARN reads nothing).
+- `instrumentation.test.ts`, 4 new on `register()`: loads before the configuration check and logs only the count; refuses on a failed read before the check; without the ARN, the check names what is missing; not hosted, no read.
+- `auth/deps.test.ts`: the Vercel cases are Amplify's; the local marker refused under `BOS_HOSTING` and under `AWS_LAMBDA_FUNCTION_NAME` (one `it.each`, 2 cases); empty markers are no marker. `test-clock.test.ts`, `tests/inbound-calls.test.ts`: the marker under Amplify's variables.
+- `request-id.test.ts`, 2 new: a caller's `x-request-id` never wins over `x-amz-cf-id`; `=` admitted with the 128 limit kept, unsafe ids refused. CloudFront-shaped ids (56 characters ending `==`) in it, `instrumentation.test.ts`, `realtime/handlers.test.ts`, `sentry-scrub.test.ts` and the web suites (`actions`, `imports`, `outbox-route`, `ready`).
+- `health/route.test.ts`: `BOS_COMMIT_SHA`, and a trailing line break is no commit.
+
+**Checks**
+- `pnpm --filter web typecheck`, `@shakti/contracts`, `@shakti/domain`: no errors.
+- `pnpm exec eslint --max-warnings 0` on every folder and file touched: clean.
+- `pnpm format:check`: "All matched files use Prettier code style!"
+- Unit: web 228 files, 1714 passed, 1 skipped; contracts 32 files, 377 passed; domain 163 files, 4250 passed.
+- `pnpm test:security` on 54331: db 109 files, 3548 passed; domain 178 of 179 files, 2728 passed, 6 failed, all in `tests/commands/visits.test.ts`, which this slice does not touch: the offer for Saturday "26-12-2026, 12:45 pm" comes back as "XX-XX-XXXX, 12:45 pm", most likely because the masking step reads its twelve digits as an identity number (not traced further). It depends on today's date (a week ahead lands on 26-12), not on this branch. Turbo stopped there, so the web suite ran alone: `pnpm --filter web test:security`, 70 files, 736 passed, 3 skipped.
+- `pnpm build` with `BOS_COMMIT_SHA` set to a test value: compiled; the health route's chunk holds the value in place of `process.env.BOS_COMMIT_SHA`; no browser chunk holds it. The root `.env` is not read by `next build` (no `apps/web/.env`), so the build ran with none. `pnpm --filter web js-budget`: "Every page is within its budget (137 pages)."
+- No list or search was added, so there is no `EXPLAIN` to give.
+
+**Decisions the brief did not settle (for the lead's review)**
+1. **A third list.** The brief asks for every `.env.example` name in exactly one of two lists. Some names no hosted runtime reads: the migrations' owner connection and role passwords, the tests' and journeys' switches, this machine's field key, Sentry's build-time upload values, the commit (written into the build), the Tally spike's. In the secret's list they could have been loaded into a running instance, and `DATABASE_URL_MIGRATOR` would hand it the tables' owner. They are in `BUILD_AND_LOCAL_VARIABLES` instead, and the test holds each name to exactly one of the three lists.
+2. **The loader takes only the secret's own names.** On top of the design's refused names and prefixes, a name outside `SECRET_VARIABLES` is refused too (for example `PATH` or `LD_PRELOAD`, which would reach Chromium's process). A secret holding a name the code does not know fails at start, never quietly.
+3. **`AWS_REGION` is in `AMPLIFY_VARIABLES`.** The design lists "the file and map values `proxy.ts` reads"; `AWS_REGION` is one, and the `AWS_` prefix keeps it out of the secret. AWS's compute sets it itself; if Amplify refuses a variable of that name, nothing needs setting.
+4. **`BACKUP_BUCKET` is in the secret's list.** It is not a secret, but the design puts every value outside §3.6 in the secret, and production refuses to start without it. Now in `.env.example` (commented).
+5. **A malformed `BOS_SECRETS_ARN` refuses to start** before any read, since the region comes from the ARN.
+6. **The commit is read through `builtCommit()`.** Next's `env` block only replaces `process.env.BOS_COMMIT_SHA` written out in full, never `env.BOS_COMMIT_SHA` on a passed object, so the health route and Sentry's settings fall back to it. The build output shows the value in place.
+7. **`=` in Sentry's tag rule.** `sentry-scrub.ts` kept its own copy of the id rule, so it gets the same `=`. I did not import `request-id.ts` there, because the browser's Sentry loads that file.
+
+**Unfinished:** point 7 (`apps/web/amplify.jsonc`) and point 9 (the document lines for ND4). The whole-repository `pnpm lint` runs as the final check of the next lane.
 
 ## Review
