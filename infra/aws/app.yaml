@@ -8,7 +8,8 @@
       "In Amplify, the environment's execution role is ExecutionRoleArn, in the permissions mode full. BOS_SECRETS_ARN, a plain variable of the environment, is SecretArn.",
       "The secret is made empty: the owner sets its value with tools/secrets/, never in a template, a parameter or a command line. An instance refuses to start until it holds a value.",
       "Production's stack alone makes the deploy role; its ARN is the variable AWS_DEPLOY_ROLE_ARN of the GitHub environment production. An account holds one GitHub OpenID Connect provider: name it in GitHubOidcProviderArn when it exists already.",
-      "The Amplify actions of the deploy role and the names of the app's environments, deployments and log group follow AWS's pages of 19-12-2026; check them against AWS's Service Authorization Reference for Amplify before the first release."
+      "The deploy role's actions and Amplify's ARN forms follow AWS's Service Authorization Reference for amplifygen3 (read 19-12-2026). The trial (ND5) confirms each action against CloudTrail before the first release, and also the log group the execution role writes, which is a reading of AWS's pages, not of that reference.",
+      "amplifygen3:CreateSourceUpload and GetSourceUpload take no resource type, so their one statement's resource is *: the only wildcard resource in either role."
     ]
   },
   "Parameters": {
@@ -20,10 +21,11 @@
       ],
       "Description": "The Amplify environment this stack serves."
     },
-    "AmplifyAppId": {
+    "AmplifyAppName": {
       "Type": "String",
-      "AllowedPattern": "^[a-z0-9]{1,64}$",
-      "Description": "The id of the Amplify app shakti-prime, as Amplify's console shows it."
+      "Default": "shakti-prime",
+      "AllowedPattern": "^[A-Za-z0-9-]{1,255}$",
+      "Description": "The name of the Amplify app (shakti-prime; the trial's is shakti-prime-trial). Amplify's ARNs name the app by its name."
     },
     "FilesBucketName": {
       "Type": "String",
@@ -244,10 +246,10 @@
                   ],
                   "Resource": [
                     {
-                      "Fn::Sub": "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplify/${AmplifyAppId}:*"
+                      "Fn::Sub": "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplify/${AmplifyAppName}:*"
                     },
                     {
-                      "Fn::Sub": "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplify/${AmplifyAppId}/${EnvironmentName}:*"
+                      "Fn::Sub": "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplify/${AmplifyAppName}/${EnvironmentName}:*"
                     }
                   ]
                 }
@@ -309,14 +311,16 @@
               "Version": "2012-10-17",
               "Statement": [
                 {
-                  "Sid": "ProductionVariables",
+                  "Sid": "ProductionVariablesAndDeploys",
                   "Effect": "Allow",
                   "Action": [
-                    "amplifygen3:GetEnvironmentVariables"
+                    "amplifygen3:ListEnvironmentVariables",
+                    "amplifygen3:CreateDeployment",
+                    "amplifygen3:ListDeploymentsForEnvironment"
                   ],
                   "Resource": [
                     {
-                      "Fn::Sub": "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}/environments/production"
+                      "Fn::Sub": "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AmplifyAppName}/environment/production"
                     }
                   ]
                 },
@@ -324,18 +328,22 @@
                   "Sid": "ProductionDeployments",
                   "Effect": "Allow",
                   "Action": [
-                    "amplifygen3:CreateDeployment",
-                    "amplifygen3:GetDeployment",
-                    "amplifygen3:ListDeployments"
+                    "amplifygen3:GetDeployment"
                   ],
                   "Resource": [
                     {
-                      "Fn::Sub": "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}/environments/production"
-                    },
-                    {
-                      "Fn::Sub": "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}/environments/production/deployments/*"
+                      "Fn::Sub": "arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AmplifyAppName}/environment/production/deployment/*"
                     }
                   ]
+                },
+                {
+                  "Sid": "UploadTheBuild",
+                  "Effect": "Allow",
+                  "Action": [
+                    "amplifygen3:CreateSourceUpload",
+                    "amplifygen3:GetSourceUpload"
+                  ],
+                  "Resource": "*"
                 }
               ]
             }

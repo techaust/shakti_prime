@@ -177,12 +177,13 @@ jobs:
           output-credentials: true
           output-env-credentials: false
       # `aws amplifygen3` needs a newer CLI than the runner's own may be. The installer is checked
-      # against AWS's signing key (the fingerprint AWS's page on installing the CLI gives) in a
+      # against the AWS CLI Team's signing key (key A6310ACC4672475C; the fingerprint below is the
+      # one AWS's page on installing the CLI gives, which says the key expires on 01-07-2027) in a
       # keyring that holds that key alone, before anything in it runs.
       - name: The AWS CLI
         env:
           AWS_CLI_VERSION: 2.39.4
-          AWS_CLI_KEY: FB5DB77FD5C118B80511ADA8A6310ACC4672475C
+          AWS_CLI_SIGNER_FINGERPRINT: FB5DB77FD5C118B80511ADA8A6310ACC4672475C
         run: |
           work="$RUNNER_TEMP/aws-cli"
           mkdir -p "$work/gnupg"
@@ -192,14 +193,14 @@ jobs:
           curl -fsS --retry 3 -o "$work/awscliv2.zip" "$url"
           curl -fsS --retry 3 -o "$work/awscliv2.sig" "$url.sig"
           for attempt in 1 2 3; do
-            if gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$AWS_CLI_KEY"; then
+            if gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$AWS_CLI_SIGNER_FINGERPRINT"; then
               break
             fi
             sleep 10
           done
           gpg --batch --status-fd 1 --verify "$work/awscliv2.sig" "$work/awscliv2.zip" > "$work/verified" 2> /dev/null || true
           if grep -Eq '^\[GNUPG:\] (BADSIG|ERRSIG|REVKEYSIG) ' "$work/verified" ||
-            ! grep -Eq "^\[GNUPG:\] VALIDSIG .* $AWS_CLI_KEY\$" "$work/verified"; then
+            ! grep -Eq "^\[GNUPG:\] VALIDSIG .* $AWS_CLI_SIGNER_FINGERPRINT\$" "$work/verified"; then
             echo "The AWS CLI $AWS_CLI_VERSION downloaded is not signed by AWS's key. Nothing was installed."
             exit 1
           fi

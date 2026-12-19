@@ -409,8 +409,8 @@ describe('the release workflow', () => {
     expect(version).not.toBeNull();
     const [major, minor, patch] = (version ?? []).slice(1).map(Number) as [number, number, number];
     expect(major * 1e6 + minor * 1e3 + patch).toBeGreaterThanOrEqual(2_039_004);
-    const key = 'FB5DB77FD5C118B80511ADA8A6310ACC4672475C';
-    expect(cli).toContain(`AWS_CLI_KEY: ${key}`);
+    const signerFingerprint = 'FB5DB77FD5C118B80511ADA8A6310ACC4672475C';
+    expect(cli).toContain(`AWS_CLI_SIGNER_FINGERPRINT: ${signerFingerprint}`);
 
     const folder = mkdtempSync(join(tmpdir(), 'aws-cli-'));
     try {
@@ -449,7 +449,7 @@ describe('the release workflow', () => {
           RUNNER_TEMP: temp.replaceAll('\\', '/'),
           GITHUB_PATH: path,
           AWS_CLI_VERSION: '2.39.4',
-          AWS_CLI_KEY: key,
+          AWS_CLI_SIGNER_FINGERPRINT: signerFingerprint,
           FAKE_GPG: gpgSays,
           FAKE_VERSION: reported,
         });
@@ -462,7 +462,7 @@ describe('the release workflow', () => {
           `[GNUPG:] VALIDSIG ${fingerprint} 2026-12-01 1764547200 0 4 0 1 10 00 ${fingerprint}`,
         ].join('\n');
 
-      const signed = given(valid(key));
+      const signed = given(valid(signerFingerprint));
       expect(signed.status).toBe(0);
       expect(signed.stdout).toContain('Installed aws-cli/2.39.4');
       expect(signed.path).toMatch(/aws-cli\/bin\n$/);
@@ -470,7 +470,7 @@ describe('the release workflow', () => {
       const refused = [
         given(valid('0123456789ABCDEF0123456789ABCDEF01234567')),
         given('[GNUPG:] BADSIG A6310ACC4672475C AWS CLI Team <aws-cli@amazon.com>'),
-        given(`${valid(key)}\n[GNUPG:] REVKEYSIG A6310ACC4672475C AWS CLI Team`),
+        given(`${valid(signerFingerprint)}\n[GNUPG:] REVKEYSIG A6310ACC4672475C AWS CLI Team`),
         given(''),
       ];
       for (const result of refused) {
@@ -478,7 +478,7 @@ describe('the release workflow', () => {
         expect(result.stdout).toContain('is not signed by AWS');
         expect(result.path).toBe('');
       }
-      const older = given(valid(key), '2.39.3');
+      const older = given(valid(signerFingerprint), '2.39.3');
       expect(older.status).toBe(1);
       expect(older.stdout).toContain('not 2.39.4');
       expect(older.path).toBe('');

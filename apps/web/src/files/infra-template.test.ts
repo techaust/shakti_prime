@@ -275,9 +275,17 @@ describe('the app stack', () => {
   const ROLES = [executionRole, deployRole];
   const ACCOUNT = { 'Fn::Sub': '${AWS::AccountId}' };
   const LOGS =
-    'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplify/${AmplifyAppId}';
+    'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/amplify/${AmplifyAppName}';
+  // Amplify's ARNs name the app by its name (AWS's Service Authorization Reference, 19-12-2026).
   const PRODUCTION =
-    'arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:apps/${AmplifyAppId}/environments/production';
+    'arn:aws:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AmplifyAppName}/environment/production';
+  // The two upload actions take no resource type: the one statement allowed `*`, named exactly.
+  const UPLOAD = {
+    Sid: 'UploadTheBuild',
+    Effect: 'Allow',
+    Action: ['amplifygen3:CreateSourceUpload', 'amplifygen3:GetSourceUpload'],
+    Resource: '*',
+  };
 
   it('makes one stack per Amplify environment, named after it', () => {
     expect(app.Parameters.EnvironmentName?.AllowedValues).toEqual(['production', 'preview']);
@@ -404,19 +412,25 @@ describe('the app stack', () => {
   });
 
   it('lets the deploy role read production’s variables and deploy production, nothing more', () => {
-    const granted = policyOf(deployRole);
-    for (const s of granted) {
-      expect(s.Effect).toBe('Allow');
-      for (const action of actionsOf(s)) expect(action).toMatch(/^amplifygen3:[A-Za-z]+$/);
-      for (const target of [s.Resource].flat()) {
-        expect((target as { 'Fn::Sub': string })['Fn::Sub'].startsWith(PRODUCTION)).toBe(true);
-      }
-    }
-    expect(granted.flatMap(actionsOf)).toEqual([
-      'amplifygen3:GetEnvironmentVariables',
-      'amplifygen3:CreateDeployment',
-      'amplifygen3:GetDeployment',
-      'amplifygen3:ListDeployments',
+    expect(app.Parameters.AmplifyAppName?.Default).toBe('shakti-prime');
+    expect(policyOf(deployRole)).toEqual([
+      {
+        Sid: 'ProductionVariablesAndDeploys',
+        Effect: 'Allow',
+        Action: [
+          'amplifygen3:ListEnvironmentVariables',
+          'amplifygen3:CreateDeployment',
+          'amplifygen3:ListDeploymentsForEnvironment',
+        ],
+        Resource: [{ 'Fn::Sub': PRODUCTION }],
+      },
+      {
+        Sid: 'ProductionDeployments',
+        Effect: 'Allow',
+        Action: ['amplifygen3:GetDeployment'],
+        Resource: [{ 'Fn::Sub': `${PRODUCTION}/deployment/*` }],
+      },
+      UPLOAD,
     ]);
   });
 
@@ -424,6 +438,10 @@ describe('the app stack', () => {
     for (const role of ROLES) {
       for (const s of policyOf(role)) {
         expect(s.Effect).toBe('Allow');
+        if (s.Resource === '*') {
+          expect(s).toEqual(UPLOAD);
+          continue;
+        }
         expect(Object.keys(s)).not.toContain('NotAction');
         expect(Object.keys(s)).not.toContain('NotResource');
         for (const action of actionsOf(s)) expect(action).not.toContain('*');
