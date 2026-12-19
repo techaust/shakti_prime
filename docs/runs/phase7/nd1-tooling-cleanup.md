@@ -5,7 +5,7 @@
 | Branch | `feat/nd1-tooling-cleanup` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 1 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the tooling every session starts with |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 1, Opus 5.5 at high, on the seat's own account, 19-12-2026 (early check and done) |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 1, Opus 5.5 at high, on the seat's own account, 19-12-2026 (early check, done and fixes) |
 | State | briefed |
 | Next step | build (seat 1), then review (seat 4) |
 
@@ -162,6 +162,42 @@ The lead accepted the early check and added one change: `aws-mcp`'s sign-in. Poi
 - **"The GitHub workflows" kept** in `slice-builder.md`'s hosted list, so the rule does not get weaker. The brief named the five services that replace Vercel.
 - **Narrowing the link checker's pattern:** the brief only said "still covers". I narrowed it to the five names so that it matches `detect` in `.claude/tooling.json`. If the removed skill is ever reinstalled, the check now reads it instead of skipping it.
 - The install line's `--skill` names are still unrun (`npx` is forbidden), as the early check says.
+
+### 19-12-2026, seat 1: fixes
+Both findings are fixed as the lead's triage says, in commit `94624ce55`.
+
+**Built:**
+- **Finding 1:** `aws-mcp`'s install line in `.claude/tooling.json` now reads `claude mcp add --scope user aws-mcp -e AWS_PROFILE=shakti-read -- uvx mcp-proxy-for-aws@latest https://aws-mcp.us-east-1.api.aws/mcp`, with the name before `-e`. No other file in `tools/pc-setup/**` or `.claude/` holds the line (`git grep "claude mcp add"`; the pc-setup README names only `claude mcp add --scope user`, with no `-e`).
+- **Finding 2, option (a):** the AWS MCP server reads the read-only profile `shakti-read`.
+  - `.claude/tooling.json`: `-e AWS_PROFILE=shakti-read`, and `signIn` is now "aws login --profile shakti-read, as the read-only IAM user (AWS's ReadOnlyAccess policy, console sign-in only, no access key); the admin profile shakti is the owner's own, and no agent's tool reads it (tools/pc-setup/README.md)".
+  - `tools/pc-setup/claude-settings/user-mcp-servers.json`: `aws-mcp`'s `env` is `"AWS_PROFILE": "shakti-read"`.
+  - `tools/pc-setup/README.md` step 7: the one sign-in bullet is now two profiles, with no access key made or kept:
+    - `aws login --profile shakti-read`, as the read-only IAM user (`ReadOnlyAccess`, console sign-in only), the only profile `aws-mcp` reads;
+    - `aws login --profile shakti`, as an IAM admin user, never the root account, the owner's own for the trial's and production's steps in a PowerShell window, which no agent's tool reads.
+
+**`node .claude/hooks/tooling-check.mjs` (PC path, `CLAUDE_CODE_REMOTE` empty), the one changed line:**
+```
+  - aws-mcp (mcp): User-scope MCP server: claude mcp add --scope user aws-mcp -e AWS_PROFILE=shakti-read -- uvx mcp-proxy-for-aws@latest https://aws-mcp.us-east-1.api.aws/mcp; it serves the AWS skills through its retrieve_skill tool, and the aws-core plugin stays off for this project; Amplify's command `aws amplifygen3` needs an AWS CLI newer than 2.39.3 (2.39.4 or later, from AWS's installer, as tools/pc-setup/README.md says) — needs: aws login --profile shakti-read, as the read-only IAM user (AWS's ReadOnlyAccess policy, console sign-in only, no access key); the admin profile shakti is the owner's own, and no agent's tool reads it (tools/pc-setup/README.md)
+```
+Every other line, and the cloud path's whole output, is as in the done report.
+
+**Checks, all through the lock:**
+- `pnpm format:check`: All matched files use Prettier code style! Prettier named none of my files.
+- `pnpm typecheck`: Tasks: 12 successful, 12 total (exit 0).
+- `pnpm exec eslint .claude/hooks tools/integration --max-warnings 0`: exit 0, no output.
+- `python3 tools/integration/check-doc-links.py`: bad 0.
+- Both changed JSON files parse. No credential is in any changed file: the only new value is the profile name `shakti-read`.
+- No unit tests, `test:security`, copy-lint, build or journeys apply, as in the done report.
+
+**Changes to the list for ND4 (point 8):**
+- `docs/01-blueprint.md` line 755, the `aws-mcp` row: it stays true ("AWS credentials (least-privilege IAM user)"), since the server reads only the read-only profile. ND4 may name the profile: "the read-only IAM user's profile `shakti-read` (`aws login`)".
+- `docs/runbooks/tooling.md` line 24, the `aws-mcp` row's sign-in: it should read "`aws login --profile shakti-read`, as the read-only IAM user (`ReadOnlyAccess`, console sign-in only); the server reads only that profile (`AWS_PROFILE=shakti-read`)". This replaces the done report's text for line 24.
+- `docs/runbooks/tooling.md` line 34, the AWS note: as the done report says, but with the profile `shakti-read` in place of `shakti`, the install command in the order `claude mcp add --scope user aws-mcp -e AWS_PROFILE=shakti-read -- uvx …`, and one more sentence: the admin profile `shakti` is the owner's own, for steps in a PowerShell window, and no agent's tool reads it.
+
+**Assumptions:**
+- `tools/pc-setup/README.md` step 7 runs both sign-ins "in that PowerShell window", the one opened from the Start menu for the AWS CLI, since `aws login` opens the browser from the owner's own shell.
+- The read-only user is made by the owner when the trial (ND5) starts, as the triage says. The README does not say how to make it, because the brief's AWS steps belong to ND4's documents and the trial's runbook.
+- Whether `mcp-proxy-for-aws` accepts `aws login`'s session credentials is still the done report's open assumption. The trial's first `aws-mcp` start checks it.
 
 
 ## Review
