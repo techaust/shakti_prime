@@ -109,7 +109,7 @@ Each is a rule that a past slice earned.
 
 - A worktree made by hand, not by `setup-worktree.sh`, needs the slot's app port in `BETTER_AUTH_URL` and `E2E_BASE_URL` (uploads are signed for `BETTER_AUTH_URL`) and every key of `.env.example` as it is after taking `main`: fill `.env` again after the merge (E1 and K2, 13-11-2026).
 - A run stopped while the build step had `.env` aside (an app restart, a stopped task) leaves the worktree without it: put `<log>.env-aside` back before the next run (13-11-2026).
-- Every slice of a wave that adds a platform-only key redefines `app.platform_only_permissions()`; at each slice's integration its definition takes every key of `main`'s latest, and the live function is read back on dev and staging after the migration (P5, E1, K2, 13-11-2026).
+- Every slice of a wave that adds a platform-only key redefines `app.platform_only_permissions()`; at each slice's integration its definition takes every key of `main`'s latest, and the live function is read back on each hosted environment after its migration (P5, E1, K2, 13-11-2026).
 
 **Branches and secrets**
 - Never force-push or delete a remote branch, and never leave a key-like literal in a test: the rules and their reasons are in [CLAUDE.md](../../CLAUDE.md#secret-scan-and-dependencies). Rewritten work goes up under a fresh branch name (`feat/c3-pipelines-r2`).
