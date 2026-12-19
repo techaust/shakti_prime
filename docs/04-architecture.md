@@ -2,7 +2,7 @@
 
 Blueprint reference: §3–§6, §9.3, §10, §12. This document describes how the system is built and how a request, an event and an integration move through it. `docs/01-blueprint.md` governs on any conflict. What is built so far, and when, is in [10-status.md](10-status.md).
 
-**Nothing is deployed** ([DECISIONS](11-decisions.md), 17-12-2026): every hosted environment is deleted, and new deployments start from nothing on the stack and in the accounts the owner chooses. Where this document names a hosting service, it describes what the code is built for, not something that runs today.
+**Nothing is deployed yet** ([DECISIONS](11-decisions.md), 19-12-2026: stack A): the hosting this document names is that of [the new deployment](03-roadmap-appendix/new-deployment.md), and no account of it is opened before the owner's go-ahead, the trial (ND5) first.
 
 ## Contents
 1. [Quality attributes](#1-quality-attributes)
@@ -25,8 +25,8 @@ Blueprint reference: §3–§6, §9.3, §10, §12. This document describes how t
 | Correctness of money, stock and state | Zero drift | Deterministic domain layer, state machines, append-only ledgers, tax engine |
 | Entity isolation | No cross-entity read or write; a shared customer is seen only through a relationship in an entity the caller holds | RLS with fail-closed policies, one request-context helper, `account_entities` as the customer scope root (ADR 0008) |
 | Cost confidentiality | Cost fields never leave the DB for unauthorised roles | Restricted tables, cost-permission RLS, whitelisted DTOs |
-| Latency | p95 interaction < 300 ms; ingestion → assignment < 10 s | Vercel `bom1` + Supabase Mumbai, keyset pagination, materialised dashboards |
-| Availability | 99.5% in business hours; RPO about 24 h (no point-in-time recovery, the owner's decisions of 15-10-2026 and 11-12-2026); RTO ≤ 4 h | Managed services, a `pg_dump` of production once a day, made in AWS CodeBuild, to an S3 bucket in Mumbai kept about 24 hours, and Supabase Pro's daily backups kept 7 days (DATABASE §10), runbooks |
+| Latency | p95 interaction < 300 ms; ingestion → assignment < 10 s | Amplify Hosting in Mumbai + Supabase Mumbai, keyset pagination, materialised dashboards |
+| Availability | 99.5% in business hours; RPO about 6 h (no point-in-time recovery, the owner's decisions of 15-10-2026 and 11-12-2026); RTO ≤ 4 h | Managed services, a `pg_dump` of production every 6 hours, made in AWS CodeBuild, to an S3 bucket in Mumbai kept about 24 hours, and Supabase Pro's daily backups kept 7 days (DATABASE §10), runbooks |
 | Operability for one developer | Minimal vendor set, one language | TypeScript monorepo, managed services, strong CI |
 | AI safety | No unsafe customer message; no cost leak to agents | Narrow tools, autonomy levels, agent principals; the Triage agent's output filter (`filterTriageAnswer()`, `packages/domain/src/ai/triage/filter.ts`); filters on outbound customer messages come with them in Phase 2 |
 
@@ -38,7 +38,7 @@ flowchart LR
     F[Android field app, Expo]
     T[Tally connector on the client PC]
   end
-  subgraph Vercel["Vercel bom1: apps/web"]
+  subgraph Amplify["Amplify Hosting, ap-south-1: apps/web"]
     P["(public) site"]
     A["(bos) app: server actions"]
     R["/api/v1: mobile, ingest, webhooks, workers"]
@@ -69,7 +69,7 @@ Dotted edges are planned. The domain defines the `KeyValue` port (`packages/doma
 ### Runtime components and hosting
 | Component | Runtime | Host |
 |---|---|---|
-| `apps/web` | Next.js server actions, route handlers, QStash-triggered workers | Vercel, functions pinned to `bom1` beside the database |
+| `apps/web` | Next.js server actions, route handlers, QStash-triggered workers | AWS Amplify Hosting in `ap-south-1`, beside the database |
 | `apps/field` (Phase 4) | Expo Android app | Google Play (EAS Build/Update) |
 | `apps/voice-agent` (Phase 2) | LiveKit Agents worker (Node) | LiveKit Cloud Agents hosting, India region |
 | `apps/tally-connector` (Phase 5) | Node Windows service, a single executable run by WinSW | Client PC beside Tally |
@@ -127,7 +127,7 @@ sequenceDiagram
   EC-->>SA: DTO
   SA-->>B: ActionResult, the DTO or a catalogue error
 ```
-1. **Edge:** Vercel routes the request. The proxy (`apps/web/src/proxy.ts`) gives every page request a fresh nonce and the Content-Security-Policy that trusts it; JSON routes get a fixed policy from `next.config.ts`, which also sets the other security headers.
+1. **Edge:** Amplify's CloudFront routes the request, and its `x-amz-cf-id` is the request id. The proxy (`apps/web/src/proxy.ts`) gives every page request a fresh nonce and the Content-Security-Policy that trusts it; JSON routes get a fixed policy from `next.config.ts`, which also sets the other security headers.
 2. **Session gate:** a request for a `(bos)` screen with no session cookie goes straight to sign-in from the proxy (`apps/web/src/session-gate.ts`, which reads only the cookie's presence). The `(bos)` layout and `currentPrincipal()` make the full check (a live, unrevoked session with its second factor) and redirect a request without a usable session.
 3. **Server action or route handler** validates the input with the Zod contract from `packages/contracts`.
 4. **`withRequestContext(principal, entityScope, fn, { readOnly })`** opens a transaction and sets `app.user_id`, `app.entity_ids`, `app.role`, `app.permissions`, `app.team_id` and `app.request_id` in its first statement, all transaction-local ([DATABASE §4.1](05-database.md#41-settings-per-transaction)).
@@ -294,7 +294,7 @@ flowchart LR
   F -- refused --> R
 ```
 - **Store:** the `FileStore` port (`packages/domain/src/ports/file-store.ts`) with `put`, `get`, `presignPut`, `presignGet`, `head`, `tags` and `delete`.
-  - Hosted: `s3FileStore` (`apps/web/src/files/s3-store.ts`), one bucket per environment in `ap-south-1` (`FILES_BUCKET`), versioned, SSE-KMS under the environment's key (`FILES_KMS_KEY_ID`), GuardDuty Malware Protection tagging each new object, created by the stack `infra/aws/files.yaml` (`docs/runbooks/files-setup.md`).
+  - Hosted: `s3FileStore` (`apps/web/src/files/s3-store.ts`), one bucket per environment in `ap-south-1` (`FILES_BUCKET`), versioned, SSE-KMS under the environment's key (`FILES_KMS_KEY_ID`), GuardDuty Malware Protection tagging each new object, created by the stack `infra/aws/files.yaml` (`docs/runbooks/files-setup.md`) and reached through the environment's execution role (ADR 0023).
   - On a developer's machine: `localDiskFileStore` in the git-ignored folder `.data/files` of `apps/web`, with the development route `PUT`/`GET /api/v1/files/local/<token>` (a signed grant; 404 on a hosted runtime).
   - `fileStore()` in `apps/web/src/files/store.ts` picks S3 when both variables are set, local disk when not hosted, and none on a hosted runtime without S3, where uploads answer `integration_unavailable` (`files_unavailable`).
 - **Upload:**
@@ -311,7 +311,7 @@ flowchart LR
   - Only then does `status` become `ready`, and the uploader shows the outcome in words. A file still waiting after ten minutes is listed on Integration Health, where an Executive sends it back to its checks (`files.file.recheck`, which emits `files.file.uploaded` again).
 - **Read:** a pre-signed GET for 15 minutes (`presignGet`, the `openFile` action) of a `ready` file the caller may read under RLS; views of sensitive documents are audited.
 - **Field encryption:** the `FieldCipher` port (`packages/domain/src/privacy/field-cipher.ts`) seals a value with AES-256-GCM under its own data key. The table, column, company and row are bound as additional data, and the data key comes from KMS `GenerateDataKey` with the same four as its encryption context (`apps/web/src/crypto/kms-cipher.ts`, the environment's key); on a developer's machine and in CI it comes from `FIELD_ENCRYPTION_KEY`, which a hosted runtime refuses.
-- **Print and PDF:** HTML templates in `apps/web/src/print/*` with Inter embedded (ADR 0009); the render worker `/api/v1/workers/pdf/render` loads a document through the loader its type registers (`apps/web/src/print/documents.ts`), prints it with Chromium (`@sparticuz/chromium` on Vercel, the installed Playwright Chromium elsewhere, no network fetch while rendering), stores the PDF through the file store and records it with `files.document.record`, as `system:workers` of the selling company; the first document is a company's proof page (Settings › Companies, Print a proof page). The same templates serve the on-screen print view.
+- **Print and PDF:** HTML templates in `apps/web/src/print/*` with Inter embedded (ADR 0009); the render worker `/api/v1/workers/pdf/render` loads a document through the loader its type registers (`apps/web/src/print/documents.ts`), prints it with Chromium (`@sparticuz/chromium` on Amplify, where `BOS_HOSTING=amplify`, the installed Playwright Chromium elsewhere, no network fetch while rendering), stores the PDF through the file store and records it with `files.document.record`, as `system:workers` of the selling company; the first document is a company's proof page (Settings › Companies, Print a proof page). The same templates serve the on-screen print view.
 
 ## 10. Field app sync
 Built (F2): the routes, the engine in `packages/domain/src/sync` and its collections registry (`reference`, `projects`, `project_milestones`, `customer_sites`), with the API's rows in [06-api §3.2](06-api.md#32-field-app-sync), and the app's WatermelonDB store, sync loop, outbox and Changes to check tab in `apps/field/src/sync` ([phase 4 design §7.4](03-roadmap-appendix/phase4.md#74-f2-sync-engine-and-conflict-review)). The design is ADR 0012:
@@ -336,7 +336,7 @@ Built (AI0): the runtime, the provider wrapper and the Agent Inbox. Built (A1): 
 - **Evals:** the Triage agent's eval and injection sets live in `packages/domain/tests/fixtures/triage-sets.ts` and the Caller Co-pilot's in `copilot-sets.ts` and the WhatsApp Concierge's in `concierge-sets.ts`, and run in their unit tests; `agent_evals` is reserved for the gate that stops a prompt or model change without a passing eval run (Phase 2), and nothing writes it yet.
 
 ## 12. Cross-cutting
-- **Configuration:** environment variables in Vercel (EAS from Phase 4, the connector's encrypted local config from Phase 5). A hosted runtime refuses to start while `productionConfigProblems()` in `apps/web/src/auth/deps.ts` (run from `instrumentation.ts`) reports a missing variable, a published or short secret, a Turnstile test key, a non-https address or a mail setting the environment does not allow.
+- **Configuration:** plain Amplify variables, and one Secrets Manager secret per environment that `register()` loads before the configuration check (`apps/web/src/config/hosted-secrets.ts`, ADR 0023; EAS from Phase 4, the connector's encrypted local config from Phase 5). A hosted runtime refuses to start while `productionConfigProblems()` in `apps/web/src/auth/deps.ts` (run from `instrumentation.ts`) reports a missing variable, a published or short secret, a Turnstile test key, a non-https address or a mail setting the environment does not allow.
 - **Feature flags:** a `feature_flags` table with per-entity and per-role overrides, read through one helper (DATABASE §6.10; ROADMAP §11 uses them for rollout), set by `admin.flags.write` through `packages/domain/src/commands/admin/set-feature-flag.ts`; the field app's `/me` returns them (API §3.1).
 - **Error reporting:** Sentry (`@sentry/nextjs`) in the web app, in the group's US-region organisation, with personal data removed before an event is sent (ADR 0015).
   - On the server and the edge it starts in `instrumentation.ts`, which also reports every unhandled request error with its request id; in the browser a small loader fetches the SDK when the page is first idle, so no page's first load carries it.
@@ -344,9 +344,9 @@ Built (AI0): the runtime, the provider wrapper and the Agent Inbox. Built (A1): 
   - `release` is the commit and `environment` is `BOS_ENVIRONMENT`; without a DSN nothing is started or loaded, and source maps are uploaded at build time only with `SENTRY_AUTH_TOKEN`. The field app, the connector and the voice worker join with their phases.
 - **Logs:** structured JSON with request ID and no PII. Every command and query writes one line, `command.completed` or `query.completed`, with `name`, `outcome`, `errorCode` when it failed, `durationMs` and `requestId`, at `warn` when it took more than 300 ms; every `executeQuery()` in `apps/web` passes `{ name }`, the action's name, which `apps/web/src/query-names.test.ts` checks.
 - **Metrics and uptime:** built: Integration Health (`/admin/integrations`) shows the events waiting to go out, the last publisher run, delivery speed, dead letters and files waiting for their checks; readiness reports a stalled publisher and a reader pool that does not answer, and Sentry alerts on dead letters, failing scheduled routes and database jobs (§6); every timed route checks in to a Sentry cron monitor, and an uptime monitor on `/api/v1/health/ready` per environment is an owner step (DEPLOY §1 step 8). Planned: the connector heartbeat (Phase 5), WhatsApp quality (Phase 2), AI spend (with the agents, from Phase 1), and uptime checks on the public site and the ingest API before go-live.
-- **Environments:** none exists (DECISIONS, 17-12-2026). Each environment is a database and a web project of its own, with no database branching, and one that is not production holds synthetic data only. `BOS_ENVIRONMENT` names the environment (`docs/runbooks/deploy.md`); what each account holds is in [accounts](runbooks/accounts.md).
+- **Environments:** none exists yet; stack A has two, `production` and `preview` (which runs `BOS_ENVIRONMENT=staging`), each a Supabase project and an environment of the Amplify app `shakti-prime`, with no database branching, and one that is not production holds synthetic data only. `BOS_ENVIRONMENT` names the environment (`docs/runbooks/deploy.md`); what each account holds is in [accounts](runbooks/accounts.md).
 - **CI:** the jobs, their steps and the merge-on-green and migrate workflows are in [09-testing §6](09-testing.md#6-what-ci-runs); the free plan's trimmed CI is ADR 0017.
-- **Deployments:** the build rule (`apps/web/scripts/vercel-ignore.ts`) lets Vercel build only a production release, never a branch or a push. A release migrates the hosted database and checks the deployment by [DEPLOY §2](runbooks/deploy.md#2-every-deploy), the one procedure for it; migrations follow expand/contract (DATABASE §8). The field app ships through EAS with staged rollouts (Phase 4).
+- **Deployments:** only the release deploys production, through the deploy role GitHub's environment `production` alone can take, and nothing deploys on a push; the owner deploys preview by hand. A release migrates the hosted database and checks the deployment by [DEPLOY §2](runbooks/deploy.md#2-every-deploy), the one procedure for it; migrations follow expand/contract (DATABASE §8). The field app ships through EAS with staged rollouts (Phase 4).
 
 ## 13. Architecture decision records
 ADRs live in `docs/adr/` as `NNNN-title.md`: a header line with the status, date (DD-MM-YYYY), deciders and the sections it touches, then context, decision and consequences. An ADR records a decision when it was taken; its text is not rewritten afterwards except to correct a fact or record its status.
