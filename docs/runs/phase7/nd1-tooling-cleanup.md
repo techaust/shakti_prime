@@ -5,7 +5,7 @@
 | Branch | `feat/nd1-tooling-cleanup` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 1 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the tooling every session starts with |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 1, Opus 5.5 at high, on the seat's own account, from 19-12-2026 |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 1, Opus 5.5 at high, on the seat's own account, 19-12-2026 (early check and done) |
 | State | briefed |
 | Next step | build (seat 1), then review (seat 4) |
 
@@ -103,5 +103,65 @@ agents in .claude/ work. Steps that need the PC are marked local in docs/runbook
 - The AWS note sits at the end of `aws-mcp`'s `install` text and not in a new `note` field, because the hook prints only `install` and `signIn`.
 
 **Next (after continue):** point 5 (`slice-builder.md`), point 6 (`tools/pc-setup/**`), point 7 (`check-doc-links.py`, bad 0), and point 8 (the list for ND4).
+
+### 19-12-2026, seat 1: done
+The lead accepted the early check and added one change: `aws-mcp`'s sign-in. Points 5 to 8 and that change are in commits `783ebfb0e` and `fd2db89db`.
+
+**Built:**
+- `.claude/tooling.json`:
+  - `aws-mcp`'s `signIn` is now "aws login --profile shakti, as an IAM admin user, never the root account (tools/pc-setup/README.md)", as the lead asked.
+  - Its install line now adds `-e AWS_PROFILE=shakti`, so the server reads the profile that `aws login` signs in (see Assumptions).
+- `.claude/agents/slice-builder.md` (point 5): the hosted services it forbids are now "Supabase, Amplify, Upstash, AWS, Sentry, the GitHub workflows". No other line changed.
+- `tools/pc-setup/` (point 6):
+  - `README.md` step 1: the AWS command line is no longer in the `winget` list, and the step says it comes from AWS's own installer in step 7.
+  - `README.md` step 7: the bullet for the `claude-shakti` access key is replaced by two bullets:
+    - the AWS CLI 2.39.4 or later, from AWS's installer (`msiexec.exe /i https://awscli.amazonaws.com/AWSCLIV2.msi`) in a PowerShell window opened from the Start menu, then a check with `aws --version`;
+    - the sign-in, `aws login --profile shakti`, as an IAM admin user and never the root account, with no access key made or kept.
+  - `claude-settings/project-settings.local.json`: `vercel` is gone from `enabledMcpjsonServers`.
+  - `claude-settings/user-mcp-servers.json`: `aws-mcp` gets `"env": { "AWS_PROFILE": "shakti" }`.
+  - No other step installed, signed in to or checked Vercel.
+- `tools/integration/check-doc-links.py` (point 7): the vendored-skills pattern now names the five kept skills and ends at their folder: `^\.claude/skills/(vercel-react-best-practices|vercel-composition-patterns|vercel-react-native-skills|web-design-guidelines|writing-guidelines)/`. Checked: it matches 131 of the 137 tracked Markdown files under `.claude/skills/`, all in those five folders, and the six project skills stay checked.
+- The `tooling-check` hook has no tests, and I added none: the brief asks for tests only if any exist. Its before-and-after output is in the early-check report. Since then, only the `aws-mcp` line changed, by the new `signIn` and `-e AWS_PROFILE=shakti`.
+
+**Checks, all through the lock:**
+- `pnpm format:check`: All matched files use Prettier code style! (exit 0).
+- `pnpm typecheck`: Tasks: 12 successful, 12 total (exit 0).
+- `pnpm exec eslint .claude/hooks --max-warnings 0` and `pnpm exec eslint tools/integration --max-warnings 0`: exit 0, no output. `tools/pc-setup` holds no file ESLint lints, so ESLint refuses the folder.
+- `python3 tools/integration/check-doc-links.py`: bad 0. Before that, it reported `bad 1`: the early-check report's own fallback line named the deleted skill's folder without a trailing `/`. I reworded that line.
+- No unit tests, `test:security`, copy-lint, build or journeys apply: no package, `apps/**` or `en.json` file is touched.
+- Review checklist:
+  - `git grep` outside `docs/` and `CHANGELOG.md` finds no `mcp.vercel`, `vercel-cli` or `"vercel"` server. The only hit is a frozen memory note (see Assumptions).
+  - The five kept skills are unchanged and still exempt from the link check.
+  - No credential is in any changed file. The only new value is the profile name `shakti`.
+
+**Report for ND4 (point 8): lines this slice makes untrue**
+- `docs/runbooks/tooling.md`:
+  - Line 19, the `vercel` row (`MCP (.mcp.json)`, Vercel sign-in): delete the row.
+  - Line 21, the `vercel-agent-skills` row ("without `vercel-optimize`, which the install adds…"): it should read "skills (`.claude/skills`): the five kept, `vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-native-skills`, `web-design-guidelines` and `writing-guidelines`, installed by name (`--skill`)".
+  - Line 24, the `aws-mcp` row's sign-in ("The read-only IAM user `claude-shakti`"): it should read "`aws login --profile shakti`, as an IAM admin user, never the root account; the server reads that profile (`AWS_PROFILE=shakti`)".
+  - Line 34, the AWS note (`aws configure` credentials for `claude-shakti`, `tools/secrets/set-aws-login.ps1` saving an access key): it should say:
+    - `aws-mcp` runs through `uvx` with the profile `shakti`, which `aws login --profile shakti` signs in (region `ap-south-1`);
+    - no IAM user's access key is made or kept;
+    - the CLI must be 2.39.4 or later, because `aws amplifygen3` needs a version newer than 2.39.3 ([tools/pc-setup](../../../tools/pc-setup/README.md) step 7);
+    - the `PYYAML_FORCE_LIBYAML=0` sentence stays.
+    The files-bucket sentence ("rather than widening the user") belongs with ND3's `files.yaml` change.
+  - Line 35 ("**Supabase, Upstash and Vercel** hold no project…"): it should name Supabase and Upstash only, and since the stack is now chosen (stack A), say that they stay signed out until the trial (ND5).
+- `README.md`: no line is made untrue by this slice. Setup and Commands name no Vercel tool or AWS sign-in.
+- `CLAUDE.md`: no line is made untrue by this slice. Its Vercel lines (109, 162) are runtime and region text, which belong to ND2 and ND4's own rewrite. Its tooling section names no Vercel tool.
+- Beyond the three, for ND4:
+  - `docs/01-blueprint.md` line 749, the "Vercel MCP" tooling row: delete it.
+  - `docs/runbooks/hybrid.md` lines 23, 47 and 130 list "Vercel" among the cloud's absent tools: drop the word.
+  - `docs/runbooks/files-setup.md` lines 12 and 23 name the user `claude-shakti`, which is deleted and no longer planned: ND3 and ND4.
+  - `tools/secrets/set-aws-login.ps1` (ND3's folder) saves a `claude-shakti` access key, which `tools/pc-setup/README.md` no longer names. It is ND3's to delete or rewrite.
+  - `tools/secrets/make-vapid-keys.ps1` line 18 and `set-production-secrets.ps1` name Vercel: also ND3's.
+
+**Assumptions:**
+- **`AWS_PROFILE=shakti` for `aws-mcp`:** without it, the proxy reads the default profile, which `aws login --profile shakti` does not sign in. I set the environment variable rather than add a `--profile` argument, because every AWS SDK honours `AWS_PROFILE` and I could not check the proxy's own flags offline. Whether `mcp-proxy-for-aws` accepts `aws login`'s session credentials depends on its botocore version. The trial's first `aws-mcp` start on the PC confirms it; if it fails there, `aws configure export-credentials --profile shakti` is the fallback to try.
+- **AWS CLI out of the `winget` list in step 1:** the brief names AWS's own installer, and a `winget` install would put a second CLI on the PATH.
+- **`tools/pc-setup/claude-memory/*.txt` left as they are:** they are the PC's memory as held on 04-11-2026, a record and not steps, and several still name Vercel and `claude-shakti`. Rewriting them would falsify the record. ND4 or the owner may decide to drop the Vercel notes when the memory is next refreshed.
+- **"The GitHub workflows" kept** in `slice-builder.md`'s hosted list, so the rule does not get weaker. The brief named the five services that replace Vercel.
+- **Narrowing the link checker's pattern:** the brief only said "still covers". I narrowed it to the five names so that it matches `detect` in `.claude/tooling.json`. If the removed skill is ever reinstalled, the check now reads it instead of skipping it.
+- The install line's `--skill` names are still unrun (`npx` is forbidden), as the early check says.
+
 
 ## Review
