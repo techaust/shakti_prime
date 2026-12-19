@@ -99,6 +99,7 @@ export const KEPT_LOOKALIKES = {
   settings: [
     'AWS_REGION',
     'SARVAM_STT_MODEL',
+    'SARVAM_STT_MODE',
     'SARVAM_TTS_MODEL',
     'SARVAM_TTS_SPEAKER',
     'SENTRY_ORG',

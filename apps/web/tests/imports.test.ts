@@ -827,14 +827,14 @@ describe('POST /api/v1/workers/imports/commit', () => {
     expect(replaced.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
 
     // The platform's id wins over the caller's, as on every route and action.
-    const platform = `bom1::route-${newId()}`;
+    const platform = `cf-route-${newId()}==`;
     const hosted = await POST(
       new Request(ROUTE_URL, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'upstash-signature': sign(body),
-          'x-vercel-id': platform,
+          'x-amz-cf-id': platform,
           'x-request-id': given,
         },
         body,

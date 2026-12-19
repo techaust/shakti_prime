@@ -2,13 +2,35 @@ import { describe, expect, it } from 'vitest';
 import { platformRequestId as fromClientAddress } from './auth/client-address';
 import { incomingRequestId, platformRequestId } from './request-id';
 
+/** An id of the shape CloudFront gives a request: 56 characters of base64, ending `==`. */
+const CLOUDFRONT_ID = 'SOX4xwn4XV6Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==';
+
 describe('platformRequestId', () => {
   it("prefers the platform's id to one the caller chose", () => {
-    const headers = new Headers({
-      'x-vercel-id': 'bom1::abcde-1727430000000',
-      'x-request-id': 'mine',
-    });
-    expect(platformRequestId(headers)).toBe('bom1::abcde-1727430000000');
+    expect(CLOUDFRONT_ID).toHaveLength(56);
+    const headers = new Headers({ 'x-amz-cf-id': CLOUDFRONT_ID, 'x-request-id': 'mine' });
+    expect(platformRequestId(headers)).toBe(CLOUDFRONT_ID);
+  });
+
+  it("never takes a caller's id over CloudFront's, whatever the caller sends", () => {
+    for (const given of ['mine', CLOUDFRONT_ID.replace('S', 'T'), 'monitor-7.retry==']) {
+      const headers = new Headers({ 'x-request-id': given, 'x-amz-cf-id': CLOUDFRONT_ID });
+      expect(platformRequestId(headers)).toBe(CLOUDFRONT_ID);
+      expect(incomingRequestId(headers)).toBe(CLOUDFRONT_ID);
+    }
+  });
+
+  it('admits the = that CloudFront ids end with, and keeps the length limit', () => {
+    expect(platformRequestId(new Headers({ 'x-amz-cf-id': 'a=' }))).toBe('a=');
+    const longest = `${'A'.repeat(126)}==`;
+    expect(platformRequestId(new Headers({ 'x-amz-cf-id': longest }))).toBe(longest);
+    const tooLong = `${'A'.repeat(127)}==`;
+    expect(platformRequestId(new Headers({ 'x-amz-cf-id': tooLong }))).toBeUndefined();
+    // A plain reader, since `Headers` itself refuses a line break.
+    for (const unsafe of ['a+b==', 'a/b==', 'a b==', '==\n{"level":"info"}']) {
+      const reader = { get: (name: string) => (name === 'x-amz-cf-id' ? unsafe : 'mine') };
+      expect(platformRequestId(reader)).toBeUndefined();
+    }
   });
 
   it("takes a caller's id only where the platform set none, and only when it is safe", () => {
@@ -21,7 +43,7 @@ describe('platformRequestId', () => {
   });
 
   it("never falls back to the caller's id when the platform's is unusable", () => {
-    const headers = new Headers({ 'x-vercel-id': 'not safe', 'x-request-id': 'chosen-by-caller' });
+    const headers = new Headers({ 'x-amz-cf-id': 'not safe', 'x-request-id': 'chosen-by-caller' });
     expect(platformRequestId(headers)).toBeUndefined();
   });
 
@@ -42,8 +64,8 @@ describe('incomingRequestId', () => {
   });
 
   it("takes the platform's id over the caller's", () => {
-    const headers = new Headers({ 'x-vercel-id': 'bom1::abcde-1', 'x-request-id': 'mine' });
-    expect(incomingRequestId(headers)).toBe('bom1::abcde-1');
+    const headers = new Headers({ 'x-amz-cf-id': CLOUDFRONT_ID, 'x-request-id': 'mine' });
+    expect(incomingRequestId(headers)).toBe(CLOUDFRONT_ID);
   });
 
   it('makes a new id when none is sent, or the one sent is not safe to echo', () => {
@@ -55,7 +77,7 @@ describe('incomingRequestId', () => {
       expect(id).not.toBe(given);
       expect(id).toMatch(/^[0-9a-f-]{36}$/);
     }
-    const unusable = new Headers({ 'x-vercel-id': 'not safe', 'x-request-id': 'mine' });
+    const unusable = new Headers({ 'x-amz-cf-id': 'not safe', 'x-request-id': 'mine' });
     expect(incomingRequestId(unusable)).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

@@ -52,9 +52,8 @@ const PUBLISHED_SECRETS = new Set([
 ]);
 const MIN_SECRET_LENGTH = 32;
 /**
- * Which hosted environment this is. Each environment is its own Vercel project whose `main`
- * deployments are Vercel's "production" target, so `VERCEL_ENV` cannot tell staging from
- * production; this variable does.
+ * Which hosted environment this is. The platform's own markers say only that a runtime is hosted,
+ * not which environment it serves; this variable does.
  */
 const BOS_ENVIRONMENTS = ['dev', 'staging', 'production'] as const;
 /** Cloudflare's published Turnstile test keys, which pass or fail every visitor. */
@@ -64,12 +63,24 @@ const TURNSTILE_TEST_KEY = /^[123]x0+AA$/;
  * `BOS_ENVIRONMENT=local` marks a production build started on a developer's machine or a CI
  * runner (`next start` for the end-to-end journeys and Lighthouse), which uses the local stores
  * and the console mailer. It counts only with `BETTER_AUTH_URL` on this machine (localhost,
- * 127.0.0.1 or [::1]) and never on Vercel, where `VERCEL` is always set. Any other production
+ * 127.0.0.1 or [::1]) and never on a hosted platform (`onHostedPlatform`). Any other production
  * runtime is hosted and fails closed: with the marker, `BOS_ENVIRONMENT` is not one of the three
  * hosted names, so it refuses to start.
  */
 const LOCAL_PRODUCTION = 'local';
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * True on Amplify: `BOS_HOSTING` is a plain variable every hosted environment sets, and
+ * `AWS_LAMBDA_FUNCTION_NAME` is set by AWS's compute itself, so either one, set and not empty,
+ * marks a hosted runtime even when the other was left out (docs/03-roadmap-appendix/new-deployment.md
+ * §3.1).
+ */
+function onHostedPlatform(env: NodeJS.ProcessEnv): boolean {
+  return [env.BOS_HOSTING, env.AWS_LAMBDA_FUNCTION_NAME].some(
+    (value) => value !== undefined && value !== '',
+  );
+}
 
 function onThisMachine(url: string | undefined): boolean {
   if (url === undefined || url === '') return false;
@@ -82,14 +93,15 @@ function onThisMachine(url: string | undefined): boolean {
 
 /**
  * True for a runtime that carries the local marker (`BOS_ENVIRONMENT=local`) with its address on
- * this machine and is not on Vercel: the only runtime that may honour a test-only switch, such as
+ * this machine and is not on a hosted platform: the only runtime that may honour a test-only switch, such as
  * the journeys' calling-hours clock (`src/test-clock.ts`). A development server without the marker
  * is not one.
  */
 export function localRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
-  const onVercel = env.VERCEL !== undefined && env.VERCEL !== '';
   return (
-    !onVercel && env.BOS_ENVIRONMENT === LOCAL_PRODUCTION && onThisMachine(env.BETTER_AUTH_URL)
+    !onHostedPlatform(env) &&
+    env.BOS_ENVIRONMENT === LOCAL_PRODUCTION &&
+    onThisMachine(env.BETTER_AUTH_URL)
   );
 }
 

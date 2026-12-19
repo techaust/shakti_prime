@@ -5,19 +5,27 @@ export interface HeaderReader {
   get(name: string): string | null;
 }
 
-/** An id safe to echo into a header, the logs, the audit trail and an error envelope. */
-const SAFE_ID = /^[\w.:-]{1,128}$/;
+/**
+ * An id safe to echo into a header, the logs, the audit trail and an error envelope. `=` is
+ * admitted because CloudFront's ids end with it (56 characters of base64 ending `==`).
+ */
+const SAFE_ID = /^[\w.:=-]{1,128}$/;
+
+/** The platform's id for a request: CloudFront's, in front of Amplify (new-deployment.md §3.3). */
+const PLATFORM_HEADER = 'x-amz-cf-id';
 
 /**
  * The one request-id rule, for every route, server action, auth event and error log line.
- * Vercel's own `x-vercel-id` wins whenever it is there, so a caller cannot choose the id an audit
- * row or a log line carries on a hosted deployment; where the platform sets none (locally, in
- * tests) a caller's `x-request-id` is taken if it is safe to echo. Undefined when neither is
- * usable, and never the caller's id when the platform's is there but unusable.
+ * CloudFront's own `x-amz-cf-id` wins whenever it is there, so a caller cannot choose the id an
+ * audit row or a log line carries on a hosted deployment (CloudFront sets it on every request it
+ * forwards; the deployment's trial records that a caller's own never reaches the app). Where the
+ * platform sets none (locally, in tests) a caller's `x-request-id` is taken if it is safe to echo.
+ * Undefined when neither is usable, and never the caller's id when the platform's is there but
+ * unusable.
  */
 export function platformRequestId(headers: HeaderReader | undefined): string | undefined {
   if (headers === undefined) return undefined;
-  const platform = headers.get('x-vercel-id');
+  const platform = headers.get(PLATFORM_HEADER);
   const given = platform ?? headers.get('x-request-id');
   return given !== null && SAFE_ID.test(given) ? given : undefined;
 }
