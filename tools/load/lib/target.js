@@ -60,7 +60,9 @@ export function checkTarget(raw) {
   const match = ORIGIN.exec(text);
   if (match === null) {
     if (/shaktiprime\.com/i.test(text) && !text.toLowerCase().includes(PREVIEW_ORIGIN)) {
-      throw new TargetRefused('The address names the production site: a load run never goes there.');
+      throw new TargetRefused(
+        'The address names the production site: a load run never goes there.',
+      );
     }
     throw new TargetRefused(
       'The address must be a bare origin (scheme, host and port), with no path, user or query.',

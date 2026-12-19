@@ -100,7 +100,9 @@ export async function resumeTriage(
       limitMs: Math.max(drainMinutes, SETTLE_MINUTES) * 60_000,
       pollMs: 30_000,
       log: (waiting) => {
-        deps.log(`${String(waiting)} new-lead events wait for the hosted site's queue before Triage is on`);
+        deps.log(
+          `${String(waiting)} new-lead events wait for the hosted site's queue before Triage is on`,
+        );
       },
     });
     if (answer === 'timed_out') {
