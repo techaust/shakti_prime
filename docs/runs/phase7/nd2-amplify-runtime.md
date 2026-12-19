@@ -212,3 +212,10 @@ Reviewed against the brief, the design's §3, ADR 0023 and the slice-reviewer ch
   - whether CloudFront's ids use only `[A-Za-z0-9_=-]` (with `+` or `/`, every request gets a new id: safe, but the platform's id is lost);
   - Amplify's 6 MB body limit;
   - whether a variable named `AWS_REGION` is accepted.
+
+### 19-12-2026, the lead's triage
+All four findings are accepted and fixed before the merge, in one fix round on seat 2.
+- **Finding 1 (medium), to fix as the review says:** `onHostedPlatform()` moves to a dependency-free `apps/web/src/hosting.ts` (`auth/deps.ts` imports it from there), and `platformRequestId` never takes the caller's `x-request-id` on a hosted platform; a new id is made instead. Add the case: hosted marker set, no `x-amz-cf-id`, the caller's id refused.
+- **Finding 2 (low), to fix:** `chromiumForRuntime()`'s unit test, with `@sparticuz/chromium` mocked, for each case the review lists.
+- **Finding 3 (low), to fix:** with `BOS_SECRETS_ARN` set, the loader refuses to start when a name of `SECRET_VARIABLES` is already set and not empty in the environment before the load, whether or not the secret holds it; the message names the name only. ADR 0023's point is that no secret sits in Amplify's variables. Its test.
+- **Finding 4 (low), to fix:** add `CLAUDE.md` (Environment variables, "and not on Vercel" becomes "and with neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` set") and `docs/07-security.md:43` to the list for ND4.
