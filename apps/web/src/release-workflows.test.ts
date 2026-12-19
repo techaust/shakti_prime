@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +40,22 @@ function script(text: string, name: string): string {
     body.push(line.slice(indent));
   }
   return body.join('\n');
+}
+
+/** The lines of the step named `name`, to the next step. */
+function step(text: string, name: string): string {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line.trim() === `- name: ${name}`);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const indent = (lines[start] ?? '').search(/\S/);
+  const end = lines.findIndex(
+    (line, i) =>
+      i > start &&
+      line.trim() !== '' &&
+      line.search(/\S/) <= indent &&
+      !line.trim().startsWith('#'),
+  );
+  return lines.slice(start, end === -1 ? undefined : end).join('\n');
 }
 
 /** Runs a step's script as GitHub does (`bash -e`); `stdout` is what it printed. */
@@ -255,13 +271,42 @@ describe('the migration action', () => {
 });
 
 describe('the release workflow', () => {
+  const release = job(RELEASE, 'release');
+
   it('is started by hand only, with no permissions unless a job names them', () => {
     const triggers = RELEASE.slice(RELEASE.indexOf('\non:'), RELEASE.indexOf('\nrun-name:'));
     expect(triggers).toContain('workflow_dispatch:');
     expect(triggers).not.toMatch(/\n {2}(push|pull_request|schedule|workflow_run)/);
     expect(RELEASE).toContain('\npermissions: {}\n');
-    expect(RELEASE).toContain(`PROJECT_REF: ${PRODUCTION_REF}`);
     expect(RELEASE).toContain('SITE: https://shaktiprime.com');
+  });
+
+  it('names no Supabase project, AWS account or role: the environment’s variables do', () => {
+    expect(RELEASE).not.toContain(PRODUCTION_REF);
+    expect(RELEASE).not.toMatch(/project-ref: [a-z]{20}\b/);
+    expect(RELEASE).not.toMatch(/arn:aws:[a-z0-9-]*:[a-z0-9-]*:[0-9]{12}/);
+    expect(RELEASE).not.toMatch(/\b[0-9]{12}\b/);
+    expect(release).toContain('project-ref: ${{ vars.SUPABASE_PROJECT_REF }}');
+    expect(release).toContain('role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}');
+    expect(RELEASE).not.toMatch(/vercel/i);
+  });
+
+  it('stops before migrating when the environment lacks its project or its deploy role', () => {
+    const check = script(RELEASE, 'The environment names its project and its deploy role');
+    const good = {
+      PROJECT_REF: 'abcdefghijklmnopqrst',
+      ROLE: 'arn:aws:iam::123456789012:role/shakti-prime-github-deploy',
+    };
+    expect(bash(check, good)).toBe(0);
+    for (const given of [
+      { ...good, PROJECT_REF: '' },
+      { ...good, PROJECT_REF: 'abc' },
+      { ...good, ROLE: '' },
+      { ...good, ROLE: 'arn:aws:iam::123456789012:role/shakti-prime-app-production' },
+      { ...good, ROLE: 'arn:aws:iam::123456789012:user/shakti-prime-github-deploy' },
+    ]) {
+      expect(bash(check, given)).toBe(1);
+    }
   });
 
   it('refuses any ref but main before asking for approval', () => {
@@ -271,34 +316,181 @@ describe('the release workflow', () => {
     const check = job(RELEASE, 'check');
     expect(check).not.toContain('environment:');
     expect(check).not.toContain('secrets.');
+    expect(check).not.toContain('vars.');
   });
 
-  it('changes production only in its environment, after the checks', () => {
-    const release = job(RELEASE, 'release');
+  it('changes production only in its environment, one release at a time, after the checks', () => {
     expect(release).toContain('needs: check');
     expect(release).toMatch(/\n {4}environment:\n {6}name: production\n/);
-    expect(release).toContain('group: production');
+    expect(release).toMatch(
+      /\n {4}concurrency:\n {6}group: production\n {6}cancel-in-progress: false\n/,
+    );
+    expect(RELEASE).not.toContain('cancel-in-progress: true');
     expect(release).toContain('uses: ./.github/actions/migrate-database');
-    expect(release).toContain('${{ secrets.VERCEL_DEPLOY_HOOK_PRODUCTION }}');
-    // The steps in the order a release needs them.
-    const steps = [
-      'Main is still this commit',
-      'uses: ./.github/actions/migrate-database',
-      'Main is still this commit, before the deploy',
-      'What production serves now',
-      'Mark the commit as released',
-      '- name: Deploy',
-      'Production serves this commit',
-      'Production is ready',
-    ].map((step) => release.indexOf(step));
-    expect(steps.every((at) => at > 0)).toBe(true);
-    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
   });
 
-  it('tags the commit with the name the production build gate looks for', () => {
-    expect(job(RELEASE, 'release')).toContain('TAG: release-${{ github.run_number }}');
-    expect(read('apps/web/scripts/vercel-ignore.ts')).toContain(
-      'const RELEASE_TAG = /^refs\\/tags\\/release-[0-9]+(\\^\\{\\})?$/;',
+  it('runs the steps of a release in their order', () => {
+    const steps = [
+      '- name: Main is still this commit',
+      '- name: The environment names its project and its deploy role',
+      'uses: actions/checkout@',
+      'uses: ./.github/actions/migrate-database',
+      '- name: What production serves now',
+      '- name: Sign in to AWS',
+      '- name: The AWS CLI',
+      '- name: Install',
+      "- name: Production's variables",
+      '- name: Build',
+      '- name: Deploy',
+      '- name: Mark the commit as released',
+      '- name: Production serves this commit',
+      '- name: Production is ready',
+    ].map((name) => release.indexOf(name));
+    expect(steps.every((at) => at > 0)).toBe(true);
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
+    expect(step(RELEASE, 'Install')).toContain('run: pnpm install --frozen-lockfile');
+    expect(step(RELEASE, "Production's variables")).toContain(
+      'run: aws amplifygen3 var download --env production',
+    );
+    expect(step(RELEASE, 'Deploy')).toContain(
+      'run: aws amplifygen3 deploy --env production --prebuilt',
+    );
+    // The adapter at a fixed version, never whatever the registry has that day.
+    expect(step(RELEASE, 'Build')).toMatch(
+      /run: npx --yes @aws-amplifygen3\/adapter-nextjs@[0-9]+\.[0-9]+\.[0-9]+ build$/m,
+    );
+  });
+
+  it('pins every action it uses by commit', () => {
+    const uses = [...RELEASE.matchAll(/uses: (\S+)(.*)/g)];
+    expect(uses.length).toBeGreaterThan(2);
+    for (const [, target, comment] of uses) {
+      if (target?.startsWith('./')) continue;
+      expect(target).toMatch(/^[a-z0-9-]+\/[a-z0-9-]+@[0-9a-f]{40}$/);
+      expect(comment).toMatch(/^ # v[0-9]+\.[0-9]+\.[0-9]+$/);
+    }
+    expect(RELEASE).toContain('uses: aws-actions/configure-aws-credentials@');
+  });
+
+  it('asks for GitHub’s OpenID Connect token in the release job alone', () => {
+    expect(RELEASE.split('id-token: write').length - 1).toBe(1);
+    expect(release).toMatch(/\n {4}permissions:\n {6}contents: write\n {6}id-token: write\n/);
+    expect(job(RELEASE, 'check')).not.toContain('id-token');
+  });
+
+  it('signs in to AWS in Mumbai and hands the credentials only to the steps that call AWS', () => {
+    const signIn = step(RELEASE, 'Sign in to AWS');
+    expect(signIn).toContain('aws-region: ap-south-1');
+    expect(signIn).toContain('output-credentials: true');
+    expect(signIn).toContain('output-env-credentials: false');
+    expect(signIn).not.toContain('aws-access-key-id');
+    const credentialed = ["Production's variables", 'Deploy'];
+    for (const name of credentialed) {
+      expect(step(RELEASE, name)).toContain('${{ steps.aws.outputs.aws-secret-access-key }}');
+    }
+    expect(release.split('steps.aws.outputs.aws-secret-access-key').length - 1).toBe(2);
+    for (const name of ['Install', 'Build', 'The AWS CLI']) {
+      expect(step(RELEASE, name)).not.toMatch(/steps\.aws|AWS_SECRET|AWS_SESSION/);
+    }
+    // No long-lived key is read from anywhere.
+    expect(RELEASE).not.toMatch(/secrets\.AWS/);
+  });
+
+  it('builds this commit, naming it in BOS_COMMIT_SHA', () => {
+    const build = step(RELEASE, 'Build');
+    expect(build).toContain('BOS_COMMIT_SHA: ${{ github.sha }}');
+    expect(build).toContain('SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}');
+    expect(build).toContain('working-directory: apps/web');
+  });
+
+  it('installs the AWS CLI it names, only when AWS’s key signed it', () => {
+    const cli = step(RELEASE, 'The AWS CLI');
+    const version = /AWS_CLI_VERSION: ([0-9]+)\.([0-9]+)\.([0-9]+)\n/.exec(cli);
+    expect(version).not.toBeNull();
+    const [major, minor, patch] = (version ?? []).slice(1).map(Number) as [number, number, number];
+    expect(major * 1e6 + minor * 1e3 + patch).toBeGreaterThanOrEqual(2_039_004);
+    const key = 'FB5DB77FD5C118B80511ADA8A6310ACC4672475C';
+    expect(cli).toContain(`AWS_CLI_KEY: ${key}`);
+
+    const folder = mkdtempSync(join(tmpdir(), 'aws-cli-'));
+    try {
+      // What the archive holds: an installer that writes an `aws` printing FAKE_VERSION.
+      const unpacked = join(folder, 'archive', 'aws');
+      mkdirSync(unpacked, { recursive: true });
+      const installer = join(unpacked, 'install');
+      writeFileSync(
+        installer,
+        [
+          '#!/bin/bash',
+          'mkdir -p "$4"',
+          `printf '#!/bin/bash\\necho "aws-cli/%s Python/3.13.7 Linux/6.8 exe/x86_64"\\n' "$FAKE_VERSION" > "$4/aws"`,
+          'chmod +x "$4/aws"',
+          '',
+        ].join('\n'),
+      );
+      chmodSync(installer, 0o755);
+      const fakes = [
+        'curl() { while [ $# -gt 0 ]; do if [ "$1" = -o ]; then : > "$2"; fi; shift; done; }',
+        'gpg() {',
+        '  case " $* " in',
+        '    *" --recv-keys "*) return 0 ;;',
+        '    *" --verify "*) printf \'%s\\n\' "$FAKE_GPG"; [ -n "$FAKE_GPG" ] ;;',
+        '  esac',
+        '}',
+        `unzip() { cp -r "${join(folder, 'archive').replaceAll('\\', '/')}/aws" "$4/"; }`,
+        'sleep() { :; }',
+      ].join('\n');
+      const code = `${fakes}\n${script(RELEASE, 'The AWS CLI')}`;
+      const given = (gpgSays: string, reported = '2.39.4') => {
+        const temp = mkdtempSync(join(folder, 'runner-'));
+        const path = join(temp, 'path').replaceAll('\\', '/');
+        writeFileSync(path, '');
+        const result = run(code, {
+          RUNNER_TEMP: temp.replaceAll('\\', '/'),
+          GITHUB_PATH: path,
+          AWS_CLI_VERSION: '2.39.4',
+          AWS_CLI_KEY: key,
+          FAKE_GPG: gpgSays,
+          FAKE_VERSION: reported,
+        });
+        return { ...result, path: readFileSync(path, 'utf8') };
+      };
+      const valid = (fingerprint: string): string =>
+        [
+          '[GNUPG:] NEWSIG',
+          '[GNUPG:] GOODSIG A6310ACC4672475C AWS CLI Team <aws-cli@amazon.com>',
+          `[GNUPG:] VALIDSIG ${fingerprint} 2026-12-01 1764547200 0 4 0 1 10 00 ${fingerprint}`,
+        ].join('\n');
+
+      const signed = given(valid(key));
+      expect(signed.status).toBe(0);
+      expect(signed.stdout).toContain('Installed aws-cli/2.39.4');
+      expect(signed.path).toMatch(/aws-cli\/bin\n$/);
+
+      const refused = [
+        given(valid('0123456789ABCDEF0123456789ABCDEF01234567')),
+        given('[GNUPG:] BADSIG A6310ACC4672475C AWS CLI Team <aws-cli@amazon.com>'),
+        given(`${valid(key)}\n[GNUPG:] REVKEYSIG A6310ACC4672475C AWS CLI Team`),
+        given(''),
+      ];
+      for (const result of refused) {
+        expect(result.status).toBe(1);
+        expect(result.stdout).toContain('is not signed by AWS');
+        expect(result.path).toBe('');
+      }
+      const older = given(valid(key), '2.39.3');
+      expect(older.status).toBe(1);
+      expect(older.stdout).toContain('not 2.39.4');
+      expect(older.path).toBe('');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('tags the commit only after the deploy, with the release’s run number', () => {
+    expect(release).toContain('TAG: release-${{ github.run_number }}');
+    expect(release.indexOf('- name: Deploy')).toBeLessThan(
+      release.indexOf('- name: Mark the commit as released'),
     );
   });
 
@@ -306,8 +498,8 @@ describe('the release workflow', () => {
     const check = job(RELEASE, 'check');
     expect(check).toContain('- name: Only from main');
     expect(check).toContain('- name: CI passed on this commit');
-    // There is no dev or staging environment (DECISIONS, 11-12-2026): a release's migrations run
-    // on CI's fresh databases, then on production.
+    // There is no other environment on the way (DECISIONS, 11-12-2026): a release's migrations
+    // run on CI's fresh databases, then on production.
     expect(RELEASE).not.toContain('STAGING_SITE');
     expect(check).not.toMatch(/- name: Staging/);
     expect(check).toMatch(/\n {6}actions: read\n {6}contents: read\n/);
@@ -346,13 +538,15 @@ describe('the release workflow', () => {
     expect(bash(step, { SHA, BEFORE: EARLIER, FAKE_SERVED: SHA })).toBe(0);
     const stray = run(step, { SHA, BEFORE: EARLIER, FAKE_SERVED: STRAY });
     expect(stray.status).toBe(1);
-    expect(stray.stdout).toContain(`Production serves ${STRAY}, which no release approved`);
+    expect(stray.stdout).toContain(
+      `Production serves ${STRAY}, which no release approved: roll it back in Amplify`,
+    );
     expect(bash(step, { SHA, BEFORE: '', FAKE_SERVED: STRAY, FAKE_TAGS: EARLIER })).toBe(1);
     // The commit served before, or no answer, until the wait runs out.
     const waited = run(step, { SHA, BEFORE: EARLIER, FAKE_SERVED: EARLIER });
     expect(waited.status).toBe(1);
     expect(waited.stdout).toContain(`Production does not serve ${SHA} after 20 minutes`);
-    expect(waited.stdout).toContain('Undo Rollback');
+    expect(waited.stdout).toContain('roll back there to the last good deployment');
     expect(bash(step, { SHA, BEFORE: EARLIER, FAKE_SERVED: '' })).toBe(1);
     // The first read had no answer: the old, released commit is waited past, never reported.
     const missed = run(step, { SHA, BEFORE: '', FAKE_SERVED: EARLIER, FAKE_TAGS: EARLIER });
@@ -362,11 +556,4 @@ describe('the release workflow', () => {
     // The full waits start a shell per try: slow on Windows, and over 90 seconds on a freshly
     // installed PC's first run.
   }, 300_000);
-
-  it('starts only a Vercel deploy hook', () => {
-    const deploy = script(RELEASE, 'Deploy').replace(/\n\s*curl [^\n]*\n/, '\n');
-    expect(bash(deploy, { HOOK: '' })).toBe(1);
-    expect(bash(deploy, { HOOK: 'https://example.in/v1/integrations/deploy/prj_x/y' })).toBe(1);
-    expect(bash(deploy, { HOOK: 'https://api.vercel.com/v1/integrations/deploy/prj_x/y' })).toBe(0);
-  });
 });

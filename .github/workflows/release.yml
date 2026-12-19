@@ -1,21 +1,21 @@
 name: Release to production
 
 # Production deploys only through this workflow, which the owner starts and approves (the owner's
-# decision of 15-10-2026; docs/runbooks/deploy.md §2; docs/14-reviews/2026-09-audit.md M45). Vercel
-# skips every push on production (apps/web/scripts/vercel-ignore.ts). There is no dev or staging
-# environment (the owner's decision of 11-12-2026): a release's migrations run first on CI's fresh
-# databases, then on production.
+# decision of 15-10-2026; docs/runbooks/deploy.md §2; docs/14-reviews/2026-09-audit.md M45). The
+# Amplify app is not connected to the repository, so no push deploys (ADR 0022). There is no other
+# environment on the way: a release's migrations run first on CI's fresh databases, then on
+# production. The steps are docs/03-roadmap-appendix/new-deployment.md §4.
 #
 # A release takes main's latest commit. Before asking for approval it checks that CI passed on that
-# commit. The job that changes production runs in the GitHub
-# environment `production`, which alone reads the environment's secrets. The environment's own
-# settings are the gate (docs/runbooks/deploy.md §1): its required reviewer is the owner's approval,
-# and its one deployment branch rule, `main`, is what keeps every other ref out, since a branch's
-# copy of this file could drop the checks written here; the "Only from main" step and the job's
-# `if:` only give a plain message first. The job migrates production (with `db:verify` and, ticked,
-# the seed) through the same action as the migrate workflow, tags the commit `release-<run number>`
-# (the mark Vercel's build step looks for), starts the production project's deploy hook, and waits
-# until production serves the commit and answers ready.
+# commit. The job that changes production runs in the GitHub environment `production`, which alone
+# holds production's secrets and variables, and which alone may take the deploy role
+# (infra/aws/app.yaml). The environment's own settings are the gate (docs/runbooks/deploy.md §1):
+# its required reviewer is the owner's approval, and its one deployment branch rule, `main`, is what
+# keeps every other ref out, since a branch's copy of this file could drop the checks written here;
+# the "Only from main" step and the job's `if:` only give a plain message first. The job migrates
+# production (with `db:verify` and, ticked, the seed) through the same action as the migrate
+# workflow, builds this commit, deploys the build to Amplify, tags the commit `release-<run
+# number>`, and waits until production serves the commit and answers ready.
 
 on:
   workflow_dispatch:
@@ -30,8 +30,6 @@ run-name: Release ${{ github.sha }} to production
 permissions: {}
 
 env:
-  # The production Supabase project the migrator address must name, and the site.
-  PROJECT_REF: ifnoytyhnedgiyhxxhhu
   SITE: https://shaktiprime.com
   SHA: ${{ github.sha }}
 
@@ -84,26 +82,29 @@ jobs:
     needs: check
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     # The owner approves here. The environment's required reviewer and its one branch rule, `main`,
     # set on GitHub (docs/runbooks/deploy.md §1), are the approval and the ref check; this `if:`
-    # only skips the job with a plain result. The environment alone holds production's secrets.
+    # only skips the job with a plain result. The environment alone holds production's secrets and
+    # its variables `SUPABASE_PROJECT_REF` and `AWS_DEPLOY_ROLE_ARN`.
     environment:
       name: production
       url: https://shaktiprime.com
-    # One production change at a time: the migrate workflow's production job uses the same group.
+    # One production change at a time, never cancelled half-way: the migrate workflow's production
+    # job uses the same group.
     concurrency:
       group: production
       cancel-in-progress: false
-    # The release tag alone needs write access. The checkout keeps no credentials and the action
-    # passes no secret or token to `pnpm install`, so the token is neither on disk nor in the
-    # install's environment; code running in the job could still read it from the runner's
-    # memory, which is why the action restores no cache into this job.
+    # The release tag needs write access, and the sign-in to AWS GitHub's OpenID Connect token. The
+    # checkout keeps no credentials, and neither the GitHub token nor AWS's credentials are in the
+    # environment of `pnpm install` or the build; code running in the job could still read them
+    # from the runner's memory, which is why the job restores no cache.
     permissions:
       contents: write
+      id-token: write
     steps:
-      # The deploy hook builds main as it is when Vercel reads it, so main must still be this
-      # commit: before production is migrated, and again before the hook.
+      # The build below is of this commit, whatever main is by then; this check keeps a release to
+      # main's newest commit when it starts.
       - name: Main is still this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,13 +115,28 @@ jobs:
             echo "Main moved to $head since this release started. Start a new release, which takes main's latest commit."
             exit 1
           fi
+      # Both are the environment's variables, set by the owner (docs/runbooks/deploy.md §1); neither
+      # is written in this file.
+      - name: The environment names its project and its deploy role
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          if ! [[ "$PROJECT_REF" =~ ^[a-z]{20}$ ]]; then
+            echo "The production environment's variable SUPABASE_PROJECT_REF does not name a Supabase project."
+            exit 1
+          fi
+          if ! [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/shakti-prime-github-deploy$ ]]; then
+            echo "The production environment's variable AWS_DEPLOY_ROLE_ARN does not name the role shakti-prime-github-deploy."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/migrate-database
         with:
           environment: production
-          project-ref: ${{ env.PROJECT_REF }}
+          project-ref: ${{ vars.SUPABASE_PROJECT_REF }}
           database-url-migrator: ${{ secrets.DATABASE_URL_MIGRATOR }}
           app-user-password: ${{ secrets.APP_USER_PASSWORD }}
           auth-service-password: ${{ secrets.AUTH_SERVICE_PASSWORD }}
@@ -129,16 +145,6 @@ jobs:
           app-reader-password: ${{ secrets.APP_READER_PASSWORD }}
           webhook-receiver-password: ${{ secrets.WEBHOOK_RECEIVER_PASSWORD }}
           seed: ${{ inputs.seed }}
-      - name: Main is still this commit, before the deploy
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          head=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
-          if [ "$head" != "$SHA" ]; then
-            echo "Main moved to $head while production was migrated; production's database is at $SHA and its site unchanged. Start a new release."
-            exit 1
-          fi
       # The commit production serves before this release, so the wait below can tell it from one
       # no release approved. A served commit no release tag names is reported now; this release
       # replaces it.
@@ -159,6 +165,83 @@ jobs:
           else
             echo "::warning::Production serves $before, which no release approved. This release replaces it; find out how it was deployed (docs/runbooks/incidents.md)."
           fi
+      # Short-lived credentials, as the step's outputs only: they reach the two steps below that
+      # name them, never `pnpm install` or the build, whose packages' code reads the environment.
+      - name: Sign in to AWS
+        id: aws
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+          role-session-name: release-${{ github.run_number }}
+          output-credentials: true
+          output-env-credentials: false
+      # `aws amplifygen3` needs a newer CLI than the runner's own may be. The installer is checked
+      # against AWS's signing key (the fingerprint AWS's page on installing the CLI gives) in a
+      # keyring that holds that key alone, before anything in it runs.
+      - name: The AWS CLI
+        env:
+          AWS_CLI_VERSION: 2.39.4
+          AWS_CLI_KEY: FB5DB77FD5C118B80511ADA8A6310ACC4672475C
+        run: |
+          work="$RUNNER_TEMP/aws-cli"
+          mkdir -p "$work/gnupg"
+          chmod 700 "$work/gnupg"
+          export GNUPGHOME="$work/gnupg"
+          url="https://awscli.amazonaws.com/awscli-exe-linux-x86_64-$AWS_CLI_VERSION.zip"
+          curl -fsS --retry 3 -o "$work/awscliv2.zip" "$url"
+          curl -fsS --retry 3 -o "$work/awscliv2.sig" "$url.sig"
+          for attempt in 1 2 3; do
+            if gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$AWS_CLI_KEY"; then
+              break
+            fi
+            sleep 10
+          done
+          gpg --batch --status-fd 1 --verify "$work/awscliv2.sig" "$work/awscliv2.zip" > "$work/verified" 2> /dev/null || true
+          if grep -Eq '^\[GNUPG:\] (BADSIG|ERRSIG|REVKEYSIG) ' "$work/verified" ||
+            ! grep -Eq "^\[GNUPG:\] VALIDSIG .* $AWS_CLI_KEY\$" "$work/verified"; then
+            echo "The AWS CLI $AWS_CLI_VERSION downloaded is not signed by AWS's key. Nothing was installed."
+            exit 1
+          fi
+          unzip -q "$work/awscliv2.zip" -d "$work"
+          "$work/aws/install" --install-dir "$work/install" --bin-dir "$work/bin"
+          version=$("$work/bin/aws" --version)
+          case "$version" in
+            "aws-cli/$AWS_CLI_VERSION "*) ;;
+            *)
+              echo "The AWS CLI installed reports $version, not $AWS_CLI_VERSION."
+              exit 1
+              ;;
+          esac
+          echo "$work/bin" >> "$GITHUB_PATH"
+          echo "Installed $version."
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Production's variables
+        working-directory: apps/web
+        env:
+          AWS_REGION: ap-south-1
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        run: aws amplifygen3 var download --env production
+      # The adapter at a fixed version runs `next build` with Amplify's adapter. The commit is built
+      # into the server (docs/03-roadmap-appendix/new-deployment.md §3.2); the Sentry token uploads
+      # the source maps.
+      - name: Build
+        working-directory: apps/web
+        env:
+          BOS_COMMIT_SHA: ${{ github.sha }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0 build
+      - name: Deploy
+        working-directory: apps/web
+        env:
+          AWS_REGION: ap-south-1
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        run: aws amplifygen3 deploy --env production --prebuilt
       # A re-run of this job finds its own tag and goes on.
       - name: Mark the commit as released
         env:
@@ -175,22 +258,9 @@ jobs:
             echo "The tag $TAG names $tagged, not $SHA."
             exit 1
           fi
-      - name: Deploy
-        env:
-          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_PRODUCTION }}
-        run: |
-          case "$HOOK" in
-            https://api.vercel.com/v1/integrations/deploy/*) ;;
-            *)
-              echo 'The secret VERCEL_DEPLOY_HOOK_PRODUCTION is not set, or is not a Vercel deploy hook.'
-              exit 1
-              ;;
-          esac
-          curl -fsS --max-time 30 -X POST -o /dev/null "$HOOK"
-          echo 'Vercel is building production.'
       # Production serves the commit it served before (or another an earlier release approved, when
-      # that first read had no answer) until the new build is live; a commit no release approved
-      # was deployed without one and stops the run at once.
+      # that first read had no answer) until the new deployment is live; a commit no release
+      # approved was deployed without one and stops the run at once.
       - name: Production serves this commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -204,12 +274,12 @@ jobs:
               exit 0
             fi
             if [ -n "$served" ] && [ "$served" != "$BEFORE" ] && ! grep -qx "$served" <<< "$released"; then
-              echo "Production serves $served, which no release approved: roll it back in Vercel (docs/runbooks/incidents.md)."
+              echo "Production serves $served, which no release approved: roll it back in Amplify (docs/runbooks/incidents.md)."
               exit 1
             fi
             sleep 20
           done
-          echo "Production does not serve $SHA after 20 minutes. The production project's deployments in Vercel show whether the build failed or was skipped. After an Instant Rollback, Vercel keeps serving the rolled-back deployment until Undo Rollback, or a Promote of this release's deployment once it is ready (docs/runbooks/incidents.md §4)."
+          echo "Production does not serve $SHA after 20 minutes. The production environment's deployments in Amplify show whether this one failed; if the site is broken, roll back there to the last good deployment (docs/runbooks/incidents.md)."
           exit 1
       - name: Production is ready
         run: |
@@ -220,5 +290,5 @@ jobs:
             fi
             sleep 30
           done
-          echo 'Production serves the release but is not ready: INCIDENTS §1, or roll back in Vercel (INCIDENTS).'
+          echo 'Production serves the release but is not ready: INCIDENTS §1, or roll back in Amplify (docs/runbooks/incidents.md).'
           exit 1
