@@ -1,5 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -624,5 +633,119 @@ describe('the load test workflow', () => {
     const ingestion = { LOAD_BASE_URL: 'https://preview.shaktiprime.com', REF: 'refs/heads/main' };
     expect(bash(guard, { ...ingestion, SCENARIO: 'ingestion' })).toBe(1);
     expect(bash(guard, { ...ingestion, REF: 'refs/heads/feat/x', SCENARIO: 'callers' })).toBe(1);
+  });
+});
+
+describe('the owner’s secret scripts', () => {
+  const folder = 'tools/secrets';
+  const scripts = readdirSync(`${root}${folder}`)
+    .filter((name) => name.endsWith('.ps1'))
+    .map((name) => ({ name, text: read(`${folder}/${name}`) }));
+  const LIB = read(`${folder}/production-lib.ps1`);
+  // The lines PowerShell runs, without its comments.
+  const code = (text: string) =>
+    text.split('\n').filter((line) => !line.trimStart().startsWith('#'));
+  // The plain Amplify variables of docs/03-roadmap-appendix/new-deployment.md §3.6, as ND2's
+  // `AMPLIFY_VARIABLES` names them (apps/web/src/config/hosted-secrets.ts), but `AWS_REGION`, which
+  // Amplify's compute sets itself. Once ND2 is on main, this compares with that list.
+  const DESIGN_PLAIN = [
+    'BOS_ENVIRONMENT',
+    'BOS_HOSTING',
+    'BOS_SECRETS_ARN',
+    'BETTER_AUTH_URL',
+    'MAILER',
+    'SES_FROM',
+    'NEXT_PUBLIC_SENTRY_DSN',
+    'SENTRY_DSN',
+    'TURNSTILE_SITE_KEY',
+    'VAPID_PUBLIC_KEY',
+    'VAPID_SUBJECT',
+    'SUPABASE_URL',
+    'SUPABASE_ANON_KEY',
+    'SCREEN_POP_TRANSPORT',
+    'FILES_BUCKET',
+    'FILES_KMS_KEY_ID',
+    'SCHEDULE_MAP_TILE_URL',
+    'QSTASH_URL',
+    'FIELD_MIN_APP_VERSION',
+    'FIELD_LATEST_APP_VERSION',
+    'WHATSAPP_GRAPH_VERSION',
+    'SARVAM_STT_MODEL',
+    'SARVAM_STT_MODE',
+    'SARVAM_TTS_MODEL',
+    'SARVAM_TTS_SPEAKER',
+    'KNOWLEDGE_TRANSCRIBE',
+    'CALL_TRANSCRIBE',
+    'WHATSAPP_MEDIA_RETENTION',
+    'WHATSAPP_MEDIA_ORPHAN_SWEEP',
+    'EXOTEL_RECORDING_HOSTS',
+    'OCR_LANG_PATH',
+  ];
+
+  it('sets as plain variables exactly the design’s list, and refuses past 3 KB', () => {
+    const block = /\$Global:PlainVariables = @\(([^)]*)\)/.exec(LIB)?.[1] ?? '';
+    const names = [...block.matchAll(/'([A-Z0-9_]+)'/g)].map((m) => m[1]);
+    expect([...names].sort()).toEqual([...DESIGN_PLAIN].sort());
+    expect(LIB).toContain('$Global:PlainLimitBytes = 3072');
+    expect(LIB).toMatch(/if \(\$bytes -gt \$Global:PlainLimitBytes\) \{ Fail /);
+    expect(LIB).toContain('aws amplifygen3 var set --env $Global:BosEnvironment');
+  });
+
+  it('gives no secret value to a program on its command line', () => {
+    for (const { name, text } of scripts) {
+      // gh reads a secret from its standard input; the value never follows --body.
+      for (const line of code(text).filter((l) => l.includes('secret set'))) {
+        expect(line, name).toMatch(/^\s*\$value \| & \$Global:Gh secret set \$name /);
+        expect(line, name).not.toContain('--body');
+      }
+      // Secrets Manager's value comes from a file, never from an argument.
+      for (const line of code(text).filter((l) => l.includes('put-secret-value'))) {
+        expect(line, name).toContain(`'--secret-string', "file://$file"`);
+      }
+      expect(text, name).not.toMatch(/--secret-string [^'"f]/);
+      expect(text, name).not.toMatch(/aws configure set aws_(access_key_id|secret_access_key)/);
+    }
+    expect(LIB).toContain('Remove-Item -LiteralPath $file -Force');
+  });
+
+  it('names no Vercel project, no Supabase project and no IAM user’s key', () => {
+    for (const { name, text } of scripts) {
+      expect(text, name).not.toMatch(/vercel/i);
+      expect(text, name).not.toMatch(/'[a-z]{20}'/);
+      expect(text, name).not.toMatch(/AKIA|access key ID|claude-shakti/i);
+    }
+    expect(scripts.map((s) => s.name)).not.toContain('make-vapid-keys.ps1');
+  });
+
+  it('writes only names the secret may hold', () => {
+    expect(LIB).toContain("$Global:RefusedSecretPrefixes = @('NEXT_', 'NODE_', 'AWS_')");
+    expect(LIB).toContain(
+      "$Global:RefusedSecretNames = @('BOS_ENVIRONMENT', 'BOS_HOSTING', 'BOS_SECRETS_ARN', 'BOS_COMMIT_SHA')",
+    );
+    expect(LIB).toMatch(/if \(-not \(Test-SecretName \$name\)\) \{ Fail /);
+  });
+});
+
+describe('what deploys and where the field app points', () => {
+  it('leaves no Vercel settings or build gate', () => {
+    for (const path of [
+      'apps/web/vercel.json',
+      'apps/web/scripts/vercel-ignore.ts',
+      'apps/web/scripts/vercel-ignore.test.ts',
+    ]) {
+      expect(existsSync(`${root}${path}`), path).toBe(false);
+    }
+  });
+
+  it('builds the field app for the developer’s server, preview and production', () => {
+    const eas = JSON.parse(read('apps/field/eas.json')) as {
+      build: Record<string, { env?: Record<string, string> }>;
+    };
+    const address = (profile: string) => eas.build[profile]?.env?.EXPO_PUBLIC_API_BASE_URL;
+    // The Android emulator reaches the developer's own computer at 10.0.2.2.
+    expect(address('development')).toBe('http://10.0.2.2:3000/api/v1');
+    expect(address('preview')).toBe('https://preview.shaktiprime.com/api/v1');
+    expect(address('production')).toBe('https://shaktiprime.com/api/v1');
+    expect(read('apps/field/eas.json')).not.toMatch(/vercel/i);
   });
 });

@@ -8,9 +8,11 @@
 #
 # Before running: the stack shakti-prime-production-backups exists, the first release has run (it
 # makes app_backup), the AWS command line (version 2) is installed and signed in with
-# `aws login` as the account's administrator, and Supabase's CA certificate is downloaded.
+# set-aws-login.ps1 as the account's administrator, and Supabase's CA certificate is downloaded.
 # Run:  powershell -ExecutionPolicy Bypass -File "<repository>\tools\secrets\set-backup-login.ps1"
 $ErrorActionPreference = 'Stop'
+# The profile set-aws-login.ps1 signs in (aws login), unless another is chosen for this window.
+if (-not $env:AWS_PROFILE) { $env:AWS_PROFILE = 'shakti' }
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $script = Join-Path $repo 'packages\db\src\backup-login.ts'
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
