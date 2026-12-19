@@ -1,4 +1,12 @@
 seat: 4
-max_agents: 0
-updated: 19-12-2026 13:00 UTC
-note: WAITING (19-12-2026): the move to stack A (seats/next-session-prompt.md). The lead on the owner's PC writes this seat's lanes once the design and run files are ready. Run the loop of seats/readme.md and keep waiting: start no agent until a lane appears and max_agents is above 0. Protocol v2.1.
+max_agents: 2
+updated: 19-12-2026 13:19 UTC
+note: the move to stack A (docs/03-roadmap-appendix/new-deployment.md on the slice branches). Every slice branch is cut from the design branch; the design PR (#418) merges separately. Nothing hosted in any lane. max_agents 2 until the owner posts a usage reading. Protocol v2.1.
+
+lane: 425
+role: brief
+branch: feat/nd4-documents
+run_file: docs/runs/phase7/nd4-documents.md
+wait_for: none
+done_when: brief: nd4-documents drafted
+note: The brief is written; your task is its point 5 alone: fill the Inventory section (every line in scope, grouped by document, with its line number and what it should say). Keep the rest of the run file as it is.
