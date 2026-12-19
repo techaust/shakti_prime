@@ -5,7 +5,26 @@
 Every account is held in the group's name, and the owner has full access to each (workshop ACC-2, [client actions](../13-client-packs/client-actions.md) item 13; [DECISIONS](../11-decisions.md), 15-10-2026). Secrets for these services never go in the repository or a chat; [DEPLOY](deploy.md) says where each one is set and how it is rotated.
 
 ## Production's stack and monthly budget
-**The previous plan, for comparison:** the stack the owner settled on 11-12-2026 and replaced on 17-12-2026 ([DECISIONS](../11-decisions.md)). The code is built for these services today, so the list says what a new stack has to cover; the new stack, its accounts and its budget are the owner's choice and are written here once made. Prices are list prices read on 11-12-2026 at ₹88 a dollar; calls, WhatsApp messages and voice are paid by use and are outside it.
+**Chosen on 19-12-2026: stack A** ([DECISIONS](../11-decisions.md)). No account of it is opened yet: each is opened on the owner's go-ahead once the new deployment's design and its ADRs are approved. Prices are list prices at ₹88 a dollar, read on 11-12-2026 except Amplify's (19-12-2026); calls, WhatsApp messages and voice are paid by use and are outside it.
+
+| # | Service | What it does | Plan and settings | A month |
+|---|---|---|---|---|
+| 1 | AWS Amplify Hosting | The web app and the worker routes, in Mumbai | Basic ($0) until go-live; Pro ($20) before the group's staff use it, with overage on and a $10 cap; deployed from the CLI on a release only | ₹0 until go-live, then about ₹1,760 (at most ₹2,640) |
+| 2 | AWS Secrets Manager | The secrets beyond Amplify's 4 KB limit on variables, loaded when the app starts | One secret | about ₹40 |
+| 3 | Supabase | Postgres with row-level security; Realtime for the call screen | Pro, Mumbai, Micro compute until go-live and Small (2 GB) from it; daily backups kept 7 days; no point-in-time recovery | about ₹2,640 to ₹2,900 |
+| 4 | Upstash Redis | Sign-in lockouts, rate limits, event claims | Pay as you go, Mumbai, with a monthly budget limit | about ₹180 to ₹530 |
+| 5 | Upstash QStash | Outbox events to the workers; the schedules | Pay as you go | about ₹260 to ₹530 |
+| 6 | AWS S3, GuardDuty, KMS | Customer files, the malware scan of every upload, the keys of files and bank details | As in `infra/aws/files.yaml` | about ₹450 to ₹870 |
+| 7 | AWS SES | Sign-in, invitation and alert mail | `shaktiprime.com`, production access | about ₹40 |
+| 8 | AWS S3 and CodeBuild (backup) | A copy of the database outside Supabase | Every 6 hours, kept about 24 hours | about ₹200 to ₹350 |
+| 9 | Cloudflare | DNS, Turnstile | Free; the site's records point at Amplify, with an AWS certificate | ₹0 |
+| 10 | Sentry | Errors, the uptime and job checks | Free (Developer) | ₹0 |
+| 11 | Anthropic and Voyage | The agents, Ask and knowledge search | As in the plan of 11-12-2026 below | about ₹1,500 to ₹2,000 |
+| | **Total** | | | **about ₹5,600 to ₹7,000 before AI; ₹7,100 to ₹9,000 with it** |
+
+Weighed and not chosen: Vercel (its billing), one EC2 server in Mumbai (the fallback if the Amplify trial fails: about ₹1,000 more a month, and the owner patches it), Cloudflare Workers (password hashing, PDF printing and OCR would need porting), Amplify's own Postgres (not known to allow the login roles, `pg_cron` or `pgvector`) and one self-run server.
+
+**The previous plan, for comparison:** the stack the owner settled on 11-12-2026 and replaced on 17-12-2026 ([DECISIONS](../11-decisions.md)). The code is built for these services today, so the list says what the new stack has to cover. Prices are list prices read on 11-12-2026 at ₹88 a dollar; calls, WhatsApp messages and voice are paid by use and are outside it.
 
 | # | Service | What it does | Plan and settings | A month |
 |---|---|---|---|---|
