@@ -1,5 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["bom1"],
-  "ignoreCommand": "node scripts/vercel-ignore.ts; [ $? -ne 10 ]"
-}
