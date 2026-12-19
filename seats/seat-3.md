@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 19-12-2026 16:43 UTC
+updated: 19-12-2026 17:46 UTC
 note: the move to stack A (docs/03-roadmap-appendix/new-deployment.md on the slice branches). Every slice branch is cut from the design branch; the design PR (#418) merges separately. Nothing hosted in any lane. max_agents from the reading of 19-12-2026 (seat 1 weekly 63 %: one agent). Protocol v2.1.
 
 lane: 424
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/nd3-release-and-infra.md
 wait_for: review: nd3-release-and-infra triage, M1 M2 M4 and L1 L2 L4 L5 to fix
 done_when: report: nd3-release-and-infra fixes
 note: Apply the lead's triage in the Review section: M1, M2 (the four jobs), M4 (build before migrate), L1, L2, L4, L5. Leave M3 and L3 alone. Then the run file's checks for what you changed and report: nd3-release-and-infra fixes. No re-review: the lead reads the fix diff.
+
+lane: 437
+role: review
+branch: feat/nd4-documents
+run_file: docs/runs/phase7/nd4-documents.md
+wait_for: report: nd4-documents done
+done_when: review: nd4-documents done
+note: Tier B. Review against its brief and review checklist: a reader following DEPLOY from nothing reaches production on stack A with no step naming Vercel or a deleted project; every name matches the design's §3 and what ND2 (merged, #421) and ND3 (origin/feat/nd3-release-and-infra) actually built; no secret in any document; history untouched; single-line edits with no change-log wording; check-doc-links bad 0. The lead's two changes at ND3's integration (BACKUP_LATE_HOURS 7; SENTRY_ORG and SENTRY_PROJECT as vars of the production environment) are what the documents should say.
