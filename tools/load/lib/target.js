@@ -38,6 +38,19 @@ const ORIGIN = /^(https?):\/\/(\[::1\]|[a-z0-9.-]+)(?::(\d{1,5}))?\/?$/i;
 /** An IPv4 address, which names no site of the group's. */
 const IPV4 = /^[0-9.]+$/;
 
+/**
+ * The hosting's default domains: Amplify's own address for an app's environment, and CloudFront's
+ * for the distribution in front of it. Production answers on one of each as well as on its own
+ * name, so a run names the preview site by its own address, never by these.
+ */
+export const HOSTING_DEFAULT_DOMAINS = ['amplifyapp.com', 'cloudfront.net'];
+
+/** Whether a host is one of the hosting's default domains or a name under one. */
+function isHostingDefault(host) {
+  const name = host.replace(/\.$/, '');
+  return HOSTING_DEFAULT_DOMAINS.some((domain) => name === domain || name.endsWith(`.${domain}`));
+}
+
 /** Whether a host is production's domain or a name under it other than the preview site. */
 function isProduction(host) {
   const name = host.replace(/\.$/, '');
@@ -73,6 +86,11 @@ export function checkTarget(raw) {
   const host = rawHost.toLowerCase();
   if (isProduction(host)) {
     throw new TargetRefused('The address names the production site: a load run never goes there.');
+  }
+  if (isHostingDefault(host)) {
+    throw new TargetRefused(
+      `The address is an Amplify or CloudFront default address, which may be production's: name the preview site by its own address, ${PREVIEW_ORIGIN}.`,
+    );
   }
   const origin = `${scheme}://${host}${port === undefined ? '' : `:${port}`}`;
   if (LOCAL_HOSTS.has(host)) {

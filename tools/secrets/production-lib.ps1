@@ -23,6 +23,8 @@ if (-not $env:AWS_PROFILE) { $env:AWS_PROFILE = 'shakti' }
 if (-not $Global:BosEnvironment) { $Global:BosEnvironment = 'production' }
 $Global:VaultPath = Join-Path $env:USERPROFILE "Documents\shakti-$($Global:BosEnvironment).vault.xml"
 $Global:SecretId = "shakti-prime/$($Global:BosEnvironment)/app"
+# The environment's plain variables as Amplify holds them, read on first use (Get-AmplifyPlain).
+$Global:AmplifyPlain = $null
 
 # The plain Amplify variables (docs/03-roadmap-appendix/new-deployment.md section 3.6). Amplify's
 # compute sets AWS_REGION itself. Every other value is in the secret.
@@ -89,12 +91,31 @@ function Ask-Section([string]$title) {
   return ($answer.Trim().ToLower() -ne 's')
 }
 
+# The AWS command line, with its exit code, what it printed and its error text kept apart. The
+# error text is captured, never left to PowerShell: Windows PowerShell 5.1, with
+# $ErrorActionPreference 'Stop', turns a native command's redirected error output into an error that
+# stops the script before its RESULT line, so the preference is 'Continue' for the call alone.
+function Invoke-AwsCapture([string[]]$arguments) {
+  $saved = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $lines = & aws @arguments 2>&1
+    $code = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $saved }
+  $out = New-Object 'Collections.Generic.List[string]'
+  $err = New-Object 'Collections.Generic.List[string]'
+  foreach ($line in @($lines)) {
+    if ($line -is [Management.Automation.ErrorRecord]) { $err.Add($line.ToString()) } else { $out.Add([string]$line) }
+  }
+  return [pscustomobject]@{ Code = $code; Out = ($out -join "`n").Trim(); Err = ($err -join "`n").Trim() }
+}
+
 # The AWS command line, signed in (aws login) as the account's administrator. Answers what AWS
 # printed, which the caller never shows when it carries a value; stops the script when AWS refuses.
 function Invoke-Aws([string[]]$arguments, [string]$what) {
-  $out = & aws @arguments --region $Global:Region --output text 2>$null
-  if ($LASTEXITCODE -ne 0) { Fail "AWS refused to $what. Sign in again with aws login, then run the script again." }
-  return ($out | Out-String).Trim()
+  $result = Invoke-AwsCapture ($arguments + @('--region', $Global:Region, '--output', 'text'))
+  if ($result.Code -ne 0) { Fail "AWS refused to $what. Sign in again with aws login, then run the script again." }
+  return $result.Out
 }
 
 # Whether a name may be one of the secret's: the secret's form, and never a plain or refused name.
@@ -105,16 +126,24 @@ function Test-SecretName([string]$name) {
   return $true
 }
 
-# The secret's current value as a name-to-value table; empty while the secret holds no value.
+# The secret's current value as a name-to-value table; empty only while the secret holds no value.
+# A secret the template made has no value until its first put, and AWS then answers that it finds
+# no value labelled AWSCURRENT. Any other failure stops the script: a table read wrongly as empty
+# would be written back as the whole secret, without every value it held.
 function Get-AppSecret {
   $null = Invoke-Aws @('secretsmanager', 'describe-secret', '--secret-id', $Global:SecretId, '--query', 'Name') "read the secret $($Global:SecretId) (create the stack infra/aws/app.yaml for $($Global:BosEnvironment) first)"
-  $text = & aws secretsmanager get-secret-value --secret-id $Global:SecretId --query SecretString --output text --region $Global:Region 2>$null
+  $read = Invoke-AwsCapture @('secretsmanager', 'get-secret-value', '--secret-id', $Global:SecretId, '--query', 'SecretString', '--output', 'text', '--region', $Global:Region)
   $values = @{}
-  if ($LASTEXITCODE -ne 0) { return $values }
-  $text = ($text | Out-String).Trim()
-  if ($text -eq '') { return $values }
-  $parsed = $text | ConvertFrom-Json
+  if ($read.Code -ne 0) {
+    if ($read.Err -match 'ResourceNotFoundException' -and $read.Err -match 'AWSCURRENT') { return $values }
+    Fail "AWS refused to read the secret $($Global:SecretId) - nothing was changed. Sign in again with aws login, then run the script again."
+  }
+  if ($read.Out -eq '') { return $values }
+  $parsed = $null
+  try { $parsed = $read.Out | ConvertFrom-Json } catch { $parsed = $null }
+  if ($parsed -isnot [Management.Automation.PSCustomObject]) { Fail "the secret $($Global:SecretId) does not hold one JSON object of names and values - nothing was changed." }
   foreach ($p in $parsed.PSObject.Properties) { $values[$p.Name] = [string]$p.Value }
+  $read = $null; $parsed = $null
   return $values
 }
 
@@ -152,25 +181,61 @@ function Get-PlainBytes([hashtable]$plain) {
   return $total
 }
 
-# One plain Amplify variable of the environment (aws amplifygen3 var set). The vault keeps every
-# plain value these scripts set, so their sum is checked against 3 KB before anything is set.
+# The environment's plain variables as Amplify holds them now (aws amplifygen3 var download), read
+# once a run and kept up to date as this script sets them, so the 3 KB check counts every one,
+# those set by hand in Amplify's console or from another PC too. The download runs in a folder of
+# its own holding a copy of apps/web/amplify.jsonc, so it writes nothing into the repository; every
+# NAME=value line it wrote there or printed is read, and the folder is deleted. The download's form
+# is the one the trial (ND5) confirms. Plain variables hold no secret (section 3.6).
+function Get-AmplifyPlain {
+  if ($null -ne $Global:AmplifyPlain) { return $Global:AmplifyPlain }
+  $folder = Join-Path ([IO.Path]::GetTempPath()) ('shakti-variables-' + [guid]::NewGuid().ToString('N'))
+  $null = New-Item -ItemType Directory -Path $folder
+  try {
+    Copy-Item -LiteralPath (Join-Path $Global:Repo 'apps\web\amplify.jsonc') -Destination $folder
+    Push-Location $folder
+    try { $result = Invoke-AwsCapture @('amplifygen3', 'var', 'download', '--env', $Global:BosEnvironment, '--region', $Global:Region) }
+    finally { Pop-Location }
+    if ($result.Code -ne 0) { Fail "Amplify refused to list the $($Global:BosEnvironment) environment's variables - nothing was changed. Check the AWS command line is 2.39.4 or later and signed in." }
+    $lines = @($result.Out -split "`r?`n")
+    foreach ($file in @(Get-ChildItem -LiteralPath $folder -Recurse -File -Force | Where-Object { $_.Name -ne 'amplify.jsonc' })) {
+      $lines += [IO.File]::ReadAllLines($file.FullName)
+    }
+  } finally {
+    Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  $plain = @{}
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)=(.*)$') {
+      $name = $Matches[1]
+      $value = $Matches[2].Trim()
+      if ($value.Length -ge 2 -and (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'")))) {
+        $value = $value.Substring(1, $value.Length - 2)
+      }
+      $plain[$name] = $value
+    }
+  }
+  $Global:AmplifyPlain = $plain
+  return $plain
+}
+
+# One plain Amplify variable of the environment (aws amplifygen3 var set), refused when the
+# environment's variables as Amplify holds them, with this one changed, would pass 3 KB.
 function Set-PlainVariable($vault, [string]$name, [string]$value) {
   if ($Global:PlainVariables -notcontains $name) { Fail "$name is not a plain variable (it belongs in the secret) - nothing was changed." }
+  $current = Get-AmplifyPlain
   $plain = @{}
-  foreach ($key in @($vault.Keys)) {
-    if ($key.StartsWith('plain:')) { $plain[$key.Substring(6)] = Get-VaultValue $vault $key }
-  }
+  foreach ($key in @($current.Keys)) { $plain[$key] = $current[$key] }
   $plain[$name] = $value
   $bytes = Get-PlainBytes $plain
   if ($bytes -gt $Global:PlainLimitBytes) { Fail "the plain variables would take $bytes bytes, over the $($Global:PlainLimitBytes) allowed - $name was not set." }
   # `aws amplifygen3` reads the app from apps/web/amplify.jsonc, so it runs there. The command's
   # form is the one the trial (ND5) confirms.
   Push-Location (Join-Path $Global:Repo 'apps\web')
-  try {
-    & aws amplifygen3 var set --env $Global:BosEnvironment --name $name --value $value --region $Global:Region 2>$null | Out-Null
-    $code = $LASTEXITCODE
-  } finally { Pop-Location }
-  if ($code -ne 0) { Fail "Amplify refused the variable $name. Check the AWS command line is 2.39.4 or later and signed in." }
+  try { $result = Invoke-AwsCapture @('amplifygen3', 'var', 'set', '--env', $Global:BosEnvironment, '--name', $name, '--value', $value, '--region', $Global:Region) }
+  finally { Pop-Location }
+  if ($result.Code -ne 0) { Fail "Amplify refused the variable $name. Check the AWS command line is 2.39.4 or later and signed in." }
+  $current[$name] = $value
   Set-VaultValue $vault "plain:$name" $value
   Ok "Amplify variable $name ($bytes of $($Global:PlainLimitBytes) bytes used)"
 }

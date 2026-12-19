@@ -23,7 +23,7 @@ Write-Host "Secrets of $Environment ($site). Copy only RESULT or error lines int
 
 # --- Sign-ins for this run only ---------------------------------------------------------------
 if (-not (Get-Command aws -ErrorAction SilentlyContinue)) { Fail 'the AWS command line is not installed (docs/runbooks/deploy.md section 1).' }
-$version = (& aws --version 2>&1 | Out-String).Trim()
+$version = (Invoke-AwsCapture @('--version')).Out
 if ($version -notmatch '^aws-cli/2\.(\d+)\.(\d+)' -or [int]$Matches[1] -lt 39 -or ([int]$Matches[1] -eq 39 -and [int]$Matches[2] -lt 4)) {
   Fail "the AWS command line is $version; Amplify's commands need 2.39.4 or later."
 }
@@ -218,7 +218,8 @@ if ($Environment -eq 'production') { $secretNeeded += 'BACKUP_BUCKET' }
 $secretHave = @((Get-AppSecret).Keys)
 $missingSecret = @($secretNeeded | Where-Object { $secretHave -notcontains $_ })
 $plainNeeded = @('BOS_ENVIRONMENT', 'BOS_HOSTING', 'BOS_SECRETS_ARN', 'BETTER_AUTH_URL', 'MAILER', 'SES_FROM', 'TURNSTILE_SITE_KEY', 'SENTRY_DSN', 'NEXT_PUBLIC_SENTRY_DSN', 'FILES_BUCKET', 'FILES_KMS_KEY_ID', 'VAPID_PUBLIC_KEY', 'VAPID_SUBJECT')
-$missingPlain = @($plainNeeded | Where-Object { -not $vault.ContainsKey("plain:$_") })
+$plainHave = @((Get-AmplifyPlain).Keys)
+$missingPlain = @($plainNeeded | Where-Object { $plainHave -notcontains $_ })
 $ghHave = @(& $Gh secret list --env $Environment --repo $GhRepo --json name --jq '.[].name')
 $ghNeeded = @('DATABASE_URL_MIGRATOR', 'APP_USER_PASSWORD', 'AUTH_SERVICE_PASSWORD', 'OUTBOX_PUBLISHER_PASSWORD', 'DATABASE_CA_CERT', 'APP_READER_PASSWORD')
 if ($Environment -eq 'production') { $ghNeeded += 'SENTRY_AUTH_TOKEN' }

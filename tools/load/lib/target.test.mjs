@@ -47,6 +47,23 @@ test('production is refused, however it is written', () => {
   }
 });
 
+test('the hosting’s default addresses are refused, since production answers on them too', () => {
+  for (const address of [
+    'https://main.d1a2b3c4d5e6f7.amplifyapp.com',
+    'https://production.d1a2b3c4d5e6f7.amplifyapp.com',
+    'https://amplifyapp.com',
+    'https://D1A2B3C4D5E6F7.CloudFront.net/',
+    'https://d1a2b3c4d5e6f7.cloudfront.net.',
+  ]) {
+    assert.throws(() => checkTarget(address), /Amplify or CloudFront default address/, address);
+  }
+  // A name that only ends in the same letters is another site.
+  assert.deepEqual(checkTarget('https://notamplifyapp.com'), {
+    kind: 'staging',
+    origin: 'https://notamplifyapp.com',
+  });
+});
+
 test('every other address is refused', () => {
   for (const address of [
     undefined,

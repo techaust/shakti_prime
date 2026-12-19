@@ -294,6 +294,10 @@ describe('the production backup template', () => {
       }),
     ]);
     expect(template.Parameters.AppExecutionRoleName?.Default).toBe('shakti-prime-app-production');
+    // Production's role alone: preview's app, which runs demo data and load seeds, lists nothing.
+    expect(template.Parameters.AppExecutionRoleName?.AllowedPattern).toBe(
+      '^shakti-prime-app-production$',
+    );
     expect(template.Parameters).not.toHaveProperty('AppUserName');
     // The user `claude-shakti` is deleted (17-12-2026): no user until the owner names one.
     expect(template.Parameters.ReadOnlyUserName?.Default).toBe('');

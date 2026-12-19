@@ -830,6 +830,17 @@ describe('the load test workflow', () => {
     ]) {
       expect(bash(guard, { ...given, LOAD_BASE_URL: site }), site).toBe(1);
     }
+    // Production answers on its Amplify and CloudFront default addresses too.
+    for (const site of [
+      'https://main.d1a2b3c4d5e6f7.amplifyapp.com',
+      'https://production.d1a2b3c4d5e6f7.amplifyapp.com',
+      'https://D1A2B3C4D5E6F7.CloudFront.net/',
+    ]) {
+      const refused = run(guard, { ...given, LOAD_BASE_URL: site });
+      expect(refused.status, site).toBe(1);
+      expect(refused.stdout).toContain('Amplify or CloudFront default address');
+    }
+    expect(bash(guard, { ...given, LOAD_BASE_URL: 'https://notamplifyapp.com' })).toBe(0);
     const ingestion = { LOAD_BASE_URL: 'https://preview.shaktiprime.com', REF: 'refs/heads/main' };
     expect(bash(guard, { ...ingestion, SCENARIO: 'ingestion' })).toBe(1);
     expect(bash(guard, { ...ingestion, REF: 'refs/heads/feat/x', SCENARIO: 'callers' })).toBe(1);
@@ -888,7 +899,93 @@ describe('the owner’s secret scripts', () => {
     expect([...names].sort()).toEqual([...DESIGN_PLAIN].sort());
     expect(LIB).toContain('$Global:PlainLimitBytes = 3072');
     expect(LIB).toMatch(/if \(\$bytes -gt \$Global:PlainLimitBytes\) \{ Fail /);
-    expect(LIB).toContain('aws amplifygen3 var set --env $Global:BosEnvironment');
+    expect(LIB).toContain(
+      "@('amplifygen3', 'var', 'set', '--env', $Global:BosEnvironment, '--name', $name, '--value', $value",
+    );
+  });
+
+  // A function of the library, from `function <name>` to its closing brace.
+  const fn = (name: string): string => {
+    const start = LIB.indexOf(`\nfunction ${name}`);
+    expect(start, name).toBeGreaterThanOrEqual(0);
+    return LIB.slice(start + 1, LIB.indexOf('\n}\n', start) + 2);
+  };
+
+  it('counts every variable Amplify holds for the environment against 3 KB, not only its own', () => {
+    const current = fn('Get-AmplifyPlain');
+    expect(current).toContain(
+      "Invoke-AwsCapture @('amplifygen3', 'var', 'download', '--env', $Global:BosEnvironment",
+    );
+    // In a folder of its own, deleted after, with a copy of the app's amplify.jsonc.
+    expect(current).toContain(
+      "Copy-Item -LiteralPath (Join-Path $Global:Repo 'apps\\web\\amplify.jsonc')",
+    );
+    expect(current).toContain('Remove-Item -LiteralPath $folder -Recurse -Force');
+    const set = fn('Set-PlainVariable');
+    expect(set).toContain('$current = Get-AmplifyPlain');
+    expect(set).not.toContain('Get-VaultValue');
+    expect(set).not.toMatch(/\$vault\.Keys/);
+    // The sum is checked before Amplify is asked to set anything.
+    expect(set.indexOf('if ($bytes -gt $Global:PlainLimitBytes) { Fail ')).toBeLessThan(
+      set.indexOf("'var', 'set'"),
+    );
+    // The read-back asks Amplify too.
+    const secrets = read(`${folder}/set-production-secrets.ps1`);
+    expect(secrets).toContain('$plainHave = @((Get-AmplifyPlain).Keys)');
+    expect(secrets).not.toContain('$vault.ContainsKey("plain:');
+  });
+
+  it('reads the secret as empty only while it holds no value, and otherwise writes nothing', () => {
+    const get = fn('Get-AppSecret');
+    const lines = get.split('\n').map((line) => line.trim());
+    const failed = lines.indexOf('if ($read.Code -ne 0) {');
+    expect(failed).toBeGreaterThan(0);
+    // The one way to an empty table on a failed read: AWS finds no value labelled AWSCURRENT.
+    expect(lines[failed + 1]).toBe(
+      "if ($read.Err -match 'ResourceNotFoundException' -and $read.Err -match 'AWSCURRENT') { return $values }",
+    );
+    expect(lines[failed + 2]).toMatch(
+      /^Fail "AWS refused to read the secret .* - nothing was changed\./,
+    );
+    expect(get).toMatch(/-isnot \[Management\.Automation\.PSCustomObject\]\) \{ Fail /);
+    // Writing reads first, so a failed read stops before put-secret-value.
+    const put = fn('Set-AppSecretValues');
+    expect(put.indexOf('$values = Get-AppSecret')).toBeLessThan(put.indexOf('put-secret-value'));
+  });
+
+  it('keeps AWS’s error text from stopping the scripts before their RESULT line', () => {
+    // Every AWS call of the library goes through one function, which captures the error text
+    // with the preference 'Continue' for that call alone.
+    const libCode = code(LIB).join('\n');
+    expect(libCode.split('& aws ').length - 1).toBe(1);
+    expect(libCode).not.toContain('2>$null');
+    const capture = fn('Invoke-AwsCapture');
+    const order = [
+      '$saved = $ErrorActionPreference',
+      "$ErrorActionPreference = 'Continue'",
+      '$lines = & aws @arguments 2>&1',
+      '$code = $LASTEXITCODE',
+      '} finally { $ErrorActionPreference = $saved }',
+    ].map((line) => capture.indexOf(line));
+    expect(order.every((at) => at > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const name of ['Invoke-Aws', 'Get-AppSecret', 'Set-PlainVariable', 'Get-AmplifyPlain']) {
+      expect(fn(name), name).toContain('Invoke-AwsCapture');
+    }
+    // The scripts that call AWS themselves do so under 'Continue', set back to 'Stop' after.
+    for (const { name, text } of scripts.filter((s) => s.name !== 'production-lib.ps1')) {
+      const lines = code(text);
+      lines.forEach((line, i) => {
+        if (!/& (\$aws|aws) .*2>/.test(line)) return;
+        expect(lines[i - 1]?.trim(), `${name}: ${line}`).toBe(
+          "$ErrorActionPreference = 'Continue'",
+        );
+        expect(
+          lines.slice(i + 1, i + 3).map((l) => l.trim()),
+          `${name}: ${line}`,
+        ).toContain("$ErrorActionPreference = 'Stop'");
+      });
+    }
   });
 
   it('gives no secret value to a program on its command line', () => {

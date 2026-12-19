@@ -87,6 +87,10 @@ jobs:
               echo 'The site is production, or a name under its domain: a load run never goes there.'
               exit 1
               ;;
+            amplifyapp.com | *.amplifyapp.com | cloudfront.net | *.cloudfront.net)
+              echo "The site is an Amplify or CloudFront default address, which may be production's: name the preview site by its own address, https://preview.shaktiprime.com."
+              exit 1
+              ;;
           esac
           case ",$SCENARIO," in
             *,ingestion,*)
