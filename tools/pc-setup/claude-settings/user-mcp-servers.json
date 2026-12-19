@@ -17,7 +17,7 @@
         "INSTALL_SOURCE=aws-cli"
       ],
       "env": {
-        "AWS_PROFILE": "shakti"
+        "AWS_PROFILE": "shakti-read"
       }
     }
   }
