@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 19-12-2026 13:41 UTC
+updated: 19-12-2026 17:18 UTC
 note: the move to stack A (docs/03-roadmap-appendix/new-deployment.md on the slice branches). Every slice branch is cut from the design branch; the design PR (#418) merges separately. Nothing hosted in any lane. max_agents from the reading of 19-12-2026 (seat 1 weekly 63 %: one agent). Protocol v2.1.
 
 lane: 425
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/nd3-release-and-infra.md
 wait_for: report: nd3-release-and-infra done
 done_when: review: nd3-release-and-infra done
 note: Tier A. Review against the brief, the design's §3.7, §3.9 and §4: the two roles' trust and policies, no long-lived key, no secret on a command line or in an output, the release's order and its single concurrency. Read the templates and workflows only; run nothing against AWS or GitHub.
+
+lane: 435
+role: build
+branch: feat/nd4-documents
+run_file: docs/runs/phase7/nd4-documents.md
+wait_for: brief: nd4-documents drafted
+done_when: report: nd4-documents early check
+note: Build ND4 from its brief and your own Inventory. First git merge origin/main (a merge commit, never a rebase) so ND1 (#420) is in the branch. ND2 and ND3 are reviewed and fixed but not yet merged: read them as final from origin/feat/nd2-amplify-runtime and origin/feat/nd3-release-and-infra (read only, never merge them into this branch), and take in the lists in their run files (ND1's point 8, ND2's point 9 with review finding 4, ND3's lists). The lead's calls the documents must follow: the release has four jobs (check; variables, which can make a token and runs no package code; build, with no token, which installs and builds and then migrates last; deploy, which can make a token and runs only the CLI), as ND3's triage M2 and M4 say, so design section 4's order is rewritten to that; the ready route is /api/v1/health/ready; aws-mcp reads the read-only profile shakti-read and the admin profile shakti is the owner's alone; L6, the preview environment gets the deployment branch rule main in DEPLOY section 1; the adapter's dependency tree (ND3's M3) is a gate item before the first production release unless a later lane says otherwise. Stop at the early check.
