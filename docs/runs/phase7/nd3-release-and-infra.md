@@ -5,7 +5,7 @@
 | Branch | `feat/nd3-release-and-infra` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 3 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): deploy rights, IAM policies, the database copy |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 3, Opus 5.5 at high, on the seat's own account, from the early check to done (19-12-2026) |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 3, Opus 5.5 at high, on the seat's own account, from the early check to done (19-12-2026); fix round by seat 3, Opus 5.5 at high, on the seat's own account (19-12-2026) |
 | State | done |
 | Next step | build (seat 3), then review (seat 4) |
 
@@ -169,6 +169,52 @@ Built in the worktree `/home/user/shakti-wt/nd3-release-and-infra` on `feat/nd3-
 - Beyond the five: `docs/04-architecture-appendix/load-test.md` (the workflow takes the site as an input and waits in `load-test-preview`), `docs/09-testing.md` line 199, `docs/04-architecture.md` line 349 and `docs/03-roadmap-appendix/phase1.md` lines 491 and 496 (`vercel-ignore.ts`), `docs/runbooks/accounts.md` line 31 and `docs/runbooks/tooling.md` line 34.
 
 **Unfinished or uncertain:** the PowerShell scripts are unrun (no PowerShell here); their test reads them as text. The amplifygen3 IAM actions, the log-group ARN, `amplifygen3 var set`'s form and the console's rollback all wait for ND5's trial.
+
+### 19-12-2026, seat 3: fixes (M1, M2, M4, L1, L2, L4, L5)
+The lead's triage applied in the worktree `/home/user/shakti-wt/nd3-release-and-infra` (Postgres 54331); M3 and L3 left alone as marked. Skills loaded: none (the brief names none). Nothing ran against AWS, Amplify, Supabase or GitHub's settings; the only network read was the public tags of `actions/download-artifact` (`git ls-remote`). Commits `27b1ce8ce` (the release) and `20c38d717` (the scripts, backups and load target).
+
+**What changed, finding by finding**
+- **M2 and M4, `.github/workflows/release.yml`:** four jobs, one after another, with `concurrency: production` (`cancel-in-progress: false`) at workflow level.
+  - `check`: unchanged (only from main; CI passed on the commit).
+  - `variables` (`environment: production`, `contents: read`, `id-token: write`): main is still this commit; the environment names its project and its deploy role; checkout without credentials; sign in to AWS (session `release-<run>-variables`); the AWS CLI 2.39.4 checked against AWS's key; `aws amplifygen3 var download --env production` in `apps/web`, then every untracked file there (what the download wrote, since the checkout leaves none) copied to `$RUNNER_TEMP/variables` and uploaded as the artifact `production-variables` (1 day); no file, and the job stops before anything is built.
+  - `build` (`environment: production`, `contents: read`, no `id-token`): checkout, pnpm and Node set up as the migrate action does, `pnpm install --frozen-lockfile`, the variables downloaded into `apps/web`, the `npx` build unchanged (M3), `.amplify` packed into one tar and uploaded as `production-build` (1 day), then `migrate-database` as the job's last step.
+  - `deploy` (`environment: production`, `contents: write`, `id-token: write`): what production serves now; checkout; the build downloaded and unpacked into `apps/web` only when every name in the archive is under `.amplify/` with no `..` part; sign in (`release-<run>-deploy`); the AWS CLI (the same script as the variables job's); `aws amplifygen3 deploy --env production --prebuilt`; the tag; the two waits.
+  - The file's header and each job's comment say which steps can ask for the OpenID Connect token: in `variables` and `deploy`, only this file's scripts, GitHub's checkout and artifact actions, AWS's sign-in action and the checked AWS CLI. No `pnpm`, `npx`, Node or package code runs in either.
+- **L1:** `What production serves now` keeps the site's answer only when it is 40 lower-case hexadecimal characters (`[[ $before =~ ^[0-9a-f]{40}$ ]] || before=''`) before writing `BEFORE` to `$GITHUB_ENV`.
+- **M1, `tools/secrets/production-lib.ps1`:** one function, `Invoke-AwsCapture`, makes every AWS call of the library, with `$ErrorActionPreference = 'Continue'` for that call alone and the error text captured (`2>&1`, split from the output by `ErrorRecord`). `Invoke-Aws`, `Get-AppSecret`, `Set-PlainVariable` and the new `Get-AmplifyPlain` use it. `Get-AppSecret` returns an empty table on a failed read only when the error names `ResourceNotFoundException` and `AWSCURRENT`; any other failure, or a value that is not one JSON object, stops with `Fail` and nothing is written. `set-aws-login.ps1`'s two redirected calls and `set-production-secrets.ps1`'s version check get the same handling.
+- **L2:** `Set-PlainVariable` sums the environment's variables as Amplify holds them, plus the change, before it sets anything. `Get-AmplifyPlain` runs `aws amplifygen3 var download --env <env>` once a run, in a temporary folder holding a copy of `apps/web/amplify.jsonc`, reads every `NAME=value` line it wrote or printed, deletes the folder, and keeps the table up to date as the script sets values. The read-back's plain list also comes from Amplify, not the vault.
+- **L4, `infra/aws/backups.yaml`:** `AppExecutionRoleName`'s pattern is `^shakti-prime-app-production$`.
+- **L5:** `load-test.yml`'s guard and `tools/load/lib/target.js` (`HOSTING_DEFAULT_DOMAINS`) refuse `amplifyapp.com`, `cloudfront.net` and every name under them, saying to name the preview site by its own address.
+
+**Tests** (case counts as the files stand)
+- `apps/web/src/release-workflows.test.ts`, 38 cases (5 more than at done). Release cases rewritten for the four jobs: the jobs' order and `needs`; the environment and `if:` on each of the three; the workflow-level group, shared with migrate's production job; the steps of each job in order, with the migration the build job's last step; `id-token: write` in `variables` and `deploy` only, and in those two jobs no action outside checkout, the artifact actions and AWS's sign-in, no `pnpm`, `npx`, `npm`, `node` or the migrate action, and no secret; the credentials reaching one step in each; both CLI scripts identical. New cases run the scripts: the variables step under a fake `aws` in a scratch git repository (it keeps only `.env.production`, never `amplify.jsonc`, and stops on no file or a failed download); pack and unpack (a round trip, then an archive with a file outside `.amplify`, a `.amplify/../x` member and an empty one, each unpacking nothing); the served-commit read with a line break and `npm_config_registry=` in the answer, a non-commit, upper case and 39 characters, each written as `BEFORE=`. The secret scripts: `Set-PlainVariable` sums `Get-AmplifyPlain` and checks the sum before `var set`; `Get-AppSecret`'s one way to an empty table; every library AWS call through `Invoke-AwsCapture`, which sets `Continue` and restores it, with no `2>$null` left; each other script's redirected AWS call under `Continue`, then `Stop`. The load guard refuses three Amplify or CloudFront addresses and accepts `notamplifyapp.com`.
+- `apps/web/src/backups-template.test.ts`, 14 cases: the role parameter's pattern is production's alone.
+- `tools/load/lib/target.test.mjs`, 8 node tests (one new: five default addresses refused, `notamplifyapp.com` accepted).
+- Each new case was seen failing: with the L1 line removed and a `pnpm exec` added to the deploy step, three release cases failed; with `Get-AppSecret`'s empty return unconditional and `Set-PlainVariable` summing an empty table, two script cases failed.
+
+**Checks**
+- `pnpm --filter web exec vitest run src/release-workflows.test.ts src/backups-template.test.ts src/files/infra-template.test.ts scripts/demo-data-target.test.ts`: `Test Files 4 passed (4)`, `Tests 79 passed (79)`.
+- `pnpm --filter web typecheck` (through the lock, `NODE_OPTIONS=--max-old-space-size=4608`): exit 0.
+- `pnpm --filter web test` (through the lock): `Test Files 225 passed (225)`, `Tests 1677 passed | 1 skipped (1678)`.
+- `node --test` over the `tools/load` test files: `tests 33`, `pass 33`, `fail 0`.
+- `pnpm exec eslint --max-warnings 0 apps/web/src/release-workflows.test.ts apps/web/src/backups-template.test.ts tools/load`: clean. The whole-repository `pnpm lint`, the last check, through the lock: exit 0, no problem printed.
+- `pnpm format:check`: "All matched files use Prettier code style!"
+- `python3 tools/integration/check-doc-links.py`: `bad 0`.
+- Not run, since this round changed nothing they read: `pnpm test:security` (no file under `apps/web/tests`, `packages/db/tests/security` or `packages/domain/tests`, and no query, command, route or worker); `pnpm build` and `js-budget` (only test files changed in `apps/web`); `restore-drill-test.sh` (`tools/ops` untouched). No `EXPLAIN`: no list or search.
+
+**Decisions the triage did not settle**
+22. The `variables` job names `environment: production` too: the deploy role trusts only `repo:techaust/shakti_prime:environment:production`, and `AWS_DEPLOY_ROLE_ARN` is the environment's variable. Three jobs therefore name the environment, and as I understand GitHub's environments (not checked offline) each job waits for the owner's approval: three approvals a release (variables, then build, then deploy, the last with the database already migrated). ND5's first release confirms it; ND4's DEPLOY §2 step 10 says it.
+23. The variables are found as the untracked files `var download` leaves in `apps/web`, since nothing offline says which file it writes. ND5 confirms the file and that it writes nothing outside `apps/web`.
+24. **For the lead:** both artifacts are kept 1 day, and on this public repository any signed-in GitHub user can download a run's artifacts while they are kept. `production-variables` holds the plain variables (design §3.6: no secret, but `SUPABASE_URL` names the project's ref, `BOS_SECRETS_ARN` the account, and the bucket and key ids), and `production-build` the server build. If that is not acceptable, a later step deletes both after the deploy (`actions: write` in a job without `id-token`), or the variables job passes them as a job output instead; I left it at 1 day.
+25. The build goes as one tar, not as the artifact's own zip, so the adapter's symbolic links and file modes reach the deploy unchanged; the deploy unpacks it only when every name is under `.amplify/` with no `..` part.
+26. The AWS CLI's install script is in both jobs (a test keeps the two the same) rather than in a new composite action under `.github/actions/`, which is outside this slice's files.
+27. The build job sets up pnpm and Node itself (the same pins as `migrate-database`), and the action then sets them up and installs again before migrating; the second setup and install are quick no-ops.
+28. *Main is still this commit* runs first in `variables`, the first job after approval; the commit built and deployed is `github.sha` throughout.
+29. `Get-AmplifyPlain` reads `NAME=value` lines (with `export` and quotes allowed) from what the download wrote or printed; the form waits for ND5 as `var set`'s does.
+
+**For ND4** (beside the earlier list): DEPLOY §2 step 10 and design §4 follow the new order (check; variables; install, build, then migrate; deploy, tag, waits) and the three approvals; `load-test.md` says Amplify and CloudFront default addresses are refused; DEPLOY §1 step 4 d says the plain-variable check counts every variable Amplify holds for the environment.
+
+**Unfinished or uncertain:** the PowerShell scripts are still unrun (no PowerShell here); the tests read them as text. Whether GitHub asks once per job (decision 22), where `var download` writes (23) and the artifacts' exposure (24) need the lead's or ND5's check.
 
 ## Review
 
