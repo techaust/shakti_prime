@@ -5,7 +5,7 @@
 | Branch | `feat/nd1-tooling-cleanup` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 1 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the tooling every session starts with |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026 |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 1, Opus 5.5 at high, on the seat's own account, from 19-12-2026 |
 | State | briefed |
 | Next step | build (seat 1), then review (seat 4) |
 
@@ -57,5 +57,51 @@ Review checklist: no Vercel hosting tool remains installable from the project's 
 The names the four share are fixed in the design's §3; use them as written.
 
 ## Report
+
+### 19-12-2026, seat 1: early check
+Points 1 to 4 are in commit `7258032ea`.
+
+**Built:**
+- `.mcp.json`: the `vercel` server is gone; `shadcn` is the only project server.
+- `.claude/tooling.json`: the `vercel` entry is gone. `vercel-agent-skills` now detects exactly the five kept skills, `^(vercel-react-best-practices|vercel-composition-patterns|vercel-react-native-skills|web-design-guidelines|writing-guidelines)$` (checked: it matches the five, not `vercel-cli-with-tokens`). Its install line names the five with `--skill`. `aws-mcp`'s install note now says that Amplify's command `aws amplifygen3` needs an AWS CLI newer than 2.39.3, and points to `tools/pc-setup/README.md`. No other entry changed.
+- `.claude/skills/vercel-cli-with-tokens/` is deleted, and its entry is gone from `skills-lock.json`.
+- `.claude/hooks/tooling-check.mjs`: Vercel is gone from the cloud note's list of services. The hook has no tests.
+
+**`node .claude/hooks/tooling-check.mjs`, on the PC path (`CLAUDE_CODE_REMOTE` unset), in this worktree:**
+```
+[tooling-check] Shakti Prime — current phase: 3
+Installed: shadcn, vercel-agent-skills
+MISSING (needed now):
+  - aws-mcp (mcp): User-scope MCP server: claude mcp add --scope user aws-mcp -- uvx mcp-proxy-for-aws@latest https://aws-mcp.us-east-1.api.aws/mcp; it serves the AWS skills through its retrieve_skill tool, and the aws-core plugin stays off for this project; Amplify's command `aws amplifygen3` needs an AWS CLI newer than 2.39.3 (2.39.4 or later, from AWS's installer, as tools/pc-setup/README.md says) — needs: AWS credentials (least-privilege IAM user)
+Plugins to confirm via plugin listing (not visible on disk):
+  - supabase (plugin): Anthropic plugin directory: "supabase" (by Supabase) — needs: Supabase sign-in or personal access token
+  - context7 (plugin): Anthropic plugin directory: "context7" (by Upstash) — needs: Optional CONTEXT7_API_KEY for higher rate limits
+  - frontend-design (plugin): Anthropic plugin directory: "frontend-design" (by Anthropic)
+  - security-guidance (plugin): Anthropic plugin directory: "Security Guidance" (by Anthropic)
+  - upstash (plugin): Anthropic plugin directory: "Upstash Redis" (by Upstash) — needs: Upstash account email + API key
+  - github (plugin): Anthropic plugin directory: "github" (by GitHub) — needs: A personal access token, as docs/runbooks/tooling.md (Connection notes, GitHub) says
+  - playwright (plugin): Anthropic plugin directory: "playwright" (by Microsoft)
+  - sentry (plugin): Anthropic plugin directory: "sentry" (by Sentry) — needs: Sentry sign-in
+Coming in phase 4:
+  - expo (plugin): Anthropic plugin directory: "expo" (by Expo) — needs: Expo account
+```
+**With `CLAUDE_CODE_REMOTE=true`:**
+```
+[tooling-check] Shakti Prime — current phase: 3 — cloud session
+Plugins and MCP servers (Context7, Supabase, Upstash, AWS, Sentry and the rest) are
+signed in on the owner's PC only; nothing is to be installed here. The project's skills and
+agents in .claude/ work. Steps that need the PC are marked local in docs/runbooks/hybrid.md.
+```
+**Compared with the same hook on the branch's base (`5ddf70bec`, run from a scratch copy):** three lines differ, and nothing else. `vercel` is gone from "Installed". The `aws-mcp` line has the Amplify CLI note added. "Vercel, " is gone from the cloud note. `aws-mcp` shows as missing both before and after, because this VM has no user-scope MCP servers.
+
+**Checks:**
+- `pnpm exec prettier --check .mcp.json .claude/tooling.json skills-lock.json .claude/hooks/tooling-check.mjs`: All matched files use Prettier code style. Prettier rewrote `.mcp.json` once, after the edit.
+- `pnpm exec eslint .claude/hooks --max-warnings 0`, through the lock: exit 0, no output.
+
+**Assumptions:**
+- I could not run the install line, because `npx` is forbidden to a builder and no hosted call is allowed. The `skills` CLI takes `--skill <names...>` (`-s`) after `-a`, as far as I know. If the owner finds that it does not, the fallback is to run `npx skills add vercel-labs/agent-skills -a claude-code` and then delete `.claude/skills/vercel-cli-with-tokens` and its `skills-lock.json` entry.
+- The AWS note sits at the end of `aws-mcp`'s `install` text and not in a new `note` field, because the hook prints only `install` and `signIn`.
+
+**Next (after continue):** point 5 (`slice-builder.md`), point 6 (`tools/pc-setup/**`), point 7 (`check-doc-links.py`, bad 0), and point 8 (the list for ND4).
 
 ## Review
