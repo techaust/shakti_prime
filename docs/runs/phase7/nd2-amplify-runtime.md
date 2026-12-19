@@ -5,8 +5,8 @@
 | Branch | `feat/nd2-amplify-runtime` on GitHub, from the design's branch (`main` `956d810f0` and the design) |
 | Runs on | seat 2 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): start-up configuration, secrets, the request id the audit trail records |
-| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built on seat 2, Opus 5.5 at high, on the seat's own account (early check, 19-12-2026) |
-| State | early check |
+| Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built on seat 2, Opus 5.5 at high, on the seat's own account (early check and done, 19-12-2026) |
+| State | built |
 | Next step | build (seat 2), then review (seat 1, after ND1) |
 
 ## Brief
@@ -99,5 +99,58 @@ Points 1, 2, 3 and 5 are built with their tests; points 4, 6 and 8 (comments, `.
 7. **`=` in Sentry's tag rule.** `sentry-scrub.ts` kept its own copy of the id rule, so it gets the same `=`. I did not import `request-id.ts` there, because the browser's Sentry loads that file.
 
 **Unfinished:** point 7 (`apps/web/amplify.jsonc`) and point 9 (the document lines for ND4). The whole-repository `pnpm lint` runs as the final check of the next lane.
+
+### 19-12-2026, seat 2: done
+The lead accepted the early check, all seven decisions included (lane 431). This lane did points 7 and 9 and ran every check of the run file. Skills loaded: none (the brief names none).
+
+**What changed**
+- `apps/web/amplify.jsonc` (new), as §3.8 writes it. Its comments say why there is no `backend` block (Supabase is the database, and the block would make Amplify create a backend of its own), why `install` never runs (the release builds in GitHub Actions and deploys the prebuilt output), and where Node 24 and `allowBuilds` come from. The file is strict JSON apart from its whole-line comments. The repository's Prettier would add trailing commas, so `// prettier-ignore` keeps the object as the design writes it.
+- `apps/web/src/config/amplify-config.test.ts` (new, 3 tests): the file is strict JSON once its comment lines are left out, with no trailing comma; it holds exactly the design's object, so no `backend` block; it holds no variable's value.
+
+**Checks (this lane, on the branch as pushed plus this lane's commits)**
+- `pnpm typecheck`: 12 of 12 tasks successful.
+- `pnpm --filter web test`: 229 files, 1717 passed, 1 skipped.
+- `pnpm test:security` (turbo with `--continue --force`, on 54331):
+  - db: 109 files, 3548 passed.
+  - domain: 2728 passed, 6 failed, all in `tests/commands/visits.test.ts`. These are main's, fixed by #417, as the lead noted.
+  - web: 70 files, 736 passed, 3 skipped.
+- `pnpm build`: passed. `pnpm --filter web js-budget`: "Every page is within its budget (137 pages)."
+- `pnpm lint` (whole repository, through the lock, last): exit 0, no error or warning.
+- `pnpm format:check`: "All matched files use Prettier code style!" `python3 tools/integration/check-doc-links.py`: bad 0.
+- Contracts and domain unit tests ran in the early check (377 and 4250 passed). Since then neither package changed.
+
+**Point 9: document lines this slice makes untrue, for ND4**
+- **DEPLOY §1 step 11** ("Vercel variables"): becomes two lists.
+  - The plain Amplify variables are `AMPLIFY_VARIABLES` in `apps/web/src/config/hosted-secrets.ts`, with `BOS_HOSTING=amplify` and `BOS_SECRETS_ARN` (the secret's full ARN) added.
+  - The secret `shakti-prime/<amplify environment>/app` holds every name of `SECRET_VARIABLES` as one JSON object of strings, set by the owner's script.
+  - The names in `BUILD_AND_LOCAL_VARIABLES` go in neither.
+  - Within the step:
+    - The Sentry line: `release` is `BOS_COMMIT_SHA`, which the release's build step sets, not `VERCEL_GIT_COMMIT_SHA`. `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` belong to the release's build, not to the runtime.
+    - The `BOS_ENVIRONMENT` line: drop "each environment's `main` deployments are Vercel's production target".
+    - The files line: drop `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (the execution role, ADR 0023). `AWS_REGION` is set by AWS's compute.
+    - The `BACKUP_BUCKET` line: drop "with the files stack's access key"; it becomes "as the execution role". `BACKUP_BUCKET` goes in the secret.
+    - The printing line: Fluid compute and the plan's memory become Amplify's compute. `@sparticuz/chromium` runs when `BOS_HOSTING=amplify`.
+  - Step 12 gains a first bullet: before the configuration check, the instance loads the secret and refuses to start on no answer within 5 seconds, a value that is not one object of strings, a name the secret may not set, or a name also set in Amplify. The log line `config.secrets_loaded` carries only the count.
+- **SECURITY §2** (the hosted-runtime bullet, "and which is not on Vercel"): becomes "and on which neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` is set". §2 has no line that names Vercel as the source of the visitor's address. If ND4 adds one, it is: "`X-Forwarded-For` as the platform sets it, taken only when it holds exactly one address" (`auth/client-address.ts`).
+- **SECURITY §8** ("Secrets only in Vercel, EAS and the connector's encrypted local store"): becomes the environment's Secrets Manager secret, read at start, with the plain values in Amplify. **§9** ("Vercel: environment separation", "network restrictions to Vercel"): these follow ND3's and ND4's Amplify wording.
+- **ARCHITECTURE**:
+  - **§9**, Print and PDF: "`@sparticuz/chromium` on Vercel" becomes "on Amplify (`BOS_HOSTING=amplify`)".
+  - **§12**, Configuration: "environment variables in Vercel" becomes "plain Amplify variables, and one Secrets Manager secret loaded by `register()` before `productionConfigProblems()` runs (`apps/web/src/config/hosted-secrets.ts`, ADR 0023)". The Sentry bullet's "`release` is the commit" may name `BOS_COMMIT_SHA`.
+  - **§4** step 1, "Vercel routes the request": becomes Amplify's CloudFront, whose `x-amz-cf-id` is the request id.
+- **API**:
+  - The Request ID row: "Vercel's `x-vercel-id`" becomes "CloudFront's `x-amz-cf-id`", and the caller's id pattern `[\w.:-]{1,128}` becomes `[\w.:=-]{1,128}`.
+  - The `/health` row: "the git commit Vercel built the deployment from (null anywhere else)" becomes "the commit the release built from (`BOS_COMMIT_SHA`, written into the build; null for a build made without it)".
+  - §3 Tally: "a body over a function's 4.5 MB" becomes "a body over 4.5 MB, the parts' size (under Amplify's 6 MB)". The limit in code is unchanged.
+- **TESTING §5** (the test clock, "not on Vercel"): becomes "with neither `BOS_HOSTING` nor `AWS_LAMBDA_FUNCTION_NAME` set".
+- **The print appendix** (`docs/04-architecture-appendix/print.md`, options 1 and "Rendering on Linux or in a Vercel function"): it records the spike as it ran. What it should now say: the hosted renderer is Amplify's compute with `@sparticuz/chromium`, and printing there is still unmeasured (the trial).
+- **INCIDENTS §1** ("In Vercel › Logs … with the request id"): becomes Amplify's logs (CloudWatch). The id there is CloudFront's.
+- **files-setup §2 and §3** (the app user's access key and its rotation): these go with ND3's removal of the IAM user.
+- **The phase 5 appendix** ("too large for a function (4.5 MB)"): this is a design record; at most, the same note as API §3.
+
+**Still uncertain (for the trial, as the design says):**
+- whether Amplify's compute sets `AWS_LAMBDA_FUNCTION_NAME` (`BOS_HOSTING` alone already marks the runtime);
+- whether CloudFront drops a caller's own `x-amz-cf-id`;
+- what `X-Forwarded-For` holds on Amplify;
+- whether Amplify accepts or refuses a variable named `AWS_REGION`.
 
 ## Review
