@@ -4,7 +4,7 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ## Contents
 
-- [Phase 7](#phase-7): [hardening](#phase-7-hardening)
+- [Phase 7](#phase-7): [the new deployment on stack A](#phase-7-the-new-deployment-on-stack-a) · [hardening](#phase-7-hardening)
 - [Phase 6](#phase-6): [wave 3](#phase-6-wave-3) · [wave 2](#phase-6-wave-2) · [wave 1](#phase-6-wave-1)
 - [Phase 5](#phase-5): [wave 4](#phase-5-wave-4) · [wave 3](#phase-5-wave-3) · [wave 2](#phase-5-wave-2) · [wave 1](#phase-5-wave-1)
 - [Phase 4](#phase-4): [wave 4](#phase-4-wave-4) · [wave 3](#phase-4-wave-3) · [wave 2](#phase-4-wave-2) · [wave 1](#phase-4-wave-1)
@@ -14,6 +14,19 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 - [Phase 0](#phase-0): [hosted environments and the close](#phase-0-hosted-environments-and-the-close) · [gap-closing waves](#phase-0-gap-closing-waves) · [completeness pass and tooling](#phase-0-completeness-pass-and-tooling) · [weeks 4 to 8](#phase-0-weeks-4-to-8) · [weeks 1 to 3](#phase-0-weeks-1-to-3) · [production-readiness audit](#phase-0-production-readiness-audit) · [before pull requests](#phase-0-before-pull-requests)
 
 ## Phase 7
+
+### Phase 7 the new deployment on stack A
+
+- **#426** (20-12-2026) The repository follows techaust_platform's standards: the README rewritten (what the system is, its architecture and CI diagrams, the stack, the layout, getting started, commands, testing, security and the documents), a proprietary `LICENSE` with the notices of the fonts and icons it ships, `.github/` `CODEOWNERS`, `SECURITY.md`, `SUPPORT.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and issue forms, and the pull request template's safety checks and its _Not verified_ section; the repository's homepage `shaktiprime.com`, its description and topics.
+- **#424** (20-12-2026) Amplify's adapter pinned (ND3's review, M3): `@aws-amplifygen3/adapter-nextjs` is a dev dependency of `apps/web` at exactly 1.1.0, so its own dependencies (`esbuild`, `@ast-grep/napi`) are fixed in `pnpm-lock.yaml`; the release and DEPLOY's build run `pnpm exec adapter-nextjs build`, never `npx`; the release-workflow test checks the command, that no step runs `npx` and that the version is exact; DECISIONS records the owner's yes for it and for `@aws-sdk/client-secrets-manager`.
+- **#423** (20-12-2026) ND4 the documents for stack A: DEPLOY (Amplify's environments, the files and app stacks, the secret and the plain variables, the release in four jobs), INCIDENTS, files-setup, tooling, accounts, cutover, hybrid, slice-integration, the `migrate-hosted` skill, CLAUDE.md, AGENTS.md, README, the blueprint's hosting lines, ARCHITECTURE, DATABASE §10, API, SECURITY, TESTING and the design's §4; the review's seven findings fixed at integration (preview built in WSL for Linux's native packages, a trial line for starting production again with a changed secret, the schedules named from `qstashSchedules()`).
+- **#422** (20-12-2026) ND3 the release and the AWS stacks: `release.yml` in four jobs (`check`; `variables`, which alone with `deploy` may take the deploy role through GitHub's OpenID Connect; `build`, which builds then migrates production last; `deploy`, which deploys the prebuilt build, tags `release-<n>` and waits for health), the AWS CLI checked against AWS's key; `infra/aws/app.yaml` (the execution role `shakti-prime-app-<env>`, the secret `shakti-prime/<env>/app`, the deploy role from AWS's `amplifygen3` actions); no IAM user or access key in `files.yaml`; the database copy every 6 hours and the jobs check's alarm after 7; the owner's secrets scripts write Secrets Manager and Amplify and stop on any failed read; the Vercel build gate removed.
+- **#421** (19-12-2026) ND2 the web app on Amplify: `onHostedPlatform()`, the secrets loader that reads the environment's Secrets Manager secret at start (`loadHostedSecrets()`, the names in `SECRET_VARIABLES`, refusing a name also set as a plain variable), the request id from CloudFront's `x-amz-cf-id` and never the caller's on a hosted platform, the commit from `BOS_COMMIT_SHA`, `amplify.jsonc`, and serverless Chromium for printing on Amplify; `@aws-sdk/client-secrets-manager` added.
+- **#420** (19-12-2026) ND1 the tooling's clean-up: the Vercel MCP server, plugin entry and `vercel-cli-with-tokens` skill removed; the AWS MCP server on the read-only profile `shakti-read`; the AWS CLI 2.39.4 or later in the PC set-up.
+- **#419** (19-12-2026) The secret scan accepts the public fingerprint of the AWS CLI's signing key (two lines in `.gitleaksignore`).
+- **#418** (19-12-2026) ND0 the new deployment's design on stack A (`docs/03-roadmap-appendix/new-deployment.md`), ADR 0022 (Amplify Hosting in Mumbai) and ADR 0023 (Secrets Manager and the execution role), and the run files of ND1 to ND4.
+- **#417** (19-12-2026) Masking keeps a date and its time joined by a comma (`20-12-2026, 10:15`) from being read as an Aadhaar number.
+- **#416** (19-12-2026) Stack A chosen for the new deployment: AWS Amplify Hosting and Supabase Pro in Mumbai, with its monthly budget (DECISIONS, 19-12-2026).
 
 ### Phase 7 hardening
 

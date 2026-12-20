@@ -6,8 +6,8 @@
 | Runs on | seat 3 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): deploy rights, IAM policies, the database copy |
 | Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 3, Opus 5.5 at high, on the seat's own account, from the early check to done (19-12-2026); fix round by seat 3, Opus 5.5 at high, on the seat's own account (19-12-2026) |
-| State | done |
-| Next step | build (seat 3), then review (seat 4) |
+| State | merged (#422) |
+| Next step | none |
 
 ## Brief
 Rewrite the release, the stacks and the owner's scripts for stack A, as [the design](../../03-roadmap-appendix/new-deployment.md) §2, §3.7, §3.9 and §4 fix them, with [ADR 0022](../../adr/0022-amplify-hosting-mumbai.md) and [ADR 0023](../../adr/0023-secrets-manager-and-the-execution-role.md). Nothing runs against AWS, Supabase or GitHub's settings: every workflow, template and script is written and tested offline. Points settled here:

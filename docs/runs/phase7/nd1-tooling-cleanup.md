@@ -6,8 +6,8 @@
 | Runs on | seat 1 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the tooling every session starts with |
 | Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built by seat 1, Opus 5.5 at high, on the seat's own account, 19-12-2026 (early check, done and fixes) |
-| State | briefed |
-| Next step | build (seat 1), then review (seat 4) |
+| State | merged (#420) |
+| Next step | none |
 
 ## Brief
 Take Vercel's hosting tools out of the project's tooling, keep Vercel's coding skills, and add what the new deployment needs, as [the design](../../03-roadmap-appendix/new-deployment.md) §1 and §6 say. Points settled here:

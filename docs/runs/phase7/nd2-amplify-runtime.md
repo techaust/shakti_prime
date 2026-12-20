@@ -6,8 +6,8 @@
 | Runs on | seat 2 (seats protocol v2.1); the lead integrates on the PC |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): start-up configuration, secrets, the request id the audit trail records |
 | Usage | briefed by the lead on the PC, Opus 5.5 at high, 19-12-2026; built on seat 2, Opus 5.5 at high, on the seat's own account (early check, done and fixes, 19-12-2026) |
-| State | fixed |
-| Next step | build (seat 2), then review (seat 1, after ND1) |
+| State | merged (#421) |
+| Next step | none |
 
 ## Brief
 Make the web app run on Amplify as [the design](../../03-roadmap-appendix/new-deployment.md) §3 fixes it, with [ADR 0022](../../adr/0022-amplify-hosting-mumbai.md) and [ADR 0023](../../adr/0023-secrets-manager-and-the-execution-role.md). Every name below is the design's; use it as written. Points settled here:
