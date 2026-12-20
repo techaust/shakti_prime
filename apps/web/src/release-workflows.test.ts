@@ -22,7 +22,10 @@ import { AMPLIFY_VARIABLES, SECRET_VARIABLES } from './config/hosted-secrets';
 // give them.
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const read = (path: string): string => readFileSync(`${root}${path}`, 'utf8');
+// Line breaks as written in the repository: `.gitattributes` checks the PowerShell scripts out with
+// CRLF on every machine, CI's Linux runner included.
+const read = (path: string): string =>
+  readFileSync(`${root}${path}`, 'utf8').replace(/\r\n/g, '\n');
 const MIGRATE = read('.github/workflows/migrate.yml');
 const RELEASE = read('.github/workflows/release.yml');
 const ACTION = read('.github/actions/migrate-database/action.yml');
