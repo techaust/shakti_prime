@@ -504,3 +504,11 @@ Reviewed `feat/nd4-documents` at `539ef87c3` against `origin/main` `a0bc1808b` (
 - Carried from the builder's report, for the owner: BLUEPRINT §12 and PRD NFR-03 still promise RPO ≤ 5 minutes while every other document says about 7 hours; exit-gate rows 1, 6, 7 and 8 stay "Done" on deleted environments.
 
 **Verdict:** mergeable once ND2 and ND3 are on `main`. M1 and M2 become follow-ups (M1 before the trial's PC deploy); L1 to L4 are one-line fixes the lead can take at integration; L5 is a follow-up on a list older than this slice.
+
+### 19-12-2026, the lead's triage
+All seven findings are fixed by the lead at integration.
+- **M1:** DEPLOY §2 step 3 builds preview in WSL's Ubuntu, in a clone inside Ubuntu's home folder, with the AWS CLI for Linux, so the native packages match Amplify's Linux compute.
+- **M2:** a pass line of the trial in the design's §5, "Deploy again", with the follow-up named if Amplify has no such action.
+- **L1, L2, L4:** as the review says. L4's design row names both ways a deploy happens.
+- **L3:** `NODE_OPTIONS=--max-old-space-size=4608` on the preview build; the trial confirms the build fits WSL's memory.
+- **L5:** DEPLOY names `qstashSchedules()` as the list's source in place of the copied nine.

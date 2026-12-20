@@ -9,7 +9,7 @@ Every account is held in the group's name, and the owner has full access to each
 
 | # | Service | What it does | Plan and settings | A month |
 |---|---|---|---|---|
-| 1 | AWS Amplify Hosting | The web app and the worker routes, in Mumbai | Basic ($0) until go-live; Pro ($20) before the group's staff use it, with overage on and a $10 cap; deployed from the CLI on a release only | ₹0 until go-live, then about ₹1,760 (at most ₹2,640) |
+| 1 | AWS Amplify Hosting | The web app and the worker routes, in Mumbai | Basic ($0) until go-live; Pro ($20) before the group's staff use it, with overage on and a $10 cap; production deployed from the CLI by a release only, preview by the owner from the PC | ₹0 until go-live, then about ₹1,760 (at most ₹2,640) |
 | 2 | AWS Secrets Manager | The secrets beyond Amplify's 4 KB limit on variables, loaded when the app starts | One secret | about ₹40 |
 | 3 | Supabase | Postgres with row-level security; Realtime for the call screen | Pro, Mumbai, Micro compute until go-live and Small (2 GB) from it; daily backups kept 7 days; no point-in-time recovery | about ₹2,640 to ₹2,900 |
 | 4 | Upstash Redis | Sign-in lockouts, rate limits, event claims | Pay as you go, Mumbai, with a monthly budget limit | about ₹180 to ₹530 |

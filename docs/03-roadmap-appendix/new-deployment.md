@@ -21,7 +21,7 @@ As [accounts](../runbooks/accounts.md#productions-stack-and-monthly-budget) list
 | Database | Supabase Pro in Mumbai, one project per environment that exists; the trial's on the organisation's Free plan |
 | Secrets | one Secrets Manager secret per Amplify environment, `shakti-prime/<amplify environment>/app` ([ADR 0023](../adr/0023-secrets-manager-and-the-execution-role.md)) |
 | AWS access at run time | the environment's execution role `shakti-prime-app-<amplify environment>`, permissions mode `full`; no IAM user, no access key |
-| Deploys | the workflow `release.yml` only, through the role `shakti-prime-github-deploy` (GitHub OpenID Connect) |
+| Deploys | production: the workflow `release.yml` only, through the role `shakti-prime-github-deploy` (GitHub OpenID Connect); preview: the owner from the PC, signed in as `shakti` ([DEPLOY §2](../runbooks/deploy.md#2-every-deploy)) |
 | Files | `infra/aws/files.yaml` as today, with its bucket and key policies naming the execution role |
 | Database copy | `infra/aws/backups.yaml`, every 6 hours, kept about 24 hours |
 | Queues, cache | Upstash QStash and Redis, as today |
@@ -115,6 +115,7 @@ After ND2 and ND3 merge, each step on the owner's go-ahead (the handover's §4):
 | Visitor's address | what `X-Forwarded-For` holds, written down; ND6 follows only if it is a chain |
 | Marker | whether `AWS_LAMBDA_FUNCTION_NAME` is set at run time |
 | Build | the vCPU-hours of one build and the deploy's time |
+| Deploy again | production's current deployment starts again with a changed secret, without a new build; if Amplify has no such action, a follow-up gives the release a way to deploy a `release-*` tag's build again |
 
 The trial app is deleted on the owner's yes afterwards. Production waits for its own go-ahead, on Pro.
 
