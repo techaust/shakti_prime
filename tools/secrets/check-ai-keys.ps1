@@ -1,4 +1,5 @@
-# Checks one environment's Anthropic and Voyage keys against each vendor before they go into Vercel.
+# Checks one environment's Anthropic and Voyage keys against each vendor before they go into the
+# environment's secret (set-production-secrets.ps1, part 9).
 # Shows no key. Run once per environment:
 #   powershell -ExecutionPolicy Bypass -File "<repository>\tools\secrets\check-ai-keys.ps1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -10,7 +11,7 @@ function Read-Hidden($prompt) {
   finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
 }
 
-$envName = Read-Host 'Which environment are these keys for (dev, staging or production)'
+$envName = Read-Host 'Which environment are these keys for (preview or production)'
 
 # Anthropic: read the one model the BOS uses; costs nothing.
 $key = Read-Hidden "Paste the $envName Anthropic key (typing stays hidden)"

@@ -12,7 +12,7 @@ import { receiveWebhook, type WebhookDeps } from '../webhooks/receive';
  * held for the person rung, with this machine's own secret in place of `EXOTEL_INCOMING_SECRET`.
  *
  * Only a runtime with the local marker (`localRuntime()`: `BOS_ENVIRONMENT=local` on this
- * machine, never on Vercel) answers it; a hosted runtime and a development server without the
+ * machine, never on Amplify) answers it; a hosted runtime and a development server without the
  * marker answer that there is no such address, so no deployment ever takes a call from it.
  */
 export const SIMULATED_INCOMING_SECRET = 'a simulated incoming call on this machine';

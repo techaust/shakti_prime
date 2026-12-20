@@ -40,10 +40,10 @@ describe('the QStash schedules of an environment', () => {
       const routes = qstashSchedules(environment, SITE).map((s) => s.route);
       expect(routes.sort()).toEqual(Object.keys(JOB_SCHEDULES).sort());
     }
-    const dev = qstashSchedules('dev', 'https://shakti-prime-dev.vercel.app');
+    const dev = qstashSchedules('dev', 'https://dev.shaktiprime.com');
     expect(dev.every((s) => s.scheduleId.endsWith('-dev'))).toBe(true);
     expect(dev.find((s) => s.route === 'quote-expire')?.destination).toBe(
-      'https://shakti-prime-dev.vercel.app/api/v1/workers/quotes/expire',
+      'https://dev.shaktiprime.com/api/v1/workers/quotes/expire',
     );
   });
 

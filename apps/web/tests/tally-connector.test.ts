@@ -65,7 +65,7 @@ function signed(
     connector?: string;
     idempotencyKey?: string;
     tamper?: boolean;
-    /** The caller's address, as Vercel records it (G5's cap tests). */
+    /** The caller's address, as the hosting platform records it (G5's cap tests). */
     from?: string;
   } = {},
 ): Request {

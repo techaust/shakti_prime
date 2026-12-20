@@ -46,13 +46,16 @@ function scrubRequest(request: unknown): Loose | undefined {
   return out;
 }
 
-/** Tags cut to `KEPT_TAGS`, each an id-like value or dropped. */
+/**
+ * Tags cut to `KEPT_TAGS`, each an id-like value or dropped: the request id's own rule
+ * (`src/request-id.ts`), with the `=` CloudFront's ids end with.
+ */
 function scrubTags(tags: unknown): Loose | undefined {
   if (!isObject(tags)) return undefined;
   const out: Loose = {};
   for (const key of KEPT_TAGS) {
     const value = tags[key];
-    if (typeof value === 'string' && /^[\w.:-]{1,128}$/.test(value)) out[key] = value;
+    if (typeof value === 'string' && /^[\w.:=-]{1,128}$/.test(value)) out[key] = value;
   }
   return out;
 }

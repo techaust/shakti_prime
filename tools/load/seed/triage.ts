@@ -66,7 +66,7 @@ export async function pauseTriage(
   }
 }
 
-/** The `crm.lead.created` events still waiting for staging's queue. */
+/** The `crm.lead.created` events still waiting for the hosted site's queue. */
 async function leadEventsWaiting(operator: Principal): Promise<number> {
   const health = await executeQuery(operator, {}, (ctx) => readOutboxHealth(ctx, {}), {
     name: 'loadSeed.outbox',
@@ -100,12 +100,14 @@ export async function resumeTriage(
       limitMs: Math.max(drainMinutes, SETTLE_MINUTES) * 60_000,
       pollMs: 30_000,
       log: (waiting) => {
-        deps.log(`${String(waiting)} new-lead events wait for staging's queue before Triage is on`);
+        deps.log(
+          `${String(waiting)} new-lead events wait for the hosted site's queue before Triage is on`,
+        );
       },
     });
     if (answer === 'timed_out') {
       deps.log(
-        `After ${String(drainMinutes)} minutes new-lead events still wait for staging's queue: ` +
+        `After ${String(drainMinutes)} minutes new-lead events still wait for the hosted site's queue: ` +
           'Triage is switched on anyway, and the load leads still in the queue may reach it and ' +
           'use its daily spending limit.',
       );

@@ -2,7 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { PRODUCTION_PROJECT_REF } from './demo-data-target';
+
+// Production's project as the person running the script names it (made up here).
+const PRODUCTION_PROJECT_REF = 'productionrefmadeupx';
 
 // The rehearsal's command line (G3): the demo data's target guard decides before the first query.
 // The addresses name hosts under `.invalid`, which never resolve, so even a script that tried to
@@ -54,7 +56,7 @@ describe('scripts/stock-audit-rehearsal.ts', () => {
       );
       for (const action of ['run', 'remove']) {
         refusedBeforeConnecting(
-          run({ ...production, BOS_ENVIRONMENT: 'staging' }, action),
+          run({ ...production, BOS_ENVIRONMENT: 'staging', PRODUCTION_PROJECT_REF }, action),
           /refused: DATABASE_URL names the production project/,
         );
       }

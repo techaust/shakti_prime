@@ -51,8 +51,9 @@ describe('the journeys’ test clock', () => {
       // The marker with an address that is not this machine, or none.
       { ...LOCAL, BETTER_AUTH_URL: 'https://bos.example.in' },
       { NODE_ENV: 'production', BOS_ENVIRONMENT: 'local' },
-      // The marker on Vercel.
-      { ...LOCAL, VERCEL: '1' },
+      // The marker on Amplify, under either platform variable.
+      { ...LOCAL, BOS_HOSTING: 'amplify' },
+      { ...LOCAL, AWS_LAMBDA_FUNCTION_NAME: 'shakti-prime-ssr' },
     ];
     for (const env of hosted) {
       expect(() => testClockFrom(String(SHIFT), NOW, env)).toThrow(DomainError);

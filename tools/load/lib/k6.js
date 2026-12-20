@@ -215,7 +215,7 @@ export function callAction(cookie, page, ids, name, args, options = {}) {
   return result ?? { ok: false, error: `status ${String(res.status)}` };
 }
 
-/** Sends bytes to the signed address an upload was given: the target itself, or staging's S3. */
+/** Sends bytes to the signed address an upload was given: the target itself, or preview's S3. */
 export function sendUpload(upload, body) {
   if (!allowedFollowUp(TARGET, upload.uploadUrl)) {
     fail('the upload address is neither this site nor its files bucket: refusing to send there');

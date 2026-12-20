@@ -41,16 +41,16 @@ export interface PrintRendererOptions {
 }
 
 /**
- * Where Chromium comes from (ADR 0009): on Vercel, the serverless build `@sparticuz/chromium`,
- * unpacked into the function's temporary folder on its first launch, with its recommended
- * switches and no graphics stack (a PDF needs none); everywhere else, the Chromium Playwright
- * installed on the machine (`playwright-core install chromium-headless-shell`, and the Playwright
- * image in CI). Nothing is downloaded while a document renders.
+ * Where Chromium comes from (ADR 0009): on Amplify (`BOS_HOSTING=amplify`), the serverless build
+ * `@sparticuz/chromium`, unpacked into the function's temporary folder on its first launch, with
+ * its recommended switches and no graphics stack (a PDF needs none); everywhere else, the
+ * Chromium Playwright installed on the machine (`playwright-core install chromium-headless-shell`,
+ * and the Playwright image in CI). Nothing is downloaded while a document renders.
  */
 export async function chromiumForRuntime(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<PrintRendererOptions> {
-  if (env.VERCEL !== '1') return {};
+  if (env.BOS_HOSTING !== 'amplify') return {};
   const { default: serverless } = await import('@sparticuz/chromium');
   serverless.setGraphicsMode = false;
   return { executablePath: await serverless.executablePath(), args: serverless.args };

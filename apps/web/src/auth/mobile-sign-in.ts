@@ -60,7 +60,7 @@ function cookieHeader(headers: Headers): string {
  */
 export function authHeadersFrom(incoming: Headers): Headers {
   const out = new Headers();
-  for (const name of ['x-forwarded-for', 'user-agent', 'x-vercel-id', 'x-request-id']) {
+  for (const name of ['x-forwarded-for', 'user-agent', 'x-amz-cf-id', 'x-request-id']) {
     const value = incoming.get(name);
     if (value !== null) out.set(name, value);
   }

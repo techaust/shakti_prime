@@ -83,6 +83,8 @@ COPY="$WORK/copy.dump"
 printf 'a copy' > "$COPY"
 SHA=$(sha256sum "$COPY" | cut -d' ' -f1)
 REMOTE='postgresql://postgres.abcdefghijklmnopqrst:a-remote-secret@aws-0-ap-south-1.pooler.supabase.com:5432/postgres'
+# Production's and preview's projects, as the person running a drill names them (made up here).
+export PRODUCTION_PROJECT_REF=prodprojectrefmadeup PREVIEW_PROJECT_REF=previewprojectrefmad
 
 # run <name> <args...>: runs the drill with a fresh record and call list; output in $WORK/<name>.out.
 run() {
@@ -96,7 +98,7 @@ code() { [[ $(cat "$WORK/$1.code") == "$2" ]]; }
 untouched() { [[ ! -e $STUB_CALLS ]]; }
 
 # Production, by its ref, whatever else holds; and BOS_ENVIRONMENT=production.
-ref=$(sed -n "s/^export const PRODUCTION_PROJECT_REF = '\([a-z]*\)';$/\1/p" "$ROOT/packages/db/src/backup-login.ts")
+ref=$PRODUCTION_PROJECT_REF
 RESTORE_TARGET_URL="postgresql://postgres.$ref:secret@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
   run production --copy "$COPY" --sha256 "$SHA" --scratch
 check 'production is refused by its ref' code production 2
@@ -110,6 +112,12 @@ RESTORE_TARGET_URL="postgresql://postgres.$(printf '%%%02x' "'${ref:0:1}")${ref:
 check 'production is refused percent-encoded too' contains "$WORK/production-encoded.out" 'names the production project'
 BOS_ENVIRONMENT=production RESTORE_TARGET_URL="$TEST_DB" run environment --copy "$COPY" --sha256 "$SHA"
 check 'BOS_ENVIRONMENT=production is refused' code environment 2
+# A hosted target needs production's ref named, to refuse it; a malformed one is refused.
+PRODUCTION_PROJECT_REF='' RESTORE_TARGET_URL=$REMOTE run no-ref --copy "$COPY" --sha256 "$SHA" --scratch
+check 'a hosted target without PRODUCTION_PROJECT_REF is refused' contains "$WORK/no-ref.out" 'PRODUCTION_PROJECT_REF is not set'
+check 'without PRODUCTION_PROJECT_REF: nothing connected' untouched
+PRODUCTION_PROJECT_REF='Prod-Ref' RESTORE_TARGET_URL=$TEST_DB run bad-ref --copy "$COPY" --sha256 "$SHA"
+check 'a malformed PRODUCTION_PROJECT_REF is refused' contains "$WORK/bad-ref.out" 'is not a Supabase project ref'
 
 # Another address needs --scratch, and a hosted one the certificate; settings in an address and
 # several hosts are refused.
@@ -251,7 +259,13 @@ RESTORE_TARGET_URL=$TEST_DB run pitr-empty --pitr --restore-point "$(date -u +%Y
 check 'point-in-time: a target without the BOS is refused' contains "$WORK/pitr-empty.out" 'holds none of the BOS'
 RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL=$LOCAL run same --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --source
 check 'the source may not be the target' code same 2
-RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL="${LOCAL/127.0.0.1/localhost}" run same-host --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --source
+# The same database under the local host's other name, whichever of the two .env uses.
+case $LOCAL in
+  *@localhost[:/]*) SAME=${LOCAL/@localhost/@127.0.0.1} ;;
+  *) SAME=${LOCAL/@127.0.0.1/@localhost} ;;
+esac
+check 'the local address is written under its other name' test "$SAME" != "$LOCAL"
+RESTORE_TARGET_URL=$LOCAL RESTORE_SOURCE_URL=$SAME run same-host --pitr --restore-point "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --source
 check 'the source may not be the target under another name' contains "$WORK/same-host.out" 'are the same database'
 RESTORE_TARGET_URL=$LOCAL run old-point --pitr --restore-point "$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
 check 'a restore point older than the RPO fails' contains "$WORK/old-point.md" '| 7 Recovery targets | fail |'
@@ -405,19 +419,19 @@ RESTORE_TARGET_URL=$TEST_DB RESTORE_SOURCE_URL='postgresql://app_backup:madeup/s
   run raw-source-before-hash --copy "$COPY" --sha256 "$(printf '0%.0s' {1..64})" --source
 check 'a malformed source is refused before step 1' bash -c "test ! -e '$WORK/raw-source-before-hash.md' && grep -q 'RESTORE_SOURCE_URL has an @ or a /' '$WORK/raw-source-before-hash.out'"
 
-# R2: --set-passwords never on one of the BOS's hosted projects, read from where the repository
-# names them (the migrate workflow for dev and staging).
-read -r DEV_REF STAGING_REF < <(sed -n "s/.*inputs.environment == 'dev' \&\& '\([a-z]\{20\}\)' || '\([a-z]\{20\}\)'.*/\1 \2/p" "$ROOT/.github/workflows/migrate.yml")
-check 'the dev and staging refs are read for the test' test -n "${DEV_REF:-}" -a -n "${STAGING_REF:-}"
-for ref in "$DEV_REF" "$STAGING_REF"; do
+# R2: --set-passwords never on one of the BOS's hosted projects, as PRODUCTION_PROJECT_REF and
+# PREVIEW_PROJECT_REF name them.
+for ref in "$PRODUCTION_PROJECT_REF" "$PREVIEW_PROJECT_REF"; do
   RESTORE_TARGET_URL="postgresql://postgres.$ref:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
     run set-hosted --pitr --restore-point now --scratch --set-passwords
-  check "--set-passwords is refused on the BOS's project $ref" contains "$WORK/set-hosted.out" "one of the BOS's own projects"
+  check "--set-passwords is refused on the BOS's project $ref" bash -c "grep -qF \"one of the BOS's own projects\" '$WORK/set-hosted.out' || grep -qF 'names the production project' '$WORK/set-hosted.out'"
   check "--set-passwords on $ref: nothing connected" untouched
 done
-RESTORE_TARGET_URL="postgresql://postgres.$(printf '%%%02x' "'${DEV_REF:0:1}")${DEV_REF:1}:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
+RESTORE_TARGET_URL="postgresql://postgres.$(printf '%%%02x' "'${PREVIEW_PROJECT_REF:0:1}")${PREVIEW_PROJECT_REF:1}:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres" \
   run set-hosted-encoded --pitr --restore-point now --scratch --set-passwords
-check '--set-passwords is refused on a percent-encoded dev ref' contains "$WORK/set-hosted-encoded.out" "one of the BOS's own projects"
+check '--set-passwords is refused on a percent-encoded preview ref' contains "$WORK/set-hosted-encoded.out" "one of the BOS's own projects"
+PREVIEW_PROJECT_REF='not a ref' RESTORE_TARGET_URL=$REMOTE run set-bad-preview --pitr --restore-point now --scratch --set-passwords
+check 'a malformed PREVIEW_PROJECT_REF is refused' contains "$WORK/set-bad-preview.out" 'PREVIEW_PROJECT_REF is not a Supabase project ref'
 
 # R4: in Git Bash on Windows (MSYSTEM set), psql's \password runs under winpty.
 WINPTY="$WORK/winpty-bin"

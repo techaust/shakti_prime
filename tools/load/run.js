@@ -1,9 +1,10 @@
 /* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // The load test of the BOS (docs/04-architecture-appendix/load-test.md): k6 runs this file, with
-//   LOAD_BASE_URL       the staging site or a local `next start` (anything else is refused)
+//   LOAD_BASE_URL       the preview site (https://preview.shaktiprime.com), another hosted site that
+//                       is not production, or a local `next start` (anything else is refused)
 //   LOAD_ACCOUNTS_FILE  the absolute path of the file `tools/load/seed/load-data.ts accounts` wrote
 //   LOAD_SCENARIO       ingestion (this machine only), callers, sales, import, search, or all
-//                       (several, comma-separated; on staging, all is every scenario but ingestion)
+//                       (several, comma-separated; on a hosted site, all is every scenario but ingestion)
 //   LOAD_DURATION       the run's length in minutes (10)
 //   LOAD_RUNNER         where k6 runs, in words, for the record (`a developer machine`)
 // for example: k6 run -e LOAD_BASE_URL=http://localhost:3000 -e LOAD_ACCOUNTS_FILE=$PWD/tools/load/.out/k6-input-local.json -e LOAD_SCENARIO=callers -e LOAD_DURATION=2 tools/load/run.js
@@ -41,7 +42,7 @@ const SCENARIOS = {
 
 /**
  * Ingestion runs only on this machine (the owner's decision of 30-11-2026, LT1's question 1): the
- * staging site checks every enquiry's Turnstile answer with a real secret, which no run can answer.
+ * hosted site checks every enquiry's Turnstile answer with a real secret, which no run can answer.
  */
 const LOCAL_ONLY = ['ingestion'];
 
