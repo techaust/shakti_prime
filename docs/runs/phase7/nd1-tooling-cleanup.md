@@ -153,7 +153,7 @@ The lead accepted the early check and added one change: `aws-mcp`'s sign-in. Poi
   - `docs/runbooks/hybrid.md` lines 23, 47 and 130 list "Vercel" among the cloud's absent tools: drop the word.
   - `docs/runbooks/files-setup.md` lines 12 and 23 name the user `claude-shakti`, which is deleted and no longer planned: ND3 and ND4.
   - `tools/secrets/set-aws-login.ps1` (ND3's folder) saves a `claude-shakti` access key, which `tools/pc-setup/README.md` no longer names. It is ND3's to delete or rewrite.
-  - `tools/secrets/make-vapid-keys.ps1` line 18 and `set-production-secrets.ps1` name Vercel: also ND3's.
+  - `make-vapid-keys.ps1` (in `tools/secrets`) line 18 and `set-production-secrets.ps1` name Vercel: also ND3's.
 
 **Assumptions:**
 - **`AWS_PROFILE=shakti` for `aws-mcp`:** without it, the proxy reads the default profile, which `aws login --profile shakti` does not sign in. I set the environment variable rather than add a `--profile` argument, because every AWS SDK honours `AWS_PROFILE` and I could not check the proxy's own flags offline. Whether `mcp-proxy-for-aws` accepts `aws login`'s session credentials depends on its botocore version. The trial's first `aws-mcp` start on the PC confirms it; if it fails there, `aws configure export-credentials --profile shakti` is the fallback to try.
