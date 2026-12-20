@@ -264,7 +264,8 @@ jobs:
         with:
           name: production-variables
           path: apps/web
-      # The adapter at a fixed version runs `next build` with Amplify's adapter. The commit is built
+      # Amplify's adapter, which apps/web holds at an exact version with its own dependencies
+      # in the lockfile, runs `next build`. The commit is built
       # into the server (docs/03-roadmap-appendix/new-deployment.md §3.2); the Sentry token uploads
       # the source maps to the organisation and project the environment's variables name.
       - name: Build
@@ -274,7 +275,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
-        run: npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0 build
+        run: pnpm exec adapter-nextjs build
       # One archive, so the deploy gets the build exactly as the adapter wrote it: its links and
       # file modes too, which an artifact's own zip does not keep.
       - name: Pack the build
