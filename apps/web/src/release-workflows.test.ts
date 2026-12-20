@@ -443,9 +443,18 @@ describe('the release workflow', () => {
     expect(step(deploy, 'Deploy')).toContain(
       'run: aws amplifygen3 deploy --env production --prebuilt',
     );
-    // The adapter at a fixed version, never whatever the registry has that day.
-    expect(step(build, 'Build')).toMatch(
-      /run: npx --yes @aws-amplifygen3\/adapter-nextjs@[0-9]+\.[0-9]+\.[0-9]+ build$/m,
+    // The adapter installed with the lockfile, never whatever the registry has that day.
+    expect(step(build, 'Build')).toMatch(/run: pnpm exec adapter-nextjs build$/m);
+    const commands = RELEASE.split('\n').filter((line) => !line.trimStart().startsWith('#'));
+    expect(commands.join('\n')).not.toMatch(/\bnpx\b/);
+  });
+
+  it('builds with the adapter apps/web holds at an exact version', () => {
+    const pkg = JSON.parse(read('apps/web/package.json')) as {
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.devDependencies['@aws-amplifygen3/adapter-nextjs']).toMatch(
+      /^[0-9]+\.[0-9]+\.[0-9]+$/,
     );
   });
 
