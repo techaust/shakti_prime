@@ -103,6 +103,8 @@ Each slice is built and tested now on sandboxes, test numbers and recorded paylo
 | V2 Live voice Teach and Ask | A p50 under 1.5 seconds with the Executives on production | LiveKit's settings on production, the chosen speech vendor | The owner sets the values; the Executives talk; the developer measures | [voice](../04-architecture-appendix/voice.md) §7 |
 
 ## 8. Phase 4 exit gate
+**Closed by the owner's decision on 20-12-2026** ([DECISIONS](../11-decisions.md)): its engineering items are met; the final-phase items below stay open in §9.
+
 ROADMAP §6's gate reads "pilot with 2–3 engineers on live jobs for two weeks; sync conflict cases exercised; staged rollout via EAS". The pilot and the rollout need the client's people and live accounts, so they close in the final phase, as §9 lists ([phase 4 design §11](../03-roadmap-appendix/phase4.md#11-final-phase-verification)); the engineering items close with G4 ([design §9.3](../03-roadmap-appendix/phase4.md#93-g4-phase-4-exit-pack)), whose run file is [g4-phase4-exit](../runs/phase4/g4-phase4-exit.md). Each slice's run file in `docs/runs/phase4/` says what it built and tested.
 
 | Item (ROADMAP §6, design §9.3) | Part | State | Evidence, or what it waits on |
@@ -130,6 +132,8 @@ Each slice is built and tested now on seeded data; its live step runs in the fin
 | F1–F5 | The app built with EAS, installed on the engineers' phones, push through Firebase, rolled out in stages (`apps/field/eas.json`'s `preview` and `production` profiles) | Actions 23 to 28 | The owner opens the accounts; the developer builds and submits | [field](../04-architecture-appendix/field.md), *Pilot* |
 | G4 | **The pilot** (the exit gate): 2–3 engineers and their Project Manager on live jobs for two weeks. Each day, recorded from screens and alerts that exist: the phones signed in and when each last synced (Admin › Team members › **Phones**); `field.sync_failing` and `field.uploads_pending` raised; the changes in **Changes to check** on each phone, by reason; the longest time a phone worked offline; photos that arrived without their place. The gate is met when every conflict was shown to its engineer and resolved with nothing lost | Action 30, the app on the phones (row F1–F5), action 21 | The Project Manager records each day; the owner decides with the developer | [field](../04-architecture-appendix/field.md), *Pilot*; the owner's decision in [DECISIONS](../11-decisions.md) |
 ## 10. Phase 3 exit gate
+**Closed by the owner's decision on 20-12-2026** ([DECISIONS](../11-decisions.md)): its engineering items are met; the physical audit at both sites stays open in §11.
+
 ROADMAP §5's gate reads in two parts ([phase 3 design §11](../03-roadmap-appendix/phase3.md#11-final-phase-verification)): supplier-rate isolation and the count tool proven on the rehearsal close with G3, the last wave; the physical audit at both sites closes in the final phase, as §11 lists. Each slice's run file in `docs/runs/phase3/` says what it built and tested.
 
 | Item (ROADMAP §5) | Part | State | Evidence, or what it waits on |
@@ -153,6 +157,8 @@ Each slice is built and tested now on made-up stock and test vendors; its live s
 | R3 Warranty claims | The installed base imported; one claim taken through to the supplier's settlement | The suppliers' warranty terms | The Inventory Manager; the developer imports | [STATUS](../10-status.md) |
 | H3, G3 Stock counts and the audit | **The physical stock audit at both sites reconciles with the ledger** (the exit gate's first item), counted by the client's people with the count tool and signed off per hub and company | The client's store staff; a count date | The Store Manager counts; the Inventory Manager reviews and posts; an Executive checks each difference's value on the review and approves; Accounts reads the posted count's values on the Stock movements report | [stock-audit](stock-audit.md), with the count sheets attached |
 ## 12. Phase 6 exit gate
+**Closed by the owner's decision on 20-12-2026** ([DECISIONS](../11-decisions.md)): its engineering items are met; the first live eval run waits for `ANTHROPIC_API_KEY`, set at production's set-up, and the shadow reviews and promotions stay open in §13.
+
 ROADMAP §8's gate reads in two parts ([phase 6 design §6](../03-roadmap-appendix/phase6.md#6-final-phase-verification)): the engineering part closes with G6, the last slice, and is met only by tests on `main`; the real decisions, the promotions and the Executives' sign-offs are the final phase's, slice by slice as §9 lists. Each slice's run file in `docs/runs/phase6/` says what it built and tested.
 
 | Item (ROADMAP §8) | Part | State | Evidence, or what it waits on |
@@ -180,6 +186,8 @@ Each slice is built and tested now on recorded answers and synthetic decisions; 
 | VC1 Voice Command | The Executives try Command on production, each request confirmed or discarded on its card, with a command turn's first audio within V2's budget; its live eval set green in *Agent evals* | LiveKit and the speech service on production (the Phase 2 rows V1 and V2), and the owner's `ANTHROPIC_API_KEY` | The Executives talk; the developer measures | [voice](../04-architecture-appendix/voice.md) §7 |
 
 ## 14. Phase 5 exit gate
+**Closed by the owner's decision on 20-12-2026** ([DECISIONS](../11-decisions.md)): its engineering items are met apart from two measures (ageing at 30,000 orders and the Executive's job-cost summary), which stay open follow-ups in [STATUS](../10-status.md#open-follow-ups); the final-phase items stay open in §15.
+
 ROADMAP §7's gate reads in two parts, as Phase 2's did ([phase 5 design §9.3](../03-roadmap-appendix/phase5.md#93-g5-phase-5-exit-pack), [§11](../03-roadmap-appendix/phase5.md#11-final-phase-verification)): the engineering items close with G5, the last wave; the month reconciled by Accounts and the outage on the office computer close in the final phase, slice by slice as §15 lists. Each slice's run file in `docs/runs/phase5/` says what it built and tested.
 
 | Item | Part | State | Evidence, or what it waits on |
