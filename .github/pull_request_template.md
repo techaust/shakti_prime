@@ -22,6 +22,13 @@
 - [ ] Nothing invented that the client must give (tax rates, prices, numbering, scripts, targets).
 - [ ] The summary states what was verified and how, and what was not.
 
+## Safety
+
+- [ ] No secrets, personal data or customer data in the diff (the repository is public; people named by role only)
+- [ ] Migrations: new ones only, none edited, after `main`'s last one
+- [ ] Hosted changes (AWS, Supabase, Upstash, Cloudflare, GitHub settings) have the owner's yes, or there are none
+- [ ] New packages, plugins or services have the owner's yes, or there are none
+
 ## Checks run
 
 <!-- Each check with its summary line: lint, typecheck, unit tests, security suite, build with .env aside, JavaScript budget, end-to-end, secret scan. Say what was not run. -->
@@ -29,3 +36,7 @@
 ## For the owner
 
 <!-- Decisions, hosted steps or inputs this needs from the owner or the client; "None" if nothing. -->
+
+## Not verified
+
+<!-- What wasn't run or checked, and why. "Nothing" if everything above was run. -->
