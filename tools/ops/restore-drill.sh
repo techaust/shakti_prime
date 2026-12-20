@@ -21,8 +21,10 @@
 # PGSERVICE and the like are cleared for every tool, so the address alone says where it goes.
 #
 # The target is a database on this machine, or, with --scratch, a scratch project the owner made.
-# Production's project (PRODUCTION_PROJECT_REF in packages/db/src/backup-login.ts) is refused by
-# name whatever else is given, and so is BOS_ENVIRONMENT=production. A copy goes only into a target
+# PRODUCTION_PROJECT_REF names production's Supabase project, which is refused by name whatever
+# else is given, and a target not on this machine needs it set (--set-passwords also refuses
+# PREVIEW_PROJECT_REF's project). No file of the repository names either project.
+# BOS_ENVIRONMENT=production is refused too. A copy goes only into a target
 # that holds none of the BOS's tables; --pitr needs a target that holds them.
 #
 # --source compares the restored row counts with RESTORE_SOURCE_URL's, read in read-only
@@ -47,9 +49,9 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 
 # The recovery time objective (BLUEPRINT §12, DATABASE §10): from the start to a working sign-in.
 readonly RTO_SECONDS=$((4 * 60 * 60))
-# The recovery point objective: a copy is made once a day (DATABASE §10), so up to 25 hours with
+# The recovery point objective: a copy is made every 6 hours (DATABASE §10), so up to 7 hours with
 # the hour the copy takes; with point-in-time recovery, NFR-03's 5 minutes.
-readonly RPO_MINUTES_COPY=1500
+readonly RPO_MINUTES_COPY=420
 readonly RPO_MINUTES_PITR=5
 # Rows made in the last minutes before the copy's time may belong to a transaction the copy did not
 # see yet, so the comparison with the source counts only rows made before this margin.
@@ -212,26 +214,24 @@ is_local_host() {
   case $1 in localhost | 127.0.0.1 | ::1 | '[::1]') return 0 ;; *) return 1 ;; esac
 }
 
-# Production's project ref, read from the one place that names it.
+# Production's project ref, from PRODUCTION_PROJECT_REF (empty when it is not set).
 production_ref() {
-  local ref
-  ref=$(sed -n "s/^export const PRODUCTION_PROJECT_REF = '\([a-z]\{20\}\)';$/\1/p" \
-    "$ROOT/packages/db/src/backup-login.ts" 2>/dev/null || true)
-  [[ $ref =~ ^[a-z]{20}$ ]] || refuse "production's project ref cannot be read from packages/db/src/backup-login.ts; run the script from the repository."
+  local ref=${PRODUCTION_PROJECT_REF:-}
+  [[ -z $ref || $ref =~ ^[a-z]{20}$ ]] ||
+    refuse 'PRODUCTION_PROJECT_REF is not a Supabase project ref (twenty lower-case letters).'
   printf '%s\n' "$ref"
 }
 
-# The refs of every hosted project of the BOS: production's (production_ref) and those the migrate
-# workflow names for dev and staging. Fewer than three is refused, so a moved line fails closed.
+# The refs of the BOS's hosted projects: production's (needed) and, when PREVIEW_PROJECT_REF names
+# it, preview's.
 hosted_refs() {
-  local refs
-  refs=$( {
-    production_ref
-    sed -n 's/^ *project-ref: //p' "$ROOT/.github/workflows/migrate.yml" 2> /dev/null | grep -oE '[a-z]{20}'
-  } | sort -u)
-  (($(wc -w <<< "$refs") >= 3)) ||
-    refuse "the BOS's dev and staging project refs cannot be read from .github/workflows/migrate.yml; run the script from the repository."
-  printf '%s\n' "$refs"
+  local production preview=${PREVIEW_PROJECT_REF:-}
+  production=$(production_ref) || exit 2
+  [[ -n $production ]] ||
+    refuse 'PRODUCTION_PROJECT_REF is not set: name production'"'"'s Supabase project, so the drill can refuse it.'
+  [[ -z $preview || $preview =~ ^[a-z]{20}$ ]] ||
+    refuse 'PREVIEW_PROJECT_REF is not a Supabase project ref (twenty lower-case letters).'
+  printf '%s\n' "$production" $preview
 }
 
 # Refuses an address the drill must not use; $1 names it for the message, $2 is the address.
@@ -257,11 +257,16 @@ check_target() {
   # As written and as the tools read it (they decode %xx in the user and the host).
   local decoded
   decoded=$(percent_decode "$url")
-  [[ ${url,,} != *"$ref"* && ${decoded,,} != *"$ref"* ]] ||
-    refuse 'RESTORE_TARGET_URL names the production project: a drill never restores there.'
+  if [[ -n $ref ]]; then
+    [[ ${url,,} != *"$ref"* && ${decoded,,} != *"$ref"* ]] ||
+      refuse 'RESTORE_TARGET_URL names the production project: a drill never restores there.'
+  fi
   check_address RESTORE_TARGET_URL "$url"
-  if ! is_local_host "$(url_host "$url")" && [[ $SCRATCH != yes ]]; then
-    refuse 'RESTORE_TARGET_URL is not on this machine: give --scratch when it is a scratch project made for the drill.'
+  if ! is_local_host "$(url_host "$url")"; then
+    [[ $SCRATCH == yes ]] ||
+      refuse 'RESTORE_TARGET_URL is not on this machine: give --scratch when it is a scratch project made for the drill.'
+    [[ -n $ref ]] ||
+      refuse 'PRODUCTION_PROJECT_REF is not set: name production'"'"'s Supabase project, so the drill can refuse it.'
   fi
 }
 
@@ -614,7 +619,7 @@ main() {
     decoded=$(percent_decode "$TARGET_URL")
     for ref in $refs; do
       [[ ${TARGET_URL,,} != *"$ref"* && ${decoded,,} != *"$ref"* ]] ||
-        refuse "--set-passwords sets passwords only on a scratch project made for the drill, and the target is one of the BOS's own projects (dev, staging or production)."
+        refuse "--set-passwords sets passwords only on a scratch project made for the drill, and the target is one of the BOS's own projects (production or preview)."
     done
     [[ -t 0 && -t 2 ]] || refuse '--set-passwords asks for each password at the terminal: run the drill at a terminal.'
   fi

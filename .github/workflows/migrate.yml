@@ -5,23 +5,23 @@ name: Migrate a hosted database
 # L24). The steps are the action `.github/actions/migrate-database`, which the release workflow
 # runs for production too.
 #
-# Dev and staging read repository secrets named with their suffix (`_DEV`, `_STAGING`). Production
-# runs in the GitHub environment `production` (docs/14-reviews/2026-09-audit.md M45), which holds its
-# own six secrets without a suffix. The environment's settings on GitHub are the gate
-# (docs/runbooks/deploy.md §1): its required reviewer makes the run wait for the owner's approval,
-# and its one deployment branch rule, `main`, is what keeps every other ref out, since a branch's
-# copy of this file could drop the guard below. A release (`release.yml`) migrates production on its
-# own, after checking CI and that staging ran the same migrations first. This workflow's production
-# choice is for work between releases, such as a password rotation (docs/runbooks/deploy.md §5):
-# it checks out the commit the newest release tagged, the code production runs, so it applies no
-# migration a release has not checked, never main's head.
+# Each choice runs in the GitHub environment of the same name (docs/14-reviews/2026-09-audit.md
+# M45), which holds that database's own secrets and, as its variable `SUPABASE_PROJECT_REF`, the
+# Supabase project they must reach; no project is written in this file. Production's settings on
+# GitHub are the gate (docs/runbooks/deploy.md §1): its required reviewer makes the run wait for
+# the owner's approval, and its one deployment branch rule, `main`, is what keeps every other ref
+# out, since a branch's copy of this file could drop the guard below. A release (`release.yml`)
+# migrates production on its own, after checking CI. This workflow's production choice is for work
+# between releases, such as a password rotation (docs/runbooks/deploy.md §5): it checks out the
+# commit the newest release tagged, the code production runs, so it applies no migration a release
+# has not checked, never main's head. Preview migrates to main's head.
 on:
   workflow_dispatch:
     inputs:
       environment:
         description: Which database
         type: choice
-        options: [dev, staging, production]
+        options: [preview, production]
         required: true
       seed:
         description: Seed the reference data after migrating (safe to re-run; keeps Admin edits)
@@ -52,33 +52,32 @@ jobs:
             exit 1
           fi
 
-  migrate:
-    name: Migrate ${{ inputs.environment }}
+  migrate-preview:
+    name: Migrate preview
     needs: guard
-    if: inputs.environment == 'dev' || inputs.environment == 'staging'
+    if: inputs.environment == 'preview'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Preview's own secrets and project, in its environment.
+    environment: preview
     concurrency:
-      group: migrate-${{ inputs.environment }}
+      group: migrate-preview
       cancel-in-progress: false
-    # Secret names are case-insensitive, so `_dev` reads `DATABASE_URL_MIGRATOR_DEV`.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/migrate-database
         with:
-          environment: ${{ inputs.environment }}
-          # The Supabase project each choice must reach; a secret pasted under the wrong suffix stops here.
-          project-ref: ${{ inputs.environment == 'dev' && 'pgjwtygifnwxdkzdjsup' || 'azydxxvlboivablvvojp' }}
-          secret-suffix: ${{ inputs.environment == 'dev' && '_DEV' || '_STAGING' }}
-          database-url-migrator: ${{ secrets[format('DATABASE_URL_MIGRATOR_{0}', inputs.environment)] }}
-          app-user-password: ${{ secrets[format('APP_USER_PASSWORD_{0}', inputs.environment)] }}
-          auth-service-password: ${{ secrets[format('AUTH_SERVICE_PASSWORD_{0}', inputs.environment)] }}
-          outbox-publisher-password: ${{ secrets[format('OUTBOX_PUBLISHER_PASSWORD_{0}', inputs.environment)] }}
-          database-ca-cert: ${{ secrets[format('DATABASE_CA_CERT_{0}', inputs.environment)] }}
-          app-reader-password: ${{ secrets[format('APP_READER_PASSWORD_{0}', inputs.environment)] }}
-          webhook-receiver-password: ${{ secrets[format('WEBHOOK_RECEIVER_PASSWORD_{0}', inputs.environment)] }}
+          environment: preview
+          project-ref: ${{ vars.SUPABASE_PROJECT_REF }}
+          database-url-migrator: ${{ secrets.DATABASE_URL_MIGRATOR }}
+          app-user-password: ${{ secrets.APP_USER_PASSWORD }}
+          auth-service-password: ${{ secrets.AUTH_SERVICE_PASSWORD }}
+          outbox-publisher-password: ${{ secrets.OUTBOX_PUBLISHER_PASSWORD }}
+          database-ca-cert: ${{ secrets.DATABASE_CA_CERT }}
+          app-reader-password: ${{ secrets.APP_READER_PASSWORD }}
+          webhook-receiver-password: ${{ secrets.WEBHOOK_RECEIVER_PASSWORD }}
           seed: ${{ inputs.seed }}
           rotate-passwords: ${{ inputs.rotate_passwords }}
 
@@ -89,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The owner approves the run (the environment's required reviewer), the environment's branch
-    # rule admits main alone, and the environment's own secrets reach this job alone.
+    # rule admits main alone, and the environment's own secrets and variables reach this job alone.
     environment: production
     # One production change at a time: the release workflow uses the same group.
     concurrency:
@@ -125,7 +124,7 @@ jobs:
       - uses: ./.github/actions/migrate-database
         with:
           environment: production
-          project-ref: ifnoytyhnedgiyhxxhhu
+          project-ref: ${{ vars.SUPABASE_PROJECT_REF }}
           database-url-migrator: ${{ secrets.DATABASE_URL_MIGRATOR }}
           app-user-password: ${{ secrets.APP_USER_PASSWORD }}
           auth-service-password: ${{ secrets.AUTH_SERVICE_PASSWORD }}

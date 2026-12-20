@@ -8,12 +8,12 @@
       "developmentClient": true,
       "distribution": "internal",
       "android": { "buildType": "apk", "gradleCommand": ":app:assembleDebug" },
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://shakti-prime-dev.vercel.app/api/v1" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "http://10.0.2.2:3000/api/v1" }
     },
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://shakti-prime-staging.vercel.app/api/v1" }
+      "env": { "EXPO_PUBLIC_API_BASE_URL": "https://preview.shaktiprime.com/api/v1" }
     },
     "production": {
       "autoIncrement": true,

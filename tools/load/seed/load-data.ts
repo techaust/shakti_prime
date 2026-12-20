@@ -1,5 +1,6 @@
 // The load test's data (docs/04-architecture-appendix/load-test.md §3), on a database on this
-// machine or the staging project only, never production. From the repository root:
+// machine or a hosted project that is not production (preview's; its BOS_ENVIRONMENT is staging)
+// only. From the repository root:
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts prepare [options]
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts volume [options]
 //   pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts accounts [options]
@@ -8,10 +9,11 @@
 // run again, it changes only what is missing. `volume` adds website enquiries and imported lead
 // lists up to the numbers given. `accounts` signs every load account in afresh and writes the file
 // k6 reads (`tools/load/.out/k6-input-<local|staging>.json`), good for 12 hours of idleness.
-// Options: --email-domain <domain> (example.com), --staging-ref <project ref> (staging only),
+// Options: --email-domain <domain> (example.com), --staging-ref <project ref> (a hosted
+// project only),
 // --callers <n> (100), --converters <n> (8), --sized-leads <n> (20), and for `volume`
-// --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long, on
-// staging, the seed waits for the queue to deliver the volume's events before Triage is on again).
+// --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long, on a
+// hosted project, the seed waits for the queue to deliver the volume's events before Triage is on again).
 // LOAD_TEST_PASSWORD is the load accounts' password, which this command sets and signs in with;
 // it is never written down. Every write is a domain command, as the first Executive, a load
 // account or the platform, as the app itself would make it.
@@ -22,7 +24,7 @@
 import { defaultAuthDeps } from '../../../apps/web/src/auth/deps';
 import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
 import { DemoTargetRefused, demoTarget } from '../../../apps/web/scripts/demo-data-target';
-import { checkTarget, TargetRefused } from '../lib/target';
+import { checkTarget, PREVIEW_FILES_BUCKET, TargetRefused } from '../lib/target';
 import { actor, loadAuth } from './auth';
 import { prepareCatalogue, prepareConverters } from './fixtures';
 import { prepareKeys, writeK6Input } from './keys';
@@ -61,14 +63,12 @@ if (action !== 'prepare' && action !== 'volume' && action !== 'accounts') {
 }
 
 // Where the data may go: the demo data loader's rule for the database (a database on this machine,
-// or the staging project named with --staging-ref, never production), and the k6 scripts' rule for
-// the site the sessions are for (BETTER_AUTH_URL: a local server or the staging site).
+// or the hosted project named with --staging-ref, the preview environment's or another that is not
+// production), and the k6 scripts' rule for the site the sessions are for (BETTER_AUTH_URL: a local
+// server or a hosted site that is not production).
 let kind: 'local' | 'staging';
 let origin: string;
 
-/** Staging's Supabase project (migrate.yml) and its files bucket (`infra/aws/files.yaml`). */
-const STAGING_PROJECT_REF = 'azydxxvlboivablvvojp';
-const STAGING_FILES_BUCKET = 'shakti-prime-staging-files';
 try {
   const database = demoTarget(process.env, arg('staging-ref'));
   const site = checkTarget(process.env.BETTER_AUTH_URL);
@@ -78,14 +78,12 @@ try {
   kind = site.kind;
   origin = site.origin;
   if (kind === 'staging') {
-    // Staging is one project and one files bucket, named here, so a `.env` that mixes another
-    // environment's database or bucket with staging's site is refused (review finding 7).
-    if (arg('staging-ref') !== STAGING_PROJECT_REF) {
-      throw new TargetRefused(`--staging-ref must be staging's project, ${STAGING_PROJECT_REF}.`);
-    }
-    if (process.env.FILES_BUCKET !== STAGING_FILES_BUCKET) {
+    // Every database address is on the project named with --staging-ref (demoTarget), and the
+    // files bucket is the preview environment's, the one the scripts may upload to, so a `.env`
+    // that mixes another environment's bucket in is refused (review finding 7).
+    if (process.env.FILES_BUCKET !== PREVIEW_FILES_BUCKET) {
       throw new TargetRefused(
-        `FILES_BUCKET must be staging's bucket, ${STAGING_FILES_BUCKET}, so the import's list goes there.`,
+        `FILES_BUCKET must be the preview environment's bucket, ${PREVIEW_FILES_BUCKET}, so the import's list goes there.`,
       );
     }
   }
@@ -112,7 +110,7 @@ if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(em
 
 if (kind === 'local') {
   // On this machine the breached-password range service is not asked, as the end-to-end seed does
-  // not ask it: the run never depends on the network. Staging asks it as the site does.
+  // not ask it: the run never depends on the network. A hosted site asks it as the site does.
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
