@@ -1,0 +1,60 @@
+name: Bug
+description: Something in the web app, field app, voice agent or Tally connector doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public. Leave out passwords, keys, tokens, customer names, phone numbers, Aadhaar or other ID numbers, and any other personal or customer data. Security problems go to private reporting instead (see SECURITY.md).
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Web app (BOS screens)
+        - Public website
+        - Field app
+        - Voice agent
+        - Tally connector
+        - API, webhooks or jobs
+        - Printed documents
+        - Repository, CI or releases
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Production
+        - Local
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirement IDs
+      description: The docs/02-prd.md IDs this touches, if known.
+      placeholder: CRM-07
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs or screenshots
+      description: With any personal or customer data removed.
