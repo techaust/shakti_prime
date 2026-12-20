@@ -21,7 +21,7 @@ As [accounts](../runbooks/accounts.md#productions-stack-and-monthly-budget) list
 | Database | Supabase Pro in Mumbai, one project per environment that exists; the trial's on the organisation's Free plan |
 | Secrets | one Secrets Manager secret per Amplify environment, `shakti-prime/<amplify environment>/app` ([ADR 0023](../adr/0023-secrets-manager-and-the-execution-role.md)) |
 | AWS access at run time | the environment's execution role `shakti-prime-app-<amplify environment>`, permissions mode `full`; no IAM user, no access key |
-| Deploys | the workflow `release.yml` only, through the role `shakti-prime-github-deploy` (GitHub OpenID Connect) |
+| Deploys | production: the workflow `release.yml` only, through the role `shakti-prime-github-deploy` (GitHub OpenID Connect); preview: the owner from the PC, signed in as `shakti` ([DEPLOY §2](../runbooks/deploy.md#2-every-deploy)) |
 | Files | `infra/aws/files.yaml` as today, with its bucket and key policies naming the execution role |
 | Database copy | `infra/aws/backups.yaml`, every 6 hours, kept about 24 hours |
 | Queues, cache | Upstash QStash and Redis, as today |
@@ -94,14 +94,11 @@ No `backend` block: Supabase is the database, and a `backend` block would make A
 `backups.yaml`'s schedule becomes `cron(23 0/6 * * ? *)` (00:23, 06:23, 12:23 and 18:23 UTC), each copy kept about 24 hours as today. The Supabase project's reference becomes a stack parameter, never a literal; `packages/db/src/backup-login.ts` reads it from its caller. `docs/05-database.md` §10 and INCIDENTS §6 say "the newest copy" within 7 hours, no longer 25.
 
 ## 4. The release
-`release.yml`, started and approved by the owner, as today; the job that changes production runs in the GitHub environment `production`.
-1. **Check:** CI passed on `main`'s commit.
-2. **Migrate:** `.github/actions/migrate-database` against production's Supabase project, whose reference is the environment's variable `SUPABASE_PROJECT_REF` (no literal in the workflow).
-3. **Sign in to AWS:** `aws-actions/configure-aws-credentials`, pinned by commit, with the role in the environment's variable `AWS_DEPLOY_ROLE_ARN`, region `ap-south-1`; `id-token: write` on this job only.
-4. **The AWS CLI:** version 2.39.4 or later, installed from AWS's archive with its signature checked, since the runner's own may be older.
-5. **Build:** `pnpm install --frozen-lockfile`; in `apps/web`, `aws amplifygen3 var download --env production`; then `npx @aws-amplifygen3/adapter-nextjs` with `BOS_COMMIT_SHA` and, for source maps, the environment's secret `SENTRY_AUTH_TOKEN`.
-6. **Deploy:** `aws amplifygen3 deploy --env production --prebuilt`, under a fixed `concurrency` group with `cancel-in-progress: false`.
-7. **Tag and wait:** tag the commit `release-<run number>`; wait up to 20 minutes for `https://shaktiprime.com/api/v1/health` to name the commit and `/api/v1/ready` to answer ready; a failure says to roll back in Amplify (INCIDENTS).
+`release.yml`, started and approved by the owner, in four jobs one after another, under one workflow-level `concurrency` group, `production`, with `cancel-in-progress: false`. Every job after the first runs in the GitHub environment `production`, and only the two that run no package code may ask for GitHub's OpenID Connect token (`id-token: write`), so no installed package can take the deploy role; the build needs no database, so production is migrated only once the build exists (the lead's call on [ND3's review](../runs/phase7/nd3-release-and-infra.md#review), M2 and M4).
+1. **Check:** CI passed on `main`'s commit; no environment, no secret.
+2. **Variables:** `main` is still the commit; sign in to AWS with `aws-actions/configure-aws-credentials`, pinned by commit, with the role in the environment's variable `AWS_DEPLOY_ROLE_ARN`, region `ap-south-1`; the AWS CLI 2.39.4 or later, installed from AWS's archive with its signature checked, since the runner's own may be older; `aws amplifygen3 var download --env production` in `apps/web`, the downloaded file kept for the build. No `pnpm`, `npx` or package of the repository runs in this job.
+3. **Build, then migrate** (no `id-token`): `pnpm install --frozen-lockfile`; the kept variables; `npx @aws-amplifygen3/adapter-nextjs` with `BOS_COMMIT_SHA` and, for source maps, the environment's secret `SENTRY_AUTH_TOKEN`; the build kept for the deploy; then, last, `.github/actions/migrate-database` against production's Supabase project, whose reference is the environment's variable `SUPABASE_PROJECT_REF` (no literal in the workflow). A failed install or build leaves the database as it was.
+4. **Deploy:** sign in to AWS again and the same checked CLI; `aws amplifygen3 deploy --env production --prebuilt` on the kept build, with no package of the repository run; tag the commit `release-<run number>`; wait up to 20 minutes for `https://shaktiprime.com/api/v1/health` to name the commit and `/api/v1/health/ready` to answer ready; a failure says to roll back in Amplify (INCIDENTS).
 
 `migrate.yml` keeps its manual start and its approval, with the choices `production` and `preview`. `load-test.yml` takes the site's address from an input, so it runs against `preview` once one exists. `apps/web/vercel.json` and `apps/web/scripts/vercel-ignore.ts` go: nothing deploys outside the release.
 
@@ -118,6 +115,7 @@ After ND2 and ND3 merge, each step on the owner's go-ahead (the handover's §4):
 | Visitor's address | what `X-Forwarded-For` holds, written down; ND6 follows only if it is a chain |
 | Marker | whether `AWS_LAMBDA_FUNCTION_NAME` is set at run time |
 | Build | the vCPU-hours of one build and the deploy's time |
+| Deploy again | production's current deployment starts again with a changed secret, without a new build; if Amplify has no such action, a follow-up gives the release a way to deploy a `release-*` tag's build again |
 
 The trial app is deleted on the owner's yes afterwards. Production waits for its own go-ahead, on Pro.
 

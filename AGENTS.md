@@ -35,7 +35,7 @@ tools/copy-lint       the product-copy lint run in CI
 tools/integration     slice integration scripts, the cloud setup script and the document link check
 tools/pc-setup        setting up a new PC, with Claude's memory and settings to bring back
 tools/secrets         the owner's hidden-prompt scripts for secrets
-infra/aws             the AWS file storage stack and production's backup stack (CloudFormation)
+infra/aws             the AWS file storage stack, the app stack (execution role, secret, deploy role) and production's backup stack (CloudFormation)
 docs/                 the numbered documents (docs/00-start-here.md is the guide), ADRs, runbooks, the Phase 1 run files
 .claude/              the project's skills, agents, session-start hooks and tooling list
 .github/              CI, merge-on-green, checks-ok lapse, migrate, release and audit workflows, the migrate action; the pull-request template

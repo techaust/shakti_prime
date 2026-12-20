@@ -9,7 +9,7 @@ The decisions that govern day-to-day work now, each with its row below:
 - **The push of 01-12 to 07-12-2026:** every remaining engineering slice of Phases 3 to 7, the exit packs last; seats 1 to 4 every day on protocol v2.1 (briefs, builds, reviews, fix rounds, integration prep with the journeys and baselines, ahead-preps); at most 8 slices built and unmerged; the budget gate per account (01-12-2026).
 - **Session phrases:** the owner starts each day with "start the day" and ends it with "end the day" (07-10-2026).
 - **Merging:** every pull request merges itself when CI passes; nobody merges by hand or pushes to `main` (27-09-2026).
-- **Hosted environments:** none. Every deployment is deleted, and new deployments start from nothing on the stack and in the accounts the owner chooses first; only the domain and SES's mail identity are kept; no standing go-ahead is in force, and everything hosted asks the owner first (17-12-2026).
+- **Hosted environments:** none yet. Every deployment of the previous stack is deleted, and the new deployment is stack A (19-12-2026, [the design](03-roadmap-appendix/new-deployment.md)), with the environments `production` and `preview`; only the domain and SES's mail identity are kept; no standing go-ahead is in force, and everything hosted asks the owner first (17-12-2026).
 - **Product:** English on every screen; prices only from Price Master tiers, with no discounts; agents are never Automatic in Phase 1 (27-09-2026, 26-09-2026, 05-10-2026).
 - **Repository:** public while development continues; made private by the owner afterwards, with GitHub Pro from that moment (06-10-2026, 15-10-2026).
 - **Production:** once it exists again, at `https://shaktiprime.com`, deployed only by a release the owner approves (15-10-2026).

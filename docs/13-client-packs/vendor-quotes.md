@@ -53,15 +53,15 @@ Each request is one letter in this form, with the vendor's lines from §3 filled
 
 ## 3. Quote requests
 
-### 3.1 Vercel — web hosting
-- **Used for:** the web app and its server functions, pinned to the Mumbai region (`bom1`), with preview deployments for every change.
-- **Plan to quote:** Pro, 2 to 3 seats.
-- **Ask:** that functions can be pinned to Mumbai on Pro; the included function time, data transfer and build minutes, and the price beyond them; spend limits and alerts; where logs are kept and for how long; the data processing agreement.
-- **Blueprint estimate:** US$40–60 a month.
+### 3.1 AWS Amplify Hosting — web hosting
+- **Used for:** the web app and its worker routes, in the Mumbai region (`ap-south-1`), with two environments, preview and production, built elsewhere and deployed from the command line; its secrets are kept in AWS Secrets Manager. AWS bills it with §3.4.
+- **Plan to quote:** Basic until go-live; Pro before the group's staff use it, with overage on and a cap.
+- **Ask:** the included requests, compute time and data transfer, and the price beyond them; how the overage cap and spend alerts are set; where the app's logs are kept and for how long; that the app and its logs stay in Mumbai; the data processing agreement.
+- **Blueprint estimate:** US$20–31 a month: Pro, with overage capped at US$10, and one secret in AWS Secrets Manager.
 
 ### 3.2 Supabase — database
-- **Used for:** the main database (Postgres 17 with row-level security and the standard extensions for name search, scheduled jobs and AI search), private realtime channels for live updates, in the Mumbai region. Three projects: development, staging and production.
-- **Plan to quote:** Pro, with Medium or Large compute for production, smaller compute for development and staging, and point-in-time recovery on production.
+- **Used for:** the main database (Postgres 17 with row-level security and the standard extensions for name search, scheduled jobs and AI search), private realtime channels for live updates, in the Mumbai region. Two projects: preview and production.
+- **Plan to quote:** Pro, with Medium or Large compute for production, smaller compute for preview, and point-in-time recovery on production.
 - **Ask:** the compute add-on prices; the point-in-time recovery price for a 7-day window; branching for previews; realtime limits at 100 concurrent users; that all data and backups stay in Mumbai; how the Data API can be switched off; the data processing agreement and security reports.
 - **Blueprint estimate:** US$200–350 a month.
 
@@ -138,7 +138,7 @@ Fill the "Quoted" columns as quotes arrive. Figures are monthly at full volume, 
 
 | # | Line | Blueprint low | Blueprint high | Quoted (vendor currency) | Quoted in ₹ | Notes |
 |---|---|---|---|---|---|---|
-| 1 | Vercel Pro (2–3 seats) | US$40 (₹3,400) | US$60 (₹5,000) | | | |
+| 1 | AWS Amplify Hosting Pro and Secrets Manager | US$20 (₹1,700) | US$31 (₹2,600) | | | |
 | 2 | Supabase Pro, compute and point-in-time recovery | US$200 (₹16,800) | US$350 (₹29,400) | | | |
 | 3 | Upstash QStash, Workflow, Redis | US$20 (₹1,700) | US$60 (₹5,000) | | | |
 | 4 | AWS S3, KMS, transfer, SES | US$15 (₹1,300) | US$40 (₹3,400) | | | |
@@ -169,7 +169,6 @@ Fill the "Quoted" columns as quotes arrive. Figures are monthly at full volume, 
 ## 5. Tracking
 | Vendor | Request approved by owner | Sent on | Sent by | Quote received on | Data processing agreement signed | Account in the group's name |
 |---|---|---|---|---|---|---|
-| Vercel | | | | | | |
 | Supabase | | | | | | |
 | Upstash | | | | | | |
 | AWS | | | | | | |

@@ -66,7 +66,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
   - Dependabot stops rebasing a pull request once another account has pushed to it; it still merges on green, and `@dependabot recreate` starts it afresh.
 
 ## 9. Hosted environments
-There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17-12-2026). After a merge nothing hosted is migrated or checked, and a slice is finished once CI on `main` is green. New deployments start from nothing on the stack the owner chooses; this section is written again with them.
+There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17-12-2026). After a merge nothing hosted is migrated or checked, and a slice is finished once CI on `main` is green. The new deployment is stack A, with the environments `preview` and `production` ([DEPLOY](deploy.md)); once it exists, preview is migrated after a merge on the owner's go-ahead for each run (the `migrate-hosted` skill, [DEPLOY §2](deploy.md#2-every-deploy)), and production changes only by a release the owner approves.
 
 ## 10. Lessons
 Each is a rule that a past slice earned.
@@ -109,7 +109,7 @@ Each is a rule that a past slice earned.
 
 - A worktree made by hand, not by `setup-worktree.sh`, needs the slot's app port in `BETTER_AUTH_URL` and `E2E_BASE_URL` (uploads are signed for `BETTER_AUTH_URL`) and every key of `.env.example` as it is after taking `main`: fill `.env` again after the merge (E1 and K2, 13-11-2026).
 - A run stopped while the build step had `.env` aside (an app restart, a stopped task) leaves the worktree without it: put `<log>.env-aside` back before the next run (13-11-2026).
-- Every slice of a wave that adds a platform-only key redefines `app.platform_only_permissions()`; at each slice's integration its definition takes every key of `main`'s latest, and the live function is read back on dev and staging after the migration (P5, E1, K2, 13-11-2026).
+- Every slice of a wave that adds a platform-only key redefines `app.platform_only_permissions()`; at each slice's integration its definition takes every key of `main`'s latest, and the live function is read back on each hosted environment after its migration (P5, E1, K2, 13-11-2026).
 
 **Branches and secrets**
 - Never force-push or delete a remote branch, and never leave a key-like literal in a test: the rules and their reasons are in [CLAUDE.md](../../CLAUDE.md#secret-scan-and-dependencies). Rewritten work goes up under a fresh branch name (`feat/c3-pipelines-r2`).
