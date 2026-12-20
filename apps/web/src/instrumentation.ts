@@ -7,8 +7,9 @@ function sentryOn(): boolean {
 }
 
 /**
- * Runs once when a server instance starts. A hosted deployment with an unsafe configuration
- * refuses to start here, before it serves anything (AUDIT M8), instead of on the first sign-in.
+ * Runs once when a server instance starts. A hosted deployment first loads its secrets from
+ * Secrets Manager (ADR 0023), then refuses to start, before it serves anything, when a secret
+ * cannot be loaded or the configuration is unsafe (AUDIT M8), instead of on the first sign-in.
  * Sentry starts here on the server and the edge when `SENTRY_DSN` is set
  * (docs/03-roadmap-appendix/phase1.md §5.2); without it the SDK is never loaded.
  */
@@ -16,7 +17,17 @@ export async function register(): Promise<void> {
   const runtime = process.env.NEXT_RUNTIME;
   if (runtime === 'nodejs') {
     const { assertProductionConfig, hostedRuntime } = await import('./auth/deps');
-    if (hostedRuntime()) assertProductionConfig();
+    if (hostedRuntime()) {
+      const [{ loadHostedSecrets }, { readSecretsManager }, { logger }] = await Promise.all([
+        import('./config/hosted-secrets'),
+        import('./config/secrets-manager-read'),
+        import('./log'),
+      ]);
+      const loaded = await loadHostedSecrets(process.env, readSecretsManager);
+      // The count only: never a name with its value, never a value.
+      logger.log('info', 'config.secrets_loaded', { count: loaded });
+      assertProductionConfig();
+    }
   }
   if ((runtime === 'nodejs' || runtime === 'edge') && sentryOn()) {
     const { startServerSentry } = await import('./observability/sentry-server');

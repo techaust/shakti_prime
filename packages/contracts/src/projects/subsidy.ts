@@ -48,7 +48,7 @@ export const SanctionedLoadKwSchema = z
   .string()
   .trim()
   .regex(/^\d{1,6}(\.\d{1,2})?$/)
-  .refine((v) => Number(v) > 0, { message: 'above zero' });
+  .refine((v) => Number(v) > 0, { error: 'above zero' });
 export type SanctionedLoadKw = z.infer<typeof SanctionedLoadKwSchema>;
 
 /** A reference typed from the portal or the bill: letters, digits and `-`, `/`, no spaces. */

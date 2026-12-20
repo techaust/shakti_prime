@@ -1,0 +1,24 @@
+// The web app on AWS Amplify (docs/03-roadmap-appendix/new-deployment.md §3.8, ADR 0022).
+//
+// There is no `backend` block on purpose: Supabase is the database, and a `backend` block would
+// make Amplify create a backend of its own. The secrets come from Secrets Manager when an instance
+// starts (ADR 0023), never from here.
+//
+// The release builds in GitHub Actions and deploys the prebuilt output (the design's §4), so
+// Amplify never runs `install`; the step is here for a build Amplify would run itself. Node 24 is
+// `.node-version`'s, and pnpm's `allowBuilds` is in `pnpm-workspace.yaml`.
+//
+// Strict JSON apart from these comments, with no trailing comma, as the design writes it, so any
+// reader of the file takes it; Prettier would add the commas the repository's own files use.
+// prettier-ignore
+{
+  "name": "shakti-prime",
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  // The two Amplify environments; their plain variables are set on Amplify, and listed in
+  // `AMPLIFY_VARIABLES` (src/config/hosted-secrets.ts).
+  "env": { "production": {}, "preview": {} }
+}

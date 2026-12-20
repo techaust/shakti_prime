@@ -91,10 +91,10 @@ const Day = z.iso.date();
 export const ShadowSampleInput = z
   .object({ entityId: EntityIdSchema, from: Day, to: Day })
   .strict()
-  .refine((i) => i.from <= i.to, { path: ['to'], message: 'period_reversed' })
+  .refine((i) => i.from <= i.to, { path: ['to'], error: 'period_reversed' })
   .refine(
     (i) => Date.parse(i.to) - Date.parse(i.from) <= (SHADOW_REPORT_MAX_DAYS - 1) * 86_400_000,
-    { path: ['from'], message: 'period_too_long' },
+    { path: ['from'], error: 'period_too_long' },
   );
 export type ShadowSampleInput = z.infer<typeof ShadowSampleInput>;
 

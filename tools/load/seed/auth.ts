@@ -51,7 +51,7 @@ export interface LoadAuth {
 
 /**
  * The auth instance of the load seed. Cookies are made as a production build makes them (the
- * `__Host-` session cookie), since the server they are for is a `next start` or the staging site;
+ * `__Host-` session cookie), since the server they are for is a `next start` or a hosted site;
  * mail is caught in memory, so no set-password link is ever sent to a load account's address.
  */
 export function loadAuth(deps: AuthDeps): LoadAuth {

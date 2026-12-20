@@ -35,7 +35,7 @@ tools/copy-lint       the product-copy lint run in CI
 tools/integration     slice integration scripts, the cloud setup script and the document link check
 tools/pc-setup        setting up a new PC, with Claude's memory and settings to bring back
 tools/secrets         the owner's hidden-prompt scripts for secrets
-infra/aws             the AWS file storage stack and production's backup stack (CloudFormation)
+infra/aws             the AWS file storage stack, the app stack (execution role, secret, deploy role) and production's backup stack (CloudFormation)
 docs/                 the numbered documents (docs/00-start-here.md is the guide), ADRs, runbooks, the Phase 1 run files
 .claude/              the project's skills, agents, session-start hooks and tooling list
 .github/              CI, merge-on-green, checks-ok lapse, migrate, release and audit workflows, the migrate action; the pull-request template
@@ -220,7 +220,7 @@ Tests live next to the code (`*.test.ts`, `*.test.tsx` for components) except th
 ## 8. Git and pull requests
 - Branches: `feat/<area>-<short-name>`, `fix/<area>-<short-name>`, `docs/<name>`, `spike/<name>`, `chore/<name>`, `phase-<n>/<name>`.
 - Conventional commits: `feat(sales): confirm sales order command`. One logical change per commit.
-- PR description: the [pull-request template](.github/pull_request_template.md) (what it changes, migrations, the definition of done of §10, the checks run, what the owner must do), with screenshots for UI.
+- PR description: the [pull-request template](.github/pull_request_template.md) (what it changes, migrations, the definition of done of §10, the safety checks, the checks run, what the owner must do and what was not verified), with screenshots for UI.
 - Merging: `.github/workflows/automerge.yml` merges a PR into `main` with a merge commit once CI passes on its latest commit with the `main` it merges onto (when `main` has moved, the workflow takes `main` into the branch and tests it again), when the PR is open, not a draft, from this repository, not labelled `hold`, and by the owner or a Dependabot minor or patch bump, and, when it touches an agent's eval path (`EVAL_PATHS`), once an *Agent evals* run on its tested commit has passed; it then deletes the branch and runs CI on `main`. Nobody pushes to `main` directly or merges by hand, a slice branches from `main` after the previous PR has merged, and a Dependabot major waits for the owner's review.
 - Changes to the checks: a PR that changes `.github/`, any `turbo.json`, a vitest or Playwright config, `eslint.config.mjs`, `.gitleaksignore`, `pnpm-workspace.yaml`, `js-budget.json`, `lighthouserc.json`, an agent's prompt (`packages/domain/src/ai/**/prompt.ts`), its eval or injection set (`packages/domain/tests/fixtures/*-sets.ts`), `agent-defaults.ts`, `provider.ts` or `models.ts` of `packages/domain/src/ai`, a live eval script (`packages/domain/scripts/eval-*.ts`) or the `scripts` of a `package.json` runs CI as usual but merges itself only after the owner adds the label `checks-ok`, which a later push takes off unless it only took `main` into the branch, without a conflict, for every checks file (and every `scripts` key) the PR changes; every other PR still merges itself on green ([DECISIONS](docs/11-decisions.md)). Only the owner adds `checks-ok`, never the lead session or an agent.
 - Never commit secrets, `.env*` files, production data or recordings. A gitleaks secret scan over the history and `pnpm audit` run in CI.
@@ -240,7 +240,7 @@ A task is done when every line that applies to it holds. This is the one definit
 - [ ] Every new table: RLS enabled, forced and failing closed; in its `*_TABLES` list with a fixture row per company and a rule in the role × company matrix; `app_reader` on its select policy and its select grant; `NARROWER` and `enum-sync` where they apply (§6).
 - [ ] Every new command: denied, wrong-company and happy-path tests on real Postgres; every `auditFields` key labelled in `apps/web/src/screens/audit.ts`; a restricted command's input in the agent refusal sweep (§5).
 - [ ] The tests of §7 pass locally and in CI, the security suite included, run on the local Postgres.
-- [ ] Migrations apply cleanly on a fresh database, and, once staging holds data worth keeping, on a copy of staging ([DATABASE §8](docs/05-database.md#8-migrations) step 5).
+- [ ] Migrations apply cleanly on a fresh database ([DATABASE §8](docs/05-database.md#8-migrations) step 5); nothing is deployed (DECISIONS, 17-12-2026), so the local Postgres and CI's fresh databases are the only ones a migration meets.
 - [ ] Every user-facing word is final plain language in `apps/web/messages/en.json` (English on screen, Hinglish only in the spoken channels), and `pnpm copy-lint` passes.
 - [ ] New or changed screens: an end-to-end journey with axe; Linux screenshot baselines made on a fresh database; the JavaScript budget per page holds.
 - [ ] New lists and searches: `EXPLAIN (ANALYZE)` evidence under RLS.

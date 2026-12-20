@@ -4,8 +4,8 @@ import { hostedRuntime, productionConfigProblems } from './deps';
 // Values shaped like real ones; none of them is a real credential.
 const GOOD: NodeJS.ProcessEnv = {
   NODE_ENV: 'production',
-  // Each environment's own Vercel project serves `main` as Vercel's production target.
-  VERCEL_ENV: 'production',
+  // Every Amplify environment sets the plain hosted marker (new-deployment.md §3.1).
+  BOS_HOSTING: 'amplify',
   BOS_ENVIRONMENT: 'staging',
   BETTER_AUTH_SECRET: 'a private value of forty characters okay',
   BETTER_AUTH_URL: 'https://bos.example.in',
@@ -88,10 +88,13 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     expect(productionConfigProblems({ ...GOOD, ...change })).toHaveLength(1);
   });
 
-  it('accepts the log mailer on dev and staging, on any Vercel target', () => {
+  it('accepts the log mailer on dev and staging, under either hosted marker', () => {
     for (const BOS_ENVIRONMENT of ['dev', 'staging']) {
-      for (const VERCEL_ENV of ['production', 'preview']) {
-        expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT, VERCEL_ENV })).toEqual([]);
+      for (const marker of [
+        {},
+        { BOS_HOSTING: '', AWS_LAMBDA_FUNCTION_NAME: 'shakti-prime-ssr' },
+      ]) {
+        expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT, ...marker })).toEqual([]);
       }
     }
   });
@@ -226,7 +229,7 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
 });
 
 describe('productionConfigProblems for production (G1)', () => {
-  /** Production as its Vercel project is set up: SES from the verified sender, and Sentry. */
+  /** Production as its Amplify environment is set up: SES from the verified sender, and Sentry. */
   const PRODUCTION: NodeJS.ProcessEnv = {
     ...GOOD,
     BOS_ENVIRONMENT: 'production',
@@ -332,7 +335,7 @@ describe('hostedRuntime', () => {
     expect(hostedRuntime({ NODE_ENV: 'development' })).toBe(false);
   });
 
-  it('is false only for a local production build that runs on this machine, never on Vercel', () => {
+  it('is false only for a local production build that runs on this machine, never on Amplify', () => {
     const local: NodeJS.ProcessEnv = { NODE_ENV: 'production', BOS_ENVIRONMENT: 'local' };
     for (const url of ['http://localhost:3031', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
       expect(hostedRuntime({ ...local, BETTER_AUTH_URL: url })).toBe(false);
@@ -348,8 +351,16 @@ describe('hostedRuntime', () => {
       expect(hostedRuntime({ ...local, BETTER_AUTH_URL: url })).toBe(true);
     }
     expect(hostedRuntime(local)).toBe(true);
-    expect(hostedRuntime({ ...local, BETTER_AUTH_URL: 'http://localhost:3031', VERCEL: '1' })).toBe(
+    // Either platform marker, set and not empty, makes the runtime hosted whatever the address.
+    const onThisMachine = { ...local, BETTER_AUTH_URL: 'http://localhost:3031' };
+    expect(hostedRuntime({ ...onThisMachine, BOS_HOSTING: 'amplify' })).toBe(true);
+    expect(hostedRuntime({ ...onThisMachine, BOS_HOSTING: 'anything' })).toBe(true);
+    expect(hostedRuntime({ ...onThisMachine, AWS_LAMBDA_FUNCTION_NAME: 'shakti-prime-ssr' })).toBe(
       true,
+    );
+    // An empty marker is no marker: the local build keeps its marker.
+    expect(hostedRuntime({ ...onThisMachine, BOS_HOSTING: '', AWS_LAMBDA_FUNCTION_NAME: '' })).toBe(
+      false,
     );
     expect(
       hostedRuntime({
@@ -367,10 +378,24 @@ describe('hostedRuntime', () => {
     ).toBe(true);
   });
 
-  it('refuses to start on Vercel with the local marker', () => {
-    const env = { ...GOOD, BOS_ENVIRONMENT: 'local', VERCEL: '1' };
+  it.each([
+    ['BOS_HOSTING', { BOS_HOSTING: 'amplify' }],
+    ['AWS_LAMBDA_FUNCTION_NAME', { BOS_HOSTING: undefined, AWS_LAMBDA_FUNCTION_NAME: 'ssr' }],
+  ])('refuses to start on Amplify with the local marker, under %s', (_name, marker) => {
+    const env = {
+      ...GOOD,
+      BOS_ENVIRONMENT: 'local',
+      BETTER_AUTH_URL: 'http://localhost:3031',
+      ...marker,
+    };
+    // Hosted even with its address on this machine, so the marker is not one of the hosted names
+    // and the instance refuses to start (beside the address's own problem).
     expect(hostedRuntime(env)).toBe(true);
     expect(productionConfigProblems(env)).toEqual([
+      'BOS_ENVIRONMENT must be one of dev, staging, production',
+      'BETTER_AUTH_URL must use https',
+    ]);
+    expect(productionConfigProblems({ ...env, BETTER_AUTH_URL: GOOD.BETTER_AUTH_URL })).toEqual([
       'BOS_ENVIRONMENT must be one of dev, staging, production',
     ]);
   });

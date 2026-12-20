@@ -18,13 +18,13 @@ export const QuoteLineInput = z
     itemId: IdSchema.optional(),
     kitId: IdSchema.optional(),
     qty: QuantitySchema.refine((qty) => Number(qty) <= QUOTE_MAX_QTY, {
-      message: 'quantity above the most one line takes',
+      error: 'quantity above the most one line takes',
     }),
     worksContract: z.boolean().default(false),
   })
   .strict()
   .refine((line) => (line.itemId === undefined) !== (line.kitId === undefined), {
-    message: 'a line is an item or a kit',
+    error: 'a line is an item or a kit',
   });
 export type QuoteLineInput = z.input<typeof QuoteLineInput>;
 

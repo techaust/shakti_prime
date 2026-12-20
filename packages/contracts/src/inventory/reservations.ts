@@ -174,7 +174,7 @@ export const PreviewLineAvailabilityInput = z
           })
           .strict()
           .refine((l) => (l.itemId === undefined) !== (l.kitId === undefined), {
-            message: 'an item or a kit',
+            error: 'an item or a kit',
           }),
       )
       .min(1)
@@ -195,7 +195,7 @@ export const ListReservationsInput = z
   })
   .strict()
   .refine((v) => (v.orderId === undefined) !== (v.itemId === undefined), {
-    message: 'an order or an item',
+    error: 'an order or an item',
     path: ['orderId'],
   });
 export type ListReservationsInput = z.input<typeof ListReservationsInput>;

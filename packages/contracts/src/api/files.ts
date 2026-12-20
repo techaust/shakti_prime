@@ -124,7 +124,7 @@ export const FileNameSchema = z
         // A slash, a backslash, or a control character.
         (code) => code === 0x2f || code === 0x5c || code < 0x20 || code === 0x7f,
       ),
-    { message: 'a file name has no folder and no control characters' },
+    { error: 'a file name has no folder and no control characters' },
   );
 
 /**
@@ -154,11 +154,11 @@ export const UploadCaptureSchema = z
   })
   .strict()
   .refine((c) => (c.lat === null) === (c.lng === null), {
-    message: 'a position has both its latitude and its longitude',
+    error: 'a position has both its latitude and its longitude',
     path: ['lng'],
   })
   .refine((c) => c.lat !== null || c.accuracyM === null, {
-    message: 'no accuracy without a position',
+    error: 'no accuracy without a position',
     path: ['accuracyM'],
   });
 export type UploadCapture = z.infer<typeof UploadCaptureSchema>;
@@ -212,22 +212,22 @@ export function withUploadRules<
       (v) =>
         v.capture === undefined ||
         (FIELD_PHOTO_PURPOSES as readonly FilePurpose[]).includes(v.purpose),
-      { message: 'only a field photo carries its place and time', path: ['capture'] },
+      { error: 'only a field photo carries its place and time', path: ['capture'] },
     )
     .refine((v) => (v.purpose === 'customer_document') === (v.accountId !== undefined), {
-      message: 'a customer document names its customer, and no other file does',
+      error: 'a customer document names its customer, and no other file does',
       path: ['accountId'],
     })
     .refine((v) => v.size <= maxUploadBytes(v.contentType), {
-      message: 'the file is larger than its type may be',
+      error: 'the file is larger than its type may be',
       path: ['size'],
     })
     .refine((v) => v.purpose !== 'signature' || v.contentType === 'image/png', {
-      message: 'a signature is a PNG',
+      error: 'a signature is a PNG',
       path: ['contentType'],
     })
     .refine((v) => v.purpose !== 'attendance_selfie' || v.contentType.startsWith('image/'), {
-      message: 'a selfie is a photo',
+      error: 'a selfie is a photo',
       path: ['contentType'],
     })
     .refine(
@@ -235,10 +235,10 @@ export function withUploadRules<
         v.purpose !== 'import' ||
         v.contentType === 'text/csv' ||
         v.contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      { message: 'an import file is a CSV or a workbook', path: ['contentType'] },
+      { error: 'an import file is a CSV or a workbook', path: ['contentType'] },
     )
     .refine((v) => v.contentType !== 'text/csv' || v.purpose === 'import', {
-      message: 'a CSV is an import file',
+      error: 'a CSV is an import file',
       path: ['contentType'],
     })
     .refine(
@@ -246,17 +246,17 @@ export function withUploadRules<
         v.contentType !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
         v.purpose === 'import' ||
         v.purpose === 'knowledge',
-      { message: 'a workbook is an import file or a vault file', path: ['contentType'] },
+      { error: 'a workbook is an import file or a vault file', path: ['contentType'] },
     )
     .refine(
       (v) =>
         v.contentType !==
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
         v.purpose === 'knowledge',
-      { message: 'a Word document is a vault file', path: ['contentType'] },
+      { error: 'a Word document is a vault file', path: ['contentType'] },
     )
     .refine((v) => v.contentType !== 'audio/wav' || v.purpose === 'knowledge', {
-      message: 'a recording is a vault file',
+      error: 'a recording is a vault file',
       path: ['contentType'],
     });
 }

@@ -1,0 +1,30 @@
+name: Task
+description: A planned change, improvement or follow-up.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository is public: no secrets, personal data or customer data.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be true when this is done.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: The apps, packages or documents it touches, and what is out of scope.
+  - type: input
+    id: requirements
+    attributes:
+      label: Requirement IDs
+      placeholder: TEL-01
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: How the change is checked (tests, journeys, the owner's approval).

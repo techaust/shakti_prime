@@ -398,7 +398,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
             error: new Error('the mail took too long'),
           });
           // The send carries on after the answer, kept alive by the host (`after()` in a request,
-          // so a Vercel function is not frozen with it), and how it ends is logged.
+          // so a hosted function is not frozen with it), and how it ends is logged.
           const settled = sent.then(
             () => {
               log.log('info', 'auth.mail_sent_late', { kind });

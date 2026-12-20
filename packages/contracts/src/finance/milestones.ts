@@ -77,19 +77,19 @@ export const MilestoneStepSchema = z
   })
   .strict()
   .refine((s) => (s.percent === null) !== (s.amount === null), {
-    message: 'a step is a percentage or an amount',
+    error: 'a step is a percentage or an amount',
     path: ['percent'],
   })
   .refine((s) => s.percent === null || Number(s.percent) > 0, {
-    message: 'a percentage above zero',
+    error: 'a percentage above zero',
     path: ['percent'],
   })
   .refine((s) => s.amount === null || Number(s.amount) > 0, {
-    message: 'an amount above zero',
+    error: 'an amount above zero',
     path: ['amount'],
   })
   .refine((s) => (s.dueRule === 'days_after_invoice') === (s.dueDays !== null), {
-    message: 'days are given for a payment due after the invoice, and only for it',
+    error: 'days are given for a payment due after the invoice, and only for it',
     path: ['dueDays'],
   });
 export type MilestoneStep = z.infer<typeof MilestoneStepSchema>;
@@ -106,15 +106,15 @@ export const MilestoneStepsSchema = z
   .min(1)
   .max(MILESTONE_STEPS_MAX)
   .refine((steps) => new Set(steps.map((s) => s.key)).size === steps.length, {
-    message: 'each step has its own key',
+    error: 'each step has its own key',
   })
   .refine((steps) => steps.at(-1)?.percent !== null, {
-    message: 'the last step is a percentage, which takes what is left',
+    error: 'the last step is a percentage, which takes what is left',
   })
   .refine(
     (steps) =>
       steps.reduce((sum, s) => sum + (s.percent === null ? 0 : hundredths(s.percent)), 0) === 10000,
-    { message: 'the percentages add up to 100' },
+    { error: 'the percentages add up to 100' },
   );
 export type MilestoneSteps = z.infer<typeof MilestoneStepsSchema>;
 

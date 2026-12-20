@@ -13,3 +13,7 @@ Each run file is on its slice's branch until the slice merges.
 - [DP1 DPDP rights requests, incidents and the grievance contact](dp1-privacy-rights.md) (#375).
 - [HP1 In-app help, feedback and the guides per role](hp1-help.md) (#376).
 - [DP1b Privacy coverage](dp1b-privacy-coverage.md) (#384).
+- [ND1 Tooling clean-up](nd1-tooling-cleanup.md) (#420), the new deployment on stack A ([design](../../03-roadmap-appendix/new-deployment.md)).
+- [ND2 The Amplify runtime and the secrets loader](nd2-amplify-runtime.md) (#421).
+- [ND3 The release and the infrastructure](nd3-release-and-infra.md) (#422); its review's M3 closed by #424.
+- [ND4 The documents](nd4-documents.md) (#423).

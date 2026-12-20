@@ -53,8 +53,9 @@ export async function sessionSectionEntities(section: HomeSection): Promise<numb
 }
 
 /**
- * One id per incoming request (AUDIT M35): Vercel's own request id when present, so a log line
- * from the database transaction and the platform's request log share it; otherwise a new one.
+ * One id per incoming request (AUDIT M35): the platform's own request id (CloudFront's
+ * `x-amz-cf-id`) when present, so a log line from the database transaction and the platform's
+ * request log share it; otherwise a new one.
  * It is passed to `withRequestContext`, which sets `app.request_id` for the audit trail, with the
  * caller's address and browser, which the audit row records (docs/03-roadmap-appendix/backend-weeks-3-5.md §3).
  */

@@ -66,7 +66,7 @@ export const PurchaseOrderLineInput = z
   .refine(
     (line) => !(line.rateFromQuote === true && line.rate !== undefined && line.rate !== null),
     {
-      message: 'a typed rate or the quote, not both',
+      error: 'a typed rate or the quote, not both',
       path: ['rateFromQuote'],
     },
   );
@@ -77,7 +77,7 @@ const Lines = z
   .min(1)
   .max(PO_LINES_MAX)
   .refine((lines) => new Set(lines.map((l) => l.itemId)).size === lines.length, {
-    message: 'each item once',
+    error: 'each item once',
   });
 
 /** `procurement.po.create`: a draft purchase order of a company to a vendor, for a hub. */
@@ -124,7 +124,7 @@ export const SendPurchaseOrderInput = z
   })
   .strict()
   .refine((v) => (v.via === 'email') === (v.vendorContactId !== undefined), {
-    message: 'an email goes to one of the vendor’s people',
+    error: 'an email goes to one of the vendor’s people',
     path: ['vendorContactId'],
   });
 export type SendPurchaseOrderInput = z.infer<typeof SendPurchaseOrderInput>;
@@ -224,7 +224,7 @@ export const PostGoodsReceiptInput = z
       .min(1)
       .max(PO_LINES_MAX)
       .refine((lines) => new Set(lines.map((l) => l.poLineId)).size === lines.length, {
-        message: 'each line once',
+        error: 'each line once',
       }),
   })
   .strict();
@@ -261,7 +261,7 @@ export const SetReorderRuleInput = z
     itemId: IdSchema,
     warehouseId: IdSchema,
     reorderLevel: RuleQty,
-    reorderQty: RuleQty.refine((v) => Number(v) > 0, { message: 'above zero' }),
+    reorderQty: RuleQty.refine((v) => Number(v) > 0, { error: 'above zero' }),
   })
   .strict();
 export type SetReorderRuleInput = z.input<typeof SetReorderRuleInput>;

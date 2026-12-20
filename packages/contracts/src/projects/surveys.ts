@@ -96,7 +96,7 @@ export const SaveSurveyInput = z
       Object.keys(v.editedAt).every(
         (field) => (v.answers as Record<string, unknown>)[field] !== undefined,
       ),
-    { message: 'each field named as changed has its answer', path: ['editedAt'] },
+    { error: 'each field named as changed has its answer', path: ['editedAt'] },
   );
 export type SaveSurveyInput = z.input<typeof SaveSurveyInput>;
 

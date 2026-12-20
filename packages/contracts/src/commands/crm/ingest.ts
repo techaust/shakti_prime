@@ -129,7 +129,7 @@ export const IngestConsentSchema = z
   })
   .strict()
   .refine((c) => new Set(c.channels).size === c.channels.length, {
-    message: 'each channel once',
+    error: 'each channel once',
     path: ['channels'],
   });
 export type IngestConsent = z.infer<typeof IngestConsentSchema>;
@@ -193,15 +193,15 @@ export const LeadIngestInput = z
   })
   .strict()
   .refine((v) => v.sourceId !== undefined || v.pipelineKey !== undefined, {
-    message: 'a source or a pipeline is required',
+    error: 'a source or a pipeline is required',
     path: ['pipelineKey'],
   })
   .refine((v) => v.contact.name !== undefined || NAMELESS_CHANNELS.has(v.channel), {
-    message: 'a name is needed from a form',
+    error: 'a name is needed from a form',
     path: ['contact', 'name'],
   })
   .refine((v) => v.channel !== 'whatsapp' || v.consent === undefined, {
-    message: 'a WhatsApp message carries no form consent',
+    error: 'a WhatsApp message carries no form consent',
     path: ['consent'],
   });
 export type LeadIngestInput = z.infer<typeof LeadIngestInput>;
@@ -268,7 +268,7 @@ export const SetLeadQualificationInput = z
           .optional(),
       })
       .strict()
-      .refine((f) => Object.keys(f).length > 0, { message: 'at least one fact' }),
+      .refine((f) => Object.keys(f).length > 0, { error: 'at least one fact' }),
   })
   .strict();
 export type SetLeadQualificationInput = z.infer<typeof SetLeadQualificationInput>;

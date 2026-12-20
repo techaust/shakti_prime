@@ -23,7 +23,7 @@ export const FieldStatus = z
   })
   .strict()
   .refine((s) => s.photos > 0 || s.oldestPhotoMinutes === null, {
-    message: 'an oldest photo needs photos waiting',
+    error: 'an oldest photo needs photos waiting',
   });
 export type FieldStatus = z.infer<typeof FieldStatus>;
 

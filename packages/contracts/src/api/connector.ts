@@ -275,7 +275,7 @@ export const ConnectorBatchRequest = z
   })
   .strict()
   .refine((v) => v.maxAlterId >= v.fromAlterId, {
-    message: 'maxAlterId is below fromAlterId',
+    error: 'maxAlterId is below fromAlterId',
     path: ['maxAlterId'],
   })
   .refine(
@@ -283,10 +283,10 @@ export const ConnectorBatchRequest = z
       [...v.vouchers, ...v.ledgers, ...(v.refused ?? [])].every(
         (row) => row.alterId > v.fromAlterId && row.alterId <= v.maxAlterId,
       ),
-    { message: 'a row lies outside the batch range', path: ['vouchers'] },
+    { error: 'a row lies outside the batch range', path: ['vouchers'] },
   )
   .refine((v) => new Set(v.vouchers.map((x) => x.guid)).size === v.vouchers.length, {
-    message: 'a voucher appears twice',
+    error: 'a voucher appears twice',
     path: ['vouchers'],
   });
 export type ConnectorBatchRequest = z.infer<typeof ConnectorBatchRequest>;
@@ -387,10 +387,10 @@ export const ConnectorSnapshotRequest = z
     (v) =>
       v.ledgerBalances === undefined ||
       new Set(v.ledgerBalances.map((l) => l.guid)).size === v.ledgerBalances.length,
-    { message: 'a ledger appears twice', path: ['ledgerBalances'] },
+    { error: 'a ledger appears twice', path: ['ledgerBalances'] },
   )
   .refine((v) => v.part === undefined || v.part.part <= v.part.parts, {
-    message: 'a part beyond the snapshot',
+    error: 'a part beyond the snapshot',
     path: ['part'],
   });
 export type ConnectorSnapshotRequest = z.infer<typeof ConnectorSnapshotRequest>;

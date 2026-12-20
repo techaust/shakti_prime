@@ -76,7 +76,7 @@ const SerialNos = z
   .min(1)
   .max(200)
   .refine((list) => new Set(list.map((s) => s.toLowerCase())).size === list.length, {
-    message: 'each serial once',
+    error: 'each serial once',
   });
 
 /**
@@ -93,7 +93,7 @@ export const ReturnLineInput = z
   })
   .strict()
   .refine((l) => (l.qty === undefined) !== (l.serialNos === undefined), {
-    message: 'a quantity or serials',
+    error: 'a quantity or serials',
   });
 export type ReturnLineInput = z.input<typeof ReturnLineInput>;
 
@@ -102,7 +102,7 @@ const ReturnLines = z
   .min(1)
   .max(200)
   .refine((list) => new Set(list.map((l) => l.sourceLineId)).size === list.length, {
-    message: 'each line once',
+    error: 'each line once',
   });
 
 /** A customer return from a delivered dispatch, or a supplier return from a posted receipt. */
@@ -157,7 +157,7 @@ export const SendReturnInput = z
   })
   .strict()
   .refine((v) => (v.ewbNo === undefined) === (v.ewbValidUntil === undefined), {
-    message: 'an e-way bill with its validity',
+    error: 'an e-way bill with its validity',
   });
 export type SendReturnInput = z.input<typeof SendReturnInput>;
 
@@ -178,13 +178,13 @@ export const DisposeReturnInput = z
   })
   .strict()
   .refine((v) => (v.qty === undefined) !== (v.serialNos === undefined), {
-    message: 'a quantity or serials',
+    error: 'a quantity or serials',
   })
   .refine((v) => (v.decision === 'storage') === (v.binId !== undefined), {
-    message: 'a storage bin only to storage',
+    error: 'a storage bin only to storage',
   })
   .refine((v) => v.decision !== 'scrapped' || v.note !== undefined, {
-    message: 'a write-off says why',
+    error: 'a write-off says why',
   });
 export type DisposeReturnInput = z.input<typeof DisposeReturnInput>;
 
@@ -212,7 +212,7 @@ const SurplusLineInput = z
   .object({ itemId: IdSchema, qty: QuantitySchema.optional(), serialNos: SerialNos.optional() })
   .strict()
   .refine((l) => (l.qty === undefined) !== (l.serialNos === undefined), {
-    message: 'a quantity or serials',
+    error: 'a quantity or serials',
   });
 
 const SurplusLines = z
@@ -220,7 +220,7 @@ const SurplusLines = z
   .min(1)
   .max(200)
   .refine((list) => new Set(list.map((l) => l.itemId)).size === list.length, {
-    message: 'each item once',
+    error: 'each item once',
   });
 
 const Note = z.string().trim().min(1).max(300);
@@ -263,7 +263,7 @@ export const ReuseSurplusInput = z
       .min(1)
       .max(200)
       .refine((list) => new Set(list.map((l) => l.lotId)).size === list.length, {
-        message: 'each lot once',
+        error: 'each lot once',
       }),
   })
   .strict();

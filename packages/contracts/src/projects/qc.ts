@@ -41,11 +41,11 @@ export const ChecklistItemSchema = z
   })
   .strict()
   .refine((item) => item.kind === 'number' || (item.min === null && item.max === null), {
-    message: 'only a number has bounds',
+    error: 'only a number has bounds',
     path: ['min'],
   })
   .refine((item) => item.min === null || item.max === null || item.min <= item.max, {
-    message: 'the lowest is not above the highest',
+    error: 'the lowest is not above the highest',
     path: ['max'],
   });
 export type ChecklistItem = z.infer<typeof ChecklistItemSchema>;
@@ -55,7 +55,7 @@ export const ChecklistItemsSchema = z
   .array(ChecklistItemSchema)
   .max(CHECKLIST_ITEMS_MAX)
   .refine((items) => new Set(items.map((i) => i.key)).size === items.length, {
-    message: 'each item once',
+    error: 'each item once',
   });
 
 /**
@@ -98,7 +98,7 @@ export const QcAnswerValueSchema = z.union([
     .array(IdSchema)
     .min(1)
     .max(QC_PHOTOS_PER_ITEM_MAX)
-    .refine((ids) => new Set(ids).size === ids.length, { message: 'each photo once' }),
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'each photo once' }),
 ]);
 export type QcAnswerValue = z.infer<typeof QcAnswerValueSchema>;
 
@@ -119,7 +119,7 @@ export const SubmitQcInput = z
       .array(QcAnswerSchema)
       .max(CHECKLIST_ITEMS_MAX)
       .refine((answers) => new Set(answers.map((a) => a.key)).size === answers.length, {
-        message: 'each item once',
+        error: 'each item once',
       }),
   })
   .strict();

@@ -31,8 +31,7 @@ export const CheckInRequest = z
         ? v.siteId !== undefined && v.projectId !== undefined
         : v.siteId === undefined && v.projectId === undefined,
     {
-      message:
-        'a site check-in names the project and site of the visit; an office one names neither',
+      error: 'a site check-in names the project and site of the visit; an office one names neither',
       path: ['siteId'],
     },
   );

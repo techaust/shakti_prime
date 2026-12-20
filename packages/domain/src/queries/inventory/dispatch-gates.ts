@@ -77,11 +77,11 @@ export async function dispatchGateFacts(
   const dcr = await dispatchDcrOf(ctx, dispatch.id);
   return {
     loanGateRequired: loan?.dispatch !== 'none',
-    loanGateMet: loan !== null && loan.dispatch === 'met',
+    loanGateMet: loan?.dispatch === 'met',
     loanRejected: loan?.reason === 'loan_rejected',
     // A dispatch the caller does not see is refused before this; no answer counts as unchecked.
     dcrSerialsRequired: dcr === null || dcr.required,
-    dcrSerialsValidated: dcr !== null && dcr.problems.length === 0,
+    dcrSerialsValidated: dcr?.problems.length === 0,
     dcrProblems: dcr?.problems ?? [],
   };
 }

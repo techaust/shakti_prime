@@ -41,7 +41,7 @@
 | 1.6.3 | Keys and passwords replaceable | met | `BETTER_AUTH_SECRETS` versions, `BOS_JWT_NEXT_KEY`, the connector's key rotation (`tally.connector.rotate`), `--rotate-passwords` |
 | 1.6.4 | Symmetric keys treated as secrets | met | environment values only; gitleaks in CI (`.github/workflows/ci.yml:191`) |
 | 1.7.1 | One logging format | met | structured JSON through `packages/domain/src/ports/logger.ts` |
-| 1.7.2 | Logs sent securely to a remote system | met | Vercel's runtime log and Sentry over TLS (`apps/web/src/observability`) |
+| 1.7.2 | Logs sent securely to a remote system | met | Amplify's runtime log in CloudWatch and Sentry over TLS (`apps/web/src/observability`) |
 | 1.8.1 | Sensitive data identified and classified | met | `docs/07-security.md` §1 Assets; the restricted tables (`AGENTS.md` §6) |
 | 1.8.2 | Protection levels with requirements | met | the two cost permissions; masking (`docs/07-security.md` §5); the knowledge sensitivities |
 | 1.9.1 | Encrypted communication between components | met | TLS to Supabase with its CA (`DATABASE_CA_CERT`), https to every vendor |
@@ -103,7 +103,7 @@
 | 2.9.1 to 2.9.3 | Cryptographic authenticators | n/a | none are used |
 | 2.10.1 | Service secrets not unchanging | met | each role's password is rotated by the procedure of `docs/runbooks/deploy.md` §5, every 6 months (`docs/07-security.md` §10) |
 | 2.10.2 | No default service credentials | met | every role's password is set from the environment (`requireEnv()`, `packages/db/src/env.ts`) |
-| 2.10.3 | Service passwords stored protected | met | Vercel's encrypted variables and the GitHub environment `production` |
+| 2.10.3 | Service passwords stored protected | met | AWS Secrets Manager, read by the environment's execution role (ADR 0023), and the GitHub environment `production` |
 | 2.10.4 | No secret in source | met | gitleaks over the history in CI ([Scans](#dependency-and-secret-scans)) |
 
 ## V3 Session management
@@ -138,7 +138,7 @@
 | 4.2.1 | Protection against direct object references | met | row security per company and scope (`role-entity-matrix.test.ts`, `crm-scope.test.ts`); a request scope outside the principal is refused (`context.ts:74`) |
 | 4.2.2 | Strong anti-CSRF | met | Next.js checks a server action's origin; `SameSite=Lax`; the cookie routes check the origin (`realtime/handlers.ts:113`, `voice/handlers.ts:164`, `ask/route.ts:107`) or ask for a JSON body (`observability/integration-routes.ts:97`) |
 | 4.3.1 | Admin interfaces need a second factor | met | every `admin.*` permission is the Executive's, whose authenticator app is required (`currentPrincipal()` refuses with `totp_required`) |
-| 4.3.2 | No directory listing or metadata files | met | Vercel serves the build output only |
+| 4.3.2 | No directory listing or metadata files | met | Amplify serves the build output only |
 | 4.3.3 | Further authorisation for high-value actions | met | approvals are permissions of their own (`procurement.po.approve`, `hr.leave.approve`, `knowledge.playbook.approve`); the purchase order approval limit (U2) |
 
 ## V5 Validation, sanitization and encoding
@@ -187,7 +187,7 @@
 | 6.2.6 | Nonces not reused | met | a fresh IV per seal |
 | 6.3.1 | Random values from a CSPRNG | met | `node:crypto` (`randomBytes`, `randomUUID`) |
 | 6.3.2 | GUIDs from a CSPRNG | met | UUIDv7 with random bits from `node:crypto`; no id is a secret |
-| 6.4.1 | A secrets management solution | met | Vercel's encrypted variables, AWS KMS, the GitHub environment `production` |
+| 6.4.1 | A secrets management solution | met | AWS Secrets Manager (ADR 0023), AWS KMS, the GitHub environment `production` |
 | 6.4.2 | Key material kept out of the application | not met | SR1-L7: field sealing uses KMS, but the signing secrets (`BETTER_AUTH_SECRET`, `MOBILE_JWT_PRIVATE_KEY`, `BOS_JWT_CURRENT_KEY`, `WHATSAPP_BUTTON_SECRET`) are held in the function's memory |
 
 ## V7 Error handling and logging
@@ -200,7 +200,7 @@
 | 7.2.1 | Authentication decisions logged | met | `auth.sign_in` and the second-factor events, with outcome; the current password checked before a sign-out, `auth.password.verify` (SR1 part two) |
 | 7.2.2 | Access control decisions logged | met | every refused command writes a row (`audit-logs.test.ts`) |
 | 7.3.1 | Log injection prevented | met | JSON encoding of every field |
-| 7.3.4 | Synchronised time | met | managed UTC clocks of Vercel and Supabase; timestamps as `timestamptz` |
+| 7.3.4 | Synchronised time | met | managed UTC clocks of AWS and Supabase; timestamps as `timestamptz` |
 | 7.4.1 | A generic message with an id | met | the `errors.*` catalogue and the request id (`apps/web/src/api-failure.ts`) |
 | 7.4.2 | Exception handling throughout | met | `DomainError` codes; `toResult()` in every action (`apps/web/src/actions/result.ts`) |
 | 7.4.3 | A last-resort handler | met | Next.js error boundaries and Sentry (`apps/web/src/instrumentation.ts`) |
@@ -228,12 +228,12 @@
 | # | Requirement | Verdict | Evidence |
 |---|---|---|---|
 | 9.1.1 | TLS everywhere, no fallback | met | HSTS with preload (`apps/web/next.config.ts:13`); `upgrade-insecure-requests`; `BETTER_AUTH_URL` must be https (`productionConfigProblems()`) |
-| 9.1.2 | Strong cipher suites | met | Vercel's managed TLS |
-| 9.1.3 | TLS 1.2 or 1.3 only | met | Vercel's managed TLS |
+| 9.1.2 | Strong cipher suites | met | CloudFront's managed TLS, with AWS Certificate Manager's certificates |
+| 9.1.3 | TLS 1.2 or 1.3 only | met | CloudFront's managed TLS |
 | 9.2.1 | Trusted certificates | met | public CAs; Supabase's CA pinned (`DATABASE_CA_CERT`) |
 | 9.2.2 | Encrypted connections to every service | met | the database, QStash, Upstash, SES, S3, the AI and telecom vendors over TLS |
 | 9.2.3 | External connections authenticated | met | certificate validation by Node's TLS |
-| 9.2.4 | Certificate revocation checked | met | Vercel manages the BOS's certificates and their revocation; the pentest's TLS scan of staging confirms it (scope pack §3) |
+| 9.2.4 | Certificate revocation checked | met | AWS Certificate Manager manages the BOS's certificates and their revocation; the pentest's TLS scan of preview confirms it (scope pack §3) |
 
 ## V10 Malicious code
 | # | Requirement | Verdict | Evidence |
@@ -297,7 +297,7 @@
 |---|---|---|---|
 | 14.1.1 | Automated, repeatable builds | met | `ci.yml`, `release.yml` |
 | 14.1.2 | Compiler hardening flags | n/a | no native code is compiled |
-| 14.1.3 | Server configuration hardened | met | Vercel and Supabase managed; the database roles' timeouts (`migrate.ts:117`) |
+| 14.1.3 | Server configuration hardened | met | Amplify and Supabase managed; the database roles' timeouts (`migrate.ts:117`) |
 | 14.1.4 | Redeployable from a runbook | met | `docs/runbooks/deploy.md` |
 | 14.2.1 | Components up to date | met | Dependabot weekly; `pnpm audit` in CI |
 | 14.2.2 | Unneeded features removed | met | Better Auth's HTTP endpoints off but the set-password link (`create-auth.ts:89`) |
@@ -317,15 +317,15 @@
 | 14.5.1 | Only the methods in use accepted | met | as 13.2.1 |
 | 14.5.2 | The Origin header not used for authentication | met | it is a CSRF check beside the session, never the caller's identity |
 | 14.5.3 | A strict CORS allow-list | met | no route sends `Access-Control-Allow-Origin` |
-| 14.5.4 | Proxy-added headers authenticated | met | the caller's address is the first `x-forwarded-for` hop, which Vercel sets (`apps/web/src/auth/client-address.ts`); the pentest confirms it cannot be forged |
+| 14.5.4 | Proxy-added headers authenticated | met | the caller's address is taken from `X-Forwarded-For` only when it holds exactly one address (`apps/web/src/auth/client-address.ts`); the trial records what Amplify sends (ND5), and the pentest confirms it cannot be forged |
 
 ## SECURITY §9 and §11: the deferred items
 | Item | State on 30-11-2026 | Next |
 |---|---|---|
-| §9 Supabase network restrictions to Vercel and the workers | not in place on any environment | SR1-M4; the owner's, before production |
-| §9 Production without point-in-time recovery, a copy every 6 hours | decided: buy point-in-time recovery (Phase 7 question 2); the 6-hourly copies have not run (CodeBuild limit 0) | DR1 and the owner |
+| §9 Supabase network restrictions to Amplify's compute and the workers | not in place on any environment | SR1-M4; the owner's, before production |
+| §9 Production without point-in-time recovery, a copy every 6 hours | decided 11-12-2026: no point-in-time recovery; a copy every 6 hours, each kept about 24 hours, beside Supabase Pro's daily backups (7 days); the copies have not run (CodeBuild limit 0) | DR1 and the owner |
 | §9 A protected production branch | in place: the ruleset on `main` and the environment `production` with the owner as reviewer (read back 12-11-2026, `docs/10-status.md`) | none |
-| §9 Vercel deployment protection on previews | not checked here (a hosted setting) | the pentest's scope pack |
+| §9 Preview's access (`https://preview.shaktiprime.com`) | not checked here (a hosted setting) | the pentest's scope pack |
 | §9 Upstash signing keys rotated; LiveKit credentials per environment | procedure in `docs/runbooks/deploy.md` §5; no rotation on record | the owner, every 6 months |
 | §9 The connector's PC: encrypted settings, least-privilege service account, signed updates | built (TC1, `apps/tally-connector`, DPAPI) | checked on the client's PC at go-live |
 | §11.4 Voice tokens act only as their person and expire | met in code and unit tests (`apps/web/src/auth/voice-principal.test.ts`, `packages/domain/tests/security/voice-cost.test.ts`) | none |

@@ -79,7 +79,7 @@ export const DOCUMENT_STEPS = [
 ] as readonly string[];
 export const DocumentStepKeySchema = z
   .string()
-  .refine((step) => DOCUMENT_STEPS.includes(step), { message: 'not a step of any flow' });
+  .refine((step) => DOCUMENT_STEPS.includes(step), { error: 'not a step of any flow' });
 
 /** Who filed a document: a person, or the classifier above its threshold (J7). */
 export const DOCUMENT_FILED_BY_KINDS = ['person', 'classifier'] as const;
@@ -141,14 +141,14 @@ export const SetDocumentRequirementInput = z
       .min(1)
       .max(DOCUMENT_KINDS.length)
       .refine((kinds) => new Set(kinds).size === kinds.length, {
-        message: 'a kind is listed twice',
+        error: 'a kind is listed twice',
       }),
     position: z.number().int().min(1).max(99),
     active: z.boolean(),
   })
   .strict()
   .refine((v) => (DOCUMENT_STEP_KEYS[v.flow] as readonly string[]).includes(v.stepKey), {
-    message: 'the step is not one of the flow',
+    error: 'the step is not one of the flow',
     path: ['stepKey'],
   });
 export type SetDocumentRequirementInput = z.infer<typeof SetDocumentRequirementInput>;

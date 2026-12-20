@@ -1,6 +1,6 @@
 # Building and merging a slice
 
-How one slice of a phase goes from a brief to `main` and the hosted environments. The scripts are in `tools/integration/`; the skills in `.claude/skills/` run these steps (`integrate-slice`, `migrate-hosted`, `end-session`), and the agents in `.claude/agents/` build and review. Which steps run in a cloud session and which on the PC is [hybrid](hybrid.md). Status after each merge goes to [docs/10-status.md](../10-status.md); history to [CHANGELOG.md](../../CHANGELOG.md).
+How one slice of a phase goes from a brief to `main`. The scripts are in `tools/integration/`; the skills in `.claude/skills/` run these steps (`integrate-slice`, `end-session`), and the agents in `.claude/agents/` build and review. Which steps run in a cloud session and which on the PC is [hybrid](hybrid.md). Status after each merge goes to [docs/10-status.md](../10-status.md); history to [CHANGELOG.md](../../CHANGELOG.md).
 
 **Contents:** [1. Machines and ports](#1-machines-and-ports) · [2. Set up a slice](#2-set-up-a-slice) · [3. Build](#3-build) · [4. Review](#4-review) · [5. Take main into the slice](#5-take-main-into-the-slice) · [6. Integrate](#6-integrate) · [7. Linux screenshot baselines](#7-linux-screenshot-baselines) · [8. Pull request and merge](#8-pull-request-and-merge) · [9. Hosted environments](#9-hosted-environments) · [10. Lessons](#10-lessons)
 
@@ -55,7 +55,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
 - Run `bash tools/integration/heavy.sh pnpm --filter web e2e:snap` once more without updating (on a PC day, `-- --grep` with the slice's own journeys, unless a menu item changed every desktop baseline): every screenshot must match. Text that changes between runs is masked in the spec (`snap(page, name, { mask })`), never accepted as a flaky difference.
 
 ## 8. Pull request and merge
-- Push the branch and open the pull request from the [template](../../.github/pull_request_template.md): what it builds, its migrations, the definition-of-done list, its checks and anything left for the owner. End the body with the Claude Code line.
+- Push the branch and open the pull request from the [template](../../.github/pull_request_template.md): what it builds, its migrations, the definition-of-done list, the safety checks, its checks, anything left for the owner and what was not verified. End the body with the Claude Code line.
 - The merge-on-green workflow merges it when CI passes ([AGENTS §8](../../AGENTS.md#8-git-and-pull-requests)). Nobody merges by hand or pushes to `main`. A commit pushed after CI started is not in the merge: check with `git merge-base --is-ancestor <sha> origin/main` and carry it in the next pull request.
 - The `hold` label stops a merge; after removing it, have the workflow look again (`gh workflow run automerge.yml -f pull_request=<number>` on the PC; in a cloud session, where `gh workflow run` needs GraphQL and fails, `gh api -X POST repos/techaust/shakti_prime/actions/workflows/automerge.yml/dispatches -f ref=main -f 'inputs[pull_request]=<number>'`), or wait for its next look (after any passed CI run, and twice a day); a re-run of the CI run (`gh run rerun <id>`) does it too.
 - A pull request that changes `.github/`, any `turbo.json`, a vitest or Playwright config, `eslint.config.mjs`, `.gitleaksignore`, `pnpm-workspace.yaml`, `js-budget.json`, `lighthouserc.json` or the `scripts` of a `package.json` waits for the owner's `checks-ok` label; tell the owner it is waiting, and look again once the label is on. Only the owner adds `checks-ok`: the lead never does, even though it runs `gh` as the owner's account. A later push that changes the checks again takes the label off (`.github/workflows/checks-ok-lapse.yml`).
@@ -66,7 +66,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
   - Dependabot stops rebasing a pull request once another account has pushed to it; it still merges on green, and `@dependabot recreate` starts it afresh.
 
 ## 9. Hosted environments
-After a pull request with migrations merges and CI on `main` is green: migrate dev, then staging, and check both, as [DEPLOY §2](deploy.md#2-every-deploy) says; the `migrate-hosted` skill runs it from the PC under the owner's standing go-ahead ([DECISIONS](../11-decisions.md)). Anything else on a hosted service asks the owner first. If a step fails, [INCIDENTS](incidents.md) says what to do.
+There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17-12-2026). After a merge nothing hosted is migrated or checked, and a slice is finished once CI on `main` is green. The new deployment is stack A, with the environments `preview` and `production` ([DEPLOY](deploy.md)); once it exists, preview is migrated after a merge on the owner's go-ahead for each run (the `migrate-hosted` skill, [DEPLOY §2](deploy.md#2-every-deploy)), and production changes only by a release the owner approves.
 
 ## 10. Lessons
 Each is a rule that a past slice earned.
@@ -109,7 +109,7 @@ Each is a rule that a past slice earned.
 
 - A worktree made by hand, not by `setup-worktree.sh`, needs the slot's app port in `BETTER_AUTH_URL` and `E2E_BASE_URL` (uploads are signed for `BETTER_AUTH_URL`) and every key of `.env.example` as it is after taking `main`: fill `.env` again after the merge (E1 and K2, 13-11-2026).
 - A run stopped while the build step had `.env` aside (an app restart, a stopped task) leaves the worktree without it: put `<log>.env-aside` back before the next run (13-11-2026).
-- Every slice of a wave that adds a platform-only key redefines `app.platform_only_permissions()`; at each slice's integration its definition takes every key of `main`'s latest, and the live function is read back on dev and staging after the migration (P5, E1, K2, 13-11-2026).
+- Every slice of a wave that adds a platform-only key redefines `app.platform_only_permissions()`; at each slice's integration its definition takes every key of `main`'s latest, and the live function is read back on each hosted environment after its migration (P5, E1, K2, 13-11-2026).
 
 **Branches and secrets**
 - Never force-push or delete a remote branch, and never leave a key-like literal in a test: the rules and their reasons are in [CLAUDE.md](../../CLAUDE.md#secret-scan-and-dependencies). Rewritten work goes up under a fresh branch name (`feat/c3-pipelines-r2`).

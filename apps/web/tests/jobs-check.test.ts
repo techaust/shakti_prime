@@ -110,7 +110,7 @@ describe('the age of the newest database copy in the same check (docs/05-databas
       requestId: 'backup-age-1',
       keyValue: memoryKeyValue(),
       alerts,
-      backups: { listing: listing([{ key: 'a', at: at(2) }]), environment: 'production' },
+      backups: { listing: listing([{ key: 'a', at: at(6) }]), environment: 'production' },
     });
     // Every database job, and the newest copy's age.
     expect(answer.jobs).toBe(DATABASE_JOBS.length + 1);

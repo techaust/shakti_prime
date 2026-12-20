@@ -62,11 +62,13 @@ describe('GET /api/v1/health/ready', () => {
 
   it("answers with the platform's request id over the caller's, as every route and action does", async () => {
     const response = await ready({
-      'x-vercel-id': 'bom1::ready-1',
+      'x-amz-cf-id': 'ready1n4XV6Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
       'x-request-id': 'chosen-by-caller',
       'x-forwarded-for': address(),
     });
-    expect(response.headers.get('x-request-id')).toBe('bom1::ready-1');
+    expect(response.headers.get('x-request-id')).toBe(
+      'ready1n4XV6Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
+    );
   });
 
   it('answers 503 naming no dependency, and logs which one is down with the request id', async () => {
@@ -159,7 +161,7 @@ describe('the reader check (audit 2026-10, OPS-9)', () => {
     }
   });
 
-  it('is down when the reader refuses its password, as after a rotation that missed Vercel', async () => {
+  it('is down when the reader refuses its password, as after a rotation that missed the hosted environment', async () => {
     const url = new URL(process.env.DATABASE_URL_READER ?? '');
     url.password = 'not-the-reader-password';
     await closeDb();

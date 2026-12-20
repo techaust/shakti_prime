@@ -7,6 +7,8 @@ Shakti Prime is a single **Business Operating System** on `shaktiprime.com` that
 
 This document is the architecture and product blueprint.
 
+**Nothing is deployed yet** ([DECISIONS](11-decisions.md), 17-12-2026 and 19-12-2026): the new deployment is stack A ([the design](03-roadmap-appendix/new-deployment.md), [ADR 0022](adr/0022-amplify-hosting-mumbai.md), [ADR 0023](adr/0023-secrets-manager-and-the-execution-role.md)), and the hosting services named below are stack A's; no account of it is opened before the owner's go-ahead, the trial first. Everything else here stands.
+
 **Status:** approved by the owner on 26-09-2026; Phase 0 closed on 29-09-2026 by the owner's decision; Phases 1 and 2 closed on their engineering work, Phases 3 to 6 are built and wait for the owner's gate decisions, and Phase 7 is under way. What is built so far is in [STATUS](10-status.md); terms are explained in the [glossary](12-glossary.md).
 
 **Contents:** [0. Context](#0-context) · [1. Key decisions](#1-key-decisions) · [2. Feature scope](#2-feature-scope) · [3. Guiding principles](#3-guiding-principles) · [4. System architecture](#4-system-architecture) · [5. Technology stack](#5-technology-stack) · [6. Multi-entity model](#6-multi-entity-model--data-architecture) · [7. Security, access & compliance](#7-security-access--compliance) · [8. Functional modules](#8-functional-modules) · [9. AI layer](#9-ai-layer) · [10. Integrations](#10-integrations) · [11. UX & design system](#11-ux--design-system) · [12. Reliability & operations](#12-reliability--operations) · [13. Operating cost](#13-operating-cost-estimate-monthly-at-full-volume) · [14. Roadmap & effort](#14-roadmap--effort) · [15. Rollout](#15-rollout--change-management) · [16. Edge cases](#16-edge-cases) · [17. Verification strategy](#17-verification-strategy) · [18. Risk register](#18-risk-register) · [19. Phase 0 deliverables](#19-phase-0-deliverables) · [20. Claude Code tooling](#20-claude-code-tooling)
@@ -16,7 +18,7 @@ This document is the architecture and product blueprint.
 |---|---|
 | MVP | CRM + tele-calling + quotes + sales orders + Knowledge Vault uploads |
 | Delivery | Quality first; each phase is gated by acceptance criteria |
-| Hosting | Supabase Postgres (Mumbai) + Vercel (functions in `bom1`, Mumbai); AWS S3 (ap-south-1) |
+| Hosting | Supabase Postgres (Mumbai) + AWS Amplify Hosting (Mumbai); AWS S3 (ap-south-1) |
 | Scale | 100+ users, 2,000+ leads/day, 2 physical sites (Jaipur godown/office + EPC factory) |
 | Segments | Farmers (solar/AC pumps), residential rooftop (PM Surya Ghar), commercial/industrial EPC, dealers/wholesale |
 | Entities | Shared staff across all four companies; every transaction (lead, quote, order, document) is tagged to its selling entity; customers are one record for the group with a relationship per entity (ADR 0008) |
@@ -99,7 +101,7 @@ This document is the architecture and product blueprint.
  Browsers (all roles)          Android Field App (Expo)
         │ HTTPS                        │ HTTPS + offline sync
         ▼                              ▼
- ┌───────────── Vercel (bom1): Next.js App Router ──────────────────────────────┐
+ ┌───────────── Amplify (ap-south-1): Next.js App Router ───────────────────────┐
  │ (public) site │ (bos) app │ /api/v1 (mobile, webhooks, ingest)               │
  │            Server Actions / Route Handlers → Domain Command Layer              │
  └──────┬────────────────────────────┬──────────────────────────────────────────┘
@@ -120,7 +122,7 @@ This document is the architecture and product blueprint.
 | Layer | Choice |
 |---|---|
 | Monorepo | pnpm + Turborepo: `apps/web`, `apps/field` (Expo), `apps/tally-connector`, `apps/voice-agent`, `packages/domain` (commands, state machines, calculators, tax engine), `packages/db` (Drizzle schema, migrations, RLS SQL), `packages/ui` (web components), `packages/tokens` (design tokens shared by web and Android), `packages/contracts` (shared Zod API schemas) |
-| Web | Next.js (latest stable), React 19, TypeScript strict; Vercel region `bom1` |
+| Web | Next.js (latest stable), React 19, TypeScript strict; AWS Amplify Hosting in `ap-south-1` |
 | UI | Tailwind CSS v4, shadcn/ui (Radix), lucide, TanStack Table, React Hook Form + Zod, dnd-kit, Recharts, cmdk (⌘K), next-intl (one English catalogue), next-themes, calendar/scheduler component + MapLibre |
 | Android app | Expo (React Native) with a development build, NativeWind styled from `packages/tokens`, WatermelonDB on expo-sqlite as the offline store, background S3 uploads, FCM, minimum-version update gate |
 | Database | Supabase Postgres 17: RLS, pgvector, pg_trgm, native monthly partitions, pg_cron |
@@ -138,10 +140,10 @@ This document is the architecture and product blueprint.
 | Live voice | LiveKit Cloud (WebRTC, India region) + LiveKit Agents worker (TypeScript) deployed with LiveKit Cloud Agents hosting from a CI-built image; AWS ECS Fargate in ap-south-1 if Mumbai placement is not offered |
 | Transactional email | Amazon SES, for password reset, 2FA recovery and security alerts only |
 | Customer OTP | WhatsApp authentication templates |
-| Observability | Sentry (web, mobile, connector, voice agent) + Vercel logs/analytics + uptime checks |
+| Observability | Sentry (web, mobile, connector, voice agent) + Amplify's runtime logs in CloudWatch + uptime checks |
 | Feature flags | DB-backed flags table |
 | Testing | Vitest, Playwright (E2E per role), RLS/permission suite on real Postgres, webhook contract tests, AI eval sets |
-| CI/CD | GitHub Actions (every migration tested on a fresh database) + a Vercel project per environment; EAS Build/Update for Android |
+| CI/CD | GitHub Actions (every migration tested on a fresh database) + one Amplify app with an environment each, deployed by the release through GitHub's OpenID Connect; EAS Build/Update for Android |
 
 ## 6. Multi-entity model & data architecture
 
@@ -280,10 +282,10 @@ Retention runs as scheduled, logged jobs. Final periods are confirmed with the C
 ### 7.10 Application security
 - CSP, CSRF protection, Zod validation on every input.
 - Signature verification on all webhooks; HMAC-signed Tally connector requests.
-- Secrets only in Vercel and EAS encrypted environments; there is no browser-to-database access.
+- Secrets only in AWS Secrets Manager (read by the environment's execution role when the app starts) and EAS encrypted environments, with only non-secret values as Amplify variables; there is no browser-to-database access.
 - **Supply chain:** Dependabot (grouped minor and patch updates, alerts and security updates), `pnpm audit` in CI and weekly, gitleaks over the git history, actions pinned by commit SHA, a one-day minimum release age; pinned lockfile.
 - **Secret rotation:** every 6 months and when team members leave, following a documented runbook.
-- **Staging:** synthetic or anonymised data only; never raw production PII.
+- **Preview** (`BOS_ENVIRONMENT=staging`): synthetic or anonymised data only; never raw production PII.
 - **Customer files received on WhatsApp** are downloaded, malware-scanned and type-checked before they are filed.
 
 ## 8. Functional modules
@@ -424,7 +426,7 @@ In-app notification centre (Realtime), browser push and FCM, with per-user prefe
 ### 8.12 Data migration & imports
 - A reusable import framework: upload → saved mapping templates → validation preview → dedupe suggestions → chunked commit → batch rollback.
 - Sources: Excel/Sheets, the existing CRM, Tally masters, manual entry.
-- **Cutover runbook:** staging dry run → count reconciliation → cutover weekend → 1–2 week parallel run.
+- **Cutover runbook:** preview dry run → count reconciliation → cutover weekend → 1–2 week parallel run.
 
 ## 9. AI layer
 
@@ -553,9 +555,9 @@ In-app notification centre (Realtime), browser push and FCM, with per-user prefe
 - In-app help: contextual tips and short walkthroughs per role in English, and a "What's new" panel; the role training videos are in Hinglish (§15).
 
 ## 12. Reliability & operations
-- **Environments:** dev, staging and prod as separate Supabase projects and separate Vercel projects; no database branching, since CI migrates a fresh database for every pull request that changes code.
-- **Region:** Vercel functions pinned to `bom1`, next to Supabase Mumbai. The voice-agent worker runs on LiveKit Cloud Agents hosting in the India region, with AWS ECS Fargate in ap-south-1 as the alternative if Mumbai placement is not offered.
-- **Backups:** Supabase PITR + a nightly logical dump to S3 (30-day retention); quarterly restore drills.
+- **Environments:** `production` and `preview`, each a Supabase project of its own and an environment of the Amplify app `shakti-prime`; no database branching, since CI migrates a fresh database for every pull request that changes code.
+- **Region:** AWS Amplify Hosting in `ap-south-1`, next to Supabase Mumbai. The voice-agent worker runs on LiveKit Cloud Agents hosting in the India region, with AWS ECS Fargate in ap-south-1 as the alternative if Mumbai placement is not offered.
+- **Backups:** Supabase Pro's daily backups (kept 7 days, no point-in-time recovery) + a logical dump to S3 in Mumbai every 6 hours, each kept about 24 hours; quarterly restore drills.
 - **Recovery targets:** RPO ≤ 5 min; RTO ≤ 4 h. Uptime target 99.5% during business hours (8 AM–10 PM IST); maintenance windows on Sunday nights.
 - **Ownership and continuity:**
   - All accounts are registered to the client's organisation, with the development team as members; the list of accounts is in [accounts](runbooks/accounts.md).
@@ -581,7 +583,7 @@ Assumptions:
 
 | Item | Estimate |
 |---|---|
-| Vercel Pro (2–3 seats) | $40–60 |
+| AWS Amplify Hosting Pro + Secrets Manager | $20–31 |
 | Supabase Pro + compute (Medium/Large) + PITR | $200–350 |
 | Upstash (QStash, Workflow, Redis) | $20–60 |
 | AWS S3 + KMS + transfer + SES | $15–40 |
@@ -744,13 +746,12 @@ The deliverables of Phase 0, which the owner closed on 29-09-2026; the items tha
 | frontend-design | Plugin (skill) | Anthropic plugin directory | Phase 0 | — |
 | security-guidance | Plugin (hooks) | Anthropic plugin directory | Phase 0 | — |
 | Upstash Redis | Plugin (skills + MCP) | Anthropic plugin directory | Phase 0 | Upstash email + API key |
-| Vercel MCP | MCP (project scope) | `claude mcp add --transport http vercel https://mcp.vercel.com --scope project` | Phase 0 | Vercel sign-in (OAuth) |
-| Vercel agent skills | Skills | `npx skills add vercel-labs/agent-skills -a claude-code` | Phase 0 | — |
+| Vercel agent skills (the five kept: `vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-native-skills`, `web-design-guidelines`, `writing-guidelines`) | Skills | `npx skills add vercel-labs/agent-skills -a claude-code`, each by name (`--skill`) | Phase 0 | — |
 | shadcn MCP | MCP (project scope) | `npx shadcn@latest mcp init --client claude` | Phase 0 | — |
 | github | Plugin (MCP) | Anthropic plugin directory | Phase 0 | Personal access token, set as an environment variable |
 | playwright | Plugin (MCP) | Anthropic plugin directory | Phase 1 | — |
 | sentry | Plugin (skills + MCP) | Anthropic plugin directory | Phase 1 | Sentry sign-in |
-| aws-mcp | MCP server (user scope) with the AWS agent skills | AWS (`mcp-proxy-for-aws` through `uvx`) | Phase 1 | AWS credentials (least-privilege IAM user) |
+| aws-mcp | MCP server (user scope) with the AWS agent skills | AWS (`mcp-proxy-for-aws` through `uvx`) | Phase 1 | AWS credentials (least-privilege IAM user): the read-only IAM user's profile `shakti-read` (`aws login`) |
 | expo | Plugin (skills + MCP) | Anthropic plugin directory | Phase 4 | Expo account |
 
 **Built in, nothing to install:** `claude-api` (agents, voice, Knowledge Brain), `/code-review`, `/security-review`, `/simplify`, `run`.

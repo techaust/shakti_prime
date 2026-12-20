@@ -2,6 +2,7 @@
 // group's US-region organisation, with personal data removed before an event is sent. No DSN,
 // no Sentry: locally and in CI nothing is started.
 
+import { builtCommit } from '../build-commit';
 import { ALERT_NAMES } from './sentry-on';
 import { scrubBreadcrumb, scrubEvent } from './sentry-scrub';
 
@@ -28,7 +29,7 @@ export function keepsEvent(
 
 export interface SentrySettings {
   dsn: string | undefined;
-  /** The commit (`VERCEL_GIT_COMMIT_SHA`), so an event names the build it came from. */
+  /** The commit (`BOS_COMMIT_SHA`, as the build inlined it), so an event names its build. */
   release: string | undefined;
   /** `BOS_ENVIRONMENT`: dev, staging or production. */
   environment: string | undefined;
@@ -41,7 +42,7 @@ const given = (value: string | undefined): string | undefined =>
 export function serverSentrySettings(env: NodeJS.ProcessEnv = process.env): SentrySettings {
   return {
     dsn: given(env.SENTRY_DSN),
-    release: given(env.VERCEL_GIT_COMMIT_SHA),
+    release: given(env.BOS_COMMIT_SHA ?? builtCommit()),
     environment: given(env.BOS_ENVIRONMENT),
   };
 }
@@ -50,7 +51,7 @@ export function serverSentrySettings(env: NodeJS.ProcessEnv = process.env): Sent
 export function browserSentrySettings(env: NodeJS.ProcessEnv = process.env): SentrySettings {
   return {
     dsn: given(env.NEXT_PUBLIC_SENTRY_DSN),
-    release: given(env.VERCEL_GIT_COMMIT_SHA),
+    release: given(env.BOS_COMMIT_SHA ?? builtCommit()),
     environment: given(env.BOS_ENVIRONMENT),
   };
 }

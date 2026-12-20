@@ -215,7 +215,7 @@ export function PrivacyCaseScreen({
                 {t('copy.downloadCopy')}
               </Button>
             )}
-            {exported !== null && exported.fileId === null && !exported.expired ? (
+            {exported?.fileId === null && !exported.expired ? (
               <Button
                 variant="secondary"
                 onClick={() => {

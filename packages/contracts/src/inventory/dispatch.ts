@@ -117,7 +117,7 @@ const CreateTransfer = z
       .min(1)
       .max(200)
       .refine((list) => new Set(list.map((l) => l.itemId)).size === list.length, {
-        message: 'each item once',
+        error: 'each item once',
       }),
   })
   .strict();
@@ -140,13 +140,13 @@ export const PickDispatchInput = z
       .min(1)
       .max(200)
       .refine((list) => new Set(list.map((s) => s.toLowerCase())).size === list.length, {
-        message: 'each serial once',
+        error: 'each serial once',
       })
       .optional(),
   })
   .strict()
   .refine((input) => (input.qty === undefined) !== (input.serialNos === undefined), {
-    message: 'a quantity or serials, not both',
+    error: 'a quantity or serials, not both',
   });
 export type PickDispatchInput = z.input<typeof PickDispatchInput>;
 
@@ -194,7 +194,7 @@ export const RecordEwayBillInput = z
   })
   .strict()
   .refine((input) => new Date(input.validUntil) > new Date(input.validFrom), {
-    message: 'the validity ends after it starts',
+    error: 'the validity ends after it starts',
     path: ['validUntil'],
   });
 export type RecordEwayBillInput = z.input<typeof RecordEwayBillInput>;

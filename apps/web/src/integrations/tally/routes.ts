@@ -69,8 +69,9 @@ import { CONNECTOR_HEADERS, verifyConnectorRequest } from './signature';
 /** A batch: 500 vouchers and 2,000 ledgers with their entries. */
 export const TALLY_BATCH_MAX_BYTES = 4 * 1024 * 1024;
 /**
- * A snapshot, or one part of one: a function takes at most 4.5 MB (Vercel), so a larger snapshot
- * comes in parts (`part`), about 80,000 GUIDs each.
+ * A snapshot, or one part of one: a larger snapshot comes in parts (`part`), about 80,000 GUIDs
+ * each. Amplify's compute takes a body of at most 6 MB; the parts keep the size the connector
+ * already sends, well under it.
  */
 export const TALLY_SNAPSHOT_MAX_BYTES = 4_500_000;
 const HEARTBEAT_MAX_BYTES = 16 * 1024;

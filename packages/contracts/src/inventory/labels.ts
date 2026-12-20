@@ -34,7 +34,7 @@ const distinctIds = (max: number) =>
     .array(IdSchema)
     .min(1)
     .max(max)
-    .refine((ids) => new Set(ids).size === ids.length, { message: 'each label once' });
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'each label once' });
 
 /**
  * `inventory.label.print`: a sheet of labels of one company, for serials it holds or the group's

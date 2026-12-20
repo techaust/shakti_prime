@@ -266,9 +266,9 @@ Each requirement states what the product does, then its acceptance criteria (*AC
   - *AC:* 50k rows in < 5 min; a failed batch leaves no partial data.
   - *AC:* the preview lists every row's problems before anything is committed, and a mapping can be saved and reused.
   - *AC:* imports of customers and PIN codes join imports of leads (Phase 1).
-- **IMP-02** Cutover runbook with staging dry run, count reconciliation, cutover weekend and a parallel run of 1–2 weeks.
+- **IMP-02** Cutover runbook with a preview dry run, count reconciliation, cutover weekend and a parallel run of 1–2 weeks.
   - *AC:* each import job has a reconciliation report: rows in, created, attached, skipped and refused, by reason.
-  - *AC:* the dry run on staging and the cutover reconcile their counts; the parallel run lasts two weeks with the legacy sheets (the Phase 1 exit gate).
+  - *AC:* the dry run on preview and the cutover reconcile their counts; the parallel run lasts two weeks with the legacy sheets (the Phase 1 exit gate).
 
 ### 4.12 AI (AI)
 - **AI-01 Knowledge Brain.** Vault with sensitivity tags, embeddings with RLS, Playbook directives approved by Executives, extraction per input type.
@@ -418,7 +418,7 @@ Each requirement, the phase and slice that deliver it (slice codes in `docs/03-r
 | AI-05 | 1, 2 | A1, A2 | `packages/domain/tests/security/agent-refusals.test.ts`, `packages/contracts/src/masking/identity-numbers.test.ts`, the Triage agent's filter, prompt and eval and injection sets: `packages/domain/src/ai/triage/filter.test.ts`, `prompt.test.ts`, `triage-sets.test.ts`; the Caller Co-pilot's filter, prompts, masking and eval and injection sets: `packages/domain/src/ai/copilot/filter.test.ts`, `prompt.test.ts`, `spoken-digits.test.ts`, `amounts.test.ts`, `copilot-sets.test.ts`, `packages/db/tests/security/copilot-notes.test.ts` |
 | AI-06 | 2 | — | — |
 | NFR-01 | 0, 1 | P3, P1, P2b | `apps/web/scripts/js-budget.test.ts` with `pnpm --filter web js-budget`; `packages/domain/tests/commands/run-probe.test.ts` (the delivery check); timings `pnpm spike:lists`, `pnpm --filter @shakti/domain spike:account360`, `pnpm spike:import` |
-| NFR-02 | 7 | LT1 | `tools/load/run.js` with k6 (on a developer machine, or `.github/workflows/load-test.yml` against staging by hand; `docs/04-architecture-appendix/load-test.md`); `tools/load/lib/*.test.mjs` and `tools/load/seed/*.test.mjs` with `node --test` |
+| NFR-02 | 7 | LT1 | `tools/load/run.js` with k6 (on a developer machine, or `.github/workflows/load-test.yml` against preview by hand; `docs/04-architecture-appendix/load-test.md`); `tools/load/lib/*.test.mjs` and `tools/load/seed/*.test.mjs` with `node --test` |
 | NFR-03 | 0, 7 | G1 | `apps/web/tests/ready.test.ts` |
 | NFR-04 | 0, 1 | X1 | `packages/db/tests/security/role-entity-matrix.test.ts` and the rest of `packages/db/tests/security/`; `packages/db/tests/security/role-editor.test.ts`, `packages/domain/tests/commands/admin-roles.test.ts`, `apps/web/e2e/roles.spec.ts` |
 | NFR-05 | 0, 1 | P1 | `packages/contracts/src/masking/identity-numbers.test.ts`, `apps/web/src/observability/sentry-scrub.test.ts` |

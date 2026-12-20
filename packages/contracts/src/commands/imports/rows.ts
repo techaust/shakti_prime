@@ -43,7 +43,7 @@ export const AccountImportRowInput = z
       .array(EntityIdSchema)
       .min(1)
       .max(20)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'each company once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'each company once' }),
     contact: z
       .object({
         name: z.string().trim().min(2).max(120),

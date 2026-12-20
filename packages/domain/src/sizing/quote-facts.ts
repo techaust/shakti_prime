@@ -61,8 +61,7 @@ export function quoteSizingFacts(
     current !== null && current.inBounds && (kind === undefined || current.kind === kind);
 
   const pumpCurveInBounds =
-    current !== null &&
-    current.kind === 'pump' &&
+    current?.kind === 'pump' &&
     current.result.dutyPoint !== null &&
     current.result.dutyPoint.inBounds &&
     context.quotedPumpItemId !== null &&
@@ -70,7 +69,7 @@ export function quoteSizingFacts(
 
   const dcr = dcrRule({ scheme: context.scheme, modules: context.moduleLines });
   const sanctionedLoadMet =
-    current !== null && current.kind === 'rooftop'
+    current?.kind === 'rooftop'
       ? sanctionedLoadRule({
           systemKw: context.systemKwp,
           sanctionedLoadKw: current.inputs.sanctionedLoadKw,

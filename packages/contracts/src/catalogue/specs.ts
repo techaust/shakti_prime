@@ -15,7 +15,7 @@ const measure = (min: number, max: number, decimals: number) =>
     .min(min)
     .max(max)
     .refine((v) => Math.abs(v * 10 ** decimals - Math.round(v * 10 ** decimals)) < 1e-6, {
-      message: `at most ${decimals} decimal places`,
+      error: `at most ${decimals} decimal places`,
     });
 
 export const PhaseSchema = z.enum(['single', 'three']);
@@ -49,7 +49,7 @@ export const ControllerSpecsSchema = z
   .object({ kw, inputMinV: measure(1, 2000, 0), inputMaxV: measure(1, 2000, 0) })
   .strict()
   .refine((v) => v.inputMaxV > v.inputMinV, {
-    message: 'the highest input voltage must be above the lowest',
+    error: 'the highest input voltage must be above the lowest',
     path: ['inputMaxV'],
   });
 export type ControllerSpecs = z.infer<typeof ControllerSpecsSchema>;

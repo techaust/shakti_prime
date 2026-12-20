@@ -4,7 +4,7 @@
 > - **Leads (29-09-2026, 50,000 leads):** the leads list, its later pages, the board and the Activity log meet the target for every caller. ⌘K search meets it apart from short bursts on a busy machine; a three-letter prefix of a very common surname does not (about 0.6 s for an Executive).
 > - **⌘K search at volume (30-11-2026, 70,141 leads):** the search and the callers' lead search answer under 200 ms at the 95th percentile, one after another and while a lead list imports, after the lookup's rework in the migrations `lead_search_indexes` and `lead_search_scored` ([Search at volume](#search-at-volume)).
 > - **Customers and Account 360 (slice C2, 04-10-2026, through `app_reader`):** under the target for every caller, on a shared machine; recorded in [account360.md](account360.md).
-> - **Still to measure:** the hosted stack (Vercel `bom1` to Supabase Mumbai), concurrent callers, a quiet machine at integration, and ⌘K and the customers search on the client's imported data ([STATUS, Open follow-ups](../10-status.md#open-follow-ups)).
+> - **Still to measure:** the hosted stack (Amplify in Mumbai to Supabase Mumbai), concurrent callers, a quiet machine at integration, and ⌘K and the customers search on the client's imported data ([STATUS, Open follow-ups](../10-status.md#open-follow-ups)).
 
 **BLUEPRINT §6.4** ("p95 interaction < 300 ms"). Result: **the lists, later pages, the board and the Activity log meet the target for every caller measured; ⌘K search meets it for the texts the spike types apart from short bursts of slow calls, and short common prefixes do not.** Owner: the lead engineer; the hosted stack (Vercel `bom1`, Supabase Mumbai) is measured in Phase 1.
 - With 50,000 leads across the four companies, every case in the table stays under 300 ms at the 95th percentile in at least one of two runs made one after the other, and 20 of the 23 cases in both.
@@ -126,7 +126,7 @@ While a 10,000-row list committed (20 batches), the same reads one after another
 What still bounds it: the lookup checks every name and village that holds the text's trigrams, so the surnames of one customer in seven are the slowest reads (an Executive's ⌘K by surname, 150 ms at the median); a tele-caller whose own leads hold none of the matches goes through every pass (a village of the imported lists, 102 ms at the median); and with eight searches at once on four processors the 95th percentile of ⌘K is 312 ms. The quote and order searches of ⌘K add about 12 ms, nearly all of it planning.
 
 ## Not covered
-- The hosted stack: the round trip from a Vercel function in `bom1` to Supabase Mumbai, the connection pooler and a cold function.
+- The hosted stack: the round trip from Amplify's compute in Mumbai to Supabase Mumbai, the connection pooler and a cold start.
 - Concurrent callers: every read ran alone, one after another, on one connection.
 - A large audit trail: the Activity log read 710 rows of the last 30 days; months of real activity will hold far more, and the page is measured again then.
 - The server action around the query (session check, principal resolution), the network to the browser and rendering; the 300 ms target is for the whole interaction.

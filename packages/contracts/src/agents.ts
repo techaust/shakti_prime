@@ -214,11 +214,11 @@ export const SetAgentConfigInput = z
   .strict()
   .refine((i) => i.autonomy !== undefined || i.dailySpendCapPaise !== undefined, {
     path: ['autonomy'],
-    message: 'nothing_to_change',
+    error: 'nothing_to_change',
   })
   .refine((i) => i.actionType === null || i.dailySpendCapPaise == null, {
     path: ['dailySpendCapPaise'],
-    message: 'spend_cap_per_agent',
+    error: 'spend_cap_per_agent',
   });
 export type SetAgentConfigInput = z.infer<typeof SetAgentConfigInput>;
 
@@ -313,11 +313,11 @@ export const RecordAgentRunInput = z
   .strict()
   .refine((i) => i.proposal === undefined || i.ended === 'completed', {
     path: ['proposal'],
-    message: 'proposal_needs_completed_run',
+    error: 'proposal_needs_completed_run',
   })
   .refine(
     (i) => i.filterReason === undefined || (i.ended === 'completed' && i.proposal === undefined),
-    { path: ['filterReason'], message: 'filter_reason_needs_completed_run' },
+    { path: ['filterReason'], error: 'filter_reason_needs_completed_run' },
   );
 export type RecordAgentRunInput = z.infer<typeof RecordAgentRunInput>;
 

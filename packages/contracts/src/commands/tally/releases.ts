@@ -31,7 +31,7 @@ export const PublishTallyReleaseInput = z
   })
   .strict()
   .refine((v) => v.url === tallyConnectorReleaseUrl(v.version), {
-    message: 'the address is not the release on the GitHub release page',
+    error: 'the address is not the release on the GitHub release page',
     path: ['url'],
   });
 export type PublishTallyReleaseInput = z.input<typeof PublishTallyReleaseInput>;
