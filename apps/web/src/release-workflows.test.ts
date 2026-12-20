@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { AMPLIFY_VARIABLES, SECRET_VARIABLES } from './config/hosted-secrets';
 
 // The ways into production (G1; docs/14-reviews/2026-09-audit.md M45): the migrate workflow's
 // production choice and the release workflow both wait for the owner in the GitHub environment
@@ -71,9 +72,18 @@ function step(text: string, name: string): string {
 }
 
 /** Runs a step's script as GitHub does (`bash -e`); `stdout` is what it printed. */
+// On Windows, GNU tar reads a drive path (`C:/…`) as a remote host; GitHub's Linux runner has none.
+const LOCAL_TAR: Record<string, string> =
+  process.platform === 'win32' ? { TAR_OPTIONS: '--force-local' } : {};
+
 function run(code: string, env: Record<string, string>): { status: number | null; stdout: string } {
-  // Only PATH from this machine, so no variable of the test run reaches the step.
-  const given: Record<string, string | undefined> = { PATH: process.env.PATH, ...env };
+  // Only PATH from this machine (and tar's local-path switch on Windows), so no variable of the
+  // test run reaches the step.
+  const given: Record<string, string | undefined> = {
+    PATH: process.env.PATH,
+    ...LOCAL_TAR,
+    ...env,
+  };
   const result = spawnSync('bash', ['-e', '-c', code], {
     env: given as NodeJS.ProcessEnv,
     encoding: 'utf8',
@@ -590,7 +600,10 @@ describe('the release workflow', () => {
       // An archive with a file outside .amplify, or a `..` part, or nothing, unpacks nothing.
       writeFileSync(join(folder, 'x'), 'stray\n');
       const tar = (name: string, ...args: string[]) => {
-        spawnSync('tar', ['-cf', join(folder, name), ...args], { cwd: folder });
+        spawnSync('tar', ['-cf', join(folder, name), ...args], {
+          cwd: folder,
+          env: { ...process.env, ...LOCAL_TAR },
+        });
         return join(folder, name);
       };
       for (const archive of [
@@ -856,42 +869,9 @@ describe('the owner’s secret scripts', () => {
   // The lines PowerShell runs, without its comments.
   const code = (text: string) =>
     text.split('\n').filter((line) => !line.trimStart().startsWith('#'));
-  // The plain Amplify variables of docs/03-roadmap-appendix/new-deployment.md §3.6, as ND2's
-  // `AMPLIFY_VARIABLES` names them (apps/web/src/config/hosted-secrets.ts), but `AWS_REGION`, which
-  // Amplify's compute sets itself. Once ND2 is on main, this compares with that list.
-  const DESIGN_PLAIN = [
-    'BOS_ENVIRONMENT',
-    'BOS_HOSTING',
-    'BOS_SECRETS_ARN',
-    'BETTER_AUTH_URL',
-    'MAILER',
-    'SES_FROM',
-    'NEXT_PUBLIC_SENTRY_DSN',
-    'SENTRY_DSN',
-    'TURNSTILE_SITE_KEY',
-    'VAPID_PUBLIC_KEY',
-    'VAPID_SUBJECT',
-    'SUPABASE_URL',
-    'SUPABASE_ANON_KEY',
-    'SCREEN_POP_TRANSPORT',
-    'FILES_BUCKET',
-    'FILES_KMS_KEY_ID',
-    'SCHEDULE_MAP_TILE_URL',
-    'QSTASH_URL',
-    'FIELD_MIN_APP_VERSION',
-    'FIELD_LATEST_APP_VERSION',
-    'WHATSAPP_GRAPH_VERSION',
-    'SARVAM_STT_MODEL',
-    'SARVAM_STT_MODE',
-    'SARVAM_TTS_MODEL',
-    'SARVAM_TTS_SPEAKER',
-    'KNOWLEDGE_TRANSCRIBE',
-    'CALL_TRANSCRIBE',
-    'WHATSAPP_MEDIA_RETENTION',
-    'WHATSAPP_MEDIA_ORPHAN_SWEEP',
-    'EXOTEL_RECORDING_HOSTS',
-    'OCR_LANG_PATH',
-  ];
+  // The plain Amplify variables of docs/03-roadmap-appendix/new-deployment.md §3.6: ND2's
+  // `AMPLIFY_VARIABLES`, but `AWS_REGION`, which Amplify's compute sets itself.
+  const DESIGN_PLAIN = AMPLIFY_VARIABLES.filter((name) => name !== 'AWS_REGION');
 
   it('sets as plain variables exactly the design’s list, and refuses past 3 KB', () => {
     const block = /\$Global:PlainVariables = @\(([^)]*)\)/.exec(LIB)?.[1] ?? '';
@@ -1020,6 +1000,11 @@ describe('the owner’s secret scripts', () => {
       "$Global:RefusedSecretNames = @('BOS_ENVIRONMENT', 'BOS_HOSTING', 'BOS_SECRETS_ARN', 'BOS_COMMIT_SHA')",
     );
     expect(LIB).toMatch(/if \(-not \(Test-SecretName \$name\)\) \{ Fail /);
+    // Exactly the names the app's loader takes from the secret, and the check refuses any other.
+    const block = /\$Global:SecretVariables = @\(([^)]*)\)/.exec(LIB)?.[1] ?? '';
+    const names = [...block.matchAll(/'([A-Z0-9_]+)'/g)].map((m) => m[1]);
+    expect([...names].sort()).toEqual([...SECRET_VARIABLES].sort());
+    expect(LIB).toContain('if ($Global:SecretVariables -cnotcontains $name) { return $false }');
   });
 });
 

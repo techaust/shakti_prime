@@ -2,13 +2,13 @@ import { ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { AWS_DEFAULT_REGION } from '../aws-region';
 
 /**
- * The age of the newest database copy (docs/05-database.md §10): production is copied once a day
- * by the backup stack's CodeBuild project, so a newest copy older than 25 hours, or none,
+ * The age of the newest database copy (docs/05-database.md §10): production is copied every 6 hours
+ * by the backup stack's CodeBuild project, so a newest copy older than 7 hours, or none,
  * means the copies stopped (a failed run, a password the secret no longer holds, a schedule
- * switched off) and the hourly jobs check tells the owner. The app's AWS user may list the
+ * switched off) and the hourly jobs check tells the owner. The app's execution role may list the
  * copies' names and times, never read one.
  */
-export const BACKUP_LATE_HOURS = 25;
+export const BACKUP_LATE_HOURS = 7;
 /** The job name the alert carries, beside the database's scheduled jobs. */
 export const BACKUP_JOB = 'database-backup';
 

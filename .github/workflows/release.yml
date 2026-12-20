@@ -266,12 +266,14 @@ jobs:
           path: apps/web
       # The adapter at a fixed version runs `next build` with Amplify's adapter. The commit is built
       # into the server (docs/03-roadmap-appendix/new-deployment.md §3.2); the Sentry token uploads
-      # the source maps.
+      # the source maps to the organisation and project the environment's variables name.
       - name: Build
         working-directory: apps/web
         env:
           BOS_COMMIT_SHA: ${{ github.sha }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
         run: npx --yes @aws-amplifygen3/adapter-nextjs@1.1.0 build
       # One archive, so the deploy gets the build exactly as the adapter wrote it: its links and
       # file modes too, which an artifact's own zip does not keep.

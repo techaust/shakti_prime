@@ -38,6 +38,22 @@ $Global:PlainVariables = @(
   'KNOWLEDGE_TRANSCRIBE', 'CALL_TRANSCRIBE', 'WHATSAPP_MEDIA_RETENTION', 'WHATSAPP_MEDIA_ORPHAN_SWEEP',
   'EXOTEL_RECORDING_HOSTS', 'OCR_LANG_PATH'
 )
+# The names the secret holds, as the app's loader takes them (SECRET_VARIABLES in
+# apps/web/src/config/hosted-secrets.ts); any other name stops the script.
+$Global:SecretVariables = @(
+  'DATABASE_URL', 'DATABASE_URL_AUTH', 'DATABASE_URL_OUTBOX', 'DATABASE_URL_READER',
+  'DATABASE_URL_WEBHOOKS', 'DATABASE_CA_CERT', 'BETTER_AUTH_SECRET', 'TURNSTILE_SECRET_KEY',
+  'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'QSTASH_TOKEN',
+  'QSTASH_CURRENT_SIGNING_KEY', 'QSTASH_NEXT_SIGNING_KEY', 'BACKUP_BUCKET', 'ANTHROPIC_API_KEY',
+  'VOYAGE_API_KEY', 'VAPID_PRIVATE_KEY', 'FCM_PROJECT_ID', 'FCM_CLIENT_EMAIL', 'FCM_PRIVATE_KEY',
+  'BOS_JWT_CURRENT_KEY', 'BOS_JWT_NEXT_KEY', 'MOBILE_JWT_PRIVATE_KEY', 'MOBILE_JWT_PUBLIC_KEY',
+  'EXOTEL_ACCOUNT_SID', 'EXOTEL_API_KEY', 'EXOTEL_API_TOKEN', 'EXOTEL_SUBDOMAIN',
+  'EXOTEL_CALLBACK_SECRET', 'EXOTEL_INCOMING_SECRET', 'WHATSAPP_PHONE_NUMBER_ID',
+  'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN',
+  'WHATSAPP_BUTTON_SECRET', 'META_LEADGEN_APP_SECRET', 'META_LEADGEN_VERIFY_TOKEN',
+  'GOOGLE_LEADFORM_KEY', 'SARVAM_API_KEY', 'VOICE_SPIKE_MODEL', 'VOICE_SPIKE_EFFORT',
+  'LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'
+)
 # Amplify allows 4 KB of variables for an environment; the plain ones stay under 3 KB.
 $Global:PlainLimitBytes = 3072
 # Names the secret never holds (section 3.5): the plain ones, and these.
@@ -118,9 +134,10 @@ function Invoke-Aws([string[]]$arguments, [string]$what) {
   return $result.Out
 }
 
-# Whether a name may be one of the secret's: the secret's form, and never a plain or refused name.
+# Whether a name may be one of the secret's: one of its names, and never a plain or refused name.
 function Test-SecretName([string]$name) {
   if ($name -cnotmatch '^[A-Z][A-Z0-9_]*$') { return $false }
+  if ($Global:SecretVariables -cnotcontains $name) { return $false }
   if ($Global:PlainVariables -contains $name -or $Global:RefusedSecretNames -contains $name) { return $false }
   foreach ($prefix in $Global:RefusedSecretPrefixes) { if ($name.StartsWith($prefix)) { return $false } }
   return $true
@@ -153,7 +170,7 @@ function Get-AppSecret {
 # process list or log shows it.
 function Set-AppSecretValues([hashtable]$changes) {
   foreach ($name in $changes.Keys) {
-    if (-not (Test-SecretName $name)) { Fail "$name may not be in the secret (it is a plain variable or a refused name) - nothing was changed." }
+    if (-not (Test-SecretName $name)) { Fail "$name may not be in the secret (it is not one of the names the secret holds) - nothing was changed." }
   }
   $values = Get-AppSecret
   foreach ($name in $changes.Keys) { $values[$name] = [string]$changes[$name] }

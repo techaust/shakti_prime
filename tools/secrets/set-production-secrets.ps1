@@ -201,7 +201,7 @@ if (Ask-Section '9. Other secret values (key pairs, vendor keys) from a JSON fil
   $changes = @{}
   foreach ($p in $parsed.PSObject.Properties) {
     if ($p.Value -isnot [string] -or $p.Value -eq '') { Fail "the value of $($p.Name) is not a text - nothing was changed." }
-    if (-not (Test-SecretName $p.Name)) { Fail "$($p.Name) may not be in the secret (it is a plain variable or a refused name) - nothing was changed." }
+    if (-not (Test-SecretName $p.Name)) { Fail "$($p.Name) may not be in the secret (it is not one of the names the secret holds) - nothing was changed." }
     $changes[$p.Name] = $p.Value
   }
   if ($changes.Count -eq 0) { Fail 'the file names no value - nothing was changed.' }
