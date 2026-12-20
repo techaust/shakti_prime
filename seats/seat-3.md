@@ -1,7 +1,7 @@
 seat: 3
-max_agents: 2
-updated: 19-12-2026 17:46 UTC
-note: the move to stack A (docs/03-roadmap-appendix/new-deployment.md on the slice branches). Every slice branch is cut from the design branch; the design PR (#418) merges separately. Nothing hosted in any lane. max_agents from the reading of 19-12-2026 (seat 1 weekly 63 %: one agent). Protocol v2.1.
+max_agents: 0
+updated: 20-12-2026 11:47 UTC
+note: END OF DAY (lead, 20-12-2026 11:47 UTC): the move to stack A is on main (ND1 #420, ND2 #421, ND3 #422, ND4 #423; M3 #424 with the owner). No lane is open and none will be added: start no agent, stop your loop and end the session. the move to stack A (docs/03-roadmap-appendix/new-deployment.md on the slice branches). Every slice branch is cut from the design branch; the design PR (#418) merges separately. Nothing hosted in any lane. max_agents from the reading of 19-12-2026 (seat 1 weekly 63 %: one agent). Protocol v2.1.
 
 lane: 424
 role: build
