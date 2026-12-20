@@ -1,65 +1,36 @@
-# Next lead session (the owner's PC, the owner's main account), written 19-12-2026: the move to stack A
+# Next lead session (the owner's PC, the owner's main account), written 20-12-2026: finish everything, then the polish
 
-start the day. This is a PC day on the owner's main account: every rule of CLAUDE.md's PC day applies to this session (at most two agents here, one browser, every heavy command through the lock). Seats 1 to 4 run as cloud sessions on the owner's other accounts under protocol v2.1 (`seats/readme.md` on this branch), on the owner's word of 19-12-2026 for this work: **full pace, under the budget gate.** You are the lead: you plan, write the seat files, integrate, open every pull request and report. The session that wrote this ran on another account; its memory does not reach you, so this file, `docs/10-status.md`, `docs/11-decisions.md` and `docs/runbooks/accounts.md` on `main` are the whole state.
+start the day. This is a PC day on the owner's main account: every rule of CLAUDE.md's PC day applies to this session (at most two agents here, one browser, every heavy command through the lock). Seats 1 to 4 run as cloud sessions on the owner's other accounts, under protocol v2.1, only once the owner starts them. The lead plans, writes the seat files, integrates, opens every pull request and reports. The next free lane is **438**.
 
 ## 0. What is decided (do not ask again)
-- **Stack A** (DECISIONS row 19-12-2026, #416 merged): the web app on AWS Amplify Hosting in Mumbai, on Basic until go-live and on Pro ($20, overage on with a cap) before the group's staff use it; Supabase Pro in Mumbai (Micro until go-live, Small from it); Upstash Redis and QStash; AWS S3, GuardDuty, KMS, SES; a database copy every 6 hours; Cloudflare DNS and Turnstile; Sentry free. Vercel is ruled out for its billing; one EC2 server is the fallback if the Amplify trial fails. Budget in `docs/runbooks/accounts.md`.
-- **The owner's instruction (19-12-2026):** change the whole project to stack A and remove everything of Vercel and the old stack that is not used, so nothing conflicts. The six-part plan below is approved; run it with the four seats.
-- **Kept, by the previous lead's call (the owner may overrule):** history stays as written (`CHANGELOG.md`, `docs/runs/**`, `docs/14-reviews/**`, ADR bodies; a replaced ADR gets only its status line); Vercel's general coding skills stay (`vercel-react-best-practices`, `vercel-composition-patterns`, `vercel-react-native-skills`, `web-design-guidelines`, `writing-guidelines`: coding guidance, not hosting); Next.js stays; copy-lint keeps banning vendor names such as "Vercel" in product copy.
-- **Found on 19-12-2026 against `main` and AWS's live Amplify docs** (the design must answer each):
-  1. Amplify allows **4 KB in total per environment for variables and secrets together** (`environment-variables.md`, `environment-secrets.md`); production needs about 80 values with PEM keys and the database CA certificate, about 7 to 9 KB. Answer: a few small values in Amplify, the rest loaded from **one AWS Secrets Manager secret at start-up** (`instrumentation.ts` `register()`, before `productionConfigProblems()`; nothing reads a secret at import time, so this works); the database's CA certificate is public and ships as a file.
-  2. AWS documents **no app role** for S3, KMS, SES or Secrets Manager from the compute (`integrations.md`): a narrow IAM user's access key, stored as a secret, as on Vercel.
-  3. **The visitor's address:** better-auth (`apps/web/src/auth/client-address.ts`, `@better-auth/core` `getIP`) accepts `X-Forwarded-For` only when it holds exactly one address, unless `trustedProxies` is set; what Amplify puts there is not documented. Keep the rule until the trial shows the header; then trust CloudFront's published ranges if it is a chain.
-  4. **Chromium:** `apps/web/src/print/renderer.ts` `chromiumForRuntime()` turns on `@sparticuz/chromium` only when `VERCEL === '1'`; the hosted runtime must use it on Amplify (CPU type and temporary folder are not documented: the trial proves a PDF).
-  5. **`after()`** (sign-in `actions/auth.ts`, `observability/error-reports.ts`, `webhooks/receive.ts`, `webhooks/replay.ts`) is not mentioned by AWS: the trial proves it; if it is cut off, those move to the outbox.
-  6. **Vercel names in code:** `VERCEL_GIT_COMMIT_SHA` (`app/api/v1/health/route.ts`, `observability/sentry-options.ts`, `next.config.ts`, `packages/contracts/src/api/health.ts`), `x-vercel-id` (`request-id.ts`, `auth/mobile-sign-in.ts`, `actions/support.ts`; Amplify's is `x-amz-cf-id`), `VERCEL` in `auth/deps.ts` `localRuntime()` and `calls/simulated-incoming.ts`, `apps/web/vercel.json`, `apps/web/scripts/vercel-ignore.ts` and its test, comments in `print/styles.ts`, `integrations/tally/routes.ts` (4.5 MB was Vercel's; Amplify's is 6 MB), `packages/domain/src/ports/logger.ts`.
-  7. Fine as they are: Next.js 16.5, streaming, `proxy.ts` (its own function, 10-second limit), Node 24 (= `.node-version`), the 60 s / 2,048 MB / 512 MB / 6 MB limits, pnpm 12.6 with `allowBuilds`, `shaktiprime.com` (no CAA record; manual DNS records and an ACM certificate). Amplify's CLI is `aws amplifygen3` (needs an AWS CLI newer than 2.39.3); deploy with `--filter apps/web`; the Next.js build command is `npx @aws-amplifygen3/adapter-nextjs`, output `.amplify`.
-  - AWS pages read 19-12-2026: `docs.aws.amazon.com/amplify/latest/userguide/` `ssr-amplify-support.html`, `troubleshooting-SSR.html`, `quotas-chapter.md`, `environment-variables.md`, `environment-secrets.md`, `integrations.md`, `using-access-logs.md`, `custom-domains.md`, `yml-specification-syntax.md`, `build-with-amplifygen3-github-actions.md`, `deploy-with-ai-agents.md`, `pricing.md`; `aws.amazon.com/amplify/pricing/`. Read them again before relying on a detail.
+- **The order of what is left** (DECISIONS, 20-12-2026; STATUS, In progress): (1) SR1 part two (#348) first, then SR1 sessions and lockout; (2) every open follow-up the code can do now, as slices; (3) the UI/UX design, for the owner's approval; (4) the UI/UX build, with the dashboard rebuilt and every screen held to the 10/10 checklist; (5) CL1 whenever the client's answers arrive, never waited for; (6) the production-only slice and G7; (7) production, each step on the owner's go-ahead.
+- **No hosting before (6):** no trial on Amplify (ND5 dropped), no dev, staging or preview environment, no account opened. The trial's checks run on production's first deploy, before any staff use it.
+- **`ANTHROPIC_API_KEY` is set at production's set-up**, not before. Agent-file changes (prompts, `agent-defaults.ts`, `provider.ts`, `models.ts`, eval sets, eval scripts) collect on one branch with `hold`; the 11-12-2026 model change goes there too.
+- **The gates of Phases 3 to 6 are closed;** `currentPhase` is 7. The tooling check then lists Expo's plugin as due: ask the owner before installing anything.
+- **GitHub holds no secret, variable or environment** (the owner's one-time exception, 20-12-2026); the 17-10-2026 rule stands again: the lead changes no secret, environment or ruleset.
 
 ## 1. Sync and prove the state first
-1. `git fetch origin`; bring the main checkout to `origin/main` (it holds #416). CI on `main` green.
-2. Ask the owner, in one message: Docker Desktop started; a usage reading `usage: lead 5h … wk … · seat 1 5h … wk … · seat 2 … · seat 3 … · seat 4 …`; that seats 1 to 4 are open (prompts in §6).
-3. Local state in one table: Docker and the local Postgres (`docker compose up -d --wait`), `.env` against `.env.example`, `pnpm install --frozen-lockfile`, `pnpm db:migrate` on the local database, no stale `~/.shakti-heavy.lock`, old worktrees under `D:/shakti-wt` (remove only merged and pushed ones).
-4. The tooling check; tell the owner only what is missing.
+1. `git fetch origin`; bring the main checkout to `origin/main` (the end-of-day documents of 20-12-2026 merged). CI on `main` green.
+2. The overnight deletion of GitHub's old deployment records: `gh api "repos/techaust/shakti_prime/deployments?per_page=1" --jq length` answers 0. If not, run the deletion again at half the hourly API limit, in the background.
+3. A usage line from the owner (`usage: lead 5h … wk … · seat 1 …`), then the budget gate for the seats.
 
-## 2. ND0, the design (the lead, first; about 2 to 3 hours)
-- `docs/03-roadmap-appendix/new-deployment.md` (linked from `phase7.md` and `00-start-here.md`): the stack, then every name the slices share, fixed once: the hosted-runtime marker that replaces the `VERCEL` test; the commit variable set at deploy (for health, Sentry and `next.config.ts`); the request-id header order; the secrets loader's contract (the secret's name, which values stay in Amplify, when it loads, how it fails closed); the IAM user and its policy; the GitHub OIDC deploy role; `amplify.jsonc`'s fields; the backup every 6 hours; what the trial proves (§4).
-- **ADR 0022** Amplify Hosting in Mumbai replaces Vercel (status lines of the ADRs it replaces in part, such as 0009's Vercel runtime); **ADR 0023** secrets from AWS Secrets Manager beyond Amplify's 4 KB.
-- Run files `docs/runs/phase7/nd1-tooling-cleanup.md`, `nd2-amplify-runtime.md`, `nd3-release-and-infra.md`, `nd4-documents.md` (tiers, scope by file, `wait_for`), and a line for each in `docs/runs/phase7/readme.md`.
-- One documents pull request (design, ADRs, run files). The plan is approved; ask the owner only a decision the design meets that this file does not settle.
-- As soon as the run files are written: cut `feat/nd1-tooling-cleanup`, `feat/nd2-amplify-runtime`, `feat/nd3-release-and-infra` from `main`, commit each run file on its branch, push, and write the seat files. Do not wait for the design PR's CI; the slices take `main` in at integration.
+## 2. #348, SR1 part two (the lead, on the PC, first)
+Take `main` into `feat/sr1-hardening` by a merge commit; renumber its migrations 0410 to 0413 after `main`'s last; check every function, constraint and key its migrations redefine against `main`'s latest (slice-integration §10); remake the 12 pictures (profile, set-password, the schedule board and visit booking per project) and verify every journey in the Linux image, one project at a time on a fresh database; Playwright's Chromium is on the PC now. Then `hold` off and ask the owner for `checks-ok` (`js-budget.json`).
 
-## 3. The slices and the seats
-Each file belongs to one slice only, so no two builders touch the same file:
+## 3. The seats, alongside
+- SR1 sessions and lockout (`feat/sr1-sessions-lockout`, run file `docs/runs/phase7/sr1-sessions-lockout.md`, briefed): its build lane once #348 merges, then a review lane on another seat.
+- The lead sorts STATUS's open follow-ups into the code can do now, needs production, and waits on the owner or the client, then briefs the first group as slices (one run file each) and posts build and review lanes.
+- Dependabot's #425: take it after #348 if its CI is green.
 
-| Slice | Owns | Tier | Build | Review | Needs the owner's `checks-ok` |
-|---|---|---|---|---|---|
-| **ND1** tooling clean-up | `.mcp.json` (the `vercel` server out), `.claude/tooling.json` (the `vercel` plugin entry out; `vercel-agent-skills` narrowed to the kept skills; the AWS entry for Amplify), `.claude/hooks/tooling-check.mjs`, `.claude/skills/vercel-cli-with-tokens/` out, `skills-lock.json`, `.claude/agents/slice-builder.md`'s Vercel lines, `tools/pc-setup/**`, `tools/integration/check-doc-links.py` | B | seat 1 | seat 4 | no |
-| **ND2** Amplify runtime and secrets loader | `apps/web/**` except the two ND3 tests below, `packages/contracts/src/api/health.ts`, `packages/domain/src/ports/logger.ts`, `turbo.json` (the env lists), `.env.example`, `apps/web/amplify.jsonc` (new); `vercel.json` and `scripts/vercel-ignore.ts` with its test out | A (sign-in, secrets) | seat 2 | seat 1 (after ND1) | yes (`turbo.json`) |
-| **ND3** release and infrastructure | `.github/workflows/release.yml`, `migrate.yml`, `load-test.yml`, `.github/actions/migrate-database`, `infra/aws/**` (backups every 6 hours; a new template for the Secrets Manager secret, the app's IAM user and the GitHub OIDC deploy role), `tools/secrets/**`, `tools/load/**`, `tools/ops/**`, `packages/db/src/backup-login.ts`, `apps/web/scripts/demo-data-target.ts`, `apps/web/src/release-workflows.test.ts`, `apps/web/src/files/infra-template.test.ts`, `apps/field/eas.json` (the dev and staging addresses) | A (deploy rights, IAM) | seat 3 | seat 4 | yes (`.github/`) |
-| **ND4** documents | `docs/**` except history, `CLAUDE.md`, `AGENTS.md`, `README.md`, the `migrate-hosted` skill (rewritten for stack A; still "not in use" until the deployment exists): DEPLOY, INCIDENTS, files-setup, tooling, accounts, the architecture documents and appendices, the blueprint's hosting lines, `00-start-here.md`; hand-edited targeted lines, no change-log wording | B | seat 4 (`brief` lane at once from ND0; build `wait_for` ND2 and ND3 merged) | seat 1 | no |
+## 4. For the owner (ask in one message, as the work reaches each)
+1. `checks-ok` on #348.
+2. Sent yet? The client chase message (STATUS, Waiting on the owner).
+3. The two GitHub settings: private vulnerability reporting, and secret scanning with push protection.
 
-- **Lane numbers** go on from 422 (the highest used is 421); never reuse one.
-- **Order of integration:** ND1, then ND2, then ND3, then ND4, each with the `integrate-slice` skill on the PC (security suite on the local Postgres for ND2 and ND3); one pull request at a time; the owner's `checks-ok` on ND2 and ND3.
-- **Full pace:** `max_agents` per seat from the usage reading; give a seat spare capacity only to work that touches none of the four slices' files (for example, `brief` for ND4, or a review re-check). Build, review, one fix round, re-check, as the runbook says. Report to the owner only when a slice finishes, stalls 20 minutes with the lock free, or the PC runs low on memory.
-- **Nothing hosted** in any slice: no account, project or resource is opened; workflows and templates are written and tested, not run against AWS.
-
-## 4. ND5, the trial on Amplify Basic (after ND2 and ND3 merge; each step on the owner's go-ahead)
-1. The owner updates the AWS CLI in a PowerShell window from the Start menu (`msiexec.exe /i https://awscli.amazonaws.com/AWSCLIV2.msi`) and signs in with `aws login --profile shakti` as an admin user, not the root account. The old keys in `~/.aws/credentials` belong to a deleted user.
-2. With the owner's yes: an Amplify app `shakti-prime-trial` in `ap-south-1` on Basic, and a Supabase test project in Mumbai in the organisation on its Free plan; migrate and seed it.
-3. Deploy to the **preview** environment only, and prove: `after()` runs after the response; Chromium prints a quotation PDF; OCR masks a test identity document; what `X-Forwarded-For` holds (then ND6, the address rule, if needed); the vCPU-hours of one build. Record the numbers in `docs/04-architecture-appendix/amplify-trial.md`.
-4. Delete the trial app on the owner's yes. Production waits for its own go-ahead, on Pro, before the group's staff use it.
-
-## 5. For the owner (ask in one message, as the work reaches each)
-- `checks-ok` on ND2 and ND3 after reading them.
-- After ND1 merges: remove the Vercel plugin from Claude Code on the PC (its plugin manager) and any `vercel` MCP server added at user scope; the lead gives the exact step from the tooling runbook.
-- The existing items: the `_DEV` and `_STAGING` repository secrets and the `production` environment's old secrets deleted; Vercel's invoice case, then its team to the free plan; the Anthropic and Voyage keys of the old environments revoked.
-- The trial's sign-in and go-aheads (§4).
-
-## 6. The seats' first messages (the owner pastes one into each cloud session, Opus 5.5 at high effort)
+## 5. The seats' first messages (the owner pastes one into each cloud session, Opus 5.5 at high effort)
 - Seat 1: `You are seat 1. Follow seats/readme.md on the branch ops/seats (protocol v2.1) from assignment 0, and run its loop until your seat file says END OF DAY.`
 - Seat 2, 3 and 4: the same, with the seat's number.
 - A seat that stopped: `You are seat <n>. Continue the loop of seats/readme.md on ops/seats from the last lane you finished.`
 
-## 7. Standing rules, unchanged
+## 6. Standing rules, unchanged
 Never push to `main`, force-push or delete a branch; the merge workflow merges; changes to the checks wait for the owner's `checks-ok` (only the owner adds it); nothing hosted and no installs without the owner's yes; secrets only through each service's console or the hidden-prompt scripts, never in chat. At the end of the day: the `end-session` skill (STATUS replaced, CHANGELOG per merged pull request, run-file headers, link check at bad 0) and the seat files set to END OF DAY.
