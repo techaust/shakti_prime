@@ -11,7 +11,7 @@ start the day. This is a PC day on the owner's main account: every rule of CLAUD
 
 ## 1. Sync and prove the state first
 1. `git fetch origin`; bring the main checkout to `origin/main` (the end-of-day documents of 20-12-2026 merged). CI on `main` green.
-2. The overnight deletion of GitHub's old deployment records: `gh api "repos/techaust/shakti_prime/deployments?per_page=1" --jq length` answers 0. If not, run the deletion again at half the hourly API limit, in the background.
+2. **Delete GitHub's old deployment records** (the owner's one-time exception of 20-12-2026; about 10,000 left, stopped on 20-12 at the owner's word to run it in this session): in the background, page through `gh api "repos/techaust/shakti_prime/deployments?per_page=100" --jq '.[].id'`; for each id, `gh api -X POST repos/techaust/shakti_prime/deployments/<id>/statuses -f state=inactive`, then `gh api -X DELETE repos/techaust/shakti_prime/deployments/<id>`, 2 seconds apart (about 1,200 an hour, under the 5,000-call limit); one retry after 30 seconds, then stop and report. It takes about 8 hours: the PC stays on and this session open. Done when `gh api "repos/techaust/shakti_prime/deployments?per_page=1" --jq length` answers 0.
 3. A usage line from the owner (`usage: lead 5h … wk … · seat 1 …`), then the budget gate for the seats.
 
 ## 2. #348, SR1 part two (the lead, on the PC, first)
