@@ -99,8 +99,27 @@ export interface ReplyUsage {
   cacheWriteTokens: number;
 }
 
+/**
+ * A tool the model may call (Voice Command mode, VC1): a strict JSON schema the API holds the
+ * call's input to. The caller checks the input again against its own contract before acting on it.
+ */
+export interface ReplyTool {
+  name: string;
+  description: string;
+  /** The input's JSON schema: an object with `additionalProperties: false`. */
+  inputSchema: Readonly<Record<string, unknown>>;
+}
+
+/** A tool call the model made, with its input parsed from JSON (unchecked: the caller checks it). */
+export interface ReplyToolCall {
+  name: string;
+  input: unknown;
+}
+
 export interface Reply {
   text: string;
+  /** The tool calls the model made, in order; empty when it made none or was given no tools. */
+  toolCalls: ReplyToolCall[];
   /** From the request to the first streamed text. */
   firstTokenMs: number;
   /** From the request to the end of the first sentence: what the voice can start speaking. */
@@ -123,6 +142,15 @@ export interface ReplyOptions {
   onSentence?: (sentence: string) => void;
   /** Stops the reply (the person spoke over it); the call then throws. */
   signal?: AbortSignal;
+  /**
+   * Tools the model may call, offered with `tool_choice` `auto` (Sonnet 5.5 refuses a forced
+   * choice); none when left out.
+   */
+  tools?: readonly ReplyTool[];
+  /** Called once when the model begins its first tool call, before its input has arrived. */
+  onToolStart?: (name: string) => void;
+  /** The answer's length for this reply, in place of the configured one. */
+  maxTokens?: number;
 }
 
 export interface ReplyModel {

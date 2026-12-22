@@ -14,7 +14,7 @@ const READERS: Readonly<Record<string, string>> = {
   'voice/token.ts': 'signs and checks the token',
   'auth/voice-principal.ts': 'the voice principal from a checked token, for a live session',
   'voice/route-deps.ts':
-    "the voice routes: a session start, the worker token refresh and a Teach session's recording",
+    "the voice routes: a session start, the worker token refresh, a Teach session's recording and a Command session's filing",
   'ask/route-deps.ts': "Ask's bearer seam: the worker's spoken answers",
 };
 
@@ -29,6 +29,9 @@ const ROUTES = [
   // A recorded Teach session's audio, uploaded and filed as the person, once per session.
   'app/api/v1/voice/recording/route.ts',
   'app/api/v1/voice/recording/complete/route.ts',
+  // VC1: a Command session's spoken request, filed as proposals the person confirms on screen;
+  // nothing runs from it (`voice.command.propose`).
+  'app/api/v1/voice/command/route.ts',
 ];
 
 const TOKEN_READ = /\b(verifyVoiceToken|voicePrincipalFromToken)\b/;

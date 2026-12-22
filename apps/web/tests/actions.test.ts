@@ -1,5 +1,5 @@
 import { closeAuthDb } from '@shakti/db/auth';
-import { newId, type Principal } from '@shakti/contracts';
+import { hasGrant, newId, type Principal } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
@@ -9,10 +9,13 @@ import {
   createTestTeam,
   createTestUser,
   grantsForRole,
+  inLetters,
   principalFor,
   roleId,
   runSeeds,
+  settleOutbox,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { createSignInGuard } from '@shakti/domain';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -90,7 +93,6 @@ const {
   winOpportunity,
 } = await import('../src/actions/crm');
 const { listEntities, updateEntity } = await import('../src/actions/org');
-const { publishOutbox } = await import('../src/workers/outbox');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
 const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
@@ -263,12 +265,12 @@ describe('server actions (AUDIT M41)', () => {
       return page.items.map((item) => item.requestId);
     };
 
-    const onVercel = await createTestPrincipal('tele_caller_cc', [1]);
-    request.principal = onVercel;
-    const platformId = `bom1::${onVercel.id}`;
-    request.headers = new Headers({ 'x-vercel-id': platformId, 'x-request-id': 'chosen-id' });
+    const onAmplify = await createTestPrincipal('tele_caller_cc', [1]);
+    request.principal = onAmplify;
+    const platformId = `cf-${onAmplify.id}==`;
+    request.headers = new Headers({ 'x-amz-cf-id': platformId, 'x-request-id': 'chosen-id' });
     ok(await createLead(lead(1)));
-    expect(await auditedRequestIds(onVercel.id)).toEqual([platformId]);
+    expect(await auditedRequestIds(onAmplify.id)).toEqual([platformId]);
 
     const unsafe = await createTestPrincipal('tele_caller_cc', [1]);
     request.principal = unsafe;
@@ -280,11 +282,9 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('store the events of a change with it and have the publisher deliver them after the commit', async () => {
-    // What earlier files left waiting goes out first, so the nudge after this change reaches its
-    // own event whatever the backlog (review L7).
-    for (let run = 0; run < 100; run += 1) {
-      if ((await publishOutbox()).claimed === 0) break;
-    }
+    // What this file's earlier tests left waiting is settled first, so the nudge after this change
+    // reaches its own event whatever the backlog (review L7); the file's setup settles earlier files'.
+    await settleOutbox();
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
     const created = ok(await createLead(lead(1)));
     const [row, ...more] = await asOutboxPublisher(
@@ -414,7 +414,7 @@ describe('server actions (AUDIT M41)', () => {
   it('offer the Activity log the people who acted in the window', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     // A name that sorts first, so the filter's cap of 500 never leaves this caller out.
-    const name = `Aa activity person ${caller.id.slice(-6)}`;
+    const name = `Aa activity person ${inLetters(caller.id.slice(-6))}`;
     await asMigrator(
       (m) => m`update principals set display_name = ${name} where id = ${caller.id}`,
     );
@@ -629,7 +629,7 @@ describe('command and query actions answer a result, never a thrown error (revie
   it('search the palette for leads and quotes and, for an Executive only, team members', async () => {
     // Long and random: the search also matches by spelling, and short tags that share the
     // "palette" start would resemble the ones earlier runs left behind.
-    const tag = `palette${newId().slice(-12)}${newId().slice(-12)}`;
+    const tag = `palette${testTag(24)}`;
     request.principal = await createTestPrincipal('tele_caller_cc', [3]);
     const created = ok(
       await createLead({ ...lead(3), contact: { name: `Kamla ${tag}`, phone: freshPhone() } }),
@@ -650,14 +650,53 @@ describe('command and query actions answer a result, never a thrown error (revie
     // Quotes and orders are found by their number for whoever reads leads; nobody's number holds the tag.
     expect(forExecutive.quotes).toEqual([]);
     expect(forExecutive.orders).toEqual([]);
+    // H4: serials by their last characters, for whoever opens the serial page; none ends so.
+    expect(forExecutive.serials).toEqual([]);
 
     request.principal = await createTestPrincipal('hr_admin', [1]);
     expect(ok(await searchPalette({ q: tag }))).toEqual({
       leads: [],
       quotes: [],
       orders: [],
+      serials: [],
       people: [],
     });
+  });
+
+  it('search the palette for a stock reader: serials and orders, no leads, quotes or people', async () => {
+    // H4: `canSearch()` opens the palette's search to every holder of `inventory.stock.read` for
+    // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
+    // `crm.account.read`, orders by number, the rows `/orders` already shows; leads, quotes and
+    // team members stay behind their own grants.
+    const tag = `IHPAL${testTag(12)}`.toUpperCase();
+    const im = await createTestPrincipal('inventory_manager', [1]);
+    expect(hasGrant(im.permissions, 'crm.lead.read', 'own')).toBe(false);
+    expect(hasGrant(im.permissions, 'crm.account.read', 'own')).toBe(true);
+    expect(hasGrant(im.permissions, 'admin.users.write', 'all')).toBe(false);
+    const [item, serial] = [newId(), newId()];
+    await asMigrator(async (m) => {
+      await m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active)
+              values (${item}, ${tag}, ${`Palette pump ${tag}`}, 'pump', '8413', 'nos', true, false)`;
+      await m`insert into serials (id, entity_id, item_id, serial_no, state, created_by)
+              values (${serial}, 1, ${item}, ${`SN-${tag}`}, 'scrapped', ${im.id})`;
+    });
+    try {
+      request.principal = im;
+      const found = ok(await searchPalette({ q: tag.slice(-6) }));
+      expect(found.serials.map((s) => s.id)).toEqual([serial]);
+      expect(found.leads).toEqual([]);
+      expect(found.quotes).toEqual([]);
+      expect(found.orders).toEqual([]);
+      expect(found.people).toEqual([]);
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from serials where id = ${serial}`;
+          await tx`delete from items where id = ${item}`;
+        }),
+      );
+    }
   });
 
   it('list team members and their sign-ins for an Executive only', async () => {
@@ -726,7 +765,7 @@ describe('command and query actions answer a result, never a thrown error (revie
 
   it('invite a person, and refuse the email of someone already active', async () => {
     request.principal = await createTestPrincipal('executive');
-    const email = `invite-${crypto.randomUUID().slice(0, 8)}@shakti.test`;
+    const email = `invite-${testTag(8)}@shakti.test`;
     const invite = {
       email,
       displayName: 'Invited colleague',

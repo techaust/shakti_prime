@@ -9,8 +9,9 @@ import {
   createTestUser,
   principalFor,
   roleId,
-  withoutContext,
+  testTag,
   type TestUser,
+  withoutContext,
 } from '../../src/testing/index';
 
 // The tables that hold access itself: whoever can write them can grant themselves anything.
@@ -120,7 +121,7 @@ const CASES: Case[] = [
     kind: 'insert',
     statement: () =>
       sql`insert into users (id, name, email)
-          values (${principalOnly}, 'Probe', ${`probe-${newId().slice(-12)}@shakti.test`})`,
+          values (${principalOnly}, 'Probe', ${`probe-${testTag(12)}@shakti.test`})`,
   },
   {
     name: 'change a user status',

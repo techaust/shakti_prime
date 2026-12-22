@@ -1,13 +1,16 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Shakti Prime BOS backups of production's database: the S3 bucket the 6-hourly pg_dump lands in (encrypted with its own KMS key, each copy locked for 30 days and then removed), the CodeBuild project that makes each copy on an EventBridge schedule as the login app_backup, the secret that holds that login's address, and the roles each needs, and nothing else (docs/05-database.md §10, docs/runbooks/deploy.md §1). Written in YAML's JSON form.",
+  "Description": "Shakti Prime BOS backups of production's database: the S3 bucket the pg_dump made every 6 hours lands in (encrypted with its own KMS key, each copy locked for a day and then removed, so about the last 24 hours are kept), the CodeBuild project that makes each copy on an EventBridge schedule as the login app_backup, the secret that holds that login's address, and the roles each needs, and nothing else (docs/05-database.md §10, docs/runbooks/deploy.md §1). Written in YAML's JSON form.",
   "Metadata": {
     "Notes": [
       "Region: ap-south-1 (Mumbai), beside the database.",
       "The copy is made inside AWS: GitHub holds no credential that reads production without the owner approving the run.",
       "The secret is created empty; the owner's script tools/secrets/set-backup-login.ps1 puts the address and certificate in it. Only the backup project's role may read it, and it is encrypted with the backup key.",
-      "The backup role may read that one secret, add a copy under backups/ and write its own log group, and nothing more: it cannot read, list or delete a copy, and each copy is locked for 30 days in governance mode, which only an administrator may lift.",
-      "The app user of production's files stack may list the copies (never read one), so the hourly jobs check tells the owner when the newest copy is older than 7 hours. Create the files stack first."
+      "The backup role may read that one secret, add a copy under backups/ and write its own log group, and nothing more: it cannot read, list or delete a copy, and each copy is locked for a day in governance mode, which only an administrator may lift.",
+      "The execution role of production's Amplify environment (infra/aws/app.yaml) may list the copies (never read one), so the hourly jobs check tells the owner when the newest copy is late. Create the app stack first.",
+      "A copy is made every 6 hours (00:23, 06:23, 12:23 and 18:23 UTC) and kept about a day, so the newest is never older than about 7 hours.",
+      "ProjectRef has no default: the owner names production's Supabase project when creating the stack, and no file of the repository names it.",
+      "ReadOnlyUserName stays empty until a read-only IAM user exists; with it empty, no permission is given to any user."
     ]
   },
   "Parameters": {
@@ -20,9 +23,8 @@
     },
     "ProjectRef": {
       "Type": "String",
-      "Default": "ifnoytyhnedgiyhxxhhu",
       "AllowedPattern": "^[a-z]{20}$",
-      "Description": "The Supabase project whose database is copied; the address in the secret must name it."
+      "Description": "The Supabase project whose database is copied (production's); the address in the secret must name it."
     },
     "BuildImage": {
       "Type": "String",
@@ -30,16 +32,30 @@
       "AllowedPattern": "^aws/codebuild/standard:[0-9]+\\.[0-9]+$",
       "Description": "CodeBuild's Ubuntu image the copy runs on; a newer supported one may replace it."
     },
-    "AppUserName": {
+    "AppExecutionRoleName": {
       "Type": "String",
-      "Default": "shakti-prime-production-app",
-      "AllowedPattern": "^shakti-prime-[a-z]+-app$",
-      "Description": "The app user of the environment's files stack, which may list the copies for the jobs check."
+      "Default": "shakti-prime-app-production",
+      "AllowedPattern": "^shakti-prime-app-production$",
+      "Description": "The execution role of production's Amplify app (infra/aws/app.yaml), which may list the copies for the jobs check. Preview's role never may: preview runs demo data and load seeds."
     },
     "ReadOnlyUserName": {
       "Type": "String",
-      "Default": "claude-shakti",
-      "Description": "The existing read-only IAM user that may list the copies, read the bucket's settings and see the backup's runs and log, never a copy or the secret's value."
+      "Default": "",
+      "Description": "An existing read-only IAM user that may list the copies, read the bucket's settings and see the backup's runs and log, never a copy or the secret's value; empty for none."
+    }
+  },
+  "Conditions": {
+    "HasReadOnlyUser": {
+      "Fn::Not": [
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "ReadOnlyUserName"
+            },
+            ""
+          ]
+        }
+      ]
     }
   },
   "Resources": {
@@ -111,7 +127,7 @@
           "Rule": {
             "DefaultRetention": {
               "Mode": "GOVERNANCE",
-              "Days": 30
+              "Days": 1
             }
           }
         },
@@ -141,9 +157,9 @@
               }
             },
             {
-              "Id": "remove-after-30-days",
+              "Id": "remove-after-a-day",
               "Status": "Enabled",
-              "ExpirationInDays": 31,
+              "ExpirationInDays": 1,
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 1
               }
@@ -397,7 +413,7 @@
             {
               "Name": "SCHEMAS",
               "Type": "PLAINTEXT",
-              "Value": "public app audit_archive audit_partitions crm_partitions drizzle"
+              "Value": "public app audit_archive audit_partitions crm_partitions messaging_partitions drizzle"
             },
             {
               "Name": "DATABASE_URL_BACKUP",
@@ -486,7 +502,7 @@
         "Name": {
           "Fn::Sub": "shakti-prime-${EnvironmentName}-backup"
         },
-        "Description": "Starts the database copy at 23 minutes past every sixth hour (UTC).",
+        "Description": "Starts the database copy every 6 hours, at 00:23, 06:23, 12:23 and 18:23 UTC (05:53, 11:53, 17:53 and 23:53 IST).",
         "ScheduleExpression": "cron(23 0/6 * * ? *)",
         "State": "ENABLED",
         "Targets": [
@@ -514,9 +530,9 @@
         "PolicyName": {
           "Fn::Sub": "shakti-prime-${EnvironmentName}-backups-age"
         },
-        "Users": [
+        "Roles": [
           {
-            "Ref": "AppUserName"
+            "Ref": "AppExecutionRoleName"
           }
         ],
         "PolicyDocument": {
@@ -546,6 +562,7 @@
     },
     "ReadOnlyBackupPolicy": {
       "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "HasReadOnlyUser",
       "Properties": {
         "ManagedPolicyName": {
           "Fn::Sub": "shakti-prime-${EnvironmentName}-backups-read-only"
@@ -622,7 +639,7 @@
   },
   "Outputs": {
     "BackupBucket": {
-      "Description": "BACKUP_BUCKET in the Vercel project shakti-prime-production (the jobs check reads the newest copy).",
+      "Description": "BACKUP_BUCKET, in the secret of production's Amplify environment (the jobs check reads the newest copy).",
       "Value": {
         "Ref": "BackupBucket"
       }

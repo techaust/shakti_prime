@@ -1,0 +1,245 @@
+// Scheduling board plans (J5, docs/03-roadmap-appendix/phase4.md §7.2, the brief's 30 engineers
+// × 7 days × 6 visits): `pnpm --filter @shakti/domain exec tsx tests/spike/schedule-explain.ts`.
+// Fills the local database with 30 made-up Field Engineers of company 1, 400 made-up projects of
+// company 1 (numbers under `SCX/`) with five steps and a site each, and 26 weeks of visits: each
+// engineer six one-hour visits a day, every day (32,760 visits), plus 5,000 visits of company 2
+// and some time away; then prints `EXPLAIN (ANALYZE, BUFFERS)` under the policies, as a Project
+// Manager, of the board's visits for the week of 02-03-2099 and for one day, of the steps waiting
+// for a visit, and of the busy times the conflict check reads (`app.schedule_busy()`'s body, as
+// its owner runs it), and times the whole board read. Removes what it made at the end. Local
+// database only (prepareDatabase refuses any other host). Not part of CI.
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  createTestUser,
+  prepareDatabase,
+  tierId,
+} from '@shakti/db/testing';
+import { sql, type SQL } from 'drizzle-orm';
+import {
+  boardSlotsQuery,
+  scheduleBoard,
+  scheduleQueueQuery,
+} from '../../src/queries/projects/schedule-board';
+import { istMidnight } from '../../src/projects/schedule';
+
+const PREFIX = 'SCX/';
+const PROJECTS = 400;
+const ENGINEERS = 30;
+const WEEKS = 26;
+const FIRST_MONDAY = '2099-01-05';
+const WEEK = '2099-03-02';
+const DAY_MS = 86_400_000;
+
+function print(label: string, rows: Record<string, string>[]): void {
+  process.stdout.write(`\n=== ${label} ===\n${rows.map((r) => Object.values(r)[0]).join('\n')}\n`);
+}
+
+async function seed(manager: string, engineers: readonly string[]): Promise<void> {
+  await remove();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const account = (
+        await tx<{ id: string }[]>`
+        insert into accounts (id, type, name, created_by)
+        values (app.uuid_v7(), 'farm', 'Schedule plan customer', ${manager}) returning id`
+      )[0]?.id;
+      if (account === undefined) throw new Error('no plan customer');
+      for (const entity of [1, 2]) {
+        await tx`
+          insert into customer_sites (id, account_id, type, village, lat, lng, created_by)
+          select app.uuid_v7(), ${account}, 'borewell', ${PREFIX} || ${entity} || '/' || g,
+                 26 + (g % 100) / 100.0, 75 + (g / 100) / 10.0, ${manager}
+            from generate_series(1, ${PROJECTS}::int) g`;
+        await tx`
+          insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                                    place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+                                    tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+          select app.uuid_v7(), ${entity}, ${PREFIX} || 'SO/' || lpad(g::text, 6, '0'), '2098-99',
+                 ${account}, 'farm', ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
+                 now(), ${manager}, ${manager}
+            from generate_series(1, ${PROJECTS}::int) g`;
+        await tx`
+          insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id, segment,
+                                scheme, flow, state, hold_reason, created_by, updated_at)
+          select app.uuid_v7(), so.entity_id, replace(so.so_no, 'SO/', 'PRJ/'), '2098-99', so.id, so.account_id,
+                 (select s.id from customer_sites s where s.village = ${PREFIX} || ${entity} || '/' || so.g),
+                 'farmer_pumps', 'none', 'standard',
+                 case when so.g % 10 = 0 then 'on_hold' else 'active' end,
+                 case when so.g % 10 = 0 then 'plan' end, ${manager},
+                 now() - make_interval(mins => so.g::int)
+            from (select so.*, row_number() over (order by so.so_no) as g
+                    from sales_orders so where so.entity_id = ${entity} and so.so_no like ${`${PREFIX}%`}) so`;
+      }
+      await tx`
+        insert into project_milestones (id, entity_id, project_id, position, key, state, done_at, done_by)
+        select app.uuid_v7(), p.entity_id, p.id, s.pos, s.key,
+               case when s.pos <= (abs(hashtext(p.id::text)) % 3) then 'done' else 'open' end,
+               case when s.pos <= (abs(hashtext(p.id::text)) % 3) then now() end,
+               case when s.pos <= (abs(hashtext(p.id::text)) % 3) then ${manager}::uuid end
+          from projects p
+          cross join (values (1, 'survey'), (2, 'dispatch'), (3, 'install'), (4, 'commission'), (5, 'handover'))
+                as s(pos, key)
+         where p.project_no like ${`${PREFIX}%`}`;
+      // Company 1: each engineer six one-hour visits a day, 09:30 to 17:30 IST, for 26 weeks, each
+      // to a project of company 1 in turn.
+      await tx`
+        with eng as (select e, row_number() over () as n from unnest(${`{${engineers.join(',')}}`}::uuid[]) e),
+             proj as (select p.id, m.id as step, row_number() over (order by p.id) - 1 as n
+                        from projects p
+                        join project_milestones m on m.project_id = p.id and m.position = 3
+                       where p.entity_id = 1 and p.project_no like ${`${PREFIX}%`})
+        insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at,
+                                    travel_min, state, confirmed_at, confirmed_by, proposed_by, created_by)
+        select app.uuid_v7(), 1, proj.id, proj.step, eng.e, t.starts_at, t.starts_at + interval '1 hour',
+               20, 'confirmed', now(), ${manager}, ${manager}, ${manager}
+          from eng
+          cross join generate_series(0, ${WEEKS * 7 - 1}::int) d
+          cross join generate_series(0, 5) v
+          cross join lateral (select (${FIRST_MONDAY}::date + d)::timestamp at time zone 'Asia/Kolkata'
+                                     + interval '9 hours 30 minutes' + v * interval '80 minutes' as starts_at) t
+          join proj on proj.n = ((eng.n * 7 + d * 6 + v) % ${PROJECTS})`;
+      await tx`
+        with proj as (select p.id, m.id as step, row_number() over (order by p.id) - 1 as n
+                        from projects p
+                        join project_milestones m on m.project_id = p.id and m.position = 3
+                       where p.entity_id = 2 and p.project_no like ${`${PREFIX}%`})
+        insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at,
+                                    state, proposed_by, created_by)
+        select app.uuid_v7(), 2, proj.id, proj.step, ${manager}::uuid,
+               ${FIRST_MONDAY}::date + (g % 180) * interval '1 day' + interval '5 hours',
+               ${FIRST_MONDAY}::date + (g % 180) * interval '1 day' + interval '6 hours',
+               'proposed', ${manager}, ${manager}
+          from generate_series(1, 5000) g
+          join proj on proj.n = g % ${PROJECTS}`;
+      await tx`
+        insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, note, created_by)
+        select app.uuid_v7(), 1, e, ${FIRST_MONDAY}::date + (n * 5) * interval '1 day',
+               ${FIRST_MONDAY}::date + (n * 5 + 2) * interval '1 day', 'leave', ${PREFIX}, ${manager}
+          from unnest(${`{${engineers.join(',')}}`}::uuid[]) with ordinality as x(e, n)`;
+    }),
+  );
+  await asMigrator(async (m) => {
+    for (const table of ['schedule_slots', 'unavailability', 'projects', 'project_milestones']) {
+      await m.unsafe(`analyze ${table}`);
+    }
+  });
+}
+
+async function remove(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const projects = tx`select id from projects where project_no like ${`${PREFIX}%`}`;
+      await tx`delete from schedule_slots where project_id in (${projects})`;
+      await tx`delete from unavailability where note = ${PREFIX}`;
+      await tx`delete from project_milestones where project_id in (${projects})`;
+      await tx`delete from projects where project_no like ${`${PREFIX}%`}`;
+      await tx`delete from sales_orders where so_no like ${`${PREFIX}%`}`;
+      await tx`delete from customer_sites where village like ${`${PREFIX}%`}`;
+      await tx`delete from accounts where name = 'Schedule plan customer'`;
+    }),
+  );
+}
+
+async function main(): Promise<void> {
+  await prepareDatabase();
+  const manager = await createTestPrincipal('project_manager', [1]);
+  const engineers: string[] = [];
+  for (let i = 0; i < ENGINEERS; i += 1) {
+    const user = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }], {
+      name: `Schedule plan engineer ${String(i + 1).padStart(2, '0')}`,
+    });
+    engineers.push(user.id);
+  }
+  await seed(manager.id, engineers);
+  const [counts] = await asMigrator(
+    (m) => m<{ slots: number; week: number; projects: number; away: number }[]>`
+      select (select count(*)::int from schedule_slots) as slots,
+             (select count(*)::int from schedule_slots
+               where entity_id = 1 and starts_at >= ${istMidnight(WEEK)}
+                 and starts_at < ${new Date(istMidnight(WEEK).getTime() + 7 * DAY_MS)}) as week,
+             (select count(*)::int from projects) as projects,
+             (select count(*)::int from unavailability) as away`,
+  );
+  process.stdout.write(`\nrows: ${JSON.stringify(counts)}\n`);
+  const from = istMidnight(WEEK);
+  const explainAs = async (label: string, query: SQL | { getSQL(): SQL }) => {
+    await asPrincipal(manager, async ({ tx }) => {
+      const rows = (await tx.execute(
+        sql`explain (analyze, buffers, costs off) ${query}`,
+      )) as unknown as Record<string, string>[];
+      print(label, rows);
+    });
+  };
+  await asPrincipal(manager, async (ctx) => {
+    const week = boardSlotsQuery(ctx, 1, from, new Date(from.getTime() + 7 * DAY_MS));
+    const rows = (await ctx.tx.execute(
+      sql`explain (analyze, buffers, costs off) ${week}`,
+    )) as unknown as Record<string, string>[];
+    print("Project Manager, the board's visits of a week (30 engineers × 7 days × 6)", rows);
+    const day = boardSlotsQuery(ctx, 1, from, new Date(from.getTime() + DAY_MS));
+    const dayRows = (await ctx.tx.execute(
+      sql`explain (analyze, buffers, costs off) ${day}`,
+    )) as unknown as Record<string, string>[];
+    print("Project Manager, the board's visits of a day", dayRows);
+  });
+  await explainAs('Project Manager, the steps waiting for a visit', scheduleQueueQuery(1));
+  // app.schedule_busy()'s body as its owner runs it (a definer), for the board's 30 engineers over
+  // the week and a day each side.
+  const people = `{${engineers.join(',')}}`;
+  const busyFrom = new Date(from.getTime() - DAY_MS).toISOString();
+  const busyTo = new Date(from.getTime() + 8 * DAY_MS).toISOString();
+  const busy = await asMigrator((m) =>
+    m.unsafe(
+      `explain (analyze, buffers, costs off)
+       with people as (
+         select distinct x.id from unnest($1::uuid[]) as x(id)
+          where exists (select 1 from public.user_entity_roles r
+                         where r.user_id = x.id and r.entity_id = any ('{1}'::int[]))
+       ), slots as (
+         select pp.id as person, s.id, s.entity_id, s.starts_at, s.ends_at, s.project_id
+           from people pp join public.schedule_slots s on s.engineer_id = pp.id
+          where s.engineer_id is not null and s.state <> 'cancelled'
+            and s.starts_at >= $2::timestamptz - interval '12 hours' and s.starts_at < $3::timestamptz
+            and s.ends_at > $2::timestamptz
+         union all
+         select pp.id, s.id, s.entity_id, s.starts_at, s.ends_at, s.project_id
+           from people pp
+           join public.crew_members cm on cm.person_id = pp.id
+           join public.schedule_slots s on s.crew_id = cm.crew_id
+          where s.crew_id is not null and s.state <> 'cancelled'
+            and s.starts_at >= $2::timestamptz - interval '12 hours' and s.starts_at < $3::timestamptz
+            and s.ends_at > $2::timestamptz
+       )
+       select sl.person, 'slot', sl.id, sl.entity_id, sl.starts_at, sl.ends_at, cs.lat, cs.lng, null::text
+         from slots sl join public.projects p on p.id = sl.project_id
+         left join public.customer_sites cs on cs.id = p.site_id
+       union all
+       select pp.id, 'away', u.id, u.entity_id, u.starts_at, u.ends_at, null, null, u.kind
+         from people pp join public.unavailability u on u.person_id = pp.id
+        where u.starts_at >= $2::timestamptz - interval '90 days' and u.starts_at < $3::timestamptz
+          and u.ends_at > $2::timestamptz`,
+      [people, busyFrom, busyTo],
+    ),
+  );
+  print("app.schedule_busy() for the board's 30 engineers over 9 days", busy as never);
+  // The whole board read, as the screen asks for it: visits, rows, busy times, conflicts.
+  for (const run of [1, 2, 3]) {
+    await asPrincipal(manager, async (ctx) => {
+      const started = performance.now();
+      const board = await scheduleBoard(ctx, { entityId: 1, firstDay: WEEK, days: 7 });
+      const ms = Math.round(performance.now() - started);
+      process.stdout.write(
+        `\nscheduleBoard() run ${String(run)}: ${String(board.rows.length)} rows, ${String(board.slots.length)} visits, ${String(board.away.length)} times away, ${String(ms)} ms\n`,
+      );
+    });
+  }
+  await remove();
+  await closeDb();
+}
+
+await main();

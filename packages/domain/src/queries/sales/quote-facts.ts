@@ -18,6 +18,7 @@ import {
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
+import { isAgent } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { priceQuote, type PricedQuote, type PricedSource } from '../../sales/quote-pricing';
 import { quoteSizingFacts, type QuoteSizingFacts } from '../../sizing/quote-facts';
@@ -113,6 +114,30 @@ export async function loadQuoteLead(
     });
   }
   return { ...row, segment: SegmentSchema.parse(row.segment) };
+}
+
+/** The quote states that still stand for a lead: a draft, a sent quote and an accepted one. */
+const LIVE_QUOTE_STATES = ['draft', 'sent', 'accepted'];
+
+/** Whether the lead has a quote that still stands, among the quotes the caller reads. */
+export async function leadHasLiveQuote(
+  ctx: Pick<QuoteReadContext, 'tx'>,
+  entityId: number,
+  opportunityId: string,
+): Promise<boolean> {
+  const q = schema.quotes;
+  const [live] = await ctx.tx
+    .select({ id: q.id })
+    .from(q)
+    .where(
+      and(
+        eq(q.opportunityId, opportunityId),
+        eq(q.entityId, entityId),
+        inArray(q.state, LIVE_QUOTE_STATES),
+      ),
+    )
+    .limit(1);
+  return live !== undefined;
 }
 
 /**
@@ -446,6 +471,25 @@ export async function buildQuote(
     opportunityId: lead.id,
     ...(kind === undefined ? {} : { kind }),
   });
+  // AG1: a quote proposed from one sizing is made only while that sizing is still the lead's
+  // newest, so an approval after the lead was sized again never quotes from the old one.
+  if (input.sizingId !== undefined && sizing?.id !== input.sizingId) {
+    throw new DomainError('conflict', 'the lead was sized again since the quote was proposed', {
+      reason: 'quote_sizing_changed',
+    });
+  }
+  // AG1: the agent proposes only for a lead with no quote that stands, but a person may make one
+  // while the model answers; under Automatic its own quote is then refused here, at execution, and
+  // filed for a person instead (AU1), never made beside the person's.
+  if (
+    input.sizingId !== undefined &&
+    isAgent(ctx.principal) &&
+    (await leadHasLiveQuote(ctx, lead.entityId, lead.id))
+  ) {
+    throw new DomainError('conflict', 'the lead was quoted since the quote was proposed', {
+      reason: 'quote_lead_quoted',
+    });
+  }
 
   // The tier and the list are checked before anything is priced from them.
   const actor = { kind: 'principal' as const, principal: ctx.principal };

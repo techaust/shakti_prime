@@ -7,6 +7,7 @@ import {
   createTestPrincipal,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +53,7 @@ function ok<T>(result: { ok: true; data: T } | { ok: false; error: string }): T 
   return result.data;
 }
 
-const tag = newId().slice(-10);
+const tag = testTag(10);
 const phone = () => testPhone();
 
 describe('leadFormOptions', () => {

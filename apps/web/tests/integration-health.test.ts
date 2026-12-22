@@ -7,7 +7,13 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { asMigrator, asOutboxPublisher, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  closeDb,
+  createTestPrincipal,
+  testTag,
+} from '@shakti/db/testing';
 import { memoryKeyValue } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -38,7 +44,7 @@ const { getIntegrationHealth, postIntegrationReplay } =
   await import('../src/observability/integration-routes');
 
 /** Every row this file writes carries its own aggregate type, so other suites' rows never count. */
-const TAG = `test_ih_${newId().slice(-8)}`;
+const TAG = `test_ih_${testTag(8)}`;
 
 afterAll(async () => {
   await asMigrator(
@@ -100,9 +106,11 @@ describe('GET /api/v1/admin/integrations (docs/06-api.md §3.7)', () => {
     // Every scheduled job of the database, by its state, never with an error's text (DATA-3).
     expect(body.jobs.map((j) => j.job)).toEqual([
       'activities-partitions',
+      'agent-run-traces-purge',
       'ask-conversations-purge',
       'audit-logs-detach',
       'audit-logs-partitions',
+      'chief-briefings-purge',
       'idempotency-keys-purge',
       'outbox-events-purge',
       'whatsapp-messages-partitions',

@@ -28,10 +28,14 @@ interface Statement {
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (path: string): string => readFileSync(`${root}${path}`, 'utf8');
 const template = JSON.parse(read('infra/aws/backups.yaml')) as {
-  Parameters: Record<string, { AllowedValues?: string[]; Default?: string }>;
-  Resources: Record<string, Resource>;
+  Parameters: Record<
+    string,
+    { AllowedValues?: string[]; AllowedPattern?: string; Default?: string }
+  >;
+  Resources: Record<string, Resource & { Condition?: string }>;
 };
-const PRODUCTION_REF = 'ifnoytyhnedgiyhxxhhu';
+// A Supabase project's reference as the owner gives it when creating the stack; no file names one.
+const PROJECT_REF = 'abcdefghijklmnopqrst';
 
 function resource(name: string, type: string): Record<string, unknown> {
   const found = template.Resources[name];
@@ -71,7 +75,9 @@ describe('the production backup template', () => {
 
   it('serves production alone, and keeps its bucket and key when the stack goes', () => {
     expect(template.Parameters.EnvironmentName?.AllowedValues).toEqual(['production']);
-    expect(template.Parameters.ProjectRef?.Default).toBe(PRODUCTION_REF);
+    // Production's project is the owner's parameter, never a default in the template.
+    expect(template.Parameters.ProjectRef?.Default).toBeUndefined();
+    expect(template.Parameters.ProjectRef?.AllowedPattern).toBe('^[a-z]{20}$');
     expect(bucket.BucketName).toEqual({ 'Fn::Sub': 'shakti-prime-${EnvironmentName}-backups' });
     expect(template.Resources.BackupBucket?.DeletionPolicy).toBe('Retain');
     expect(template.Resources.BackupKey?.DeletionPolicy).toBe('Retain');
@@ -87,7 +93,7 @@ describe('the production backup template', () => {
     expect(existsSync(`${root}tools/secrets/set-backup-login.ps1`)).toBe(true);
   });
 
-  it('keeps every copy private, encrypted with its own key and locked for 30 days, then removes it', () => {
+  it('keeps every copy private, encrypted with its own key and locked for a day, then removes it', () => {
     expect(bucket.PublicAccessBlockConfiguration).toEqual({
       BlockPublicAcls: true,
       BlockPublicPolicy: true,
@@ -108,11 +114,11 @@ describe('the production backup template', () => {
     expect(bucket.ObjectLockEnabled).toBe(true);
     expect(bucket.ObjectLockConfiguration).toEqual({
       ObjectLockEnabled: 'Enabled',
-      Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 30 } },
+      Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 1 } },
     });
     const rules = (bucket.LifecycleConfiguration as { Rules: Record<string, unknown>[] }).Rules;
-    expect(rules.find((r) => r.Id === 'remove-after-30-days')).toMatchObject({
-      ExpirationInDays: 31,
+    expect(rules.find((r) => r.Id === 'remove-after-a-day')).toMatchObject({
+      ExpirationInDays: 1,
       NoncurrentVersionExpiration: { NoncurrentDays: 1 },
     });
     const policy = resource('BackupBucketPolicy', 'AWS::S3::BucketPolicy');
@@ -239,6 +245,7 @@ describe('the production backup template', () => {
       S3Logs: { Status: 'DISABLED' },
     });
     const schedule = resource('BackupSchedule', 'AWS::Events::Rule');
+    // 00:23, 06:23, 12:23 and 18:23 UTC (new-deployment §3.9).
     expect(schedule.ScheduleExpression).toBe('cron(23 0/6 * * ? *)');
     expect(schedule.State).toBe('ENABLED');
     expect(schedule.Targets).toEqual([
@@ -256,20 +263,28 @@ describe('the production backup template', () => {
   it('copies exactly the schemas the backup login is granted', () => {
     const schemas = String(variable('SCHEMAS')?.Value).split(' ');
     expect(schemas.length).toBeGreaterThan(3);
-    // Found by its name, not its number, which moves when main gains migrations first.
-    const migration = readdirSync(`${root}packages/db/migrations`).find((f) =>
-      f.endsWith('_backup_role.sql'),
+    // Every migration that grants app_backup anything, found by what it says, not its number,
+    // which moves when main gains migrations first. Each names its schemas on the line of its
+    // grant; packages/db/src/backup-schemas.test.ts checks each schema has all five grants.
+    const grants = readdirSync(`${root}packages/db/migrations`)
+      .filter((f) => f.endsWith('.sql'))
+      .map((f) => read(`packages/db/migrations/${f}`))
+      .filter((sql) => sql.includes('to app_backup'))
+      .flatMap((sql) => sql.split('\n').filter((l) => /^[a-z].* (?:in|on) schema /.test(l)));
+    expect(grants.length).toBeGreaterThan(5);
+    const granted = grants.flatMap((line) =>
+      line
+        .replace(/^.* (?:in|on) schema /, '')
+        .replace(/\s+(?:to app_backup|grant select).*$/, '')
+        .split(', '),
     );
-    const grants = read(`packages/db/migrations/${migration ?? 'none'}`)
-      .split('\n')
-      .filter((l) => / in schema | on schema /.test(l));
-    expect(grants.length).toBeGreaterThan(0);
-    for (const line of grants) expect(line).toContain(schemas.join(', '));
+    expect([...new Set(granted)].sort()).toEqual([...schemas].sort());
   });
 
-  it("lets the app list the copies' names and times, and the read-only user never read one", () => {
+  it("lets the app's execution role list the copies' names and times, and a read-only user never read one", () => {
     const app = resource('AppListsCopiesPolicy', 'AWS::IAM::Policy');
-    expect(app.Users).toEqual([{ Ref: 'AppUserName' }]);
+    expect(app.Roles).toEqual([{ Ref: 'AppExecutionRoleName' }]);
+    expect(app.Users).toBeUndefined();
     expect(statements(app.PolicyDocument)).toEqual([
       expect.objectContaining({
         Effect: 'Allow',
@@ -278,7 +293,15 @@ describe('the production backup template', () => {
         Condition: { StringLike: { 's3:prefix': { 'Fn::Sub': 'backups/${EnvironmentName}/*' } } },
       }),
     ]);
-    expect(template.Parameters.AppUserName?.Default).toBe('shakti-prime-production-app');
+    expect(template.Parameters.AppExecutionRoleName?.Default).toBe('shakti-prime-app-production');
+    // Production's role alone: preview's app, which runs demo data and load seeds, lists nothing.
+    expect(template.Parameters.AppExecutionRoleName?.AllowedPattern).toBe(
+      '^shakti-prime-app-production$',
+    );
+    expect(template.Parameters).not.toHaveProperty('AppUserName');
+    // The user `claude-shakti` is deleted (17-12-2026): no user until the owner names one.
+    expect(template.Parameters.ReadOnlyUserName?.Default).toBe('');
+    expect(template.Resources.ReadOnlyBackupPolicy?.Condition).toBe('HasReadOnlyUser');
     const readOnly = statements(
       resource('ReadOnlyBackupPolicy', 'AWS::IAM::ManagedPolicy').PolicyDocument,
     ).flatMap(actions);
@@ -308,7 +331,7 @@ const FAKES = [
 // Each case starts a shell per run, which is slow on Windows under load.
 describe('the copy script', { timeout: 30_000 }, () => {
   const script = `${FAKES}\n${copyScript()}`;
-  const url = `postgresql://app_backup.${PRODUCTION_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`;
+  const url = `postgresql://app_backup.${PROJECT_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`;
 
   function copy(change: Record<string, string>): {
     status: number | null;
@@ -321,9 +344,10 @@ describe('the copy script', { timeout: 30_000 }, () => {
       const env: Record<string, string | undefined> = {
         PATH: process.env.PATH,
         ENVIRONMENT_NAME: 'production',
-        PROJECT_REF: PRODUCTION_REF,
+        PROJECT_REF,
         BACKUP_BUCKET: 'shakti-prime-production-backups',
-        SCHEMAS: 'public app audit_archive audit_partitions crm_partitions drizzle',
+        SCHEMAS:
+          'public app audit_archive audit_partitions crm_partitions messaging_partitions drizzle',
         CODEBUILD_BUILD_NUMBER: '17',
         DATABASE_URL_BACKUP: url,
         DATABASE_CA_CERT: 'certificate',
@@ -360,14 +384,14 @@ describe('the copy script', { timeout: 30_000 }, () => {
   it('refuses an address that is not the backup login on the production project', () => {
     for (const address of [
       '',
-      `postgresql://postgres.${PRODUCTION_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
+      `postgresql://postgres.${PROJECT_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
       'postgresql://app_backup.azydxxvlboivablvvojp:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres',
-      `postgresql://app_backup:value@db.${PRODUCTION_REF}.supabase.co:5432/postgres`,
+      `postgresql://app_backup:value@db.${PROJECT_REF}.supabase.co:5432/postgres`,
       // Another host with a path that ends like the pooler's, and a list of hosts.
-      `postgresql://app_backup.${PRODUCTION_REF}:value@db.azydxxvlboivablvvojp.supabase.co:5432/x.pooler.supabase.com:5432/postgres`,
-      `postgresql://app_backup.${PRODUCTION_REF}:value@evil.example,aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
-      `postgresql://app_backup.${PRODUCTION_REF}:value@aws-1-us-east-1.pooler.supabase.com:5432/postgres`,
-      `postgresql://app_backup.${PRODUCTION_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres2`,
+      `postgresql://app_backup.${PROJECT_REF}:value@db.zyxwvutsrqponmlkjihg.supabase.co:5432/x.pooler.supabase.com:5432/postgres`,
+      `postgresql://app_backup.${PROJECT_REF}:value@evil.example,aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
+      `postgresql://app_backup.${PROJECT_REF}:value@aws-1-us-east-1.pooler.supabase.com:5432/postgres`,
+      `postgresql://app_backup.${PROJECT_REF}:value@aws-1-ap-south-1.pooler.supabase.com:5432/postgres2`,
     ]) {
       const refused = copy({ DATABASE_URL_BACKUP: address });
       expect(refused.status).toBe(1);
@@ -379,8 +403,8 @@ describe('the copy script', { timeout: 30_000 }, () => {
   it('refuses an address that carries a setting of its own, which would loosen the TLS check', () => {
     for (const address of [
       `${url}?sslmode=require`,
-      `postgresql://app_backup.${PRODUCTION_REF}:value?sslmode=disable@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
-      `postgresql://app_backup.${PRODUCTION_REF}:sslrootcert=x@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
+      `postgresql://app_backup.${PROJECT_REF}:value?sslmode=disable@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
+      `postgresql://app_backup.${PROJECT_REF}:sslrootcert=x@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
     ]) {
       const refused = copy({ DATABASE_URL_BACKUP: address });
       expect(refused.status).toBe(1);

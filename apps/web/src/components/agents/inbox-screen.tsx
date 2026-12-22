@@ -9,6 +9,7 @@ import {
   useFocusTargets,
   type FocusTargets,
 } from '@shakti/ui';
+import type { ErrorKey } from '../../i18n/types';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -35,6 +36,9 @@ import {
   TEMPLATE_OCCASION_VALUES,
 } from '../../screens/contract-values';
 import { customerHref, isOneOf } from '../../screens/customers';
+import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/document-values';
+import { projectHref } from '../../screens/projects';
+import { quoteSuggestionHref } from '../../screens/quotes';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -43,6 +47,22 @@ import { useCommand, useQuery } from '../screens/use-command';
 const EditSuggestionDialog = dynamic(() =>
   import('./edit-suggestion-dialog').then((m) => m.EditSuggestionDialog),
 );
+
+/** AG1: a suggested quote's panel reads its figures when the card renders, so it loads with it. */
+const QuoteSuggestionPanel = dynamic(() =>
+  import('./quote-suggestion-panel').then((m) => m.QuoteSuggestionPanel),
+);
+
+/**
+ * AG1: the Sizing & Quote agent's suggested quote, which opens in the quote builder rather than
+ * the edit dialog: filled in at Suggest, and in its suggestion mode under Needs approval.
+ */
+const suggestedQuote = (item: InboxItemDto): boolean =>
+  item.actionType === 'sales.quote.create' && item.subjectType === 'opportunity';
+
+/** The quote builder filled in with a suggested quote. */
+const builderOf = (item: InboxItemDto) =>
+  quoteSuggestionHref(item.entityId, item.subjectId, item.id);
 
 const PAGE_SIZE = 50;
 
@@ -127,9 +147,13 @@ export function InboxScreen({
     if (action === 'next') focusAt(Math.min(active + 1, items.length - 1));
     else if (action === 'previous') focusAt(Math.max(active - 1, 0));
     else if (action === 'edit') {
-      if (!actYourself(item) && item.fields.length > 0) setEditing(item);
+      if (actYourself(item) || item.fields.length === 0) return;
+      if (suggestedQuote(item)) router.push(builderOf(item));
+      else setEditing(item);
     } else if (action === 'open') {
-      if (item.accountId !== null) router.push(customerHref(item.accountId, item.entityId));
+      // AG2: an Orchestrator suggestion opens its project.
+      if (item.project !== null) router.push(projectHref(item.entityId, item.project.projectId));
+      else if (item.accountId !== null) router.push(customerHref(item.accountId, item.entityId));
     } else if (fits(item, action)) decisions.current.get(item.id)?.(action);
   }
 
@@ -233,7 +257,7 @@ export function InboxScreen({
  * person may change, with its own decisions, so each card's idempotency keys are its own and a
  * failure on one card never reuses another's key.
  */
-function InboxCard({
+export function InboxCard({
   item,
   focusable,
   company,
@@ -256,7 +280,10 @@ function InboxCard({
   onDecided: (decision: InboxDecisionDto) => void;
 }) {
   const t = useTranslations('agents');
+  // AU1: the sentence of a refused execution's reason.
+  const errors = useTranslations('errors');
   const customers = useTranslations('customers');
+  const documents = useTranslations('documents');
   const approve = useCommand(approveSuggestion);
   const reject = useCommand(rejectSuggestion);
   const dismiss = useCommand(dismissSuggestion);
@@ -265,6 +292,7 @@ function InboxCard({
   const action = actionTypeName(item.actionType);
   const titleId = `inbox-item-${item.id}`;
   const yourself = actYourself(item);
+  const quote = suggestedQuote(item);
 
   function run(decision: Decision) {
     if (pending || !fits(item, decision)) return;
@@ -283,8 +311,17 @@ function InboxCard({
   const agent = AGENT_ROLES.find((a) => a === item.agent);
   const agentName =
     agent === undefined ? t('admin.columns.agent') : t(`names.${agentNameKey(agent)}`);
+  const project = item.project;
   const openCustomer =
-    item.accountId === null ? null : (
+    project !== null ? (
+      <Link
+        href={projectHref(item.entityId, project.projectId)}
+        aria-keyshortcuts={yourself ? 'O' : undefined}
+        className="text-accent-text underline-offset-4 hover:underline"
+      >
+        {t('inbox.openProject')}
+      </Link>
+    ) : item.accountId === null ? null : (
       <Link
         href={customerHref(item.accountId, item.entityId)}
         aria-keyshortcuts={yourself ? 'O' : undefined}
@@ -313,22 +350,42 @@ function InboxCard({
           <StatusBadge tone="info">{t(`autonomy.${item.autonomy}`)}</StatusBadge>
         )}
       </div>
+      {item.refusalReason === null ? null : (
+        <div role="note" className="border-border bg-surface-2 rounded-md border p-3 text-sm">
+          <p>{t('inbox.refused')}</p>
+          <p className="text-text-muted">
+            {errors(
+              errors.has(item.refusalReason as ErrorKey)
+                ? (item.refusalReason as ErrorKey)
+                : 'internal',
+            )}
+          </p>
+        </div>
+      )}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
-          {item.subjectName === null
-            ? t('inbox.forUnknown')
-            : t('inbox.forCustomer', { customer: item.subjectName })}
+          {item.subjectType === 'project'
+            ? project === null
+              ? t('inbox.forUnknownProject')
+              : t('inbox.forProject', { project: project.projectNo })
+            : item.subjectName === null
+              ? t('inbox.forUnknown')
+              : t('inbox.forCustomer', { customer: item.subjectName })}
         </span>
         {yourself ? null : openCustomer}
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      {quote ? <QuoteSuggestionPanel item={item} /> : null}
+      <dl hidden={quote} className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {item.summary.map((entry) => {
           const name = agentSummaryName(entry.name);
           let shown: string;
           if (entry.value === null) shown = t('inbox.noValue');
           else if (entry.kind === 'person') shown = entry.label ?? t('inbox.someone');
           else if (entry.kind === 'template') shown = entry.label ?? entry.value;
-          else if (entry.name === 'kind' && isOneOf(TASK_KINDS, entry.value)) {
+          else if (entry.kind === 'crew') shown = entry.label ?? t('inbox.noValue');
+          else if (entry.name === 'stepKey' && isOneOf(DOCUMENT_STEPS, entry.value)) {
+            shown = documents(`step.${entry.value}`);
+          } else if (entry.name === 'kind' && isOneOf(TASK_KINDS, entry.value)) {
             shown = customers(`tasks.kind.${entry.value}`);
           } else if (entry.name === 'occasion' && isOneOf(TEMPLATE_OCCASION_VALUES, entry.value)) {
             shown = t(`inbox.occasion.${entry.value}`);
@@ -342,6 +399,7 @@ function InboxCard({
             </div>
           );
         })}
+        {project === null ? null : <ProjectFacts project={project} />}
         {item.fields.map((field) => {
           const name = agentFieldName(field.name);
           return (
@@ -371,6 +429,14 @@ function InboxCard({
       <div className="flex flex-wrap items-center gap-3">
         {yourself ? (
           <>
+            {quote ? (
+              <Link
+                href={builderOf(item)}
+                className="text-accent-text underline-offset-4 hover:underline"
+              >
+                {t('quotePanel.openBuilder')}
+              </Link>
+            ) : null}
             {openCustomer}
             <Button
               size="sm"
@@ -396,7 +462,13 @@ function InboxCard({
             >
               {t('inbox.approve')}
             </Button>
-            {item.fields.length === 0 ? null : (
+            {item.fields.length === 0 ? null : quote ? (
+              <Button asChild size="sm" variant="secondary" aria-keyshortcuts="E">
+                <Link ref={editButtons.ref(item.id)} href={builderOf(item)}>
+                  {t('quotePanel.change')}
+                </Link>
+              </Button>
+            ) : (
               <Button
                 ref={editButtons.ref(item.id)}
                 size="sm"
@@ -423,6 +495,61 @@ function InboxCard({
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * AG2: what an Orchestrator suggestion about a project shows beside its own inputs: the step, the
+ * days an alert's step is late and who runs the project, the papers a request asks for in the
+ * catalogue's words, and the trip to a visit. Only the facts the inbox read are shown.
+ */
+function ProjectFacts({ project }: { project: NonNullable<InboxItemDto['project']> }) {
+  const t = useTranslations('agents');
+  const documents = useTranslations('documents');
+  const step =
+    project.stepTitle ??
+    (project.stepKey !== null && isOneOf(DOCUMENT_STEPS, project.stepKey)
+      ? documents(`step.${project.stepKey}`)
+      : project.stepKey);
+  const rows: { key: string; label: string; value: string }[] = [];
+  if (step !== null) rows.push({ key: 'step', label: t('inbox.project.step'), value: step });
+  if (project.daysLate !== null) {
+    rows.push({
+      key: 'late',
+      label: t('inbox.project.daysLate'),
+      value: t('inbox.project.days', { count: project.daysLate }),
+    });
+    rows.push({
+      key: 'owner',
+      label: t('inbox.project.owner'),
+      value: project.ownerName ?? t('inbox.project.noOwner'),
+    });
+  }
+  if (project.missing.length > 0) {
+    rows.push({
+      key: 'missing',
+      label: t('inbox.project.missing'),
+      value: project.missing
+        .map((k) => (isOneOf(DOCUMENT_REQUIREMENT_KEYS, k) ? documents(`requirement.${k}`) : k))
+        .join(', '),
+    });
+  }
+  if (project.travelMin !== null) {
+    rows.push({
+      key: 'trip',
+      label: t('inbox.project.trip'),
+      value: t('inbox.project.minutes', { count: project.travelMin }),
+    });
+  }
+  return (
+    <>
+      {rows.map((row) => (
+        <div key={row.key} className="contents">
+          <dt className="text-text-muted">{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </>
   );
 }
 

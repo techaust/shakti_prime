@@ -1,8 +1,9 @@
 // Gives production's backup login, app_backup, a new password and puts its address in AWS Secrets
 // Manager, where only the backup's CodeBuild project reads it (docs/runbooks/deploy.md §1 step 4,
 // §5; docs/05-database.md §10). The owner runs it through tools/secrets/set-backup-login.ps1, with
-// the production database password typed into a hidden prompt and the AWS command line signed in
-// as the account's administrator. Node 24 runs this file as it is, so it imports only Node's own
+// the production database password typed into a hidden prompt, production's Supabase project
+// named by the owner (PROJECT_REF; no file of the repository names it), and the AWS command line
+// signed in as the account's administrator. Node 24 runs this file as it is, so it imports only Node's own
 // modules and `postgres`.
 //
 // The password is made here and never shown. The database receives only its SCRAM verifier, which
@@ -16,11 +17,14 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
 
-/** The production Supabase project, its AWS account and region, and the secret the backup reads. */
-export const PRODUCTION_PROJECT_REF = 'ifnoytyhnedgiyhxxhhu';
+/** The AWS account and region, the secret the backup reads and the project that makes each copy. */
 export const BACKUP_SECRET = 'shakti-prime-production-backup-database';
+const BACKUP_PROJECT = 'shakti-prime-production-backup';
 const AWS_ACCOUNT = '199476069348';
 const AWS_REGION = 'ap-south-1';
+
+/** A Supabase project's reference: twenty lower-case letters. */
+const PROJECT_REF = /^[a-z]{20}$/;
 
 /** Supabase's session pooler in Mumbai, the only host the backup connects to. */
 const POOLER_HOST = /^aws-[0-9]+-ap-south-1\.pooler\.supabase\.com$/;
@@ -57,8 +61,11 @@ export function poolerAddress(
   login: 'app_backup' | 'postgres',
   host: string,
   password: string,
-  projectRef: string = PRODUCTION_PROJECT_REF,
+  projectRef: string,
 ): string {
+  if (!PROJECT_REF.test(projectRef)) {
+    throw new Error('the project ref is not a Supabase project ref (twenty lower-case letters)');
+  }
   if (!POOLER_HOST.test(host)) {
     throw new Error(
       'the host is not a Supabase session pooler in Mumbai (aws-N-ap-south-1.pooler.supabase.com)',
@@ -257,6 +264,7 @@ function awsCredentials(): AwsCredentials {
 
 async function main(): Promise<void> {
   const databasePassword = takeSecret('PRODUCTION_DATABASE_PASSWORD');
+  const projectRef = required('PROJECT_REF');
   const host = required('POOLER_HOST');
   const ca = readFileSync(required('CA_CERT_FILE'), 'utf8');
   if (!ca.includes('-----BEGIN CERTIFICATE-----'))
@@ -268,10 +276,25 @@ async function main(): Promise<void> {
   if (account !== AWS_ACCOUNT)
     throw new Error(`the AWS command line is signed in to ${account}, not ${AWS_ACCOUNT}`);
   aws(['secretsmanager', 'describe-secret', '--secret-id', BACKUP_SECRET, '--query', 'Name']);
+  // The project the backup stack copies (its parameter ProjectRef) must be the one named here, or
+  // every copy would refuse the address this writes.
+  const copied = aws([
+    'codebuild',
+    'batch-get-projects',
+    '--names',
+    BACKUP_PROJECT,
+    '--query',
+    "projects[0].environment.environmentVariables[?name=='PROJECT_REF'].value | [0]",
+  ]);
+  if (copied !== projectRef) {
+    throw new Error(
+      `the backup stack copies the project ${copied}, not ${projectRef}: name the project it copies`,
+    );
+  }
   const credentials = awsCredentials();
 
   const password = newBackupPassword();
-  const migrator = postgres(poolerAddress('postgres', host, databasePassword), {
+  const migrator = postgres(poolerAddress('postgres', host, databasePassword, projectRef), {
     ssl,
     max: 1,
     prepare: false,
@@ -285,7 +308,7 @@ async function main(): Promise<void> {
   }
 
   // Sign in as the backup will, through the pooler with the certificate checked.
-  const url = poolerAddress('app_backup', host, password);
+  const url = poolerAddress('app_backup', host, password, projectRef);
   const backup = postgres(url, { ssl, max: 1, prepare: false, connect_timeout: 15 });
   let tables: number;
   try {

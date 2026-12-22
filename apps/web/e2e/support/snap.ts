@@ -98,11 +98,15 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
  * (`pnpm --filter web e2e:snap`), so fonts and anti-aliasing match CI; elsewhere the call returns
  * without comparing, and no baseline is ever written from another system. `element` pictures one
  * part of the page alone (a card that floats over a page whose content changes from run to run).
+ * `screenHeight` pictures it on a screen of that height: a centred dialog taller than the usual
+ * screen otherwise sits on a screen as tall as the page behind it, whose length other journeys
+ * change, and a top at half a pixel made the picture one pixel taller or shorter from run to run
+ * (the visit dialogs, 21-12-2026).
  */
 export async function snap(
   page: Page,
   name: string,
-  options: { mask?: Locator[]; fullPage?: boolean; element?: Locator } = {},
+  options: { mask?: Locator[]; fullPage?: boolean; element?: Locator; screenHeight?: number } = {},
 ): Promise<void> {
   if (process.platform !== 'linux') return;
   await test.step(`screenshot ${name}`, async () => {
@@ -126,6 +130,10 @@ export async function snap(
     // across it and leaves the masks where its values were before the scroll (the phone's Co-pilot
     // panel showed its times unmasked, 19-11-2026). The screen is as tall as the page while the
     // picture is taken, so nothing scrolls.
+    const original = page.viewportSize();
+    if (options.screenHeight !== undefined && original !== null) {
+      await page.setViewportSize({ width: original.width, height: options.screenHeight });
+    }
     const screen = page.viewportSize();
     const box = options.element === undefined ? null : await options.element.boundingBox();
     const bar = await page.evaluate(
@@ -145,7 +153,9 @@ export async function snap(
         stylePath: SNAP_CSS,
       });
     } finally {
-      if (grow) await page.setViewportSize(screen);
+      if (original !== null && (grow || options.screenHeight !== undefined)) {
+        await page.setViewportSize(original);
+      }
       await page.evaluate(() => {
         for (const el of document.querySelectorAll(
           '[data-snap-fixed], [data-snap-cell], [data-snap-table]',

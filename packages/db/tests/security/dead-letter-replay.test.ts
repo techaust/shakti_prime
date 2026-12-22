@@ -9,6 +9,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -18,7 +19,7 @@ afterAll(async () => {
 });
 
 /** Every row this file writes carries its own aggregate type, so other suites' rows never count. */
-const TAG = `test_replay_${newId().slice(-8)}`;
+const TAG = `test_replay_${testTag(8)}`;
 
 /** The database's own message, whether the driver error is thrown bare or wrapped by Drizzle. */
 async function failure(promise: Promise<unknown>): Promise<string> {

@@ -38,6 +38,25 @@ describe('the shape of a milestone’s template', () => {
     expect(milestoneMisfit('order_confirmed', { ...order, buttons: replies })).toBe('shape');
     expect(milestoneMisfit('order_confirmed', { ...order, header: 'document' })).toBe('shape');
   });
+
+  it('fits a payment reminder with the QR code and the UPI link, or plain without them', () => {
+    const withQr = {
+      ...quoteTemplate,
+      params: ['Order', 'Payment', 'Amount', 'Due on', 'Pay by UPI'],
+      buttons: [],
+      header: 'image',
+    };
+    expect(milestoneMisfit('payment_due', withQr)).toBeNull();
+    expect(milestoneMisfit('payment_due', { ...withQr, params: withQr.params.slice(0, 4) })).toBe(
+      'values',
+    );
+    expect(milestoneMisfit('payment_due', { ...withQr, buttons: replies })).toBe('shape');
+    expect(milestoneMisfit('payment_due', { ...withQr, header: 'document' })).toBe('shape');
+    const plain = { ...withQr, params: withQr.params.slice(0, 4), header: 'none' };
+    expect(milestoneMisfit('payment_due', plain)).toBeNull();
+    expect(milestoneMisfit('payment_due', { ...plain, params: withQr.params })).toBe('values');
+    expect(milestoneMisfit('payment_due', { ...plain, buttons: replies })).toBe('shape');
+  });
 });
 
 describe('the shape of a purpose’s template', () => {

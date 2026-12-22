@@ -1,6 +1,6 @@
 # ADR 0019 — Files in S3 under SSE-KMS, scanned by GuardDuty, and fields sealed with KMS data keys
 
-**Status:** Accepted: approved by the owner within the Phase 1 design, 29-09-2026 (`docs/03-roadmap-appendix/phase1.md` §5.3); built in #85 (migrations 0065 and 0066) · **Date:** 29-09-2026 · **Deciders:** Owner, within the Phase 1 design · **Blueprint:** §5, §7.5, §7.10 · **Architecture:** §9 · **Security:** §5, §8 · **Database:** §6.10 · **ADR:** 0005, 0009
+**Status:** Accepted: approved by the owner within the Phase 1 design, 29-09-2026 (`docs/03-roadmap-appendix/phase1.md` §5.3); built in #85 (migrations 0065 and 0066). Replaced in part by [ADR 0023](0023-secrets-manager-and-the-execution-role.md): the app reaches AWS through the environment's execution role, not an IAM user's key · **Date:** 29-09-2026 · **Deciders:** Owner, within the Phase 1 design · **Blueprint:** §5, §7.5, §7.10 · **Architecture:** §9 · **Security:** §5, §8 · **Database:** §6.10 · **ADR:** 0005, 0009
 
 ## Context
 Phase 1 stores files people upload (company logos and letterheads, signed quotes, consent proof, import workbooks) and files the BOS makes (quote PDFs), and later phases add site photos, receipts, recordings and identity documents. Blueprint §5 places object storage in AWS `ap-south-1`.

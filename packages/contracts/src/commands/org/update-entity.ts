@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GstinSchema } from '../../api/connector';
+import { UpiIdSchema } from '../../finance/collections';
 import { EntityIdSchema } from '../../ids';
 import { StateCodeSchema } from '../../tax/engine';
 
@@ -9,8 +10,11 @@ export const GstStateCodeSchema = StateCodeSchema.refine((code) => {
   return (n >= 1 && n <= 38) || n === 97;
 });
 
-/** A company's GSTIN as an Executive types it: spaces trimmed, letters in capitals. */
-const EntityGstinSchema = z
+/**
+ * A GSTIN as a person types it: spaces trimmed, letters in capitals, its first two digits a GST
+ * state code. A company's (here) and a vendor's (`procurement/vendors.ts`) are checked alike.
+ */
+export const EntityGstinSchema = z
   .string()
   .trim()
   .toUpperCase()
@@ -54,12 +58,7 @@ export const UpdateEntityInput = z
   .object({
     entityId: EntityIdSchema,
     brandName: z.string().trim().min(2).max(80).optional(),
-    upiId: z
-      .string()
-      .trim()
-      .regex(/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/)
-      .nullable()
-      .optional(),
+    upiId: UpiIdSchema.nullable().optional(),
     gstin: EntityGstinSchema.nullable().optional(),
     stateCode: GstStateCodeSchema.optional(),
     addressLine1: AddressLineSchema.nullable().optional(),
@@ -80,7 +79,7 @@ export const UpdateEntityInput = z
       v.gstin === null ||
       v.stateCode === undefined ||
       v.gstin.startsWith(v.stateCode),
-    { path: ['gstin'], message: 'the GSTIN starts with the GST state code' },
+    { path: ['gstin'], error: 'the GSTIN starts with the GST state code' },
   );
 
 export type UpdateEntityInput = z.infer<typeof UpdateEntityInput>;

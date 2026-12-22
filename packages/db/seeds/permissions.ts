@@ -28,20 +28,29 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'inventory.stock.read': 'See stock',
   'inventory.stock.move': 'Move stock',
   'inventory.stock.adjust': 'Adjust stock with a reason',
+  'inventory.count.record': 'Count stock',
   'inventory.dispatch.write': 'Create and update dispatches',
+  'inventory.dispatch.arrive': 'Record the arrival of material at the site of a job',
   'inventory.eway.write': 'Enter e-way bill details',
   'inventory.warranty.write': 'Handle warranty claims',
   'procurement.po.write': 'Create purchase orders',
   'procurement.grn.write': 'Record goods received',
   'procurement.rate.read': 'See supplier rates',
+  // U2 purchase orders.
+  'procurement.po.approve': 'Approve purchase orders',
   'projects.read': 'See projects',
   'projects.write': 'Update projects',
   'projects.gate.approve': 'Approve subsidy and project gates',
   'projects.qc.signoff': 'Sign off quality checks',
+  'projects.cost.write': 'Add and reverse project costs',
   'projects.schedule.write': 'Schedule engineer visits',
+  // F1 (phase4 §4).
+  'field.device.revoke': "Sign a person's phone out of the field app",
   'documents.read': 'See documents',
   'documents.write': 'Add documents',
   'documents.sensitive.read': 'See identity documents',
+  // FN1 proformas and payment milestones.
+  'finance.read': 'See proformas, payments due and payments',
   'finance.proforma.write': 'Create proformas',
   'finance.payment.write': 'Record payments',
   'finance.recon.write': 'Reconcile with Tally',
@@ -51,8 +60,16 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'finance.expense.verify': 'Give the final Accounts approval of expense claims',
   'hr.employee.write': 'Maintain employee records',
   'hr.attendance.manage': 'Manage attendance',
+  // HR2 attendance review.
+  'hr.attendance.read': 'See the attendance of their team or company',
+  // F4 attendance and expense capture.
+  'hr.attendance.record': 'Check in and out for themselves',
   'hr.leave.approve': 'Approve leave',
+  // HR1 people and leave.
+  'hr.leave.request': 'Ask for their own leave',
   'hr.incentive.manage': 'Manage incentives',
+  // HR3 incentives.
+  'hr.incentive.read': 'See incentive statements',
   'hr.export': 'Export salary and incentive sheets',
   'knowledge.vault.read.staff': 'Search staff knowledge',
   'knowledge.vault.read.management': 'Search management knowledge',
@@ -64,14 +81,20 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'messaging.templates.write': 'Keep the list of WhatsApp message templates',
   'knowledge.ask': 'Ask the Business',
   'agents.note.write': 'Write call briefs and call summaries',
+  // AG3: the Chief of Staff's own (AGENT_MATRIX), no person's role.
+  'agents.briefing.write': 'Write the morning briefing',
   'agents.inbox.act': 'Act on Agent Inbox items',
   'agents.autonomy.write': 'Change agent autonomy',
   'agents.killswitch': 'Pause agents',
   'voice.use': 'Talk to Shakti',
+  // RP1a: the report library.
+  'reports.read': 'See reports',
   'reports.export': 'Export reports',
   'audit.read': 'See the audit trail',
   'imports.write': 'Import leads, customers and items from files',
   'profile.write': 'Change their own screen settings, such as light or dark',
+  // HP1 help feedback.
+  'help.feedback.read': 'Read the feedback people send from the help panel',
   'admin.users.write': 'Manage users',
   'admin.roles.write': 'Manage roles',
   'admin.entities.write': 'Manage entities',
@@ -98,6 +121,40 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   'voice.session.record': 'Record how long a Talk to Shakti session lasted and what it cost',
   // W2 media retention.
   'messaging.media.expire': 'Remove WhatsApp photos and files after the time they are kept',
+  // TC2 Tally connector.
+  'tally.connector.sync': 'Send records from Tally',
+  // U2 reorder drafts.
+  'procurement.reorder.draft': 'Draft purchase orders when stock falls below its reorder level',
+  'procurement.po.print': 'Print a purchase order for its vendor and email it',
+  // H2 reservations.
+  'inventory.reservations.process':
+    'Set stock aside for waiting orders as it arrives, and end holds that have run out',
+  // D2 the e-way bill watch.
+  'inventory.eway.watch': 'Warn when the e-way bill of a dispatch on the road is about to lapse',
+  // J1 projects.
+  'projects.draft': 'Start a project when an order that needs installing is confirmed',
+  // FN1 payment milestones.
+  'finance.milestones.process': 'Plan the payments of a confirmed order',
+  // DP1 privacy rights.
+  'privacy.read': "See people's privacy cases and the privacy incidents",
+  'privacy.write':
+    "Answer people's privacy cases, erase their records, and record privacy incidents",
+  'privacy.export.build': "Prepare the copy of a person's records they asked to see",
+  // J7 document collection on WhatsApp.
+  'documents.classify': 'File a document a customer sends on WhatsApp, or keep it for a person',
+  // J9 visit booking.
+  'projects.visit.propose': 'Offer a customer times for a site visit on WhatsApp',
+  'projects.reminders.process': 'Remind customers of their site visit the day before',
+  // TC3 reconciliation.
+  'finance.recon.match': 'Match records from Tally to their orders',
+  // AU1 (docs/03-roadmap-appendix/phase6.md §5).
+  'agents.promotion.signoff': 'Let an agent act on its own',
+  'agents.autonomy.demote': 'Return agents to approval when their record slips',
+  // FN3 collections.
+  'finance.reminders.process': 'Remind customers on WhatsApp of payments due',
+  // HR3 incentives.
+  'hr.incentives.process':
+    'Work out incentives when a month closes and release them when confirmed',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

@@ -171,7 +171,7 @@ export const ListTimelineInput = z
   })
   .strict()
   .refine((v) => (v.accountId === undefined) !== (v.opportunityId === undefined), {
-    message: 'name a customer or a lead',
+    error: 'name a customer or a lead',
   });
 export type ListTimelineInput = z.input<typeof ListTimelineInput>;
 

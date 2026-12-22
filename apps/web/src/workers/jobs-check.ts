@@ -4,7 +4,10 @@ import {
   istCalendarDate,
   readScheduledJobs,
   type AlertCounts,
+  type FieldAlertCounts,
   type KeyValue,
+  type StockAlertCounts,
+  type StockLedgerMismatch,
 } from '@shakti/domain';
 import { defaultAuthDeps } from '../auth/deps';
 import { logger } from '../log';
@@ -12,6 +15,10 @@ import { sentryAlertSink, type AlertSink } from '../observability/alerts';
 import { BACKUP_JOB, backupProblem, configuredBackupCheck, type BackupListing } from './backup-age';
 import { systemWorkersPrincipal } from './events/system-principal';
 import { PHASE2_ALERTS_JOB, PHASE2_ALERTS_TIMEOUT_MS, runPhase2Alerts } from './phase2-alerts';
+import { PHASE3_ALERTS_JOB, PHASE3_ALERTS_TIMEOUT_MS, runPhase3Alerts } from './phase3-alerts';
+import { PHASE4_ALERTS_JOB, PHASE4_ALERTS_TIMEOUT_MS, runPhase4Alerts } from './phase4-alerts';
+import { checkPhase5Alerts } from './phase5-alerts';
+import { runTallyAlerts, TALLY_ALERTS_JOB } from './tally-alerts';
 
 /** How long one alert for a job's problem stands before the check raises it again. */
 const ALERT_AGAIN_SECONDS = 7 * 24 * 60 * 60;
@@ -27,6 +34,16 @@ export interface JobsCheckOptions {
   readAlertCounts?: () => Promise<AlertCounts>;
   /** How long the Phase 2 alerts may take; `PHASE2_ALERTS_TIMEOUT_MS` by default (tests). */
   phase2TimeoutMs?: number;
+  /** G3: the Phase 3 alerts' counts; by default `app.stock_alert_counts()` (tests). */
+  readStockAlertCounts?: () => Promise<StockAlertCounts>;
+  /** G3: the nightly ledger check; by default `app.stock_balance_check()` (tests). */
+  readStockLedger?: () => Promise<StockLedgerMismatch[]>;
+  /** G3: how long the Phase 3 alerts may take; `PHASE3_ALERTS_TIMEOUT_MS` by default (tests). */
+  phase3TimeoutMs?: number;
+  /** G4: the Phase 4 alerts' counts; by default `app.field_alert_counts()` (tests). */
+  readFieldAlertCounts?: (remindersRunAt: Date | null) => Promise<FieldAlertCounts>;
+  /** G4: how long the Phase 4 alerts may take; `PHASE4_ALERTS_TIMEOUT_MS` by default (tests). */
+  phase4TimeoutMs?: number;
 }
 
 /**
@@ -91,6 +108,21 @@ export async function runJobsCheck(options: JobsCheckOptions): Promise<JobsCheck
     alerted += 1;
   };
   for (const { job, state, since } of problems) await tell(job, state, since);
+  // TC2's Tally connector alerts: a fault in them is told once a day, as the Phase 2 alerts' is,
+  // and never fails this check.
+  let tallyFailed = false;
+  try {
+    alerted += (await runTallyAlerts({ requestId, alerts, now })).alerted;
+  } catch (error) {
+    tallyFailed = true;
+    logger.log('warn', 'jobs.problem', {
+      requestId,
+      job: TALLY_ALERTS_JOB,
+      state: 'failed',
+      error,
+    });
+    await tell(TALLY_ALERTS_JOB, 'failed', istCalendarDate(now));
+  }
   // G2's Phase 2 alerts (g2-alerts), after the jobs' own. A fault in them never fails this check,
   // so it can neither hold the check's own streak (`job.failing`) nor keep a job's problem untold;
   // it is told once a day as a problem of its own (`phase2-alerts`, `failed`). They may take at
@@ -127,10 +159,90 @@ export async function runJobsCheck(options: JobsCheckOptions): Promise<JobsCheck
   } finally {
     clearTimeout(timer);
   }
+  // G3's Phase 3 alerts (g3-phase3-exit), after the Phase 2 alerts, under a time limit of their
+  // own and told as a problem of their own when they fail (`phase3-alerts`, `failed`), as theirs.
+  // The nightly ledger check runs inside them, at the first check from 02:00 in India.
+  let phase3Failed = false;
+  let phase3Timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeoutMs = options.phase3TimeoutMs ?? PHASE3_ALERTS_TIMEOUT_MS;
+    const phase3 = await Promise.race([
+      runPhase3Alerts({
+        requestId,
+        keyValue,
+        alerts,
+        now,
+        ...(options.readStockAlertCounts === undefined
+          ? {}
+          : { readCounts: options.readStockAlertCounts }),
+        ...(options.readStockLedger === undefined ? {} : { readLedger: options.readStockLedger }),
+      }),
+      new Promise<never>((_resolve, reject) => {
+        phase3Timer = setTimeout(() => {
+          reject(new Error(`the Phase 3 alerts took longer than ${String(timeoutMs)} ms`));
+        }, timeoutMs);
+      }),
+    ]);
+    alerted += phase3.alerted;
+  } catch (error) {
+    phase3Failed = true;
+    logger.log('warn', 'jobs.problem', {
+      requestId,
+      job: PHASE3_ALERTS_JOB,
+      state: 'failed',
+      error,
+    });
+    await tell(PHASE3_ALERTS_JOB, 'failed', istCalendarDate(now));
+  } finally {
+    clearTimeout(phase3Timer);
+  }
+  // G4's Phase 4 alerts (g4-phase4-exit), after the Phase 3 alerts, under a time limit of their
+  // own and told as a problem of their own when they fail (`phase4-alerts`, `failed`), as theirs.
+  let phase4Failed = false;
+  let phase4Timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeoutMs = options.phase4TimeoutMs ?? PHASE4_ALERTS_TIMEOUT_MS;
+    const phase4 = await Promise.race([
+      runPhase4Alerts({
+        requestId,
+        keyValue,
+        alerts,
+        now,
+        ...(options.readFieldAlertCounts === undefined
+          ? {}
+          : { readCounts: options.readFieldAlertCounts }),
+      }),
+      new Promise<never>((_resolve, reject) => {
+        phase4Timer = setTimeout(() => {
+          reject(new Error(`the Phase 4 alerts took longer than ${String(timeoutMs)} ms`));
+        }, timeoutMs);
+      }),
+    ]);
+    alerted += phase4.alerted;
+  } catch (error) {
+    phase4Failed = true;
+    logger.log('warn', 'jobs.problem', {
+      requestId,
+      job: PHASE4_ALERTS_JOB,
+      state: 'failed',
+      error,
+    });
+    await tell(PHASE4_ALERTS_JOB, 'failed', istCalendarDate(now));
+  } finally {
+    clearTimeout(phase4Timer);
+  }
+  // G5's Phase 5 alerts, after the Phase 4 ones: a fault is told by the call itself, never here.
+  const phase5 = await checkPhase5Alerts({ requestId, keyValue, alerts, now, tell });
   const jobs = reports.length + (backups === null || backups === undefined ? 0 : 1);
   return JobsCheckWorkerResponse.parse({
     jobs,
-    problems: problems.length + (phase2Failed ? 1 : 0),
-    alerted,
+    problems:
+      problems.length +
+      (phase2Failed ? 1 : 0) +
+      (tallyFailed ? 1 : 0) +
+      (phase3Failed ? 1 : 0) +
+      (phase4Failed ? 1 : 0) +
+      (phase5.failed ? 1 : 0),
+    alerted: alerted + phase5.alerted,
   });
 }

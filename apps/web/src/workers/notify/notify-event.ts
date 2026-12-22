@@ -1,4 +1,5 @@
 import {
+  AgentRoleKeySchema,
   DomainError,
   NotifyJob,
   type DeliveredEvent,
@@ -8,6 +9,7 @@ import {
 import { executeCommand, notifyEvent } from '@shakti/domain';
 import type { EventHandlerContext } from '../events/registry';
 import { deliverNoticeBatch } from './deliver-notices';
+import type { PhoneSender } from '../../notifications/fcm';
 import type { PushSender } from '../../notifications/push';
 
 type Counts = Omit<Extract<NotifyResult, { outcome: 'done' }>, 'eventId' | 'outcome'>;
@@ -43,12 +45,22 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
       };
     case 'sales.order.credit_held':
       return { ...base, event: 'sales.order.credit_held', orderId: event.aggregateId };
+    // FN1: an order's payments the platform could not plan.
+    case 'finance.milestones.plan_failed':
+      return { ...base, event: 'finance.milestones.plan_failed', orderId: event.aggregateId };
     case 'sales.quote.accepted':
       return {
         ...base,
         event: 'sales.quote.accepted',
         quoteId: event.aggregateId,
         acceptedBy: String(p.acceptedBy),
+      };
+    case 'procurement.po.drafted':
+      return {
+        ...base,
+        event: 'procurement.po.drafted',
+        purchaseOrderId: event.aggregateId,
+        fromReorder: p.source === 'reorder',
       };
     case 'crm.lead.attached':
       return {
@@ -58,6 +70,22 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         nurtured: p.nurtured === true,
         attachedBy: typeof p.attachedBy === 'string' ? p.attachedBy : null,
       };
+    case 'inventory.eway.alert':
+      return {
+        ...base,
+        event: 'inventory.eway.alert',
+        dispatchId: event.aggregateId,
+        ewayBillId: String(p.ewayBillId),
+        createdBy: String(p.createdBy),
+        stage: p.stage === 'lapsed' ? 'lapsed' : 'lapsing',
+      };
+    case 'inventory.reservation.expiring':
+      return {
+        ...base,
+        event: 'inventory.reservation.expiring',
+        orderId: event.aggregateId,
+        ownerId: String(p.ownerId),
+      };
     case 'calls.missed.recorded':
       return {
         ...base,
@@ -66,6 +94,76 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         opportunityId: String(p.opportunityId),
         ownerId: typeof p.ownerId === 'string' ? p.ownerId : null,
       };
+    case 'projects.project.order_cancelled':
+      return { ...base, event: 'projects.project.order_cancelled', projectId: event.aggregateId };
+    // AU1: an agent acted on its own; an agent went back to asking for approval.
+    case 'agents.action.executed':
+      return {
+        ...base,
+        event: 'agents.action.executed',
+        actionId: event.aggregateId,
+        subjectType:
+          p.subjectType === 'account'
+            ? 'account'
+            : p.subjectType === 'project'
+              ? 'project'
+              : 'opportunity',
+        subjectId: String(p.subjectId),
+        assigneeId: typeof p.assigneeId === 'string' ? p.assigneeId : null,
+      };
+    case 'agents.autonomy.demoted':
+      return {
+        ...base,
+        event: 'agents.autonomy.demoted',
+        configId: event.aggregateId,
+        agent: AgentRoleKeySchema.parse(p.agent),
+        actionType: String(p.actionType),
+      };
+    // AG3: a company's morning briefing was recorded.
+    case 'agents.briefing.recorded':
+      return { ...base, event: 'agents.briefing.recorded', briefingId: event.aggregateId };
+    // AG2: a project's step past its days.
+    case 'projects.sla.alerted':
+      return { ...base, event: 'projects.sla.alerted', alertId: event.aggregateId };
+    // J11: a year of a CMC starts soon, or it ends.
+    case 'projects.cmc.reminder_due':
+      return {
+        ...base,
+        event: 'projects.cmc.reminder_due',
+        cmcId: String(p.cmcId),
+        year: Number(p.year),
+        last: p.last === true,
+      };
+    // F5: the field app's kinds.
+    case 'projects.visit.booked':
+      return {
+        ...base,
+        event: 'projects.visit.booked',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+        startsAt: String(p.startsAt),
+      };
+    case 'projects.visit.cancelled':
+      return {
+        ...base,
+        event: 'projects.visit.cancelled',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+      };
+    case 'projects.qc.rejected':
+      return { ...base, event: 'projects.qc.rejected', inspectionId: event.aggregateId };
+    case 'inventory.dispatch.departed':
+      return { ...base, event: 'inventory.dispatch.departed', dispatchId: event.aggregateId };
+    case 'crm.loan.rejected':
+      return {
+        ...base,
+        event: 'crm.loan.rejected',
+        loanId: event.aggregateId,
+        rejectedBy: String(p.rejectedBy),
+      };
+    // HP1: feedback from the help panel.
+    case 'help.feedback.submitted':
+      return { ...base, event: 'help.feedback.submitted', feedbackId: event.aggregateId };
     default:
       throw new DomainError('validation_failed', `${event.type} does not notify`, {
         type: event.type,
@@ -82,6 +180,7 @@ export async function handleNoticeEvent(
   event: DeliveredEvent,
   ctx: EventHandlerContext,
   sender?: PushSender,
+  phoneSender?: PhoneSender,
 ): Promise<Counts> {
   const batch = await executeCommand(
     ctx.principal,
@@ -89,5 +188,9 @@ export async function handleNoticeEvent(
     notifyEvent,
     notifyInputOf(event),
   );
-  return deliverNoticeBatch(ctx.principal, batch, { requestId: ctx.requestId, sender });
+  return deliverNoticeBatch(ctx.principal, batch, {
+    requestId: ctx.requestId,
+    sender,
+    phoneSender,
+  });
 }

@@ -5,7 +5,7 @@ import {
   type RealtimeTokenGrant,
 } from '@shakti/contracts';
 import type { ClientMeta, KeyValue } from '@shakti/domain';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { logger } from '../log';
@@ -182,7 +182,7 @@ export async function issueRealtimeToken(
       expiresAt: minted.expiresAt.toISOString(),
       channels: realtimeChannels(minted.claims),
     });
-    return Response.json(body, {
+    return apiJson(body, {
       headers: { 'cache-control': NO_STORE, 'x-request-id': requestId },
     });
   } catch (error) {

@@ -14,7 +14,7 @@ import {
   passthruNumber,
   popCallerKey,
 } from '../../e2e/screen-pop-fixtures';
-import { insideCallingHours } from '../../e2e/support/clock';
+import { INSIDE_CALLING_HOURS_MINUTE, shiftToIstMinute } from '../../e2e/support/clock';
 import { standInForTurnstile } from '../../e2e/support/turnstile';
 import { E2E_PASSWORD, emailFor } from '../../e2e/support/users';
 import { dialLeadPhone } from '../../scripts/measures/safety';
@@ -46,7 +46,7 @@ export interface Person {
   password: string;
 }
 
-async function newContext(browser: Browser, baseUrl: string): Promise<BrowserContext> {
+export async function newContext(browser: Browser, baseUrl: string): Promise<BrowserContext> {
   const context = await browser.newContext({
     baseURL: baseUrl,
     locale: 'en-IN',
@@ -60,8 +60,8 @@ async function newContext(browser: Browser, baseUrl: string): Promise<BrowserCon
   return context;
 }
 
-/** Signs in through the screens (no second check: both people are tele-callers). */
-async function signIn(page: Page, person: Person): Promise<void> {
+/** Signs in through the screens (no second check: the people measured hold no role that needs one). */
+export async function signIn(page: Page, person: Person): Promise<void> {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(person.email);
   await page.getByLabel('Password', { exact: true }).fill(person.password);
@@ -187,9 +187,12 @@ export async function measureDial(options: {
   try {
     const context = await newContext(browser, options.baseUrl);
     if (options.serverStartedHere) {
-      // The journeys' clock, which only a local production run honours: inside calling hours.
+      // The journeys' clock, which only a local production run honours: inside calling hours,
+      // moved on every run (never by the wall clock's choice) and once for all its rounds, so it
+      // runs forward from round to round.
+      const shift = shiftToIstMinute(INSIDE_CALLING_HOURS_MINUTE);
       await context.addCookies([
-        { name: TEST_CLOCK_COOKIE, value: String(insideCallingHours()), url: options.baseUrl },
+        { name: TEST_CLOCK_COOKIE, value: String(shift), url: options.baseUrl },
       ]);
     }
     const page = await context.newPage();

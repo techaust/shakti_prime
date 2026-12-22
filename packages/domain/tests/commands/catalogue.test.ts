@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,7 +22,7 @@ afterAll(closeDb);
 
 // Items and kits are shared by every company and the suites never clean them, so every code this
 // file writes carries the run's tag.
-const tag = newId().slice(-8).toUpperCase();
+const tag = testTag(8).toUpperCase();
 let seq = 0;
 const sku = (kind: string) => `T-${tag}-${kind}-${String((seq += 1))}`;
 

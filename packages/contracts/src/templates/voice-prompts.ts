@@ -8,6 +8,16 @@ import voiceNetworkWeak from './voice/voice-network-weak.json';
 import voiceAnswerFailed from './voice/voice-answer-failed.json';
 import voiceDraftsReady from './voice/voice-drafts-ready.json';
 import voiceDraftsFailed from './voice/voice-drafts-failed.json';
+// VC1 Voice Command mode
+import voiceGreetingCommand from './voice/voice-greeting-command.json';
+import voiceCommandHeard from './voice/voice-command-heard.json';
+import voiceCommandReady from './voice/voice-command-ready.json';
+import voiceCommandChoose from './voice/voice-command-choose.json';
+import voiceCommandNotFound from './voice/voice-command-not-found.json';
+import voiceCommandTooMany from './voice/voice-command-too-many.json';
+import voiceCommandNotAllowed from './voice/voice-command-not-allowed.json';
+import voiceCommandTimePast from './voice/voice-command-time-past.json';
+import voiceCommandFailed from './voice/voice-command-failed.json';
 import { type SCRIPT_LANGUAGES } from './index';
 
 /**
@@ -33,7 +43,8 @@ export const CALL_RECORDING_NOTICE: VoicePrompt = VoicePromptSchema.parse(callRe
 
 /**
  * What Talk to Shakti says on its own (docs/03-roadmap-appendix/phase2.md §7.5): its greetings,
- * the end of a session, a weak connection, a question it could not answer and the Teach drafts.
+ * the end of a session, a weak connection, a question it could not answer, the Teach drafts and
+ * a Command filing's outcome.
  * The voice worker speaks the Hinglish line (ADR 0014); every reply between them is the model's.
  */
 export const TALK_PROMPTS = {
@@ -45,6 +56,17 @@ export const TALK_PROMPTS = {
   voice_answer_failed: VoicePromptSchema.parse(voiceAnswerFailed),
   voice_drafts_ready: VoicePromptSchema.parse(voiceDraftsReady),
   voice_drafts_failed: VoicePromptSchema.parse(voiceDraftsFailed),
+  // VC1 Voice Command mode: its greeting, the line said when the request is heard before any
+  // sentence, and one line per filing's outcome. No line speaks a name.
+  voice_greeting_command: VoicePromptSchema.parse(voiceGreetingCommand),
+  voice_command_heard: VoicePromptSchema.parse(voiceCommandHeard),
+  voice_command_ready: VoicePromptSchema.parse(voiceCommandReady),
+  voice_command_choose: VoicePromptSchema.parse(voiceCommandChoose),
+  voice_command_not_found: VoicePromptSchema.parse(voiceCommandNotFound),
+  voice_command_too_many: VoicePromptSchema.parse(voiceCommandTooMany),
+  voice_command_not_allowed: VoicePromptSchema.parse(voiceCommandNotAllowed),
+  voice_command_time_past: VoicePromptSchema.parse(voiceCommandTimePast),
+  voice_command_failed: VoicePromptSchema.parse(voiceCommandFailed),
 } as const satisfies Record<string, VoicePrompt>;
 export type TalkPromptName = keyof typeof TALK_PROMPTS;
 

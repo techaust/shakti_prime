@@ -2,6 +2,7 @@
 
 import type {
   AskSourceLabelDto,
+  VoiceCommandDto,
   VoiceDraft,
   VoiceRoomMessage,
   VoiceSessionResponse,
@@ -11,13 +12,17 @@ import { Button, cn, Field, Select, Textarea } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { draftDirective } from '../../actions/playbook';
-import { readVoiceToday } from '../../actions/voice';
+import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
 import { sourceHref } from '../../screens/ask';
 import { FailureMessage } from '../screens/failure';
 import { signInAfter, useCommand, type CommandFailure } from '../screens/use-command';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
+import { VoiceCommands, withCommands } from './voice-commands';
 
-type Mode = 'ask' | 'teach';
+type Mode = 'ask' | 'teach' | 'command';
+
+/** The modes the start form offers, in its order (VC1 adds Command). */
+const MODES: readonly Mode[] = ['ask', 'teach', 'command'];
 /** Why a talk ended: the worker's reasons, or the connection lost. */
 type EndReason = Extract<VoiceRoomMessage, { type: 'ended' }>['reason'] | 'lost';
 
@@ -68,11 +73,14 @@ export function VoiceScreen({
   minutesLeft,
   sessionMaxMinutes,
   companies,
+  openCommands = [],
 }: {
   setUp: boolean;
   minutesLeft: number;
   sessionMaxMinutes: number;
   companies: readonly { id: number; name: string }[];
+  /** VC1: the person's open proposals of the last minutes, read under their sign-in. */
+  openCommands?: readonly VoiceCommandDto[];
 }) {
   const t = useTranslations('voice');
   const [mode, setMode] = useState<Mode>('ask');
@@ -83,6 +91,7 @@ export function VoiceScreen({
   const [ended, setEnded] = useState<EndReason | undefined>();
   const [left, setLeft] = useState(minutesLeft);
   const [talkLength, setTalkLength] = useState(sessionMaxMinutes);
+  const [commands, setCommands] = useState<VoiceCommandDto[]>([...openCommands]);
   const captionId = useRef(0);
   // The room of the talk under way, left when the talk ends or the page closes.
   const roomRef = useRef<VoiceRoom | undefined>(undefined);
@@ -131,6 +140,17 @@ export function VoiceScreen({
     if (roomRef.current !== room) return;
     if (message.type === 'ended') {
       finish(room, message.reason);
+      return;
+    }
+    // VC1: a filing names its group only; its proposals are read under the person's own sign-in.
+    if (message.type === 'command') {
+      void readVoiceCommands({ groupId: message.groupId })
+        .then((read) => {
+          if (read.ok) {
+            setCommands((current) => withCommands(current, read.data));
+          }
+        })
+        .catch(() => undefined);
       return;
     }
     // A weak connection: the microphone is on only while the hold button is held.
@@ -282,6 +302,7 @@ export function VoiceScreen({
       ) : (
         <LiveTalk live={live} companies={companies} onEnd={end} />
       )}
+      <VoiceCommands commands={commands} onChange={setCommands} />
     </div>
   );
 }
@@ -329,7 +350,7 @@ function StartForm({
       )}
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-medium">{t('start.mode')}</legend>
-        {(['ask', 'teach'] as const).map((m) => (
+        {MODES.map((m) => (
           <label key={m} className="flex items-start gap-3">
             <input
               type="radio"
@@ -339,7 +360,7 @@ function StartForm({
               onChange={() => {
                 onMode(m);
               }}
-              className="accent-accent mt-1 size-4"
+              className="accent-accent mt-1 size-4 shrink-0"
             />
             <span className="flex flex-col">
               <span>{t(`start.${m}`)}</span>

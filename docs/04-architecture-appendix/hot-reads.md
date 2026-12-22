@@ -43,4 +43,4 @@ Each statement's time is in [results/hot-reads-2026-10-13.txt](results/hot-reads
 - **The calling queue** reads the caller's open leads and their next tasks through the owner and task indexes in two statements, as [calling.md](calling.md) found at 2,000 leads a caller.
 
 ## Still to measure
-The hosted stack (Supabase Mumbai and Vercel `bom1`), a quote volume for ⌘K's quote part, and a run on a quiet machine.
+The hosted stack (Supabase Mumbai and Amplify in Mumbai), a quote volume for ⌘K's quote part, and a run on a quiet machine.

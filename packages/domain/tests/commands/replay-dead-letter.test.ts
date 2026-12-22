@@ -5,6 +5,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -15,7 +16,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 afterAll(closeDb);
 
 /** Every event this file writes carries its own aggregate type, so other suites' rows never count. */
-const TAG = `test_dlq_${newId().slice(-8)}`;
+const TAG = `test_dlq_${testTag(8)}`;
 
 /** An event as the publisher leaves it: dead-lettered after ten attempts, or still pending. */
 async function outboxEvent(deadLettered: boolean): Promise<string> {

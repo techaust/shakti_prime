@@ -1,0 +1,293 @@
+import { describe, expect, it } from 'vitest';
+import {
+  chooseMatch,
+  fitsBalance,
+  milestonesFallingDue,
+  orderMoves,
+  owedOn,
+  spreadPayment,
+  takeBack,
+  type MilestoneFacts,
+  type ReconcileCandidate,
+  type RuledMilestone,
+} from './reconcile';
+
+// TC3 (docs/03-roadmap-appendix/phase5.md §7.1, §13): every match path, a receipt across
+// milestones, a credit note from the last, a payment taken back, and the order's moves. Amounts are
+// synthetic test values.
+
+const candidate = (over: Partial<ReconcileCandidate> = {}): ReconcileCandidate => ({
+  orderId: 'order-1',
+  refType: 'sales_order',
+  refId: 'order-1',
+  method: 'buyer_order_no',
+  state: 'confirmed',
+  planned: true,
+  owed: '10000.00',
+  ...over,
+});
+
+const receipt = (amount = '4000.00', usable = true) => ({
+  type: 'receipt' as const,
+  amount,
+  usable,
+});
+
+describe('chooseMatch (question 5 (a))', () => {
+  it('links by Buyer Order No. to the one order it names', () => {
+    const byNumber = candidate();
+    const byGstin = candidate({ orderId: 'order-2', refId: 'order-2', method: 'gstin' });
+    expect(chooseMatch(receipt(), [byNumber, byGstin])).toEqual({
+      matched: true,
+      candidate: byNumber,
+    });
+  });
+
+  it("takes an order's own number over its proforma's when both name it", () => {
+    const proforma = candidate({ refType: 'proforma', refId: 'proforma-1' });
+    const order = candidate();
+    expect(chooseMatch(receipt(), [proforma, order])).toEqual({ matched: true, candidate: order });
+    expect(chooseMatch(receipt(), [proforma])).toEqual({ matched: true, candidate: proforma });
+  });
+
+  it('never falls back to the GSTIN when the number names two orders', () => {
+    const two = [candidate(), candidate({ orderId: 'order-2', refId: 'order-2' })];
+    const byGstin = candidate({ orderId: 'order-3', refId: 'order-3', method: 'gstin' });
+    expect(chooseMatch(receipt(), [...two, byGstin])).toEqual({
+      matched: false,
+      why: 'several_candidates',
+    });
+  });
+
+  it("falls back to the party's GSTIN only when the number names nothing, and only if unique", () => {
+    const one = candidate({ method: 'gstin' });
+    expect(chooseMatch(receipt(), [one])).toEqual({ matched: true, candidate: one });
+    expect(
+      chooseMatch(receipt(), [one, candidate({ orderId: 'order-2', method: 'gstin' })]),
+    ).toEqual({ matched: false, why: 'several_candidates' });
+    expect(chooseMatch(receipt(), [])).toEqual({ matched: false, why: 'no_candidate' });
+  });
+
+  it('leaves a closed or cancelled order, and a cancelled or optional voucher, to Accounts', () => {
+    expect(chooseMatch(receipt(), [candidate({ state: 'closed' })])).toEqual({
+      matched: false,
+      why: 'order_not_open',
+    });
+    expect(chooseMatch(receipt('4000.00', false), [candidate()])).toEqual({
+      matched: false,
+      why: 'unusable',
+    });
+  });
+
+  it('links a receipt only at or below what the order still owes', () => {
+    expect(chooseMatch(receipt('10000.00'), [candidate()]).matched).toBe(true);
+    expect(chooseMatch(receipt('10000.01'), [candidate()])).toEqual({
+      matched: false,
+      why: 'over_balance',
+    });
+    expect(chooseMatch(receipt(), [candidate({ planned: false })])).toEqual({
+      matched: false,
+      why: 'not_planned',
+    });
+  });
+
+  it('links a sale whatever the order owes', () => {
+    expect(
+      chooseMatch({ type: 'sales', amount: '99999.00', usable: true }, [
+        candidate({ owed: '0.00' }),
+      ]).matched,
+    ).toBe(true);
+    expect(fitsBalance('sales', '1.00', { planned: false, owed: '0.00' })).toEqual({ fits: true });
+  });
+});
+
+const ADVANCE: MilestoneFacts = {
+  id: 'm1',
+  seq: 1,
+  amount: '5000.00',
+  paidAmount: '0.00',
+  state: 'due',
+  dueOn: '2026-11-01',
+};
+const BALANCE: MilestoneFacts = {
+  id: 'm2',
+  seq: 2,
+  amount: '5000.00',
+  paidAmount: '0.00',
+  state: 'pending',
+  dueOn: null,
+};
+const milestones = (): MilestoneFacts[] => [ADVANCE, BALANCE];
+
+describe('spreadPayment', () => {
+  it('pays a receipt over the milestones in order', () => {
+    expect(spreadPayment(milestones(), '7000.00', 'first')).toEqual([
+      {
+        milestoneId: 'm1',
+        amount: '5000.00',
+        from: 'due',
+        event: 'pay',
+        to: 'paid',
+        paidAfter: '5000.00',
+      },
+      {
+        milestoneId: 'm2',
+        amount: '2000.00',
+        from: 'pending',
+        event: 'pay_part',
+        to: 'part_paid',
+        paidAfter: '2000.00',
+      },
+    ]);
+  });
+
+  it('takes a credit note from the last milestone', () => {
+    expect(spreadPayment(milestones(), '1500.50', 'last')).toEqual([
+      {
+        milestoneId: 'm2',
+        amount: '1500.50',
+        from: 'pending',
+        event: 'pay_part',
+        to: 'part_paid',
+        paidAfter: '1500.50',
+      },
+    ]);
+  });
+
+  it('skips what is paid or waived, and refuses more than is owed', () => {
+    const rows: MilestoneFacts[] = [
+      { ...ADVANCE, state: 'waived' },
+      { ...BALANCE, paidAmount: '1000.00', state: 'part_paid' },
+    ];
+    expect(owedOn(rows)).toBe(400_000n);
+    expect(spreadPayment(rows, '4000.00', 'first')).toEqual([
+      expect.objectContaining({ milestoneId: 'm2', amount: '4000.00', event: 'pay', to: 'paid' }),
+    ]);
+    expect(() => spreadPayment(rows, '4000.01', 'first')).toThrow(
+      expect.objectContaining({
+        code: 'conflict',
+        details: { reason: 'reconciliation_over_balance' },
+      }) as Error,
+    );
+    expect(() => spreadPayment([], '1.00', 'first')).toThrow(
+      expect.objectContaining({
+        details: { reason: 'reconciliation_not_planned' },
+      }) as Error,
+    );
+  });
+});
+
+describe('takeBack', () => {
+  const m = (over: Partial<MilestoneFacts>): MilestoneFacts => ({ ...ADVANCE, ...over });
+
+  it('leaves a milestone others still pay part of part paid', () => {
+    expect(takeBack(m({ paidAmount: '5000.00', state: 'paid' }), '2000.00')).toMatchObject({
+      event: 'unpay_part',
+      to: 'part_paid',
+      paidAfter: '3000.00',
+    });
+    expect(takeBack(m({ paidAmount: '3000.00', state: 'part_paid' }), '1000.00')).toMatchObject({
+      event: null,
+      to: 'part_paid',
+      paidAfter: '2000.00',
+    });
+  });
+
+  it('makes a milestone due again only if it had fallen due', () => {
+    expect(takeBack(m({ paidAmount: '5000.00', state: 'paid' }), '5000.00')).toMatchObject({
+      event: 'unpay',
+      to: 'due',
+      paidAfter: '0.00',
+    });
+    expect(
+      takeBack(m({ paidAmount: '500.00', state: 'part_paid', dueOn: null }), '500.00'),
+    ).toMatchObject({ event: 'unpay_pending', to: 'pending' });
+  });
+
+  it('keeps a waived or cancelled milestone as it is', () => {
+    expect(takeBack(m({ paidAmount: '500.00', state: 'waived' }), '500.00')).toMatchObject({
+      event: null,
+      to: 'waived',
+      paidAfter: '0.00',
+    });
+  });
+});
+
+describe('orderMoves', () => {
+  it('invoices a dispatched order with a sale linked, and closes it once nothing is owed', () => {
+    expect(orderMoves('dispatched', { salesLinked: true, owed: 1n })).toEqual([
+      { event: 'invoice', from: 'dispatched', to: 'invoiced' },
+    ]);
+    expect(orderMoves('dispatched', { salesLinked: true, owed: 0n })).toEqual([
+      { event: 'invoice', from: 'dispatched', to: 'invoiced' },
+      { event: 'close', from: 'invoiced', to: 'closed' },
+    ]);
+    expect(orderMoves('invoiced', { salesLinked: true, owed: 0n })).toEqual([
+      { event: 'close', from: 'invoiced', to: 'closed' },
+    ]);
+  });
+
+  it('waits for the dispatch before invoicing an order', () => {
+    expect(orderMoves('confirmed', { salesLinked: true, owed: 0n })).toEqual([]);
+  });
+
+  it('takes a closed order back as far as its vouchers now say', () => {
+    expect(orderMoves('closed', { salesLinked: true, owed: 5n })).toEqual([
+      { event: 'reopen', from: 'closed', to: 'invoiced' },
+    ]);
+    expect(orderMoves('closed', { salesLinked: false, owed: 0n })).toEqual([
+      { event: 'reopen', from: 'closed', to: 'invoiced' },
+      { event: 'uninvoice', from: 'invoiced', to: 'dispatched' },
+    ]);
+    expect(orderMoves('closed', { salesLinked: true, owed: 0n })).toEqual([]);
+  });
+});
+
+describe('milestonesFallingDue (the review of 29-11-2026)', () => {
+  const ruled = (over: Partial<RuledMilestone>): RuledMilestone => ({
+    ...BALANCE,
+    dueRule: 'before_dispatch',
+    dueDays: null,
+    loanGate: 'none',
+    ...over,
+  });
+  const NO_LOAN = { loanState: null, waived: false };
+  const confirmed = { state: 'confirmed' as const, confirmedOn: '2026-11-01', invoicedOn: null };
+
+  it('brings a before-dispatch payment due once the order is dispatched, from today', () => {
+    expect(milestonesFallingDue([ruled({})], confirmed, NO_LOAN, '2026-11-29')).toEqual([]);
+    expect(
+      milestonesFallingDue(
+        [ruled({})],
+        { ...confirmed, state: 'dispatched' },
+        NO_LOAN,
+        '2026-11-29',
+      ),
+    ).toEqual([{ milestoneId: 'm2', dueOn: '2026-11-29' }]);
+  });
+
+  it('brings a days-after-invoice payment due only once its days have passed', () => {
+    const after = ruled({ dueRule: 'days_after_invoice', dueDays: 15 });
+    const invoiced = { ...confirmed, state: 'invoiced' as const, invoicedOn: '2026-11-20' };
+    expect(milestonesFallingDue([after], invoiced, NO_LOAN, '2026-11-29')).toEqual([]);
+    expect(milestonesFallingDue([after], invoiced, NO_LOAN, '2026-12-05')).toEqual([
+      { milestoneId: 'm2', dueOn: '2026-12-05' },
+    ]);
+  });
+
+  it('leaves alone what is not waiting, what waits on an installation, and what a loan holds', () => {
+    const dispatched = { ...confirmed, state: 'dispatched' as const };
+    expect(
+      milestonesFallingDue(
+        [
+          ruled({ state: 'paid' }),
+          ruled({ id: 'm3', dueRule: 'on_installation' }),
+          ruled({ id: 'm4', loanGate: 'disbursed' }),
+        ],
+        dispatched,
+        { loanState: 'sanctioned', waived: false },
+        '2026-11-29',
+      ),
+    ).toEqual([]);
+  });
+});

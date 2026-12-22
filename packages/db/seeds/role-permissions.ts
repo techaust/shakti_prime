@@ -128,10 +128,11 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'pricing.write': { ...EXEC },
   'catalogue.write': { ...EXEC, general_manager: 'entity', inventory_manager: 'entity' },
   'tax.rates.write': { ...EXEC, accounts: 'entity' },
+  // H2 (the owner, 27-11-2026, Q14): the Lead Converter sees a line's availability as a status on
+  // quotes and orders (question 4 (a)), never the stock itself.
   'inventory.stock.read': {
     ...EXEC,
     general_manager: 'entity',
-    tele_caller_lc: 'entity',
     store_manager: 'entity',
     inventory_manager: 'entity',
     project_manager: 'entity',
@@ -140,17 +141,30 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   },
   'inventory.stock.move': { ...EXEC, inventory_manager: 'entity', field_engineer: 'own' },
   'inventory.stock.adjust': { ...EXEC, inventory_manager: 'entity' },
+  // H3: the counters (owner, 28-11-2026, question A).
+  'inventory.count.record': { ...EXEC, store_manager: 'entity', inventory_manager: 'entity' },
   'inventory.dispatch.write': {
     ...EXEC,
     general_manager: 'entity',
     inventory_manager: 'entity',
     project_manager: 'entity',
   },
+  // F3: the field engineer records the arrival at their own job's site (phase4 §4); every holder
+  // of inventory.dispatch.write holds it for the company, so nobody loses the arrival photo.
+  'inventory.dispatch.arrive': {
+    ...EXEC,
+    general_manager: 'entity',
+    inventory_manager: 'entity',
+    project_manager: 'entity',
+    field_engineer: 'own',
+  },
   'inventory.eway.write': { ...EXEC, inventory_manager: 'entity', accounts: 'entity' },
   'inventory.warranty.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.po.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.grn.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.rate.read': { ...EXEC, inventory_manager: 'entity', accounts: 'entity' },
+  // U2: the Inventory Manager approves below the limit for their company (question 5 (a)).
+  'procurement.po.approve': { ...EXEC, inventory_manager: 'entity' },
   'projects.read': {
     ...EXEC,
     general_manager: 'entity',
@@ -167,7 +181,11 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   },
   'projects.gate.approve': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
   'projects.qc.signoff': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
+  // J6: a project's cost lines, added and reversed by the holders of finance.cost.read (question 1 (a)).
+  'projects.cost.write': { ...EXEC, accounts: 'entity' },
   'projects.schedule.write': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
+  // F1 (phase4 §4).
+  'field.device.revoke': { ...EXEC, general_manager: 'entity', project_manager: 'entity' },
   'documents.read': {
     ...EXEC,
     general_manager: 'entity',
@@ -187,6 +205,15 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     accounts: 'entity',
   },
   'documents.sensitive.read': { ...EXEC, project_manager: 'entity', accounts: 'entity' },
+  // FN1: proformas, milestones and payments of the orders a person works (docs/03-roadmap-appendix/
+  // phase5.md §4); a Lead Converter their own orders, a Sales Lead their team's.
+  'finance.read': {
+    ...EXEC,
+    general_manager: 'entity',
+    sales_team_lead: 'team',
+    tele_caller_lc: 'own',
+    accounts: 'entity',
+  },
   'finance.proforma.write': { ...EXEC, accounts: 'entity' },
   'finance.payment.write': { ...EXEC, accounts: 'entity' },
   'finance.recon.write': { ...EXEC, accounts: 'entity' },
@@ -214,13 +241,63 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   'finance.expense.verify': { ...EXEC, accounts: 'entity' },
   'hr.employee.write': { ...EXEC, hr_admin: 'all' },
   'hr.attendance.manage': { ...EXEC, hr_admin: 'all' },
+  // HR2 attendance review: a team's attendance, or a company's.
+  'hr.attendance.read': {
+    ...EXEC,
+    general_manager: 'entity',
+    sales_team_lead: 'team',
+    project_manager: 'entity',
+    hr_admin: 'all',
+  },
+  // F4 attendance: every staff role checks in and out for itself.
+  'hr.attendance.record': {
+    executive: 'own',
+    general_manager: 'own',
+    sales_team_lead: 'own',
+    tele_caller_cc: 'own',
+    tele_caller_lc: 'own',
+    store_manager: 'own',
+    inventory_manager: 'own',
+    project_manager: 'own',
+    field_engineer: 'own',
+    accounts: 'own',
+    hr_admin: 'own',
+  },
   'hr.leave.approve': {
     ...EXEC,
     general_manager: 'entity',
     sales_team_lead: 'team',
     hr_admin: 'all',
   },
+  // HR1 people and leave: every staff role asks for its own leave.
+  'hr.leave.request': {
+    executive: 'own',
+    general_manager: 'own',
+    sales_team_lead: 'own',
+    tele_caller_cc: 'own',
+    tele_caller_lc: 'own',
+    store_manager: 'own',
+    inventory_manager: 'own',
+    project_manager: 'own',
+    field_engineer: 'own',
+    accounts: 'own',
+    hr_admin: 'own',
+  },
   'hr.incentive.manage': { ...EXEC, hr_admin: 'all' },
+  // HR3 incentives: every staff role reads its own statement; HR and the Executive everyone's.
+  'hr.incentive.read': {
+    executive: 'all',
+    general_manager: 'own',
+    sales_team_lead: 'own',
+    tele_caller_cc: 'own',
+    tele_caller_lc: 'own',
+    store_manager: 'own',
+    inventory_manager: 'own',
+    project_manager: 'own',
+    field_engineer: 'own',
+    accounts: 'own',
+    hr_admin: 'all',
+  },
   'hr.export': { ...EXEC, accounts: 'all', hr_admin: 'all' },
   'knowledge.vault.read.staff': {
     executive: 'all',
@@ -251,6 +328,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // The Caller Co-pilot's briefs and call summaries: its own (AGENT_MATRIX), no person's role
   // (design phase2 §4).
   'agents.note.write': {},
+  // AG3: the Chief of Staff's morning briefing: its own (AGENT_MATRIX), no person's role.
+  'agents.briefing.write': {},
   'agents.inbox.act': {
     ...EXEC,
     general_manager: 'entity',
@@ -275,6 +354,16 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     store_manager: 'own',
   },
   'messaging.templates.write': { ...EXEC },
+  // RP1a: the report library, read by the roles that download reports (SECURITY §3.2).
+  'reports.read': {
+    ...EXEC,
+    general_manager: 'entity',
+    sales_team_lead: 'team',
+    inventory_manager: 'entity',
+    project_manager: 'entity',
+    accounts: 'entity',
+    hr_admin: 'all',
+  },
   'reports.export': {
     ...EXEC,
     general_manager: 'entity',
@@ -299,6 +388,8 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     accounts: 'own',
     hr_admin: 'own',
   },
+  // HP1: the feedback people send from the help panel reaches the Executives only.
+  'help.feedback.read': { ...EXEC },
   'admin.users.write': { ...EXEC },
   'admin.roles.write': { ...EXEC },
   'admin.entities.write': { ...EXEC },
@@ -346,6 +437,47 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // W2: the platform's removal of WhatsApp files past the retention period; no person's role holds
   // it (SECURITY §3.3).
   'messaging.media.expire': {},
+  // TC2: a Tally connector's own calls; no person's role holds it (SECURITY §3.3).
+  'tally.connector.sync': {},
+  // U2: the platform's reorder drafts; no person's role holds it (SECURITY §3.3).
+  'procurement.reorder.draft': {},
+  'procurement.po.print': {},
+  // H2: the platform's backorder fill and reservation scan; no person's role holds it (SECURITY
+  // §3.3).
+  'inventory.reservations.process': {},
+  // D2: the platform's e-way bill watch; no person's role holds it (SECURITY §3.3).
+  'inventory.eway.watch': {},
+  // J1: the platform's drafting of a project from a confirmed order; no person's role holds it
+  // (SECURITY §3.3).
+  'projects.draft': {},
+  // FN1: the platform's planning of an order's payment milestones on confirmation; no person's
+  // role holds it (SECURITY §3.3).
+  'finance.milestones.process': {},
+  // DP1: a person's rights requests and the privacy incidents, read by the Executive and the
+  // General Manager for their company and answered by the Executive alone (privacy.write is
+  // Executive-only); the export of a person's records is the platform's (SECURITY §3.3).
+  'privacy.read': { ...EXEC, general_manager: 'entity' },
+  'privacy.write': { ...EXEC },
+  'privacy.export.build': {},
+  // J7: the platform's filing of a customer's WhatsApp document, or its queueing for a person; no
+  // person's role holds it (SECURITY §3.3).
+  'documents.classify': {},
+  // J9: the Concierge's visit tool (an agent's alone) and the platform's visit reminders; no
+  // person's role holds either (SECURITY §3.3).
+  'projects.visit.propose': {},
+  'projects.reminders.process': {},
+  // TC3: the platform's matching of Tally records to their orders; no person's role holds it
+  // (SECURITY §3.3).
+  'finance.recon.match': {},
+  // AU1: the Executive's sign-off that lets an agent act on its own (phase6 §5), and the
+  // platform's nightly demotion check, which no person's role holds (SECURITY §3.3).
+  'agents.promotion.signoff': { ...EXEC },
+  'agents.autonomy.demote': {},
+  // FN3: the platform's payment reminders; no person's role holds it (SECURITY §3.3).
+  'finance.reminders.process': {},
+  // HR3: the platform's month close and the incentive ledger's movements; no person's role holds
+  // it (SECURITY §3.3).
+  'hr.incentives.process': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

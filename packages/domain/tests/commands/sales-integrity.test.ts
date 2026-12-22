@@ -14,6 +14,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   principalFor,
+  testPhone,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -79,6 +80,10 @@ async function removeRows(): Promise<void> {
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
       await tx`delete from sales_order_lines where sales_order_id in (${orders})`;
       await tx`alter table sales_order_lines enable trigger sales_order_lines_append_only`;
+      // FN6: a confirmed order's budget, taken by its trigger, names the order.
+      await tx`alter table job_budgets disable trigger job_budgets_append_only`;
+      await tx`delete from job_budgets where sales_order_id in (${orders})`;
+      await tx`alter table job_budgets enable trigger job_budgets_append_only`;
       await tx`delete from sales_orders where price_list_id = ${ids.list}`;
       const dealers = tx`select id from accounts where tier_id = ${ids.tier} and type = 'dealer'`;
       await tx`alter table dealer_terms disable trigger dealer_terms_append_only`;
@@ -150,7 +155,7 @@ function run<T>(principal: Principal, command: AnyCommand, input: unknown): Prom
 /** A refusal's code and catalogue reason. */
 const refused = (code: string, reason: string) => ({ code, details: { reason } });
 
-const phone = () => `95${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+const phone = () => testPhone();
 
 /** A sized household rooftop lead owned by the LC, its customer on the test tier. */
 async function sizedLead(): Promise<{ id: string; accountId: string }> {

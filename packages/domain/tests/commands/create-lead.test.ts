@@ -6,6 +6,7 @@ import {
   createTestTeam,
   stageId,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { IdSchema, newId } from '@shakti/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -69,7 +70,7 @@ describe('crm.lead.create', () => {
   });
 
   it('refuses a pipeline that belongs to another entity', async () => {
-    const key = `entity2-${newId().slice(-8)}`;
+    const key = `entity2-${testTag(8)}`;
     await asMigrator(
       (m) => m`insert into pipelines (id, entity_id, key, name, segment)
         values (${newId()}, 2, ${key}, 'entity two pipeline', 'farmer_pumps')`,

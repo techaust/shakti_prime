@@ -9,7 +9,7 @@
 // client figure (PRICE-2, PRICE-4). No catalogue item of this journey's own is made, so the
 // catalogue, GST rates and price list screenshots do not show one.
 import { newId } from '@shakti/contracts';
-import { asMigrator, principalFor } from '@shakti/db/testing';
+import { asMigrator, principalFor, testPhoneEnding } from '@shakti/db/testing';
 import { createLead, executeCommand, recordSizing, setAccountTier } from '@shakti/domain';
 import { CONVERTING_LEADS } from '../converting-fixtures';
 import { QUOTE_JOURNEY_COMPANY } from '../support/users';
@@ -23,9 +23,7 @@ const HOUR = 3_600_000;
 const ROOFTOP = { monthlyUnitsKwh: 300, roofAreaSqm: 40, sanctionedLoadKw: 5 } as const;
 
 /** A mobile number no earlier run used, ending in the digits the lead keeps on every run. */
-function phone(lastDigits: string): string {
-  return `9${String(Math.floor(Math.random() * 1e5)).padStart(5, '0')}${lastDigits}`;
-}
+const phone = (lastDigits: string): string => testPhoneEnding(lastDigits);
 
 /** Sets earlier runs' leads of this converter aside, so every run starts from exactly these three. */
 async function setAside(ownerId: string): Promise<void> {

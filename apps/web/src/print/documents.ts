@@ -5,30 +5,67 @@
 // command that attaches the PDF to it. A type with no entry here is refused by the worker.
 import {
   DomainError,
+  guideOfVersion,
+  PO_PDF_AS_APPROVED,
+  type ChallanForPrint,
+  type HandoverKitForPrint,
+  PO_PDF_CANCELLED,
+  type LabelKind,
+  type LabelSize,
+  type LabelsForPrintDto,
   type PdfDocumentType,
   type PdfRenderJob,
   type Principal,
+  type PurchaseOrderPdfVersion,
   type RenderedFilePurpose,
 } from '@shakti/contracts';
 import {
+  attachChallanPdf,
+  attachDiscomPack,
+  attachHandoverKit,
+  attachProformaPdf,
   attachQuotePdf,
   executeCommand,
   executeQuery,
+  labelPayload,
+  loadChallanForPrint,
   loadCompanyForPrint,
+  loadDiscomPackForPrint,
+  loadHandoverKitForPrint,
+  loadLabelsForPrint,
+  loadProformaForPrint,
   loadQuoteForPrint,
   openBankDetails,
+  purchaseOrderForPrint,
+  purchaseOrderPdfFileId,
   retireRenderedFiles,
   type CompanyForPrint,
   type FieldCipher,
   type FileStore,
+  type PurchaseOrderPrintData,
+  type ProformaForPrint,
   type QuoteForPrint,
   type StoredFile,
 } from '@shakti/domain';
+import { guideHelp } from '../help/content';
+import { renderChallan } from './challan-template';
 import type { CompanyPrint, PrintImage } from './company';
+import {
+  renderHandoverKit,
+  type HandoverKitCertificate,
+  type HandoverKitPrint,
+} from './handover-kit-template';
+import { renderPdfPages } from '../workers/files/pdf-pages';
 import { printCopy, type PrintCopy } from './copy';
+import { renderDiscomPack, type DiscomPackPrint } from './discom-pack-template';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
+import { guideFileName, renderGuide, type GuidePrint } from './guide-template';
+import { renderLabelsHtml, type LabelPrint } from './label-template';
 import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-proof-template';
+import { purchaseOrderPdfFileName } from './purchase-order-file';
+import { renderPurchaseOrder } from './purchase-order-template';
+import { renderProforma, type ProformaPrint } from './proforma-template';
 import { renderQuote, type PrintDocument, type QuotePrint } from './quote-template';
 import { rupeesInWords } from './words';
 
@@ -78,7 +115,7 @@ const IMAGE_TYPES = new Set<string>(['image/jpeg', 'image/png', 'image/webp']);
 
 /** A stored logo or letterhead, inlined; a file the store no longer holds is left out. */
 async function inlineImage(
-  file: StoredFile | undefined,
+  file: Pick<StoredFile, 'key' | 'contentType'> | undefined,
   store: FileStore,
 ): Promise<PrintImage | null> {
   if (file === undefined || !IMAGE_TYPES.has(file.contentType)) return null;
@@ -104,17 +141,35 @@ export async function loadCompanyPrint(ctx: LoadContext): Promise<CompanyPrint> 
   return companyPrintOf(read, ctx);
 }
 
+/**
+ * The buying company of a purchase order as its PDF prints it (U2): the letterhead strip, logo,
+ * name, address and GSTIN, read as the render worker for that one company, as the quote's are;
+ * never the bank account, which an order to a vendor does not carry.
+ */
+export async function loadCompanyLetterhead(
+  ctx: Pick<LoadContext, 'principal' | 'entityId' | 'requestId' | 'store'>,
+): Promise<CompanyPrint> {
+  const read: CompanyForPrint = await executeQuery(
+    ctx.principal,
+    { entityIds: [ctx.entityId], requestId: ctx.requestId },
+    (q) => loadCompanyForPrint(q, ctx.entityId),
+    { name: 'print.company.letterhead' },
+  );
+  return companyPrintOf(read, { ...ctx, cipher: undefined }, { bank: false });
+}
+
 /** `CompanyForPrint` as the templates print it (exported for the loader's tests). */
 export async function companyPrintOf(
   read: CompanyForPrint,
   ctx: Pick<LoadContext, 'store' | 'cipher' | 'entityId'>,
+  options: { bank: boolean } = { bank: true },
 ): Promise<CompanyPrint> {
   const { entity } = read;
   if (entity.id !== ctx.entityId) {
     throw new DomainError('internal', 'the print loader read another company');
   }
   let bank: CompanyPrint['bank'] = null;
-  if (read.sealedBank !== null) {
+  if (options.bank && read.sealedBank !== null) {
     if (ctx.cipher === undefined) {
       throw new DomainError('integration_unavailable', 'no field cipher to open the bank account');
     }
@@ -165,8 +220,28 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
   },
 };
 
+// HP1: a role's one-page guide.
+const roleGuide: DocumentType<GuidePrint> = {
+  purpose: 'role_guide',
+  // The document's id is its file's id: the help panel that asked for it waits for that file.
+  fileId: (_job, target) => target.documentId,
+  fileName: (data) => guideFileName(data.title),
+  // The version names the guide (`guideVersion`); the guide is the repository's own Markdown, with
+  // no record of the company, so nothing is read from the database.
+  load: async (target) => {
+    const guide = guideOfVersion(target.version);
+    if (guide === undefined) {
+      throw new DomainError('validation_failed', 'no guide has this version', {
+        version: target.version,
+      });
+    }
+    return guideHelp(guide);
+  },
+  render: (data) => renderGuide(data),
+};
+
 /** A quote's site as the customer block prints it: the street, the village and the district. */
-function siteLines(site: QuoteForPrint['site']): string[] {
+function siteLines(site: QuoteForPrint['site'] | ProformaForPrint['site']): string[] {
   if (site === null) return [];
   const join = (parts: (string | null)[]) =>
     parts.filter((p): p is string => p !== null && p !== '').join(', ');
@@ -178,7 +253,10 @@ function siteLines(site: QuoteForPrint['site']): string[] {
 }
 
 /** A GST rate as the line prints it: its own rate, or the goods and services rates of a split. */
-function lineRate(line: QuoteForPrint['lines'][number], t: PrintCopy): string {
+function lineRate(
+  line: QuoteForPrint['lines'][number] | ProformaForPrint['lines'][number],
+  t: PrintCopy,
+): string {
   if (line.taxRatePct !== null) return t('quote.gstRate', { rate: Number(line.taxRatePct) });
   return t('quote.gstComposite', {
     goods: Number(line.goodsRatePct ?? '0'),
@@ -273,6 +351,116 @@ const quoteDocument: DocumentType<QuotePrint> = {
   },
 };
 
+/** The printed GST heads of a document: CGST and SGST within the state, IGST across states. */
+function taxHeads(doc: {
+  supplyKind: 'intra' | 'inter';
+  cgst: string;
+  sgst: string;
+  igst: string;
+}): QuotePrint['totals']['taxes'] {
+  return doc.supplyKind === 'intra'
+    ? [
+        { tax: 'CGST', amount: doc.cgst },
+        { tax: 'SGST', amount: doc.sgst },
+      ]
+    : [{ tax: 'IGST', amount: doc.igst }];
+}
+
+/**
+ * A proforma as the proforma template prints it (docs/03-roadmap-appendix/phase5.md §6.1): the
+ * amounts exactly as the proforma holds them, copied from its order; this only places and words
+ * them, with the order's payments and the company's UPI ID.
+ */
+export function proformaPrintOf(
+  proforma: ProformaForPrint,
+  company: CompanyPrint,
+  upiId: string | null,
+): ProformaPrint {
+  const t = printCopy();
+  const stateKey = `states.${proforma.placeOfSupplyState}` as 'states.08';
+  return {
+    company,
+    upiId,
+    number: proforma.proformaNo,
+    date: istDay(new Date(proforma.createdAt)),
+    orderNumber: proforma.soNo,
+    cancelled: proforma.state === 'cancelled',
+    customer: {
+      name: proforma.customerName,
+      addressLines: siteLines(proforma.site),
+      ...(proforma.customerGstin === null ? {} : { gstin: proforma.customerGstin }),
+      placeOfSupply: t.has(stateKey)
+        ? t('quote.placeOfSupplyState', {
+            state: t(stateKey),
+            code: proforma.placeOfSupplyState,
+          })
+        : proforma.placeOfSupplyState,
+    },
+    lines: proforma.lines.map((line) => ({
+      description: line.description,
+      detail: line.sku,
+      hsn: line.hsn ?? '',
+      quantity: plainQty(line.qty),
+      unit: t(`quote.units.${line.unit}`),
+      rate: line.unitPrice,
+      gstRate: lineRate(line, t),
+      amount: line.taxableValue,
+    })),
+    totals: {
+      taxable: proforma.subtotal,
+      taxes: taxHeads(proforma),
+      rounding: proforma.roundOff,
+      total: proforma.grandTotal,
+      totalInWords: rupeesInWords(proforma.grandTotal, t),
+    },
+    payments: proforma.milestones
+      .filter((m) => m.state !== 'waived')
+      .map((m) => ({
+        label: m.label,
+        due: t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 }),
+        amount: m.amount,
+      })),
+    preparedBy: proforma.preparedBy ?? '',
+  };
+}
+
+const proformaDocument: DocumentType<ProformaPrint> = {
+  purpose: 'proforma_pdf',
+  // One file per request to print: a delivery that runs again finds the file it recorded.
+  fileId: (job) => job.eventId,
+  fileName: (data) =>
+    printCopy()('proforma.fileName', { number: data.number.replaceAll('/', '-') }),
+  load: async (target, ctx) => {
+    const scope = { entityIds: [ctx.entityId], requestId: ctx.requestId };
+    const proforma = await executeQuery(
+      ctx.principal,
+      scope,
+      (q) => loadProformaForPrint(q, target.documentId),
+      { name: 'print.proforma.load' },
+    );
+    if (proforma.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    const read: CompanyForPrint = await executeQuery(
+      ctx.principal,
+      scope,
+      (q) => loadCompanyForPrint(q, ctx.entityId),
+      { name: 'print.company.load' },
+    );
+    return proformaPrintOf(proforma, await companyPrintOf(read, ctx), read.entity.upiId);
+  },
+  render: (data) => renderProforma(data),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachProformaPdf,
+      { entityId: ctx.entityId, proformaId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
 /** A registered type, its data type hidden: what the worker calls. */
 export interface RegisteredDocument {
   purpose: RenderedFilePurpose;
@@ -297,13 +485,316 @@ function register<D>(type: DocumentType<D>): RegisteredDocument {
   };
 }
 
-/** The registered types: the proof page, and the quote with its record and attach command (S1). */
+// U2 purchase orders
+/** What a purchase order's PDF prints: the vendor's copy, its company and the version it prints. */
+interface PurchaseOrderPrint {
+  data: PurchaseOrderPrintData;
+  company: CompanyPrint;
+  version: PurchaseOrderPdfVersion;
+  printedOn: string;
+}
+
+/** A job's version of a purchase order's PDF; any other number is a type no loader prints. */
+function purchaseOrderVersion(target: DocumentTarget): PurchaseOrderPdfVersion {
+  if (target.version === PO_PDF_AS_APPROVED || target.version === PO_PDF_CANCELLED) {
+    return target.version;
+  }
+  throw new DomainError('not_found', `a purchase order has no version ${target.version}`, {
+    reason: 'document_type_unknown',
+  });
+}
+
+/**
+ * A purchase order (U2, docs/03-roadmap-appendix/phase3.md §7.2, review R2): the vendor's copy
+ * with its rates, read by the worker through its one narrow definer (`purchaseOrderForPrint`,
+ * `procurement.po.print`), on the company's letterhead, never the bank account. It is stored as a
+ * `purchase_order_pdf` file, which only a holder of `procurement.rate.read` opens, under an id
+ * worked out from the order and the version, so approval, sending, cancelling and a person's
+ * request all find or make the same file. A draft, an order never approved or a version it does
+ * not print is refused for good.
+ */
+const purchaseOrderDocument: DocumentType<PurchaseOrderPrint> = {
+  purpose: 'purchase_order_pdf',
+  fileId: (_job, target) => purchaseOrderPdfFileId(target.documentId, purchaseOrderVersion(target)),
+  fileName: (print) => purchaseOrderPdfFileName(print.data.order.poNo),
+  load: async (target, ctx) => {
+    const version = purchaseOrderVersion(target);
+    // The definer is the worker's, not the reading role's: on app_user.
+    const data = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => purchaseOrderForPrint(q, { purchaseOrderId: target.documentId, version }),
+      { name: 'print.purchase_order.load', pool: 'app_user' },
+    );
+    if (data === undefined) {
+      throw new DomainError('not_found', `purchase order ${target.documentId} does not print`, {
+        reason: 'purchase_order_missing',
+      });
+    }
+    if (data.order.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    return { data, company: await loadCompanyLetterhead(ctx), version, printedOn: ctx.today };
+  },
+  render: (print) => renderPurchaseOrder(print.data, print.company, print.printedOn, print.version),
+};
+
+/** D2: a delivery challan as the template prints it, with the company's letterhead. */
+interface ChallanPrint {
+  data: ChallanForPrint;
+  company: CompanyPrint;
+  printedOn: string;
+}
+
+const challanDocument: DocumentType<ChallanPrint> = {
+  purpose: 'challan_pdf',
+  // One file per request to print: a delivery that runs again finds the file it recorded.
+  fileId: (job) => job.eventId,
+  fileName: (print) =>
+    printCopy()('challan.fileName', { number: print.data.challanNo.replaceAll('/', '-') }),
+  load: async (target, ctx) => {
+    const data = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => loadChallanForPrint(q, target.documentId),
+      { name: 'print.challan.load' },
+    );
+    if (data.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    return { data, company: await loadCompanyLetterhead(ctx), printedOn: ctx.today };
+  },
+  render: (print) => renderChallan(print.data, print.company, print.printedOn),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachChallanPdf,
+      { entityId: ctx.entityId, challanId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
+// J10 DISCOM packs
+/**
+ * A PM Surya Ghar gate's pack for the electricity company (docs/03-roadmap-appendix/phase4.md
+ * §8.3): read by the worker through its own definer (`app.discom_pack_for_print()`), from the
+ * project's records only, on the company's letterhead (never the bank account), and attached to its
+ * pack. The file's id is the pack's, so a repeated delivery records one file.
+ */
+const discomPackDocument: DocumentType<DiscomPackPrint> = {
+  purpose: 'discom_pack_pdf',
+  fileId: (_job, target) => target.documentId,
+  fileName: (print) =>
+    printCopy()('discomPack.fileName', {
+      project: print.pack.projectNo.replaceAll('/', '-'),
+      gate: printCopy()(`discomPack.gates.${print.pack.gate}`),
+    }),
+  load: async (target, ctx) => {
+    const pack = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => loadDiscomPackForPrint(q, target.documentId),
+      { name: 'print.discom_pack.load' },
+    );
+    if (pack.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    return { pack, company: await loadCompanyLetterhead(ctx), printedOn: ctx.today };
+  },
+  render: (print) => renderDiscomPack(print),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachDiscomPack,
+      { entityId: ctx.entityId, packId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
+/**
+ * J11: a certificate's masked copy as the kit prints it: an image inlined, a PDF's pages drawn as
+ * images (`pdf-pages.ts`, as the vault reads one); a file the store no longer holds prints as not
+ * recorded.
+ */
+async function certificatePages(
+  file: HandoverKitForPrint['certificates'][number]['file'],
+  store: FileStore,
+): Promise<PrintImage[] | null> {
+  if (file === null) return null;
+  if (IMAGE_TYPES.has(file.contentType)) {
+    const image = await inlineImage(file, store);
+    return image === null ? null : [image];
+  }
+  if (file.contentType !== 'application/pdf') return null;
+  const bytes = await store.get(file.key);
+  if (bytes === undefined) return null;
+  const pages: PrintImage[] = [];
+  for await (const page of renderPdfPages(bytes, 'jpeg')) {
+    pages.push({ contentType: 'image/jpeg', base64: Buffer.from(page.image).toString('base64') });
+  }
+  return pages;
+}
+
+/** J11: a project's handover kit as the template prints it, with the company's letterhead. */
+interface HandoverKitDocumentPrint {
+  data: HandoverKitPrint;
+  company: CompanyPrint;
+  printedOn: string;
+}
+
+const handoverKitDocument: DocumentType<HandoverKitDocumentPrint> = {
+  purpose: 'handover_kit_pdf',
+  // One file per request to print: a delivery that runs again finds the file it recorded.
+  fileId: (job) => job.eventId,
+  fileName: (print) =>
+    printCopy()('handoverKit.fileName', { number: print.data.kit.projectNo.replaceAll('/', '-') }),
+  load: async (target, ctx) => {
+    const kit = await executeQuery(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      (q) => loadHandoverKitForPrint(q, target.documentId),
+      { name: 'print.handover_kit.load' },
+    );
+    if (kit.entityId !== ctx.entityId) {
+      throw new DomainError('internal', 'the print loader read another company');
+    }
+    const certificates: HandoverKitCertificate[] = [];
+    for (const c of kit.certificates) {
+      certificates.push({
+        requirementKey: c.requirementKey,
+        pages: await certificatePages(c.file, ctx.store),
+      });
+    }
+    return {
+      data: { kit, certificates },
+      company: await loadCompanyLetterhead(ctx),
+      printedOn: ctx.today,
+    };
+  },
+  render: (print) => renderHandoverKit(print.data, print.company, print.printedOn),
+  attach: async (target, fileId, ctx) => {
+    await executeCommand(
+      ctx.principal,
+      { entityIds: [ctx.entityId], requestId: ctx.requestId },
+      attachHandoverKit,
+      { entityId: ctx.entityId, handoverId: target.documentId, fileId },
+      { hosted: ctx.hosted },
+    );
+  },
+};
+
+/**
+ * The registered types: the proof page, the quote with its record and attach command (S1), the
+ * purchase order (U2), the proforma with its own (FN1), the delivery challan (D2), the handover
+ * kit (J11) and the DISCOM pack (J10).
+ */
 export const DOCUMENT_TYPES: Partial<Record<PdfDocumentType, RegisteredDocument>> = {
   company_letterhead_proof: register(letterheadProof),
   quote: register(quoteDocument),
+  // U2 purchase orders
+  purchase_order: register(purchaseOrderDocument),
+  // FN1: a proforma, with its record and attach command.
+  proforma: register(proformaDocument),
+  // HP1: a role's one-page guide.
+  role_guide: register(roleGuide),
+  // D2: a dispatch's delivery challan, with its record and attach command.
+  delivery_challan: register(challanDocument),
+  // J11: a project's handover kit, with its handover and attach command.
+  handover_kit: register(handoverKitDocument),
+  // J10: a gate's pack for the electricity company, with its record and attach command.
+  discom_pack: register(discomPackDocument),
 };
 
 /** The registered type of a job, or undefined for a type no loader prints yet. */
 export function documentType(type: PdfDocumentType): RegisteredDocument | undefined {
   return Object.hasOwn(DOCUMENT_TYPES, type) ? DOCUMENT_TYPES[type] : undefined;
+}
+
+// Q1 labels
+/** A job's sheet of labels: `kind: 'labels'` of `PdfRenderJob`. */
+export type LabelsTarget = Extract<PdfRenderJob['target'], { kind: 'labels' }>;
+
+/** A label kind the worker prints: how it reads its labels, as the worker of the sheet's company. */
+export interface LabelType {
+  load: (ids: readonly string[], ctx: LoadContext) => Promise<LabelPrint[]>;
+}
+
+/** A sheet's labels as the template prints them, each QR code naming its record by id. */
+export function labelPrintsOf(sheet: LabelsForPrintDto): LabelPrint[] {
+  if (sheet.labelKind === 'serial') {
+    return sheet.labels.map((l) => ({
+      kind: 'serial',
+      qrPayload: labelPayload('serial', l.id),
+      companyName: l.companyName,
+      itemName: l.itemName,
+      sku: l.sku,
+      serialNo: l.serialNo,
+    }));
+  }
+  return sheet.labels.map((l) => ({
+    kind: 'bin',
+    qrPayload: labelPayload('bin', l.id),
+    hubName: l.hubName,
+    hubCode: l.hubCode,
+    binCode: l.binCode,
+  }));
+}
+
+function labelType(kind: 'serial' | 'bin'): LabelType {
+  return {
+    load: async (ids, ctx) =>
+      labelPrintsOf(
+        await executeQuery(
+          ctx.principal,
+          { entityIds: [ctx.entityId], requestId: ctx.requestId },
+          (q) => loadLabelsForPrint(q, kind, ids),
+          { name: 'print.labels.load' },
+        ),
+      ),
+  };
+}
+
+/**
+ * The label kinds the worker prints (docs/03-roadmap-appendix/phase3.md §7.4): serials and bins.
+ * A package's label has its template (`PackageLabelPrint`) and is registered by dispatch (D2),
+ * whose packages it reads; until then a package sheet is refused for good.
+ */
+export const LABEL_TYPES: Partial<Record<LabelKind, LabelType>> = {
+  serial: labelType('serial'),
+  bin: labelType('bin'),
+};
+
+/**
+ * A sheet of labels as the worker prints it: its PDF is stored as a `label_sheet` file under the
+ * sheet's id, which the screen that asked for it waits for. A label the worker may no longer
+ * print (a bin archived since) is left out; a sheet left with none is refused for good.
+ */
+export async function printLabelSheet(
+  target: LabelsTarget,
+  ctx: LoadContext,
+): Promise<{ html: string; size: LabelSize; fileName: string; count: number }> {
+  const type = Object.hasOwn(LABEL_TYPES, target.labelKind)
+    ? LABEL_TYPES[target.labelKind]
+    : undefined;
+  if (type === undefined) {
+    throw new DomainError('not_found', `no loader prints ${target.labelKind} labels`, {
+      reason: 'document_type_unknown',
+    });
+  }
+  const labels = await type.load(target.ids, ctx);
+  if (labels.length === 0) {
+    throw new DomainError('not_found', 'no label of the sheet can be printed', {
+      reason: 'label_target_missing',
+    });
+  }
+  return {
+    html: await renderLabelsHtml(labels, target.size),
+    size: target.size,
+    fileName: printCopy()('label.fileName', { count: labels.length }),
+    count: labels.length,
+  };
 }

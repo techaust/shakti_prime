@@ -37,7 +37,7 @@ export const QuestionKeySchema = z.string().trim().min(1).max(200);
 /** Each question of the form to what it fills, at most fifty. */
 export const IngestFieldMapSchema = z
   .record(QuestionKeySchema, IngestFieldTargetSchema)
-  .refine((m) => Object.keys(m).length <= 50, { message: 'at most fifty questions' });
+  .refine((m) => Object.keys(m).length <= 50, { error: 'at most fifty questions' });
 export type IngestFieldMap = z.infer<typeof IngestFieldMapSchema>;
 
 /** The form's consent question, the version of its wording, and what a tick consents to. */
@@ -50,7 +50,7 @@ export const IngestSourceConsentSchema = z
   })
   .strict()
   .refine((c) => new Set(c.channels).size === c.channels.length, {
-    message: 'each channel once',
+    error: 'each channel once',
     path: ['channels'],
   });
 export type IngestSourceConsent = z.infer<typeof IngestSourceConsentSchema>;
@@ -86,7 +86,7 @@ export const SetIngestSourceInput = z
   })
   .strict()
   .refine((v) => v.pageToken === undefined || v.provider === 'meta_leadgen', {
-    message: 'only a Lead Ads form has a Page token',
+    error: 'only a Lead Ads form has a Page token',
     path: ['pageToken'],
   })
   .transform((v) =>

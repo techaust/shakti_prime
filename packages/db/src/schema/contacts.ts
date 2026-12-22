@@ -38,7 +38,13 @@ export const contacts = pgTable(
   },
   (t) => [
     check('contacts_preferred_language_check', sql`${t.preferredLanguage} in ('hinglish', 'en')`),
-    index('contacts_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    // ⌘K search's trigram matches (`app.lead_search_ids()`) stay quick while a lead list imports:
+    // without the pending list (fastupdate), a search never reads a backlog of unmerged rows.
+    index('contacts_name_trgm_idx')
+      .using('gin', t.name.op('gin_trgm_ops'))
+      .with({ fastupdate: false }),
+    // ⌘K search's contact names that start with the typed text, whatever their case.
+    index('contacts_name_lower_idx').using('btree', sql`lower(${t.name}) text_pattern_ops`),
     index('contacts_name_key_idx')
       .on(t.nameKey)
       .where(sql`${t.archivedAt} is null`),

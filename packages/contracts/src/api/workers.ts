@@ -62,7 +62,7 @@ export const LeadRescoreWorkerBody = z
   })
   .strict()
   .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
-    message: 'a lead to start after belongs to a company',
+    error: 'a lead to start after belongs to a company',
     path: ['afterId'],
   });
 export type LeadRescoreWorkerBody = z.infer<typeof LeadRescoreWorkerBody>;
@@ -87,7 +87,7 @@ export const DuplicateScanWorkerBody = z
   })
   .strict()
   .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
-    message: 'a customer to start after belongs to a company',
+    error: 'a customer to start after belongs to a company',
     path: ['afterId'],
   });
 export type DuplicateScanWorkerBody = z.infer<typeof DuplicateScanWorkerBody>;
@@ -114,6 +114,174 @@ export const QuoteExpireWorkerResponse = z
 export type QuoteExpireWorkerResponse = z.infer<typeof QuoteExpireWorkerResponse>;
 
 /**
+ * U2: the daily reorder check (`procurement.reorder.draft`, docs/03-roadmap-appendix/phase3.md
+ * §7.2), called by the QStash schedule `procurement-reorder-<environment>` with an empty body: every
+ * company in turn, as `system:workers`.
+ */
+export const ReorderWorkerBody = z.object({}).strict();
+export type ReorderWorkerBody = z.infer<typeof ReorderWorkerBody>;
+
+/** What one reorder run did: the companies it checked and the orders it drafted. */
+export const ReorderWorkerResponse = z
+  .object({ companies: Count, drafted: Count, itemsWithoutVendor: Count, done: z.boolean() })
+  .strict();
+export type ReorderWorkerResponse = z.infer<typeof ReorderWorkerResponse>;
+
+// --- AU1: the nightly demotion check (docs/03-roadmap-appendix/phase6.md §5) --------------------
+/**
+ * The nightly demotion check (`agents.autonomy.demote_check`, AU1), called by the QStash schedule
+ * `agent-demotion-<environment>` with an empty body: every company in turn, as `system:workers`,
+ * each Automatic action type whose last seven days fall under the rule back to Needs approval.
+ */
+export const AgentDemotionWorkerBody = z.object({}).strict();
+export type AgentDemotionWorkerBody = z.infer<typeof AgentDemotionWorkerBody>;
+
+/** What one run did: the companies and Automatic action types checked, those demoted. */
+export const AgentDemotionWorkerResponse = z
+  .object({ companies: Count, checked: Count, demoted: Count, done: z.boolean() })
+  .strict();
+export type AgentDemotionWorkerResponse = z.infer<typeof AgentDemotionWorkerResponse>;
+// --- End of AU1 ---------------------------------------------------------------------------------
+
+// --- AG3: the morning briefing (docs/runs/phase6/ag3-chief-of-staff.md point 8) ----------------
+/**
+ * `POST /api/v1/workers/agents/briefing`: the Chief of Staff's 08:00 run, called by the QStash
+ * schedule `chief-briefing-<environment>` with an empty body: every company in turn, one briefing
+ * each for the day in India. A run out of time hands the rest to the next call with the company it
+ * reached and the day (`runDate`, the day in India the briefings are for).
+ */
+export const ChiefBriefingWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    runDate: z.iso.date().optional(),
+  })
+  .strict();
+export type ChiefBriefingWorkerBody = z.infer<typeof ChiefBriefingWorkerBody>;
+
+/** What one run did: the companies it reached, the briefings recorded, and whether it is done. */
+export const ChiefBriefingWorkerResponse = z
+  .object({ companies: Count, recorded: Count, done: z.boolean() })
+  .strict();
+export type ChiefBriefingWorkerResponse = z.infer<typeof ChiefBriefingWorkerResponse>;
+// --- End of AG3 ---------------------------------------------------------------------------------
+
+// --- AG2: the Project Orchestrator's daily scan (docs/03-roadmap-appendix/phase6.md §5) ---------
+/** Where a scan stops in one company: the last project run, by its last change and id. */
+export const OrchestratorScanCursor = z
+  .object({
+    /** The project's `updated_at` as Postgres writes it, so no microsecond is lost. */
+    updatedAt: z
+      .string()
+      .max(40)
+      .regex(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/),
+    id: IdSchema,
+  })
+  .strict();
+export type OrchestratorScanCursor = z.infer<typeof OrchestratorScanCursor>;
+
+/**
+ * The Orchestrator's daily scan. The QStash schedule `orchestrator-scan-<environment>` sends `{}`:
+ * every live company from the first, its projects in progress run as the agent, the longest
+ * unchanged first. A call out of time hands on the rest through QStash: the company, the project
+ * it stopped after, how many of that company's projects the day has run, and the day in India the
+ * run belongs to, so its steps keep that day's keys.
+ */
+export const OrchestratorScanWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    after: OrchestratorScanCursor.optional(),
+    scanned: Count.optional(),
+    day: z.iso.date().optional(),
+  })
+  .strict()
+  .refine((b) => (b.after === undefined && b.scanned === undefined) || b.entityId !== undefined, {
+    error: 'a project to start after belongs to a company',
+    path: ['after'],
+  });
+export type OrchestratorScanWorkerBody = z.infer<typeof OrchestratorScanWorkerBody>;
+
+/** What one call did: the companies and projects looked at, the steps recorded. */
+export const OrchestratorScanWorkerResponse = z
+  .object({ companies: Count, projects: Count, runs: Count, done: z.boolean() })
+  .strict();
+export type OrchestratorScanWorkerResponse = z.infer<typeof OrchestratorScanWorkerResponse>;
+// --- End of AG2 ---------------------------------------------------------------------------------
+
+/**
+ * D2: the hourly e-way bill watch (`inventory.eway.watch`, docs/03-roadmap-appendix/phase3.md
+ * §8.1), called by the QStash schedule `eway-watch-<environment>` with an empty body: every company
+ * in turn, as `system:workers`, its dispatches on the road whose e-way bill lapses within the
+ * warning hours or has lapsed told to their makers and Inventory Managers, once a stage.
+ */
+export const EwayWatchWorkerBody = z.object({}).strict();
+export type EwayWatchWorkerBody = z.infer<typeof EwayWatchWorkerBody>;
+
+/** What one watch run did: the alerts it raised, and whether it finished. */
+export const EwayWatchWorkerResponse = z.object({ alerted: Count, done: z.boolean() }).strict();
+export type EwayWatchWorkerResponse = z.infer<typeof EwayWatchWorkerResponse>;
+
+/**
+ * The daily reservation scan (`inventory.reservation.scan` and `.fill`, H2,
+ * docs/03-roadmap-appendix/phase3.md §7.1), called by the QStash schedule
+ * `reservation-scan-<environment>` with an empty body: every company in turn, its holds past their
+ * date lapsed, those ending within the reminder days told, then a fill of every item its open
+ * orders wait for, each batch in its own transaction as `system:workers`.
+ */
+export const ReservationScanWorkerBody = z.object({}).strict();
+export type ReservationScanWorkerBody = z.infer<typeof ReservationScanWorkerBody>;
+
+/** What one scan run did: holds lapsed and reminded, backorders filled, and whether it finished. */
+export const ReservationScanWorkerResponse = z
+  .object({ lapsed: Count, reminded: Count, filled: Count, done: z.boolean() })
+  .strict();
+export type ReservationScanWorkerResponse = z.infer<typeof ReservationScanWorkerResponse>;
+
+/**
+ * J9: the daily visit reminders (`projects.visit.remind`, docs/03-roadmap-appendix/phase4.md
+ * §8.2), called by the QStash schedule `project-reminders-<environment>` with an empty body: every
+ * company in turn, its confirmed visits starting the next day in India reminded once each, each
+ * batch in its own transaction as `system:workers`.
+ */
+export const ProjectRemindersWorkerBody = z.object({}).strict();
+export type ProjectRemindersWorkerBody = z.infer<typeof ProjectRemindersWorkerBody>;
+
+/** What one reminder run did, and whether it reached every company. */
+export const ProjectRemindersWorkerResponse = z
+  .object({ queued: Count, held: Count, notSent: Count, done: z.boolean() })
+  .strict();
+export type ProjectRemindersWorkerResponse = z.infer<typeof ProjectRemindersWorkerResponse>;
+
+/**
+ * FN3: the daily payment reminders (docs/03-roadmap-appendix/phase5.md §7.2), called by the
+ * QStash schedule `payment-reminders-<environment>` with an empty body: every company in turn,
+ * each milestone due a reminder queued in its own transaction as `system:workers`. A run out of
+ * time hands the rest to a fresh call the same day with the company and the milestone it reached
+ * (`afterId`) and the day (IST) the reminders belong to (`runDate`).
+ */
+export const PaymentRemindersWorkerBody = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    afterId: IdSchema.optional(),
+    runDate: z.iso.date().optional(),
+  })
+  .strict()
+  .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
+    error: 'a milestone to start after belongs to a company',
+    path: ['afterId'],
+  });
+export type PaymentRemindersWorkerBody = z.infer<typeof PaymentRemindersWorkerBody>;
+
+/**
+ * What one reminder run did: reminders queued, milestones it could not remind today (the
+ * WhatsApp rules, the customer already reminded, a template waiting, or a failure, logged), and
+ * whether it finished or handed the rest on.
+ */
+export const PaymentRemindersWorkerResponse = z
+  .object({ queued: Count, notSent: Count, done: z.boolean() })
+  .strict();
+export type PaymentRemindersWorkerResponse = z.infer<typeof PaymentRemindersWorkerResponse>;
+
+/**
  * The nightly anonymisation of unqualified leads idle for the retention period
  * (`crm.lead.anonymise`, BLUEPRINT §7.9), called by the QStash schedule
  * `lead-anonymise-<environment>` with an empty body: every company in turn, each batch in its own
@@ -134,7 +302,7 @@ export const LeadAnonymiseWorkerBody = z
   })
   .strict()
   .refine((b) => b.after === undefined || b.entityId !== undefined, {
-    message: 'work left over belongs to a company',
+    error: 'work left over belongs to a company',
     path: ['after'],
   });
 export type LeadAnonymiseWorkerBody = z.infer<typeof LeadAnonymiseWorkerBody>;
@@ -201,7 +369,7 @@ export const NotificationScanWorkerBody = z
   })
   .strict()
   .refine((b) => b.afterId === undefined || b.entityId !== undefined, {
-    message: 'work left over belongs to a company',
+    error: 'work left over belongs to a company',
     path: ['afterId'],
   });
 export type NotificationScanWorkerBody = z.infer<typeof NotificationScanWorkerBody>;

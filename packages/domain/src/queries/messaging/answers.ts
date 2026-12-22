@@ -59,6 +59,11 @@ export interface SendExtras {
   templatePurpose: string | null;
   /** The file it carries (a quote's PDF), with the file's state; null for none. */
   file: { bucket: string; key: string; name: string; status: string } | null;
+  /**
+   * Its template's header (`none`, `document` or `image`); an `image` one is a payment reminder's
+   * QR code of the UPI link the message carries last (FN3). Null when the template is not found.
+   */
+  templateHeader: string | null;
 }
 
 /**
@@ -68,7 +73,7 @@ export interface SendExtras {
 export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendExtras | null> {
   const [r] = (await ctx.tx.execute(sql`
     select milestone, subject_kind, subject_id, template_purpose, file_bucket, file_key,
-           file_name, file_status, requested_by
+           file_name, file_status, requested_by, template_header
       from app.whatsapp_send_extras(${messageId}::uuid)`)) as unknown as {
     milestone: string | null;
     subject_kind: string | null;
@@ -79,6 +84,7 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
     file_name: string | null;
     file_status: string | null;
     requested_by: string | null;
+    template_header: string | null;
   }[];
   if (r === undefined) return null;
   return {
@@ -101,5 +107,6 @@ export async function readSendExtras(ctx: Ctx, messageId: string): Promise<SendE
             name: r.file_name ?? '',
             status: r.file_status ?? '',
           },
+    templateHeader: r.template_header,
   };
 }

@@ -11,12 +11,12 @@ export const SetPriceInput = z
     priceListId: IdSchema,
     itemId: IdSchema.optional(),
     kitId: IdSchema.optional(),
-    price: MoneySchema.refine((p) => Number(p) > 0, { message: 'price must be above zero' }),
+    price: MoneySchema.refine((p) => Number(p) > 0, { error: 'price must be above zero' }),
     reason: z.string().trim().min(1).max(200).optional(),
   })
   .strict()
   .refine((v) => (v.itemId === undefined) !== (v.kitId === undefined), {
-    message: 'exactly one of itemId or kitId',
+    error: 'exactly one of itemId or kitId',
     path: ['itemId'],
   });
 export type SetPriceInput = z.infer<typeof SetPriceInput>;

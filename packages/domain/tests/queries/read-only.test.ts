@@ -2,7 +2,7 @@
 // to it cannot write around the command runner, its guard, the audit trail and the outbox.
 import { newId, type Principal } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asMigrator, asPrincipal, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { executeQuery } from '../../src/command/execute';
@@ -50,7 +50,7 @@ describe('executeQuery runs in a read-only transaction', () => {
 
   it('refuses an insert through the query builder, and nothing is written', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
-    const name = `Read only ${newId().slice(-8)}`;
+    const name = `Read only ${testTag(8)}`;
     const state = await refusal(caller, ({ tx }) =>
       tx.insert(schema.savedViews).values({
         id: newId(),
@@ -66,7 +66,7 @@ describe('executeQuery runs in a read-only transaction', () => {
 
   it('refuses a raw insert, an update and a delete', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
-    const name = `Read only ${newId().slice(-8)}`;
+    const name = `Read only ${testTag(8)}`;
     expect(
       await refusal(caller, ({ tx }) =>
         tx.execute(sql`
@@ -100,7 +100,7 @@ describe('executeQuery runs in a read-only transaction', () => {
 
   it('refuses a write after a commit the query issues itself: row security fails closed', async () => {
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
-    const name = `Read only ${newId().slice(-8)}`;
+    const name = `Read only ${testTag(8)}`;
     // Ending the transaction early ends its read-only setting and its RLS settings together, so
     // the write that follows has no request context and row security refuses it (42501); a
     // read-only refusal (25006) would do as well.

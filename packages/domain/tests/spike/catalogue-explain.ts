@@ -14,6 +14,7 @@ import {
   createTestPrincipal,
   prepareDatabase,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { itemsQuery } from '../../src/queries/catalogue/list-items';
@@ -52,7 +53,7 @@ async function explain(
 async function main(): Promise<void> {
   await prepareDatabase();
   const exec = await createTestPrincipal('executive');
-  const tier = { id: newId(), code: `expl_${newId().slice(-6)}` };
+  const tier = { id: newId(), code: `expl_${testTag(6)}` };
   const itemId = await asMigrator(async (m) => {
     const [count] = await m<{ n: number }[]>`
       select count(*)::int as n from items where sku like ${`${PREFIX}%`}`;

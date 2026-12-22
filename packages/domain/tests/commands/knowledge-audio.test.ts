@@ -12,6 +12,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { output, ZodType } from 'zod';
@@ -47,7 +48,7 @@ import { getKnowledgeFile, searchKnowledge } from '../../src/queries/knowledge/v
 afterAll(closeDb);
 
 /** A word no earlier run wrote, so this run's passages rank first in its own searches. */
-const RUN = `rec${Date.now().toString(36)}`;
+const RUN = `rec${testTag(10)}`;
 /** A synthetic Aadhaar number that passes its check digit, which must never be stored. */
 const AADHAAR = '2345 6789 0124';
 

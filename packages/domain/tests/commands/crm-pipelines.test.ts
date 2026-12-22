@@ -9,6 +9,7 @@ import {
   principalFor,
   stageId,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +34,7 @@ import { effectiveDispositions } from '../../src/queries/crm/pipeline-settings';
 // pipelines and outcome scopes it makes itself and removes afterwards; the seed tests change the
 // seeded rows and put them back.
 
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const made = { pipelines: [] as string[] };
 
 let exec: Principal;

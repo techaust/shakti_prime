@@ -23,6 +23,7 @@ export function sendDeps(
     hosted,
     buttonSecret: whatsappButtonSecret(),
     store: fileStore(),
+    siteUrl: (process.env.BETTER_AUTH_URL ?? '') === '' ? undefined : process.env.BETTER_AUTH_URL,
     now: () => new Date(),
     client: (phoneNumberId) =>
       access === undefined ? undefined : clientFor(access, phoneNumberId),

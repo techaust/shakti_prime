@@ -4,8 +4,8 @@ import { hostedRuntime, productionConfigProblems } from './deps';
 // Values shaped like real ones; none of them is a real credential.
 const GOOD: NodeJS.ProcessEnv = {
   NODE_ENV: 'production',
-  // Each environment's own Vercel project serves `main` as Vercel's production target.
-  VERCEL_ENV: 'production',
+  // Every Amplify environment sets the plain hosted marker (new-deployment.md §3.1).
+  BOS_HOSTING: 'amplify',
   BOS_ENVIRONMENT: 'staging',
   BETTER_AUTH_SECRET: 'a private value of forty characters okay',
   BETTER_AUTH_URL: 'https://bos.example.in',
@@ -25,6 +25,34 @@ const DSN = 'https://publickey@o4501.ingest.us.sentry.io/4502';
 
 /** Production names the bucket of its database copies, whose age the jobs check reads. */
 const BACKUP = { BACKUP_BUCKET: 'shakti-prime-production-backups' };
+
+/**
+ * F5: production holds the field app's key pair. Shaped as P-256 JWKs (the check reads the shape,
+ * not the key); low-entropy stand-ins, never a real key.
+ */
+const MOBILE_KEYS = {
+  MOBILE_JWT_PRIVATE_KEY: JSON.stringify({
+    kty: 'EC',
+    crv: 'P-256',
+    x: 'point-x-of-the-test-pair',
+    y: 'point-y-of-the-test-pair',
+    d: 'private-part-of-the-test-pair',
+  }),
+  MOBILE_JWT_PUBLIC_KEY: JSON.stringify({
+    kty: 'EC',
+    crv: 'P-256',
+    x: 'point-x-of-the-test-pair',
+    y: 'point-y-of-the-test-pair',
+  }),
+};
+
+/** F5: FCM's service account, shaped as Google makes them; the key a stand-in, never a real one. */
+const FCM = {
+  FCM_PROJECT_ID: 'shakti-field-test',
+  FCM_CLIENT_EMAIL: 'fcm-sender@shakti-field-test.iam.gserviceaccount.com',
+  FCM_PRIVATE_KEY:
+    '-----BEGIN PRIVATE KEY-----\\nc3RhbmQtaW4ga2V5IGZvciB0ZXN0cw==\\n-----END PRIVATE KEY-----\\n',
+};
 
 describe('productionConfigProblems (AUDIT M8, M9)', () => {
   it('accepts a complete hosted configuration that is not production', () => {
@@ -60,10 +88,13 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     expect(productionConfigProblems({ ...GOOD, ...change })).toHaveLength(1);
   });
 
-  it('accepts the log mailer on dev and staging, on any Vercel target', () => {
+  it('accepts the log mailer on dev and staging, under either hosted marker', () => {
     for (const BOS_ENVIRONMENT of ['dev', 'staging']) {
-      for (const VERCEL_ENV of ['production', 'preview']) {
-        expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT, VERCEL_ENV })).toEqual([]);
+      for (const marker of [
+        {},
+        { BOS_HOSTING: '', AWS_LAMBDA_FUNCTION_NAME: 'shakti-prime-ssr' },
+      ]) {
+        expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT, ...marker })).toEqual([]);
       }
     }
   });
@@ -73,6 +104,7 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
       productionConfigProblems({
         ...GOOD,
         ...BACKUP,
+        ...MOBILE_KEYS,
         BOS_ENVIRONMENT: 'production',
         SENTRY_DSN: DSN,
       }),
@@ -83,7 +115,14 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     const ses = { MAILER: 'ses', SES_FROM: 'no-reply@shakti.example.in' };
     for (const BOS_ENVIRONMENT of ['dev', 'staging', 'production']) {
       expect(
-        productionConfigProblems({ ...GOOD, ...ses, ...BACKUP, BOS_ENVIRONMENT, SENTRY_DSN: DSN }),
+        productionConfigProblems({
+          ...GOOD,
+          ...ses,
+          ...BACKUP,
+          ...MOBILE_KEYS,
+          BOS_ENVIRONMENT,
+          SENTRY_DSN: DSN,
+        }),
       ).toEqual([]);
     }
   });
@@ -91,13 +130,20 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
   it('refuses production without a Sentry DSN, and lets dev and staging run without one (OPS-4)', () => {
     const ses = { MAILER: 'ses', SES_FROM: 'no-reply@shakti.example.in' };
     expect(
-      productionConfigProblems({ ...GOOD, ...ses, ...BACKUP, BOS_ENVIRONMENT: 'production' }),
+      productionConfigProblems({
+        ...GOOD,
+        ...ses,
+        ...BACKUP,
+        ...MOBILE_KEYS,
+        BOS_ENVIRONMENT: 'production',
+      }),
     ).toEqual(['SENTRY_DSN is required in production, or no failure or alert reaches the owner']);
     expect(
       productionConfigProblems({
         ...GOOD,
         ...ses,
         ...BACKUP,
+        ...MOBILE_KEYS,
         BOS_ENVIRONMENT: 'production',
         SENTRY_DSN: ' ',
       }),
@@ -159,6 +205,23 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     expect(productionConfigProblems({ ...GOOD, WHATSAPP_BUTTON_SECRET: '' })).toEqual([]);
   });
 
+  it('refuses a field app version setting it cannot read, and starts with none or readable ones', () => {
+    expect(productionConfigProblems({ ...GOOD, FIELD_MIN_APP_VERSION: '1.2' })).toEqual([
+      'FIELD_MIN_APP_VERSION must be a version of three numbers, such as 1.2.0, when set',
+    ]);
+    expect(productionConfigProblems({ ...GOOD, FIELD_LATEST_APP_VERSION: 'v2' })).toEqual([
+      'FIELD_LATEST_APP_VERSION must be a version of three numbers, such as 1.2.0, when set',
+    ]);
+    expect(
+      productionConfigProblems({
+        ...GOOD,
+        FIELD_MIN_APP_VERSION: '1.2.0',
+        FIELD_LATEST_APP_VERSION: ' 1.3.0 ',
+      }),
+    ).toEqual([]);
+    expect(productionConfigProblems({ ...GOOD, FIELD_MIN_APP_VERSION: '' })).toEqual([]);
+  });
+
   it('starts without any file storage or key settings', () => {
     const none = { FILES_BUCKET: '', FILES_KMS_KEY_ID: '', AWS_ACCESS_KEY_ID: '' };
     expect(productionConfigProblems({ ...GOOD, ...none })).toEqual([]);
@@ -166,7 +229,7 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
 });
 
 describe('productionConfigProblems for production (G1)', () => {
-  /** Production as its Vercel project is set up: SES from the verified sender, and Sentry. */
+  /** Production as its Amplify environment is set up: SES from the verified sender, and Sentry. */
   const PRODUCTION: NodeJS.ProcessEnv = {
     ...GOOD,
     BOS_ENVIRONMENT: 'production',
@@ -175,6 +238,7 @@ describe('productionConfigProblems for production (G1)', () => {
     SES_FROM: 'no-reply@shaktiprime.com',
     SENTRY_DSN: DSN,
     ...BACKUP,
+    ...MOBILE_KEYS,
   };
 
   it('starts with every required value', () => {
@@ -206,6 +270,62 @@ describe('productionConfigProblems for production (G1)', () => {
   });
 });
 
+describe('productionConfigProblems for the field app (F5)', () => {
+  const PRODUCTION: NodeJS.ProcessEnv = {
+    ...GOOD,
+    BOS_ENVIRONMENT: 'production',
+    BETTER_AUTH_URL: 'https://shaktiprime.com',
+    MAILER: 'ses',
+    SES_FROM: 'no-reply@shaktiprime.com',
+    SENTRY_DSN: DSN,
+    ...BACKUP,
+    ...MOBILE_KEYS,
+  };
+
+  it("refuses production without the field app's key pair, and lets dev and staging run without it", () => {
+    const none = { MOBILE_JWT_PRIVATE_KEY: '', MOBILE_JWT_PUBLIC_KEY: undefined };
+    expect(productionConfigProblems({ ...PRODUCTION, ...none })).toEqual([
+      'MOBILE_JWT_PRIVATE_KEY and MOBILE_JWT_PUBLIC_KEY must be set in production, or the field app cannot sign in',
+    ]);
+    // One half alone is named once, as on every environment.
+    expect(productionConfigProblems({ ...PRODUCTION, MOBILE_JWT_PUBLIC_KEY: '' })).toEqual([
+      'MOBILE_JWT_PRIVATE_KEY and MOBILE_JWT_PUBLIC_KEY are set together or not at all',
+    ]);
+    for (const BOS_ENVIRONMENT of ['dev', 'staging']) {
+      expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT })).toEqual([]);
+      expect(productionConfigProblems({ ...GOOD, ...MOBILE_KEYS, BOS_ENVIRONMENT })).toEqual([]);
+    }
+  });
+
+  it('starts with FCM all set or not at all, on every environment', () => {
+    expect(productionConfigProblems(PRODUCTION)).toEqual([]);
+    expect(productionConfigProblems({ ...PRODUCTION, ...FCM })).toEqual([]);
+    expect(productionConfigProblems({ ...GOOD, ...FCM })).toEqual([]);
+  });
+
+  it('refuses one or two of the FCM variables, and a malformed one, naming no value', () => {
+    for (const name of Object.keys(FCM)) {
+      expect(productionConfigProblems({ ...PRODUCTION, ...FCM, [name]: '' })).toEqual([
+        'FCM_PROJECT_ID, FCM_CLIENT_EMAIL, FCM_PRIVATE_KEY are set together or not at all',
+      ]);
+    }
+    const bad = {
+      FCM_PROJECT_ID: 'Not A Project',
+      FCM_CLIENT_EMAIL: 'someone@example.in',
+      FCM_PRIVATE_KEY: 'a key pasted without its lines',
+    };
+    const problems = productionConfigProblems({ ...PRODUCTION, ...bad });
+    expect(problems).toEqual([
+      'FCM_PROJECT_ID must be a Firebase project id',
+      "FCM_CLIENT_EMAIL must be the service account's address",
+      'FCM_PRIVATE_KEY must be a private key in PEM form',
+    ]);
+    for (const value of Object.values(bad)) {
+      expect(problems.join(' ')).not.toContain(value);
+    }
+  });
+});
+
 describe('hostedRuntime', () => {
   it('is false during the build and outside production', () => {
     expect(hostedRuntime({ NODE_ENV: 'production' })).toBe(true);
@@ -215,7 +335,7 @@ describe('hostedRuntime', () => {
     expect(hostedRuntime({ NODE_ENV: 'development' })).toBe(false);
   });
 
-  it('is false only for a local production build that runs on this machine, never on Vercel', () => {
+  it('is false only for a local production build that runs on this machine, never on Amplify', () => {
     const local: NodeJS.ProcessEnv = { NODE_ENV: 'production', BOS_ENVIRONMENT: 'local' };
     for (const url of ['http://localhost:3031', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
       expect(hostedRuntime({ ...local, BETTER_AUTH_URL: url })).toBe(false);
@@ -231,8 +351,16 @@ describe('hostedRuntime', () => {
       expect(hostedRuntime({ ...local, BETTER_AUTH_URL: url })).toBe(true);
     }
     expect(hostedRuntime(local)).toBe(true);
-    expect(hostedRuntime({ ...local, BETTER_AUTH_URL: 'http://localhost:3031', VERCEL: '1' })).toBe(
+    // Either platform marker, set and not empty, makes the runtime hosted whatever the address.
+    const onThisMachine = { ...local, BETTER_AUTH_URL: 'http://localhost:3031' };
+    expect(hostedRuntime({ ...onThisMachine, BOS_HOSTING: 'amplify' })).toBe(true);
+    expect(hostedRuntime({ ...onThisMachine, BOS_HOSTING: 'anything' })).toBe(true);
+    expect(hostedRuntime({ ...onThisMachine, AWS_LAMBDA_FUNCTION_NAME: 'shakti-prime-ssr' })).toBe(
       true,
+    );
+    // An empty marker is no marker: the local build keeps its marker.
+    expect(hostedRuntime({ ...onThisMachine, BOS_HOSTING: '', AWS_LAMBDA_FUNCTION_NAME: '' })).toBe(
+      false,
     );
     expect(
       hostedRuntime({
@@ -250,10 +378,24 @@ describe('hostedRuntime', () => {
     ).toBe(true);
   });
 
-  it('refuses to start on Vercel with the local marker', () => {
-    const env = { ...GOOD, BOS_ENVIRONMENT: 'local', VERCEL: '1' };
+  it.each([
+    ['BOS_HOSTING', { BOS_HOSTING: 'amplify' }],
+    ['AWS_LAMBDA_FUNCTION_NAME', { BOS_HOSTING: undefined, AWS_LAMBDA_FUNCTION_NAME: 'ssr' }],
+  ])('refuses to start on Amplify with the local marker, under %s', (_name, marker) => {
+    const env = {
+      ...GOOD,
+      BOS_ENVIRONMENT: 'local',
+      BETTER_AUTH_URL: 'http://localhost:3031',
+      ...marker,
+    };
+    // Hosted even with its address on this machine, so the marker is not one of the hosted names
+    // and the instance refuses to start (beside the address's own problem).
     expect(hostedRuntime(env)).toBe(true);
     expect(productionConfigProblems(env)).toEqual([
+      'BOS_ENVIRONMENT must be one of dev, staging, production',
+      'BETTER_AUTH_URL must use https',
+    ]);
+    expect(productionConfigProblems({ ...env, BETTER_AUTH_URL: GOOD.BETTER_AUTH_URL })).toEqual([
       'BOS_ENVIRONMENT must be one of dev, staging, production',
     ]);
   });

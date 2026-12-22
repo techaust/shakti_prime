@@ -1,5 +1,6 @@
 import type {
   SampleFacts,
+  SampleQuoteLineDto,
   ShadowSampleAgreement,
   ShadowSampleDidDto,
   ShadowSampleDraftDto,
@@ -15,6 +16,7 @@ import { DateTime } from '../date-time';
 import { actionTypeName } from '../../screens/agents';
 import { COPILOT_FACT_VALUES } from '../../screens/contract-values';
 import { customerHref } from '../../screens/customers';
+import { projectHref } from '../../screens/projects';
 import { formatCount, formatDate, formatDateTime } from '../../screens/format';
 
 // The suggestions to review of the WhatsApp assistant or the Co-pilot (the G2 shadow review pack,
@@ -41,6 +43,7 @@ const AGREEMENT_TONE: Record<ShadowSampleAgreement, StatusTone> = {
 };
 
 const TASK_KINDS = ['callback', 'follow_up', 'nurture', 'review'] as const;
+const STEPS = ['survey', 'dispatch', 'install', 'commission', 'handover'] as const;
 const OCCASIONS = ['nurture', 'quote_expiry'] as const;
 const isOneOf = <T extends string>(list: readonly T[], value: string | null): value is T =>
   value !== null && (list as readonly string[]).includes(value);
@@ -48,15 +51,16 @@ const isOneOf = <T extends string>(list: readonly T[], value: string | null): va
 type Translate = Awaited<ReturnType<typeof getTranslations>>;
 
 async function words() {
-  const [t, pack, agents, facts, kinds, occasions] = await Promise.all([
+  const [t, pack, agents, facts, kinds, occasions, steps] = await Promise.all([
     getTranslations('agents.shadowPack.review'),
     getTranslations('agents.shadowPack'),
     getTranslations('agents'),
     getTranslations('qualification.facts'),
     getTranslations('customers.tasks.kind'),
     getTranslations('activity.values.templateOccasion'),
+    getTranslations('projects.defaultSteps'),
   ]);
-  return { t, pack, agents, facts, kinds, occasions };
+  return { t, pack, agents, facts, kinds, occasions, steps };
 }
 type Words = Awaited<ReturnType<typeof words>>;
 
@@ -88,6 +92,43 @@ function taskLine(w: Words, kind: string, dueAt: string | null, title: string | 
   );
 }
 
+/** G6: a quote's lines, each name and quantity. */
+function QuoteLines({ lines, w }: { lines: readonly SampleQuoteLineDto[]; w: Words }) {
+  return (
+    <ul>
+      {lines.map((line, at) => (
+        <li key={at}>{w.t('quoteLine', { name: line.name ?? w.t('unnamed'), qty: line.qty })}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * G6: a step by the title an Executive gave it, else its standard name, else the words of its key,
+ * else that it is not known.
+ */
+function stepName(w: Words, key: string | null, title: string | null = null): string {
+  if (key === null) return w.t('unknownStep');
+  if (title !== null) return title;
+  return isOneOf(STEPS, key) ? w.steps(key) : key.replaceAll('_', ' ');
+}
+
+/** G6: a visit's time and who goes. */
+function visitLine(
+  w: Words,
+  startsAt: string | null,
+  engineerName: string | null,
+  crewName: string | null,
+): ReactNode {
+  const who = engineerName ?? crewName;
+  return (
+    <span className="flex flex-col">
+      <span>{startsAt === null ? w.t('noTime') : formatDateTime(startsAt)}</span>
+      {who === null ? null : <span>{w.t('visitBy', { name: who })}</span>}
+    </span>
+  );
+}
+
 function Draft({ draft, w }: { draft: ShadowSampleDraftDto; w: Words }) {
   switch (draft.kind) {
     case 'reply':
@@ -106,6 +147,14 @@ function Draft({ draft, w }: { draft: ShadowSampleDraftDto; w: Words }) {
         </span>
       );
     }
+    case 'quote':
+      return <QuoteLines lines={draft.lines} w={w} />;
+    case 'visit':
+      return visitLine(w, draft.startsAt, draft.engineerName, draft.crewName);
+    case 'documents':
+      return <span>{w.t('documentsFor', { step: stepName(w, draft.stepKey) })}</span>;
+    case 'alert':
+      return <span>{w.t('alertFor', { step: stepName(w, draft.stepKey, draft.stepTitle) })}</span>;
   }
 }
 
@@ -129,6 +178,16 @@ function Did({ did, w }: { did: ShadowSampleDidDto | null; w: Words }) {
       return taskLine(w, did.taskKind, did.dueAt, did.title);
     case 'template':
       return <span>{w.t('template', { name: did.templateLabel ?? '' })}</span>;
+    case 'quote':
+      return <QuoteLines lines={did.lines} w={w} />;
+    case 'visit':
+      return visitLine(w, did.startsAt, did.engineerName, did.crewName);
+    case 'documents':
+      return (
+        <span>
+          {w.t('documentsAsked')} <DateTime value={did.at} />
+        </span>
+      );
   }
 }
 
@@ -163,6 +222,14 @@ function Item({
             <span className="text-text-muted">{unknownCustomer}</span>
           )}
         </dd>
+        {item.projectId === null ? null : (
+          <>
+            <dt className="text-text-muted">{t('project')}</dt>
+            <dd>
+              <Link href={projectHref(entityId, item.projectId)}>{t('openProject')}</Link>
+            </dd>
+          </>
+        )}
         {item.draft.kind === 'reply' ? (
           <>
             <dt className="text-text-muted">{t('wrote')}</dt>

@@ -13,6 +13,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -55,7 +56,7 @@ import { listKnowledgeFiles, searchKnowledge } from '../../src/queries/knowledge
 afterAll(closeDb);
 
 /** A word no earlier run wrote, so this run's passages rank first in its own searches. */
-const RUN = `run${Date.now().toString(36)}`;
+const RUN = `run${testTag(10)}`;
 
 const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const WORKBOOK = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

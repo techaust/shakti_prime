@@ -24,6 +24,7 @@ import {
   type SendExtras,
   type SendFactsRow,
 } from '@shakti/domain';
+import { isUpiLink, upiQrUrl } from '../../finance/upi-qr';
 import { ProviderError } from '../../integrations/http';
 import type { TemplateMessage, WhatsAppClient } from '../../integrations/whatsapp/client';
 import { logger as appLogger } from '../../log';
@@ -42,11 +43,16 @@ export interface SendDeps {
   buttonSecret: string | undefined;
   /** Where a quote's PDF is read from, for the address Meta fetches it at; undefined if none. */
   store: FileStore | undefined;
+  /** The site's address (`BETTER_AUTH_URL`), where Meta fetches a reminder's QR code; FN3. */
+  siteUrl: string | undefined;
   logger?: Logger;
 }
 
 /** What a template's message carries beyond its stored values. */
-type TemplateParts = Pick<TemplateMessage, 'bodyParameters' | 'headerDocument' | 'buttons'>;
+type TemplateParts = Pick<
+  TemplateMessage,
+  'bodyParameters' | 'headerDocument' | 'headerImage' | 'buttons'
+>;
 
 const unavailable = (what: string) =>
   new DomainError('integration_unavailable', `${what} is not set up here`, {
@@ -58,8 +64,11 @@ const unavailable = (what: string) =>
  * and, made only now so that none is ever stored, the one-time code of an `acceptance_code`
  * message (from the message's id, in its body and its copy-code button) and the Accept and Talk to
  * us payloads of a quote's `quote_sent` milestone (bound to the quote, the chat and the number),
- * with the quote's PDF as the header document. Without the secret, or a store for the PDF, the
- * message waits (`integration_unavailable`), since it cannot go as it should.
+ * with the quote's PDF as the header document; a project's `handover_kit` milestone (J11) goes with
+ * the kit's PDF as its header document and no buttons. A template with an image header is a payment
+ * reminder (FN3): its picture is the QR code of the UPI link it carries last, drawn at a signed
+ * address on the site (`upiQrUrl()`). Without the secret, a store for the PDF or the site's
+ * address, the message waits (`integration_unavailable`), since it cannot go as it should.
  */
 async function templateParts(
   facts: SendFactsRow,
@@ -72,7 +81,24 @@ async function templateParts(
     const code = acceptanceCode(secret, facts.messageId);
     return { bodyParameters: [code], buttons: [{ index: 0, kind: 'url', value: code }] };
   }
+  if (extras?.templateHeader === 'image') {
+    const link = facts.templateParams.at(-1) ?? '';
+    if (secret === '') throw unavailable('the WhatsApp button secret');
+    if (deps.siteUrl === undefined || !isUpiLink(link)) throw unavailable('the payment QR code');
+    return {
+      bodyParameters: facts.templateParams,
+      headerImage: { link: upiQrUrl(deps.siteUrl, secret, link, deps.now()) },
+    };
+  }
   const milestone = extras?.milestone;
+  if (milestone?.name === 'handover_kit' && milestone.subjectKind === 'project') {
+    return withHeaderDocument(
+      { bodyParameters: facts.templateParams },
+      extras,
+      deps,
+      'handover-kit.pdf',
+    );
+  }
   if (milestone?.name !== 'quote_sent' || milestone.subjectKind !== 'quote') {
     return { bodyParameters: facts.templateParams };
   }
@@ -88,10 +114,20 @@ async function templateParts(
       { index: 1, kind: 'quick_reply', value: talk ?? '' },
     ],
   };
+  return withHeaderDocument(parts, extras, deps, 'quote.pdf');
+}
+
+/** The message's file, ready, as its header document at a signed address; else the parts as they are. */
+async function withHeaderDocument(
+  parts: TemplateParts,
+  extras: SendExtras | null,
+  deps: SendDeps,
+  fallbackName: string,
+): Promise<TemplateParts> {
   const file = extras?.file;
   if (file?.status !== 'ready') return parts;
   if (deps.store === undefined) throw unavailable('a file store');
-  const filename = file.name === '' ? 'quote.pdf' : file.name;
+  const filename = file.name === '' ? fallbackName : file.name;
   const signed = await deps.store.presignGet(file.key, { filename, disposition: 'inline' });
   return { ...parts, headerDocument: { link: signed.url, filename } };
 }
@@ -226,8 +262,7 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
       { name: 'messaging.send.facts' },
     );
     if (
-      again !== null &&
-      again.status === 'queued' &&
+      again?.status === 'queued' &&
       !again.sendAttempted &&
       again.optedOut &&
       !again.confirmation

@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit';
@@ -12,7 +13,7 @@ import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit
 afterAll(closeDb);
 
 /** This file's rows share one command name; five of them share one timestamp. */
-const TAG = `test.query.${newId().slice(-8)}`;
+const TAG = `test.query.${testTag(8)}`;
 const from = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 const to = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 

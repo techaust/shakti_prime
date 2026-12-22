@@ -31,6 +31,7 @@ function keepingModel() {
         firstSentence: answer,
         totalMs: 1,
         usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        toolCalls: [],
       });
     },
   };

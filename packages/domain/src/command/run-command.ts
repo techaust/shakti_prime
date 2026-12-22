@@ -17,7 +17,7 @@ import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { AuditChange, CommandContext } from './context';
-import type { Command } from './define-command';
+import type { AnyOfRequirement, Command, Requirement } from './define-command';
 
 export interface RunOptions {
   /** The open request context from `withRequestContext()`. */
@@ -205,7 +205,38 @@ function guardPermission<I extends z.ZodType, O extends z.ZodType>(
   if (needed === null) {
     throw new DomainError('forbidden', `${command.name} is not open for this input`);
   }
+  checkRequirement(principal, needed, command.name);
+}
+
+/**
+ * One requirement: its permission at its scope, and, when it is for people only, a person as
+ * `checkPerson` asks (no agent, voice session or system principal), with the same reason.
+ */
+function checkRequirement(principal: Principal, needed: Requirement, commandName: string): void {
   checkPermission(principal, needed.permission, needed.minScope);
+  if (needed.peopleOnly === true) checkPerson(principal, commandName);
+}
+
+/** One requirement, or any one of several: refused as the first of them refuses when none holds. */
+function checkAnyRequirement(
+  principal: Principal,
+  needed: Requirement | AnyOfRequirement,
+  commandName: string,
+): void {
+  if (!('anyOf' in needed)) {
+    checkRequirement(principal, needed, commandName);
+    return;
+  }
+  let refusal: unknown;
+  for (const option of needed.anyOf) {
+    try {
+      checkRequirement(principal, option, commandName);
+      return;
+    } catch (e) {
+      refusal ??= e;
+    }
+  }
+  throw refusal;
 }
 
 /** SQLSTATE classes a handler may hit; anything else is an internal error, never a leak. */
@@ -284,6 +315,92 @@ export function translateDatabaseError(
 }
 
 /**
+ * Validates one call's input, masks the Aadhaar numbers typed into it and guards the caller: the
+ * first steps of the runner, before any key is claimed or any row read. The idempotency front
+ * (`idempotency/front.ts`) runs them too, so a replay it answers is refused to a caller the runner
+ * would refuse. Errors carry their stage (`failureOf`).
+ */
+export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
+  command: Command<I, O>,
+  principal: Principal,
+  rawInput: unknown,
+): z.output<I> {
+  const parsed = command.input.safeParse(rawInput);
+  if (!parsed.success) {
+    throw tag(
+      new DomainError('validation_failed', `invalid input for ${command.name}`, {
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      }),
+      'input',
+      undefined,
+    );
+  }
+
+  // An Aadhaar number typed into the input keeps only its last four digits before anything reads
+  // it: the guard, the key's hash, the handler, the audit row and an inner command all see the
+  // masked input, and a repeat typed the same way hashes alike (docs/07-security.md §5).
+  const data = maskInputIdentity(parsed.data, command.unmaskedFields).value;
+
+  try {
+    // A person's own voice session runs a command for people only that opts in (Ask's record).
+    const voiceAllowed =
+      command.voiceSession === true &&
+      principal.kind === 'voice_session' &&
+      principal.voiceSessionId !== undefined;
+    if (command.peopleOnly === true && !voiceAllowed) {
+      checkPerson(principal, command.name);
+    }
+    guardPermission(principal, command, data);
+    for (const also of command.alsoRequires ?? []) {
+      checkRequirement(principal, also, command.name);
+    }
+    for (const also of command.alsoRequiresByInput?.of(data) ?? []) {
+      checkAnyRequirement(principal, also, command.name);
+    }
+    if (command.peopleOnly === true && isAgent(principal)) {
+      throw new DomainError('forbidden', `${command.name} is for people, not agents`, {
+        permission: command.permission,
+      });
+    }
+  } catch (e) {
+    throw tag(e, 'guard', data);
+  }
+  return data;
+}
+
+/**
+ * The first answer of a call made again with its key, as the runner gives it back: refused when it
+ * belongs to a company the request no longer covers (a person who has lost that company since must
+ * not read again what the answer holds, U1 review L10), and parsed through the command's DTO.
+ */
+export function storedAnswer<I extends z.ZodType, O extends z.ZodType>(
+  command: Command<I, O>,
+  entityIds: readonly number[],
+  response: unknown,
+  data: z.output<I>,
+): z.output<O> {
+  const answered = response as { entityId?: unknown } | null;
+  if (typeof answered?.entityId === 'number' && !entityIds.includes(answered.entityId)) {
+    throw tag(
+      new DomainError('forbidden', `${command.name} replayed outside the request's companies`, {
+        entityId: answered.entityId,
+      }),
+      'guard',
+      data,
+    );
+  }
+  const replay = command.output.safeParse(response);
+  if (!replay.success) {
+    throw tag(
+      new DomainError('internal', `${command.name} stored an answer outside its DTO`),
+      'handler',
+      data,
+    );
+  }
+  return replay.data;
+}
+
+/**
  * Runs one command inside an existing request context: validate → guard → handler → strict DTO →
  * audit rows and events in the same transaction. Denied calls throw `forbidden` before the handler
  * runs; every error carries its stage for `executeCommand` (see `failureOf`).
@@ -307,43 +424,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   inImportBatch: boolean,
 ): Promise<z.output<O>> {
   const { context } = options;
-  const parsed = command.input.safeParse(rawInput);
-  if (!parsed.success) {
-    throw tag(
-      new DomainError('validation_failed', `invalid input for ${command.name}`, {
-        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
-      }),
-      'input',
-      undefined,
-    );
-  }
-
-  // An Aadhaar number typed into the input keeps only its last four digits before anything reads
-  // it: the guard, the key's hash, the handler, the audit row and an inner command all see the
-  // masked input, and a repeat typed the same way hashes alike (docs/07-security.md §5).
-  const data = maskInputIdentity(parsed.data, command.unmaskedFields).value;
-
-  try {
-    // A person's own voice session runs a command for people only that opts in (Ask's record).
-    const voiceAllowed =
-      command.voiceSession === true &&
-      context.principal.kind === 'voice_session' &&
-      context.principal.voiceSessionId !== undefined;
-    if (command.peopleOnly === true && !voiceAllowed) {
-      checkPerson(context.principal, command.name);
-    }
-    guardPermission(context.principal, command, data);
-    for (const also of command.alsoRequires ?? []) {
-      checkPermission(context.principal, also.permission, also.minScope);
-    }
-    if (command.peopleOnly === true && isAgent(context.principal)) {
-      throw new DomainError('forbidden', `${command.name} is for people, not agents`, {
-        permission: command.permission,
-      });
-    }
-  } catch (e) {
-    throw tag(e, 'guard', data);
-  }
+  const data = checkedInput(command, context.principal, rawInput);
 
   // A key is claimed after the guard, so a refused caller learns nothing about an earlier call,
   // and before the handler, so a repeat never runs it twice (docs/03-roadmap-appendix/backend-weeks-3-5.md §5).
@@ -377,15 +458,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
         );
       }
       // Nothing changes on a replay, so it writes no audit row and no event.
-      const replay = command.output.safeParse(claim.response);
-      if (!replay.success) {
-        throw tag(
-          new DomainError('internal', `${command.name} stored an answer outside its DTO`),
-          'handler',
-          data,
-        );
-      }
-      return replay.data;
+      return storedAnswer(command, context.entityIds, claim.response, data);
     }
   }
 

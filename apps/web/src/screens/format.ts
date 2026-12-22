@@ -12,6 +12,11 @@ const IST_TIME = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
+/** HH:mm in IST, 24-hour, for a time of today (the morning briefing's "written at 08:00"). */
+export function formatTime(value: Date | string): string {
+  return IST_TIME.format(typeof value === 'string' ? new Date(value) : value);
+}
+
 /** DD-MM-YYYY HH:mm in IST, 24-hour, for an instant such as a sign-in or a change. */
 export function formatDateTime(value: Date | string): string {
   const date = typeof value === 'string' ? new Date(value) : value;

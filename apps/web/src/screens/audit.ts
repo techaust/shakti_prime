@@ -4,6 +4,7 @@
 import type { EventType } from '@shakti/contracts';
 import { moneyFromPaise } from './agents';
 import { istDay } from './ist';
+import { wordsOf } from './words';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -133,6 +134,64 @@ const ACTIONS = {
   'catalogue.kit.update': 'kitUpdate',
   'catalogue.kit.archive': 'kitArchive',
   'catalogue.pump_curve.set': 'pumpCurveSet',
+  // H1 stock ledger
+  'inventory.hub.create': 'hubCreate',
+  'inventory.hub.update': 'hubUpdate',
+  'inventory.hub.archive': 'hubArchive',
+  'inventory.bin.create': 'binCreate',
+  'inventory.bin.update': 'binUpdate',
+  'inventory.bin.archive': 'binArchive',
+  'inventory.stock.transfer': 'stockTransfer',
+  'inventory.stock.adjust': 'stockAdjust',
+  'inventory.stock.reverse': 'stockReverse',
+  // H3 stock counts
+  'inventory.count.start': 'countStart',
+  'inventory.count.record': 'countRecord',
+  'inventory.count.recount': 'countRecount',
+  'inventory.count.submit': 'countSubmit',
+  'inventory.count.post': 'countPost',
+  'inventory.count.cancel': 'countCancel',
+  // R3 warranty claims
+  'inventory.warranty.raise': 'warrantyRaise',
+  'inventory.warranty.identify_serial': 'warrantyIdentifySerial',
+  'inventory.warranty.reject': 'warrantyReject',
+  'inventory.warranty.settle': 'warrantySettle',
+  'inventory.warranty.replace': 'warrantyReplace',
+  'inventory.warranty.rma_raise': 'warrantyRmaRaise',
+  // H2 reservations
+  'inventory.reservation.extend': 'reservationExtend',
+  'inventory.reservation.release': 'reservationRelease',
+  'inventory.reservation.move': 'reservationMove',
+  'inventory.reservation.fill': 'reservationFill',
+  'inventory.reservation.scan': 'reservationScan',
+  // D2 dispatch
+  'inventory.dispatch.create': 'dispatchCreate',
+  'inventory.dispatch.pick': 'dispatchPick',
+  'inventory.dispatch.ready': 'dispatchReady',
+  'inventory.dispatch.eway_record': 'ewayBillRecord',
+  'inventory.dispatch.depart': 'dispatchDepart',
+  'inventory.dispatch.deliver': 'dispatchDeliver',
+  // F3: the engineer's arrival from the field app.
+  'inventory.dispatch.arrive': 'dispatchArrive',
+  'inventory.dispatch.cancel': 'dispatchCancel',
+  'inventory.eway.watch': 'ewayWatch',
+  'inventory.challan.pdf.attach': 'challanPdfAttach',
+  // R2 returns and the surplus pool
+  'inventory.return.create': 'returnCreate',
+  'inventory.return.update': 'returnUpdate',
+  'inventory.return.receive': 'returnReceive',
+  'inventory.return.dispose': 'returnDispose',
+  'inventory.return.send': 'returnSend',
+  'inventory.return.cancel': 'returnCancel',
+  'inventory.surplus.log': 'surplusLog',
+  'inventory.surplus.reuse': 'surplusReuse',
+  'inventory.surplus.unhold': 'surplusUnhold',
+  'inventory.surplus.scrap': 'surplusScrap',
+  // J8 DCR gates
+  'inventory.serial.dcr_certificate.set': 'serialDcrCertificateSet',
+  // Q1 labels
+  'inventory.label.print': 'labelPrint',
+  'inventory.label.reprint': 'labelReprint',
   'tax.rate.set': 'taxRateSet',
   'tax.composite.set': 'compositeRuleSet',
   'imports.job.create': 'importCreate',
@@ -172,8 +231,13 @@ const ACTIONS = {
   'profile.view.delete': 'viewDelete',
   'realtime.token.issue': 'liveUpdatesOpen',
   'profile.contrast.set': 'contrastSet',
+  // SR1 hardening: a person's own sign-ins
+  'profile.session.end': 'ownSessionEnd',
+  'profile.phone.sign_out': 'ownPhoneSignOut',
   'agents.run.record': 'agentRunRecord',
   'agents.note.record': 'copilotNoteRecord',
+  // AG3
+  'agents.briefing.record': 'chiefBriefingRecord',
   'agents.brief.request': 'copilotBriefRequest',
   'agents.inbox.approve': 'inboxApprove',
   'agents.inbox.edit': 'inboxEdit',
@@ -181,6 +245,10 @@ const ACTIONS = {
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
   'agents.killswitch.set': 'agentKillSwitchSet',
+  // AU1 promotion, Automatic and demotion.
+  'agents.promotion.signoff': 'promotionSignoff',
+  'agents.autonomy.demote_check': 'demotionCheck',
+  'agents.reversal.note': 'reversalNote',
   'knowledge.file.add': 'knowledgeFileAdd',
   'knowledge.file.reindex': 'knowledgeFileReindex',
   'knowledge.file.archive': 'knowledgeFileArchive',
@@ -248,6 +316,10 @@ const ACTIONS = {
   'voice.session.start': 'voiceSessionStart',
   'voice.session.token': 'voiceSessionToken',
   'voice.session.record': 'voiceSessionRecord',
+  // VC1 Voice Command mode
+  'voice.command.propose': 'voiceCommandPropose',
+  'voice.command.confirm': 'voiceCommandConfirm',
+  'voice.command.discard': 'voiceCommandDiscard',
   // W2 media retention.
   'messaging.media.expire': 'whatsappMediaExpire',
   'messaging.media.record_orphans': 'whatsappMediaOrphansRecord',
@@ -259,6 +331,231 @@ const ACTIONS = {
   'auth.password.change': 'passwordChange',
   'auth.two_factor.enable': 'twoFactorEnable',
   'auth.backup_codes.regenerate': 'backupCodesRegenerate',
+  // SR1 hardening.
+  'auth.password.verify': 'passwordVerify',
+  // F1 field app foundation.
+  'auth.mobile.sign_in': 'mobileSignIn',
+  'auth.mobile.sign_out': 'mobileSignOut',
+  'auth.mobile.refresh_reused': 'mobileRefreshReused',
+  'field.device.revoke': 'mobileDeviceRevoke',
+  'admin.flag.set': 'featureFlagSet',
+  // U1 vendors and supplier quotes.
+  'procurement.vendor.create': 'vendorCreate',
+  'procurement.vendor.update': 'vendorUpdate',
+  'procurement.vendor.archive': 'vendorArchive',
+  'procurement.vendor.contact.set': 'vendorContactsSet',
+  'procurement.item_vendor.set': 'itemVendorSet',
+  'procurement.quote.record': 'vendorQuoteRecord',
+  'procurement.quote.withdraw': 'vendorQuoteWithdraw',
+  // J3 customer documents and requirements.
+  'documents.document.file': 'documentFile',
+  'documents.document.unfile': 'documentUnfile',
+  'documents.document.view': 'documentView',
+  'documents.requirement.set': 'documentRequirementSet',
+  // TC2 Tally ingest.
+  'tally.batch.ingest': 'tallyBatchIngest',
+  'tally.snapshot.record': 'tallySnapshotRecord',
+  'tally.snapshot.confirm': 'tallySnapshotConfirm',
+  'tally.heartbeat.record': 'tallyHeartbeatRecord',
+  'tally.connector.register': 'tallyConnectorRegister',
+  'tally.connector.map': 'tallyConnectorMap',
+  'tally.connector.unmap': 'tallyConnectorUnmap',
+  'tally.connector.rotate': 'tallyConnectorRotate',
+  'tally.connector.retire_key': 'tallyConnectorRetireKey',
+  'tally.connector.revoke': 'tallyConnectorRevoke',
+  'tally.connector.record_alert': 'tallyConnectorRecordAlert',
+  // G5: Tally restored from a backup, the company read again.
+  'tally.company.read_again': 'tallyCompanyReadAgain',
+  // TC4 the connector's releases.
+  'tally.release.publish': 'tallyReleasePublish',
+  // U2 purchase orders and goods receipt.
+  'procurement.po.create': 'purchaseOrderCreate',
+  'procurement.po.update': 'purchaseOrderUpdate',
+  'procurement.po.approve': 'purchaseOrderApprove',
+  'procurement.po.send': 'purchaseOrderSend',
+  'procurement.po.cancel': 'purchaseOrderCancel',
+  'procurement.po.close': 'purchaseOrderClose',
+  'procurement.po.pdf.request': 'purchaseOrderPdfRequest',
+  'procurement.grn.post': 'goodsReceiptPost',
+  'procurement.grn.reverse': 'goodsReceiptReverse',
+  'procurement.reorder_rule.set': 'reorderRuleSet',
+  'procurement.reorder_rule.remove': 'reorderRuleRemove',
+  'procurement.reorder.draft': 'reorderDraft',
+  // F4 attendance and expense capture.
+  'hr.attendance.site.set': 'attendanceSiteSet',
+  'hr.attendance.check_in': 'attendanceCheckIn',
+  'finance.expense.claim.create': 'expenseClaimCreate',
+  'finance.expense.claim.update': 'expenseClaimUpdate',
+  'finance.expense.claim.submit': 'expenseClaimSubmit',
+  'files.selfie.expire': 'attendanceSelfieExpire',
+  // FN5 expense approval and reimbursement.
+  'finance.expense.claim.manager_approve': 'expenseClaimManagerApprove',
+  'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
+  'finance.expense.claim.reject': 'expenseClaimReject',
+  'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.reimbursement.export': 'expenseReimbursementExport',
+  // HR1 people and leave.
+  'hr.employee.create': 'employeeCreate',
+  'hr.employee.update': 'employeeUpdate',
+  'hr.employee.deactivate': 'employeeDeactivate',
+  'hr.shift.set': 'shiftSet',
+  'hr.holiday.set': 'holidaySet',
+  'hr.leave_type.set': 'leaveTypeSet',
+  'hr.leave.request': 'leaveRequest',
+  'hr.leave.approve': 'leaveApprove',
+  'hr.leave.reject': 'leaveReject',
+  'hr.leave.cancel': 'leaveCancel',
+  'hr.leave.adjust': 'leaveAdjust',
+  // HR2 attendance review and regularisation.
+  'hr.regularisation.request': 'regularisationRequest',
+  'hr.regularisation.approve': 'regularisationApprove',
+  'hr.regularisation.reject': 'regularisationReject',
+  'hr.regularisation.cancel': 'regularisationCancel',
+  'hr.attendance.review': 'checkInReview',
+  // FN1 proformas and payment milestones.
+  'finance.proforma.issue': 'proformaIssue',
+  'finance.proforma.cancel': 'proformaCancel',
+  'finance.milestone.plan': 'milestonesPlan',
+  'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
+  'finance.milestone.waive': 'milestoneWaive',
+  // TC3 reconciliation
+  'finance.recon.match': 'reconMatch',
+  'finance.recon.link': 'reconLink',
+  'finance.recon.unlink': 'reconUnlink',
+  'finance.terms.publish': 'paymentTermsPublish',
+  'finance.proforma.pdf.attach': 'proformaPdfAttach',
+  'finance.order.settle_cancelled': 'orderFinanceSettled',
+  'finance.milestone.refresh': 'milestonesFellDue',
+  // FN4 stock valuation reconciliation.
+  'finance.stock_valuation.record': 'stockValuationRecord',
+  'finance.stock_valuation.revise': 'stockValuationRevise',
+  // FN3 collections.
+  'finance.reminder.send': 'paymentReminderSend',
+  'finance.ageing.export': 'ageingExport',
+  // RP1a the report library.
+  'reports.report.export': 'reportExport',
+  // H4 a stock report downloaded.
+  'inventory.report.export': 'inventoryReportExport',
+  // J1 projects
+  'projects.project.draft': 'projectDraft',
+  'projects.project.create': 'projectCreate',
+  'projects.milestone.complete': 'milestoneComplete',
+  'projects.project.hold': 'projectHold',
+  'projects.project.resume': 'projectResume',
+  'projects.project.complete': 'projectComplete',
+  'projects.project.cancel': 'projectCancel',
+  'projects.project.assign': 'projectAssign',
+  'projects.template.publish': 'projectStepsPublish',
+  'projects.project.cancel_for_order': 'projectCancelForOrder',
+  // J5 scheduling board
+  'projects.slot.propose': 'slotPropose',
+  'projects.slot.confirm': 'slotConfirm',
+  'projects.slot.move': 'slotMove',
+  'projects.slot.cancel': 'slotCancel',
+  'projects.slot.done': 'slotDone',
+  'projects.crew.save': 'crewSave',
+  'projects.unavailability.record': 'unavailabilityRecord',
+  'projects.unavailability.remove': 'unavailabilityRemove',
+  // F3 field jobs in the app
+  'projects.survey.save': 'surveySave',
+  'projects.survey.submit': 'surveySubmit',
+  'projects.survey.photo.add': 'surveyPhotoAdd',
+  'projects.survey.photo.remove': 'surveyPhotoRemove',
+  'projects.handover.sign': 'handoverSign',
+  // J4 PM Surya Ghar and subsidy gates
+  'projects.subsidy.open': 'subsidyOpen',
+  'projects.subsidy.application.update': 'subsidyApplicationUpdate',
+  'projects.subsidy.load.enhance': 'subsidyLoadEnhance',
+  'projects.subsidy.survey.complete': 'subsidySurveyComplete',
+  'projects.subsidy.load.sanction': 'subsidyLoadSanction',
+  'projects.subsidy.registration.approve': 'subsidyRegistrationApprove',
+  'projects.subsidy.feasibility.approve': 'subsidyFeasibilityApprove',
+  'projects.subsidy.agreement.sign': 'subsidyAgreementSign',
+  'projects.subsidy.material.deliver': 'subsidyMaterialDeliver',
+  'projects.subsidy.installation.complete': 'subsidyInstallationComplete',
+  'projects.subsidy.qc.signoff': 'subsidyQcSignoff',
+  'projects.subsidy.net_meter.install': 'subsidyNetMeterInstall',
+  'projects.subsidy.credit': 'subsidyCredit',
+  'projects.subsidy.cancel': 'subsidyCancel',
+  'projects.subsidy.gate.submit': 'subsidyGateSubmit',
+  'projects.subsidy.gate.resubmit': 'subsidyGateResubmit',
+  'projects.subsidy.gate.approve': 'subsidyGateApprove',
+  'projects.subsidy.gate.reject': 'subsidyGateReject',
+  // J10 DISCOM packs
+  'projects.subsidy.pack.prepare': 'discomPackPrepare',
+  'projects.subsidy.pack.attach': 'discomPackAttach',
+  // J9 visit booking
+  'projects.visit.bind': 'visitBind',
+  'projects.visit.book': 'visitBook',
+  'projects.visit.offer': 'visitOffer',
+  'projects.visit.propose': 'visitPropose',
+  'projects.visit.remind': 'visitRemind',
+  // J11 handover, warranty and the CMC register
+  'projects.handover.kit.prepare': 'handoverKitPrepare',
+  'projects.handover.kit.attach': 'handoverKitAttach',
+  'projects.cmc.renew': 'cmcRenew',
+  'projects.cmc.remind': 'cmcRemind',
+  // J2 customer loans
+  'crm.loan.create': 'loanCreate',
+  'crm.loan.sanction': 'loanSanction',
+  'crm.loan.disburse': 'loanDisburse',
+  'crm.loan.reject': 'loanReject',
+  'crm.loan.gates.waive': 'loanGatesWaive',
+  'crm.lender.create': 'lenderCreate',
+  'crm.lender.update': 'lenderUpdate',
+  // HP1 in-app help and feedback
+  'help.feedback.submit': 'feedbackSubmit',
+  'help.guide.request': 'guideRequest',
+  // DP1 privacy rights
+  'privacy.request.log': 'privacyRequestLog',
+  'privacy.request.start': 'privacyRequestStart',
+  'privacy.request.answer': 'privacyRequestAnswer',
+  'privacy.request.refuse': 'privacyRequestRefuse',
+  'privacy.request.export': 'privacyRequestExport',
+  'privacy.request.erase': 'privacyRequestErase',
+  'privacy.export.record': 'privacyExportRecord',
+  'privacy.export.expire': 'privacyExportExpire',
+  'privacy.files.purge': 'privacyFilesPurge',
+  'privacy.incident.record': 'privacyIncidentRecord',
+  'privacy.incident.notify': 'privacyIncidentNotify',
+  'privacy.incident.note': 'privacyIncidentNote',
+  'privacy.incident.close': 'privacyIncidentClose',
+  'privacy.contact.set': 'privacyContactSet',
+  // HR3 incentives
+  'hr.incentive.rule.publish': 'incentiveRulePublish',
+  'hr.incentive.rule.archive': 'incentiveRuleArchive',
+  'hr.incentive.close': 'incentiveClose',
+  'hr.incentive.release': 'incentiveRelease',
+  'hr.incentive.withdraw': 'incentiveWithdraw',
+  'hr.incentive.cancel_order': 'incentiveCancelOrder',
+  'hr.incentive.copy_partner': 'incentiveCopyPartner',
+  'hr.incentive.confirm_month': 'incentiveConfirmMonth',
+  'hr.incentive.cancel': 'incentiveCancel',
+  // HR4 the monthly sheet for the CA
+  'hr.salary_sheet.issue': 'salarySheetIssue',
+  'hr.salary_sheet.file.record': 'salarySheetFileRecord',
+  'hr.salary_sheet.download': 'salarySheetDownload',
+  // J7 document collection on WhatsApp
+  'documents.request.create': 'documentRequestCreate',
+  'documents.request.deliver': 'documentRequestDeliver',
+  'documents.intake.receive': 'documentIntakeReceive',
+  'documents.intake.scan': 'documentIntakeScan',
+  'documents.intake.mask': 'documentIntakeMask',
+  'documents.intake.classify': 'documentIntakeClassify',
+  'documents.trial.set': 'documentTrialSet',
+  'documents.intake.file': 'documentIntakeFile',
+  'documents.intake.reject': 'documentIntakeReject',
+  'documents.intake.view': 'documentIntakeView',
+  // J6 QC checklists, inspections and cost lines
+  'projects.checklist.publish': 'checklistPublish',
+  'projects.qc.submit': 'qcSubmit',
+  'projects.qc.signoff': 'qcSignoff',
+  'projects.qc.reject': 'qcReject',
+  'projects.cost.add': 'costAdd',
+  'projects.cost.reverse': 'costReverse',
+  // AG2 the Project Orchestrator: a late step raised and marked not needed.
+  'projects.sla.alert': 'slaAlert',
+  'projects.sla.dismiss': 'slaDismiss',
 } as const;
 
 export type ActionKey = (typeof ACTIONS)[keyof typeof ACTIONS] | 'other';
@@ -293,6 +590,10 @@ const EVENT_NAMES = {
   'pricing.list.approved': 'priceListApproved',
   'pricing.list.archived': 'priceListArchived',
   'catalogue.item.created': 'itemCreated',
+  // H1 stock ledger
+  'inventory.stock.moved': 'stockMoved',
+  // HR1 people and leave
+  'hr.leave.approved': 'leaveApproved',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
   'catalogue.kit.created': 'kitCreated',
@@ -312,6 +613,8 @@ const EVENT_NAMES = {
   'platform.probe.requested': 'deliveryCheckRequested',
   'files.file.uploaded': 'fileUploaded',
   'print.document.requested': 'documentRequested',
+  // Q1 labels
+  'print.labels.requested': 'labelsRequested',
   'sales.quote.created': 'quoteCreated',
   'sales.quote.sent': 'quoteSent',
   'sales.quote.superseded': 'quoteSuperseded',
@@ -324,6 +627,11 @@ const EVENT_NAMES = {
   'messaging.button.pressed': 'whatsappButtonPressed',
   'calls.dial.completed': 'dialCompleted',
   'agents.brief.requested': 'copilotBriefRequested',
+  // AU1
+  'agents.action.executed': 'agentActionExecuted',
+  'agents.autonomy.demoted': 'agentAutonomyDemoted',
+  // AG3
+  'agents.briefing.recorded': 'chiefBriefingRecorded',
   'calls.inbound.ringing': 'inboundRinging',
   'calls.missed.recorded': 'missedCallRecorded',
   'sales.quote.accepted': 'quoteAccepted',
@@ -333,6 +641,102 @@ const EVENT_NAMES = {
   'sales.order.credit_released': 'orderCreditReleased',
   'sales.order.cancelled': 'orderCancelled',
   'sales.commission.accrued': 'commissionAccrued',
+  // U1 vendors and supplier quotes.
+  'procurement.vendor.created': 'vendorCreated',
+  'procurement.vendor.updated': 'vendorUpdated',
+  'procurement.vendor.archived': 'vendorArchived',
+  'procurement.quote.recorded': 'vendorQuoteRecorded',
+  'procurement.quote.withdrawn': 'vendorQuoteWithdrawn',
+  // R3 warranty claims
+  'inventory.warranty.raised': 'warrantyRaised',
+  'inventory.warranty.serial_identified': 'warrantySerialIdentified',
+  'inventory.warranty.rejected': 'warrantyRejected',
+  'inventory.warranty.closed': 'warrantyClosed',
+  'inventory.warranty.replaced': 'warrantyReplaced',
+  'inventory.warranty.rma_raised': 'warrantyRmaRaised',
+  // U2 purchase orders and goods receipt.
+  'procurement.po.drafted': 'purchaseOrderDrafted',
+  'procurement.po.approved': 'purchaseOrderApproved',
+  'procurement.po.sent': 'purchaseOrderSent',
+  'procurement.po.cancelled': 'purchaseOrderCancelled',
+  'procurement.po.closed': 'purchaseOrderClosed',
+  'procurement.receipt.posted': 'goodsReceiptPosted',
+  'procurement.receipt.reversed': 'goodsReceiptReversed',
+  // FN1 proformas and payment milestones.
+  'finance.proforma.issued': 'proformaIssued',
+  'finance.proforma.cancelled': 'proformaCancelled',
+  'finance.milestones.planned': 'milestonesPlanned',
+  'finance.milestone.waived': 'milestoneWaived',
+  'finance.terms.published': 'paymentTermsPublished',
+  'finance.milestones.plan_failed': 'milestonesPlanFailed',
+  // H2 reservations
+  'inventory.reservation.filled': 'reservationFilled',
+  'inventory.reservation.extended': 'reservationExtended',
+  'inventory.reservation.released': 'reservationReleased',
+  'inventory.reservation.moved': 'reservationMoved',
+  'inventory.reservation.lapsed': 'reservationLapsed',
+  'inventory.reservation.expiring': 'reservationExpiring',
+  // D2 dispatch
+  'inventory.dispatch.departed': 'dispatchDeparted',
+  'inventory.eway.alert': 'ewayAlert',
+  'inventory.dispatch.delivered': 'dispatchDelivered',
+  'inventory.dispatch.cancelled': 'dispatchCancelled',
+  // R2 returns and the surplus pool
+  'inventory.return.received': 'returnReceived',
+  'inventory.return.closed': 'returnClosed',
+  'inventory.return.sent': 'returnSent',
+  'inventory.return.cancelled': 'returnCancelled',
+  'inventory.surplus.logged': 'surplusLogged',
+  'inventory.surplus.reused': 'surplusReused',
+  'inventory.surplus.scrapped': 'surplusScrapped',
+  // J1 projects
+  'projects.project.drafted': 'projectDrafted',
+  'projects.project.milestone_completed': 'milestoneCompleted',
+  'projects.project.held': 'projectHeld',
+  'projects.project.completed': 'projectCompleted',
+  'projects.project.cancelled': 'projectCancelled',
+  'projects.project.order_cancelled': 'projectOrderCancelled',
+  // J4 PM Surya Ghar and subsidy gates
+  'projects.subsidy.opened': 'subsidyOpened',
+  'projects.subsidy.stage_moved': 'subsidyStageMoved',
+  'projects.subsidy.gate_submitted': 'subsidyGateSubmitted',
+  'projects.subsidy.gate_approved': 'subsidyGateApproved',
+  'projects.subsidy.gate_rejected': 'subsidyGateRejected',
+  // J2 customer loans
+  'crm.loan.created': 'loanCreated',
+  'crm.loan.sanctioned': 'loanSanctioned',
+  'crm.loan.disbursed': 'loanDisbursed',
+  'crm.loan.rejected': 'loanRejected',
+  'crm.loan.gates_released': 'loanGatesReleased',
+  // HP1 in-app help and feedback
+  'help.feedback.submitted': 'feedbackSubmitted',
+  // DP1 privacy rights
+  'privacy.export.requested': 'privacyExportRequested',
+  'privacy.files.erased': 'privacyFilesErased',
+  // J7 document collection on WhatsApp
+  'documents.request.created': 'documentRequestCreated',
+  'messaging.media.checked': 'whatsappMediaChecked',
+  'documents.intake.rejected': 'documentIntakeRejected',
+  // J6 QC inspections
+  'projects.qc.submitted': 'qcSubmitted',
+  'projects.qc.signed_off': 'qcSignedOff',
+  'projects.qc.rejected': 'qcRejected',
+  // J11 handover, warranty and the CMC register
+  'projects.project.handed_over': 'projectHandedOver',
+  'projects.handover.kit_ready': 'handoverKitReady',
+  'projects.cmc.reminder_due': 'cmcReminderDue',
+  // J9 visit booking
+  'projects.visit.booked': 'visitBooked',
+  // AG2 the Project Orchestrator
+  'projects.sla.alerted': 'slaAlerted',
+  // F5: a confirmed visit cancelled, told to its people.
+  'projects.visit.cancelled': 'visitCancelled',
+  // TC3 reconciliation
+  'tally.batch.ingested': 'tallyBatchIngested',
+  'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',
+  'finance.order.paid': 'orderPaid',
+  // HR3
+  'finance.order.unpaid': 'orderUnpaid',
 } as const satisfies Record<EventType, string>;
 
 export type EventNameKey = (typeof EVENT_NAMES)[EventType];
@@ -448,6 +852,8 @@ const CODE_GROUPS = [
   'autonomy',
   'runOutcome',
   'agentFilterReason',
+  // AU1
+  'agentDemotionCause',
   'knowledgeState',
   'knowledgeSensitivity',
   'knowledgeSource',
@@ -477,9 +883,104 @@ const CODE_GROUPS = [
   'templateOccasion',
   'inboundLine',
   'voiceMode',
+  // J1 projects
+  'projectState',
+  'projectFlow',
+  'milestoneState',
+  'subsidyScheme',
+  // H1 stock ledger
+  'hubKind',
+  'binKind',
+  'stockReason',
+  // J3 customer documents and requirements
+  'documentKind',
+  'documentRequirement',
+  'documentStep',
+  'documentState',
+  // R3 warranty claims
+  'warrantyClaimState',
+  'warrantySettlement',
+  // TC2 Tally ingest
+  'tallyAlert',
+  'tallySnapshotState',
+  // TC3 reconciliation
+  'voucherState',
+  'paymentMilestoneState',
+  'reconMethod',
+  'reconRef',
+  'reconUndo',
+  // U2 purchase orders
+  'purchaseOrderState',
+  'receiptState',
+  'poSentVia',
+  // HR1 people and leave
+  'leaveState',
+  'leaveMovementKind',
+  // F4 attendance and expense capture
+  'attendanceType',
+  'attendanceSiteKind',
+  'expenseClaimState',
+  'weekday',
+  // HR2 attendance review and regularisation
+  'regularisationState',
+  'checkInReview',
+  // H2 reservations
+  'reservationState',
+  // VC1 Voice Command mode
+  'voiceCommandState',
+  // D2 dispatch
+  'dispatchState',
+  'dispatchKind',
+  // R2 returns and the surplus pool
+  'returnState',
+  'returnKind',
+  'returnDecision',
+  'surplusState',
+  // J2 customer loans
+  'loanState',
+  'loanDispatchGate',
+  // Q1 labels
+  'labelKind',
+  // J6 QC and cost lines
+  'qcInspectionState',
+  'costLineKind',
+  'vendorKind',
+  // FN3: whose outstanding an ageing export covered.
+  'ageingKind',
+  // RP1a: which report a download was, and how it was grouped.
+  'reportKey',
+  'reportGroup',
+  // H4: which stock report a download was, and which view of purchase orders.
+  'inventoryReport',
+  'poReportView',
+  // J5 scheduling board
+  'slotState',
+  'awayKind',
+  // HP1: the screen feedback is about, a menu item's id.
+  'helpScreen',
+  // DP1 privacy rights
+  'privacyRequestKind',
+  'privacySubjectKind',
+  'privacyRequestState',
+  // F3 site surveys
+  'surveyState',
+  // J7 document collection on WhatsApp
+  'documentIntakeState',
+  'documentReviewReason',
+  // J4 PM Surya Ghar and subsidy gates
+  'subsidyStage',
+  'subsidyGate',
+  'subsidyGateState',
+  // AG2 the Project Orchestrator
+  'slaDismissReason',
+  // J11 the CMC register
+  'cmcState',
 ] as const;
 export type CodeGroup = (typeof CODE_GROUPS)[number];
 const IS_CODE: ReadonlySet<string> = new Set(CODE_GROUPS);
+
+/** HR1: a shift's days off as the audit trail records them, the ISO day numbers as text. */
+export const WEEKDAY_CODES = ['1', '2', '3', '4', '5', '6', '7'] as const;
 
 /** How a sign-in went, as the sign-in hook records it (`apps/web/src/auth/create-auth.ts`). */
 export const SIGN_IN_DETAILS = ['locked', 'inactive', 'code_required', 'complete'] as const;
@@ -622,6 +1123,13 @@ const FIELD_KINDS = [
   ['isSerialTracked', 'yesNo'],
   ['isDcr', 'yesNo'],
   ['almmRef', 'text'],
+  ['warrantyMonths', 'number'],
+  ['supplierWarrantyMonths', 'number'],
+  ['barcode', 'text'],
+  ['purchaseUnit', 'itemUnit'],
+  ['purchaseUnitFactor', 'text'],
+  ['serialPattern', 'text'],
+  ['isStocked', 'yesNo'],
   ['specs', 'specs'],
   ['isActive', 'yesNo'],
   ['components', 'listCount'],
@@ -630,6 +1138,70 @@ const FIELD_KINDS = [
   ['version', 'number'],
   ['prices', 'number'],
   ['approvedAt', 'time'],
+  // Hubs, bins and stock moved by hand (H1)
+  ['hubCode', 'text'],
+  ['hubName', 'text'],
+  ['hubKind', 'hubKind'],
+  ['hubAddress', 'text'],
+  ['hubStateCode', 'text'],
+  ['hubPinCode', 'text'],
+  ['hubPinCodes', 'text'],
+  ['binCode', 'text'],
+  ['binKind', 'binKind'],
+  ['stockReason', 'stockReason'],
+  ['quantity', 'number'],
+  ['serialNo', 'text'],
+  ['adjustNote', 'text'],
+  // Stock counts (H3)
+  ['countScope', 'text'],
+  ['serialsCounted', 'number'],
+  ['countNote', 'text'],
+  // Reservations (H2)
+  ['reservationState', 'reservationState'],
+  ['expiresAt', 'time'],
+  ['extendReason', 'text'],
+  ['releaseReason', 'text'],
+  ['filled', 'number'],
+  ['lapsed', 'number'],
+  ['reminded', 'number'],
+  // Dispatches (D2)
+  ['dispatchState', 'dispatchState'],
+  ['dispatchKind', 'dispatchKind'],
+  ['dispatchNo', 'number'],
+  ['challanNo', 'text'],
+  ['vehicleNo', 'text'],
+  ['packageCount', 'number'],
+  ['ewayBillNo', 'text'],
+  ['ewayValidUntil', 'time'],
+  ['alerted', 'number'],
+  // Returns and leftover stock (R2)
+  ['returnState', 'returnState'],
+  ['returnKind', 'returnKind'],
+  ['returnNo', 'number'],
+  ['returnReason', 'text'],
+  ['returnDecision', 'returnDecision'],
+  ['surplusState', 'surplusState'],
+  ['scrapReason', 'text'],
+  // QR labels printed (Q1)
+  ['labelKind', 'labelKind'],
+  ['labelCount', 'number'],
+  ['labelNote', 'text'],
+  // FN3: an ageing view exported.
+  ['ageingKind', 'ageingKind'],
+  ['rowCount', 'number'],
+  // RP1a: a report downloaded, with its period and grouping.
+  ['report', 'reportKey'],
+  ['from', 'date'],
+  ['to', 'date'],
+  ['groupBy', 'reportGroup'],
+  // H4: a stock report downloaded, with its filters and whether values were in it.
+  ['inventoryReport', 'inventoryReport'],
+  ['hubId', 'recorded'],
+  ['belowReorder', 'yesNo'],
+  ['noMovement', 'yesNo'],
+  ['movementReason', 'stockReason'],
+  ['ordersView', 'poReportView'],
+  ['withValues', 'yesNo'],
   // Imports
   ['kind', 'importKind'],
   ['name', 'text'],
@@ -693,6 +1265,10 @@ const FIELD_KINDS = [
   ['dialPhone', 'text'],
   // The Caller Co-pilot's notes and the WhatsApp follow-ups it proposes
   ['noteKind', 'copilotNoteKind'],
+  // The Chief of Staff's morning briefing (AG3)
+  ['briefingDate', 'date'],
+  ['checks', 'number'],
+  ['narrativeLength', 'number'],
   ['copilotBriefRequested', 'yesNo'],
   ['occasion', 'templateOccasion'],
   // Calls customers made to the companies' lines (T4)
@@ -768,6 +1344,16 @@ const FIELD_KINDS = [
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
   ['enabled', 'yesNo'],
+  // AU1 promotion, Automatic and demotion
+  ['decided', 'number'],
+  ['unedited', 'number'],
+  ['editedCount', 'number'],
+  ['rejectedCount', 'number'],
+  ['uneditedPct', 'percent'],
+  ['windowDays', 'number'],
+  ['demotionCause', 'agentDemotionCause'],
+  ['reversedAt', 'time'],
+  ['refusalReason', 'errorCode'],
   // The Knowledge Vault
   ['sensitivity', 'knowledgeSensitivity'],
   ['sourceType', 'knowledgeSource'],
@@ -829,6 +1415,264 @@ const FIELD_KINDS = [
   // Whole paise, shown as rupees through the money formatter.
   ['costPaise', 'paise'],
   ['turns', 'number'],
+  // VC1 Voice Command mode: how many readings a spoken task was filed as (never the words).
+  ['readings', 'number'],
+  // U1 vendors and supplier quotes (never a rate).
+  ['vendorName', 'text'],
+  ['pan', 'text'],
+  ['paymentTermsDays', 'number'],
+  ['leadTimeDays', 'number'],
+  ['vendorContacts', 'listCount'],
+  ['itemSupplied', 'yesNo'],
+  ['vendorItemCode', 'text'],
+  ['preferredVendor', 'yesNo'],
+  ['quoteValidFrom', 'date'],
+  ['restored', 'number'],
+  ['quoteValidUntil', 'date'],
+  // J3 customer documents and requirements (never a digit of an identity number).
+  ['documentKind', 'documentKind'],
+  ['requirementKey', 'documentRequirement'],
+  ['sensitive', 'yesNo'],
+  ['identityNumbers', 'number'],
+  ['documentState', 'documentState'],
+  ['unfiledReason', 'text'],
+  ['stepKey', 'documentStep'],
+  ['mandatory', 'yesNo'],
+  ['acceptedKinds', 'documentKinds'],
+  // J7 document collection on WhatsApp (never the customer's number or the model's words).
+  ['requirementKeys', 'documentRequirements'],
+  ['intakeState', 'documentIntakeState'],
+  ['senderIsCustomer', 'yesNo'],
+  ['scanClean', 'yesNo'],
+  ['confidencePct', 'percent'],
+  ['reviewReason', 'documentReviewReason'],
+  ['documentTrial', 'yesNo'],
+  ['intakeRejectReason', 'text'],
+  // R3 warranty claims (never a cost).
+  ['claimNo', 'text'],
+  ['claimState', 'warrantyClaimState'],
+  ['reportedFault', 'text'],
+  ['claimRejectedReason', 'text'],
+  ['settlement', 'warrantySettlement'],
+  ['supplierRmaRef', 'text'],
+  // TC2 Tally ingest: counts and Tally's own names, never an amount.
+  ['lastAlterId', 'number'],
+  ['vouchersNew', 'number'],
+  ['vouchersChanged', 'number'],
+  ['vouchersUnchanged', 'number'],
+  ['ledgers', 'number'],
+  ['guidCount', 'number'],
+  ['tombstoned', 'number'],
+  ['missing', 'number'],
+  ['reappeared', 'number'],
+  ['tallyCompany', 'text'],
+  ['nextKeyHint', 'text'],
+  ['refused', 'number'],
+  ['held', 'number'],
+  ['alert', 'tallyAlert'],
+  // G5: the reading of a Tally company (`tally.company.read_again`).
+  ['generation', 'number'],
+  // TC4 the connector's releases
+  ['releaseVersion', 'text'],
+  ['downloadUrl', 'text'],
+  ['sha256', 'text'],
+  // U2 purchase orders and goods receipt (never a rate or an amount).
+  ['poNo', 'text'],
+  ['expectedAt', 'date'],
+  ['poNotes', 'text'],
+  ['sentVia', 'poSentVia'],
+  ['closeReason', 'text'],
+  ['grnNo', 'text'],
+  ['vendorInvoiceNo', 'text'],
+  ['vendorInvoiceDate', 'date'],
+  ['reverseReason', 'text'],
+  ['reorderLevel', 'number'],
+  ['reorderQty', 'number'],
+  // HR1 people, shifts, holidays and leave (never a phone number)
+  ['employeeName', 'text'],
+  ['phoneOnRecord', 'yesNo'],
+  ['office', 'text'],
+  ['joinedOn', 'date'],
+  // A J3 requirement's and an HR1 employee's state alike.
+  ['active', 'yesNo'],
+  ['leftOn', 'date'],
+  ['shiftName', 'text'],
+  ['startTime', 'text'],
+  ['endTime', 'text'],
+  ['lunchMinutes', 'number'],
+  ['graceMinutes', 'number'],
+  ['weeklyOffDays', 'weekdays'],
+  ['holidayDate', 'date'],
+  ['holidayName', 'text'],
+  ['leaveTypeName', 'text'],
+  ['daysPerYear', 'number'],
+  ['carriesForward', 'yesNo'],
+  ['paid', 'yesNo'],
+  ['fromDate', 'date'],
+  ['toDate', 'date'],
+  ['leaveDays', 'number'],
+  ['decisionNote', 'text'],
+  ['movementKind', 'leaveMovementKind'],
+  // F4 attendance and expense capture (never a position, never a line's amount)
+  ['siteKind', 'attendanceSiteKind'],
+  ['radiusMetres', 'number'],
+  ['siteInUse', 'yesNo'],
+  ['attendanceType', 'attendanceType'],
+  ['withinGeofence', 'yesNo'],
+  ['needsReview', 'yesNo'],
+  ['distanceMetres', 'number'],
+  ['claimTotal', 'money'],
+  ['adjustReason', 'text'],
+  // FN5 expense approval and reimbursement: a claim's reason; a month's run, never a cost.
+  ['rejectionReason', 'text'],
+  // HR2 attendance review and regularisation: the day, its times and the reason; a review's
+  // decision and note, never a position or a distance.
+  ['onDate', 'date'],
+  ['checkInAt', 'time'],
+  ['checkOutAt', 'time'],
+  ['askReason', 'text'],
+  ['decision', 'checkInReview'],
+  ['reviewNote', 'text'],
+  ['claimCount', 'number'],
+  ['reimbursementTotal', 'money'],
+  // FN1 proformas and payment milestones
+  ['proformaNo', 'text'],
+  ['milestoneAmount', 'money'],
+  ['dueOn', 'date'],
+  ['waiveReason', 'text'],
+  ['stepCount', 'number'],
+  ['paymentPlanFailure', 'errorCode'],
+  ['milestonesCancelled', 'number'],
+  // TC3 reconciliation: the order and what the link names are recorded, never shown by id.
+  ['matchedBy', 'reconMethod'],
+  ['orderId', 'recorded'],
+  ['refType', 'reconRef'],
+  ['refId', 'recorded'],
+  ['applied', 'money'],
+  ['paidAmount', 'money'],
+  ['undoReason', 'reconUndo'],
+  ['matchRefused', 'errorCode'],
+  // FN4 stock valuation reconciliation: the month checked, never a value.
+  ['monthEnd', 'date'],
+  // HR3 incentives: a month's counts and a rule's slabs counted, never an amount or a rate.
+  ['accrualCount', 'number'],
+  ['releasedCount', 'number'],
+  ['slabCount', 'number'],
+  // HR4 the monthly sheet for the CA: the month, the version and why it replaces the one before,
+  // the people, runs and claims counted, never an amount or a name.
+  ['sheetReason', 'text'],
+  ['peopleCount', 'number'],
+  ['runCount', 'number'],
+  ['fileStored', 'yesNo'],
+  // J1 projects: who is on a project is counted, never named by id.
+  ['projectNo', 'text'],
+  ['projectState', 'projectState'],
+  ['scheme', 'subsidyScheme'],
+  // A project's flow, and the flow a document requirement belongs to (J3), the same two values.
+  ['flow', 'projectFlow'],
+  ['templateVersionId', 'recorded'],
+  ['milestones', 'number'],
+  ['holdReason', 'text'],
+  ['milestoneKey', 'text'],
+  ['milestoneState', 'milestoneState'],
+  ['ownerId', 'recorded'],
+  ['assigneeIds', 'listCount'],
+  ['steps', 'listCount'],
+  // F1 field app foundation: the app's version at sign-in.
+  ['appVersion', 'text'],
+  // J2 customer loans and lenders (a lender's name and state are `name` and `isActive`).
+  ['loanState', 'loanState'],
+  ['loanAmount', 'money'],
+  ['sanctionedAmount', 'money'],
+  ['lenderName', 'text'],
+  ['loanReference', 'text'],
+  ['dispatchGate', 'loanDispatchGate'],
+  ['rejectedReason', 'text'],
+  ['waiverReason', 'text'],
+  // J6 QC checklists, inspections and cost lines: a cost line is named by its kind alone, never
+  // its quantity, rate or amount (PRD PRJ-05). A checklist's `stepKey` is J3's above: both name a
+  // step of a project's flow.
+  ['items', 'listCount'],
+  ['inspectionState', 'qcInspectionState'],
+  ['checklistVersion', 'number'],
+  ['qcRejectReason', 'text'],
+  ['costKind', 'costLineKind'],
+  ['reversedLineId', 'recorded'],
+  ['vendorKind', 'vendorKind'],
+  // J5 scheduling board: a visit's clashes are counted here and named in the audit row.
+  ['slotState', 'slotState'],
+  ['startsAt', 'time'],
+  ['endsAt', 'time'],
+  ['travelMin', 'number'],
+  ['overrideReason', 'text'],
+  ['conflicts', 'listCount'],
+  ['confirmedAt', 'time'],
+  ['doneNote', 'text'],
+  ['crewName', 'text'],
+  ['memberIds', 'listCount'],
+  ['crewArchived', 'yesNo'],
+  ['awayKind', 'awayKind'],
+  // HP1 feedback: its screen, and how long it was (its words are not audited).
+  ['helpScreen', 'helpScreen'],
+  ['characters', 'number'],
+  // DP1 privacy rights: what was asked for and done, never what the person asked, what they were
+  // told or a reason in their words, and an export's counts, never a value.
+  ['requestKind', 'privacyRequestKind'],
+  ['subjectKind', 'privacySubjectKind'],
+  ['receivedOn', 'date'],
+  ['requestState', 'privacyRequestState'],
+  ['exportRequestedAt', 'time'],
+  ['exportRows', 'number'],
+  ['exportParts', 'number'],
+  ['exportExpiresAt', 'time'],
+  ['exportAttached', 'yesNo'],
+  ['detectedAt', 'time'],
+  ['recordsAffected', 'number'],
+  ['boardDueAt', 'time'],
+  ['peopleDueAt', 'time'],
+  ['boardNotifiedAt', 'time'],
+  ['peopleNotifiedAt', 'time'],
+  ['incidentClosed', 'yesNo'],
+  ['stepsRecorded', 'number'],
+  ['bytesPending', 'yesNo'],
+  ['contactName', 'text'],
+  ['erasedRows', 'number'],
+  ['keptRecords', 'number'],
+  // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
+  ['subsidyStage', 'subsidyStage'],
+  ['subsidyGates', 'listCount'],
+  ['sanctionedLoadLocked', 'yesNo'],
+  ['subsidyCreditedOn', 'date'],
+  ['portalApplicationNo', 'text'],
+  ['consumerNo', 'text'],
+  ['discom', 'text'],
+  ['loadEnhancementRequired', 'yesNo'],
+  ['registeredOn', 'date'],
+  ['feasibilityApprovedOn', 'date'],
+  ['netMeterInstalledOn', 'date'],
+  ['inspectedOn', 'date'],
+  ['subsidyGate', 'subsidyGate'],
+  ['subsidyGateState', 'subsidyGateState'],
+  // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
+  // J9 visit booking: the times the Concierge offered a customer, counted.
+  ['offeredTimes', 'listCount'],
+  // AG2 the Project Orchestrator: a late step's days past, who was told, and why it was not needed.
+  ['daysLate', 'number'],
+  ['recipientId', 'recorded'],
+  ['dismissReason', 'slaDismissReason'],
+  // J11 the CMC register: a term's status, its years and dates, and the year last reminded.
+  ['cmcState', 'cmcState'],
+  ['cmcYears', 'number'],
+  ['cmcStartsOn', 'date'],
+  ['cmcEndsOn', 'date'],
+  ['cmcRemindedYear', 'number'],
+  // F3 site surveys: the survey's status, the fields a save changed (counted, never their
+  // answers) and the requirement a photo meets.
+  ['surveyState', 'surveyState'],
+  ['surveyFields', 'listCount'],
+  ['requirementCode', 'documentRequirement'],
+  // J8 DCR gates: a panel serial's DCR certificate number.
+  ['dcrCertificateNo', 'text'],
 ] as const;
 
 export type FieldKey = (typeof FIELD_KINDS)[number][0];
@@ -848,6 +1692,23 @@ const STATE_GROUP_OF: ReadonlyMap<string, CodeGroup> = new Map<string, CodeGroup
   ['import_job', 'importState'],
   ['quote', 'quoteState'],
   ['sales_order', 'orderState'],
+  ['tally_snapshot', 'tallySnapshotState'],
+  // U2 purchase orders
+  ['purchase_order', 'purchaseOrderState'],
+  ['goods_receipt', 'receiptState'],
+  // HR1 people and leave
+  ['leave_request', 'leaveState'],
+  // TC3 reconciliation
+  ['tally_voucher', 'voucherState'],
+  ['payment_milestone', 'paymentMilestoneState'],
+  // F4 expense claims
+  ['expense_claim', 'expenseClaimState'],
+  // VC1 Voice Command mode
+  ['voice_command', 'voiceCommandState'],
+  // HR2 attendance review and regularisation
+  ['regularisation', 'regularisationState'],
+  // R2 returns
+  ['stock_return', 'returnState'],
 ]);
 
 /** Every field with a name on screen, in the order the sheet lists them. */
@@ -881,19 +1742,9 @@ function isReference(key: string): boolean {
   return !KIND_OF.has(key) && (key === 'id' || /Ids?$/.test(key));
 }
 
-/**
- * `textVersion` → `Text version`, `sign_in` → `Sign in`. Only the fallback for a key or a code no
- * catalogue names yet: every field the commands record has its own label under
- * `activity.fields`.
- */
-export function wordsOf(key: string): string {
-  const words = key
-    .replaceAll(/[_-]+/g, ' ')
-    .replaceAll(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .trim()
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+// `wordsOf` lives in its own module, so a screen that needs only it loads none of the catalogue
+// above (J4: the serial page's budget).
+export { wordsOf };
 
 function plain(value: unknown): ChangeValue {
   if (value === null || value === undefined || value === '') return EMPTY;
@@ -989,6 +1840,18 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'sizingReasons' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'sizingReason', values };
+  }
+  if (kind === 'documentKinds' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'documentKind', values };
+  }
+  if (kind === 'documentRequirements' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'documentRequirement', values };
+  }
+  if (kind === 'weekdays' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'weekday', values };
   }
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;

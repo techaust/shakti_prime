@@ -6,9 +6,8 @@ import {
   SetKillSwitchInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, gte, inArray, isNull, sql, type SQL } from 'drizzle-orm';
-import { actionTypeOf, AUTOMATIC_AVAILABLE, automaticEarned } from '../../ai/action-types';
-import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { actionTypeOf } from '../../ai/action-types';
 import { lockAgentSettingsForChange } from '../../ai/config';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
@@ -81,7 +80,7 @@ async function lockRow(
  * none; the unique index settles a race. The change takes the settings lock of its agent, or of
  * every agent, so a decision in flight sees the setting before or after it, never half of it.
  */
-async function upsert(
+export async function upsertAgentConfig(
   ctx: CommandContext,
   key: { agent: string | null; actionType: string | null; entityId: number | null },
   changes: Partial<Pick<ConfigRow, 'autonomy' | 'dailySpendCapPaise' | 'enabled'>>,
@@ -105,66 +104,11 @@ async function upsert(
 }
 
 /**
- * The record behind Automatic under the promotion rule (`AGENT_DEFAULTS.promotion`): of the action
- * type's Needs approval suggestions decided in one company in the window, how many were approved
- * without an edit; rejections count among the decisions (BLUEPRINT §9.3, PRD AI-04).
- */
-async function decisionRecord(
-  ctx: CommandContext,
-  agent: string,
-  actionType: string,
-  entityId: number,
-): Promise<{ decided: number; approvedUnedited: number }> {
-  const rule = AGENT_DEFAULTS.promotion;
-  const since = new Date(ctx.now.getTime() - rule.windowDays * 24 * 60 * 60 * 1000);
-  const a = schema.agentActions;
-  const [row] = await ctx.tx
-    .select({
-      decided: sql<number>`count(*) filter (where ${a.state} in ('approved', 'rejected'))::int`,
-      approvedUnedited: sql<number>`count(*) filter (where ${a.state} = 'approved' and not ${a.edited})::int`,
-    })
-    .from(a)
-    .where(
-      and(
-        eq(a.agent, agent),
-        eq(a.actionType, actionType),
-        eq(a.entityId, entityId),
-        eq(a.autonomy, rule.countedAutonomy),
-        inArray(a.state, ['approved', 'rejected']),
-        gte(a.decidedAt, since),
-      ),
-    );
-  return { decided: row?.decided ?? 0, approvedUnedited: row?.approvedUnedited ?? 0 };
-}
-
-/** Automatic, refused in Phase 1 and, from Phase 6, until the promotion rule is met. */
-async function checkAutomatic(
-  ctx: CommandContext,
-  input: { agent: string; actionType: string | null; entityId: number | null },
-): Promise<void> {
-  if (!AUTOMATIC_AVAILABLE) {
-    throw new DomainError('conflict', 'Automatic is not available in this phase', {
-      reason: 'autonomy_automatic_unavailable',
-    });
-  }
-  // Earned per company and per action type only.
-  const record =
-    input.actionType === null || input.entityId === null
-      ? { decided: 0, approvedUnedited: 0 }
-      : await decisionRecord(ctx, input.agent, input.actionType, input.entityId);
-  if (!automaticEarned(record.decided, record.approvedUnedited)) {
-    throw new DomainError('conflict', 'Automatic is not earned yet', {
-      reason: 'autonomy_not_earned',
-    });
-  }
-}
-
-/**
  * `agents.config.set` (`agents.autonomy.write`): an agent's autonomy, for every action type or
  * one, and its daily spend cap in paise, for one company or the group, patch-style: a field left
- * out keeps its value. Automatic is refused in Phase 1 (`autonomy_automatic_unavailable`); from
- * Phase 6 it is set only on one action type in one company, once the promotion rule is met, and
- * the Executive's change is the sign-off (BLUEPRINT §9.3).
+ * out keeps its value. Automatic is never set here (`autonomy_automatic_by_signoff`): only the
+ * Executive's sign-off on the promotion report sets it (`agents.promotion.signoff`, AU1); any other
+ * autonomy set on an Automatic action type takes it back by hand.
  */
 export const setAgentConfig = defineCommand({
   name: 'agents.config.set',
@@ -191,9 +135,14 @@ export const setAgentConfig = defineCommand({
         });
       }
     }
-    if (input.autonomy === 'automatic') await checkAutomatic(ctx, input);
+    // Automatic comes only from the Executive's sign-off on the promotion report (AU1).
+    if (input.autonomy === 'automatic') {
+      throw new DomainError('conflict', 'Automatic is set by the sign-off', {
+        reason: 'autonomy_automatic_by_signoff',
+      });
+    }
     const key = { agent: input.agent, actionType: input.actionType, entityId: input.entityId };
-    const { before, after } = await upsert(ctx, key, {
+    const { before, after } = await upsertAgentConfig(ctx, key, {
       ...(input.autonomy === undefined ? {} : { autonomy: input.autonomy }),
       ...(input.dailySpendCapPaise === undefined
         ? {}
@@ -232,7 +181,7 @@ export const setKillSwitch = defineCommand({
   async handler(ctx, input) {
     await assertScope(ctx, input.entityId);
     const key = { agent: input.agent, actionType: null, entityId: input.entityId };
-    const { before, after } = await upsert(ctx, key, { enabled: input.enabled });
+    const { before, after } = await upsertAgentConfig(ctx, key, { enabled: input.enabled });
     ctx.audit({
       aggregateType: 'agent_config',
       aggregateId: after.id,

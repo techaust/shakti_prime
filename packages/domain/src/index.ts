@@ -20,6 +20,8 @@ export { deliveryDeduplicationId, memoryEventPublisher } from './ports/event-pub
 export { canonicalJson, inputHash } from './idempotency/hash';
 export { databaseIdempotencyStore, memoryIdempotencyStore } from './idempotency/store';
 export type { IdempotencyClaim, IdempotencyStore } from './idempotency/store';
+// F1: the Redis front of idempotency_keys for the field app's mutations.
+export { IDEMPOTENCY_FRONT_SECONDS } from './idempotency/front';
 export type { EventPublisher, PublishResult } from './ports/event-publisher';
 export { commands, getCommand } from './command/registry';
 export { executeCommand, executeQuery } from './command/execute';
@@ -166,6 +168,14 @@ export {
   homeResponseTimes,
   homeSales,
   salesGroupTotal,
+  // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures.
+  agentsOverview,
+  cashGroupTotal,
+  homeAgents,
+  homeCash,
+  homeSalesBySegment,
+  homeSlas,
+  salesBySegmentGroupTotal,
 } from './queries/home/home';
 export {
   isPeriodStart,
@@ -203,8 +213,235 @@ export {
   createPriceList,
 } from './commands/pricing/price-lists';
 export { archiveItem, createItem, updateItem } from './commands/catalogue/items';
+// H1 stock ledger
+export {
+  archiveBin,
+  archiveHub,
+  createBin,
+  createHub,
+  updateBin,
+  updateHub,
+} from './commands/inventory/hubs';
+export { adjustStock, reverseStock, transferStock } from './commands/inventory/stock';
+// R3 warranty claims
+export {
+  identifyWarrantySerial,
+  raiseWarrantyClaim,
+  raiseWarrantyRma,
+  rejectWarrantyClaim,
+  replaceWarranty,
+  settleWarrantyClaim,
+} from './commands/inventory/warranty';
+export {
+  getWarrantyClaim,
+  listClaimSerials,
+  listWarrantyClaims,
+  readWarrantyClaimCosts,
+} from './queries/inventory/warranty';
+// Q1 labels
+export { printLabels, reprintLabels } from './commands/inventory/labels';
+export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
+export { labelPayload, parseLabelPayload, type ParsedLabel } from './labels/payload';
+export { listHubs } from './queries/inventory/hubs';
+export {
+  getSerial,
+  getStockCard,
+  listStockBalances,
+  readStockValuation,
+} from './queries/inventory/stock';
+export { existingSerialsOf } from './stock/serials';
+// H3 stock counts
+export {
+  cancelStockCount,
+  recordStockCount,
+  recountStockCount,
+  startStockCount,
+  submitStockCount,
+} from './commands/inventory/counts';
+export { postStockCount } from './commands/inventory/counts-post';
+export {
+  getStockCountReview,
+  getStockCountSheet,
+  listStockCounts,
+} from './queries/inventory/counts';
+// H2 reservations and availability
+export {
+  extendReservation,
+  moveReservation,
+  releaseReservation,
+} from './commands/inventory/reservations';
+export {
+  fillBackorders,
+  scanReservations,
+  RESERVATION_BATCH,
+} from './commands/inventory/reservations-jobs';
+// D2 dispatch, challans and the e-way bill gate
+export {
+  cancelDispatch,
+  createDispatch,
+  deliverDispatch,
+  departDispatch,
+  pickDispatch,
+  readyDispatch,
+  recordEwayBill,
+} from './commands/inventory/dispatch';
+export {
+  attachChallanPdf,
+  EWAY_WATCH_BATCH,
+  watchEwayBills,
+} from './commands/inventory/dispatch-jobs';
+export { loadChallanForPrint } from './queries/inventory/dispatch-print';
+export {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from './queries/inventory/dispatch';
+// R2 returns and the surplus pool
+export {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from './commands/inventory/returns';
+export {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from './commands/inventory/surplus';
+export {
+  findDeliveredDispatch,
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from './queries/inventory/returns';
+// H4 the Inventory home, the stock reports and their download, serials in ⌘K
+export { exportInventoryReport } from './commands/inventory/report-export';
+export { readInventoryHome } from './queries/inventory/home';
+export {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from './queries/inventory/reports';
+export { searchSerials } from './queries/inventory/serial-search';
+// G3's Phase 3 alerts: the counts and the ledger check the hourly jobs check reads (g3-phase3-exit).
+export {
+  readStockAlertCounts,
+  checkStockLedger,
+  type StockAlertCounts,
+  type StockLedgerMismatch,
+} from './queries/platform/stock-alert-counts';
+// J8 DCR/ALMM and loan gates on dispatch
+export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
+export { readDispatchGates } from './queries/inventory/dispatch-gates';
+export {
+  previewLineAvailability,
+  readLineAvailability,
+  readsStockCounts,
+} from './queries/inventory/availability';
+export {
+  listItemBackorders,
+  listReservations,
+  RESERVATION_LIST_LIMIT,
+} from './queries/inventory/reservations';
 export { archiveKit, createKit, updateKit } from './commands/catalogue/kits';
 export { setPumpCurve } from './commands/catalogue/pump-curve';
+// U1 vendors and supplier quotes.
+export { archiveVendor, createVendor, updateVendor } from './commands/procurement/vendors';
+export { setItemVendor, setVendorContacts } from './commands/procurement/vendor-links';
+export { recordVendorQuote, withdrawVendorQuote } from './commands/procurement/quotes';
+// U2 purchase orders and goods receipt.
+export {
+  approvePurchaseOrder,
+  cancelPurchaseOrder,
+  closePurchaseOrder,
+  createPurchaseOrder,
+  requestPurchaseOrderPdf,
+  sendPurchaseOrder,
+  updatePurchaseOrder,
+} from './commands/procurement/orders';
+export { postGoodsReceipt, reverseGoodsReceipt } from './commands/procurement/receipts';
+export { draftReorders, removeReorderRule, setReorderRule } from './commands/procurement/reorder';
+export { poLineAmount, purchaseOrderTotals, stockUnitCost } from './procurement/po-totals';
+export { purchaseOrderPdfFileId } from './procurement/po-pdf';
+export {
+  getPurchaseOrder,
+  getPurchaseOrderPdf,
+  purchaseOrderForPrint,
+  purchaseOrderMailTo,
+  getReceiveGoods,
+  listGoodsReceipts,
+  listPurchaseOrders,
+  listReorderRules,
+  purchaseOrderOverdue,
+  readsOrders,
+} from './queries/procurement/order-queries';
+export type {
+  PurchaseOrderMailTo,
+  PurchaseOrderPdfState,
+  PurchaseOrderPrintData,
+} from './queries/procurement/order-queries';
+export { readQuoteComparison, getVendor, listVendors } from './queries/procurement/vendor-queries';
+export { readsRates, readsVendors } from './queries/procurement/vendor-read';
+// J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
+export {
+  fileDocument,
+  setDocumentRequirement,
+  unfileDocument,
+  viewDocument,
+} from './commands/documents/documents';
+export {
+  CUSTOMER_DOCUMENTS_LIMIT,
+  listCustomerDocuments,
+  listDocumentRequirements,
+  missingDocuments,
+  readDocument,
+} from './queries/documents/documents';
+// J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+export { deliverDocumentRequest, requestDocuments } from './commands/documents/request';
+export {
+  maskDocumentIntake,
+  receiveDocumentIntake,
+  scanDocumentIntake,
+} from './commands/documents/intake';
+export { classifyDocument } from './commands/documents/classify';
+export { setDocumentTrial } from './commands/documents/trial';
+export {
+  fileDocumentIntake,
+  rejectDocumentIntake,
+  viewDocumentIntake,
+} from './commands/documents/queue';
+export {
+  listDocumentQueue,
+  readDocumentSettings,
+  readProjectDocumentAsks,
+} from './queries/documents/queue';
+export { decideFiling } from './documents/filing-decision';
+export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
+// J2 customer loans.
+export { createCustomerLoan } from './commands/crm/loans-create';
+export { sanctionCustomerLoan } from './commands/crm/loans-sanction';
+export { disburseCustomerLoan } from './commands/crm/loans-disburse';
+export { rejectCustomerLoan } from './commands/crm/loans-reject';
+export { waiveLoanGates } from './commands/crm/loans-waive';
+export { createLender, updateLender } from './commands/crm/loans-lenders';
+export {
+  getOrderLoans,
+  listAccountLoans,
+  listLenders,
+  orderLoanGate,
+  readCustomerLoan,
+} from './queries/crm/loans';
+export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-pattern';
+export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
 export { setCompositeRule } from './commands/tax/set-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
@@ -214,11 +451,30 @@ export { suspendUser, reactivateUser } from './commands/admin/user-status';
 export { revokeSession } from './commands/admin/revoke-session';
 export { resetTwoFactor } from './commands/admin/two-factor-reset';
 export { clearSignInLock } from './commands/admin/clear-sign-in-lock';
+// F1 field app foundation.
+export { setFeatureFlag } from './commands/admin/set-feature-flag';
+export { revokeMobileDevice } from './commands/field/revoke-device';
+export { listMobileDevices } from './queries/field/devices';
+export {
+  readFeatureFlags,
+  resolveFeatureFlags,
+  type FeatureFlagRow,
+} from './queries/field/feature-flags';
+export { fieldAppProfile } from './queries/field/me';
+// F2 sync engine.
+export { syncPull, SYNC_OVERLAP_MS, type SyncPullOutcome, type SyncPullRequest } from './sync/pull';
+export { syncPush, type SyncPushOptions } from './sync/push';
+export { SYNC_REGISTRY, pushableCommand, type SyncCollectionSpec } from './sync/collections';
+// G4: what a push refused for now is, for the phones' sync record.
+export { RETRY_LATER_CODES, RETRY_LATER_REASONS } from './sync/conflicts';
 export { replayDeadLetter } from './commands/integrations/replay-dead-letter';
 export { runDeliveryProbe } from './commands/platform/run-probe';
 export { requestPrintProof } from './commands/print/request-proof';
 export { setTheme } from './commands/profile/set-theme';
 export { setContrast } from './commands/profile/set-contrast';
+// SR1 hardening: a person's own sign-ins
+export { endOwnSession, signOutOwnPhone } from './commands/profile/sign-ins';
+export { listOwnSignIns } from './queries/profile/sign-ins';
 export { deleteView, saveView } from './commands/profile/saved-views';
 export { listSavedViews, toSavedViewDto } from './queries/profile/saved-views';
 export { issueRealtimeToken } from './commands/realtime/issue-token';
@@ -238,6 +494,14 @@ export {
   type VoiceSessionFacts,
 } from './queries/voice/sessions';
 export { voiceSessionPrincipal } from './auth/voice-principal';
+// VC1 Voice Command mode
+export {
+  confirmVoiceCommand,
+  discardVoiceCommand,
+  proposeVoiceCommand,
+} from './commands/voice/commands';
+export { voiceCommandTypesFor, VOICE_COMMAND_TYPES } from './commands/voice/command-types';
+export { listVoiceCommands } from './queries/voice/commands';
 export { createImportJob } from './commands/imports/create-job';
 export { mapImportJob } from './commands/imports/map-job';
 export { previewImportJob } from './commands/imports/preview-job';
@@ -328,13 +592,25 @@ export type { KeyValue } from './ports/key-value';
 export { consoleMailer, memoryMailer, recipientOnlyMailer } from './ports/mailer';
 export { jsonLogger, memoryLogger, redact, redactError, redactText } from './ports/logger';
 export type { Logger, LogLevel } from './ports/logger';
-export type { Mailer, MailMessage } from './ports/mailer';
+export type { MailAttachment, Mailer, MailMessage } from './ports/mailer';
 export { listAuditPeople, queryAudit, toAuditLogDto } from './queries/audit/query-audit';
 export { companyStanding, listEntities } from './queries/org/list-entities';
 export { readOutboxHealth } from './queries/platform/outbox-health';
 export { readWebhookHealth, type StoredWebhookHealth } from './queries/platform/webhook-health';
 // G2's Phase 2 alerts: the counts the hourly jobs check reads (g2-alerts).
 export { readAlertCounts, type AlertCounts } from './queries/platform/alert-counts';
+// G4: the Phase 4 alerts' counts, and J7's classification for the document measure.
+export { readFieldAlertCounts, type FieldAlertCounts } from './queries/platform/field-alert-counts';
+export { classifyPictures } from './ai/documents/evaluate';
+// G5: the review queue's counts for the Phase 5 alerts.
+export {
+  readFinanceAlertCounts,
+  type FinanceAlertCounts,
+} from './queries/platform/finance-alert-counts';
+export {
+  readTallyConnectorStretches,
+  type TallyConnectorStretch,
+} from './queries/platform/tally-connector-stretches';
 export {
   JOB_RUN_LIMIT_MINUTES,
   readScheduledJobs,
@@ -525,8 +801,12 @@ export type { QuoteParams, QuoteRecord } from './state-machines/machines/quote';
 export { salesOrderMachine } from './state-machines/machines/sales-order';
 export type { SalesOrderParams, SalesOrderRecord } from './state-machines/machines/sales-order';
 export { dispatchMachine, needsEwayBill } from './state-machines/machines/dispatch';
+export { stockReturnMachine } from './state-machines/machines/stock-return';
 export type { DispatchParams, DispatchRecord } from './state-machines/machines/dispatch';
-export { projectStandardMachine } from './state-machines/machines/project-standard';
+export {
+  projectStandardMachine,
+  STANDARD_MILESTONES,
+} from './state-machines/machines/project-standard';
 export { projectSuryaGharMachine } from './state-machines/machines/project-surya-ghar';
 export { subsidyGateMachine } from './state-machines/machines/subsidy-gate';
 export { customerLoanMachine } from './state-machines/machines/customer-loan';
@@ -574,6 +854,7 @@ export {
   HEARTBEAT_SILENCE_MS,
   shouldAlertSilence,
 } from './tally/sync-rules';
+export { isDebtorLedgerParent } from './tally/ledger-groups';
 export type {
   BatchCheck,
   BatchOutcome,
@@ -663,7 +944,7 @@ export {
 } from './ai/models';
 export {
   AGENT_ACTION_TYPES,
-  AUTOMATIC_AVAILABLE,
+  automaticAvailable,
   automaticEarned,
   isShadowOnly,
 } from './ai/action-types';
@@ -678,6 +959,19 @@ export { filterTriageAnswer, noteProblem, parseTriageAnswer } from './ai/triage/
 export type { TriageDecision, TriageVerdicts } from './ai/triage/filter';
 export type { TriageFacts } from './ai/triage/facts';
 export { readTriageFacts } from './ai/triage/read-facts';
+// AG1: the Sizing & Quote agent.
+export {
+  runSizing,
+  SIZING_ACTION_TYPE,
+  SIZING_PURPOSE,
+  sizingAnswerKey,
+} from './ai/sizing/run-sizing';
+export type { SizingDeps, SizingEvent } from './ai/sizing/run-sizing';
+export { buildSizingPrompt, SIZING_SYSTEM } from './ai/sizing/prompt';
+export { checkSizingAnswer, filterSizingAnswer, parseSizingAnswer } from './ai/sizing/filter';
+export type { SizingCheck, SizingDecision } from './ai/sizing/filter';
+export type { SizingCandidate, SizingFacts } from './ai/sizing/facts';
+export { readSizingFacts, readSizingGate } from './ai/sizing/read-facts';
 export {
   copilotCeilings,
   copilotMayRun,
@@ -719,7 +1013,33 @@ export type { ConciergeRunFacts } from './ai/concierge/facts';
 export type { ConciergeSkip } from './ai/concierge/read-facts';
 export { maskForModel, labelUntrusted } from './privacy/model-text';
 export { recordAgentRun } from './commands/agents/record-run';
+// AU1 promotion, Automatic and demotion.
+export { signOffPromotion } from './commands/agents/promotion';
+export { checkDemotions, noteReversal } from './commands/agents/demotion';
+export { loadPromotionReport } from './queries/agents/promotion-report';
+// G6: the runs and traces an Executive reads.
+export { listAgentRuns, readAgentRunTrace } from './queries/agents/runs';
 export { recordCopilotNote } from './commands/agents/notes';
+// AG3: the Chief of Staff's morning briefing.
+export { recordChiefBriefing } from './commands/agents/briefing';
+export {
+  CHECK_GRANTS,
+  mayRunCheck,
+  runChiefChecks,
+  unassignedLeadsSql,
+  ewayLapsingSql,
+} from './ai/chief/checks';
+export { readChiefFacts, briefingFacts, ageOf } from './ai/chief/facts';
+export { readBriefingCard } from './queries/agents/briefing-card';
+export { filterChiefNarrative, offerableName, type ChiefVerdict } from './ai/chief/filter';
+export { buildChiefPrompt, CHIEF_SYSTEM } from './ai/chief/prompt';
+export { evaluateChief, CHIEF_EVAL_PURPOSE } from './ai/chief/evaluate';
+export {
+  runChiefBriefing,
+  chiefBriefingKey,
+  CHIEF_BRIEFING_PURPOSE,
+  type ChiefRunResult,
+} from './ai/chief/run-chief';
 export { requestCopilotBrief } from './commands/agents/brief-request';
 export { attachCallTranscript, reserveCallTranscript } from './commands/calls/call-transcript';
 export {
@@ -751,12 +1071,22 @@ export {
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, listInbox } from './queries/agents/inbox';
+// AG1: a suggested quote as its Inbox card and the builder read it.
+export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
 export { loadShadowReport } from './queries/agents/shadow-report';
 export { loadCopilotPanel, loadCopilotReport } from './queries/agents/copilot';
 export { loadConciergeDraft, loadConciergeReport } from './queries/agents/concierge';
 // G2 shadow review pack: the review samples.
-export { loadConciergeSample, loadCopilotSample } from './queries/agents/shadow-pack';
+export {
+  loadConciergeSample,
+  loadCopilotSample,
+  // G6: the Sizing & Quote agent's and the Orchestrator's shadow figures and samples.
+  loadOrchestratorSample,
+  loadOrchestratorShadowReport,
+  loadSizingSample,
+  loadSizingShadowReport,
+} from './queries/agents/shadow-pack';
 export { readAgentSpend } from './queries/agents/spend';
 export {
   addKnowledgeFile,
@@ -902,3 +1232,429 @@ export {
   recordQuality,
   tierLimit,
 } from './messaging/budget';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+export {
+  confirmTallySnapshot,
+  ingestTallyBatch,
+  recordTallyAlert,
+  recordTallyHeartbeat,
+  recordTallySnapshot,
+} from './commands/tally/ingest';
+export {
+  mapTallyCompany,
+  readTallyConnector,
+  registerTallyConnector,
+  retireTallyConnectorKey,
+  revokeTallyConnector,
+  rotateTallyConnectorKey,
+  unmapTallyCompany,
+} from './commands/tally/connectors';
+export { readTallyCompanyAgain } from './commands/tally/read-again';
+export {
+  findTallyConnector,
+  listHeldTallySnapshots,
+  listHeldTallyVouchers,
+  listTallyConnectors,
+  readTallyConnectorAlerts,
+  readTallyConnectorHealth,
+  readTallyCursor,
+  shouldAlertHeldRows,
+  type TallyConnectorAlertFacts,
+  type TallyConnectorAuth,
+  type TallyConnectorCompany,
+} from './queries/tally/connector';
+// TC4 the connector's releases
+export { publishTallyRelease } from './commands/tally/releases';
+export { listTallyReleases, readLatestTallyRelease } from './queries/tally/releases';
+export {
+  connectorKeyContext,
+  newConnectorKey,
+  openConnectorKeys,
+  sealConnectorKey,
+} from './tally/connector-key';
+// HR1 people and leave
+export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
+export {
+  adjustLeave,
+  approveLeave,
+  cancelLeave,
+  rejectLeave,
+  requestLeave,
+} from './commands/hr/leave';
+export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
+// F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
+export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/hr/attendance';
+export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+export { cancelIncentive, confirmIncentiveMonth } from './commands/hr/incentives';
+export { closeIncentiveMonth } from './commands/hr/incentives-close';
+export {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from './commands/hr/incentives-moves';
+export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
+export { planClose, slabAmount, splitByOrder } from './hr/incentives';
+export {
+  incentiveMonthsDue,
+  listIncentiveMonth,
+  listIncentiveMonths,
+  listIncentiveRules,
+  readIncentiveStatement,
+} from './queries/hr/incentives';
+// HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+export {
+  downloadSalarySheet,
+  issueSalarySheet,
+  recordSalarySheetFile,
+  salarySheetKey,
+} from './commands/hr/salary-sheets';
+export {
+  SALARY_SHEET_CLAIM_COLUMNS,
+  SALARY_SHEET_COLUMNS,
+  salarySheetWorkbook,
+  type SalarySheetClaimColumn,
+  type SalarySheetColumn,
+  type SalarySheetWorkbookText,
+} from './hr/salary-sheet-file';
+export { salarySheetMonthClosed } from './hr/salary-sheet';
+export {
+  checkSalarySheetMonth,
+  listSalarySheets,
+  listSalarySheetVersions,
+  readSalarySheet,
+  readSalarySheetContent,
+} from './queries/hr/salary-sheets';
+// HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+export {
+  approveRegularisation,
+  cancelRegularisation,
+  rejectRegularisation,
+  requestRegularisation,
+} from './commands/hr/regularisations';
+export { reviewCheckIns } from './commands/hr/check-in-reviews';
+export {
+  attendanceMonthTotals,
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from './queries/hr/attendance';
+export {
+  attendanceDayWindow,
+  attendanceTotals,
+  checkInCounts,
+  classifyAttendanceDay,
+  type AttendanceDay,
+  type AttendanceDayInput,
+  type AttendanceShift,
+  type AttendanceTotals,
+} from './hr/attendance-day';
+export {
+  createExpenseClaim,
+  submitExpenseClaim,
+  updateExpenseClaim,
+} from './commands/finance/expenses';
+export { lineOverLimit } from './commands/finance/expense-limits';
+export { getMyExpenses } from './queries/finance/expenses';
+// FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+export {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from './commands/finance/expense-approval';
+export {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from './commands/finance/expense-reimburse';
+export { linePolicyLimit } from './commands/finance/expense-limits';
+export {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from './queries/finance/expense-approval';
+export { distanceMetres, measureCheckIn } from './hr/geofence';
+export {
+  getEmployee,
+  getHrChoices,
+  getLeaveScreen,
+  listEmployees,
+  listHolidays,
+  listLeaveTypes,
+  listShifts,
+} from './queries/hr/hr';
+// FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+export {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
+} from './commands/finance/index';
+// TC3 the review queue (docs/03-roadmap-appendix/phase5.md §7.1).
+export {
+  searchReconTargets,
+  linkedVouchersQuery,
+  listLinkedVouchers,
+  listReconQueue,
+  reconQueueQuery,
+} from './queries/finance/reconciliation';
+export {
+  milestoneDueOn,
+  milestoneLoanAnswer,
+  planMilestones,
+  splitMilestoneAmounts,
+} from './finance/plan-milestones';
+export type {
+  LoanGateAnswer,
+  MilestoneMoments,
+  OrderLoan,
+  PlannedMilestone,
+} from './finance/plan-milestones';
+export { listPaymentTerms, readOrderPayments } from './queries/finance/order-payments';
+export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/proforma-print';
+// FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
+export { sendPaymentReminder } from './commands/finance/reminders';
+export { exportAgeing } from './commands/finance/ageing-export';
+export { readAgeing } from './queries/finance/ageing';
+export { upiIntentLink, type UpiPayment } from './finance/upi';
+export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
+// J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
+export { createProject, draftProject } from './commands/projects/create-project';
+export {
+  cancelProject,
+  completeMilestone,
+  completeProject,
+  holdProject,
+  resumeProject,
+} from './commands/projects/move-project';
+export { assignProject } from './commands/projects/assign-project';
+export { cancelForOrder } from './commands/projects/cancel-for-order';
+export { publishProjectTemplate } from './commands/projects/publish-template';
+export {
+  accountProjects,
+  getProject,
+  listProjectFilters,
+  listProjectPeople,
+  listProjects,
+  listProjectTemplates,
+  orderProject,
+  projectListQuery,
+} from './queries/projects/list-projects';
+// J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+export { publishChecklist } from './commands/projects/qc-checklist';
+export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
+// F3 field jobs in the app (docs/03-roadmap-appendix/phase4.md §8.4).
+export { saveSurvey, submitSurvey } from './commands/projects/survey';
+export { addSurveyPhoto, removeSurveyPhoto } from './commands/projects/survey-photos';
+export { signHandover } from './commands/projects/handover-sign';
+export { arriveDispatch } from './commands/inventory/dispatch-arrive';
+export { readJobDispatches } from './queries/inventory/job-dispatches';
+export {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from './queries/projects/field-records';
+export { surveyMachine } from './state-machines/machines/survey';
+export { addCostLine, reverseCostLine } from './commands/projects/cost-lines';
+export { listChecklists, getProjectQc } from './queries/projects/qc-queries';
+export { listContractors, getProjectCosts } from './queries/projects/cost-queries';
+// FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+export { recordStockValuation, reviseStockValuation } from './commands/finance/stock-valuation';
+export {
+  listStockValuationChecks,
+  monthEndOf,
+  readStockValuationHistory,
+} from './queries/finance/stock-valuation';
+// FN6 job costing and project profit (docs/03-roadmap-appendix/phase5.md §8.2).
+export { getJobCost, listJobCosts, readJobCostSummary } from './queries/finance/job-costs';
+export {
+  isGstLedger,
+  marginShareBp,
+  rollupJobCost,
+  rollupJobCosts,
+  voucherTaxableValue,
+  type GroupedJob,
+  type JobCostGroup,
+  type JobCostInput,
+  type JobCostRollup,
+} from './finance/job-cost';
+export { orderSegmentSql } from './queries/sales/order-segment';
+// J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
+export {
+  cancelSlot,
+  confirmSlot,
+  doneSlot,
+  moveSlot,
+  proposeSlot,
+} from './commands/projects/schedule-slots';
+export { saveCrew } from './commands/projects/schedule-crews';
+export {
+  recordUnavailability,
+  removeUnavailability,
+} from './commands/projects/schedule-unavailability';
+export {
+  findScheduleConflicts,
+  suggestSlots,
+  travelMinutes,
+  type SlotSuggestion,
+  type VisitFact,
+} from './projects/schedule';
+export {
+  boardSlotsQuery,
+  checkScheduleVisit,
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleQueue,
+  scheduleQueueQuery,
+  suggestScheduleSlots,
+} from './queries/projects/schedule-board';
+// HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+export { submitFeedback } from './commands/help/submit-feedback';
+export { requestGuide } from './commands/help/request-guide';
+// DP1 privacy rights requests, incidents and the grievance contact
+// (docs/runs/phase7/dp1-privacy-rights.md).
+export {
+  answerPrivacyRequest,
+  erasePrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  privacyRequestDueOn,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from './commands/privacy/requests';
+export {
+  erasedFileCompanies,
+  pendingErasedFiles,
+  purgeErasedFiles,
+} from './commands/privacy/erased-files';
+export {
+  duePrivacyExports,
+  expiredPrivacyExportCompanies,
+  expirePrivacyExports,
+  PRIVACY_EXPORT_CONTENT_TYPE,
+  privacyExportKey,
+  privacyExportRecords,
+  recordPrivacyExport,
+} from './commands/privacy/export';
+export {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from './commands/privacy/incidents';
+export { setPrivacyContact } from './commands/privacy/contact';
+export {
+  buildPrivacyExport,
+  PRIVACY_EXPORT_COLUMNS,
+  type PrivacyExportArchive,
+  type PrivacyExportCopy,
+  type PrivacyExportRecords,
+} from './privacy/export';
+export { zipArchive, type ZipEntry } from './files/zip';
+export { privacyRequestMachine } from './state-machines/machines/privacy-request';
+export {
+  findPrivacySubjects,
+  getPrivacyContact,
+  getPrivacyIncident,
+  getPrivacyRequest,
+  listPrivacyIncidents,
+  listPrivacyRequests,
+  publishedGrievanceContacts,
+} from './queries/privacy/privacy';
+// J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+export {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from './commands/projects/subsidy-flow';
+export {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from './commands/projects/subsidy-gates';
+export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+// RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
+export { exportReport } from './commands/reports/export-report';
+export {
+  readAdRoi,
+  readFulfilment,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readReport,
+  readStockValuationReport,
+  readSubsidyStatus,
+  // RP1b: the job-cost variance and the incentive statements.
+  readIncentiveStatements,
+  readJobCostVariance,
+  readsEveryStatement,
+} from './queries/reports/index';
+// RP1b: the Executive home's margin on jobs and project margins.
+export { homeMargins, homeMarginsGroup, marginsPeriod, readsMargins } from './queries/home/margins';
+// J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+export { bindVisitOffer } from './commands/projects/visit-bind';
+export { bookVisit } from './commands/projects/visit-book';
+export { offerVisit } from './commands/projects/visit-offer';
+export { proposeVisit } from './commands/projects/visit-propose';
+export { remindVisits } from './commands/projects/visit-remind';
+// AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5).
+export { alertLateStep, dismissLateStep } from './commands/projects/sla-alerts';
+export { runOrchestrator, ORCHESTRATOR_PURPOSE, scanEventId } from './ai/orchestrator/run';
+export type { OrchestratorResult, OrchestratorTrigger } from './ai/orchestrator/run';
+export { scanCompany, scanProjects } from './ai/orchestrator/scan';
+export { istDay } from './projects/schedule';
+export type { CompanyScan } from './ai/orchestrator/scan';
+export { listThreadVisitOffers } from './queries/projects/visit-offers';
+export {
+  pickVisitOffers,
+  visitMilestoneValues,
+  visitOfferLine,
+  visitTimeWords,
+} from './projects/visits';
+// J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+export { attachHandoverKit, prepareHandoverKit } from './commands/projects/handover-kit';
+export { renewCmc } from './commands/projects/cmc-renew';
+export { CMC_REMIND_BATCH, remindCmc } from './commands/projects/cmc-remind';
+export { loadHandoverKitForPrint } from './queries/projects/handover-kit-print';
+export {
+  cmcNextReminderOn,
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+  listProjectMilestoneSends,
+} from './queries/projects/handover';
+export { cmcMachine } from './state-machines/machines/cmc';
+export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from './projects/cmc';
+// J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
+export { requestDiscomPack } from './projects/discom-packs';
+export { listDiscomPacks } from './queries/projects/discom-packs';
+export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

@@ -199,6 +199,10 @@ export const API_FIXTURES: Record<
     request: {},
     response: { revoked: true, deviceId: IDS.device },
   },
+  'auth.mobile.push_token': {
+    request: { pushToken: 'fcm-registration-token-of-this-phone' },
+    response: { registered: true },
+  },
   me: {
     response: {
       principal: {
@@ -313,6 +317,18 @@ export const API_FIXTURES: Record<
   'voice.recording.complete': {
     request: { fileId: IDS.audio },
     response: { fileId: IDS.audio, knowledgeFileId: IDS.knowledgeFile, linked: true },
+  },
+  // VC1: a callback heard in a Command session, filed as two readings.
+  'voice.command': {
+    request: {
+      actionType: 'crm.task.create',
+      lead: 'Ramesh Patel',
+      person: 'self',
+      kind: 'callback',
+      date: '2026-12-02',
+      time: '10:00',
+    },
+    response: { outcome: 'filed', groupId: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8d01', choices: 2 },
   },
   'sync.pull': {
     query: { since: 'c_2026-09-26T18:30:00.000000Z_0199a0c4', limit: '500' },
@@ -454,7 +470,7 @@ export const API_FIXTURES: Record<
           spentOn: '2026-09-26',
           amount: '640.00',
           description: 'Diesel for the site visit to Nokha',
-          receiptFileIds: [IDS.receipt],
+          receiptFileId: IDS.receipt,
         },
       ],
     },
@@ -687,10 +703,22 @@ export const API_FIXTURES: Record<
       connectorVersion: '1.3.2',
       tallyVersion: 'TallyPrime 6.1',
       companies: [
-        { name: 'Shakti Supreme 2026-27', lastAlterId: 48214, reachable: true },
-        { name: 'Agro Solar Hub 2026-27', lastAlterId: 9312, reachable: true },
+        {
+          name: 'Shakti Supreme 2026-27',
+          lastAlterId: 48214,
+          reachable: true,
+          tallyLastAlterId: 48230,
+        },
+        {
+          name: 'Agro Solar Hub 2026-27',
+          lastAlterId: 9312,
+          reachable: true,
+          tallyLastAlterId: 9312,
+          problem: 'waiting_on_bos',
+        },
       ],
-      queueDepth: 0,
+      queueDepth: 1,
+      heldRows: 0,
     },
     response: {
       serverTime: '2026-09-27T05:06:40.000Z',
@@ -717,6 +745,9 @@ export const API_FIXTURES: Record<
           asOf: '2026-09-26',
         },
       ],
+      refused: [
+        { kind: 'voucher', guid: tallyGuid(0x1a31), alterId: 48218, field: 'ledgerEntries' },
+      ],
     },
     response: {
       company: 'Shakti Supreme 2026-27',
@@ -731,6 +762,14 @@ export const API_FIXTURES: Record<
       asOf: '2026-09-26T20:30:00.000Z',
       fromDate: '2026-04-01',
       voucherGuids: [tallyGuid(0x1a2b), tallyGuid(0x1a2c), tallyGuid(0x1a30)],
+      ledgerBalances: [
+        {
+          guid: tallyGuid(0x0b01),
+          name: 'Kisan Agro Traders',
+          closingBalance: '-76500.00',
+          asOf: '2026-09-27',
+        },
+      ],
     },
     response: {
       company: 'Shakti Supreme 2026-27',
@@ -750,8 +789,7 @@ export const API_FIXTURES: Record<
   'connector.release': {
     response: {
       version: '1.3.2',
-      minimumVersion: '1.2.0',
-      url: 'https://shaktiprime.com/releases/tally-connector/1.3.2/ShaktiTallyConnector.msi',
+      url: 'https://github.com/techaust/shakti_prime/releases/download/tally-connector-v1.3.2/shakti-tally-connector.exe',
       sha256: 'ab'.repeat(32),
       signature: Buffer.alloc(64, 9).toString('base64'),
       publishedAt: '2026-09-20T09:00:00.000Z',
@@ -933,14 +971,22 @@ export const API_FIXTURES: Record<
       connectors: [
         {
           connectorId: IDS.connector,
+          name: 'Office computer',
           entityId: 1,
           company: 'Shakti Supreme 2026-27',
           connectorVersion: '1.3.2',
+          latestVersion: '1.3.2',
           updateAvailable: false,
+          updateFailed: null,
           lastHeartbeatAt: '2026-09-27T05:05:00.000Z',
           lastBatchAt: '2026-09-27T05:01:12.000Z',
           queueDepth: 0,
+          heldRows: 0,
+          health: 'ok',
           silent: false,
+          reachable: true,
+          lag: 3,
+          problem: null,
         },
       ],
       whatsapp: [

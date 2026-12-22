@@ -33,6 +33,8 @@ import { MeResponse } from './me';
 import {
   MobileRefreshRequest,
   MobileRefreshResponse,
+  MobilePushTokenRequest,
+  MobilePushTokenResponse,
   MobileRevokeRequest,
   MobileRevokeResponse,
   MobileTokenRequest,
@@ -51,6 +53,7 @@ import {
   VoiceTokenRequest,
   VoiceTokenResponse,
 } from './voice';
+import { VoiceCommandProposalDto, VoiceCommandRequest } from '../commands/voice/commands';
 import {
   ExotelCallStatusWebhook,
   ExotelIncomingParams,
@@ -154,7 +157,14 @@ export const API_ENDPOINTS = {
     idempotencyKey: false,
     request: MobileTokenRequest,
     response: MobileTokenResponse,
-    errors: ['validation_failed', 'unauthorized', 'forbidden', 'rate_limited'],
+    // The field app's key pair not set here (F1).
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
   },
   'auth.mobile.refresh': {
     method: 'POST',
@@ -163,7 +173,13 @@ export const API_ENDPOINTS = {
     idempotencyKey: false,
     request: MobileRefreshRequest,
     response: MobileRefreshResponse,
-    errors: ['validation_failed', 'unauthorized', 'forbidden', 'rate_limited'],
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
   },
   'auth.mobile.revoke': {
     method: 'POST',
@@ -172,7 +188,31 @@ export const API_ENDPOINTS = {
     idempotencyKey: false,
     request: MobileRevokeRequest,
     response: MobileRevokeResponse,
-    errors: ['unauthorized', 'rate_limited'],
+    // Every bearer route refuses an old app (`app_update_required`) and a suspended person, and
+    // answers `integration_unavailable` while the field app has no key pair here.
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
+  },
+  // F5: the phone's FCM token for alerts, replaced whenever Firebase changes it.
+  'auth.mobile.push_token': {
+    method: 'POST',
+    path: '/auth/mobile/push-token',
+    auth: 'bearer',
+    idempotencyKey: false,
+    request: MobilePushTokenRequest,
+    response: MobilePushTokenResponse,
+    errors: [
+      'validation_failed',
+      'unauthorized',
+      'forbidden',
+      'rate_limited',
+      'integration_unavailable',
+    ],
   },
   me: {
     method: 'GET',
@@ -180,7 +220,7 @@ export const API_ENDPOINTS = {
     auth: 'bearer',
     idempotencyKey: false,
     response: MeResponse,
-    errors: ['unauthorized', 'rate_limited'],
+    errors: ['unauthorized', 'forbidden', 'rate_limited', 'integration_unavailable'],
   },
   'realtime.token': {
     method: 'POST',
@@ -252,6 +292,16 @@ export const API_ENDPOINTS = {
     response: VoiceRecordingCompleteResponse,
     errors: ['validation_failed', ...AUTHED, 'not_found', 'conflict', 'integration_unavailable'],
   },
+  // VC1: a Command session's spoken request, filed as proposals the person confirms on screen.
+  'voice.command': {
+    method: 'POST',
+    path: '/voice/command',
+    auth: 'bearer',
+    idempotencyKey: true,
+    request: VoiceCommandRequest,
+    response: VoiceCommandProposalDto,
+    errors: ['validation_failed', ...AUTHED, 'conflict', 'integration_unavailable'],
+  },
   'sync.pull': {
     method: 'GET',
     path: '/sync/pull',
@@ -259,7 +309,7 @@ export const API_ENDPOINTS = {
     idempotencyKey: false,
     query: SyncPullQuery,
     response: SyncPullResponse,
-    errors: ['validation_failed', ...AUTHED],
+    errors: ['validation_failed', ...AUTHED, 'integration_unavailable'],
   },
   'sync.push': {
     method: 'POST',
@@ -268,7 +318,7 @@ export const API_ENDPOINTS = {
     idempotencyKey: true,
     request: SyncPushRequest,
     response: SyncPushResponse,
-    errors: ['validation_failed', ...AUTHED, 'conflict'],
+    errors: ['validation_failed', ...AUTHED, 'conflict', 'integration_unavailable'],
   },
   // The web session today; the field app's bearer tokens are accepted once they exist.
   'files.presign': {
@@ -293,7 +343,7 @@ export const API_ENDPOINTS = {
   'attendance.checkIn': {
     method: 'POST',
     path: '/attendance/check-in',
-    auth: 'bearer',
+    auth: 'session_or_bearer',
     idempotencyKey: true,
     request: CheckInRequest,
     response: CheckInResponse,
@@ -302,7 +352,7 @@ export const API_ENDPOINTS = {
   'expenses.create': {
     method: 'POST',
     path: '/expenses',
-    auth: 'bearer',
+    auth: 'session_or_bearer',
     idempotencyKey: true,
     request: CreateExpenseRequest,
     response: CreateExpenseResponse,
@@ -452,11 +502,11 @@ export const API_ENDPOINTS = {
   },
   'connector.release': {
     method: 'GET',
-    path: '/connector/release',
+    path: '/connector/tally/release',
     auth: 'connector_hmac',
     idempotencyKey: false,
     response: ConnectorReleaseResponse,
-    errors: ['unauthorized', 'rate_limited'],
+    errors: ['unauthorized', 'not_found', 'rate_limited'],
   },
   'workers.outbox.publish': {
     method: 'POST',

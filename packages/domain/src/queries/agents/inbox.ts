@@ -5,6 +5,7 @@ import {
   IdSchema,
   INBOX_COUNT_LIMIT,
   InboxItemDto,
+  ORCHESTRATOR_ACTION_TYPES,
   ListInboxInput,
   type InboxCountDto,
   type InboxPageDto,
@@ -21,6 +22,7 @@ import {
 } from '../../ai/action-types';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { crewNames, projectCardFacts } from './orchestrator-cards';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -46,6 +48,18 @@ export function inboxScope(ctx: Ctx): SQL | undefined {
   return hasGrant(perms, 'agents.inbox.act', 'team') && team !== undefined
     ? or(mine, eq(i.teamId, team))
     : mine;
+}
+
+/**
+ * AG2: the alert of a late step is never for the owner it is about (the run file's point 8), so
+ * an alert suggestion about a project the caller runs is left out of their inbox.
+ */
+export function notOwnAlert(ctx: Ctx): SQL {
+  const i = schema.inboxItems;
+  return sql`not (${i.subjectType} = 'project' and exists (
+    select 1 from agent_actions oa join projects op on op.id::text = oa.input_json ->> 'projectId'
+     where oa.id = ${i.agentActionId} and oa.action_type = ${ORCHESTRATOR_ACTION_TYPES.sla}
+       and op.owner_id = ${ctx.principal.id}::uuid))`;
 }
 
 const InboxCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
@@ -76,6 +90,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
       agent: a.agent,
       actionType: a.actionType,
       autonomy: a.autonomy,
+      refusalReason: a.refusalReason,
       input: a.inputJson,
       accountName: sql<string | null>`coalesce(${acc.name}, ${subjectAccount.name})`,
       accountId: sql<string | null>`coalesce(${acc.id}, ${subjectAccount.id})`,
@@ -94,6 +109,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         eq(i.state, 'open'),
         inArray(i.entityId, [...ctx.entityIds]),
         inboxScope(ctx),
+        notOwnAlert(ctx),
         input.subjectId === undefined ? undefined : eq(i.subjectId, input.subjectId),
         input.agent === undefined ? undefined : eq(a.agent, input.agent),
         after === undefined
@@ -135,6 +151,28 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
     ),
   );
   for (const [key, label] of templates) names.set(key, label);
+  // AG2: the crews a visit names, and the project facts of each suggestion about a project.
+  const crews = await crewNames(
+    ctx,
+    typed.flatMap(({ type, proposed }) =>
+      (type?.summary ?? [])
+        .filter((f) => f.kind === 'crew')
+        .map((f) => proposed[f.name])
+        .filter((v): v is string => typeof v === 'string' && IdSchema.safeParse(v).success),
+    ),
+  );
+  for (const [key, label] of crews) names.set(key, label);
+  const projects = await projectCardFacts(
+    ctx,
+    typed
+      .filter(({ row }) => row.item.subjectType === 'project')
+      .map(({ row, proposed }) => ({
+        itemId: row.item.id,
+        projectId: row.item.subjectId,
+        actionType: row.actionType,
+        input: proposed,
+      })),
+  );
   return {
     items: typed.map(({ row: r, type, proposed }) => {
       return InboxItemDto.parse({
@@ -149,6 +187,8 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         subjectName: r.accountName,
         accountId: r.accountId,
         assigneeId: r.item.assigneeId,
+        refusalReason: r.refusalReason,
+        project: projects.get(r.item.id) ?? null,
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),
@@ -204,7 +244,14 @@ export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
   const open = ctx.tx
     .select({ one: sql`1` })
     .from(i)
-    .where(and(eq(i.state, 'open'), inArray(i.entityId, [...ctx.entityIds]), inboxScope(ctx)))
+    .where(
+      and(
+        eq(i.state, 'open'),
+        inArray(i.entityId, [...ctx.entityIds]),
+        inboxScope(ctx),
+        notOwnAlert(ctx),
+      ),
+    )
     .limit(INBOX_COUNT_LIMIT)
     .as('open_items');
   const [row] = await ctx.tx.select({ open: sql<number>`count(*)::int` }).from(open);

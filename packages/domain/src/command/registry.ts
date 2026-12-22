@@ -9,11 +9,19 @@ import {
   rejectInboxItem,
 } from '../commands/agents/inbox';
 import { recordAgentRun } from '../commands/agents/record-run';
+// AU1 promotion, Automatic and demotion.
+import { signOffPromotion } from '../commands/agents/promotion';
+import { checkDemotions, noteReversal } from '../commands/agents/demotion';
 import { recordCopilotNote } from '../commands/agents/notes';
+// AG3
+import { recordChiefBriefing } from '../commands/agents/briefing';
 import { requestCopilotBrief } from '../commands/agents/brief-request';
 import { attachCallTranscript, reserveCallTranscript } from '../commands/calls/call-transcript';
 import { inviteUser } from '../commands/admin/invite-user';
 import { revokeSession } from '../commands/admin/revoke-session';
+// F1 field app foundation.
+import { setFeatureFlag } from '../commands/admin/set-feature-flag';
+import { revokeMobileDevice } from '../commands/field/revoke-device';
 import { setRolePermissions } from '../commands/admin/set-role-permissions';
 import { setUserRoles } from '../commands/admin/set-user-roles';
 import { resetTwoFactor } from '../commands/admin/two-factor-reset';
@@ -149,6 +157,103 @@ import {
 import { archiveItem, createItem, updateItem } from '../commands/catalogue/items';
 import { archiveKit, createKit, updateKit } from '../commands/catalogue/kits';
 import { setPumpCurve } from '../commands/catalogue/pump-curve';
+// J1 projects
+import { assignProject } from '../commands/projects/assign-project';
+import { cancelForOrder } from '../commands/projects/cancel-for-order';
+import { createProject, draftProject } from '../commands/projects/create-project';
+import {
+  cancelProject,
+  completeMilestone,
+  completeProject,
+  holdProject,
+  resumeProject,
+} from '../commands/projects/move-project';
+import { publishProjectTemplate } from '../commands/projects/publish-template';
+// H1 stock ledger
+import {
+  archiveBin,
+  archiveHub,
+  createBin,
+  createHub,
+  updateBin,
+  updateHub,
+} from '../commands/inventory/hubs';
+import { adjustStock, reverseStock, transferStock } from '../commands/inventory/stock';
+// DP1 privacy rights requests, incidents and the grievance contact
+import {
+  answerPrivacyRequest,
+  erasePrivacyRequest,
+  exportPrivacyRequest,
+  logPrivacyRequest,
+  refusePrivacyRequest,
+  startPrivacyRequest,
+} from '../commands/privacy/requests';
+import { purgeErasedFiles } from '../commands/privacy/erased-files';
+import { expirePrivacyExports, recordPrivacyExport } from '../commands/privacy/export';
+import {
+  closePrivacyIncident,
+  notePrivacyIncident,
+  notifyPrivacyIncident,
+  recordPrivacyIncident,
+} from '../commands/privacy/incidents';
+import { setPrivacyContact } from '../commands/privacy/contact';
+// H3 stock counts
+import {
+  cancelStockCount,
+  recordStockCount,
+  recountStockCount,
+  startStockCount,
+  submitStockCount,
+} from '../commands/inventory/counts';
+import { postStockCount } from '../commands/inventory/counts-post';
+// R3 warranty claims
+import {
+  identifyWarrantySerial,
+  raiseWarrantyClaim,
+  raiseWarrantyRma,
+  rejectWarrantyClaim,
+  replaceWarranty,
+  settleWarrantyClaim,
+} from '../commands/inventory/warranty';
+// H2 reservations
+import {
+  extendReservation,
+  moveReservation,
+  releaseReservation,
+} from '../commands/inventory/reservations';
+import { fillBackorders, scanReservations } from '../commands/inventory/reservations-jobs';
+// D2 dispatch, challans and the e-way bill gate
+import {
+  cancelDispatch,
+  createDispatch,
+  deliverDispatch,
+  departDispatch,
+  pickDispatch,
+  readyDispatch,
+  recordEwayBill,
+} from '../commands/inventory/dispatch';
+import { attachChallanPdf, watchEwayBills } from '../commands/inventory/dispatch-jobs';
+// R2 returns and the surplus pool
+import {
+  cancelReturn,
+  createReturn,
+  disposeReturn,
+  receiveReturn,
+  sendReturn,
+  updateReturn,
+} from '../commands/inventory/returns';
+import {
+  logSurplus,
+  reuseSurplus,
+  scrapSurplus,
+  unholdSurplus,
+} from '../commands/inventory/surplus';
+// H4 the stock reports' audited download
+import { exportInventoryReport } from '../commands/inventory/report-export';
+// J8 DCR/ALMM and loan gates on dispatch
+import { setSerialDcrCertificate } from '../commands/inventory/serial-dcr';
+// Q1 labels
+import { printLabels, reprintLabels } from '../commands/inventory/labels';
 import {
   approvePriceList,
   archivePriceList,
@@ -186,9 +291,217 @@ import {
   refreshVoiceToken,
   startVoiceSession,
 } from '../commands/voice/sessions';
+// VC1 Voice Command mode
+import {
+  confirmVoiceCommand,
+  discardVoiceCommand,
+  proposeVoiceCommand,
+} from '../commands/voice/commands';
 import { setContrast } from '../commands/profile/set-contrast';
+// SR1 hardening: a person's own sign-ins
+import { endOwnSession, signOutOwnPhone } from '../commands/profile/sign-ins';
 import { setCompositeRule } from '../commands/tax/set-composite-rule';
 import { setTaxRate } from '../commands/tax/set-tax-rate';
+// U1 vendors and supplier quotes.
+import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
+import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
+import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
+// J3 customer documents and requirements.
+import {
+  fileDocument,
+  setDocumentRequirement,
+  unfileDocument,
+  viewDocument,
+} from '../commands/documents/documents';
+// J7 document collection on WhatsApp.
+import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
+import {
+  maskDocumentIntake,
+  receiveDocumentIntake,
+  scanDocumentIntake,
+} from '../commands/documents/intake';
+import { classifyDocument } from '../commands/documents/classify';
+import { setDocumentTrial } from '../commands/documents/trial';
+import {
+  fileDocumentIntake,
+  rejectDocumentIntake,
+  viewDocumentIntake,
+} from '../commands/documents/queue';
+// TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+import {
+  confirmTallySnapshot,
+  ingestTallyBatch,
+  recordTallyAlert,
+  recordTallyHeartbeat,
+  recordTallySnapshot,
+} from '../commands/tally/ingest';
+import {
+  mapTallyCompany,
+  registerTallyConnector,
+  retireTallyConnectorKey,
+  revokeTallyConnector,
+  rotateTallyConnectorKey,
+  unmapTallyCompany,
+} from '../commands/tally/connectors';
+// G5 Tally restored from a backup: a new reading (docs/runs/phase5/g5-phase5-exit.md, question a).
+import { readTallyCompanyAgain } from '../commands/tally/read-again';
+// TC4 the connector's releases.
+import { publishTallyRelease } from '../commands/tally/releases';
+// U2 purchase orders and goods receipt.
+import {
+  approvePurchaseOrder,
+  cancelPurchaseOrder,
+  closePurchaseOrder,
+  createPurchaseOrder,
+  requestPurchaseOrderPdf,
+  sendPurchaseOrder,
+  updatePurchaseOrder,
+} from '../commands/procurement/orders';
+import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
+import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
+// HR1 people and leave.
+import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  adjustLeave,
+  approveLeave,
+  cancelLeave,
+  rejectLeave,
+  requestLeave,
+} from '../commands/hr/leave';
+import { setHoliday, setLeaveType, setShift } from '../commands/hr/settings';
+// FN1 proformas and payment milestones.
+import {
+  attachProformaPdf,
+  cancelProforma,
+  refreshMilestones,
+  settleCancelledOrder,
+  issueProforma,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  publishPaymentTerms,
+  waiveMilestone,
+  // TC3 reconciliation.
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
+} from '../commands/finance/index';
+// J2 customer loans.
+import { createCustomerLoan } from '../commands/crm/loans-create';
+import { sanctionCustomerLoan } from '../commands/crm/loans-sanction';
+import { disburseCustomerLoan } from '../commands/crm/loans-disburse';
+import { rejectCustomerLoan } from '../commands/crm/loans-reject';
+import { waiveLoanGates } from '../commands/crm/loans-waive';
+import { createLender, updateLender } from '../commands/crm/loans-lenders';
+// J6 QC checklists, inspections and cost lines.
+import { publishChecklist } from '../commands/projects/qc-checklist';
+import { rejectQc, signoffQc, submitQc } from '../commands/projects/qc-inspections';
+import { addCostLine, reverseCostLine } from '../commands/projects/cost-lines';
+// F4 attendance and expense capture.
+import { checkIn, expireAttendanceSelfie, setAttendanceSite } from '../commands/hr/attendance';
+// HR2 attendance review and regularisation.
+import { reviewCheckIns } from '../commands/hr/check-in-reviews';
+import {
+  approveRegularisation,
+  cancelRegularisation,
+  rejectRegularisation,
+  requestRegularisation,
+} from '../commands/hr/regularisations';
+import {
+  createExpenseClaim,
+  submitExpenseClaim,
+  updateExpenseClaim,
+} from '../commands/finance/expenses';
+// FN5 expense approval and reimbursement.
+import {
+  accountsApproveExpenseClaim,
+  managerApproveExpenseClaim,
+  rejectExpenseClaim,
+} from '../commands/finance/expense-approval';
+import {
+  exportExpenseReimbursement,
+  reimburseExpenses,
+} from '../commands/finance/expense-reimburse';
+// FN4 stock valuation reconciliation.
+import { recordStockValuation, reviseStockValuation } from '../commands/finance/stock-valuation';
+// FN3 collections.
+import { sendPaymentReminder } from '../commands/finance/reminders';
+import { exportAgeing } from '../commands/finance/ageing-export';
+// J5 scheduling board.
+import {
+  cancelSlot,
+  confirmSlot,
+  doneSlot,
+  moveSlot,
+  proposeSlot,
+} from '../commands/projects/schedule-slots';
+import { saveCrew } from '../commands/projects/schedule-crews';
+import {
+  recordUnavailability,
+  removeUnavailability,
+} from '../commands/projects/schedule-unavailability';
+// AG2 the Project Orchestrator.
+import { alertLateStep, dismissLateStep } from '../commands/projects/sla-alerts';
+// HP1 in-app help and feedback.
+import { requestGuide } from '../commands/help/request-guide';
+import { submitFeedback } from '../commands/help/submit-feedback';
+// J4 PM Surya Ghar and subsidy gates.
+import {
+  approveSubsidyFeasibility,
+  approveSubsidyRegistration,
+  cancelSubsidy,
+  completeSubsidyInstallation,
+  completeSubsidySurvey,
+  creditSubsidy,
+  deliverSubsidyMaterial,
+  enhanceSubsidyLoad,
+  installSubsidyNetMeter,
+  openSubsidy,
+  sanctionSubsidyLoad,
+  signoffSubsidyQc,
+  signSubsidyAgreement,
+  updateSubsidyApplication,
+} from '../commands/projects/subsidy-flow';
+import {
+  approveSubsidyGate,
+  rejectSubsidyGate,
+  resubmitSubsidyGate,
+  submitSubsidyGate,
+} from '../commands/projects/subsidy-gates';
+// J10 DISCOM packs.
+import { attachDiscomPack, prepareDiscomPack } from '../commands/projects/discom-packs';
+// RP1a the report library.
+import { exportReport } from '../commands/reports/export-report';
+// J9 visit booking.
+import { bindVisitOffer } from '../commands/projects/visit-bind';
+import { bookVisit } from '../commands/projects/visit-book';
+import { offerVisit } from '../commands/projects/visit-offer';
+import { proposeVisit } from '../commands/projects/visit-propose';
+import { remindVisits } from '../commands/projects/visit-remind';
+// J11 handover, warranty and the CMC register.
+import { attachHandoverKit, prepareHandoverKit } from '../commands/projects/handover-kit';
+import { renewCmc } from '../commands/projects/cmc-renew';
+import { remindCmc } from '../commands/projects/cmc-remind';
+// F3 field jobs in the app.
+import { arriveDispatch } from '../commands/inventory/dispatch-arrive';
+import { signHandover } from '../commands/projects/handover-sign';
+import { saveSurvey, submitSurvey } from '../commands/projects/survey';
+import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
+// HR3 incentives.
+import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeIncentiveMonth } from '../commands/hr/incentives-close';
+import {
+  cancelOrderIncentives,
+  copyPartnerIncentive,
+  releaseOrderIncentives,
+  withdrawOrderIncentives,
+} from '../commands/hr/incentives-moves';
+import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
+// HR4 the monthly sheet for the CA.
+import {
+  downloadSalarySheet,
+  issueSalarySheet,
+  recordSalarySheetFile,
+} from '../commands/hr/salary-sheets';
 import type { AnyCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
@@ -283,11 +596,73 @@ export const commands = Object.freeze({
   [startVoiceSession.name]: startVoiceSession,
   [refreshVoiceToken.name]: refreshVoiceToken,
   [recordVoiceSession.name]: recordVoiceSession,
+  // VC1 Voice Command mode
+  [proposeVoiceCommand.name]: proposeVoiceCommand,
+  [confirmVoiceCommand.name]: confirmVoiceCommand,
+  [discardVoiceCommand.name]: discardVoiceCommand,
   [setPrice.name]: setPrice,
   [createPriceList.name]: createPriceList,
   [approvePriceList.name]: approvePriceList,
   [archivePriceList.name]: archivePriceList,
   [createItem.name]: createItem,
+  // H1 stock ledger
+  [createHub.name]: createHub,
+  [updateHub.name]: updateHub,
+  [archiveHub.name]: archiveHub,
+  [createBin.name]: createBin,
+  [updateBin.name]: updateBin,
+  [archiveBin.name]: archiveBin,
+  [transferStock.name]: transferStock,
+  [adjustStock.name]: adjustStock,
+  [reverseStock.name]: reverseStock,
+  // H3 stock counts
+  [startStockCount.name]: startStockCount,
+  [recordStockCount.name]: recordStockCount,
+  [recountStockCount.name]: recountStockCount,
+  [submitStockCount.name]: submitStockCount,
+  [postStockCount.name]: postStockCount,
+  [cancelStockCount.name]: cancelStockCount,
+  // R3 warranty claims
+  [raiseWarrantyClaim.name]: raiseWarrantyClaim,
+  [identifyWarrantySerial.name]: identifyWarrantySerial,
+  [rejectWarrantyClaim.name]: rejectWarrantyClaim,
+  [replaceWarranty.name]: replaceWarranty,
+  [raiseWarrantyRma.name]: raiseWarrantyRma,
+  [settleWarrantyClaim.name]: settleWarrantyClaim,
+  // H2 reservations
+  [extendReservation.name]: extendReservation,
+  [releaseReservation.name]: releaseReservation,
+  [moveReservation.name]: moveReservation,
+  [fillBackorders.name]: fillBackorders,
+  [scanReservations.name]: scanReservations,
+  // D2 dispatch, challans and the e-way bill gate
+  [createDispatch.name]: createDispatch,
+  [pickDispatch.name]: pickDispatch,
+  [readyDispatch.name]: readyDispatch,
+  [recordEwayBill.name]: recordEwayBill,
+  [departDispatch.name]: departDispatch,
+  [deliverDispatch.name]: deliverDispatch,
+  [cancelDispatch.name]: cancelDispatch,
+  [watchEwayBills.name]: watchEwayBills,
+  [attachChallanPdf.name]: attachChallanPdf,
+  // R2 returns and the surplus pool
+  [createReturn.name]: createReturn,
+  [updateReturn.name]: updateReturn,
+  [receiveReturn.name]: receiveReturn,
+  [disposeReturn.name]: disposeReturn,
+  [sendReturn.name]: sendReturn,
+  [cancelReturn.name]: cancelReturn,
+  [logSurplus.name]: logSurplus,
+  [reuseSurplus.name]: reuseSurplus,
+  [unholdSurplus.name]: unholdSurplus,
+  [scrapSurplus.name]: scrapSurplus,
+  // H4 the stock reports' audited download
+  [exportInventoryReport.name]: exportInventoryReport,
+  // J8 DCR/ALMM and loan gates on dispatch (docs/03-roadmap-appendix/phase4.md §8.1).
+  [setSerialDcrCertificate.name]: setSerialDcrCertificate,
+  // Q1 labels
+  [printLabels.name]: printLabels,
+  [reprintLabels.name]: reprintLabels,
   [updateItem.name]: updateItem,
   [archiveItem.name]: archiveItem,
   [createKit.name]: createKit,
@@ -308,6 +683,9 @@ export const commands = Object.freeze({
   [runDeliveryProbe.name]: runDeliveryProbe,
   [setTheme.name]: setTheme,
   [setContrast.name]: setContrast,
+  // SR1 hardening: a person's own sign-ins
+  [endOwnSession.name]: endOwnSession,
+  [signOutOwnPhone.name]: signOutOwnPhone,
   [saveView.name]: saveView,
   [deleteView.name]: deleteView,
   [issueRealtimeToken.name]: issueRealtimeToken,
@@ -356,6 +734,8 @@ export const commands = Object.freeze({
   [setTarget.name]: setTarget,
   [recordAgentRun.name]: recordAgentRun,
   [recordCopilotNote.name]: recordCopilotNote,
+  // AG3
+  [recordChiefBriefing.name]: recordChiefBriefing,
   [requestCopilotBrief.name]: requestCopilotBrief,
   [attachCallTranscript.name]: attachCallTranscript,
   [reserveCallTranscript.name]: reserveCallTranscript,
@@ -391,6 +771,228 @@ export const commands = Object.freeze({
   [setNotificationSettings.name]: setNotificationSettings,
   [subscribePush.name]: subscribePush,
   [unsubscribePush.name]: unsubscribePush,
+  // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3).
+  [createVendor.name]: createVendor,
+  [updateVendor.name]: updateVendor,
+  [archiveVendor.name]: archiveVendor,
+  [setVendorContacts.name]: setVendorContacts,
+  [setItemVendor.name]: setItemVendor,
+  [recordVendorQuote.name]: recordVendorQuote,
+  [withdrawVendorQuote.name]: withdrawVendorQuote,
+  // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
+  [fileDocument.name]: fileDocument,
+  [unfileDocument.name]: unfileDocument,
+  [viewDocument.name]: viewDocument,
+  [setDocumentRequirement.name]: setDocumentRequirement,
+  // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5).
+  [requestDocuments.name]: requestDocuments,
+  [deliverDocumentRequest.name]: deliverDocumentRequest,
+  [receiveDocumentIntake.name]: receiveDocumentIntake,
+  [scanDocumentIntake.name]: scanDocumentIntake,
+  [maskDocumentIntake.name]: maskDocumentIntake,
+  [classifyDocument.name]: classifyDocument,
+  [setDocumentTrial.name]: setDocumentTrial,
+  [fileDocumentIntake.name]: fileDocumentIntake,
+  [rejectDocumentIntake.name]: rejectDocumentIntake,
+  [viewDocumentIntake.name]: viewDocumentIntake,
+  // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3).
+  [ingestTallyBatch.name]: ingestTallyBatch,
+  [recordTallySnapshot.name]: recordTallySnapshot,
+  [confirmTallySnapshot.name]: confirmTallySnapshot,
+  [recordTallyHeartbeat.name]: recordTallyHeartbeat,
+  [recordTallyAlert.name]: recordTallyAlert,
+  [registerTallyConnector.name]: registerTallyConnector,
+  [mapTallyCompany.name]: mapTallyCompany,
+  [unmapTallyCompany.name]: unmapTallyCompany,
+  [rotateTallyConnectorKey.name]: rotateTallyConnectorKey,
+  [retireTallyConnectorKey.name]: retireTallyConnectorKey,
+  [revokeTallyConnector.name]: revokeTallyConnector,
+  [readTallyCompanyAgain.name]: readTallyCompanyAgain,
+  // TC4 the connector's releases
+  [publishTallyRelease.name]: publishTallyRelease,
+  // U2 purchase orders and goods receipt (docs/03-roadmap-appendix/phase3.md §7.2).
+  [createPurchaseOrder.name]: createPurchaseOrder,
+  [updatePurchaseOrder.name]: updatePurchaseOrder,
+  [approvePurchaseOrder.name]: approvePurchaseOrder,
+  [sendPurchaseOrder.name]: sendPurchaseOrder,
+  [cancelPurchaseOrder.name]: cancelPurchaseOrder,
+  [closePurchaseOrder.name]: closePurchaseOrder,
+  [requestPurchaseOrderPdf.name]: requestPurchaseOrderPdf,
+  [postGoodsReceipt.name]: postGoodsReceipt,
+  [reverseGoodsReceipt.name]: reverseGoodsReceipt,
+  [setReorderRule.name]: setReorderRule,
+  [removeReorderRule.name]: removeReorderRule,
+  [draftReorders.name]: draftReorders,
+  // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5).
+  [createEmployee.name]: createEmployee,
+  [updateEmployee.name]: updateEmployee,
+  [deactivateEmployee.name]: deactivateEmployee,
+  [setShift.name]: setShift,
+  [setHoliday.name]: setHoliday,
+  [setLeaveType.name]: setLeaveType,
+  [requestLeave.name]: requestLeave,
+  [approveLeave.name]: approveLeave,
+  [rejectLeave.name]: rejectLeave,
+  [cancelLeave.name]: cancelLeave,
+  [adjustLeave.name]: adjustLeave,
+  // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
+  [issueProforma.name]: issueProforma,
+  [cancelProforma.name]: cancelProforma,
+  [planMilestonesByHand.name]: planMilestonesByHand,
+  [planConfirmedMilestones.name]: planConfirmedMilestones,
+  [waiveMilestone.name]: waiveMilestone,
+  // TC3 reconciliation.
+  [reconcileVouchers.name]: reconcileVouchers,
+  [linkVoucher.name]: linkVoucher,
+  [unlinkVoucher.name]: unlinkVoucher,
+  [publishPaymentTerms.name]: publishPaymentTerms,
+  [attachProformaPdf.name]: attachProformaPdf,
+  [settleCancelledOrder.name]: settleCancelledOrder,
+  [refreshMilestones.name]: refreshMilestones,
+  // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
+  [sendPaymentReminder.name]: sendPaymentReminder,
+  [exportAgeing.name]: exportAgeing,
+  // J1 projects
+  [draftProject.name]: draftProject,
+  [createProject.name]: createProject,
+  [completeMilestone.name]: completeMilestone,
+  [holdProject.name]: holdProject,
+  [resumeProject.name]: resumeProject,
+  [completeProject.name]: completeProject,
+  [cancelProject.name]: cancelProject,
+  [assignProject.name]: assignProject,
+  [publishProjectTemplate.name]: publishProjectTemplate,
+  [cancelForOrder.name]: cancelForOrder,
+  // F1 field app foundation.
+  [setFeatureFlag.name]: setFeatureFlag,
+  [revokeMobileDevice.name]: revokeMobileDevice,
+  // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2).
+  [createCustomerLoan.name]: createCustomerLoan,
+  [sanctionCustomerLoan.name]: sanctionCustomerLoan,
+  [disburseCustomerLoan.name]: disburseCustomerLoan,
+  [rejectCustomerLoan.name]: rejectCustomerLoan,
+  [waiveLoanGates.name]: waiveLoanGates,
+  [createLender.name]: createLender,
+  [updateLender.name]: updateLender,
+  // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
+  [publishChecklist.name]: publishChecklist,
+  [submitQc.name]: submitQc,
+  [signoffQc.name]: signoffQc,
+  [rejectQc.name]: rejectQc,
+  [addCostLine.name]: addCostLine,
+  [reverseCostLine.name]: reverseCostLine,
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
+  [setAttendanceSite.name]: setAttendanceSite,
+  [checkIn.name]: checkIn,
+  [createExpenseClaim.name]: createExpenseClaim,
+  [updateExpenseClaim.name]: updateExpenseClaim,
+  [submitExpenseClaim.name]: submitExpenseClaim,
+  [expireAttendanceSelfie.name]: expireAttendanceSelfie,
+  // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
+  [requestRegularisation.name]: requestRegularisation,
+  [approveRegularisation.name]: approveRegularisation,
+  [rejectRegularisation.name]: rejectRegularisation,
+  [cancelRegularisation.name]: cancelRegularisation,
+  [reviewCheckIns.name]: reviewCheckIns,
+  // FN5 expense approval and reimbursement (docs/03-roadmap-appendix/phase5.md §8.1).
+  [managerApproveExpenseClaim.name]: managerApproveExpenseClaim,
+  [accountsApproveExpenseClaim.name]: accountsApproveExpenseClaim,
+  [rejectExpenseClaim.name]: rejectExpenseClaim,
+  [reimburseExpenses.name]: reimburseExpenses,
+  [exportExpenseReimbursement.name]: exportExpenseReimbursement,
+  // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
+  [recordStockValuation.name]: recordStockValuation,
+  [reviseStockValuation.name]: reviseStockValuation,
+  // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2).
+  [proposeSlot.name]: proposeSlot,
+  [confirmSlot.name]: confirmSlot,
+  [moveSlot.name]: moveSlot,
+  [cancelSlot.name]: cancelSlot,
+  [doneSlot.name]: doneSlot,
+  [saveCrew.name]: saveCrew,
+  [recordUnavailability.name]: recordUnavailability,
+  [removeUnavailability.name]: removeUnavailability,
+  // HP1 in-app help and feedback.
+  [submitFeedback.name]: submitFeedback,
+  [requestGuide.name]: requestGuide,
+  // DP1 privacy rights requests, incidents and the grievance contact
+  [logPrivacyRequest.name]: logPrivacyRequest,
+  [startPrivacyRequest.name]: startPrivacyRequest,
+  [answerPrivacyRequest.name]: answerPrivacyRequest,
+  [refusePrivacyRequest.name]: refusePrivacyRequest,
+  [exportPrivacyRequest.name]: exportPrivacyRequest,
+  [erasePrivacyRequest.name]: erasePrivacyRequest,
+  [recordPrivacyExport.name]: recordPrivacyExport,
+  [expirePrivacyExports.name]: expirePrivacyExports,
+  [purgeErasedFiles.name]: purgeErasedFiles,
+  [recordPrivacyIncident.name]: recordPrivacyIncident,
+  [notifyPrivacyIncident.name]: notifyPrivacyIncident,
+  [notePrivacyIncident.name]: notePrivacyIncident,
+  [closePrivacyIncident.name]: closePrivacyIncident,
+  [setPrivacyContact.name]: setPrivacyContact,
+  // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
+  [openSubsidy.name]: openSubsidy,
+  [updateSubsidyApplication.name]: updateSubsidyApplication,
+  [enhanceSubsidyLoad.name]: enhanceSubsidyLoad,
+  [completeSubsidySurvey.name]: completeSubsidySurvey,
+  [sanctionSubsidyLoad.name]: sanctionSubsidyLoad,
+  [approveSubsidyRegistration.name]: approveSubsidyRegistration,
+  [approveSubsidyFeasibility.name]: approveSubsidyFeasibility,
+  [signSubsidyAgreement.name]: signSubsidyAgreement,
+  [deliverSubsidyMaterial.name]: deliverSubsidyMaterial,
+  [completeSubsidyInstallation.name]: completeSubsidyInstallation,
+  [signoffSubsidyQc.name]: signoffSubsidyQc,
+  [installSubsidyNetMeter.name]: installSubsidyNetMeter,
+  [creditSubsidy.name]: creditSubsidy,
+  [cancelSubsidy.name]: cancelSubsidy,
+  [submitSubsidyGate.name]: submitSubsidyGate,
+  [resubmitSubsidyGate.name]: resubmitSubsidyGate,
+  [approveSubsidyGate.name]: approveSubsidyGate,
+  [rejectSubsidyGate.name]: rejectSubsidyGate,
+  // J10 DISCOM packs (docs/03-roadmap-appendix/phase4.md §8.3).
+  [prepareDiscomPack.name]: prepareDiscomPack,
+  [attachDiscomPack.name]: attachDiscomPack,
+  // RP1a the report library (docs/03-roadmap-appendix/phase6.md §5).
+  [exportReport.name]: exportReport,
+  // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).
+  [bindVisitOffer.name]: bindVisitOffer,
+  [bookVisit.name]: bookVisit,
+  [offerVisit.name]: offerVisit,
+  [proposeVisit.name]: proposeVisit,
+  [remindVisits.name]: remindVisits,
+  // AU1 promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5).
+  [signOffPromotion.name]: signOffPromotion,
+  [checkDemotions.name]: checkDemotions,
+  [noteReversal.name]: noteReversal,
+  // AG2 the Project Orchestrator: a late step's alert and its dismissal.
+  [alertLateStep.name]: alertLateStep,
+  [dismissLateStep.name]: dismissLateStep,
+  // J11 handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1).
+  [prepareHandoverKit.name]: prepareHandoverKit,
+  [attachHandoverKit.name]: attachHandoverKit,
+  [renewCmc.name]: renewCmc,
+  [remindCmc.name]: remindCmc,
+  // F3 field jobs in the app.
+  [saveSurvey.name]: saveSurvey,
+  [submitSurvey.name]: submitSurvey,
+  [addSurveyPhoto.name]: addSurveyPhoto,
+  [removeSurveyPhoto.name]: removeSurveyPhoto,
+  [signHandover.name]: signHandover,
+  [arriveDispatch.name]: arriveDispatch,
+  // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
+  [publishIncentiveRule.name]: publishIncentiveRule,
+  [archiveIncentiveRule.name]: archiveIncentiveRule,
+  [closeIncentiveMonth.name]: closeIncentiveMonth,
+  [releaseOrderIncentives.name]: releaseOrderIncentives,
+  [withdrawOrderIncentives.name]: withdrawOrderIncentives,
+  [cancelOrderIncentives.name]: cancelOrderIncentives,
+  [copyPartnerIncentive.name]: copyPartnerIncentive,
+  [confirmIncentiveMonth.name]: confirmIncentiveMonth,
+  [cancelIncentive.name]: cancelIncentive,
+  // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
+  [issueSalarySheet.name]: issueSalarySheet,
+  [recordSalarySheetFile.name]: recordSalarySheetFile,
+  [downloadSalarySheet.name]: downloadSalarySheet,
 } as const satisfies Record<string, AnyCommand>);
 
 /**

@@ -2,7 +2,7 @@
 
 **Week 6, ROADMAP §2.** Result: **the rendering checks passed on the development laptop (27-09-2026).** A scan of printed labels with a phone and the client's handheld scanner is still to do.
 
-**Status (07-10-2026):** rendering passed; the pixel snapshots of the quotation, the proof page and both labels are built (`apps/web/e2e/print.spec.ts`, light only, in the Linux image); the phone and scanner check waits for the client's printer and label stock (owner: the developer, with the printer supplier). The deployment question below was settled by ADR 0009, accepted by the owner on 29-09-2026: documents render in a Vercel function in `bom1` with `playwright-core` and `@sparticuz/chromium`, measured on the dev deployment before quotes depend on it. Built in P4: in the app on the development laptop (no queue, so the render runs in the process that asked), a company's proof page renders in 1.5 seconds with the browser's launch and 0.8 seconds warm, 78 KB; the render on the dev deployment is still to measure.
+**Status (07-10-2026):** rendering passed; the pixel snapshots of the quotation, the proof page and both labels are built (`apps/web/e2e/print.spec.ts`, light only, in the Linux image); the phone and scanner check waits for the client's printer and label stock (owner: the developer, with the printer supplier). The deployment question below was settled by ADR 0009, accepted by the owner on 29-09-2026, and its host by ADR 0022: documents render on Amplify's compute in Mumbai with `playwright-core` and `@sparticuz/chromium` (`BOS_HOSTING=amplify`), measured in the trial (ND5: a quotation prints) before quotes depend on it. Built in P4: in the app on the development laptop (no queue, so the render runs in the process that asked), a company's proof page renders in 1.5 seconds with the browser's launch and 0.8 seconds warm, 78 KB; the render on Amplify's compute is still to measure.
 
 Run it with `pnpm spike:print` (once per machine first: `pnpm --filter web exec playwright-core install chromium-headless-shell`). The raw numbers are in [results/print.json](results/print.json); the PDFs and PNGs go to `apps/web/.spike-output/print/` (ignored by git).
 
@@ -51,6 +51,19 @@ Windows 11 laptop, Node 24.19, playwright-core 1.63 with `chromium-headless-shel
 
 Where the time goes, for the 1-page quotation: loading the page with the inlined fonts about 0.3 s, Chromium's PDF step about 0.55 s with any font, plus about 0.2 s because Chromium draws the variable Inter font as Type 3 glyphs (it cannot embed a variable font as TrueType). The footer's own copy of the font costs nothing measurable.
 
+J10's pack for the electricity company (`apps/web/scripts/spike/discom-pack-print.ts`): a 10 kWp project of 25 panels with their 25 serials and five documents listed, the net meter's pack (the largest, with both declarations), the four parts on 5 A4 pages and 35 KB, rendered on the lead's Linux cloud VM (02-12-2026, Node 24, playwright-core 1.64 with the headless shell, other builders running): 344 ms cold (the browser launched for it), then 169, 176 and 195 ms warm, inside the render route's 60 s (`maxDuration`).
+
+## The handover kit's print budget (J11)
+`apps/web/scripts/spike/print-handover-kit.ts` (run by hand: `pnpm --filter web exec tsx scripts/spike/print-handover-kit.ts`) prints a PM Surya Ghar kit with 25 warranty cards as the render worker does: a PDF certificate's pages drawn as JPEG pictures at 150 pixels an inch, a photo inlined. Linux x64 on a cloud VM, Node 24.23, Chromium headless shell build 1248; result in `results/print-handover-kit.json`. Times count drawing the certificate pages plus the render; the median of 3 warm runs.
+
+| Kit | Pages | Size | Time |
+|---|---|---|---|
+| No certificate filed | 7 | 42 KB | 0.19 s |
+| A 3-page PDF report and a smooth 12 MP phone photo | 9 | 1.4 MB | 0.60 s |
+| Two 12 MP photos of pure noise (the largest a stored photo gets: photos are kept at 4,096 pixels on the long side at most) | 7 | 12.4 MB | 1.95 s |
+
+Every kit prints well inside the render route's 60 s. The kit's upload limit of 15 MB is above the heaviest two-photo kit; a scanned PDF certificate of many pages could pass it (each page drawn adds its own picture; not measured), and the stored kit is recorded at its own size, since the limit bounds uploads, not the files the worker prints.
+
 ## Against the blueprint and docs/08-design-system.md
 | Expectation | Status |
 |---|---|
@@ -75,7 +88,7 @@ Also to decide:
 - **Long item names** on the 50 × 25 mm label are cut after two lines with an ellipsis.
 
 ## Not verified
-- Rendering on Linux or in a Vercel function; everything above ran on Windows.
+- Rendering on Linux or on Amplify's compute; everything above ran on Windows.
 - The look of pages 2 to 5: the header row is set to repeat and rows are set not to split across pages (`thead` as a table header group, `break-inside: avoid`), but no page image of the PDF was inspected.
 - Printing on paper and on a thermal printer; scanning the codes with a phone.
 - Pixel snapshots of a quotation with several pages.

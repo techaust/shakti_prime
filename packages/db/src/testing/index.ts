@@ -13,17 +13,75 @@ import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
+import { inLetters } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
+export { inLetters, testTag } from './tag';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+// J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
+export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';
+export type { DcrDispatchFixture, DcrDispatchSpec, DcrModuleSpec } from './dcr-fixture';
+// FN3 collections.
+export {
+  dueMilestone,
+  paymentDueTemplate,
+  reminderCustomer,
+  type DueMilestone,
+  type ReminderCustomer,
+} from './reminder-fixture';
 export type { WhatsAppChannelFixture, WhatsAppCustomerFixture } from './whatsapp-fixture';
+// Phones with chosen last digits and GSTINs, unique in a run.
+export { testGstin, testPhoneEnding } from './unique-numbers';
 // W2 media retention.
 export { whatsappMediaMessage, whatsappMediaState } from './whatsapp-media-fixture';
 export type { WhatsAppMediaFixture } from './whatsapp-media-fixture';
+// G3: the registry of restricted reads, which the Phase 3 isolation sweep reads.
+export * from './restricted-reads';
+// DP1b: the privacy coverage fixture (docs/runs/phase7/dp1b-privacy-coverage.md).
+export { privacyRowKey, seedPrivacySharedCustomer, seedPrivacySubjects } from './privacy-subjects';
+export type {
+  PrivacyCustomer,
+  PrivacyEmployee,
+  PrivacyFixtureRows,
+  PrivacySubjectsFixture,
+} from './privacy-subjects';
 /** The seed, so a test can prove a re-run keeps what an Executive changed (docs/05-database.md §9). */
 export { runSeeds };
 export { ALL_ENTITY_IDS } from '../../seeds/entities';
+// G4: a phase's isolation sweep, shared with G3's and G5's.
+export {
+  DEFAULT_ARGUMENT_NAMES,
+  OWN_COMPANY,
+  OWN_CUSTOMER,
+  REFUSED,
+  SWEEP_POOLS,
+  argumentFor,
+  asPrincipalOn,
+  callDefiner,
+  definerShapes,
+  definersNaming,
+  forbiddenFields,
+  isNothing,
+  isPersonOwn,
+  observeTables,
+  ownProject,
+  sweepPrincipals,
+  withoutContextOn,
+  type SweepArgumentNames,
+  type SweepDefinerRow,
+  type SweepDefinerShape,
+  type SweepObserved,
+  type SweepOutcome,
+  type SweepOwnRule,
+  type SweepParam,
+  type SweepPool,
+  type SweepPrincipal,
+  type SweepRecords,
+  type SweepTable,
+} from './sweep';
+// G5: the inventory of Phase 5's objects and the rules the Phase 5 isolation sweep holds them to.
+export * from './phase5';
 export { AGENT_PRINCIPAL_SEED, SYSTEM_PRINCIPAL_SEED } from '../../seeds/principals';
 export { ROLE_SEED, roleId } from '../../seeds/roles';
 export {
@@ -73,8 +131,18 @@ export async function prepareDatabase(): Promise<void> {
   }
   await runMigrations();
   await runSeeds();
-  // The suites write events but never run the publisher. Left pending, they would age past the
-  // readiness limit and turn a later run's readiness check down, so they are marked delivered.
+  // Left pending, the events of an earlier run would age past the readiness limit and turn a
+  // later run's readiness check down.
+  await settleOutbox();
+}
+
+/**
+ * Marks every waiting event delivered; a dead letter stays as it is. The suites' commands write
+ * events but run no publisher, so each file leaves its events waiting, and a publisher run claims
+ * the oldest due events first, a hundred at a time. A test that waits for a run to reach its own
+ * event calls this before writing it, so what earlier files left never stands ahead of it.
+ */
+export async function settleOutbox(): Promise<void> {
   await asMigrator(
     (m) => m`update outbox_events set published_at = now()
               where published_at is null and dead_lettered_at is null`,
@@ -201,7 +269,7 @@ export async function createTestUser(
   options: { status?: string; twoFactorEnabled?: boolean; name?: string } = {},
 ): Promise<TestUser> {
   const id = newId();
-  const email = `user-${id.slice(-12)}@shakti.test`;
+  const email = `user-${inLetters(id.slice(-12))}@shakti.test`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into principals (id, kind, display_name) values (${id}, 'user', ${options.name ?? 'test user'})`;
@@ -214,6 +282,24 @@ export async function createTestUser(
     }),
   );
   return { id, email, entityRoles };
+}
+
+/**
+ * A phone signed in to the field app for the person (`mobile_devices`), as the auth module writes
+ * it, with a random token hash; answers the row's id.
+ */
+export async function createTestMobileDevice(userId: string): Promise<string> {
+  const id = newId();
+  const hash = Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(
+    '',
+  );
+  await asMigrator(
+    (m) => m`insert into mobile_devices (id, user_id, device_id, name, app_version,
+               refresh_token_hash, refresh_family_id, refresh_expires_at, signed_in_at)
+             values (${id}, ${userId}, ${newId()}, 'Galaxy M14', '1.0.0', ${hash}, ${newId()},
+                     now() + interval '30 days', now())`,
+  );
+  return id;
 }
 
 /**
@@ -349,6 +435,8 @@ export const ENTITY_TABLES = [
   'agent_runs',
   'agent_actions',
   'inbox_items',
+  // AU1: a run's masked prompts and answers, read only with audit.read in the company.
+  'agent_run_traces',
   // vault files and their chunks allow entity_id null for the whole group, and are read by
   // sensitivity as well (docs/03-roadmap-appendix/phase1.md §8.4)
   'knowledge_files',
@@ -390,9 +478,211 @@ export const ENTITY_TABLES = [
   // the Caller Co-pilot's briefs and call summaries, a child of the lead, read with it
   // (docs/03-roadmap-appendix/phase2.md §7.3)
   'copilot_notes',
+  // AG3: the Chief of Staff's morning briefing, read with every grant it was made from
+  // (docs/runs/phase6/ag3-chief-of-staff.md point 7)
+  'chief_briefings',
   // a person's own Talk to Shakti sessions, and everyone's to the Executive, read in a request
   // covering every company the session covers (docs/03-roadmap-appendix/phase2.md §7.5)
   'voice_sessions',
+  // VC1: a spoken request's proposals, read only by their own person in a request covering the
+  // proposal's company (docs/03-roadmap-appendix/phase6.md §5)
+  'voice_commands',
+  // U1: the group's vendor master, read acting in any company with inventory.stock.read or
+  // procurement.po.write; supplier quotes, of the group or of one company, read only with
+  // procurement.rate.read (docs/03-roadmap-appendix/phase3.md §6.3)
+  'vendors',
+  'vendor_contacts',
+  'item_vendors',
+  'vendor_quotes',
+  // H1: a company's serials, stock movements and balances, read with inventory.stock.read for the
+  // company; each movement's cost with finance.cost.read (docs/03-roadmap-appendix/phase3.md §5)
+  'serials',
+  'stock_movements',
+  'stock_movement_costs',
+  'stock_balances',
+  // H3: a company's stock counts, read with inventory.stock.read or .move for the company; their
+  // lines only with inventory.stock.adjust, and never the expected quantity, which no request
+  // role selects (docs/03-roadmap-appendix/phase3.md §7.3)
+  'stock_counts',
+  'stock_count_lines',
+  // J3: a company's document requirements, read by every principal acting in it; a customer's
+  // documents, read by documents.read per scope and a sensitive one only with
+  // documents.sensitive.read; an identity document's last four digits, read with its document
+  // and only with documents.sensitive.read (docs/03-roadmap-appendix/phase4.md §6.3)
+  'document_requirements',
+  'documents',
+  'identity_documents',
+  // J7: a project's asks for documents and the documents its customer sent on WhatsApp, read with
+  // the project (projects.read per scope); written by a person who writes the project, and by the
+  // platform's definers (docs/03-roadmap-appendix/phase4.md §7.5)
+  'document_requests',
+  'document_intakes',
+  // AG2: the alert that a project's step ran past its days, read with the project (projects.read
+  // per scope) or by the person it was raised to; written only by its definer and dismissed once
+  // by a person (docs/03-roadmap-appendix/phase6.md §5)
+  'project_sla_alerts',
+  // R3: a company's warranty claims, read with inventory.stock.read or inventory.warranty.write for
+  // the company; their costs with finance.cost.read (docs/03-roadmap-appendix/phase3.md §7.5)
+  'warranty_claims',
+  'warranty_claim_costs',
+  // TC2: a company's Tally mirror, read with finance.read for the company (purchase vouchers with
+  // procurement.rate.read as well) and written only by the connector's definers; the companies
+  // mapped to a connector and their cursors, read by an Executive too
+  // (docs/03-roadmap-appendix/phase5.md §6.3)
+  'tally_connector_companies',
+  'tally_cursors',
+  'tally_vouchers',
+  'tally_purchase_vouchers',
+  'tally_ledgers',
+  'tally_snapshots',
+  'tally_voucher_tombstones',
+  'tally_refused_rows',
+  // U2: a company's reorder rules, purchase orders and goods receipts, read with
+  // inventory.stock.read or procurement.po.write (receipts also with procurement.grn.write); the
+  // rates of their lines only with procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2)
+  'reorder_rules',
+  'purchase_orders',
+  'po_lines',
+  'po_line_rates',
+  'goods_receipts',
+  'goods_receipt_lines',
+  'goods_receipt_line_rates',
+  // HR1: a company's people, read by themselves, by HR, and by the approvers of their leave in
+  // scope; their leave requests and balance movements, read with them; shifts, holidays and leave
+  // types of a company or of the group, read acting in any company (docs/03-roadmap-appendix/phase5.md §5)
+  'employees',
+  'leave_requests',
+  'leave_balances',
+  'shifts',
+  'holidays',
+  'leave_types',
+  // F4: a company's offices and hubs, read acting in it; a person's check-ins and expense claims
+  // with their lines, read by the person, and by HR (check-ins) or the Executive (claims)
+  // (docs/03-roadmap-appendix/phase4.md §8.5)
+  'attendance_sites',
+  'attendance_events',
+  'expense_claims',
+  'expense_lines',
+  // FN5: a company's job costs, read only with finance.cost.read; its monthly reimbursements,
+  // read with finance.payment.write (docs/03-roadmap-appendix/phase5.md §8.1)
+  'job_cost_entries',
+  'expense_reimbursements',
+  // FN6: an order's budget at cost, read only with finance.cost.read (docs/03-roadmap-appendix/
+  // phase5.md §8.2)
+  'job_budgets',
+  // HR2: requests to correct a day and the decisions on check-ins under review, read by the
+  // person, by hr.attendance.read for the company or for the people the caller manages, and by HR
+  // (docs/03-roadmap-appendix/phase5.md §7.4)
+  'regularisations',
+  'attendance_event_reviews',
+  // FN1: an order's proformas, their lines and its payment milestones, read with finance.read over
+  // the order; a company's payment terms, read with finance.read (docs/03-roadmap-appendix/
+  // phase5.md §6.1)
+  'proformas',
+  'proforma_lines',
+  'payment_milestone_templates',
+  'payment_milestones',
+  // TC3: a voucher's links to its order and the payments they made, append-only, read with
+  // finance.read over the order and written only by the reconciliation definers
+  // (docs/03-roadmap-appendix/phase5.md §7.1)
+  'reconciliation_links',
+  'payments',
+  // FN3: a milestone's payment reminders, read with finance.read over the order
+  // (docs/03-roadmap-appendix/phase5.md §7.2)
+  'payment_reminders',
+  // H2: a company's order needs and reservations, read with inventory.stock.read for the company
+  // (docs/03-roadmap-appendix/phase3.md §7.1)
+  'reservation_needs',
+  'reservations',
+  // D2: a company's dispatches, read with inventory.stock.read or inventory.dispatch.write for the
+  // company, or with their order; their lines, picks, serials, packages, challan and e-way bills
+  // read with them (docs/03-roadmap-appendix/phase3.md §8.1)
+  'dispatches',
+  'dispatch_lines',
+  'dispatch_picks',
+  'dispatch_serials',
+  'dispatch_packages',
+  'delivery_challans',
+  'eway_bills',
+  // D2: a transfer's value, a cost: read only with finance.cost.read for the company
+  'dispatch_costs',
+  // R2: a company's returns, read with inventory.stock.read for the company (a supplier return
+  // also with procurement.grn.write), their lines and serials with them; its leftover stock with
+  // inventory.stock.read (docs/03-roadmap-appendix/phase3.md §9.1)
+  'stock_returns',
+  'stock_return_lines',
+  'stock_return_serials',
+  'surplus_pool',
+  // J1: a company's projects, read with projects.read for the company or at `own` scope when the
+  // caller is on one; their steps and people read with them; the company's checklists read by any
+  // holder of projects.read (docs/03-roadmap-appendix/phase4.md §5)
+  'projects',
+  'project_assignments',
+  'project_milestones',
+  'project_flow_templates',
+  // J2: a company's lenders, read by every principal acting in it; a customer's loan, read with
+  // the customer's relationship in the loan's company (docs/03-roadmap-appendix/phase4.md §6.2)
+  'lenders',
+  'customer_loans',
+  // J6: a company's checklists, read by any holder of projects.read; a project's inspections, read
+  // with it; its cost lines, read only with finance.cost.read for the company
+  // (docs/03-roadmap-appendix/phase4.md §7.3)
+  'checklists',
+  'qc_inspections',
+  'project_cost_lines',
+  // F3: a project's survey, its photos and the customer's signature at handover, read with the
+  // project (docs/03-roadmap-appendix/phase4.md §8.4)
+  'surveys',
+  'survey_photos',
+  'project_signatures',
+  // FN4: a company's monthly stock valuation checks, read only with finance.cost.read for the
+  // company (docs/03-roadmap-appendix/phase5.md §7.3)
+  'stock_valuation_checks',
+  // J5: a company's crews, read by any holder of projects.read there; its visits, read with
+  // projects.read for the company, by its schedulers, or by the person on one; time away, read by
+  // the schedulers and the person (docs/03-roadmap-appendix/phase4.md §7.2)
+  'crews',
+  'crew_members',
+  'schedule_slots',
+  'unavailability',
+  // HP1: the feedback people send from the help panel, read with help.feedback.read for the
+  // company (docs/03-roadmap-appendix/phase7.md §4)
+  'help_feedback',
+  // DP1: a company's privacy requests, incidents and grievance contact, read with privacy.read for
+  // the company (docs/runs/phase7/dp1-privacy-rights.md)
+  'privacy_requests',
+  'privacy_incidents',
+  'privacy_contacts',
+  // J4: a PM Surya Ghar project's application, its gates and their history, read with the project
+  // (projects.read for the company, or at `own` scope by a person on it)
+  // (docs/03-roadmap-appendix/phase4.md §7.1)
+  'subsidy_applications',
+  'subsidy_gates',
+  'subsidy_gate_events',
+  // J10: a gate's DISCOM packs, read with the project (projects.read for the company, or at `own`
+  // scope by a person on it) (docs/03-roadmap-appendix/phase4.md §8.3)
+  'discom_packs',
+  // J9: the times the Concierge offered a chat's customer for a visit, read by whoever reads the
+  // chat and by the company's schedulers and project readers (docs/03-roadmap-appendix/phase4.md
+  // §8.2)
+  'visit_offers',
+  // J11: a project's handover and its CMC terms, read with the project (projects.read for the
+  // company, or at `own` scope by a person on it); written only by their definers
+  // (docs/03-roadmap-appendix/phase4.md §9.1)
+  'project_handovers',
+  'cmc_register',
+  // HR3: a company's incentive rules and slabs, read with hr.incentive.manage; its closed months,
+  // read by any reader of a statement; the incentive ledger, append-only, read by its person and by
+  // HR and the Executive (docs/03-roadmap-appendix/phase5.md §8.3)
+  'incentive_rules',
+  'incentive_rule_slabs',
+  'incentive_closes',
+  'incentive_accruals',
+  // HR4: a company's sheets of salary inputs for the CA, their frozen lines and the reimbursement
+  // runs each took, append-only, read with hr.export alone (docs/03-roadmap-appendix/phase5.md §9.1)
+  'salary_sheets',
+  'salary_sheet_lines',
+  'salary_sheet_runs',
 ] as const;
 
 /**
@@ -405,6 +695,9 @@ export const AUTH_TABLES = [
   'auth_accounts',
   'auth_verifications',
   'user_two_factor',
+  // F1: the field app's phones; app_user reads their columns without a secret and signs one out
+  // (mobile-devices.test.ts).
+  'mobile_devices',
 ] as const;
 
 /**
@@ -452,7 +745,37 @@ export const PLATFORM_TABLES = [
  * confirming an order reaches a rule only through the definers of 0117, which check
  * `sales.order.confirm` over the order). Asserted in crm-config.test.ts.
  */
-export const CONFIG_TABLES = ['lead_score_rules', 'commission_rules'] as const;
+export const CONFIG_TABLES = [
+  'lead_score_rules',
+  'commission_rules',
+  // F1: feature flags start empty; read with any context, written with admin.flags.write
+  // (feature-flags.test.ts).
+  'feature_flags',
+  // J7: a company's document settings start empty (in the trial); read with any context in the
+  // company, written by an Executive (document-collection.test.ts).
+  'document_settings',
+] as const;
+
+/**
+ * Tables of no company read only by a holder of a permission, in a request with a company, so
+ * neither the shared loops (readable with any context) nor the entity loops (scoped by company)
+ * apply: H1's hubs and bins, read with inventory.stock.read and written with
+ * inventory.stock.adjust for every company. Asserted in stock-ledger.test.ts.
+ */
+export const PERMISSION_SHARED_TABLES = ['warehouses', 'bins'] as const;
+
+/**
+ * TC2: the Tally connectors, of no company (one serves several), read only by an Executive
+ * (`admin.integrations.write`) in a request with a company, column by column so their sealed keys
+ * stay unread, and written only by the admin definers. Asserted in tally.test.ts.
+ */
+export const CONNECTOR_TABLES = [
+  'tally_connectors',
+  // TC4: the connector's releases and update reports, read the same way and written only by their
+  // definers (tally-releases.test.ts).
+  'tally_connector_releases',
+  'tally_connector_update_reports',
+] as const;
 
 /** Every table under RLS. A new business table is added here and to one of the lists above. */
 export const RLS_TABLES = [...SHARED_TABLES, ...ENTITY_TABLES] as const;

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
-import { insideCallingHours, outsideCallingHours, setServerClock } from './support/clock';
+import { callingHours, setClocks } from './support/clock';
 
 // E1 Channels and dial rules (docs/03-roadmap-appendix/phase2.md §5.2): an Executive records a
 // company's numbers on Settings › Companies, and the screen says plainly when a calling number is
@@ -54,10 +54,14 @@ test.describe('company numbers as an Executive', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Numbers of RCREF' })).toBeVisible();
     const sales = dialog.getByRole('listitem').filter({ hasText: 'Sales calls number' });
-    // A run that stopped half way leaves the number set: take it out of use first.
+    // A run that stopped half way leaves the number set: take it out of use first. The list shows
+    // only once the numbers have loaded, so wait for one of the two before looking: a count taken
+    // while "Loading the numbers." shows reads 0 and leaves the number set (p3-fixes integration).
+    const notSet = sales.getByText('Not set');
     const leftOver = sales.getByRole('button', { name: /out of use/ });
-    if ((await leftOver.count()) > 0) await leftOver.click();
-    await expect(sales.getByText('Not set')).toBeVisible();
+    await expect(notSet.or(leftOver)).toBeVisible();
+    if (await leftOver.isVisible()) await leftOver.click();
+    await expect(notSet).toBeVisible();
 
     // A number outside the 140 series is kept, and the list says every sales call on it fails.
     await sales.getByRole('button', { name: /^Add: Sales calls number/ }).click();
@@ -103,7 +107,7 @@ test.describe('the call plan as a tele-caller', () => {
     page,
     context,
   }) => {
-    await setServerClock(context, insideCallingHours());
+    await setClocks(context, callingHours('inside'));
     const lead = await addLead(page, 'Kamla Devi Jat');
     await openInWorkspace(page, lead);
     const plan = page.getByRole('region', { name: 'How this call would go out' });
@@ -120,7 +124,7 @@ test.describe('the call plan as a tele-caller', () => {
   });
 
   test('lists every rule a call would break outside calling hours', async ({ page, context }) => {
-    await setServerClock(context, outsideCallingHours());
+    await setClocks(context, callingHours('outside'));
     const lead = await addLead(page, 'Bhanwar Lal Gurjar');
     await openInWorkspace(page, lead);
     const plan = page.getByRole('region', { name: 'How this call would go out' });

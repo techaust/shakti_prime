@@ -58,7 +58,13 @@ export const accounts = pgTable(
       'accounts_billing_state_code_check',
       sql`${t.billingStateCode} is null or ${t.billingStateCode} ~ '^[0-9]{2}$'`,
     ),
-    index('accounts_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    // ⌘K search's trigram matches (`app.lead_search_ids()`) stay quick while a lead list imports:
+    // without the pending list (fastupdate), a search never reads a backlog of unmerged rows.
+    index('accounts_name_trgm_idx')
+      .using('gin', t.name.op('gin_trgm_ops'))
+      .with({ fastupdate: false }),
+    // ⌘K search's names that start with the typed text, whatever their case (`app.lead_search_ids()`).
+    index('accounts_name_lower_idx').using('btree', sql`lower(${t.name}) text_pattern_ops`),
     // The customers list pages by name (`listCustomers`).
     index('accounts_name_id_idx').on(t.name, t.id),
     index('accounts_tier_idx').on(t.tierId),
@@ -159,6 +165,12 @@ export const customerSites = pgTable(
     lat: numeric('lat', { precision: 9, scale: 6 }),
     lng: numeric('lng', { precision: 9, scale: 6 }),
     technicalJson: jsonb('technical_json').notNull().default({}),
+    /**
+     * When each field a person edits last changed, and by whom: `{ village: { at, by } }`, kept by
+     * the trigger `customer_sites_stamp_fields` on every update. The field app's sync reads it to
+     * merge an offline edit field by field (F2, ADR 0012); nothing writes it directly.
+     */
+    fieldChangedAt: jsonb('field_changed_at').notNull().default({}),
     ...archivable,
     ...timestamps,
     ...actorsRequired,
@@ -175,7 +187,16 @@ export const customerSites = pgTable(
       'customer_sites_state_code_check',
       sql`${t.stateCode} is null or ${t.stateCode} ~ '^[0-9]{2}$'`,
     ),
-    index('customer_sites_village_trgm_idx').using('gin', t.village.op('gin_trgm_ops')),
+    // ⌘K search's trigram matches (`app.lead_search_ids()`) stay quick while a lead list imports:
+    // without the pending list (fastupdate), a search never reads a backlog of unmerged rows.
+    index('customer_sites_village_trgm_idx')
+      .using('gin', t.village.op('gin_trgm_ops'))
+      .with({ fastupdate: false }),
+    // ⌘K search's villages that start with the typed text, whatever their case.
+    index('customer_sites_village_lower_idx').using(
+      'btree',
+      sql`lower(${t.village}) text_pattern_ops`,
+    ),
     index('customer_sites_account_idx').on(t.accountId),
     // The duplicate search compares villages whatever their case and spacing (`app.match_text()`).
     index('customer_sites_match_village_idx')

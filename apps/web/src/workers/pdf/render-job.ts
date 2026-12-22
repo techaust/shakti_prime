@@ -1,4 +1,11 @@
-import { DomainError, hasGrant, type PdfRenderJob, type Principal } from '@shakti/contracts';
+import {
+  DomainError,
+  hasGrant,
+  PO_PDF_AS_APPROVED,
+  type PdfRenderJob,
+  type Principal,
+  type RenderedFilePurpose,
+} from '@shakti/contracts';
 import {
   executeCommand,
   executeQuery,
@@ -11,9 +18,18 @@ import {
   type Logger,
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
-import { documentType, type RegisteredDocument } from '../../print/documents';
+import {
+  documentType,
+  printLabelSheet,
+  type AttachContext,
+  type DocumentTarget,
+  type LabelsTarget,
+  type LoadContext,
+  type RegisteredDocument,
+} from '../../print/documents';
 import { istDay } from '../../screens/ist';
 import { pageCount, type PrintRenderer } from '../../print/renderer';
+import type { PurchaseOrderMailDeps } from '../procurement-mail';
 
 /** What a render job is given: the worker principal of its company and the runtime's ports. */
 export interface RenderDeps {
@@ -27,6 +43,8 @@ export interface RenderDeps {
   hosted: boolean;
   now?: () => Date;
   logger?: Logger;
+  /** The purchase order mailer's ports (U2); the worker's own when not given (tests give theirs). */
+  mail?: PurchaseOrderMailDeps;
 }
 
 export interface RenderOutcome {
@@ -57,30 +75,118 @@ async function recorded(
   return { outcome: { fileId, pages, bytes: file.size }, retired: false };
 }
 
-/**
- * Renders one document (ADR 0009, docs/03-roadmap-appendix/phase1.md §6.4), as the worker principal of the
- * job's company: its registered type loads it, its template is printed by Chromium, the PDF is
- * stored under its purpose and file id and recorded `ready` with `files.document.record`, then
- * attached to its record where the type has one (a quote's PDF, `sales.quote.pdf.attach`). A job
- * whose file is recorded already answers that file, so a repeated delivery renders nothing. A type
- * no loader prints, or a label sheet, is refused for good (`not_found`); every other failure is
- * retried by the queue and ends as the event's dead letter.
- */
-export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise<RenderOutcome> {
-  const log = deps.logger ?? appLogger;
-  const started = Date.now();
-  if (job.target.kind !== 'document') {
-    throw new DomainError('not_found', 'label sheets are not printed yet', {
-      reason: 'document_type_unknown',
-    });
-  }
-  const target = job.target;
+/** What a job prints: its file's purpose and id, how it prints, and the record it attaches to. */
+interface RenderPlan {
+  purpose: RenderedFilePurpose;
+  fileId: string;
+  /** What the job's log line names besides its file. */
+  logged: Record<string, string | number>;
+  print: (
+    ctx: LoadContext,
+    renderer: () => Promise<PrintRenderer>,
+  ) => Promise<{ pdf: Buffer; fileName: string; logged?: Record<string, string | number> }>;
+  attach?: (fileId: string, ctx: AttachContext) => Promise<void>;
+}
+
+/** A document's plan, by its registered type; a type no loader prints is refused for good. */
+function documentPlan(job: PdfRenderJob, target: DocumentTarget): RenderPlan {
   const registered: RegisteredDocument | undefined = documentType(target.documentType);
   if (registered === undefined) {
     throw new DomainError('not_found', `no loader prints ${target.documentType}`, {
       reason: 'document_type_unknown',
     });
   }
+  const attach = registered.attach;
+  return {
+    purpose: registered.purpose,
+    fileId: registered.fileId(job, target),
+    logged: { documentType: target.documentType },
+    print: async (ctx, renderer) => {
+      const { document, fileName } = await registered.print(target, ctx);
+      const pdf = await (await renderer()).renderPdf(document.html, document.options);
+      return { pdf, fileName };
+    },
+    ...(attach === undefined
+      ? {}
+      : { attach: (fileId: string, ctx: AttachContext) => attach(target, fileId, ctx) }),
+  };
+}
+
+/** A sheet of labels' plan (Q1): one label per page at the stock size, under the sheet's id. */
+function labelsPlan(target: LabelsTarget): RenderPlan {
+  return {
+    purpose: 'label_sheet',
+    fileId: target.sheetId,
+    logged: { labelKind: target.labelKind, size: target.size },
+    print: async (ctx, renderer) => {
+      const sheet = await printLabelSheet(target, ctx);
+      const pdf = await (await renderer()).renderLabel(sheet.html, sheet.size);
+      return { pdf, fileName: sheet.fileName, logged: { labels: sheet.count } };
+    },
+  };
+}
+
+/** A purchase order sent by email (U2): `kind: 'purchase_order_mail'` of `PdfRenderJob`. */
+type PurchaseOrderMailTarget = Extract<PdfRenderJob['target'], { kind: 'purchase_order_mail' }>;
+
+/**
+ * A purchase order sent by email (U2, review R2): its PDF as approved, printed as the document is
+ * (or found stored, as every job's file is), then mailed with the stored file as the last step
+ * (`mailPurchaseOrder`), which never throws for a mail that did not go.
+ */
+function purchaseOrderMailPlan(
+  job: PdfRenderJob,
+  target: PurchaseOrderMailTarget,
+  deps: RenderDeps,
+): RenderPlan {
+  const document = documentPlan(job, {
+    kind: 'document',
+    documentType: 'purchase_order',
+    documentId: target.purchaseOrderId,
+    version: PO_PDF_AS_APPROVED,
+  });
+  return {
+    ...document,
+    logged: { ...document.logged, mail: 1 },
+    attach: async (fileId, ctx) => {
+      const { mailPurchaseOrder, purchaseOrderMailDeps } = await import('../procurement-mail');
+      await mailPurchaseOrder(
+        {
+          eventId: job.eventId,
+          entityId: job.entityId,
+          purchaseOrderId: target.purchaseOrderId,
+          vendorContactId: target.vendorContactId,
+          sentBy: target.sentBy,
+          fileId,
+        },
+        ctx.requestId,
+        deps.mail ?? purchaseOrderMailDeps(ctx.principal, ctx.requestId, ctx.store),
+      );
+    },
+  };
+}
+
+/**
+ * Renders one document or one sheet of labels (ADR 0009, docs/03-roadmap-appendix/phase1.md
+ * §6.4, phase3.md §7.4), or a purchase order sent by email and then mails it (§7.2), as the worker
+ * principal of the job's company: its registered type loads
+ * it, its template is printed by Chromium (A4 for a document, the label stock's size for labels),
+ * the PDF is stored under its purpose and file id and recorded `ready` with
+ * `files.document.record`, then attached to its record where the type has one (a quote's PDF,
+ * `sales.quote.pdf.attach`). A job whose file is recorded already answers that file, so a repeated
+ * delivery renders nothing. A type or label kind no loader prints is refused for good
+ * (`not_found`); every other failure is retried by the queue and ends as the event's dead letter.
+ */
+export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise<RenderOutcome> {
+  const log = deps.logger ?? appLogger;
+  const started = Date.now();
+  const target = job.target;
+  const plan =
+    target.kind === 'document'
+      ? documentPlan(job, target)
+      : target.kind === 'labels'
+        ? labelsPlan(target)
+        : purchaseOrderMailPlan(job, target, deps);
   // Only the worker principal prints: nothing is loaded, rendered or stored for anyone else (the
   // record command refuses them too).
   if (!hasGrant(deps.principal.permissions, 'files.process', 'entity')) {
@@ -90,7 +196,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
     throw new DomainError('forbidden', 'the worker acts for the job’s company alone');
   }
   const scope = { entityIds: [job.entityId], requestId: deps.requestId };
-  const fileId = registered.fileId(job, target);
+  const fileId = plan.fileId;
   const attachTo = {
     principal: deps.principal,
     entityId: job.entityId,
@@ -105,26 +211,27 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
   }
   if (done !== undefined) {
     // A delivery that ran again: the file stands; attaching it again changes nothing.
-    await registered.attach?.(target, fileId, attachTo);
+    await plan.attach?.(fileId, attachTo);
     return done.outcome;
   }
 
   const now = (deps.now ?? (() => new Date()))();
-  const { document, fileName } = await registered.print(target, {
-    principal: deps.principal,
-    entityId: job.entityId,
-    requestId: deps.requestId,
-    store: deps.store,
-    cipher: deps.cipher,
-    today: istDay(now),
-  });
-  const renderer = await deps.renderer();
-  const pdf = await renderer.renderPdf(document.html, document.options);
+  const printed = await plan.print(
+    {
+      principal: deps.principal,
+      entityId: job.entityId,
+      requestId: deps.requestId,
+      store: deps.store,
+      cipher: deps.cipher,
+      today: istDay(now),
+    },
+    deps.renderer,
+  );
 
-  const key = uploadKey(job.entityId, registered.purpose, fileId, 'application/pdf');
-  await deps.store.put(key, pdf, 'application/pdf');
+  const key = uploadKey(job.entityId, plan.purpose, fileId, 'application/pdf');
+  await deps.store.put(key, printed.pdf, 'application/pdf');
   // The store keeps the first bytes put under a key; a delivery that ran again records those.
-  const stored = (await deps.store.get(key)) ?? pdf;
+  const stored = (await deps.store.get(key)) ?? printed.pdf;
   await executeCommand(
     deps.principal,
     scope,
@@ -132,21 +239,22 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
     {
       entityId: job.entityId,
       fileId,
-      purpose: registered.purpose,
+      purpose: plan.purpose,
       bucket: deps.store.bucket,
       key,
-      name: fileName,
+      name: printed.fileName,
       size: stored.length,
       sha256: sha256Hex(stored),
     },
     { hosted: deps.hosted },
   );
-  await registered.attach?.(target, fileId, attachTo);
+  await plan.attach?.(fileId, attachTo);
   const outcome = { fileId, pages: pageCount(stored), bytes: stored.length };
   log.log('info', 'print.rendered', {
     requestId: deps.requestId,
     eventId: job.eventId,
-    documentType: target.documentType,
+    ...plan.logged,
+    ...printed.logged,
     fileId,
     pages: outcome.pages,
     bytes: outcome.bytes,

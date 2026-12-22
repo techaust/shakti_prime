@@ -2,6 +2,7 @@ import {
   ContinueFileCheckInput,
   DomainError,
   FileDto,
+  FilePurposeSchema,
   type FileRejectReason,
   type KnowledgeErrorReason,
   KnowledgeSensitivitySchema,
@@ -37,6 +38,9 @@ async function lockInCompany(
   }
   return row;
 }
+
+/** The purposes whose checks keep the last four digits of each number the masking step hid. */
+const KEEPS_LAST_FOUR: ReadonlySet<string> = new Set(['customer_document', 'whatsapp_media']);
 
 const record = (row: FileRow) => ({
   state: row.status as FileUploadState,
@@ -124,8 +128,23 @@ export const markFileReady = defineCommand({
         sanitising: input.sanitising,
         regionsMasked: input.regionsMasked,
         ...(input.stored.key === row.key ? {} : { originalKey: row.key }),
+        // Only a customer document, and a customer's WhatsApp file, which J7 may file as one,
+        // keep what a filing needs of the numbers the masking step hid.
+        ...(KEEPS_LAST_FOUR.has(row.purpose) && input.lastFour !== undefined
+          ? { lastFour: input.lastFour }
+          : {}),
       },
     });
+    // J7: a customer's WhatsApp file, checked, may answer a request for documents.
+    if (row.purpose === 'whatsapp_media') {
+      ctx.emit({
+        type: 'messaging.media.checked',
+        entityId: row.entityId,
+        aggregateType: 'file',
+        aggregateId: row.id,
+        payload: {},
+      });
+    }
     // A vault upload's vault files are sent to be read now that the upload is usable.
     for (const vault of await vaultFilesWaitingOn(ctx, row)) {
       ctx.emit({
@@ -157,6 +176,16 @@ export const markFileReady = defineCommand({
 });
 
 /**
+ * The purposes whose PDFs are masked one page per delivery: vault files, customer documents (J3)
+ * and a customer's WhatsApp files (J7), which may become customer documents.
+ */
+const PAGED_PURPOSES: ReadonlySet<string> = new Set([
+  'knowledge',
+  'customer_document',
+  'whatsapp_media',
+]);
+
+/**
  * `files.file.continue_check`: a vault PDF is masked one page per delivery (a page takes about half
  * a minute, and a delivery lives for a minute), so after each page the worker sends the file's
  * checks on with this command, which emits `files.file.uploaded` again carrying the pages kept so
@@ -171,7 +200,10 @@ export const continueFileCheck = defineCommand({
   auditFields: ['fileStatus'],
   async handler(ctx, input) {
     const row = await lockInCompany(ctx, input);
-    if (row.purpose !== 'knowledge' || (row.status !== 'scanned' && row.status !== 'not_scanned')) {
+    if (
+      !PAGED_PURPOSES.has(row.purpose) ||
+      (row.status !== 'scanned' && row.status !== 'not_scanned')
+    ) {
       return toFileDto(row);
     }
     // Recorded with the file, in the same transaction as the event: a delivery that finds more
@@ -185,7 +217,7 @@ export const continueFileCheck = defineCommand({
       entityId: row.entityId,
       aggregateType: 'file',
       aggregateId: row.id,
-      payload: { purpose: 'knowledge', maskedPages: input.maskedPages },
+      payload: { purpose: FilePurposeSchema.parse(row.purpose), maskedPages: input.maskedPages },
     });
     ctx.audit({
       aggregateType: 'file',

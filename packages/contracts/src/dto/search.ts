@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { OpportunityStateSchema } from '../crm/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
+// H4: serials in ⌘K (RPT-03)
+import { SerialSearchHitDto } from '../inventory/reports';
 import { QuoteSearchHitDto } from './quote';
 import { OrderSearchHitDto } from './sales-order';
 import { SearchTextSchema } from './search-text';
@@ -54,6 +56,8 @@ export const PaletteSearchDto = z
     quotes: z.array(QuoteSearchHitDto),
     /** Orders by their number (RPT-03). */
     orders: z.array(OrderSearchHitDto),
+    /** H4: serials by their last characters (RPT-03), for whoever opens the serial page. */
+    serials: z.array(SerialSearchHitDto),
     people: z.array(PersonSearchHitDto),
   })
   .strict();

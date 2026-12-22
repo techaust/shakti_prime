@@ -13,14 +13,14 @@ import { IdSchema } from '../ids';
 export const PercentSchema = z
   .string()
   .regex(/^\d{1,3}\.\d{2}$/)
-  .refine((value) => Number(value) <= 100, { message: 'percentage above 100' });
+  .refine((value) => Number(value) <= 100, { error: 'percentage above 100' });
 export type Percent = z.infer<typeof PercentSchema>;
 
 /** A quantity as `numeric(12,3)` returns it: up to three decimals, above zero. */
 export const QuantitySchema = z
   .string()
   .regex(/^\d{1,9}(\.\d{1,3})?$/)
-  .refine((value) => Number(value) > 0, { message: 'quantity must be above zero' });
+  .refine((value) => Number(value) > 0, { error: 'quantity must be above zero' });
 export type Quantity = z.infer<typeof QuantitySchema>;
 
 /** A calendar date as Postgres `date` returns it. */

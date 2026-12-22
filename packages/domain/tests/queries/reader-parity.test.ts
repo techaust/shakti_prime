@@ -1,6 +1,8 @@
-import { newId, type Principal, type RoleKey } from '@shakti/contracts';
+import { INVENTORY_HOME_FIGURES, newId, type Principal, type RoleKey } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
+  asMigrator,
+  asPrincipal,
   closeDb,
   createTestPrincipal,
   PIPELINE_SEED,
@@ -10,16 +12,47 @@ import {
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { removeAskData, seedAskData, type AskData } from '../fixtures/ask-data';
+import { serialOf, stockFixture } from '../stock/stock-fixture';
+import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { executeQuery } from '../../src/command/execute';
+import { readTallyConnector } from '../../src/commands/tally/connectors';
+import {
+  findTallyConnector,
+  listHeldTallySnapshots,
+  listHeldTallyVouchers,
+  listTallyConnectors,
+  readTallyConnectorAlerts,
+  readTallyConnectorHealth,
+  readTallyCursor,
+} from '../../src/queries/tally/connector';
+import { listTallyReleases, readLatestTallyRelease } from '../../src/queries/tally/releases';
+import { runCommand } from '../../src/command/run-command';
+import { adjustStock } from '../../src/commands/inventory/stock';
+import { labelPayload } from '../../src/labels/payload';
+import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+// AU1 the promotion report
+import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadShadowReport } from '../../src/queries/agents/shadow-report';
+import { listAgentRuns, readAgentRunTrace } from '../../src/queries/agents/runs';
 import { loadConciergeDraft, loadConciergeReport } from '../../src/queries/agents/concierge';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
 // G2 shadow review pack
-import { loadConciergeSample, loadCopilotSample } from '../../src/queries/agents/shadow-pack';
+import {
+  loadConciergeSample,
+  loadCopilotSample,
+  loadOrchestratorSample,
+  loadOrchestratorShadowReport,
+  loadSizingSample,
+  loadSizingShadowReport,
+} from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readBriefingCard } from '../../src/queries/agents/briefing-card';
+import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
+import { readSizingFacts, readSizingGate } from '../../src/ai/sizing/read-facts';
+import { loadQuoteSuggestion } from '../../src/queries/agents/quote-suggestion';
 import { fakeEmbedding } from '../../src/ai/transport';
 import {
   approvedPlaybook,
@@ -47,11 +80,53 @@ import {
 } from '../../src/queries/notifications/settings';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { listUsers, listUserSessions } from '../../src/queries/admin/list-users';
+// F1 field app foundation.
+import { listMobileDevices } from '../../src/queries/field/devices';
+import { readFeatureFlags } from '../../src/queries/field/feature-flags';
+// F3: the deliveries of the caller's own jobs.
+import { readJobDispatches } from '../../src/queries/inventory/job-dispatches';
+import {
+  readArrivalRecord,
+  readHandoverSignature,
+  readPhotoCaptures,
+  readProjectSurvey,
+} from '../../src/queries/projects/field-records';
+import { fieldAppProfile } from '../../src/queries/field/me';
 import { getRoleGrants, listRoles } from '../../src/queries/admin/roles';
 import { searchPeople } from '../../src/queries/admin/search-people';
 import { listAuditPeople, queryAudit } from '../../src/queries/audit/query-audit';
 import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue-queries';
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
+// VC1 Voice Command mode.
+import { listVoiceCommands } from '../../src/queries/voice/commands';
+// U1 vendors and supplier quotes.
+import {
+  getVendor,
+  listVendors,
+  readQuoteComparison,
+} from '../../src/queries/procurement/vendor-queries';
+// J3 customer documents and requirements.
+import {
+  listCustomerDocuments,
+  listDocumentRequirements,
+  missingDocuments,
+  readDocument,
+} from '../../src/queries/documents/documents';
+// J7 document collection on WhatsApp.
+import {
+  listDocumentQueue,
+  readDocumentSettings,
+  readProjectDocumentAsks,
+} from '../../src/queries/documents/queue';
+// U2 purchase orders and goods receipt.
+import {
+  getPurchaseOrder,
+  getPurchaseOrderPdf,
+  getReceiveGoods,
+  listGoodsReceipts,
+  listPurchaseOrders,
+  listReorderRules,
+} from '../../src/queries/procurement/order-queries';
 import { listSizingPumps } from '../../src/queries/catalogue/list-sizing-pumps';
 import {
   dialNumber,
@@ -100,6 +175,13 @@ import {
   listImportTemplates,
 } from '../../src/queries/imports/import-queries';
 import { readEntityBankDetails, readSealedBankDetails } from '../../src/queries/org/bank-details';
+import {
+  getOrderLoans,
+  listAccountLoans,
+  listLenders,
+  orderLoanGate,
+  readCustomerLoan,
+} from '../../src/queries/crm/loans';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
 import { listEntityChannels } from '../../src/queries/org/list-channels';
@@ -113,6 +195,10 @@ import { readOutboxHealth } from '../../src/queries/platform/outbox-health';
 import { readScheduledJobs } from '../../src/queries/platform/scheduled-jobs';
 import { readWebhookHealth } from '../../src/queries/platform/webhook-health';
 import { readAlertCounts } from '../../src/queries/platform/alert-counts';
+// G4: the Phase 4 alerts' counts.
+import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
+import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
+import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
 import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
@@ -123,6 +209,67 @@ import {
   searchQuotes,
 } from '../../src/queries/sales/list-quotes';
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
+// H1 stock ledger
+import { listHubs } from '../../src/queries/inventory/hubs';
+// F4 expense capture
+import { getMyExpenses } from '../../src/queries/finance/expenses';
+import {
+  listExpenseClaims,
+  listExpenseReimbursements,
+  previewExpenseReimbursement,
+  readExpenseClaim,
+} from '../../src/queries/finance/expense-approval';
+// HR1 people and leave
+import {
+  getEmployee,
+  getHrChoices,
+  getLeaveScreen,
+  listEmployees,
+  listHolidays,
+  listLeaveTypes,
+  listShifts,
+} from '../../src/queries/hr/hr';
+// HR2 attendance review
+import {
+  listAttendanceSites,
+  listCheckInsToReview,
+  listRegularisations,
+  readMyAttendanceMonth,
+  readTeamAttendanceDay,
+  readTeamAttendanceMonth,
+} from '../../src/queries/hr/attendance';
+// Q1 labels
+import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
+import {
+  getSerial,
+  getStockCard,
+  listStockBalances,
+  readStockValuation,
+} from '../../src/queries/inventory/stock';
+// H3 stock counts
+import {
+  getStockCountReview,
+  getStockCountSheet,
+  listStockCounts,
+} from '../../src/queries/inventory/counts';
+// R3 warranty claims
+import {
+  getWarrantyClaim,
+  listClaimSerials,
+  listWarrantyClaims,
+  readWarrantyClaimCosts,
+} from '../../src/queries/inventory/warranty';
+// H2 reservations and availability
+import { readLineAvailability } from '../../src/queries/inventory/availability';
+// DP1 privacy rights
+import {
+  getPrivacyContact,
+  getPrivacyIncident,
+  getPrivacyRequest,
+  listPrivacyIncidents,
+  listPrivacyRequests,
+} from '../../src/queries/privacy/privacy';
+import { listItemBackorders, listReservations } from '../../src/queries/inventory/reservations';
 import {
   accountSalesOrders,
   getSalesOrder,
@@ -132,15 +279,105 @@ import {
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
 import { loadQuoteBuilder, previewQuote } from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
+// FN1 proformas and payment milestones.
+import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
+import {
+  searchReconTargets,
+  listLinkedVouchers,
+  listReconQueue,
+} from '../../src/queries/finance/reconciliation';
+// HR3 incentives
+import {
+  listIncentiveMonth,
+  listIncentiveMonths,
+  listIncentiveRules,
+  readIncentiveStatement,
+} from '../../src/queries/hr/incentives';
+// HR4 the monthly sheet for the CA
+import {
+  checkSalarySheetMonth,
+  listSalarySheets,
+  listSalarySheetVersions,
+  readSalarySheet,
+  readSalarySheetContent,
+} from '../../src/queries/hr/salary-sheets';
+import {
+  listStockValuationChecks,
+  readStockValuationHistory,
+} from '../../src/queries/finance/stock-valuation';
+// FN6 job costing.
+import { getJobCost, listJobCosts, readJobCostSummary } from '../../src/queries/finance/job-costs';
+// FN3 collections.
+import { listOrderReminders, readDueReminders } from '../../src/queries/finance/reminders';
+import { readAgeing } from '../../src/queries/finance/ageing';
+import { loadProformaForPrint } from '../../src/queries/finance/proforma-print';
+// D2 dispatch
+import {
+  listDispatches,
+  listLapsingDispatches,
+  listOrderDispatches,
+  readDispatchSheet,
+  resolveDispatchScan,
+} from '../../src/queries/inventory/dispatch';
+import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+// R2 returns and leftover stock
+import {
+  listReturns,
+  listSurplus,
+  listSurplusSuggestions,
+  readReturnSheet,
+  readReturnSource,
+} from '../../src/queries/inventory/returns';
+// G3: the Phase 3 alerts' counts, the workers principal's only (the ledger check runs on app_user).
+import { readStockAlertCounts } from '../../src/queries/platform/stock-alert-counts';
+// H4 the Inventory home, the stock reports and serials in ⌘K
+import { readInventoryHome } from '../../src/queries/inventory/home';
+import {
+  readBackorders,
+  readMovements,
+  readPurchaseOrderReport,
+  readStockAgeing,
+  readStockOnHand,
+} from '../../src/queries/inventory/reports';
+import { searchSerials } from '../../src/queries/inventory/serial-search';
+import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
+import {
+  cmcRegisterCounts,
+  getProjectHandover,
+  listCmcRegister,
+  listProjectMilestoneSends,
+} from '../../src/queries/projects/handover';
+// J8: the dispatch sheet's Gates section.
+import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
+import { listOwnSignIns } from '../../src/queries/profile/sign-ins';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 import {
+  homeAgents,
   homeCaller,
+  homeCash,
   homeCredit,
   homePipeline,
   homeResponseTimes,
   homeSales,
+  homeSalesBySegment,
+  homeSlas,
 } from '../../src/queries/home/home';
+// RP1a the report library.
+import {
+  readAdRoi,
+  readFulfilment,
+  readFunnel,
+  readLoanStatus,
+  readProjectCycle,
+  readQuoteToOrder,
+  readReport,
+  readStockValuationReport,
+  readSubsidyStatus,
+} from '../../src/queries/reports/index';
+// RP1b margins, job-cost variance and incentive statements.
+import { homeMargins, homeMarginsGroup } from '../../src/queries/home/margins';
+import { readIncentiveStatements, readJobCostVariance } from '../../src/queries/reports/index';
 import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
 import {
   listAccountThreads,
@@ -157,6 +394,38 @@ import {
 } from '../../src/queries/messaging/milestones';
 import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 import { readScreenPop } from '../../src/queries/calls/screen-pop';
+// J1 projects
+import {
+  accountProjects,
+  getProject,
+  listProjectFilters,
+  listProjectPeople,
+  listProjects,
+  listProjectTemplates,
+  orderProject,
+} from '../../src/queries/projects/list-projects';
+// J6 QC and cost lines
+import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
+import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
+// J5 scheduling board
+import {
+  checkScheduleVisit,
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleQueue,
+  suggestScheduleSlots,
+} from '../../src/queries/projects/schedule-board';
+// J4 PM Surya Ghar and subsidy gates
+import {
+  getSubsidyFlow,
+  listSubsidyQueue,
+  readSubsidyFlow,
+} from '../../src/queries/projects/subsidy';
+import { listThreadVisitOffers } from '../../src/queries/projects/visit-offers';
+// J10 DISCOM packs
+import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
+import { loadDiscomPackForPrint } from '../../src/queries/projects/discom-pack-print';
 
 /** A ringing call as the key-value store holds it, the same for both pools (T4's screen-pop). */
 const RINGING = {
@@ -170,11 +439,54 @@ const RINGING = {
 /** Ask's seeded records (an item with its cost side, a vault file, two rules), for its reads. */
 let askData: AskData;
 
+/** J9: a chat of company 1 holding two offered times, for the read of its visit offers. */
+const VISIT_CHAT = newId();
+
+/** A serial of company 1 in a storage bin, for the labels' reads (Q1). */
+const labelled = { serialId: '', binId: '' };
+
 beforeAll(async () => {
-  askData = await seedAskData((await createTestPrincipal('executive')).id);
+  const exec = await createTestPrincipal('executive');
+  askData = await seedAskData(exec.id);
+  const f = await stockFixture(exec.id);
+  const serialNo = `RP-${f.tag}`;
+  await asPrincipal({ ...exec, entityIds: [1] }, (context) =>
+    runCommand(
+      adjustStock,
+      { context, audit, outbox },
+      {
+        entityId: 1,
+        itemId: f.pump,
+        binId: f.binA,
+        adjustment: 'gain',
+        serialNos: [serialNo],
+        note: 'Reader parity stock',
+      },
+    ),
+  );
+  const serial = await serialOf(f.pump, serialNo);
+  if (serial === undefined) throw new Error('the serial was not made');
+  labelled.serialId = serial.id;
+  labelled.binId = f.binA;
+  // J9: two times offered on a chat of company 1, so both pools have rows to answer, and to hide
+  // from the callers who read neither the chat nor the company's projects. Ids only: the triggers
+  // are off for the fixture, as no chat or project of its own is needed.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const position of [1, 2]) {
+        await tx`insert into visit_offers (id, entity_id, thread_id, project_id, milestone_id, batch_id,
+                   position, engineer_id, starts_at, ends_at, expires_at, created_by)
+          values (${newId()}, 1, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${VISIT_CHAT}, ${position},
+                  ${exec.id}, '2099-01-06T04:00:00Z', '2099-01-06T06:00:00Z', '2099-01-07T00:00:00Z',
+                  ${exec.id})`;
+      }
+    }),
+  );
 });
 
 afterAll(async () => {
+  await asMigrator((m) => m`delete from visit_offers where thread_id = ${VISIT_CHAT}`);
   await removeAskData();
   await closeDb();
 });
@@ -197,9 +509,22 @@ const CIPHER = envelopeCipher(localKeyProvider(randomBytes(32).toString('base64'
 /** The moment the quote reads are asked at, so both pools judge validity alike. */
 const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
 
+/** R3: a claim and a customer no company has, the same on both pools. */
+const NO_CLAIM = newId();
+const NO_CUSTOMER = newId();
+
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
   listUserSessions: (ctx) => listUserSessions(ctx, { userId: ctx.principal.id }),
+  // F1: a person's phones and the feature flags.
+  listMobileDevices: (ctx) => listMobileDevices(ctx, { userId: ctx.principal.id }),
+  readFeatureFlags: (ctx) => readFeatureFlags(ctx),
+  // F3: the deliveries of the caller's own jobs (a project no one is on reads none).
+  readJobDispatches: (ctx) => readJobDispatches(ctx.tx, [newId()]),
+  readProjectSurvey: (ctx) => readProjectSurvey(ctx, { entityId: 1, projectId: newId() }),
+  readHandoverSignature: (ctx) => readHandoverSignature(ctx, { entityId: 1, projectId: newId() }),
+  readPhotoCaptures: (ctx) => readPhotoCaptures(ctx, { entityId: 1, fileIds: [newId()] }),
+  readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: 1, dispatchId: newId() }),
   searchPeople: (ctx) => searchPeople(ctx, { q: 'kum' }),
   listRoles: (ctx) => listRoles(ctx),
   getRoleGrants: (ctx) => getRoleGrants(ctx, { roleKey: 'tele_caller_cc' }),
@@ -210,6 +535,22 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listKits: (ctx) => listKits(ctx, { limit: 20, includeArchived: true }),
   getItem: (ctx) => getItem(ctx, { itemId: newId() }),
   getKit: (ctx) => getKit(ctx, { kitId: newId() }),
+  // U1: the vendor list, and a vendor sheet asked for a vendor that does not exist.
+  listVendors: (ctx) => listVendors(ctx, { limit: 20, includeArchived: true }),
+  getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
+  // VC1: the person's open spoken proposals.
+  listVoiceCommands: (ctx) => listVoiceCommands(ctx, {}),
+  // The comparison of company 1, judged on one day on both pools (review L11).
+  readQuoteComparison: (ctx) => readQuoteComparison(ctx, { entityId: 1 }, QUOTES_AT),
+  // J3: a customer's documents, one document and the company's requirements.
+  listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
+  readDocument: (ctx) => readDocument(ctx.tx, newId()),
+  // J7: the documents waiting for a person and a project's asks.
+  listDocumentQueue: (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
+  readProjectDocumentAsks: (ctx) =>
+    readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
+  readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
+  listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
@@ -258,12 +599,19 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readWebhookHealth: (ctx) => readWebhookHealth(ctx),
   // The hourly jobs check's counts for the Phase 2 alerts (G2), the workers principal's only.
   readAlertCounts: (ctx) => readAlertCounts(ctx),
+  // G4: the counts for the Phase 4 alerts, the workers principal's only.
+  readFieldAlertCounts: (ctx) => readFieldAlertCounts(new Date('2026-09-29T00:00:00Z'))(ctx),
+  // The hourly jobs check's counts for the Phase 5 alerts (G5), the workers principal's only.
+  readFinanceAlertCounts: (ctx) => readFinanceAlertCounts(ctx),
+  readTallyConnectorStretches: (ctx) => readTallyConnectorStretches(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),
   readTaxSettings: (ctx) => readTaxSettings(ctx),
   listSavedViews: (ctx) => listSavedViews(ctx, { screen: 'leads' }),
+  // SR1 hardening: a person's own sign-ins
+  listOwnSignIns: (ctx) => listOwnSignIns(ctx, undefined, new Date()),
   getFile: (ctx) => getFile(ctx, newId()),
   getStoredFile: (ctx) => getStoredFile(ctx, newId()),
   listCompanyFiles: (ctx) => listCompanyFiles(ctx, ['entity_logo', 'letterhead']),
@@ -278,6 +626,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
+  // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
+  readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
+  readChiefFacts: (ctx) => readChiefFacts(ctx, { entityId: 1, now: new Date(NOW) }),
+  // AU1 the promotion report.
+  loadPromotionReport: (ctx) => loadPromotionReport(ctx, { entityId: 1 }, { now: new Date(NOW) }),
+  // G6: the runs and a run's trace.
+  listAgentRuns: (ctx) => listAgentRuns(ctx, { entityId: 1, limit: 20 }),
+  readAgentRunTrace: (ctx) => readAgentRunTrace(ctx, { entityId: 1, runId: newId() }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
@@ -293,6 +649,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     loadConciergeSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   loadCopilotSample: (ctx) =>
     loadCopilotSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  // G6: the Sizing & Quote agent's and the Orchestrator's shadow figures and samples.
+  loadSizingShadowReport: (ctx) =>
+    loadSizingShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  loadSizingSample: (ctx) =>
+    loadSizingSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  loadOrchestratorShadowReport: (ctx) =>
+    loadOrchestratorShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
+  loadOrchestratorSample: (ctx) =>
+    loadOrchestratorSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
   readTriageFacts: (ctx) =>
     readTriageFacts(
@@ -300,6 +665,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { entityId: 1, opportunityId: newId(), existingCustomer: false },
       new Date(NOW),
     ),
+  // AG1: the Sizing & Quote agent's gate and facts of a sized lead, and its suggested quote.
+  loadQuoteSuggestion: (ctx) =>
+    loadQuoteSuggestion(ctx, { entityId: 1, itemId: newId() }, new Date(NOW)),
+  readSizingGate: (ctx) =>
+    readSizingGate(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }),
+  readSizingFacts: (ctx) =>
+    readSizingFacts(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }, new Date(NOW)),
   listKnowledgeFiles: (ctx) => listKnowledgeFiles(ctx, {}),
   getKnowledgeFile: (ctx) => getKnowledgeFile(ctx, newId()),
   searchKnowledge: (ctx) => searchKnowledge(ctx, fakeEmbedding('solar pump care')),
@@ -319,6 +691,86 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadQuoteBuilder: (ctx) =>
     loadQuoteBuilder(ctx, { entityId: 1, opportunityId: newId() }, QUOTES_AT),
   loadQuoteForPrint: (ctx) => loadQuoteForPrint(ctx, newId()),
+  // FN1: an order's Payments tab, a company's payment terms and a proforma's print loader.
+  readOrderPayments: (ctx) => readOrderPayments(ctx, { entityId: 1, orderId: newId() }),
+  listPaymentTerms: (ctx) => listPaymentTerms(ctx, { entityId: 1 }),
+  // FN4: a company's stock valuation checks, with finance.cost.read only.
+  listStockValuationChecks: (ctx) => listStockValuationChecks(ctx, { entityId: 1 }),
+  readStockValuationHistory: (ctx) =>
+    readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
+  // FN6 job costing: a fixed period, so both pools read the same jobs whatever the day.
+  listJobCosts: (ctx) => listJobCosts(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }),
+  getJobCost: (ctx) => getJobCost(ctx, { entityId: 1, orderId: newId() }),
+  readJobCostSummary: (ctx) =>
+    readJobCostSummary(ctx, { by: 'segment', from: '2026-01-01', to: '2026-12-31' }),
+  loadProformaForPrint: (ctx) => loadProformaForPrint(ctx, newId()),
+  // D2: the dispatch list, its lapsing e-way bills, the sheet, the order's tab and the challan's
+  // print loader.
+  listDispatches: (ctx) => listDispatches(ctx, { entityId: 1, view: 'to_pick', limit: 20 }),
+  listLapsingDispatches: (ctx) => listLapsingDispatches(ctx, { entityId: 1 }, new Date(NOW)),
+  readDispatchSheet: (ctx) => readDispatchSheet(ctx, { entityId: 1, dispatchId: newId() }),
+  // H4: the home's every figure, each report's first page, and serials by their last characters.
+  readInventoryHome: (ctx) =>
+    readInventoryHome(ctx, { entityId: 1, figures: [...INVENTORY_HOME_FIGURES] }, new Date(NOW)),
+  readStockOnHand: (ctx) => readStockOnHand(ctx, { entityId: 1, belowReorder: true }),
+  readMovements: (ctx) =>
+    readMovements(ctx, { entityId: 1, from: '2026-01-01', to: '2026-12-31' }, new Date(NOW)),
+  readStockAgeing: (ctx) => readStockAgeing(ctx, { entityId: 1, limit: 20 }, new Date(NOW)),
+  readBackorders: (ctx) => readBackorders(ctx, { entityId: 1 }),
+  readPurchaseOrderReport: (ctx) =>
+    readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
+  searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
+  readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
+  listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
+  loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
+  // R2: the returns list and sheet, a return's dispatch or receipt, leftover stock and the
+  // leftovers suggested for a dispatch's items.
+  listReturns: (ctx) => listReturns(ctx, { entityId: 1, view: 'open', limit: 20 }),
+  readReturnSheet: (ctx) => readReturnSheet(ctx, { entityId: 1, returnId: newId() }),
+  readReturnSource: (ctx) =>
+    readReturnSource(ctx, { entityId: 1, kind: 'customer', dispatchId: newId() }),
+  listSurplus: (ctx) => listSurplus(ctx, { entityId: 1, limit: 20 }),
+  listSurplusSuggestions: (ctx) => listSurplusSuggestions(ctx, { entityId: 1, itemIds: [newId()] }),
+  // G3: the counts for the Phase 3 alerts, the workers principal's.
+  readStockAlertCounts: (ctx) => readStockAlertCounts({ lapsingDays: 2, backorderDays: 14 })(ctx),
+  // J11: the handover kit's print loader (the render worker's definer).
+  loadHandoverKitForPrint: (ctx) => loadHandoverKitForPrint(ctx, newId()),
+  // FN3: an order's reminders, and the milestones the daily job reminds (the platform's definer).
+  listOrderReminders: (ctx) => listOrderReminders(ctx, { entityId: 1, orderId: newId() }),
+  readDueReminders: (ctx) => readDueReminders(ctx, { entityId: 1, today: '2098-01-01' }),
+  readAgeing: (ctx) => readAgeing(ctx, { entityId: 1 }, new Date(NOW)),
+  // RP1a the report library: each report of company 1 over a year to the clock.
+  readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  // RP1b: the job-cost variance over FN6's fixed period, and a month's incentive statements.
+  readJobCostVariance: (ctx) =>
+    readJobCostVariance(ctx, {
+      entityId: 1,
+      from: '2026-01-01',
+      to: '2026-12-31',
+      view: 'engineer',
+    }),
+  readIncentiveStatements: (ctx) => readIncentiveStatements(ctx, { entityId: 1, month: '2090-01' }),
+  readAdRoi: (ctx) => readAdRoi(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  readQuoteToOrder: (ctx) =>
+    readQuoteToOrder(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01', groupBy: 'caller' }),
+  // D2's part: order fulfilment time.
+  readFulfilment: (ctx) =>
+    readFulfilment(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
+  readProjectCycle: (ctx) =>
+    readProjectCycle(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  readLoanStatus: (ctx) =>
+    readLoanStatus(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
+  // J4's part: subsidy status.
+  readSubsidyStatus: (ctx) =>
+    readSubsidyStatus(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }, new Date(NOW)),
+  readStockValuationReport: (ctx) =>
+    readStockValuationReport(ctx, { entityId: 1, asOf: '2026-12-01' }),
+  readReport: (ctx) =>
+    readReport(
+      ctx,
+      { report: 'funnel', entityId: 1, filters: { groupBy: 'campaign' } },
+      new Date(NOW),
+    ),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
@@ -350,6 +802,136 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // The screen-pop's read of a ringing call, under the person's own policies.
   readScreenPop: (ctx) => readScreenPop(ctx, RINGING),
   listDealerCredit: (ctx) => listDealerCredit(ctx, { entityId: 1, limit: 20 }),
+  // H1 stock ledger
+  listHubs: (ctx) => listHubs(ctx, { includeArchived: true }),
+  listStockBalances: (ctx) => listStockBalances(ctx, { entityId: 1, limit: 20 }),
+  getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
+  getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
+  readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // H3 stock counts
+  listStockCounts: (ctx) => listStockCounts(ctx, { entityId: 1, limit: 20 }),
+  getStockCountSheet: (ctx) => getStockCountSheet(ctx, { countId: newId() }),
+  getStockCountReview: (ctx) => getStockCountReview(ctx, { countId: newId() }),
+  // R3 warranty claims
+  listWarrantyClaims: (ctx) => listWarrantyClaims(ctx, { entityId: 1, limit: 20 }),
+  getWarrantyClaim: (ctx) => getWarrantyClaim(ctx, { entityId: 1, claimId: NO_CLAIM }),
+  listClaimSerials: (ctx) => listClaimSerials(ctx, { entityId: 1, accountId: NO_CUSTOMER }),
+  readWarrantyClaimCosts: (ctx) => readWarrantyClaimCosts(ctx, { entityId: 1, claimId: NO_CLAIM }),
+  // TC2: a connector's cursor (its definer refuses anyone but the connector) and a connector as
+  // the Executive sees it.
+  readTallyCursor: (ctx) => readTallyCursor(ctx, { entityId: 1, company: 'Parity company' }),
+  readTallyConnector: (ctx) => readTallyConnector(ctx, newId()),
+  readTallyConnectorAlerts: (ctx) => readTallyConnectorAlerts(ctx),
+  readTallyConnectorHealth: (ctx) => readTallyConnectorHealth(ctx, QUOTES_AT),
+  listTallyConnectors: (ctx) => listTallyConnectors(ctx),
+  listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
+  listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
+  // TC4: the latest release (its definer refuses anyone but a connector) and the releases an
+  // Executive reads.
+  readLatestTallyRelease: (ctx) => readLatestTallyRelease(ctx),
+  listTallyReleases: (ctx) => listTallyReleases(ctx),
+  // TC3: company 1's review queue, waiting and linked, with the candidates of each.
+  listReconQueue: (ctx) => listReconQueue(ctx, { entityId: 1, limit: 20 }),
+  // HR3: a company's closed months, a month's payees, a statement and the rules.
+  listIncentiveMonths: (ctx) => listIncentiveMonths(ctx, { entityId: 1 }),
+  listIncentiveMonth: (ctx) => listIncentiveMonth(ctx, { entityId: 1, month: '2090-01' }),
+  readIncentiveStatement: (ctx) =>
+    readIncentiveStatement(ctx, {
+      entityId: 1,
+      month: '2090-01',
+      payeeKind: 'person',
+      payeeId: ctx.principal.id,
+    }),
+  listIncentiveRules: (ctx) => listIncentiveRules(ctx, { entityId: 1 }),
+  // HR4: a company's months and its versions, and the matrix's version of a
+  // month no suite makes (2098-01, the entity matrix's own) a page at a time and in full.
+  listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
+  listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
+  readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
+  readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
+  listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
+  searchReconTargets: (ctx) =>
+    searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
+  // U2: company 1's orders and receipts judged on one day on both pools, and an order, its
+  // receiving and its PDF asked for an order that does not exist.
+  listPurchaseOrders: (ctx) =>
+    listPurchaseOrders(ctx, { entityId: 1, state: 'draft', limit: 20 }, QUOTES_AT),
+  getPurchaseOrder: (ctx) => getPurchaseOrder(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
+  getPurchaseOrderPdf: (ctx) => getPurchaseOrderPdf(ctx, { purchaseOrderId: newId() }),
+  getReceiveGoods: (ctx) => getReceiveGoods(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
+  listGoodsReceipts: (ctx) => listGoodsReceipts(ctx, { entityId: 1, limit: 20 }),
+  listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
+  // F4 expense capture
+  getMyExpenses: (ctx) => getMyExpenses(ctx),
+  // FN5 expense approval and reimbursement
+  listExpenseClaims: (ctx) =>
+    listExpenseClaims(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  readExpenseClaim: (ctx) => readExpenseClaim(ctx, { id: newId(), entityId: 1 }),
+  listExpenseReimbursements: (ctx) => listExpenseReimbursements(ctx, { entityId: 1 }),
+  // HR1 people and leave
+  listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
+  getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
+  getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
+  getLeaveScreen: (ctx) => getLeaveScreen(ctx),
+  listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
+  listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
+  listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
+  // HR2 attendance review: company 1's lists and a past month, judged at one moment.
+  readMyAttendanceMonth: (ctx) => readMyAttendanceMonth(ctx, { month: '2026-10' }, QUOTES_AT),
+  readTeamAttendanceDay: (ctx) =>
+    readTeamAttendanceDay(ctx, { entityId: 1, date: '2026-10-05', cursor: null }, QUOTES_AT),
+  readTeamAttendanceMonth: (ctx) =>
+    readTeamAttendanceMonth(ctx, { entityId: 1, month: '2026-10', cursor: null }, QUOTES_AT),
+  listCheckInsToReview: (ctx) => listCheckInsToReview(ctx, { entityId: 1, cursor: null }),
+  listRegularisations: (ctx) =>
+    listRegularisations(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  listAttendanceSites: (ctx) => listAttendanceSites(ctx, { entityId: 1 }),
+  // H2 reservations and availability
+  readLineAvailability: (ctx) =>
+    readLineAvailability(ctx, { entityId: 1, kind: 'quote', id: newId() }),
+  listReservations: (ctx) => listReservations(ctx, { entityId: 1, itemId: newId() }),
+  listItemBackorders: (ctx) => listItemBackorders(ctx, { entityId: 1, itemId: newId() }),
+  // J1 projects
+  listProjects: (ctx) => listProjects(ctx, { entityId: 1, limit: 20 }),
+  listProjectFilters: (ctx) => listProjectFilters(ctx, { entityId: 1 }),
+  getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
+  listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
+  listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
+  getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
+  readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
+  listSubsidyQueue: (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
+  // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
+  getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
+  listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),
+  listCmcRegister: (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'due' }),
+  // J10: a project's packs for the electricity company, and the render worker's print loader.
+  listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
+  loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
+  // J6 QC checklists, inspections and cost lines
+  getProjectQc: (ctx) => getProjectQc(ctx, { entityId: 1, projectId: newId() }),
+  listChecklists: (ctx) => listChecklists(ctx, { entityId: 1 }),
+  getProjectCosts: (ctx) => getProjectCosts(ctx, { entityId: 1, projectId: newId() }),
+  listContractors: (ctx) => listContractors(ctx, { entityId: 1 }),
+  // J2 customer loans
+  readCustomerLoan: (ctx) => readCustomerLoan(ctx, 1, newId()),
+  getOrderLoans: (ctx) => getOrderLoans(ctx, { entityId: 1, orderId: newId() }),
+  listAccountLoans: (ctx) => listAccountLoans(ctx, { entityId: 1, accountId: newId() }),
+  listLenders: (ctx) => listLenders(ctx, { entityId: 1 }),
+  // J5 scheduling board
+  listCrews: (ctx) => listCrews(ctx, { entityId: 1 }),
+  listUnavailability: (ctx) => listUnavailability(ctx, { entityId: 1 }),
+  // J9: the visit times offered on a chat, read by its readers and the company's project readers.
+  listThreadVisitOffers: (ctx) => listThreadVisitOffers(ctx, { entityId: 1, threadId: VISIT_CHAT }),
+  // Q1 labels: the render worker's read of a sheet.
+  loadLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'serial', [labelled.serialId]),
+  // DP1: company 1's privacy cases, incidents and grievance contact, and a case and an incident
+  // that do not exist.
+  listPrivacyRequests: (ctx) => listPrivacyRequests(ctx, { entityId: 1, view: 'all', limit: 20 }),
+  getPrivacyRequest: (ctx) => getPrivacyRequest(ctx, { entityId: 1, requestId: newId() }),
+  listPrivacyIncidents: (ctx) => listPrivacyIncidents(ctx, { entityId: 1, limit: 20 }),
+  getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
+  getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
 };
 
 /**
@@ -357,8 +939,38 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  // J11: the CMC register's counts by state.
+  cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
+  // D2: a code scanned on the picking screen, for a line no dispatch has.
+  resolveDispatchScan: (ctx) =>
+    resolveDispatchScan(ctx, {
+      entityId: 1,
+      dispatchId: newId(),
+      lineId: newId(),
+      code: labelPayload('serial', labelled.serialId),
+    }),
+  // J3: the completeness check a step's guard asks (app.documents_missing()).
+  missingDocuments: (ctx) =>
+    missingDocuments(ctx.tx, {
+      entityId: 1,
+      accountId: newId(),
+      projectId: null,
+      flow: 'standard',
+      stepKey: 'survey',
+    }),
+  // TC2: a connector's keys, asked only as that connector.
+  findTallyConnector: (ctx) => findTallyConnector(ctx, newId()),
+  // Q1 labels: a scanned bin label and the render worker's read of a bin sheet, on a real bin.
+  resolveScannedBin: (ctx) =>
+    resolveScannedCode(ctx, { code: labelPayload('bin', labelled.binId) }),
+  loadBinLabelsForPrint: (ctx) => loadLabelsForPrint(ctx, 'bin', [labelled.binId]),
   // The approved Playbook, the agents' and Ask's one read of it (K2).
   approvedPlaybook: (ctx) => approvedPlaybook(ctx, {}),
+  // FN5: what paying a month would take.
+  previewExpenseReimbursement: (ctx) =>
+    previewExpenseReimbursement(ctx, { entityId: 1, month: '2090-01' }, new Date(NOW)),
+  // F1: what GET /me reads for the field app.
+  fieldAppProfile: (ctx) => fieldAppProfile(ctx),
   // Ask's cited records' words and an item's cost side (B1), on real records.
   askSourceLabels: (ctx) =>
     askSourceLabels(ctx, [
@@ -369,6 +981,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { kind: 'pipeline_stage', id: STAGE },
     ]),
   itemCostsFor: (ctx) => itemCostsFor(ctx, [askData.itemId]),
+  // J2: an order's loan gates, as app.order_loan_gate() answers them.
+  orderLoanGate: (ctx) => orderLoanGate(ctx, newId()),
   latestSizing: (ctx) => latestSizing(ctx, { entityId: 1, opportunityId: newId() }),
   dialNumber: (ctx) =>
     dialNumber(ctx, { entityId: 1, opportunityId: newId() }, new Date('2026-10-05T06:00:00Z')),
@@ -384,8 +998,42 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeResponseTimes: (ctx) => homeResponseTimes(ctx, new Date(NOW)),
   homeSales: (ctx) => homeSales(ctx, new Date(NOW)),
   homeCredit: (ctx) => homeCredit(ctx),
+  // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures.
+  homeSalesBySegment: (ctx) => homeSalesBySegment(ctx, new Date(NOW)),
+  homeCash: (ctx) => homeCash(ctx, new Date(NOW)),
+  homeAgents: (ctx) => homeAgents(ctx, new Date(NOW)),
+  // RP1b: margin on jobs this financial year, one company's and the group's.
+  homeMargins: (ctx) => homeMargins(ctx, new Date(NOW)),
+  homeMarginsGroup: (ctx) => homeMarginsGroup(ctx, new Date(NOW)),
+  homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
+  // J1: Account 360's projects and the order page's link.
+  accountProjects: (ctx) => accountProjects(ctx, { entityId: 1, accountId: newId() }),
+  orderProject: (ctx) => orderProject(ctx, { entityId: 1, orderId: newId() }),
+  // J5: the board of a week far ahead, the steps waiting for a visit, a visit's conflicts and the
+  // slot finder's free times.
+  scheduleBoard: (ctx) => scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 7 }),
+  scheduleCrewBoard: (ctx) =>
+    scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 1, view: 'crew' }),
+  scheduleQueue: (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so
+  // listed here rather than among the exported `list…` and `read…` queries).
+  checkSalarySheetMonth: (ctx) => checkSalarySheetMonth(ctx, { entityId: 1, month: '2026-01' }),
+  checkScheduleVisit: (ctx) =>
+    checkScheduleVisit(ctx, {
+      entityId: 1,
+      projectId: newId(),
+      engineerId: newId(),
+      startsAt: '2099-01-05T04:00:00.000Z',
+      endsAt: '2099-01-05T05:00:00.000Z',
+    }),
+  suggestScheduleSlots: (ctx) =>
+    suggestScheduleSlots(
+      ctx,
+      { entityId: 1, projectId: newId(), firstDay: '2099-01-05', durationMin: 60 },
+      new Date(NOW),
+    ),
   // The answer names the dealer asked for, so both pools are asked for the same one.
   dealerCreditHistory: (ctx) => dealerCreditHistory(ctx, { entityId: 1, accountId: NO_DEALER }),
   previewSalesOrder: (ctx) =>
@@ -400,6 +1048,10 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { entityId: 1, opportunityId: newId(), lines: [{ itemId: newId(), qty: '1' }] },
       QUOTES_AT,
     ),
+  // Q1 labels: what a scanned label names, under the caller's own policies, for a real serial
+  // (company 1's, so the callers of other companies are answered `unknown`) and a real bin.
+  resolveScannedCode: (ctx) =>
+    resolveScannedCode(ctx, { code: labelPayload('serial', labelled.serialId) }),
 };
 
 /** The answer, or the refusal's code, so a query that refuses one pool must refuse the other. */

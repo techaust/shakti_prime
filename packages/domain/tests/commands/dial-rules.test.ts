@@ -14,6 +14,7 @@ import {
   createTestUser,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -189,7 +190,7 @@ describe('org.channel.set and org.channel.archive', () => {
   });
 
   it('refuses a provider reference another number in use already has', async () => {
-    const ref = `wa_${newId().slice(-12)}`;
+    const ref = `wa_${testTag(12)}`;
     await set(exec, { channel: 'whatsapp', number: '+919800030001', providerRef: ref });
     expect(
       await refusal(

@@ -164,7 +164,7 @@ export function KitsScreen({
     {
       id: 'updated',
       header: t('columns.updated'),
-      cell: (r) => formatDate(r.updatedAt),
+      cell: (r) => <time dateTime={r.updatedAt}>{formatDate(r.updatedAt)}</time>,
       sortable: true,
     },
   ];

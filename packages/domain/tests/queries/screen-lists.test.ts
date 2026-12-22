@@ -1,5 +1,12 @@
 import { newId } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, PIPELINE_SEED, principalFor } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  PIPELINE_SEED,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listLeadSources, listPipelines } from '../../src/queries/crm/list-pipelines';
 import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
@@ -14,7 +21,7 @@ const unpricedItem = newId();
 const archivedItem = newId();
 // Three items sharing one name, so a page boundary falls between rows the name alone cannot order.
 const twins = [newId(), newId(), newId()].sort();
-const tag = newId().slice(-10);
+const tag = testTag(10);
 // Its own tier too: price lists of one tier and company may not overlap, and the suites never
 // clean up, so a fixed tier would clash with the lists an earlier run left behind.
 const tier = newId();

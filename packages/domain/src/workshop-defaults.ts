@@ -1,16 +1,37 @@
 import {
+  type MilestoneStep,
   WORKSHOP_DISPOSITIONS,
+  WORKSHOP_DOCUMENT_REQUIREMENTS,
   WORKSHOP_LOCK_HOURS,
   type AccountType,
   type DispositionNextAction,
   type DocType,
+  type LabelKind,
+  type HandoverWarrantyBasis,
+  type LabelSize,
   type PriceTierCode,
   type PipeMaterial,
   type PumpType,
   type Segment,
+  type StaffRoleKey,
   type SubsidyScheme,
   type SupplySource,
 } from '@shakti/contracts';
+import { STANDARD_MILESTONES } from './state-machines/machines/project-standard';
+
+/**
+ * How the scheduling board reckons travel and the working day (J5, docs/03-roadmap-appendix/
+ * phase4.md §10): `findScheduleConflicts()` and `suggestSlots()` read it.
+ */
+export interface ScheduleDefaults {
+  /** Road distance over straight-line distance. */
+  readonly roadFactor: number;
+  readonly averageSpeedKmh: number;
+  /** Minutes kept free between two visits, besides the travel. */
+  readonly bufferMin: number;
+  /** The working day in minutes after midnight IST, start inclusive and end exclusive. */
+  readonly workingDay: { readonly startMin: number; readonly endMin: number };
+}
 
 export interface WorkshopDefaults {
   readonly tax: {
@@ -41,7 +62,112 @@ export interface WorkshopDefaults {
     readonly kitPricing: 'fixed';
   };
   readonly credit: { readonly exposureCountsConfirmedOrders: boolean };
-  readonly dispatch: { readonly ewayBillThresholdPaise: bigint };
+  readonly dispatch: {
+    readonly ewayBillThresholdPaise: bigint;
+    // D2 dispatch
+    /** Hours before an e-way bill's validity lapses that the watch warns of it (STOCK-3). */
+    readonly ewayWarningHours: number;
+  };
+  // H1 stock ledger
+  readonly stock: {
+    /** Days after a movement within which a person may reverse it (docs/03-roadmap-appendix/phase3.md §10). */
+    readonly reversalDays: number;
+    // H2 reservations
+    /** Days a reservation holds stock for an order (STOCK-4). */
+    readonly reservationHoldDays: number;
+    /** Days before a reservation lapses that its order's owner and the Inventory Manager are told. */
+    readonly reservationReminderDays: number;
+    // H4 the Inventory home and stock reports
+    /** Days without a movement after which ageing and the home flag an item held (STOCK-1). */
+    readonly noMovementDays: number;
+  };
+  // HR1 people and leave
+  readonly hr: {
+    /** The working day in IST, `HH:MM`, which a new shift starts from on the Shifts screen. */
+    readonly workdayStart: string;
+    readonly workdayEnd: string;
+    readonly lunchMinutes: number;
+    /** Working days in a month, for the CA's monthly sheet (HR4). */
+    readonly workingDaysPerMonth: number;
+    /** Minutes after the shift's start before a person counts as late. */
+    readonly graceMinutes: number;
+    /** A day with fewer hours worked than this counts as half a day (HR2). */
+    readonly halfDayUnderHours: number;
+    // HR2 attendance review
+    /**
+     * What a working day with a check-in and no check-out counts as until a regularisation gives
+     * the time (HR-1 replaces it): marked `no_check_out` beside the status.
+     */
+    readonly missingCheckOut: 'half_day';
+    /** Leave types and holidays: none until HR-2 answers. */
+    readonly leaveTypes: readonly [];
+    readonly holidays: readonly [];
+  };
+  // J1 projects
+  readonly projects: {
+    /**
+     * The steps a standard project copies when its company has published no checklist for its
+     * segment (docs/03-roadmap-appendix/phase4.md §10, PROJ-2), by key; the screens name each from
+     * the message catalogue (`projects.defaultSteps.*`).
+     */
+    readonly standardSteps: readonly string[];
+    // J5 scheduling board
+    readonly schedule: ScheduleDefaults;
+    // J9 visit booking
+    /** How long a site visit the WhatsApp assistant offers a customer lasts, in minutes. */
+    readonly visitMinutes: number;
+    // J11 handover, warranty and the CMC register
+    readonly handover: {
+      /**
+       * What an installed serial's warranty starts from: the handover day, or the delivery day D2
+       * recorded (`HandoverWarrantyBasis`).
+       */
+      readonly warrantyStartsAt: HandoverWarrantyBasis;
+      readonly cmc: {
+        /** Years a PM Surya Ghar installation's CMC runs from its handover. At least 1. */
+        readonly termYears: number;
+        /**
+         * Days before each anniversary that the General Manager is reminded, and before the end
+         * that a term falls due. At least 1.
+         */
+        readonly reminderDaysBefore: number;
+      };
+    };
+  };
+  // U2 purchase orders
+  readonly procurement: {
+    /** The Inventory Manager approves a purchase order whose grand total is below this (rupees). */
+    readonly poApprovalFromRupees: number;
+    /** Days after its expected date when an open purchase order is overdue. */
+    readonly overdueAfterDays: number;
+  };
+  // Q1 labels
+  readonly labels: {
+    /** The label stock each kind prints on, in millimetres (docs/03-roadmap-appendix/phase3.md §2 q9). */
+    readonly sizeByKind: Readonly<Record<LabelKind, LabelSize>>;
+  };
+  // FN1 payment milestones
+  readonly finance: {
+    /**
+     * The payment terms an order is planned from when its company has published none for its
+     * segment (Settings › Payment terms).
+     */
+    readonly milestoneSteps: readonly MilestoneStep[];
+    // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2, §10).
+    /**
+     * When a payment still unpaid is reminded on WhatsApp: days after its due date, the due date
+     * itself first. Each step is sent once; a step missed is not sent once a later one is.
+     */
+    readonly reminderDays: readonly number[];
+    /** The upper bounds of the ageing view's buckets, in days past the due date; the last is open. */
+    readonly ageingBucketDays: readonly [number, number, number];
+    // FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, question 10 (a)).
+    /**
+     * The words that name a GST ledger in Tally (matched as whole words, in any case): a sales
+     * voucher's or credit note's taxable value is its amount less its entries on those ledgers.
+     */
+    readonly gstLedgerWords: readonly string[];
+  };
   readonly crm: {
     readonly dispositions: readonly {
       readonly key: number;
@@ -56,6 +182,90 @@ export interface WorkshopDefaults {
   readonly calling: CallingDefaults;
   readonly whatsapp: WhatsAppDefaults;
   readonly sizing: SizingDefaults;
+  // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
+  readonly help: {
+    /**
+     * How many messages of feedback one person may send a day (in India), so a stuck form or a
+     * habit cannot fill the Executives' notifications.
+     */
+    readonly feedbackPerDay: number;
+  };
+  // J3 customer documents and requirements
+  readonly documents: {
+    /**
+     * The requirements per flow and step (PROJ-1, docs/03-roadmap-appendix/phase4.md §10): the seed
+     * writes them for every company once, and an Executive changes them in Settings › Document
+     * requirements.
+     */
+    readonly requirements: typeof WORKSHOP_DOCUMENT_REQUIREMENTS;
+    // J7 document collection on WhatsApp
+    /**
+     * The classifier's confidence at or above which the platform files a document a customer sent
+     * on WhatsApp (PROJ-3, phase4 §2 question 9 (a)); below it the document waits for a person.
+     * Set again after the workshop's trial, during which every document waits for a person (the
+     * company's `document_settings.trial`, on until an Executive switches it off).
+     */
+    readonly classifyThreshold: number;
+  };
+  // F1 field app foundation (docs/03-roadmap-appendix/phase4.md §10).
+  readonly field: {
+    /** Days an engineer may work with no data connection before the app asks them to sync (PROJ-4). */
+    readonly offlineDays: number;
+    /**
+     * The oldest field app the server still serves (FLD-03): every mobile route refuses an older
+     * one with `app_update_required`. A deployment raises it with `FIELD_MIN_APP_VERSION`.
+     */
+    readonly minimumAppVersion: string;
+    // F2 sync engine (docs/03-roadmap-appendix/phase4.md §7.4).
+    /** The most changes one pull answers; the app pulls again at once while more wait. */
+    readonly syncPageLimit: number;
+    /**
+     * Days a pull cursor lasts: an app that has not pulled for longer starts a full pull. The
+     * refresh token's 30 days, past which the engineer signs in again anyway.
+     */
+    readonly syncCursorDays: number;
+    /** Days a completed or cancelled project stays on the engineer's phone after it ended. */
+    readonly finishedProjectDays: number;
+    /**
+     * F3: days ahead a booked visit reaches the engineer's phone, so the days they may work
+     * offline are covered (PROJ-4).
+     */
+    readonly visitDaysAhead: number;
+  };
+  // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5, §10).
+  readonly attendance: {
+    /**
+     * The geofence of an office or hub, and of a visit's site, in metres, when HR names no other
+     * radius for a site: a check-in farther than this, or with a fix less precise, is marked for
+     * review (HR-1).
+     */
+    readonly geofenceMetres: number;
+    /** Days a check-in's selfie is kept; then the files sweep removes its bytes (HR-1, DPDP). */
+    readonly selfieDays: number;
+  };
+  readonly expenses: {
+    /**
+     * The most one line of each category may claim before it is flagged `over_limit` for the
+     * approver, in rupees as `numeric(14,2)` text; null is no limit. None until HR-3 answers.
+     */
+    readonly categoryLimits: Readonly<
+      Record<'travel' | 'fuel' | 'food' | 'site_purchase', string | null>
+    >;
+    /**
+     * FN5 (docs/03-roadmap-appendix/phase5.md §8.1, HR-3): a role's own limit for a category, in
+     * rupees as `numeric(14,2)` text, which takes the place of `categoryLimits` for a person in that
+     * role; a line takes the highest limit any of the person's roles in the claim's company has.
+     * None until HR-3 answers.
+     */
+    readonly roleLimits: Readonly<
+      Partial<
+        Record<
+          StaffRoleKey,
+          Readonly<Partial<Record<'travel' | 'fuel' | 'food' | 'site_purchase', string>>>
+        >
+      >
+    >;
+  };
   readonly retention: {
     /**
      * Months after its last activity when an unqualified lead with no transaction is anonymised
@@ -96,6 +306,45 @@ export interface WorkshopDefaults {
      * call and its file's row (BLUEPRINT §7.9, docs/03-roadmap-appendix/phase2.md §6.3). At least 1.
      */
     readonly callRecordingMonths: number;
+    /**
+     * J1: years a project, its checklist and the people on it are kept after it was completed or
+     * cancelled (BLUEPRINT §7.9 keeps financial records and sales orders 8 years); then archived.
+     */
+    readonly projectYears: number;
+    /**
+     * AU1: days an agent run's trace (its masked prompts and answers) is kept, then the
+     * database's daily sweep removes it (`agent-run-traces-purge`, whose days a security test
+     * keeps equal to this). At least 1.
+     */
+    readonly agentTraceDays: number;
+    /**
+     * AG3: days a company's morning briefing is kept, then the database's daily sweep removes it
+     * (`chief-briefings-purge`, whose days a security test keeps equal to this). At least 1.
+     */
+    readonly chiefBriefingDays: number;
+  };
+  /** AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md). */
+  readonly briefing: {
+    /**
+     * The money received in the last seven days in India below which a company's cash check
+     * fires, in whole rupees, by company id. A company with none shows its figure with no limit
+     * set, and the check never fires. The client's figure: empty until the owners give it.
+     */
+    readonly cashFloorRupeesByCompany: Readonly<Partial<Record<number, number>>>;
+  };
+  /**
+   * DP1 privacy rights (docs/runs/phase7/dp1-privacy-rights.md): every period here is a named
+   * default pending legal advice, never presented as the law's number.
+   */
+  readonly privacy: {
+    /** Days after it was received by which a person's rights request is due to be answered. */
+    readonly requestDueDays: number;
+    /** Days an access request's export can be opened after it was built; then it expires. */
+    readonly exportExpiryDays: number;
+    /** Hours after an incident was found by which the Data Protection Board is to be told. */
+    readonly incidentBoardHours: number;
+    /** Hours after an incident was found by which the people affected are to be told. */
+    readonly incidentPeopleHours: number;
   };
 }
 
@@ -218,6 +467,8 @@ export interface SizingDefaults {
  * calls them configurable.
  */
 export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
+  /** HP1: ten a day, the lead's figure of 30-11-2026 (the review's finding 6). For the owner to confirm. */
+  help: { feedbackPerDay: 10 },
   tax: {
     /** Design §11 q1 (CA): site state, else the state in the account's GSTIN, else the entity's. */
     placeOfSupplyOrder: ['site', 'account_gstin', 'entity'],
@@ -250,6 +501,12 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
       proforma: 'PI',
       challan: 'DC',
       purchase_order: 'PO',
+      // R3: the brief's code for a warranty claim (docs/runs/phase3/r3-warranty.md, point 1).
+      warranty_claim: 'WC',
+      // U2 goods receipts.
+      goods_receipt: 'GRN',
+      // J1: the design's own code for a project (docs/03-roadmap-appendix/phase4.md §5).
+      project: 'PRJ',
     },
     separator: '/',
     serialDigits: 4,
@@ -275,6 +532,137 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
   dispatch: {
     /** BLUEPRINT §8.4: consignment value in paise above which a dispatch needs an e-way bill (₹50,000). */
     ewayBillThresholdPaise: 5_000_000n,
+    // D2 dispatch
+    /** Phase 3 design §8.1, §10: the watch warns six hours before a validity lapses. For STOCK-3. */
+    ewayWarningHours: 6,
+  },
+  // H1 stock ledger
+  stock: {
+    /** Phase 3 design §10: a movement made in error is reversed within seven days. For STOCK-1. */
+    reversalDays: 7,
+    // H2 reservations
+    /** Phase 3 design §2 question 3 (a), §10: a reservation holds 15 days. For STOCK-4. */
+    reservationHoldDays: 15,
+    /** Phase 3 design §2 question 3 (a), §10: told 2 days before it lapses. For STOCK-4. */
+    reservationReminderDays: 2,
+    // H4 the Inventory home and stock reports
+    /** Phase 3 design §8.2, §10: stock without movement for 180 days in ageing. For STOCK-1. */
+    noMovementDays: 180,
+  },
+  // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
+  hr: {
+    workdayStart: '09:30',
+    workdayEnd: '18:00',
+    lunchMinutes: 30,
+    workingDaysPerMonth: 26,
+    graceMinutes: 10,
+    halfDayUnderHours: 4,
+    // HR2 attendance review
+    missingCheckOut: 'half_day',
+    leaveTypes: [],
+    holidays: [],
+  },
+  // J1 projects
+  projects: {
+    /**
+     * Phase 4 design §10 (PROJ-2): survey, dispatch, install, commission and handover
+     * (BLUEPRINT §8.5), until the client gives the steps per segment; an Executive publishes the
+     * company's own on Settings › Project steps.
+     */
+    standardSteps: STANDARD_MILESTONES,
+    // J5 scheduling board
+    /**
+     * Phase 4 design §10 and question 6 (a) (PROJ-4, with HR-1's partial answer for the day):
+     * travel between two sites is the straight-line distance × 1.4 ÷ 30 km/h, with 15 minutes
+     * between visits, and the slot finder offers times within 09:30 to 18:00 IST. No routing
+     * service is called. The project manager confirms or gives the usual travel times (PROJ-4).
+     */
+    schedule: {
+      roadFactor: 1.4,
+      averageSpeedKmh: 30,
+      bufferMin: 15,
+      workingDay: { startMin: 9 * 60 + 30, endMin: 18 * 60 },
+    },
+    // J9 visit booking
+    /**
+     * Phase 4 design §8.2 (PROJ-4): a visit the WhatsApp assistant offers a customer lasts two
+     * hours, until the project manager gives the usual length of a site visit; a person booking
+     * on the board chooses the length themselves.
+     */
+    visitMinutes: 120,
+    // J11 handover, warranty and the CMC register
+    handover: {
+      /**
+       * Phase 4 design §10 and §9.1 (PROJ-5): an installed serial's warranty starts on the
+       * handover day, the workshop's choice between the handover and the delivery day.
+       */
+      warrantyStartsAt: 'handover',
+      cmc: {
+        /** Phase 4 design question 11 (a) and §12 question 8 (PROJ-5): five years from the handover. */
+        termYears: 5,
+        /**
+         * Phase 4 design §9.1 (PROJ-5): the General Manager is reminded 30 days before each year
+         * of maintenance starts, and a term falls due 30 days before it ends.
+         */
+        reminderDaysBefore: 30,
+      },
+    },
+  },
+  // U2 purchase orders
+  procurement: {
+    /**
+     * Phase 3 design §2 question 5 (a), for the client's question 8 (who approves purchase orders
+     * and up to what amount): the Inventory Manager approves an order whose grand total including
+     * GST is below this many rupees; the Executive approves any amount.
+     */
+    poApprovalFromRupees: 200_000,
+    /** Phase 3 design §10: an order is overdue this many days after its expected date. */
+    overdueAfterDays: 7,
+  },
+  // Q1 labels
+  labels: {
+    /**
+     * Phase 3 design question 9 (a), decided by the owner on 23-11-2026: serials and bins on
+     * 50 × 25 mm stock, packages on 100 × 50 mm. The client's printer and stock are checked in the
+     * final phase (INV-07).
+     */
+    sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' },
+  },
+  // FN1 payment milestones
+  finance: {
+    /**
+     * Phase 5 design question 6 (a) and §10, the order journey recorded on 02-11-2026: an advance
+     * and a balance, half on confirmation and half before dispatch, with no loan gate. Workshop
+     * question 3 of the final phase (the CA and Accounts) confirms or changes them, per company and
+     * segment, in Settings › Payment terms.
+     */
+    milestoneSteps: [
+      {
+        key: 'advance',
+        label: 'Advance',
+        percent: '50.00',
+        amount: null,
+        dueRule: 'on_confirmation',
+        dueDays: null,
+        loanGate: 'none',
+      },
+      {
+        key: 'balance',
+        label: 'Balance',
+        percent: '50.00',
+        amount: null,
+        dueRule: 'before_dispatch',
+        dueDays: null,
+        loanGate: 'none',
+      },
+    ],
+    // FN3: phase5.md §10, on the due date, after 3 days and after 7 days; buckets of 30, 60 and 90
+    // days. Workshop question 3 of the final phase (the CA and Accounts) confirms or changes them.
+    reminderDays: [0, 3, 7],
+    ageingBucketDays: [30, 60, 90],
+    // FN6: the lead's decision of 01-12-2026 (point 14 (a)), the names Tally's GST set-up gives
+    // its duty ledgers; the Tally visit (workshop FIN-1) confirms the company's ledger names.
+    gstLedgerWords: ['CGST', 'SGST', 'UTGST', 'IGST', 'Cess'],
   },
   crm: {
     /**
@@ -520,10 +908,38 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     /** Schemes whose subsidy requires DCR modules: PM Surya Ghar and PM-KUSUM. */
     dcrSchemes: ['pm_surya_ghar', 'pm_kusum'],
   },
+  // J3 customer documents and requirements: the workshop's lists until the client answers PROJ-1.
+  // J7: the classifier's threshold, 0.85 until the trial sets it (PROJ-3).
+  documents: { requirements: WORKSHOP_DOCUMENT_REQUIREMENTS, classifyThreshold: 0.85 },
   /**
    * BLUEPRINT §7.9: unqualified leads with no transaction are anonymised 24 months after their
    * last activity. Retention periods are confirmed with the CA (docs/13-client-packs/workshop-pack.md).
    */
+  /**
+   * F1 (docs/03-roadmap-appendix/phase4.md §2 question 7, §10): five days offline (ADR 0012) until
+   * the workshop answers PROJ-4; the first release of the app is the oldest one served.
+   */
+  field: {
+    offlineDays: 5,
+    minimumAppVersion: '1.0.0',
+    // F2: the contract's default page; the refresh window; a week to look back at a finished job.
+    syncPageLimit: 500,
+    syncCursorDays: 30,
+    finishedProjectDays: 7,
+    // F3: two weeks of booked visits, more than the 5 days offline (PROJ-4).
+    visitDaysAhead: 14,
+  },
+  // F4 attendance and expense capture: HR-1's 200 metres and 90 days for the selfie (phase 4
+  // design §10, push plan P5-6); no expense limit until HR-3 gives the policy.
+  attendance: {
+    geofenceMetres: 200,
+    selfieDays: 90,
+  },
+  expenses: {
+    categoryLimits: { travel: null, fuel: null, food: null, site_purchase: null },
+    // FN5: no role's limit until HR-3 answers.
+    roleLimits: {},
+  },
   retention: {
     unqualifiedLeadMonths: 24,
     /**
@@ -552,5 +968,31 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * (phase 2 design §13, question 10).
      */
     callRecordingMonths: 12,
+    /**
+     * J1: a project is kept as its order is, 8 years after it ended (BLUEPRINT §7.9's financial
+     * records and sales orders), a named default pending the CA (phase 4 design §5).
+     */
+    projectYears: 8,
+    /**
+     * AU1: the owner's decision of 27-11-2026 (phase 6 design §2, question 7 (a)): 30 days.
+     */
+    agentTraceDays: 30,
+    /**
+     * AG3: 90 days, as Ask the Business keeps its conversations; a briefing holds staff names and
+     * counts only (docs/runs/phase6/ag3-chief-of-staff.md point 7). For the owner to confirm.
+     */
+    chiefBriefingDays: 90,
+  },
+  // AG3: no floor until the client names one (point 2, check 6).
+  briefing: {
+    cashFloorRupeesByCompany: {},
+  },
+  // DP1 privacy rights: named defaults pending legal advice (the brief, point 1), for the owner and
+  // the client's legal adviser to confirm; none is the law's number.
+  privacy: {
+    requestDueDays: 30,
+    exportExpiryDays: 7,
+    incidentBoardHours: 72,
+    incidentPeopleHours: 72,
   },
 };

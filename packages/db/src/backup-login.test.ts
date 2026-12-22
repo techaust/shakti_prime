@@ -175,6 +175,8 @@ describe("the backup secret's new value", () => {
       "import postgres from 'postgres';",
     ]);
     expect(source).not.toMatch(/file:\/\/|tmpdir|--secret-string/);
+    // The project is the caller's: no Supabase project ref is written in the file.
+    expect(source).not.toMatch(/'[a-z]{20}'/);
   });
 });
 

@@ -30,6 +30,7 @@ export_db_urls 54340
 env | grep -E '^DATABASE_URL' | grep -vc ':54340/' | sed 's/^/urls_not_on_54340=/' >>"$LOG"
 
 step install bash -c 'pnpm install --offline --frozen-lockfile || pnpm install --frozen-lockfile'
+# `pnpm lint` runs the whole-repository lint in four parts, each its own process (tools/lint/run.mjs).
 step lint pnpm lint
 step format pnpm format:check
 step copylint pnpm copy-lint

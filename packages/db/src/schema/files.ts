@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   smallint,
   text,
@@ -11,6 +13,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { accounts } from './accounts';
 import { actorsRequired, timestamps } from './columns';
 import { entities } from './entities';
 
@@ -43,20 +46,57 @@ export const files = pgTable(
      * once its job no longer needs it (audit SEC-1). A deleted file is never opened or read.
      */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    /**
+     * J3: the customer a `customer_document` was uploaded for, set when the upload begins and never
+     * changed; the document is filed against this customer alone (`file_customer_mismatch`).
+     */
+    accountId: uuid('account_id').references(() => accounts.id),
+    /**
+     * DP1: a file a privacy erasure deleted whose bytes the store has still to delete, in any
+     * company; the erasure's worker, then the hourly files sweep, delete them and clear the mark.
+     */
+    bytesPending: boolean('bytes_pending').notNull().default(false),
+    /**
+     * F3 (FLD-01): when and where a field photo was taken, as the phone read them, set when the
+     * upload begins and never changed; only on the field photo purposes. A photo taken with
+     * location off or with no fix has its time and no position.
+     */
+    capturedAt: timestamp('captured_at', { withTimezone: true }),
+    capturedLat: numeric('captured_lat', { precision: 9, scale: 6 }),
+    capturedLng: numeric('captured_lng', { precision: 9, scale: 6 }),
+    capturedAccuracyM: integer('captured_accuracy_m'),
     ...timestamps,
     ...actorsRequired,
   },
   (t) => [
     check(
       'files_purpose_check',
-      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript')`,
+      sql`${t.purpose} in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')`,
     ),
     check(
       'files_status_check',
       sql`${t.status} in ('pending', 'scanning', 'scanned', 'not_scanned', 'masked', 'ready', 'rejected')`,
     ),
     check('files_size_check', sql`${t.size} > 0`),
+    // J3: a customer document names its customer; no other file names one.
+    check(
+      'files_account_check',
+      sql`(${t.purpose} = 'customer_document') = (${t.accountId} is not null)`,
+    ),
+    check('files_bytes_pending_check', sql`not ${t.bytesPending} or ${t.deletedAt} is not null`),
     check('files_sha256_check', sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
+    // F3: a place and time only on a field photo; a position whole and on the globe, an accuracy
+    // only with a position.
+    check(
+      'files_captured_check',
+      sql`(${t.capturedAt} is null or ${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature'))
+          and (${t.capturedLat} is null) = (${t.capturedLng} is null)
+          and (${t.capturedLat} is null or ${t.capturedAt} is not null)
+          and (${t.capturedAccuracyM} is null or ${t.capturedLat} is not null)
+          and (${t.capturedLat} is null or ${t.capturedLat} between -90 and 90)
+          and (${t.capturedLng} is null or ${t.capturedLng} between -180 and 180)
+          and (${t.capturedAccuracyM} is null or ${t.capturedAccuracyM} between 0 and 100000)`,
+    ),
     check('files_name_length_check', sql`char_length(${t.name}) between 1 and 200`),
     unique('files_bucket_key_unique').on(t.bucket, t.key),
     // The target of the composite keys of rows that use a file (docs/05-database.md §2).
@@ -68,13 +108,37 @@ export const files = pgTable(
     index('files_pending_created_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.status} = 'pending'`),
+    // DP1: the files an erasure deleted whose bytes the store has still to delete, by company.
+    index('files_bytes_pending_idx')
+      .on(t.entityId, t.createdAt)
+      .where(sql`${t.bytesPending}`),
     // The import purge: a company's import files whose bytes are still stored, oldest first.
     index('files_import_kept_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.purpose} = 'import' and ${t.deletedAt} is null`),
+    // J3: the customer's foreign key, and the uploads of a customer's documents.
+    index('files_account_idx')
+      .on(t.accountId)
+      .where(sql`${t.accountId} is not null`),
     // The recordings' sweep: call recordings still stored, oldest first, across the companies.
     index('files_call_recording_kept_idx')
       .on(t.createdAt)
       .where(sql`${t.purpose} = 'call_recording' and ${t.deletedAt} is null`),
+    // F4: the selfies' sweep, selfies still stored, oldest first, across the companies.
+    index('files_attendance_selfie_kept_idx')
+      .on(t.createdAt)
+      .where(sql`${t.purpose} = 'attendance_selfie' and ${t.deletedAt} is null`),
+    // G4: the field photos still in their checks, and those refused, for `field.uploads_pending`
+    // (`app.field_alert_counts()`), across the companies.
+    index('files_field_checking_idx')
+      .on(t.createdAt)
+      .where(
+        sql`${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and ${t.status} in ('pending', 'scanning', 'scanned', 'not_scanned', 'masked')`,
+      ),
+    index('files_field_refused_idx')
+      .on(t.updatedAt)
+      .where(
+        sql`${t.purpose} in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and ${t.status} = 'rejected'`,
+      ),
   ],
 );

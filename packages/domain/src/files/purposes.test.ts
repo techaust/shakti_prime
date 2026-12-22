@@ -16,13 +16,34 @@ describe('file purposes', () => {
     expect([...UPLOADABLE_PURPOSES].sort()).toEqual(
       [
         'consent_evidence',
+        // J3: a customer's document, for a customer the uploader may file for.
+        'customer_document',
         'entity_logo',
         'import',
         'knowledge',
         'letterhead',
         'print_proof',
+        'proforma_pdf',
         'quote_pdf',
         'signed_quote',
+        'vendor_quote',
+        'label_sheet',
+        'qc_photo',
+        'purchase_order_pdf',
+        // HP1: a role's one-page guide (the render worker's, as the other printed files).
+        'role_guide',
+        // F4: a check-in's selfie and an expense line's receipt.
+        'attendance_selfie',
+        'expense_receipt',
+        'arrival_photo',
+        'challan_pdf',
+        // J11: a project's handover kit.
+        'handover_kit_pdf',
+        // F3: a survey's photo and the customer's signature at handover.
+        'survey_photo',
+        'signature',
+        // J10: a gate's DISCOM pack, stored by the render worker.
+        'discom_pack_pdf',
       ].sort(),
     );
     expect(uploadPermission.of({ purpose: 'import' })).toEqual({
@@ -45,9 +66,15 @@ describe('file purposes', () => {
       [
         'admin.entities.write',
         'crm.account.write',
+        'documents.write',
         'files.process',
+        'finance.expense.submit',
+        'hr.attendance.record',
         'imports.write',
+        'inventory.dispatch.arrive',
         'knowledge.vault.write',
+        'procurement.rate.read',
+        'projects.write',
         'sales.quote.send',
       ].sort(),
     );
@@ -61,5 +88,9 @@ describe('file purposes', () => {
     // A vault file is read with its vault entry, by sensitivity (files_knowledge_read), never by
     // the general rule.
     expect(filePurposeGrant('knowledge', 'read')).toBeNull();
+    // J3: a customer document is uploaded with documents.write and read with its document, a
+    // sensitive one only with documents.sensitive.read (files_customer_document_read).
+    expect(filePurposeGrant('customer_document', 'write')).toBe('documents.write:own');
+    expect(filePurposeGrant('customer_document', 'read')).toBeNull();
   });
 });

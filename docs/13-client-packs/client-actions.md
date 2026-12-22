@@ -1,6 +1,6 @@
 # What the Shakti group needs to do
 
-Prepared 04-10-2026 · last updated 02-11-2026. For: the owners of the Shakti group and the people they name. Prepared by the development team.
+Prepared 04-10-2026 · last updated 06-12-2026. For: the owners of the Shakti group and the people they name. Prepared by the development team.
 
 The new system is built in pieces, one after another. Some pieces need something only the group can give: an answer, a file, a signature, an account or a meeting. This page lists each one, who should do it, and which piece of work waits for it. Where an item has its own pack, the pack says exactly what is needed.
 
@@ -62,3 +62,15 @@ The decisions the group has confirmed, with the date of each. The development te
 | The screen review | | | [Screen review](wireframe-review.md#8-record-of-sessions), section 8 |
 
 The development team keeps its own checklist of these items in [exit-gate-actions.md](exit-gate-actions.md).
+
+## 5. In the final phase, on the group's own records
+
+The system's checks for Phases 3 to 6 are built and tested on made-up records. These last steps need the group's own people, stock and records once the system is in daily use; the development team arranges each one with the group. The full list, step by step, is in [exit-gate-actions](exit-gate-actions.md) sections 9, 11, 13 and 15.
+
+| # | What to do | Who | Needed for | State | Details |
+|---|---|---|---|---|---|
+| 23 | Count the stock at both sites with the system's count screen, and sign off each site and company once the counts match the system | The Store Manager counts; the Inventory Manager reviews; an Executive approves | Closing Phase 3: the stock in the system matches the shelves | Not started | [Stock audit](stock-audit.md); exit-gate-actions §11 |
+| 24 | Two or three engineers and their Project Manager use the field app on live jobs for two weeks | A Project Manager and two or three engineers | Closing Phase 4: the field app proven on real jobs | Not started | exit-gate-actions §9 |
+| 25 | Give a computer in the office that stays on, with Tally on it, for the program that reads Tally, and the person who looks after that computer for one test day | Owner, with the office computer's IT person | Reading Tally every day, and the test of three days without a connection | Not started | exit-gate-actions §15, rows TC1 and TC4 |
+| 26 | Check one full month in the system against Tally for all four companies, settle each difference, and sign off the month; name the person in Accounts who does this | Accounts | Closing Phase 5: the system's money figures match Tally | Not started | exit-gate-actions §15, row TC3 |
+| 27 | Read each AI assistant's report and sample for its first two weeks, and decide whether it may do more | An Executive | Each assistant moving beyond suggestions | Not started | exit-gate-actions §13 |

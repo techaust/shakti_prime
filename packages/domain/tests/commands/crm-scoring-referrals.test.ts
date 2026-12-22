@@ -12,6 +12,7 @@ import {
   createTestTeam,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -37,7 +38,7 @@ import {
 // Score rules are matched to a district of this run only, so rescoring never changes another
 // suite's leads; every rule, partner code and commission rule written here is removed afterwards.
 
-const RUN = newId().slice(-8);
+const RUN = testTag(8);
 const DISTRICT = `District ${RUN}`;
 const partners: string[] = [];
 
@@ -812,7 +813,7 @@ describe('crm.lead.create with a referral code and score rules', () => {
   async function partnerWithCode(isActive = true): Promise<string> {
     const { accountId } = await lead('referral_partner');
     partners.push(accountId);
-    const code = `A${newId().slice(-7)}`.toUpperCase();
+    const code = `A${testTag(7)}`.toUpperCase();
     await run(execOne, setReferralPartner, { accountId, code, isActive });
     return code;
   }
@@ -931,7 +932,7 @@ describe('crm.commission_rule.set', () => {
     partners.push(accountId);
     await run(execOne, setReferralPartner, {
       accountId,
-      code: `C${newId().slice(-7)}`.toUpperCase(),
+      code: `C${testTag(7)}`.toUpperCase(),
       isActive: true,
     });
     const first = (await run(exec, setCommissionRule, {
@@ -1014,7 +1015,7 @@ describe('the referral partners and commission rules of the settings page', () =
   it('lists the referral-partner customers by name with their codes, a page at a time', async () => {
     const coded = await lead('referral_partner');
     partners.push(coded.accountId);
-    const code = `L${newId().slice(-7)}`.toUpperCase();
+    const code = `L${testTag(7)}`.toUpperCase();
     await run(execOne, setReferralPartner, { accountId: coded.accountId, code, isActive: false });
     const bare = await lead('referral_partner');
     partners.push(bare.accountId);

@@ -10,8 +10,12 @@ import {
   ImportFormatSchema,
   ImportKindSchema,
   ImportRowStateSchema,
+  ItemImportFieldSchema,
   LeadImportFieldSchema,
   PinCodeImportFieldSchema,
+  VendorImportFieldSchema,
+  OpeningStockImportFieldSchema,
+  InstalledBaseImportFieldSchema,
   type ImplementedImportKind,
   type LeadImportField,
 } from '../../imports/enums';
@@ -48,14 +52,14 @@ export const LeadImportMappingSchema = z
   })
   .strict()
   .refine((m) => m.columns.contactName !== undefined && m.columns.phone !== undefined, {
-    message: 'the name and phone columns are required',
+    error: 'the name and phone columns are required',
     path: ['columns'],
   })
   .refine((m) => m.columns.pipelineKey !== undefined || m.defaults.pipelineKey !== undefined, {
-    message: 'a pipeline column or default is required',
+    error: 'a pipeline column or default is required',
     path: ['defaults', 'pipelineKey'],
   })
-  .refine(columnsUnique, { message: 'a column fills one field only', path: ['columns'] });
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
 export type LeadImportMapping = z.infer<typeof LeadImportMappingSchema>;
 export type { LeadImportField };
 
@@ -77,10 +81,10 @@ export const AccountImportMappingSchema = z
   })
   .strict()
   .refine((m) => m.columns.contactName !== undefined && m.columns.phone !== undefined, {
-    message: 'the name and phone columns are required',
+    error: 'the name and phone columns are required',
     path: ['columns'],
   })
-  .refine(columnsUnique, { message: 'a column fills one field only', path: ['columns'] });
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
 export type AccountImportMapping = z.infer<typeof AccountImportMappingSchema>;
 
 /**
@@ -98,10 +102,93 @@ export const PinCodeImportMappingSchema = z
       m.columns.pin !== undefined &&
       m.columns.officeName !== undefined &&
       m.columns.district !== undefined,
-    { message: 'the PIN, office and district columns are required', path: ['columns'] },
+    { error: 'the PIN, office and district columns are required', path: ['columns'] },
   )
-  .refine(columnsUnique, { message: 'a column fills one field only', path: ['columns'] });
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
 export type PinCodeImportMapping = z.infer<typeof PinCodeImportMappingSchema>;
+
+/**
+ * U1: how the columns of a vendor list fill the vendor master: the vendor's name is required; a
+ * row's person is kept when it has a name.
+ */
+export const VendorImportMappingSchema = z
+  .object({
+    columns: z.partialRecord(VendorImportFieldSchema, ImportColumnSchema),
+    defaults: z.object({}).strict().default({}),
+  })
+  .strict()
+  .refine((m) => m.columns.vendorName !== undefined, {
+    error: 'the vendor name column is required',
+    path: ['columns'],
+  })
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
+export type VendorImportMapping = z.infer<typeof VendorImportMappingSchema>;
+
+/**
+ * H1: how the columns of an opening stock file fill a movement: the hub, bin, stock code, quantity
+ * and unit cost are required; the serial and the company when the file has them.
+ */
+export const OpeningStockImportMappingSchema = z
+  .object({
+    columns: z.partialRecord(OpeningStockImportFieldSchema, ImportColumnSchema),
+    defaults: z.object({}).strict().default({}),
+  })
+  .strict()
+  .refine(
+    (m) =>
+      m.columns.hub !== undefined &&
+      m.columns.bin !== undefined &&
+      m.columns.sku !== undefined &&
+      m.columns.qty !== undefined &&
+      m.columns.unitCost !== undefined,
+    {
+      error: 'the hub, bin, stock code, quantity and cost columns are required',
+      path: ['columns'],
+    },
+  )
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
+export type OpeningStockImportMapping = z.infer<typeof OpeningStockImportMappingSchema>;
+
+/**
+ * R3: how the columns of an installed base file fill a serial: the stock code, serial number,
+ * customer's mobile number and delivery date are required; the rest when the file has them.
+ */
+export const InstalledBaseImportMappingSchema = z
+  .object({
+    columns: z.partialRecord(InstalledBaseImportFieldSchema, ImportColumnSchema),
+    defaults: z.object({}).strict().default({}),
+  })
+  .strict()
+  .refine(
+    (m) =>
+      m.columns.sku !== undefined &&
+      m.columns.serialNo !== undefined &&
+      m.columns.phone !== undefined &&
+      m.columns.deliveredOn !== undefined,
+    {
+      error: 'the stock code, serial, mobile number and delivery date columns are required',
+      path: ['columns'],
+    },
+  )
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
+export type InstalledBaseImportMapping = z.infer<typeof InstalledBaseImportMappingSchema>;
+
+/**
+ * How the columns of an items file fill the catalogue (phase3 §6.1): the item code is required, to
+ * find or make each item; every other column is taken when the file has it.
+ */
+export const ItemImportMappingSchema = z
+  .object({
+    columns: z.partialRecord(ItemImportFieldSchema, ImportColumnSchema),
+    defaults: z.object({}).strict().default({}),
+  })
+  .strict()
+  .refine((m) => m.columns.sku !== undefined, {
+    error: 'the item code column is required',
+    path: ['columns'],
+  })
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
+export type ItemImportMapping = z.infer<typeof ItemImportMappingSchema>;
 
 /**
  * A mapping of any kind, as a job or a template stores it and the screens read it. The command
@@ -122,7 +209,7 @@ export const ImportMappingSchema = z
       .default({}),
   })
   .strict()
-  .refine(columnsUnique, { message: 'a column fills one field only', path: ['columns'] });
+  .refine(columnsUnique, { error: 'a column fills one field only', path: ['columns'] });
 export type ImportMapping = z.infer<typeof ImportMappingSchema>;
 
 /** The mapping rules of one kind. */
@@ -134,6 +221,16 @@ export function importMappingSchemaFor(kind: ImplementedImportKind) {
       return AccountImportMappingSchema;
     case 'pin_codes':
       return PinCodeImportMappingSchema;
+    case 'vendors':
+      return VendorImportMappingSchema;
+    // H1 stock ledger
+    case 'opening_stock':
+      return OpeningStockImportMappingSchema;
+    case 'items':
+      return ItemImportMappingSchema;
+    // R3 warranty claims
+    case 'installed_base':
+      return InstalledBaseImportMappingSchema;
   }
 }
 
@@ -157,7 +254,7 @@ export const CreateImportJobInput = z
       .array(ImportColumnSchema)
       .min(1)
       .max(IMPORT_LIMITS.maxColumns)
-      .refine((c) => new Set(c).size === c.length, { message: 'column names must be unique' }),
+      .refine((c) => new Set(c).size === c.length, { error: 'column names must be unique' }),
     rows: z
       .array(z.array(z.string().max(IMPORT_LIMITS.maxCellLength)).max(IMPORT_LIMITS.maxColumns))
       .min(1)
@@ -177,7 +274,7 @@ export const CreateImportJobInput = z
   })
   .strict()
   .refine((v) => v.rows.every((r) => r.length <= v.columns.length), {
-    message: 'a row has more cells than the header',
+    error: 'a row has more cells than the header',
     path: ['rows'],
   });
 export type CreateImportJobInput = z.infer<typeof CreateImportJobInput>;
@@ -213,11 +310,11 @@ export const MapImportJobInput = z
   })
   .strict()
   .refine((v) => (v.templateId === undefined) !== (v.mapping === undefined), {
-    message: 'give a mapping or a template, not both',
+    error: 'give a mapping or a template, not both',
     path: ['mapping'],
   })
   .refine((v) => v.saveAsTemplate === undefined || v.mapping !== undefined, {
-    message: 'only a new mapping can be saved as a template',
+    error: 'only a new mapping can be saved as a template',
     path: ['saveAsTemplate'],
   });
 export type MapImportJobInput = z.infer<typeof MapImportJobInput>;

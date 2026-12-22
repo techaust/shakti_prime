@@ -58,16 +58,54 @@ test.describe('the print templates (ADR 0009), light only', () => {
     });
   });
 
+  test('the proforma, with the bank account, the UPI ID and the payments (FN1)', async ({
+    page: tab,
+  }) => {
+    await show(tab, printPage('proforma'), A4);
+    await expect(tab.getByRole('heading', { name: 'Proforma invoice' })).toBeVisible();
+    await expect(tab.getByText(/^Rupees .* only$/)).toBeVisible();
+    await expect(tab.getByText('UPI ID: agrosolarhub@sbi')).toBeVisible();
+    await snap(tab, 'print-proforma');
+  });
+
+  // J11: the handover kit's pages, one after another as the template lays them out.
+  test('the handover kit, with its warranty cards and a certificate', async ({ page: tab }) => {
+    await show(tab, printPage('handover-kit'), A4);
+    await expect(tab.getByRole('heading', { name: 'Handover kit' })).toBeVisible();
+    await expect(tab.getByText('ASH-MOD-240100')).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Net meter certificate' })).toBeVisible();
+    await snap(tab, 'print-handover-kit');
+  });
+  test('the net meter’s pack for the electricity company, its four parts (J10)', async ({
+    page: tab,
+  }) => {
+    await show(tab, printPage('discom-pack'), A4);
+    await expect(
+      tab.getByRole('heading', { name: 'Pack for the electricity company' }),
+    ).toBeVisible();
+    await expect(
+      tab.getByRole('img', { name: 'Single-line diagram of the solar system' }),
+    ).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Earthing declaration' })).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Structural declaration' })).toBeVisible();
+    await snap(tab, 'print-discom-pack');
+  });
+
   test('the company proof page', async ({ page: tab }) => {
     await show(tab, printPage('proof'), A4);
     await expect(tab.getByRole('heading', { name: 'Proof page' })).toBeVisible();
     await snap(tab, 'print-proof');
   });
 
-  for (const size of ['50x25', '100x50'] as const) {
-    test(`the QR label, ${size} mm`, async ({ page: tab }) => {
-      await show(tab, printPage(`label-${size}`), LABELS[size]);
-      await snap(tab, `print-label-${size}`);
+  // Q1: each label kind on its stock (WORKSHOP_DEFAULTS.labels).
+  for (const [kind, size] of [
+    ['serial', '50x25'],
+    ['bin', '50x25'],
+    ['package', '100x50'],
+  ] as const) {
+    test(`the ${kind} label, ${size} mm`, async ({ page: tab }) => {
+      await show(tab, printPage(`label-${kind}`), LABELS[size]);
+      await snap(tab, `print-label-${kind}`);
     });
   }
 });

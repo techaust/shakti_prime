@@ -1,0 +1,231 @@
+'use client';
+
+import {
+  Button,
+  Field,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  Skeleton,
+  Textarea,
+  toast,
+} from '@shakti/ui';
+import { useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { loadHelp, requestGuide, sendFeedback, type HelpView } from '../../actions/help';
+import { helpScreenOf } from '../../help/registry';
+import { HELP_FEEDBACK_MAX_LENGTH } from '../../screens/contract-values';
+import { useOpenFile } from '../files/use-open-file';
+import { waitForFile } from '../files/wait-for-file';
+import { FailureMessage } from '../screens/failure';
+import { useCommand, useQuery } from '../screens/use-command';
+import { HelpBlocks } from './help-blocks';
+
+/**
+ * The help panel (HP1, docs/03-roadmap-appendix/phase7.md §4), from the right: the help of the
+ * screen the person is on, read afresh each time it opens, their role's one-page guide to
+ * download, and a form that sends feedback about the screen to the Executives. Loaded when Help
+ * is first opened.
+ */
+export function HelpPanel({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const t = useTranslations('help');
+  const pathname = usePathname();
+  const [loaded, setLoaded] = useState<HelpView | undefined>();
+  // The help last read, while it is still this screen's: another screen's never shows.
+  const view = loaded?.screen === helpScreenOf(pathname) ? loaded : undefined;
+  const help = useQuery<HelpView>();
+  const { load } = help;
+
+  useEffect(() => {
+    if (!open) return;
+    load(
+      () => loadHelp(pathname),
+      (data) => {
+        setLoaded(data);
+      },
+    );
+  }, [open, pathname, load]);
+
+  const close = () => {
+    onOpenChange(false);
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        closeLabel={t('close')}
+        className="flex w-full max-w-md flex-col gap-5 p-4"
+        // HELP_PANEL_ATTRIBUTE: the `?` key closes this panel, and stays out of other dialogs.
+        data-help-panel=""
+      >
+        <SheetHeader>
+          <SheetTitle>{view?.title ?? t('open')}</SheetTitle>
+          <SheetDescription>{t('panelIntro')}</SheetDescription>
+        </SheetHeader>
+        <FailureMessage failure={help.failure} />
+        {view === undefined ? (
+          help.pending ? (
+            <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-16" />
+              <Skeleton className="h-16" />
+            </div>
+          ) : null
+        ) : (
+          <HelpBlocks blocks={view.blocks} onNavigate={close} />
+        )}
+        {view?.guide === true ? <GuideSection open={open} /> : null}
+        {view === undefined ? null : <FeedbackForm key={view.screen} screen={view.screen} />}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+type GuideStage =
+  { kind: 'idle' } | { kind: 'preparing' } | { kind: 'ready'; fileId: string } | { kind: 'slow' };
+
+/**
+ * The caller's role guide: printed by the render worker when asked for (in this process when no
+ * queue is configured, so often at once), waited for, then opened as its file in a new tab.
+ */
+function GuideSection({ open }: { open: boolean }) {
+  const t = useTranslations('help');
+  const { run, pending, failure } = useCommand(requestGuide);
+  const { open: openGuide, opening, failure: openFailure } = useOpenFile();
+  const [stage, setStage] = useState<GuideStage>({ kind: 'idle' });
+  const stillOpen = useRef(open);
+  // The wait stops once the panel is closed or gone.
+  useEffect(() => {
+    stillOpen.current = open;
+    return () => {
+      stillOpen.current = false;
+    };
+  }, [open]);
+
+  function prepare() {
+    run({}, (requested) => {
+      setStage({ kind: 'preparing' });
+      void waitForFile(requested.fileId, () => stillOpen.current).then((outcome) => {
+        setStage(
+          outcome === 'ready' ? { kind: 'ready', fileId: requested.fileId } : { kind: 'slow' },
+        );
+      });
+    });
+  }
+
+  const status =
+    failure !== undefined
+      ? undefined
+      : stage.kind === 'preparing'
+        ? t('guidePreparing')
+        : stage.kind === 'ready'
+          ? t('guideReady')
+          : stage.kind === 'slow'
+            ? t('guideSlow')
+            : undefined;
+
+  return (
+    <section className="border-border flex flex-col gap-2 border-t pt-4">
+      <h3 className="text-base font-semibold">{t('guideHeading')}</h3>
+      <p className="text-text-muted text-sm">{t('guideIntro')}</p>
+      <p className="text-sm" role="status" aria-live="polite">
+        {status}
+      </p>
+      <FailureMessage failure={failure} />
+      <FailureMessage failure={openFailure} />
+      {stage.kind === 'ready' ? (
+        <Button
+          size="sm"
+          className="self-start"
+          pending={opening}
+          onClick={() => {
+            openGuide(stage.fileId);
+          }}
+        >
+          {t('openGuide')}
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="self-start"
+          pending={pending || stage.kind === 'preparing'}
+          onClick={prepare}
+        >
+          {t('prepareGuide')}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** Feedback about one help screen: what the person wrote goes to the Executives with their name. */
+function FeedbackForm({ screen }: { screen: string }) {
+  const t = useTranslations('help');
+  const { run, pending, failure } = useCommand(sendFeedback, screen);
+  const [text, setText] = useState('');
+  const [problem, setProblem] = useState<string | undefined>();
+  const id = `help-feedback-${screen}`;
+
+  function submit(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const words = text.trim();
+    if (words === '') {
+      setProblem(t('feedbackEmpty'));
+      return;
+    }
+    if (words.length > HELP_FEEDBACK_MAX_LENGTH) {
+      setProblem(t('feedbackTooLong', { max: HELP_FEEDBACK_MAX_LENGTH }));
+      return;
+    }
+    setProblem(undefined);
+    run({ screen, text: words }, () => {
+      setText('');
+      toast.success(t('feedbackSent'));
+    });
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      noValidate
+      className="border-border flex flex-col gap-3 border-t pt-4"
+      aria-labelledby={`${id}-heading`}
+    >
+      <h3 id={`${id}-heading`} className="text-base font-semibold">
+        {t('feedbackHeading')}
+      </h3>
+      <p className="text-text-muted text-sm">{t('feedbackIntro')}</p>
+      <Field
+        id={id}
+        label={t('feedbackLabel')}
+        helper={t('feedbackHint', { max: HELP_FEEDBACK_MAX_LENGTH })}
+        error={problem}
+      >
+        <Textarea
+          name="feedback"
+          rows={4}
+          maxLength={HELP_FEEDBACK_MAX_LENGTH}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+      </Field>
+      <FailureMessage failure={failure} />
+      <Button type="submit" className="self-start" pending={pending}>
+        {t('sendFeedback')}
+      </Button>
+    </form>
+  );
+}

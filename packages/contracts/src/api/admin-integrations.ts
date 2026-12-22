@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CursorSchema, PageLimitSchema, SemverSchema } from './common';
-import { TallyCompanySchema } from './connector';
+import {
+  TallyCompanyProblemSchema,
+  TallyCompanySchema,
+  TallyUpdateProblemSchema,
+} from './connector';
 import { MessagingRefusalSchema } from './messaging';
 import { AgentNameSchema } from './worker-jobs';
 
@@ -118,18 +122,39 @@ export const DeadLetteredEvent = z
   .strict();
 export type DeadLetteredEvent = z.infer<typeof DeadLetteredEvent>;
 
-/** A Tally connector's last heartbeat; `silent` after 30 minutes without one (BLUEPRINT §8.8). */
+/**
+ * One Tally company a connector serves, with the connector's last heartbeat (TC2,
+ * docs/03-roadmap-appendix/phase5.md §6.3): `health` from `connectorHealth()` (`late` after two
+ * missed heartbeats, `silent` after 30 minutes, BLUEPRINT §8.8), the lag between Tally's own last
+ * AlterID and the BOS's cursor, and the outbox rows the connector set aside.
+ */
 export const ConnectorHealth = z
   .object({
     connectorId: z.uuid(),
+    name: z.string(),
     entityId: EntityIdSchema,
     company: TallyCompanySchema,
-    connectorVersion: SemverSchema,
+    connectorVersion: z.string().nullable(),
+    /** TC4: the latest release published, null before the first. */
+    latestVersion: SemverSchema.nullable(),
+    /** TC4: the connector runs a version older than the latest release. */
     updateAvailable: z.boolean(),
+    /** TC4: the connector's last self-update that failed, as its heartbeat reports it. */
+    updateFailed: z
+      .object({ version: SemverSchema, problem: TallyUpdateProblemSchema, reportedAt: Instant })
+      .strict()
+      .nullable(),
     lastHeartbeatAt: Instant.nullable(),
+    /** When the company's cursor last moved: its last batch. */
     lastBatchAt: Instant.nullable(),
     queueDepth: Count,
+    heldRows: Count,
+    health: z.enum(['ok', 'late', 'silent', 'never_seen']),
     silent: z.boolean(),
+    reachable: z.boolean().nullable(),
+    /** Tally's last AlterID less the BOS's cursor; null until the heartbeat reports Tally's. */
+    lag: Count.nullable(),
+    problem: TallyCompanyProblemSchema.nullable(),
   })
   .strict();
 export type ConnectorHealth = z.infer<typeof ConnectorHealth>;
@@ -191,9 +216,13 @@ export type AgentSpend = z.infer<typeof AgentSpend>;
  */
 export const DATABASE_JOBS = [
   'activities-partitions',
+  // AU1: the agents' run traces, kept 30 days.
+  'agent-run-traces-purge',
   'ask-conversations-purge',
   'audit-logs-detach',
   'audit-logs-partitions',
+  // AG3: the Chief of Staff's briefings, kept 90 days.
+  'chief-briefings-purge',
   'idempotency-keys-purge',
   'outbox-events-purge',
   'whatsapp-messages-partitions',
@@ -209,9 +238,11 @@ export type DatabaseJob = z.infer<typeof DatabaseJobSchema>;
  */
 export const DATABASE_JOB_EVERY_HOURS: Readonly<Record<DatabaseJob, number>> = {
   'activities-partitions': 31 * 24,
+  'agent-run-traces-purge': 24,
   'ask-conversations-purge': 24,
   'audit-logs-detach': 31 * 24,
   'audit-logs-partitions': 24,
+  'chief-briefings-purge': 24,
   'idempotency-keys-purge': 24,
   'outbox-events-purge': 24,
   'whatsapp-messages-partitions': 31 * 24,

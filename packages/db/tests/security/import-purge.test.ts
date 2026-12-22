@@ -11,6 +11,7 @@ import {
   asPrincipal,
   closeDb,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -31,7 +32,7 @@ const id = (n: number): string => `${P}${n.toString(16).padStart(3, '0')}`;
 const ACTOR = id(0xfff);
 const DAYS = 30;
 const OPEN_DAYS = 7;
-const MARK = `zqpg${Math.random().toString(36).slice(2, 10)}`;
+const MARK = `zqpg${testTag(8)}`;
 
 /** The fixture's jobs, by what each is, with its company, state and when it last changed. */
 const JOBS = {

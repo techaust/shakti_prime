@@ -51,7 +51,7 @@ export const MobileTokenRequest = z
   })
   .strict()
   .refine((v) => v.totpCode === undefined || v.backupCode === undefined, {
-    message: 'send an authenticator code or a backup code, not both',
+    error: 'send an authenticator code or a backup code, not both',
     path: ['backupCode'],
   });
 export type MobileTokenRequest = z.infer<typeof MobileTokenRequest>;
@@ -95,9 +95,25 @@ export const MobileRevokeResponse = z
 export type MobileRevokeResponse = z.infer<typeof MobileRevokeResponse>;
 
 /**
+ * F5 `POST /auth/mobile/push-token`: the phone's FCM token now, or null when it has none (alerts
+ * declined, or no Firebase in the build). Firebase changes a token over time, so the app sends it
+ * at each start when it changed and whenever Firebase gives a new one; the bearer names the phone.
+ */
+export const MobilePushTokenRequest = z
+  .object({ pushToken: z.string().min(1).max(4096).nullable() })
+  .strict();
+export type MobilePushTokenRequest = z.infer<typeof MobilePushTokenRequest>;
+
+/** Whether this phone now holds a token for alerts; the token itself is never sent back. */
+export const MobilePushTokenResponse = z.object({ registered: z.boolean() }).strict();
+export type MobilePushTokenResponse = z.infer<typeof MobilePushTokenResponse>;
+
+/**
  * Claims of the mobile access token. `sid` names the device (`mobile_devices.device_id`), whose
- * revocation is checked from a 60-second cache; `bos_role` carries the BOS role, as in the
- * Realtime token, so no BOS token ever puts an application role in `role` (ADR 0003).
+ * row is read on every call, so a phone signed out is refused at its next one; `bos_role` and
+ * `entity_ids` are informative only (the server resolves the person from their grants on every
+ * call) and `bos_role` carries the BOS role, as in the Realtime token, so no BOS token ever puts
+ * an application role in `role` (ADR 0003).
  */
 export const MobileAccessClaims = BaseClaims.extend({
   aud: z.literal(TOKEN_AUDIENCES.mobile),
@@ -116,6 +132,9 @@ export const MOBILE_AUTH_REASONS = [
   'totp_invalid',
   'account_locked',
   'account_suspended',
+  // A role that needs an authenticator app whose app is not set up yet: it is set up on the
+  // website first, since the field app never shows the setup code.
+  'totp_setup_required',
   'refresh_expired',
   'refresh_reused',
   'device_revoked',

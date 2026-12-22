@@ -1,0 +1,968 @@
+import {
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+  type ReconcileVouchersOutcome,
+  type TallyConnectorDto,
+  type DealerCreditPageDto,
+  type LinkedVoucherPageDto,
+  type ReconCandidateDto,
+  type ReconQueuePageDto,
+  type TallyLedger,
+  type TallyVoucher,
+  type VoucherLinkDto,
+  SYSTEM_MATRIX,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asOutboxPublisher,
+  asPrincipal,
+  closeDb,
+  createTestPrincipal,
+  inLetters,
+  PIPELINE_SEED,
+  principalFor,
+  stageId,
+  testGstin,
+  testTag,
+  tierId,
+} from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
+import {
+  linkVoucher,
+  reconcileVouchers,
+  unlinkVoucher,
+} from '../../src/commands/finance/reconciliation';
+import { recordDealerOutstanding } from '../../src/commands/sales/dealer-credit';
+import { mapTallyCompany, registerTallyConnector } from '../../src/commands/tally/connectors';
+import {
+  searchReconTargets,
+  listLinkedVouchers,
+  listReconQueue,
+} from '../../src/queries/finance/reconciliation';
+import { listDealerCredit } from '../../src/queries/sales/dealer-credit';
+import { ingestTallyBatch, recordTallySnapshot } from '../../src/commands/tally/ingest';
+import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
+import { newConnectorKey } from '../../src/tally/connector-key';
+
+// TC3 reconciliation on real Postgres (docs/03-roadmap-appendix/phase5.md §7.1, §13): vouchers
+// arrive through TC2's own batch and snapshot commands, and the platform reconciles them as
+// `system:workers`. Every match path and the queue; receipts across milestones; credit notes;
+// a voucher sent twice applied once; a tombstone and an alteration undone in full; Accounts'
+// link and unlink; the review queue; dealer outstanding from Tally. Orders are written straight into
+// company 3 (Agro Solar Hub), which TC2's suites sync too, so company 4, whose dealer outstanding
+// the order suites enter by hand, never syncs here; they are confirmed dealer orders, and
+// every amount, number and GSTIN is a synthetic test value, never a client figure.
+
+const E = 3;
+const RUN = testTag(8);
+const COMPANY = `TC3 ${RUN} Agro Solar Hub`;
+const cipher = envelopeCipher(localKeyProvider(Buffer.alloc(32, 11).toString('base64')));
+const guidBase = newId();
+const guid = (n: number): string => `${guidBase}-${n.toString(16)}`;
+/**
+ * The synthetic GSTIN numbered `n` in this file (state 08, from `testGstin()`), the same for each
+ * call with `n`, so no other file's or earlier run's customer shares it.
+ */
+const gstins = new Map<number, string>();
+const gstin = (n: number): string => {
+  const known = gstins.get(n);
+  if (known) return known;
+  const { gstin: made } = testGstin('08');
+  gstins.set(n, made);
+  return made;
+};
+
+let exec: Principal;
+let accounts: Principal;
+let accountsOther: Principal;
+let salesLead: Principal;
+let connector: TallyConnectorDto;
+let cursorAt = 0;
+let alterId = 0;
+const made: { orders: string[]; accounts: string[] } = { orders: [], accounts: [] };
+
+const workers = (): Principal => ({
+  ...principalFor('system:workers', [E]),
+  id: SYSTEM_WORKERS_PRINCIPAL_ID,
+});
+
+function connectorPrincipal(): Principal {
+  return {
+    id: connector.id,
+    kind: 'system',
+    roleKey: 'system:tally_connector',
+    entityIds: [E],
+    permissions: [...SYSTEM_MATRIX['system:tally_connector']],
+  };
+}
+
+async function failure(
+  principal: Principal,
+  command: AnyCommand,
+  input: unknown,
+  entityIds: number[] = [E],
+): Promise<{ code: string | undefined; reason: unknown }> {
+  try {
+    await executeCommand(principal, { entityIds }, command, input);
+  } catch (e) {
+    const err = e as { code?: string; details?: { reason?: unknown } };
+    return { code: err.code, reason: err.details?.reason };
+  }
+  throw new Error('expected the call to fail');
+}
+
+interface OrderMade {
+  id: string;
+  soNo: string;
+  accountId: string;
+  advance: string;
+  balance: string;
+}
+
+/**
+ * A dealer's order of company 3 for ₹10,000 with two milestones: an advance of ₹6,000 due since
+ * 1 November and a balance of ₹4,000 waiting for the dispatch. The dealer's GSTIN when given;
+ * other amounts for the two when given, the order's total their sum.
+ */
+async function order(
+  options: {
+    state?: string;
+    gstin?: string | null;
+    accountId?: string;
+    name?: string;
+    /** The balance's due rule: before dispatch, or a number of days after the invoice. */
+    balanceAfterInvoiceDays?: number;
+    amounts?: { advance: string; balance: string };
+  } = {},
+): Promise<OrderMade> {
+  const id = newId();
+  const amounts = options.amounts ?? { advance: '6000.00', balance: '4000.00' };
+  const total = (Number(amounts.advance) + Number(amounts.balance)).toFixed(2);
+  const accountId = options.accountId ?? newId();
+  // Numbers are capitals, as every series writes them; a Buyer Order No. is read in capitals.
+  const soNo = `TC3/SO/${RUN}/${inLetters(id.slice(-6))}`.toUpperCase();
+  const advance = newId();
+  const balance = newId();
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      if (options.accountId === undefined) {
+        await tx`insert into accounts (id, type, name, gstin, created_by)
+          values (${accountId}, 'dealer', ${options.name ?? 'Reconciliation test dealer'},
+                  ${options.gstin ?? null}, ${accounts.id})`;
+        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${accountId}, ${E}, ${accounts.id}, ${accounts.id})`;
+        made.accounts.push(accountId);
+      }
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id, place_of_supply_state,
+                 supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
+                 confirmed_at, confirmed_by, created_by)
+        values (${id}, ${E}, ${soNo}, '2026-27', ${accountId}, ${tierId('dealer')}, '08', 'intra',
+                ${options.state ?? 'confirmed'}, ${total}, 0, 0, 0, 0, 0, ${total}, now(), ${accounts.id},
+                ${accounts.id})`;
+      await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount, due_rule,
+                 due_days, state, due_on, created_by) values
+        (${advance}, ${E}, ${id}, 1, 'advance', 'Advance', ${amounts.advance}, 'on_confirmation', null, 'due', '2026-11-01', ${accounts.id}),
+        (${balance}, ${E}, ${id}, 2, 'balance', 'Balance', ${amounts.balance},
+         ${options.balanceAfterInvoiceDays === undefined ? 'before_dispatch' : 'days_after_invoice'},
+         ${options.balanceAfterInvoiceDays ?? null}, 'pending', null, ${accounts.id})`;
+    }),
+  );
+  made.orders.push(id);
+  return { id, soNo, accountId, advance, balance };
+}
+
+function voucher(
+  n: number,
+  type: TallyVoucher['type'],
+  amount: string,
+  match: { buyerOrderNo?: string | null; partyGstin?: string | null } = {},
+): TallyVoucher {
+  alterId += 1;
+  return {
+    guid: guid(n),
+    alterId,
+    type,
+    typeName: type,
+    voucherNo: `TC3/${n.toString()}`,
+    date: '2026-11-20',
+    partyName: 'Reconciliation test dealer',
+    partyGstin: match.partyGstin ?? null,
+    buyerOrderNo: match.buyerOrderNo ?? null,
+    amount,
+    isCancelled: false,
+    isOptional: false,
+    ledgerEntries: [{ ledgerName: 'Reconciliation test dealer', amount }],
+    inventoryEntries: [],
+  };
+}
+
+/** The connector sends a batch from where the cursor stands (TC2's own command). */
+async function send(...vouchers: TallyVoucher[]) {
+  return sendWith(vouchers, []);
+}
+
+async function sendWith(vouchers: TallyVoucher[], ledgers: TallyLedger[]) {
+  const maxAlterId = Math.max(
+    cursorAt + 1,
+    ...vouchers.map((v) => v.alterId),
+    ...ledgers.map((l) => l.alterId),
+  );
+  const input = {
+    entityId: E,
+    batch: {
+      company: COMPANY,
+      entityCode: 'ASH',
+      fromAlterId: cursorAt,
+      maxAlterId,
+      vouchers,
+      ledgers,
+    },
+  };
+  const out = await executeCommand(
+    connectorPrincipal(),
+    { entityIds: [E] },
+    ingestTallyBatch,
+    input,
+  );
+  cursorAt = out.lastAlterId;
+  return input;
+}
+
+/** The platform reconciles the company until nothing waits, as the event worker does. */
+async function reconcile(): Promise<Omit<ReconcileVouchersOutcome, 'more'>> {
+  const total = { linked: 0, queued: 0, undone: 0, reversed: 0 };
+  for (let round = 0; round < 20; round += 1) {
+    const out = await executeCommand(workers(), { entityIds: [E] }, reconcileVouchers, {
+      entityId: E,
+    });
+    total.linked += out.linked;
+    total.queued += out.queued;
+    total.undone += out.undone;
+    total.reversed += out.reversed;
+    if (!out.more) break;
+  }
+  return total;
+}
+
+/** Tally's daily list holds every voucher sent but these: they become tombstones. */
+async function snapshotWithout(...gone: number[]): Promise<void> {
+  const sent = await asMigrator(
+    (m) => m<{ guid: string }[]>`
+      select guid from tally_vouchers where tally_company = ${COMPANY}
+      union all select guid from tally_purchase_vouchers where tally_company = ${COMPANY}`,
+  );
+  const missing = new Set(gone.map(guid));
+  await executeCommand(connectorPrincipal(), { entityIds: [E] }, recordTallySnapshot, {
+    entityId: E,
+    snapshot: {
+      company: COMPANY,
+      entityCode: 'ASH',
+      asOf: new Date(Date.now() + 60_000).toISOString(),
+      fromDate: '2026-04-01',
+      voucherGuids: sent.map((r) => r.guid).filter((g) => !missing.has(g)),
+    },
+  });
+}
+
+async function voucherState(n: number): Promise<{ id: string; state: string } | undefined> {
+  const [row] = await asMigrator(
+    (m) => m<{ id: string; state: string }[]>`
+      select id, state from tally_vouchers where guid = ${guid(n)}
+      union all select id, state from tally_purchase_vouchers where guid = ${guid(n)}`,
+  );
+  return row;
+}
+
+async function milestones(o: OrderMade): Promise<{ advance: string; balance: string }> {
+  const rows = await asMigrator(
+    (m) => m<{ id: string; state: string; paid: string }[]>`
+      select id, state, paid_amount::text as paid from payment_milestones
+       where sales_order_id = ${o.id}`,
+  );
+  const show = (id: string) => {
+    const r = rows.find((x) => x.id === id);
+    return r === undefined ? 'missing' : `${r.state} ${r.paid}`;
+  };
+  return { advance: show(o.advance), balance: show(o.balance) };
+}
+
+async function orderState(o: OrderMade): Promise<string | undefined> {
+  const [row] = await asMigrator(
+    (m) => m<{ state: string }[]>`select state from sales_orders where id = ${o.id}`,
+  );
+  return row?.state;
+}
+
+async function linkOf(
+  n: number,
+): Promise<{ method: string | null; ref_type: string; sales_order_id: string }[]> {
+  return asMigrator(
+    (m) => m<{ method: string | null; ref_type: string; sales_order_id: string }[]>`
+      select l.method, l.ref_type, l.sales_order_id from reconciliation_links l
+        join tally_vouchers v on v.id = l.tally_voucher_id
+       where v.guid = ${guid(n)} and l.reverses_id is null
+         and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id)`,
+  );
+}
+
+/**
+ * A referral partner's commission accrued on the order (written straight, as S2 does); `n` keeps
+ * each test's partner code apart. Answers the accrual's id.
+ */
+async function accrueCommission(o: OrderMade, n: number): Promise<string> {
+  const partner = newId();
+  const opportunity = newId();
+  const rule = newId();
+  const commission = newId();
+  const pipeline = PIPELINE_SEED[0];
+  if (!pipeline) throw new Error('pipeline seed missing');
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${partner}, 'referral_partner', 'Reconciliation test partner', ${accounts.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${partner}, ${E}, ${accounts.id}, ${accounts.id})`;
+      await tx`insert into referral_partners (account_id, code, created_by)
+        values (${partner}, ${`TC3${n}${RUN.slice(-6)}`}, ${accounts.id})`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, created_by)
+        values (${opportunity}, ${E}, ${o.accountId}, ${pipeline.id}, ${stageId(1, 1)}, ${accounts.id}, ${accounts.id})`;
+      await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
+        values (${rule}, ${partner}, 'fixed', 1.00, '2098-04-01', ${accounts.id})`;
+      await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
+                 commission_rule_id, basis, rate, measure, amount, created_by)
+        values (${commission}, ${E}, ${partner}, ${opportunity}, ${o.id}, ${rule}, 'fixed', 1.00, 1, 1.00,
+                ${accounts.id})`;
+    }),
+  );
+  return commission;
+}
+
+async function commissionReleased(commission: string): Promise<boolean> {
+  const [row] = await asMigrator(
+    (m) => m<{ released: boolean }[]>`
+      select released_at is not null as released from commission_accruals where id = ${commission}`,
+  );
+  return row?.released ?? false;
+}
+
+/** How many `finance.order.paid` events the order has emitted. */
+async function paidEvents(o: OrderMade): Promise<number> {
+  const events = await asOutboxPublisher(
+    (p) => p<{ type: string }[]>`
+      select type from outbox_events where aggregate_id = ${o.id} and type = 'finance.order.paid'`,
+  );
+  return events.length;
+}
+
+async function paymentsOf(n: number): Promise<{ count: number; sum: string | null }> {
+  const [row] = await asMigrator(
+    (m) => m<{ count: number; sum: string | null }[]>`
+      select count(*)::int as count, sum(p.amount)::text as sum from payments p
+        join tally_vouchers v on v.id = p.tally_voucher_id where v.guid = ${guid(n)}`,
+  );
+  return row ?? { count: 0, sum: null };
+}
+
+beforeAll(async () => {
+  exec = await createTestPrincipal('executive', [1, 2, 3, 4]);
+  accounts = await createTestPrincipal('accounts', [E]);
+  accountsOther = await createTestPrincipal('accounts', [1]);
+  salesLead = await createTestPrincipal('sales_team_lead', [E]);
+  const key = newConnectorKey();
+  connector = await executeCommand(
+    exec,
+    { entityIds: [1, 2, 3, 4] },
+    registerTallyConnector,
+    { name: `TC3 test ${RUN}`, key: key.key },
+    { fieldCipher: cipher },
+  );
+  connector = await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, mapTallyCompany, {
+    connectorId: connector.id,
+    tallyCompany: COMPANY,
+    entityId: E,
+  });
+  // Whatever an earlier run of a suite left waiting in the company is reconciled first.
+  await reconcile();
+});
+
+afterAll(closeDb);
+
+describe('finance.recon.match: the platform links only a unique match (question 5 (a))', () => {
+  it('links a receipt by Buyer Order No. and pays the milestones in order', async () => {
+    const o = await order();
+    await send(voucher(1, 'receipt', '7000.00', { buyerOrderNo: o.soNo.toLowerCase() }));
+    expect(await reconcile()).toMatchObject({ linked: 1, queued: 0 });
+    expect(await voucherState(1)).toMatchObject({ state: 'linked' });
+    expect(await linkOf(1)).toEqual([
+      { method: 'buyer_order_no', ref_type: 'sales_order', sales_order_id: o.id },
+    ]);
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'part_paid 1000.00' });
+    expect(await paymentsOf(1)).toEqual({ count: 2, sum: '7000.00' });
+  });
+
+  it("links by a proforma's number to the proforma", async () => {
+    const o = await order();
+    const proforma = newId();
+    const proformaNo = `TC3/PI/${RUN}/${inLetters(proforma.slice(-6))}`.toUpperCase();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into proformas (id, entity_id, proforma_no, fy, sales_order_id, place_of_supply_state,
+                 supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+        values (${proforma}, ${E}, ${proformaNo}, '2026-27', ${o.id}, '08', 'intra', 10000.00, 0, 0, 0, 0, 0,
+                10000.00, ${accounts.id})`,
+    );
+    await send(voucher(2, 'receipt', '6000.00', { buyerOrderNo: ` ${proformaNo} ` }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await linkOf(2)).toEqual([
+      { method: 'buyer_order_no', ref_type: 'proforma', sales_order_id: o.id },
+    ]);
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'pending 0.00' });
+  });
+
+  it("links by the party's GSTIN only to the customer's one open order", async () => {
+    const one = await order({ gstin: gstin(1) });
+    await send(voucher(3, 'receipt', '500.00', { partyGstin: gstin(1) }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await linkOf(3)).toEqual([
+      { method: 'gstin', ref_type: 'sales_order', sales_order_id: one.id },
+    ]);
+    // A second open order of that customer: the GSTIN no longer names one.
+    await order({ accountId: one.accountId });
+    await send(voucher(4, 'receipt', '500.00', { partyGstin: gstin(1) }));
+    expect(await reconcile()).toMatchObject({ linked: 0, queued: 1 });
+    expect(await voucherState(4)).toMatchObject({ state: 'unlinked' });
+  });
+
+  it('queues a receipt above what the order still owes, and one that names nothing', async () => {
+    const o = await order();
+    await send(
+      voucher(5, 'receipt', '10000.01', { buyerOrderNo: o.soNo }),
+      voucher(6, 'receipt', '100.00', { buyerOrderNo: 'NOT AN ORDER' }),
+    );
+    expect(await reconcile()).toMatchObject({ linked: 0, queued: 2 });
+    expect(await milestones(o)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
+    expect(await paymentsOf(5)).toEqual({ count: 0, sum: null });
+  });
+
+  it('applies a voucher sent twice once (FIN-02)', async () => {
+    const o = await order();
+    const sent = await send(voucher(7, 'receipt', '1000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    // The batch again (the connector lost the answer): TC2 refuses it, the cursor having moved.
+    expect(await failure(connectorPrincipal(), ingestTallyBatch, sent)).toEqual({
+      code: 'conflict',
+      reason: 'cursor_mismatch',
+    });
+    // The event delivered again: nothing waits, so nothing is applied twice.
+    expect(await reconcile()).toEqual({ linked: 0, queued: 0, undone: 0, reversed: 0 });
+    expect(await paymentsOf(7)).toEqual({ count: 1, sum: '1000.00' });
+    expect(await milestones(o)).toEqual({ advance: 'part_paid 1000.00', balance: 'pending 0.00' });
+  });
+
+  it('a credit note reduces what is owed from the last milestone', async () => {
+    const o = await order();
+    await send(voucher(8, 'credit_note', '1500.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await milestones(o)).toEqual({ advance: 'due 0.00', balance: 'part_paid 1500.00' });
+    const [row] = await asMigrator(
+      (m) => m<{ source: string }[]>`
+        select p.source from payments p join tally_vouchers v on v.id = p.tally_voucher_id
+         where v.guid = ${guid(8)}`,
+    );
+    expect(row?.source).toBe('tally_credit_note');
+  });
+});
+
+describe('a dispatched order invoiced, closed and its commission released; all undone by a tombstone', () => {
+  let o: OrderMade;
+  let commission: string;
+
+  beforeAll(async () => {
+    o = await order({ state: 'dispatched' });
+    commission = await accrueCommission(o, 1);
+  });
+
+  const released = (): Promise<boolean> => commissionReleased(commission);
+
+  it('a sale invoices it; the receipts that pay it in full close it and release the commission', async () => {
+    await send(voucher(20, 'sales', '10000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await orderState(o)).toBe('invoiced');
+    await send(
+      voucher(21, 'receipt', '6000.00', { buyerOrderNo: o.soNo }),
+      voucher(22, 'receipt', '4000.00', { buyerOrderNo: o.soNo }),
+    );
+    expect(await reconcile()).toMatchObject({ linked: 2 });
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'paid 4000.00' });
+    expect(await orderState(o)).toBe('closed');
+    expect(await released()).toBe(true);
+    expect(await paidEvents(o)).toBe(1);
+  });
+
+  it('a receipt gone from Tally is undone: the order reopens and the commission is withdrawn', async () => {
+    await snapshotWithout(22);
+    expect(await voucherState(22)).toMatchObject({ state: 'tombstoned' });
+    expect(await reconcile()).toMatchObject({ undone: 1, reversed: 1 });
+    expect(await voucherState(22)).toMatchObject({ state: 'reversed' });
+    expect(await paymentsOf(22)).toEqual({ count: 2, sum: '0.00' });
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'due 0.00' });
+    expect(await orderState(o)).toBe('invoiced');
+    expect(await released()).toBe(false);
+    const [tombstone] = await asMigrator(
+      (m) => m<{ reversed: boolean }[]>`
+        select reversal_applied_at is not null as reversed from tally_voucher_tombstones
+         where voucher_guid = ${guid(22)}`,
+    );
+    expect(tombstone?.reversed).toBe(true);
+  });
+
+  it('the sale gone from Tally takes the order back to dispatched', async () => {
+    await snapshotWithout(20, 22);
+    expect(await reconcile()).toMatchObject({ undone: 1, reversed: 1 });
+    expect(await orderState(o)).toBe('dispatched');
+    expect(await linkOf(20)).toEqual([]);
+  });
+
+  it('a purchase gone from Tally is reversed without touching any order', async () => {
+    await send(voucher(23, 'purchase', '90.00'));
+    await snapshotWithout(20, 22, 23);
+    expect(await reconcile()).toMatchObject({ reversed: 1, undone: 0 });
+    expect(await voucherState(23)).toMatchObject({ state: 'reversed' });
+  });
+});
+
+describe('a commission is released only by receipts paying what is owed after credit notes (finding 8)', () => {
+  // The owner's decision of 01-12-2026 on review finding 8: a credit note alone never releases a
+  // referral partner's commission, nor emits finance.order.paid, even when it leaves the order
+  // owing nothing; receipts that pay the rest after a credit note do, once.
+  const lakh = { advance: '60000.00', balance: '40000.00' };
+
+  it('a credit note leaving nothing owed after the receipts releases nothing and emits nothing', async () => {
+    const o = await order({ amounts: lakh });
+    const commission = await accrueCommission(o, 2);
+    await send(voucher(140, 'receipt', '90000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    await send(voucher(141, 'credit_note', '10000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await milestones(o)).toEqual({ advance: 'paid 60000.00', balance: 'paid 40000.00' });
+    expect(await commissionReleased(commission)).toBe(false);
+    expect(await paidEvents(o)).toBe(0);
+    // Nor does the withdrawing definer release it when Accounts call it again.
+    await asPrincipal(accounts, ({ tx }) =>
+      tx.execute(sql`select app.recon_commission(${o.id}::uuid)`),
+    );
+    expect(await commissionReleased(commission)).toBe(false);
+  });
+
+  it('receipts paying the rest after a credit note release it once and emit the event once', async () => {
+    const o = await order({ amounts: lakh });
+    const commission = await accrueCommission(o, 3);
+    await send(voucher(142, 'credit_note', '10000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    await send(voucher(143, 'receipt', '50000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await commissionReleased(commission)).toBe(false);
+    expect(await paidEvents(o)).toBe(0);
+    await send(voucher(144, 'receipt', '40000.00', { buyerOrderNo: o.soNo }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await milestones(o)).toEqual({ advance: 'paid 60000.00', balance: 'paid 40000.00' });
+    expect(await commissionReleased(commission)).toBe(true);
+    expect(await paidEvents(o)).toBe(1);
+    // The event delivered again applies nothing and emits nothing more.
+    expect(await reconcile()).toEqual({ linked: 0, queued: 0, undone: 0, reversed: 0 });
+    expect(await paidEvents(o)).toBe(1);
+  });
+});
+
+describe('a voucher changed in Tally', () => {
+  it('undoes its old link and applies it again as it now stands', async () => {
+    const o = await order();
+    const first = voucher(30, 'receipt', '6000.00', { buyerOrderNo: o.soNo });
+    await send(first);
+    await reconcile();
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'pending 0.00' });
+    alterId += 1;
+    await send({ ...first, alterId, amount: '2500.00' });
+    expect(await voucherState(30)).toMatchObject({ state: 'received' });
+    expect(await reconcile()).toMatchObject({ undone: 1, linked: 1 });
+    expect(await milestones(o)).toEqual({ advance: 'part_paid 2500.00', balance: 'pending 0.00' });
+    expect(await paymentsOf(30)).toEqual({ count: 3, sum: '2500.00' });
+  });
+});
+
+describe('finance.recon.link and finance.recon.unlink (Accounts, from the review queue)', () => {
+  let o: OrderMade;
+  let voucherId: string;
+
+  beforeAll(async () => {
+    o = await order();
+    await send(voucher(40, 'receipt', '6500.00', { buyerOrderNo: 'NO SUCH ORDER' }));
+    await reconcile();
+    voucherId = (await voucherState(40))?.id ?? '';
+  });
+
+  const input = () => ({ entityId: E, voucherId, refType: 'sales_order' as const, refId: o.id });
+
+  it('is refused without finance.recon.write, in another company, and to the platform', async () => {
+    expect(await failure(salesLead, linkVoucher, input())).toMatchObject({ code: 'forbidden' });
+    expect(await failure(accountsOther, linkVoucher, input(), [1])).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await failure(workers(), linkVoucher, input())).toMatchObject({ code: 'forbidden' });
+    expect(await failure(accounts, reconcileVouchers, { entityId: E })).toMatchObject({
+      code: 'forbidden',
+    });
+    const unlink = { entityId: E, voucherId };
+    expect(await failure(salesLead, unlinkVoucher, unlink)).toMatchObject({ code: 'forbidden' });
+    expect(await failure(accountsOther, unlinkVoucher, unlink, [1])).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await failure(workers(), reconcileVouchers, { entityId: 1 })).toMatchObject({
+      code: 'forbidden',
+    });
+  });
+
+  it('refuses a receipt above what the order still owes', async () => {
+    const small = await order();
+    await asMigrator(
+      (
+        m,
+      ) => m`update payment_milestones set state = 'waived', waived_at = now(), waived_by = ${accounts.id},
+                 waive_reason = 'test' where id = ${small.advance}`,
+    );
+    expect(await failure(accounts, linkVoucher, { ...input(), refId: small.id })).toEqual({
+      code: 'conflict',
+      reason: 'reconciliation_over_balance',
+    });
+    expect(await voucherState(40)).toMatchObject({ state: 'unlinked' });
+  });
+
+  it('links the voucher by hand and pays the milestones; unlinking takes it all back', async () => {
+    const linked: VoucherLinkDto = await executeCommand(
+      accounts,
+      { entityIds: [E] },
+      linkVoucher,
+      input(),
+    );
+    expect(linked).toMatchObject({ orderId: o.id, method: 'manual', applied: '6500.00' });
+    expect(await voucherState(40)).toMatchObject({ state: 'linked' });
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'part_paid 500.00' });
+    // Linked already: linking it again is not a move the voucher has.
+    expect(await failure(accounts, linkVoucher, input())).toEqual({
+      code: 'conflict',
+      reason: 'tally_voucher_transition_not_allowed',
+    });
+    await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, { entityId: E, voucherId });
+    expect(await voucherState(40)).toMatchObject({ state: 'unlinked' });
+    expect(await milestones(o)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
+    expect(await paymentsOf(40)).toEqual({ count: 4, sum: '0.00' });
+    const audited = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from audit_logs
+         where actor_principal_id = ${accounts.id} and outcome = 'ok'
+           and aggregate_type = 'tally_voucher' and aggregate_id = ${voucherId}`,
+    );
+    expect(audited[0]?.n).toBe(2);
+  });
+
+  it('refuses a voucher of another company as not found', async () => {
+    expect(await failure(accounts, unlinkVoucher, { entityId: E, voucherId: newId() })).toEqual({
+      code: 'not_found',
+      reason: 'reconciliation_voucher_missing',
+    });
+  });
+});
+
+describe('tally.batch.ingest asks for reconciliation only for what can be reconciled', () => {
+  const batchEvents = async (): Promise<number> => {
+    const [cursor] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from tally_cursors where tally_company = ${COMPANY}`,
+    );
+    const [row] = await asOutboxPublisher(
+      (p) => p<{ n: number }[]>`
+        select count(*)::int as n from outbox_events
+         where type = 'tally.batch.ingested' and aggregate_id = ${cursor?.id ?? ''}`,
+    );
+    return row?.n ?? 0;
+  };
+
+  it('a batch with no sale, receipt or credit note emits nothing', async () => {
+    const before = await batchEvents();
+    await send(voucher(50, 'purchase', '10.00'));
+    expect(await batchEvents()).toBe(before);
+    await send(voucher(51, 'receipt', '10.00', { buyerOrderNo: 'NOT AN ORDER' }));
+    expect(await batchEvents()).toBe(before + 1);
+    await reconcile();
+  });
+});
+
+describe('the review queue (finance.recon.write)', () => {
+  /** The pages of a company's waiting vouchers until one is found. */
+  async function waitingVoucher(voucherId: string) {
+    let cursor: string | undefined;
+    for (let page = 0; page < 20; page += 1) {
+      const found: ReconQueuePageDto = await asPrincipal(accounts, (ctx) =>
+        listReconQueue(ctx, { entityId: E, limit: 100, cursor }),
+      );
+      const item = found.items.find((v) => v.voucherId === voucherId);
+      if (item !== undefined || found.nextCursor === null) return item;
+      cursor = found.nextCursor;
+    }
+    return undefined;
+  }
+
+  it('lists a waiting receipt with the orders it could belong to, and finds an order by number', async () => {
+    const name = `Reconciliation queue dealer ${RUN}`;
+    const first = await order({ gstin: gstin(5), name });
+    const second = await order({ accountId: first.accountId });
+    await send(voucher(60, 'receipt', '500.00', { partyGstin: gstin(5) }));
+    await reconcile();
+    const voucherId = (await voucherState(60))?.id ?? '';
+    const item = await waitingVoucher(voucherId);
+    expect(item).toMatchObject({ state: 'unlinked', amount: '500.00', restricted: false });
+    expect(item?.candidates.map((c) => c.orderId).sort()).toEqual([first.id, second.id].sort());
+    expect(item?.candidates.every((c) => c.customerName === name && c.owed === '10000.00')).toBe(
+      true,
+    );
+    const targets: ReconCandidateDto[] = await asPrincipal(accounts, (ctx) =>
+      searchReconTargets(ctx, { entityId: E, number: second.soNo.toLowerCase() }),
+    );
+    expect(targets).toEqual([
+      expect.objectContaining({
+        orderId: second.id,
+        refType: 'sales_order',
+        method: 'buyer_order_no',
+      }),
+    ]);
+    // Linked by hand, it leaves the waiting list for the linked one.
+    await executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
+      entityId: E,
+      voucherId,
+      refType: 'sales_order',
+      refId: second.id,
+    });
+    expect(await waitingVoucher(voucherId)).toBeUndefined();
+    const linked: LinkedVoucherPageDto = await asPrincipal(accounts, (ctx) =>
+      listLinkedVouchers(ctx, { entityId: E, limit: 25 }),
+    );
+    expect(linked.items.find((v) => v.voucherId === voucherId)).toMatchObject({
+      orderId: second.id,
+      soNo: second.soNo,
+      method: 'manual',
+      applied: '500.00',
+    });
+  });
+
+  it('is refused without finance.recon.write and in another company', async () => {
+    await expect(
+      asPrincipal(salesLead, (ctx) => listReconQueue(ctx, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      asPrincipal(accountsOther, (ctx) => listLinkedVouchers(ctx, { entityId: E })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('dealer outstanding from Tally (question 11 (a))', () => {
+  interface Position {
+    outstanding: string;
+    as_of: string | null;
+    oldest_unpaid_invoice_date: string | null;
+    oldest_unpaid_invoice_no: string | null;
+    confirmed_unpaid: string;
+  }
+  const position = async (accountId: string): Promise<Position | undefined> => {
+    const [row] = await asPrincipal(
+      accounts,
+      async ({ tx }) =>
+        (await tx.execute(sql`
+          select outstanding::numeric(14, 2)::text as outstanding, as_of::text as as_of,
+                 oldest_unpaid_invoice_date::text as oldest_unpaid_invoice_date,
+                 oldest_unpaid_invoice_no, confirmed_unpaid::numeric(14, 2)::text as confirmed_unpaid
+            from app.dealer_credit_position(${E}::smallint, ${accountId}::uuid, null)`)) as unknown as Position[],
+    );
+    return row;
+  };
+  const ledger = (n: number, over: Partial<TallyLedger>): TallyLedger => {
+    alterId += 1;
+    return {
+      guid: guid(n),
+      alterId,
+      name: `Ledger ${n.toString()}`,
+      parent: 'Sundry Debtors',
+      gstin: null,
+      openingBalance: '0.00',
+      closingBalance: '0.00',
+      asOf: '2026-11-25',
+      ...over,
+    };
+  };
+
+  it("reads the dealer's Tally balance by GSTIN, else by name, and the oldest linked invoice still owed", async () => {
+    const byGstin = await order({
+      gstin: gstin(7),
+      name: `Tally dealer ${RUN} one`,
+      state: 'dispatched',
+    });
+    const byName = await order({ name: `Tally dealer ${RUN} two` });
+    await sendWith(
+      [voucher(70, 'sales', '10000.00', { buyerOrderNo: byGstin.soNo })],
+      [
+        ledger(71, { name: 'Some other name', gstin: gstin(7), closingBalance: '-12345.50' }),
+        ledger(72, { name: `TALLY DEALER ${RUN} TWO`, closingBalance: '-800.00' }),
+      ],
+    );
+    await reconcile();
+    expect(await position(byGstin.accountId)).toEqual({
+      outstanding: '12345.50',
+      as_of: '2026-11-25',
+      oldest_unpaid_invoice_date: '2026-11-20',
+      oldest_unpaid_invoice_no: 'TC3/70',
+      // Invoiced: Tally's balance holds it already.
+      confirmed_unpaid: '0.00',
+    });
+    expect(await position(byName.accountId)).toMatchObject({
+      outstanding: '800.00',
+      oldest_unpaid_invoice_date: null,
+      // Confirmed with no sale linked yet: not in Tally's balance.
+      confirmed_unpaid: '10000.00',
+    });
+    const page: DealerCreditPageDto = await asPrincipal(accounts, (ctx) =>
+      listDealerCredit(ctx, { entityId: E, limit: 1 }),
+    );
+    expect(page.fromTally).toBe(true);
+  });
+
+  const enter = (accountId: string, outstanding: string) => ({
+    entityId: E,
+    accountId,
+    outstanding,
+    oldestUnpaidInvoiceDate: '2026-10-05',
+    oldestUnpaidInvoiceNo: 'OLD/1',
+    asOf: '2026-11-25',
+  });
+
+  it('refuses an outstanding entered by hand for a dealer whose ledger Tally holds', async () => {
+    const dealer = await order({ gstin: gstin(10), name: `Tally dealer ${RUN} three` });
+    await sendWith([], [ledger(100, { gstin: gstin(10), closingBalance: '-100.00' })]);
+    expect(
+      await failure(accounts, recordDealerOutstanding, enter(dealer.accountId, '100.00')),
+    ).toEqual({ code: 'conflict', reason: 'outstanding_from_tally' });
+  });
+
+  it('keeps the figure entered by hand for a dealer whose ledger Tally does not hold, and says so', async () => {
+    const name = `Tally dealer ${RUN} four`;
+    const dealer = await order({ name });
+    // A namesake's ledger carrying another dealer's GSTIN is not this dealer's.
+    await sendWith([], [ledger(101, { name, gstin: gstin(11), closingBalance: '-99999.00' })]);
+    expect(await position(dealer.accountId)).toMatchObject({ outstanding: '0.00', as_of: null });
+    await executeCommand(
+      accounts,
+      { entityIds: [E] },
+      recordDealerOutstanding,
+      enter(dealer.accountId, '2500.00'),
+    );
+    expect(await position(dealer.accountId)).toMatchObject({
+      outstanding: '2500.00',
+      as_of: '2026-11-25',
+      oldest_unpaid_invoice_date: '2026-10-05',
+      oldest_unpaid_invoice_no: 'OLD/1',
+    });
+    let cursor: string | undefined;
+    let row: DealerCreditPageDto['items'][number] | undefined;
+    for (let page = 0; page < 20 && row === undefined; page += 1) {
+      const found: DealerCreditPageDto = await asPrincipal(accounts, (ctx) =>
+        listDealerCredit(ctx, { entityId: E, limit: 100, cursor }),
+      );
+      row = found.items.find((r) => r.accountId === dealer.accountId);
+      if (found.nextCursor === null) break;
+      cursor = found.nextCursor;
+    }
+    expect(row).toMatchObject({ fromTally: false, outstanding: '2500.00' });
+  });
+
+  it("dates the oldest unpaid invoice from the dealer's Tally sales the balance still covers", async () => {
+    const dealer = await order({ gstin: gstin(12), name: `Tally dealer ${RUN} five` });
+    // Three sales before the BOS linked anything; the balance covers the newest two.
+    await sendWith(
+      [
+        { ...voucher(110, 'sales', '1000.00', { partyGstin: gstin(12) }), date: '2026-09-01' },
+        { ...voucher(111, 'sales', '1000.00', { partyGstin: gstin(12) }), date: '2026-10-01' },
+        { ...voucher(112, 'sales', '1000.00', { partyGstin: gstin(12) }), date: '2026-11-01' },
+      ],
+      [ledger(113, { gstin: gstin(12), closingBalance: '-1500.00' })],
+    );
+    expect(await position(dealer.accountId)).toMatchObject({
+      outstanding: '1500.00',
+      oldest_unpaid_invoice_date: '2026-10-01',
+      oldest_unpaid_invoice_no: 'TC3/111',
+    });
+    await reconcile();
+  });
+});
+
+describe('a waiting payment whose moment has come falls due (the review of 29-11-2026)', () => {
+  it('a payment taken back after the dispatch is due again, not waiting', async () => {
+    const o = await order({ state: 'dispatched' });
+    await send(voucher(120, 'receipt', '10000.00', { buyerOrderNo: o.soNo }));
+    await reconcile();
+    expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'paid 4000.00' });
+    const voucherId = (await voucherState(120))?.id ?? '';
+    await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, { entityId: E, voucherId });
+    const [balance] = await asMigrator(
+      (m) => m<{ state: string; due_on: string | null }[]>`
+        select state, due_on::text from payment_milestones where id = ${o.balance}`,
+    );
+    expect(balance?.state).toBe('due');
+    expect(balance?.due_on).not.toBeNull();
+  });
+
+  it('a days-after-invoice payment falls due once its sale is linked and its days have passed', async () => {
+    const o = await order({ state: 'dispatched', balanceAfterInvoiceDays: 15 });
+    await send({
+      ...voucher(121, 'sales', '10000.00', { buyerOrderNo: o.soNo }),
+      date: '2026-11-01',
+    });
+    await reconcile();
+    const [balance] = await asMigrator(
+      (m) => m<{ state: string; due_on: string | null }[]>`
+        select state, due_on::text from payment_milestones where id = ${o.balance}`,
+    );
+    expect(balance).toEqual({ state: 'due', due_on: '2026-11-16' });
+  });
+});
+
+describe('two at once (the review of 29-11-2026)', () => {
+  it('two matchers of one company apply a voucher once', async () => {
+    const o = await order();
+    await send(voucher(130, 'receipt', '2000.00', { buyerOrderNo: o.soNo }));
+    const call = () =>
+      executeCommand(workers(), { entityIds: [E] }, reconcileVouchers, { entityId: E });
+    const [first, second] = await Promise.all([call(), call()]);
+    expect(first.linked + second.linked).toBe(1);
+    expect(await paymentsOf(130)).toEqual({ count: 1, sum: '2000.00' });
+    expect(await milestones(o)).toEqual({ advance: 'part_paid 2000.00', balance: 'pending 0.00' });
+  });
+
+  it("two of Accounts' links of one voucher apply it once", async () => {
+    const o = await order();
+    await send(voucher(131, 'receipt', '3000.00', { buyerOrderNo: 'NOT AN ORDER' }));
+    await reconcile();
+    const voucherId = (await voucherState(131))?.id ?? '';
+    const link = () =>
+      executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
+        entityId: E,
+        voucherId,
+        refType: 'sales_order',
+        refId: o.id,
+      });
+    const results = await Promise.allSettled([link(), link()]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(await paymentsOf(131)).toEqual({ count: 1, sum: '3000.00' });
+  });
+});

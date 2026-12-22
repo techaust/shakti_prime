@@ -4,7 +4,7 @@ import { Client, Receiver } from '@upstash/qstash';
 import { logger } from '../log';
 import { indexJobOf } from './knowledge/job';
 import { sendJobOf } from './messaging/job';
-import { renderJobOf } from './pdf/job';
+import { labelsJobOf, purchaseOrderSentJobOf, renderJobOf } from './pdf/job';
 
 /** Where QStash calls the publisher; the schedule and every nudge target it. */
 export const OUTBOX_PUBLISH_PATH = '/api/v1/workers/outbox/publish';
@@ -25,6 +25,29 @@ export const LEAD_RESCORE_PATH = '/api/v1/workers/crm/rescore';
 export const DUPLICATE_SCAN_PATH = '/api/v1/workers/crm/duplicates';
 /** Where the daily schedule calls the quote expiry worker (docs/03-roadmap-appendix/phase1.md §7.3). */
 export const QUOTE_EXPIRE_PATH = '/api/v1/workers/quotes/expire';
+/** U2: the daily reorder check (`procurement.reorder.draft`). */
+export const PROCUREMENT_REORDER_PATH = '/api/v1/workers/procurement/reorder';
+/** Where the hourly schedule calls the e-way bill watch (D2, docs/03-roadmap-appendix/phase3.md §8.1). */
+export const EWAY_WATCH_PATH = '/api/v1/workers/inventory/eway-watch';
+
+/** Where the daily schedule calls the reservation scan (H2, docs/03-roadmap-appendix/phase3.md §7.1). */
+export const RESERVATION_SCAN_PATH = '/api/v1/workers/reservations/scan';
+/** Where the daily schedule calls the payment reminders (FN3, docs/03-roadmap-appendix/phase5.md §7.2). */
+export const PAYMENT_REMINDERS_PATH = '/api/v1/workers/finance/reminders';
+
+/** J9: where the daily schedule calls the visit reminders (docs/03-roadmap-appendix/phase4.md §8.2). */
+export const PROJECT_REMINDERS_PATH = '/api/v1/workers/projects/reminders';
+
+/** AU1: where the nightly schedule calls the demotion check (`agents.autonomy.demote_check`). */
+export const AGENT_DEMOTION_PATH = '/api/v1/workers/agents/demotion';
+/** AG2: where the daily schedule calls the Project Orchestrator's scan. */
+export const ORCHESTRATOR_SCAN_PATH = '/api/v1/workers/agents/orchestrator';
+
+/** AG3: where the morning schedule calls the Chief of Staff's briefing. */
+export const CHIEF_BRIEFING_PATH = '/api/v1/workers/agents/briefing';
+
+/** HR3: where the daily schedule calls the incentive close (docs/03-roadmap-appendix/phase5.md §8.3). */
+export const INCENTIVE_CLOSE_PATH = '/api/v1/workers/hr/incentives/close';
 
 /** Where the nightly schedule calls the anonymisation of old unqualified leads (BLUEPRINT §7.9). */
 export const LEAD_ANONYMISE_PATH = '/api/v1/workers/crm/anonymise';
@@ -70,6 +93,11 @@ export const EVENT_JOB_ROUTES: Readonly<
     path: PDF_RENDER_PATH,
     body: renderJobOf,
   },
+  // Q1: a sheet of QR labels, printed by the same render route.
+  'print.labels.requested': {
+    path: PDF_RENDER_PATH,
+    body: labelsJobOf,
+  },
   'knowledge.file.index_requested': {
     path: EMBEDDINGS_INDEX_PATH,
     body: indexJobOf,
@@ -88,6 +116,37 @@ export const EVENT_JOB_ROUTES: Readonly<
   'calls.missed.recorded': { path: NOTIFY_PATH, body: (event) => event },
   // p2-fixes (I1 re-check N2).
   'crm.lead.attached': { path: NOTIFY_PATH, body: (event) => event },
+  // U2 reorder drafts.
+  'procurement.po.drafted': { path: NOTIFY_PATH, body: (event) => event },
+  // D2: an e-way bill on the road lapsing or lapsed.
+  'inventory.eway.alert': { path: NOTIFY_PATH, body: (event) => event },
+  // U2: a purchase order sent is printed by the render route (ADR 0009), and mailed when sent by
+  // email, so no other route runs Chromium (review R2).
+  'procurement.po.sent': { path: PDF_RENDER_PATH, body: purchaseOrderSentJobOf },
+  // FN1: an order's payments the platform could not plan.
+  'finance.milestones.plan_failed': { path: NOTIFY_PATH, body: (event) => event },
+  // H2: an order's held stock released soon.
+  'inventory.reservation.expiring': { path: NOTIFY_PATH, body: (event) => event },
+  // J1: a project kept for its cancelled order.
+  'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
+  // J2 customer loans.
+  'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  // HP1 help feedback.
+  'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
+  // AU1
+  'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
+  // AG2: a late step's notice.
+  'projects.sla.alerted': { path: NOTIFY_PATH, body: (event) => event },
+  'agents.autonomy.demoted': { path: NOTIFY_PATH, body: (event) => event },
+  // AG3
+  'agents.briefing.recorded': { path: NOTIFY_PATH, body: (event) => event },
+  // J11: a year of a CMC starts soon, or it ends.
+  'projects.cmc.reminder_due': { path: NOTIFY_PATH, body: (event) => event },
+  // F5: a confirmed visit cancelled; a quality check turned down. `projects.visit.booked` and
+  // `inventory.dispatch.departed` also notify, but each runs its customer's message too, so they
+  // stay on their own event routes.
+  'projects.visit.cancelled': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.qc.rejected': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {
@@ -125,16 +184,22 @@ export function qstashConfig(env: NodeJS.ProcessEnv = process.env): QStashConfig
   } catch {
     return undefined;
   }
-  const baseUrl =
-    env.QSTASH_URL === undefined || env.QSTASH_URL === '' ? undefined : env.QSTASH_URL;
+  const regional = env.QSTASH_URL?.trim() ?? '';
+  const baseUrl = regional === '' ? undefined : regional;
   return { token, currentSigningKey, nextSigningKey, baseUrl, publishUrl };
 }
+
+/**
+ * QStash's own address, the one its client defaults to. The client is always given an address:
+ * given none, it reads `QSTASH_URL` itself and takes a blank one as its address (#236).
+ */
+export const QSTASH_DEFAULT_URL = 'https://qstash.upstash.io';
 
 function client(config: QStashConfig): Client {
   // No local dev server and no telemetry; one quick retry, since the outbox retries anyway.
   return new Client({
     token: config.token,
-    ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
+    baseUrl: config.baseUrl ?? QSTASH_DEFAULT_URL,
     retry: { retries: 1, backoff: () => 200 },
     enableTelemetry: false,
     devMode: false,

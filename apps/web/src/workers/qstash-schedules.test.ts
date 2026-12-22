@@ -15,9 +15,18 @@ describe('the QStash schedules of an environment', () => {
       'duplicate-scan-production',
       'lead-anonymise-production',
       'quote-expire-production',
+      'reservation-scan-production',
+      'payment-reminders-production',
       'notification-scan-production',
       'jobs-check-production',
       'webhook-sweep-production',
+      'procurement-reorder-production',
+      'project-reminders-production',
+      'agent-demotion-production',
+      'eway-watch-production',
+      'chief-briefing-production',
+      'orchestrator-scan-production',
+      'incentive-close-production',
     ]);
     for (const schedule of schedules) {
       expect(schedule.destination).toMatch(/^https:\/\/shaktiprime\.com\/api\/v1\/workers\//);
@@ -31,10 +40,10 @@ describe('the QStash schedules of an environment', () => {
       const routes = qstashSchedules(environment, SITE).map((s) => s.route);
       expect(routes.sort()).toEqual(Object.keys(JOB_SCHEDULES).sort());
     }
-    const dev = qstashSchedules('dev', 'https://shakti-prime-dev.vercel.app');
+    const dev = qstashSchedules('dev', 'https://dev.shaktiprime.com');
     expect(dev.every((s) => s.scheduleId.endsWith('-dev'))).toBe(true);
     expect(dev.find((s) => s.route === 'quote-expire')?.destination).toBe(
-      'https://shakti-prime-dev.vercel.app/api/v1/workers/quotes/expire',
+      'https://dev.shaktiprime.com/api/v1/workers/quotes/expire',
     );
   });
 
@@ -49,9 +58,18 @@ describe('the QStash schedules of an environment', () => {
       'duplicate-scan': 3,
       'lead-anonymise': 3,
       'quote-expire': 3,
+      'reservation-scan': 3,
+      'payment-reminders': 3,
       'notification-scan': 0,
       'jobs-check': 0,
       'webhook-sweep': 0,
+      'procurement-reorder': 3,
+      'project-reminders': 3,
+      'agent-demotion': 3,
+      'eway-watch': 0,
+      'chief-briefing': 3,
+      'orchestrator-scan': 3,
+      'incentive-close': 3,
     });
   });
 

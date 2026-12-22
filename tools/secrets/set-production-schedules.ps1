@@ -14,7 +14,7 @@ if (-not (Test-Path -LiteralPath $pnpm)) { Fail 'pnpm is not installed in your o
 $env:QSTASH_TOKEN = Get-VaultValue $vault 'QSTASH_TOKEN'
 $env:QSTASH_CURRENT_SIGNING_KEY = Get-VaultValue $vault 'QSTASH_CURRENT_SIGNING_KEY'
 $env:QSTASH_NEXT_SIGNING_KEY = Get-VaultValue $vault 'QSTASH_NEXT_SIGNING_KEY'
-# The account's EU region, where dev's and staging's schedules live. Set explicitly: the local .env
+# The account's EU (Frankfurt) region. Set explicitly: the local .env
 # holds an empty QSTASH_URL, which the QStash library would otherwise take as its address.
 $env:QSTASH_URL = 'https://qstash-eu-central-1.upstash.io'
 $env:BOS_ENVIRONMENT = 'production'

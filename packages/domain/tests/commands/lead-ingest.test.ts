@@ -21,6 +21,7 @@ import {
   PIPELINE_SEED,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -788,7 +789,7 @@ describe('crm.ingest_key.create and crm.ingest_key.revoke', () => {
     const site = await run<IngestSourceDto>(exec, setIngestSource, {
       entityId: ENTITY,
       provider: 'website',
-      externalId: `Site-${newId().slice(-8)}.Example`,
+      externalId: `Site-${testTag(8)}.Example`,
       name: 'Company site',
       pipelineId: PUMPS.id,
       fieldMap: {},
@@ -843,7 +844,7 @@ describe('crm.ingest_key.create and crm.ingest_key.revoke', () => {
     const theirs = await run<IngestSourceDto>(execElsewhere, setIngestSource, {
       entityId: 1,
       provider: 'website',
-      externalId: `other-${newId().slice(-8)}.example`,
+      externalId: `other-${testTag(8)}.example`,
       name: 'Another company site',
       pipelineId: PUMPS.id,
       fieldMap: {},
@@ -868,7 +869,7 @@ describe('crm.ingest_key.create and crm.ingest_key.revoke', () => {
     const site = await run<IngestSourceDto>(exec, setIngestSource, {
       entityId: ENTITY,
       provider: 'website',
-      externalId: `gone-${newId().slice(-8)}.example`,
+      externalId: `gone-${testTag(8)}.example`,
       name: 'Old site',
       pipelineId: PUMPS.id,
       fieldMap: {},

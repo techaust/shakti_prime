@@ -30,6 +30,11 @@ export const API_ERROR_REASONS = [
   'voice_unavailable',
   'voice_session_ended',
   'voice_recording_refused',
+  // VC1: a spoken request refused (not a Command session, not the speaker's to file, a time
+  // already past).
+  'voice_command_session_only',
+  'voice_command_not_allowed',
+  'voice_command_time_past',
   'cursor_expired',
   'file_type_not_allowed',
   'file_too_large',
@@ -44,6 +49,26 @@ export const API_ERROR_REASONS = [
   'ingest_key_refused',
   'ingest_key_other_company',
   'lead_source_missing',
+  // The field app's check-in and expense routes (docs/06-api.md §3.2, F4).
+  'own_employee_missing',
+  'config_company_scope',
+  'record_id_taken',
+  'attendance_selfie_missing',
+  'attendance_selfie_used',
+  'attendance_visit_missing',
+  'expense_receipt_missing',
+  'expense_receipt_used',
+  'expense_project_missing',
+  'expense_claim_lines_differ',
+  // The Tally connector's routes (docs/06-api.md §3.5, TC2).
+  'tally_connector_refused',
+  'tally_body_too_large',
+  'tally_idempotency_key_missing',
+  'tally_company_not_mapped',
+  'tally_voucher_other_company',
+  'tally_voucher_type_changed',
+  'tally_snapshot_part_mismatch',
+  'tally_no_release',
 ] as const;
 export const ApiErrorReasonSchema = z.enum(API_ERROR_REASONS);
 export type ApiErrorReason = z.infer<typeof ApiErrorReasonSchema>;

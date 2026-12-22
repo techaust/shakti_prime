@@ -45,6 +45,8 @@ export interface TemplateMessage {
   bodyParameters: readonly string[];
   /** A document in the template's header (a quote's PDF): an address Meta fetches it from. */
   headerDocument?: { link: string; filename: string };
+  /** A picture in the template's header (FN3: a reminder's UPI QR code): an address Meta fetches. */
+  headerImage?: { link: string };
   /**
    * The values of the template's buttons, by their place: a quick reply's payload, which WhatsApp
    * sends back when it is pressed, or a link button's text (an authentication template's code).
@@ -119,6 +121,12 @@ export function whatsappClient(
         components.push({
           type: 'header',
           parameters: [{ type: 'document', document: message.headerDocument }],
+        });
+      }
+      if (message.headerImage !== undefined) {
+        components.push({
+          type: 'header',
+          parameters: [{ type: 'image', image: message.headerImage }],
         });
       }
       if (message.bodyParameters.length > 0) {

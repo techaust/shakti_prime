@@ -31,11 +31,14 @@ test.describe('as an Executive', () => {
     await page.goto('/admin/agents');
     await showCompany(page, SNAPSHOT_COMPANY.name);
     // The agents screen offers Shadow, and keeps the pipeline and score in Shadow only.
+    const triageActions = page.getByRole('region', { name: 'What Intake and Triage may do' });
     await expect(
       page.getByRole('heading', { name: 'What Intake and Triage may do' }),
     ).toBeVisible();
+    // Counted in the Triage agent's own section: other agents have shadow-only kinds too (AG3's
+    // morning briefing), and their notices show elsewhere on the page.
     await expect(
-      page.getByText('Shadow only. There is no action for this yet', { exact: false }),
+      triageActions.getByText('Shadow only. There is no action for this yet', { exact: false }),
     ).toHaveCount(2);
     await expect(
       page.getByRole('combobox', {

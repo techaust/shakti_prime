@@ -17,7 +17,7 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `partially_dispatched` | – | Some lines delivered; backorders stay open. |
 | `dispatched` | – | – |
 | `invoiced` | – | Linked to the Tally sales voucher (Phase 5 sync). |
-| `closed` | terminal | – |
+| `closed` | – | – |
 | `cancelled` | terminal | – |
 
 ## Transitions
@@ -30,9 +30,13 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `confirm` | `draft` → `confirmed` | `sales.order.confirm` | dealer credit check: block when outstanding + confirmed-unpaid orders + this order > `credit_limit`, or the oldest unpaid invoice is older than `credit_days`, or no limit is set; the block names the limit or the invoice; passes when an Executive set `credit_release_by` with a reason | `win_lead`: an order of a lead wins the lead (`crm.opportunity.win`), and ends its open callbacks and nurture calls; `accrue_commission`: the lead's referral partner earns commission by the partner's rule in force that day (`commission_accruals`); `request_reservations`: reservations requested (Phase 3) | `sales.order.confirmed` |
 | `dispatch.partial` | `confirmed`, `partially_dispatched` → `partially_dispatched` | the platform only | – | – | – |
 | `dispatch.complete` | `confirmed`, `partially_dispatched` → `dispatched` | the platform only | – | – | – |
+| `return` *(proposed)* | `partially_dispatched`, `dispatched` → `partially_dispatched` | the platform only | – | – | – |
+| `return_all` *(proposed)* | `partially_dispatched`, `dispatched` → `confirmed` | the platform only | – | – | – |
 | `invoice` | `dispatched` → `invoiced` | the platform only | a Tally sales voucher is linked | – | – |
-| `close` | `invoiced` → `closed` | `sales.order.confirm` | payments are settled (nothing remains due) | – | – |
-| `cancel` | `draft`, `confirmed` → `cancelled` | `sales.order.cancel` at entity scope or wider | a reason is given; nothing is dispatched (no dispatch other than a cancelled one) | `cancel_commission`: a confirmed order's commission is cancelled; the lead stays won; `release_reservations`: release reservations (Phase 3) | `sales.order.cancelled` |
+| `close` | `invoiced` → `closed` | `sales.order.confirm` or the platform | payments are settled (nothing remains due) | – | – |
+| `uninvoice` *(proposed)* | `invoiced` → `dispatched` | the platform only | no Tally sales voucher is linked any more | – | – |
+| `reopen` *(proposed)* | `closed` → `invoiced` | the platform only | payments are no longer settled, or no Tally sales voucher is linked any more | – | – |
+| `cancel` | `draft`, `confirmed` → `cancelled` | `sales.order.cancel` at entity scope or wider | a reason is given; no dispatch is in draft, ready or in transit, and nothing delivered stays with the customer (every delivered quantity returned: `app.order_dispatch_active()`) | `cancel_commission`: a confirmed order's commission is cancelled; the lead stays won; `release_reservations`: release reservations (Phase 3) | `sales.order.cancelled` |
 
 Any other event, or an event from a state not listed for it, answers `conflict` with reason `sales_order_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `sales_orders.state` and the time to `sales_orders.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`, and emits the event in the *Emits* column ([event catalogue](../data/events.md)).
 
@@ -42,7 +46,12 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 - `credit.hold`: Fired by `sales.order.confirm` in place of `confirm` when the credit check blocks: a hold is kept, not refused.
 - `dispatch.partial`: Driven by the dispatch machine (Phase 3) when a dispatch is delivered and lines remain; the e-way bill gate is on the dispatch.
 - `dispatch.complete`: Driven by the dispatch machine when the last line is delivered.
+- `return`: R2: a customer return is received and something delivered stays with the customer; the returned quantity is back on order.
+- `return_all`: R2: a customer return is received and nothing delivered stays with the customer; the order may then be cancelled (BLUEPRINT §16), with no reservation restored to it.
 - `invoice`: Tally sync (Phase 5) links the voucher by Buyer Order No.
+- `close`: The platform closes an invoiced order as its last payment is reconciled (TC3).
+- `uninvoice`: Its last sales voucher was unlinked, or changed or removed in Tally (TC3).
+- `reopen`: A payment or the sales voucher it was closed on was undone (TC3); the platform then takes it back further when the voucher went.
 
 ## Diagram
 
@@ -56,10 +65,15 @@ stateDiagram-v2
   partially_dispatched --> partially_dispatched : dispatch.partial
   confirmed --> dispatched : dispatch.complete
   partially_dispatched --> dispatched : dispatch.complete
+  partially_dispatched --> partially_dispatched : return
+  dispatched --> partially_dispatched : return
+  partially_dispatched --> confirmed : return_all
+  dispatched --> confirmed : return_all
   dispatched --> invoiced : invoice
   invoiced --> closed : close
+  invoiced --> dispatched : uninvoice
+  closed --> invoiced : reopen
   draft --> cancelled : cancel
   confirmed --> cancelled : cancel
-  closed --> [*]
   cancelled --> [*]
 ```

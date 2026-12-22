@@ -6,7 +6,9 @@ import {
   ConsentSourceSchema,
   SegmentSchema,
 } from './crm/enums';
+import { AgentActionTypeSchema } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
+import { AgentRoleKeySchema } from './roles';
 
 /*
  * Notifications (PRD RPT-04, BLUEPRINT §8.11, docs/03-roadmap-appendix/phase1.md §8.1): the notices a person
@@ -41,6 +43,39 @@ const Count = z.number().int().min(0);
  *   (docs/03-roadmap-appendix/phase2.md §7.4).
  * - `enquiry_attached`: a customer of your lead in nurture asked again, and the enquiry joined
  *   that lead instead of making a new one (CRM-03; not when you added it yourself).
+ * - `reorder_drafted`: stock fell below its reorder level and the reorder check drafted a purchase
+ *   order of your company, for the people who write its purchase orders to add the rates (U2).
+ * - `po_mail_not_sent`: a purchase order you sent by email did not go to the vendor, so you send its
+ *   PDF yourself; the order stays sent (U2).
+ * - `reservation_expiring`: stock held for your order, or for an order of your company when you
+ *   manage its stock, is released within the reminder days unless someone extends it (H2,
+ *   docs/03-roadmap-appendix/phase3.md §7.1).
+ * - `project_order_cancelled`: the order of a project you run was cancelled after work on it was
+ *   recorded, so the project was left for you to close (J1; its Project Managers when nobody runs
+ *   it).
+ * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
+ *   people who plan them by hand in its company (FN1).
+ * - `feedback_received`: a person sent feedback about a screen from its help panel, for the people
+ *   of its company who read feedback (`help.feedback.read`, the Executives) (HP1).
+ * - `agent_acted`: an agent did something on its own for you, under Automatic (AU1): the person
+ *   the work was for, else the lead's owner.
+ * - `agent_demoted`: an agent's kind of action went back from acting on its own to asking for
+ *   approval in a company, for every Executive there (AU1).
+ * - `eway_bill_lapsing`, `eway_bill_lapsed`: the e-way bill of a dispatch on the road lapses within
+ *   the warning hours, or has lapsed, for the person who made the dispatch and the company's
+ *   Inventory Managers, once a stage of each bill (D2, INV-05).
+ * - `chief_briefing`: the morning briefing of a company is ready on the home page, for each of its
+ *   Executives and General Managers, once a briefing (AG3).
+ * - `project_step_late`: a step of a project you run has run past its days (AG2), raised by the
+ *   Project Orchestrator or a person; the company's General Managers when the project has no owner.
+ * - `cmc_year_due`, `cmc_ending`: a year of a PM Surya Ghar installation's maintenance contract
+ *   starts within the reminder days, so its visit is planned, or the contract ends then, so it is
+ *   renewed or let end; for the company's General Managers, else its Executives, once a year of
+ *   each contract (J11, PRJ-07).
+ * - `visit_assigned`, `visit_cancelled`: a visit you are on (its engineer, or a member of its crew)
+ *   was confirmed or moved to you or to another time, or a confirmed one was cancelled (F5);
+ * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
+ * - `material_dispatched`: the material of a project you are on left its hub (F5).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -57,9 +92,57 @@ export const NOTICE_TYPES = [
   'missed_call',
   // p2-fixes (I1 re-check N2).
   'enquiry_attached',
+  // U2 reorder drafts.
+  'reorder_drafted',
+  // U2 the purchase order mailer.
+  'po_mail_not_sent',
+  // H2 reservations.
+  'reservation_expiring',
+  // J1: a project kept for a cancelled order.
+  'project_order_cancelled',
+  // FN1: the platform could not plan a confirmed order's payments.
+  'payments_not_planned',
+  // J2: a lender turned down a customer's loan.
+  'loan_rejected',
+  // HP1: feedback sent from the help panel.
+  'feedback_received',
+  // AU1: an agent acted on its own for you; an agent went back to asking for approval.
+  'agent_acted',
+  'agent_demoted',
+  // D2: a dispatch's e-way bill about to lapse, and lapsed, on the road.
+  'eway_bill_lapsing',
+  'eway_bill_lapsed',
+  // AG3: the morning briefing is ready.
+  'chief_briefing',
+  // AG2: a project's step past its days.
+  'project_step_late',
+  // J11: a year of a CMC starts soon; a CMC ends soon.
+  'cmc_year_due',
+  'cmc_ending',
+  // F5: the field app's kinds, which also reach the person's phones.
+  'visit_assigned',
+  'visit_cancelled',
+  'qc_rejected',
+  'material_dispatched',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
+
+/**
+ * F5: the kinds that also reach a person's phones, each about a project the field app can open;
+ * every other kind reaches their browsers alone.
+ */
+export const PHONE_NOTICE_TYPES = [
+  'visit_assigned',
+  'visit_cancelled',
+  'qc_rejected',
+  'material_dispatched',
+] as const satisfies readonly NoticeType[];
+export type PhoneNoticeType = (typeof PHONE_NOTICE_TYPES)[number];
+
+export function isPhoneNotice(type: string): type is PhoneNoticeType {
+  return (PHONE_NOTICE_TYPES as readonly string[]).includes(type);
+}
 
 /** `notifications.subject_type`: the record a notice is about. */
 export const NOTICE_SUBJECT_TYPES = [
@@ -70,6 +153,20 @@ export const NOTICE_SUBJECT_TYPES = [
   'inbox_item',
   'sales_order',
   'whatsapp_thread',
+  // U2 reorder drafts.
+  'purchase_order',
+  // J1.
+  'project',
+  // HP1.
+  'feedback',
+  // AU1: an agent's setting, on Admin › Agents.
+  'agent_config',
+  // D2.
+  'dispatch',
+  // AG3: a company's morning briefing.
+  'chief_briefing',
+  // AG2: the alert of a late step, which Not needed dismisses.
+  'project_sla_alert',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -83,6 +180,11 @@ export const NoticePayloadSchema = z
     accountId: IdSchema.optional(),
     opportunityId: IdSchema.optional(),
     quoteId: IdSchema.optional(),
+    /** AU1 `agent_demoted`: the agent and its kind of action, as codes the screen names. */
+    agent: AgentRoleKeySchema.optional(),
+    actionType: AgentActionTypeSchema.optional(),
+    /** AG2 `project_step_late`: the project the late step belongs to. */
+    projectId: IdSchema.optional(),
   })
   .strict();
 export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
@@ -90,7 +192,8 @@ export type NoticePayload = z.infer<typeof NoticePayloadSchema>;
 /**
  * What became of a notice's push (`notifications.channel_sent_json.push`): sent, held in the
  * person's quiet hours (never sent later: the notice waits in the centre), off for this kind of
- * notice, no browser to send to, refused by every push service, or not yet tried.
+ * notice, no browser or phone to send to (or no sender for any of them), refused by every push
+ * service, or not yet tried.
  */
 export const PUSH_OUTCOMES = ['sent', 'held', 'off', 'none', 'failed', 'pending'] as const;
 export const PushOutcomeSchema = z.enum(PUSH_OUTCOMES);
@@ -113,6 +216,28 @@ export const NoticeDto = z
     customerName: z.string().nullable(),
     /** The quote's number when the reader may read the quote; null otherwise. */
     quoteNo: z.string().nullable(),
+    /**
+     * HP1: for feedback, the screen it is about (a menu item's id, or `general`), what the person
+     * wrote and their name, when the reader may read feedback; null otherwise.
+     */
+    feedback: z
+      .object({ screen: z.string(), text: z.string(), from: z.string().nullable() })
+      .strict()
+      .nullable(),
+    /**
+     * AU1 `agent_demoted`: the agent, its kind of action and the company's name, so the notice
+     * says which went back to asking for approval, and where; null on every other notice.
+     */
+    agent: AgentRoleKeySchema.nullable(),
+    actionType: AgentActionTypeSchema.nullable(),
+    companyName: z.string().nullable(),
+    /**
+     * AG2 `project_step_late`: the project, its number when the reader reads it, and whether the
+     * alert still stands (null on every other notice), so the centre offers Not needed.
+     */
+    projectId: IdSchema.nullable(),
+    projectNo: z.string().nullable(),
+    alertOpen: z.boolean().nullable(),
     createdAt: z.iso.datetime(),
     readAt: z.iso.datetime().nullable(),
   })
@@ -178,18 +303,18 @@ export const SetNotificationSettingsInput = z
       .array(NoticePreferenceDto)
       .max(NOTICE_TYPES.length)
       .refine((list) => new Set(list.map((t) => t.type)).size === list.length, {
-        message: 'each kind of notice once',
+        error: 'each kind of notice once',
       }),
     quietFrom: QuietTimeSchema.nullable(),
     quietTo: QuietTimeSchema.nullable(),
   })
   .strict()
   .refine((v) => (v.quietFrom === null) === (v.quietTo === null), {
-    message: 'quiet_hours_incomplete',
+    error: 'quiet_hours_incomplete',
     path: ['quietTo'],
   })
   .refine((v) => v.quietFrom === null || v.quietFrom !== v.quietTo, {
-    message: 'quiet_hours_empty',
+    error: 'quiet_hours_empty',
     path: ['quietTo'],
   });
 export type SetNotificationSettingsInput = z.infer<typeof SetNotificationSettingsInput>;
@@ -233,7 +358,7 @@ export function isPushServiceEndpoint(value: string): boolean {
 const PushEndpointSchema = z
   .string()
   .max(1000)
-  .refine(isPushServiceEndpoint, { message: 'push_service_unknown' });
+  .refine(isPushServiceEndpoint, { error: 'push_service_unknown' });
 const Base64Url = (min: number, max: number) =>
   z
     .string()
@@ -275,6 +400,34 @@ export const NOTICE_EVENT_TYPES = [
   'calls.missed.recorded',
   // p2-fixes (I1 re-check N2): an enquiry that joined a nurtured lead.
   'crm.lead.attached',
+  // U2: a purchase order the reorder check drafted.
+  'procurement.po.drafted',
+  // H2: an order's held stock about to be released.
+  'inventory.reservation.expiring',
+  // J1: a project kept for a cancelled order.
+  'projects.project.order_cancelled',
+  // FN1: an order's payments the platform could not plan.
+  'finance.milestones.plan_failed',
+  // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
+  'crm.loan.rejected',
+  // HP1: feedback from the help panel, told to the people who read it.
+  'help.feedback.submitted',
+  // AU1: an agent acted on its own; an agent went back to asking for approval.
+  'agents.action.executed',
+  'agents.autonomy.demoted',
+  // D2: a dispatch's e-way bill about to lapse, or lapsed, on the road.
+  'inventory.eway.alert',
+  // AG3: a company's morning briefing was recorded.
+  'agents.briefing.recorded',
+  // AG2: a project's step past its days.
+  'projects.sla.alerted',
+  // J11: a year of a CMC starts soon, or the CMC ends.
+  'projects.cmc.reminder_due',
+  // F5: a visit confirmed, moved or cancelled; a quality check turned down; material dispatched.
+  'projects.visit.booked',
+  'projects.visit.cancelled',
+  'projects.qc.rejected',
+  'inventory.dispatch.departed',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -370,6 +523,60 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       attachedBy: IdSchema.nullable(),
     })
     .strict(),
+  // U2: a purchase order sent by email that the mailer could not send: its sender is told (the
+  // mailer asks for it itself, naming the send's event).
+  z
+    .object({
+      event: z.literal('procurement.po.sent'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      purchaseOrderId: IdSchema,
+      sentBy: IdSchema,
+    })
+    .strict(),
+  // U2: a purchase order the reorder check drafted: the company's order writers are told.
+  z
+    .object({
+      event: z.literal('procurement.po.drafted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      purchaseOrderId: IdSchema,
+      fromReorder: z.boolean(),
+    })
+    .strict(),
+  // FN1: a confirmed order's payments the platform could not plan, for Accounts of its company.
+  z
+    .object({
+      event: z.literal('finance.milestones.plan_failed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      orderId: IdSchema,
+    })
+    .strict(),
+  // An order's held stock is released soon: its owner and the company's Inventory Managers are
+  // told, once a reminder.
+  // D2: the e-way bill watch found a dispatch's bill lapsing or lapsed: its maker and the
+  // company's Inventory Managers are told, once a stage of each bill.
+  z
+    .object({
+      event: z.literal('inventory.eway.alert'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      dispatchId: IdSchema,
+      ewayBillId: IdSchema,
+      createdBy: IdSchema,
+      stage: z.enum(['lapsing', 'lapsed']),
+    })
+    .strict(),
+  z
+    .object({
+      event: z.literal('inventory.reservation.expiring'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      orderId: IdSchema,
+      ownerId: IdSchema,
+    })
+    .strict(),
   z
     .object({
       event: z.literal('calls.missed.recorded'),
@@ -380,6 +587,129 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       ownerId: IdSchema.nullable(),
     })
     .strict(),
+  // J1: a project kept for its cancelled order: its owner is told, else its Project Managers.
+  z
+    .object({
+      event: z.literal('projects.project.order_cancelled'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+    })
+    .strict(),
+  // J2: a loan turned down: the owner of the order's lead, or of the customer where the order has
+  // no lead, is told so another route can be offered, unless they recorded it themselves.
+  z
+    .object({
+      event: z.literal('crm.loan.rejected'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      loanId: IdSchema,
+      rejectedBy: IdSchema,
+    })
+    .strict(),
+  // HP1: feedback sent from the help panel: the people of its company who read feedback are told,
+  // except the person who sent it.
+  z
+    .object({
+      event: z.literal('help.feedback.submitted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      feedbackId: IdSchema,
+    })
+    .strict(),
+  // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.
+  z
+    .object({
+      event: z.literal('agents.action.executed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      actionId: IdSchema,
+      subjectType: z.enum(['opportunity', 'account', 'project']),
+      subjectId: IdSchema,
+      assigneeId: IdSchema.nullable(),
+    })
+    .strict(),
+  // AG2: a step past its days: the person the alert was raised to, else the General Managers.
+  z
+    .object({
+      event: z.literal('projects.sla.alerted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      alertId: IdSchema,
+    })
+    .strict(),
+  // J11: a year of a CMC starts soon, or it ends (`last`): the company's General Managers, else
+  // its Executives, are told, once a year of each CMC.
+  z
+    .object({
+      event: z.literal('projects.cmc.reminder_due'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      cmcId: IdSchema,
+      year: z.number().int().min(1).max(10),
+      last: z.boolean(),
+    })
+    .strict(),
+  // F5: a visit confirmed or moved: its engineer or each member of its crew, once per visit and
+  // start (`startsAt` as the event named it; a visit moved since tells nothing for this event).
+  z
+    .object({
+      event: z.literal('projects.visit.booked'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+      startsAt: z.iso.datetime(),
+    })
+    .strict(),
+  // F5: a confirmed visit cancelled: the same people, once per visit.
+  z
+    .object({
+      event: z.literal('projects.visit.cancelled'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+    })
+    .strict(),
+  // F5: a quality check turned down: the person who submitted it, while on its project.
+  z
+    .object({
+      event: z.literal('projects.qc.rejected'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      inspectionId: IdSchema,
+    })
+    .strict(),
+  // F5: a delivery for an order with a project left its hub: the people on the project.
+  z
+    .object({
+      event: z.literal('inventory.dispatch.departed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      dispatchId: IdSchema,
+    })
+    .strict(),
+  // AU1: an action type went back from Automatic to Needs approval: every Executive is told.
+  z
+    .object({
+      event: z.literal('agents.autonomy.demoted'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      configId: IdSchema,
+      agent: AgentRoleKeySchema,
+      actionType: AgentActionTypeSchema,
+    })
+    .strict(),
+  // AG3: every Executive and General Manager of the company, once a briefing.
+  z
+    .object({
+      event: z.literal('agents.briefing.recorded'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      briefingId: IdSchema,
+    })
+    .strict(),
 ]);
 export type NotifyEventInput = z.infer<typeof NotifyEventInput>;
 
@@ -388,14 +718,29 @@ export const ScanNoticesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScanNoticesInput = z.infer<typeof ScanNoticesInput>;
 
 /** A browser a push goes to; the keys are the browser's own, sent back to it encrypted. */
-export const PushTargetDto = z
+export const BrowserPushTargetDto = z
   .object({ endpoint: z.string().max(1000), p256dh: z.string().max(100), auth: z.string().max(32) })
   .strict();
+export type BrowserPushTargetDto = z.infer<typeof BrowserPushTargetDto>;
+
+/**
+ * F5: a phone a push goes to, by its FCM token; only for `PHONE_NOTICE_TYPES`, and only inside
+ * the notify worker (the token is in no log, audit row or person's answer).
+ */
+export const PhonePushTargetDto = z.object({ phoneToken: z.string().min(1).max(4096) }).strict();
+export type PhonePushTargetDto = z.infer<typeof PhonePushTargetDto>;
+
+/** Where a notice's push goes: a browser as before F5, or a phone. */
+export const PushTargetDto = z.union([BrowserPushTargetDto, PhonePushTargetDto]);
 export type PushTargetDto = z.infer<typeof PushTargetDto>;
+
+export function isPhoneTarget(target: PushTargetDto): target is PhonePushTargetDto {
+  return 'phoneToken' in target;
+}
 
 /**
  * What to do with a new notice's push: `send` it to `targets`, or nothing because it is `held` in
- * quiet hours, `off` for its kind, or there is no browser (`none`).
+ * quiet hours, `off` for its kind, or there is no browser or phone (`none`).
  */
 export const PushPlanSchema = z.enum(['send', 'held', 'off', 'none']);
 export type PushPlan = z.infer<typeof PushPlanSchema>;
@@ -431,7 +776,8 @@ export type NoticeBatchDto = z.infer<typeof NoticeBatchDto>;
 
 /**
  * `notifications.push.record`: what became of each notice's push, the browsers the push service
- * says are gone (answered 404 or 410), removed, and the ones that took a push.
+ * says are gone (answered 404 or 410), removed, and the ones that took a push; F5: the phones' FCM
+ * tokens FCM says are gone, forgotten.
  */
 export const RecordPushInput = z
   .object({
@@ -439,6 +785,7 @@ export const RecordPushInput = z
     outcomes: z.array(z.object({ noticeId: IdSchema, push: PushOutcomeSchema }).strict()).max(500),
     gone: z.array(z.string().max(1000)).max(500),
     delivered: z.array(z.string().max(1000)).max(500),
+    goneTokens: z.array(z.string().min(1).max(4096)).max(500).optional(),
   })
   .strict();
 export type RecordPushInput = z.infer<typeof RecordPushInput>;
@@ -480,7 +827,7 @@ export const RouteEnquiryInput = z
   })
   .strict()
   .refine((v) => (v.existingAccountId === undefined) !== (v.phone === undefined), {
-    message: 'the customer or the number, one of them',
+    error: 'the customer or the number, one of them',
     path: ['existingAccountId'],
   });
 export type RouteEnquiryInput = z.infer<typeof RouteEnquiryInput>;

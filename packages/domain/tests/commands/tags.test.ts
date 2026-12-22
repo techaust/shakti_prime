@@ -8,6 +8,7 @@ import {
   createTestTeam,
   principalFor,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -42,7 +43,7 @@ function run(principal: Principal, command: AnyCommand, input: unknown): Promise
   );
 }
 
-const unique = (label: string): string => `${label} ${newId().slice(-6)}`;
+const unique = (label: string): string => `${label} ${testTag(6)}`;
 const phone = (): string => testPhone();
 const reason = (r: string) => ({ details: { reason: r } });
 

@@ -1,12 +1,17 @@
 import { HealthResponse } from '@shakti/contracts';
+import { apiJson } from '../../../../api-failure';
+import { builtCommit } from '../../../../build-commit';
 
 export const dynamic = 'force-dynamic';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 
-/** The commit Vercel built this deployment from; null anywhere else (a developer's machine, CI). */
+/**
+ * The commit the release built this deployment from (`BOS_COMMIT_SHA`); null for a build made
+ * without it (a developer's machine, CI).
+ */
 function deployedCommit(env: NodeJS.ProcessEnv = process.env): string | null {
-  const sha = env.VERCEL_GIT_COMMIT_SHA ?? '';
+  const sha = env.BOS_COMMIT_SHA ?? builtCommit() ?? '';
   return COMMIT.test(sha) ? sha : null;
 }
 
@@ -17,5 +22,5 @@ export function GET(): Response {
     time: new Date().toISOString(),
     commit: deployedCommit(),
   });
-  return Response.json(body, { headers: { 'cache-control': 'no-store' } });
+  return apiJson(body, { headers: { 'cache-control': 'no-store' } });
 }

@@ -18,6 +18,9 @@ const executive: Principal = {
     { key: 'knowledge.ask', scope: 'all' },
     { key: 'finance.cost.read', scope: 'all' },
     { key: 'procurement.rate.read', scope: 'all' },
+    { key: 'hr.incentive.read', scope: 'all' },
+    { key: 'hr.incentive.manage', scope: 'all' },
+    { key: 'hr.export', scope: 'all' },
   ],
 };
 
@@ -46,7 +49,7 @@ async function setUp(entityIds: number[] = [1, 2]) {
 }
 
 describe('the caller a voice token speaks for', () => {
-  it('is the person through the session, over its companies, without either cost permission', async () => {
+  it('is the person through the session, over its companies, without a cost or pay permission', async () => {
     const { token, sid, deps } = await setUp();
     const resolved = await voicePrincipalFromToken(token, deps());
     expect(resolved?.principal).toEqual({

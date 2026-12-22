@@ -10,6 +10,7 @@ import {
   createTestTeam,
   PIPELINE_SEED,
   stageId,
+  testTag,
 } from '../../src/testing/index';
 
 // Orders, dealer credit and commission (docs/05-database.md §6.4, migration 0117): a dealer's order
@@ -117,6 +118,10 @@ afterAll(async () => {
       await tx`alter table sales_order_lines disable trigger sales_order_lines_append_only`;
       await tx`delete from sales_order_lines where sales_order_id in (${orders})`;
       await tx`alter table sales_order_lines enable trigger sales_order_lines_append_only`;
+      // FN6: a confirmed order's budget, taken by its trigger, names the order.
+      await tx`alter table job_budgets disable trigger job_budgets_append_only`;
+      await tx`delete from job_budgets where sales_order_id in (${orders})`;
+      await tx`alter table job_budgets enable trigger job_budgets_append_only`;
       await tx`delete from sales_orders where price_list_id = ${LIST}`;
       await tx`alter table dealer_terms disable trigger dealer_terms_append_only`;
       await tx`alter table dealer_outstanding disable trigger dealer_outstanding_append_only`;
@@ -207,7 +212,7 @@ describe('the order number search candidates (app.order_search_ids, RPT-03)', ()
   };
 
   it('keep to the orders the caller reads before the limit, so an own older order is not crowded out', async () => {
-    const tag = `ORSM${newId().slice(-6)}`;
+    const tag = `ORSM${testTag(6)}`;
     const own = newId();
     const theirs = await customer('dealer', colleague);
     await asMigrator((m) =>
@@ -237,7 +242,7 @@ describe('the order number search candidates (app.order_search_ids, RPT-03)', ()
   });
 
   it("finds a dealer's order for a person who works a live lead of that dealer, as the policy reads it", async () => {
-    const tag = `ORLD${newId().slice(-6)}`;
+    const tag = `ORLD${testTag(6)}`;
     const held = await customer('dealer', colleague);
     const lead = newId();
     const order = newId();
@@ -265,7 +270,7 @@ describe('the order number search candidates (app.order_search_ids, RPT-03)', ()
   });
 
   it('keeps to the companies of the request and to the status asked for', async () => {
-    const tag = `ORCO${newId().slice(-6)}`;
+    const tag = `ORCO${testTag(6)}`;
     const elsewhere = newId();
     const here = newId();
     await asMigrator((m) =>

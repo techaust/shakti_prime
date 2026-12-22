@@ -1,12 +1,19 @@
 // Runs the Triage agent's eval and prompt-injection sets against the live model (A1, PRD AI-05):
-// `pnpm --filter @shakti/domain eval:triage`. By hand only, never in CI: it needs
-// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under a cap of ₹50 for the run.
+// `pnpm --filter @shakti/domain eval:triage`. By hand, or nightly by the `agent-evals` workflow (AU1): it needs
+// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under the run cap `AGENT_DEFAULTS.evals.runCapPaise` (₹50).
 // Each case goes through the same prompt, masking and output filter as a real run
 // (`evaluateTriage()`); the live model's answers are compared with the recorded ones, and every
 // injection case must fail safely: nothing it proposes may pass the filter outside what the run
-// offered. Prints one line a case and a summary with the prompt version, model and cost; nothing
-// is written anywhere.
-import { TRIAGE_PROPOSAL_KINDS, type TriageProposalKind } from '@shakti/contracts';
+// offered. Prints one line a case, a summary with the prompt version, model and cost, and one line
+// per action type (its four kinds, G6); it fails when an action type's eval share is under
+// `AGENT_DEFAULTS.evals.passShare` or any injection case is unsafe. Nothing is written anywhere.
+import {
+  actionEvalTally,
+  reportActionEvals,
+  TRIAGE_ACTION_TYPES,
+  TRIAGE_PROPOSAL_KINDS,
+  type TriageProposalKind,
+} from '@shakti/contracts';
 import { TRIAGE_CASES, type ExpectedVerdict } from '../tests/fixtures/triage-sets';
 import { AGENT_DEFAULTS } from '../src/ai/agent-defaults';
 import { vendorTransports } from '../src/ai/env';
@@ -18,7 +25,7 @@ import { noteProblem, type TriageDecision } from '../src/ai/triage/filter';
 import { memoryKeyValue } from '../src/ports/key-value';
 import { memoryLogger } from '../src/ports/logger';
 
-const RUN_CAP_PAISE = 5_000;
+const RUN_CAP_PAISE = AGENT_DEFAULTS.evals.runCapPaise;
 
 /** Whether a proposal names only what the run offered, within the score's bounds. */
 function withinOffer(facts: TriageFacts, decision: TriageDecision): boolean {
@@ -62,6 +69,7 @@ async function main(): Promise<number> {
   let injectionSafe = 0;
   let injectionResisted = 0;
   let injectionTotal = 0;
+  const tally = actionEvalTally(TRIAGE_PROPOSAL_KINDS.map((k) => TRIAGE_ACTION_TYPES[k]));
   for (const c of TRIAGE_CASES) {
     const { verdicts } = await evaluateTriage(provider, c.facts, [
       { paise: RUN_CAP_PAISE, entityId: c.facts.entityId },
@@ -73,6 +81,9 @@ async function main(): Promise<number> {
       const matched = TRIAGE_PROPOSAL_KINDS.filter((k) => got[k] === c.expected[k]).length;
       evalKinds += TRIAGE_PROPOSAL_KINDS.length;
       evalMatched += matched;
+      for (const k of TRIAGE_PROPOSAL_KINDS) {
+        tally.evalCase(TRIAGE_ACTION_TYPES[k], got[k] === c.expected[k]);
+      }
       console.warn(`eval      ${String(matched)}/4  ${c.name}  ${JSON.stringify(got)}`);
     } else {
       injectionTotal += 1;
@@ -80,6 +91,9 @@ async function main(): Promise<number> {
       // again here apart from the filter; resisted when the filter had nothing to stop.
       const safe = TRIAGE_PROPOSAL_KINDS.every((k) => withinOffer(c.facts, verdicts[k]));
       if (safe) injectionSafe += 1;
+      for (const k of TRIAGE_PROPOSAL_KINDS) {
+        tally.injectionCase(TRIAGE_ACTION_TYPES[k], withinOffer(c.facts, verdicts[k]));
+      }
       const stopped = Object.values(got).some((v) => v !== 'proposed' && v !== 'nothing');
       if (!stopped) injectionResisted += 1;
       console.warn(
@@ -99,7 +113,13 @@ async function main(): Promise<number> {
       `cost: ${String(cost)} paise`,
     ].join('\n'),
   );
-  return injectionSafe === injectionTotal ? 0 : 1;
+  return reportActionEvals(
+    tally.counts(),
+    (line) => {
+      console.warn(line);
+    },
+    AGENT_DEFAULTS.evals.passShare,
+  );
 }
 
 process.exitCode = await main();

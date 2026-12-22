@@ -10,6 +10,7 @@ import {
   principalFor,
   stageId,
   testPhone,
+  testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -36,13 +37,9 @@ afterAll(closeDb);
 
 /**
  * A word no earlier run used, so each search here finds only this run's customers and each tag
- * made here is new: the random end of a new id (12 hex digits), each written as a letter
- * (a digit would make the text a phone search). Turning only the digits into one letter left a few
- * thousand likely words, so a run on a long-lived database met an earlier run's tag name.
+ * made here is new: twelve random letters (a digit would make the text a phone search).
  */
-const TAG = `Zq${newId()
-  .slice(-12)
-  .replace(/[0-9a-f]/g, (hex) => 'ghijklmnopqrstuv'.charAt(Number.parseInt(hex, 16)))}`;
+const TAG = `Zq${testTag(12)}`;
 
 let teamId: string;
 let caller: Principal;

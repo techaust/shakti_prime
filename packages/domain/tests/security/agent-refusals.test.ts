@@ -1,6 +1,7 @@
 import {
   AGENT_FORBIDDEN_PERMISSIONS,
   FILE_PURPOSES,
+  hasGrant,
   newId,
   PLATFORM_ONLY_PERMISSIONS,
   SYSTEM_ROLE_KEYS,
@@ -19,12 +20,20 @@ import {
   SYSTEM_MATRIX,
 } from '@shakti/db/testing';
 import { afterAll, describe, expect, it } from 'vitest';
+import { AGENT_ACTION_TYPES, personOnly } from '../../src/ai/action-types';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { commands } from '../../src/command/registry';
 import { beginUpload } from '../../src/commands/files/begin-upload';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import {
+  J2_LOAN_INPUTS,
+  PEOPLE_ONLY_INPUTS,
+  PLATFORM_INPUTS,
+  RESTRICTED_INPUTS as INPUTS,
+  VISIT_TOOL_INPUTS,
+} from './command-inputs';
 
 afterAll(closeDb);
 
@@ -51,7 +60,11 @@ function isRestricted(key: PermissionKey): boolean {
 function needs(command: AnyCommand): PermissionKey[] {
   const own =
     typeof command.permission === 'string' ? [command.permission] : command.permission.keys;
-  return [...own, ...(command.alsoRequires ?? []).map((a) => a.permission)];
+  return [
+    ...own,
+    ...(command.alsoRequires ?? []).map((a) => a.permission),
+    ...(command.alsoRequiresByInput?.keys ?? []),
+  ];
 }
 
 const RESTRICTED: AnyCommand[] = Object.values(commands as Record<string, AnyCommand>)
@@ -69,419 +82,18 @@ function grantsOf(role: AgentRoleKey | SystemRoleKey): readonly PermissionGrant[
     : AGENT_MATRIX[role as AgentRoleKey];
 }
 
-/**
- * A valid input for each restricted command, so the refusal comes from the guard and not from
- * validation. A command added to the registry with a restricted permission fails the first test
- * below until it has an input here.
- */
-const INPUTS: Record<string, unknown> = {
-  // A customer's price tier decides every price they are quoted (PRICE-1).
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
-  // The human controls of the agents (SECURITY §3.3): no agent decides on its own suggestions,
-  // changes its autonomy or stops agents.
-  'agents.config.set': {
-    agent: 'agent:copilot',
-    actionType: 'crm.task.create',
-    entityId: 1,
-    autonomy: 'needs_approval',
-  },
-  'agents.inbox.approve': { entityId: 1, itemId: newId() },
-  'agents.inbox.edit': { entityId: 1, itemId: newId(), changes: { title: 'Refused edit' } },
-  'agents.inbox.reject': { entityId: 1, itemId: newId() },
-  'agents.inbox.dismiss': { entityId: 1, itemId: newId() },
-  'agents.inbox.complete': { entityId: 1, itemId: newId() },
-  'agents.killswitch.set': { agent: null, entityId: 1, enabled: true },
-  'admin.role.permissions.set': {
-    roleKey: 'tele_caller_cc',
-    grants: [{ permission: 'crm.lead.read', scope: 'all' }],
-    expectedVersion: '0'.repeat(64),
-  },
-  'admin.session.revoke': { sessionId: newId() },
-  'admin.user.lock.clear': { userId: newId() },
-  'admin.user.invite': {
-    email: 'agent-refusal@shakti.test',
-    displayName: 'Refused invite',
-    entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc' }],
-  },
-  'admin.user.reactivate': { userId: newId() },
-  'admin.user.role.set': {
-    userId: newId(),
-    entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc' }],
-  },
-  'admin.user.suspend': { userId: newId() },
-  'admin.user.two_factor.reset': { userId: newId() },
-  'crm.commission_rule.set': {
-    partnerId: null,
-    basis: 'fixed',
-    amount: '500.00',
-    effectiveFrom: '2031-04-01',
-  },
-  'crm.disposition.set': {
-    entityId: 1,
-    segment: null,
-    dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
-  },
-  'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
-  'crm.referral_partner.create': {
-    entityId: 1,
-    name: 'Refused partner',
-    phone: '9800000000',
-    code: 'AGENT124',
-  },
-  'crm.referral_partner.set': { accountId: newId(), code: 'AGENT123', isActive: true },
-  'crm.score_rule.set': { entityId: 1, segment: null, rules: [] },
-  'crm.stage.archive': { stageId: newId() },
-  'crm.stage.create': { pipelineId: newId(), name: 'Refused stage' },
-  'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
-  'crm.stage.update': { stageId: newId(), name: 'Refused stage' },
-  'catalogue.item.archive': { itemId: newId() },
-  'catalogue.item.create': {
-    sku: 'REFUSED-1',
-    name: 'Refused item',
-    category: 'other',
-    hsn: '8413',
-    unit: 'nos',
-    specs: {},
-  },
-  'catalogue.item.update': {
-    itemId: newId(),
-    sku: 'REFUSED-1',
-    name: 'Refused item',
-    category: 'other',
-    hsn: '8413',
-    unit: 'nos',
-    specs: {},
-  },
-  'catalogue.kit.archive': { kitId: newId() },
-  'catalogue.kit.create': {
-    sku: 'REFUSED-KIT',
-    name: 'Refused kit',
-    components: [{ itemId: newId(), qty: '1' }],
-  },
-  'catalogue.kit.update': {
-    kitId: newId(),
-    sku: 'REFUSED-KIT',
-    name: 'Refused kit',
-    components: [{ itemId: newId(), qty: '1' }],
-  },
-  'catalogue.pump_curve.set': {
-    itemId: newId(),
-    points: [
-      { flowLph: '0', headM: '50' },
-      { flowLph: '1000', headM: '20' },
-    ],
-  },
-  // A logo needs admin.entities.write, which no agent holds (the upload's permission is its
-  // purpose's, files/purposes.ts).
-  'files.upload.begin': {
-    entityId: 1,
-    purpose: 'entity_logo',
-    name: 'Refused logo.png',
-    contentType: 'image/png',
-    size: 10,
-    sha256: 'a'.repeat(64),
-    bucket: 'local',
-  },
-  'files.upload.complete': {
-    fileId: newId(),
-    purpose: 'letterhead',
-    stored: { size: 10, sha256: 'a'.repeat(64) },
-  },
-  'files.file.recheck': { olderThanMinutes: 10 },
-  'integrations.dlq.replay': { eventId: newId() },
-  'webhooks.event.replay': { inboxId: newId() },
-  'platform.probe.run': {},
-  'org.entity.update': { entityId: 1, brandName: 'Refused brand' },
-  'org.channel.set': {
-    entityId: 1,
-    channel: 'call_promo_140',
-    number: '+911400000999',
-    verified: false,
-  },
-  'org.channel.archive': { entityId: 1, channelId: newId() },
-  // The WhatsApp template registry decides what the platform may send in a company's name
-  // (docs/03-roadmap-appendix/phase2.md §4): an Executive's, never an agent's.
-  'messaging.template.register': {
-    entityId: 1,
-    name: 'refused_template',
-    label: 'Refused template',
-    category: 'utility',
-  },
-  // The milestone map decides which template the platform sends a customer for each update
-  // (docs/03-roadmap-appendix/phase2.md §7.1): an Executive's, as the template registry is.
-  'messaging.milestone.set': { entityId: 1, milestone: 'quote_sent', templateId: newId() },
-  'crm.source.set': {
-    entityId: 1,
-    provider: 'website',
-    externalId: 'refused.example',
-    name: 'Refused site',
-    pipelineId: newId(),
-    fieldMap: {},
-    consent: null,
-  },
-  'crm.source.archive': { entityId: 1, sourceId: newId() },
-  'crm.ingest_key.create': {
-    entityId: 1,
-    label: 'Refused key',
-    keyHash: 'b'.repeat(64),
-    keyHint: 'abcd',
-    sourceId: null,
-  },
-  'crm.ingest_key.revoke': { entityId: 1, keyId: newId() },
-  'print.proof.request': { entityId: 1 },
-  'pricing.list.approve': { priceListId: newId() },
-  'pricing.list.archive': { priceListId: newId() },
-  'pricing.list.create': { tierCode: 'retail', effectiveFrom: '2031-04-01' },
-  'pricing.price.set': {
-    priceListId: newId(),
-    itemId: newId(),
-    price: '1500.00',
-    reason: 'Refused price edit',
-  },
-  'tax.composite.set': {
-    segment: 'residential_rooftop',
-    goodsSharePct: '70.00',
-    servicesSharePct: '30.00',
-    goodsRatePct: '5.00',
-    servicesRatePct: '18.00',
-    effectiveFrom: '2031-04-01',
-  },
-  'tax.rate.set': { hsn: '8413', ratePct: '18.00', effectiveFrom: '2031-04-01' },
-  // Dealer credit decides which orders are held (SAL-07): Accounts enter it, the Executive
-  // releases a hold; no agent does either.
-  'sales.credit.release': { entityId: 1, orderId: newId(), reason: 'Refused release' },
-  'sales.dealer_terms.set': {
-    entityId: 1,
-    accountId: newId(),
-    creditLimit: '100000.00',
-    creditDays: 30,
-  },
-  'sales.dealer_outstanding.record': {
-    entityId: 1,
-    accountId: newId(),
-    outstanding: '1000.00',
-    oldestUnpaidInvoiceDate: null,
-    oldestUnpaidInvoiceNo: null,
-    asOf: '2026-04-01',
-  },
-  // The Playbook (docs/03-roadmap-appendix/phase2.md §5.4): drafting and approving directives are
-  // people's; no agent holds either grant.
-  'knowledge.playbook.draft': {
-    entityId: 1,
-    type: 'faq',
-    audience: 'staff',
-    title: 'Refused rule',
-    text: 'Refused rule text',
-  },
-  'knowledge.playbook.edit': {
-    entityId: 1,
-    directiveId: newId(),
-    type: 'faq',
-    audience: 'staff',
-    title: 'Refused rule',
-    text: 'Refused rule text',
-  },
-  // Ask the Business (docs/03-roadmap-appendix/phase2.md §4): a person's own conversation.
-  'knowledge.ask.record': {
-    conversationId: newId(),
-    question: 'Refused question',
-    answer: 'Refused answer',
-    outcome: 'answered',
-    unsourced: 0,
-    cited: [],
-    returned: [],
-    model: null,
-    costPaise: 0,
-  },
-  'knowledge.ask.delete': { conversationId: newId() },
-  'knowledge.playbook.approve': { entityId: 1, directiveId: newId() },
-  'knowledge.playbook.retire': { entityId: 1, directiveId: newId(), reason: 'Refused retire' },
-  'knowledge.playbook.resolve_conflict': {
-    entityId: 1,
-    checkId: newId(),
-    resolution: 'not_a_conflict',
-    note: 'Refused note',
-  },
-  'knowledge.playbook.draft_from_file': {
-    entityId: 1,
-    knowledgeFileId: newId(),
-    drafts: [
-      {
-        type: 'faq',
-        audience: 'staff',
-        title: 'Refused rule',
-        text: 'Refused text',
-        sourcePosition: 0,
-      },
-    ],
-  },
-  // Targets are what people are held to: a person sets them, never an agent.
-  'sales.target.set': {
-    entityId: 1,
-    scope: 'caller',
-    subjectId: newId(),
-    metric: 'calls',
-    period: 'day',
-    startsOn: '2031-04-01',
-    value: 20,
-  },
-};
-
 /** The commands only people may call (`peopleOnly`), read from the registry. */
 const PEOPLE_ONLY: AnyCommand[] = Object.values(commands as Record<string, AnyCommand>)
   .filter((command) => command.peopleOnly === true)
   .sort((a, b) => a.name.localeCompare(b.name));
 
-/** A valid input for each command for people only, so the refusal comes from the guard. */
-const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
-  // The Agent Inbox and agent settings: a person decides, never an agent (SECURITY §3.3).
-  ...Object.fromEntries(
-    [
-      'agents.config.set',
-      'agents.inbox.approve',
-      'agents.inbox.complete',
-      'agents.inbox.dismiss',
-      'agents.inbox.edit',
-      'agents.inbox.reject',
-      'agents.killswitch.set',
-    ].map((name) => [name, INPUTS[name]]),
-  ),
-  // The Caller Co-pilot's brief on demand: a person asks for it, never an agent (A2).
-  'agents.brief.request': { entityId: 1, opportunityId: newId() },
-  // The WhatsApp template the Co-pilot proposes: only the person approving it queues it (A2).
-  'messaging.template.request': {
-    entityId: 1,
-    opportunityId: newId(),
-    occasion: 'nurture',
-    templateName: 'refused_template',
-  },
-  // The handover: a profile, a person's own presence and moving a leaving person's leads.
-  'crm.caller_profile.set': {
-    entityId: 1,
-    userId: newId(),
-    isConverter: true,
-    maxOpen: null,
-    languages: [],
-    segments: [],
-  },
-  'crm.caller_profile.set_presence': { entityId: 1, presence: 'present' },
-  'crm.lead.reassign_all': { entityId: 1, fromUserId: newId(), toUserId: null },
-  'crm.referral_partner.create': {
-    entityId: 1,
-    name: 'Refused partner',
-    phone: '9800000000',
-  },
-  'crm.note.add': { entityId: 1, accountId: newId(), body: 'Refused note' },
-  // Routed work and a person's own notices, settings and browsers (docs/03-roadmap-appendix/phase1.md §8.1).
-  'crm.enquiry.route': { entityId: 1, pipelineKey: 'farmer_pumps', phone: '9800000000' },
-  // An enquiry typed in by a person: a lead, or routed work for a colleague's customer (ARCH-4).
-  'crm.enquiry.take': {
-    entityId: 1,
-    pipelineKey: 'farmer_pumps',
-    contact: { name: 'Refused enquiry', phone: '9800000000' },
-    account: { type: 'farm' },
-  },
-  'notifications.notice.read': { ids: [newId()] },
-  'notifications.notice.read_all': {},
-  'notifications.preferences.set': { types: [], quietFrom: null, quietTo: null },
-  'notifications.push.subscribe': {
-    endpoint: 'https://fcm.googleapis.com/fcm/send/refused',
-    keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) },
-  },
-  'notifications.push.unsubscribe': { endpoint: 'https://fcm.googleapis.com/fcm/send/refused' },
-  // Talk to Shakti is started by the person who speaks (docs/03-roadmap-appendix/phase2.md §7.5).
-  'voice.session.start': { mode: 'ask', consentRecording: true },
-  // Merges and decisions on duplicates (SECURITY §3.3: an agent only suggests a candidate).
-  'crm.customer.merge': { entityId: 1, keptAccountId: newId(), mergedAccountId: newId() },
-  'crm.customer.unmerge': { entityId: 1, mergeId: newId() },
-  'crm.lead.merge': { entityId: 1, keptOpportunityId: newId(), mergedOpportunityId: newId() },
-  'crm.duplicate.dismiss': { entityId: 1, candidateId: newId() },
-  'crm.tag.create': { entityId: 1, name: 'Refused tag' },
-  'crm.tag.archive': { tagId: newId() },
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
-  'crm.sizing.record': {
-    entityId: 1,
-    opportunityId: newId(),
-    sizing: {
-      kind: 'rooftop',
-      inputs: { monthlyUnitsKwh: 300, roofAreaSqm: 40, sanctionedLoadKw: 5 },
-    },
-  },
-  'calls.call.log': { entityId: 1, opportunityId: newId(), dispositionId: newId() },
-  // Click-to-dial, a caller's own dial phone and listening to a recording (phase 2 design §6.3):
-  // no agent holds calls.dial or calls.recording.listen, and only people may use them.
-  'calls.call.dial': { entityId: 1, opportunityId: newId() },
-  'calls.recording.play': { entityId: 1, providerCallId: newId() },
-  'crm.caller_profile.set_dial_phone': { entityId: 1, phone: '+919800000000' },
-  // The Knowledge Vault's files are added, read again and archived by people (docs/03-roadmap-appendix/phase1.md §8.4).
-  'knowledge.file.add': {
-    entityId: 1,
-    fileId: newId(),
-    title: 'Refused vault file',
-    sensitivity: 'staff_ai_ok',
-  },
-  'knowledge.file.reindex': { entityId: 1, knowledgeFileId: newId() },
-  'knowledge.file.archive': { entityId: 1, knowledgeFileId: newId() },
-  // A recording's transcript is corrected by a person (K3).
-  'knowledge.transcript.correct': {
-    entityId: 1,
-    knowledgeFileId: newId(),
-    transcript: 'Refused correction',
-  },
-  // Orders, acceptance and dealer credit (docs/03-roadmap-appendix/phase1.md §8.3): a person's decisions.
-  'sales.quote.accept': { entityId: 1, quoteId: newId(), signedFileId: newId() },
-  'sales.order.create': {
-    entityId: 1,
-    accountId: newId(),
-    lines: [{ itemId: newId(), qty: '1' }],
-  },
-  'sales.order.confirm': { entityId: 1, orderId: newId() },
-  'sales.order.cancel': { entityId: 1, orderId: newId(), reason: 'Refused cancel' },
-  ...Object.fromEntries(
-    [
-      'knowledge.playbook.draft',
-      'knowledge.playbook.edit',
-      'knowledge.playbook.approve',
-      'knowledge.playbook.retire',
-      'knowledge.playbook.resolve_conflict',
-      'knowledge.playbook.draft_from_file',
-      'knowledge.ask.record',
-      'knowledge.ask.delete',
-    ].map((name) => [name, INPUTS[name]]),
-  ),
-  ...Object.fromEntries(
-    [
-      'sales.credit.release',
-      'sales.dealer_terms.set',
-      'sales.dealer_outstanding.record',
-      'sales.target.set',
-      // Process again of a failed webhook delivery (P5): a person's decision.
-      'webhooks.event.replay',
-      'messaging.template.register',
-      'messaging.milestone.set',
-      // Where leads come in from, and the website keys (I1): an Executive's.
-      'crm.source.set',
-      'crm.source.archive',
-      'crm.ingest_key.create',
-      'crm.ingest_key.revoke',
-    ].map((name) => [name, INPUTS[name]]),
-  ),
-  // Taking a WhatsApp chat over from the assistant, and giving it back, is a person's decision.
-  'messaging.thread.hand_off': { entityId: 1, threadId: newId(), reason: 'request' },
-  'messaging.thread.return_to_assistant': { entityId: 1, threadId: newId() },
-  // The Concierge's draft is sent only by the person who approves it, never by an agent (A3).
-  'messaging.reply.send': {
-    entityId: 1,
-    threadId: newId(),
-    accountId: newId(),
-    body: 'Thank you for writing to us.',
-    draftedByAgentActionId: newId(),
-  },
-};
-
 describe('commands for people only', () => {
   it('are found in the registry, each with a valid input here', () => {
-    expect(PEOPLE_ONLY.map((c) => c.name)).toEqual(Object.keys(PEOPLE_ONLY_INPUTS).sort());
+    // Both lists in the registry's order (localeCompare), which puts `hr.leave_type.set` before
+    // `hr.leave.adjust` where a plain sort would not.
+    expect(PEOPLE_ONLY.map((c) => c.name)).toEqual(
+      Object.keys(PEOPLE_ONLY_INPUTS).sort((a, b) => a.localeCompare(b)),
+    );
     for (const command of PEOPLE_ONLY) {
       expect({
         command: command.name,
@@ -667,6 +279,8 @@ const CUSTOMER_INPUTS: Record<string, unknown> = {
   // An import makes customers the way the lead form does.
   'imports.job.commit': { entityId: 1, jobId: newId() },
   'imports.job.commit_batch': { entityId: 1, jobId: newId() },
+  // J2: a customer's loan is recorded and moved on by a person (crm.account.write).
+  ...J2_LOAN_INPUTS,
 };
 
 describe('agent principals never write the customer master (SECURITY §3.3)', () => {
@@ -827,10 +441,17 @@ describe('agent principals cannot upload a file of any purpose', () => {
               entityId: 1,
               purpose,
               name: 'Refused upload.pdf',
-              contentType: purpose === 'signature' ? 'image/png' : 'application/pdf',
+              contentType:
+                purpose === 'signature'
+                  ? 'image/png'
+                  : purpose === 'attendance_selfie'
+                    ? 'image/jpeg'
+                    : 'application/pdf',
               size: 10,
               sha256: 'a'.repeat(64),
               bucket: 'local',
+              // J3: a customer document names its customer.
+              ...(purpose === 'customer_document' ? { accountId: newId() } : {}),
             },
           ),
         ).then(
@@ -854,139 +475,6 @@ describe('agent principals cannot upload a file of any purpose', () => {
 });
 
 describe("agent principals cannot run the platform's own work: the file checks, the nightly rescoring and the quote expiry", () => {
-  const CHECKS: Record<string, unknown> = {
-    'crm.lead.score_refresh': { entityId: 1, afterId: null },
-    'crm.duplicate.scan': { entityId: 1, afterId: null },
-    'sales.quote.expire': { entityId: 1, afterId: null },
-    'crm.lead.anonymise': { entityId: 1, after: null },
-    'crm.source.record_questions': { entityId: 1, sourceId: newId(), questions: [] },
-    'crm.lead.ingest': {
-      entityId: 1,
-      channel: 'meta_ads',
-      pipelineKey: 'farmer_pumps',
-      contact: { name: 'Refused lead', phone: '+919812345678' },
-    },
-    'crm.phone.dnd_record': {
-      entityId: 1,
-      contactPhoneId: newId(),
-      e164: '+919812345678',
-      onDnd: false,
-      checkedAt: '2026-11-13T05:30:00.000Z',
-    },
-    'notifications.event.notify': {
-      event: 'crm.duplicate.found',
-      entityId: 1,
-      eventId: newId(),
-      candidateId: newId(),
-    },
-    'notifications.due.scan': { entityId: 1 },
-    'notifications.push.record': { entityId: 1, outcomes: [], gone: [], delivered: [] },
-    'sales.quote.pdf.attach': { entityId: 1, quoteId: newId(), fileId: newId() },
-    'files.file.mark_scanned': { entityId: 1, fileId: newId(), verdict: 'no_threats_found' },
-    'files.file.mark_ready': {
-      entityId: 1,
-      fileId: newId(),
-      sanitising: 'pdf_checked',
-      stored: {
-        key: '1/quote_pdf/x.pdf',
-        contentType: 'application/pdf',
-        size: 1,
-        sha256: 'a'.repeat(64),
-      },
-    },
-    'files.file.continue_check': { entityId: 1, fileId: newId(), maskedPages: 1 },
-    'files.file.reject': { entityId: 1, fileId: newId(), reason: 'file_infected' },
-    'crm.opportunity.hand_over': {
-      entityId: 1,
-      opportunityId: newId(),
-      eventId: newId(),
-      stageId: newId(),
-      eventAt: new Date().toISOString(),
-      cursor: null,
-    },
-    'knowledge.file.record_index': {
-      entityId: 1,
-      knowledgeFileId: newId(),
-      outcome: 'failed',
-      reason: 'knowledge_unreadable',
-    },
-    'knowledge.file.record_transcript': {
-      entityId: 1,
-      knowledgeFileId: newId(),
-      transcript: 'Refused transcript',
-    },
-    // The calls' platform work (T3, A2): a provider's status report, the recording and the
-    // Co-pilot's transcript of a call, and their removal.
-    'calls.provider_call.record': { entityId: 1, providerCallId: newId(), status: 'completed' },
-    'calls.recording.attach': {
-      entityId: 1,
-      providerCallId: newId(),
-      fileId: newId(),
-      bucket: 'refused',
-      key: '1/call_recording/x.wav',
-      contentType: 'audio/wav',
-      size: 1,
-      sha256: 'a'.repeat(64),
-    },
-    'calls.recording.delete': { entityId: 1, fileId: newId() },
-    'calls.transcript.reserve': {
-      entityId: 1,
-      providerCallId: newId(),
-      fileId: newId(),
-      bucket: 'refused',
-      key: '1/call_transcript/x.txt',
-      size: 1,
-      sha256: 'a'.repeat(64),
-    },
-    'calls.transcript.attach': {
-      entityId: 1,
-      providerCallId: newId(),
-      fileId: newId(),
-      bucket: 'refused',
-      key: '1/call_transcript/x.txt',
-      size: 1,
-      sha256: 'a'.repeat(64),
-    },
-    // A quote accepted on WhatsApp, a customer update sent and the platform's own answers on a chat
-    // (docs/03-roadmap-appendix/phase2.md §7.1): the platform's alone, never an agent's.
-    'sales.quote.accept_remote': {
-      entityId: 1,
-      quoteId: newId(),
-      threadId: newId(),
-      acceptedVia: 'whatsapp_reply',
-    },
-    'messaging.milestone.send': {
-      entityId: 1,
-      milestone: 'order_confirmed',
-      subjectKind: 'sales_order',
-      subjectId: newId(),
-      values: ['SO-1', 'Rs 1'],
-    },
-    'messaging.answer.queue': {
-      entityId: 1,
-      threadId: newId(),
-      messageId: newId(),
-      answer: { kind: 'text', body: 'Refused answer' },
-    },
-    // A customer's call to a company's IVR or missed-call number (T4): the platform's record.
-    'calls.inbound_call.record': {
-      entityId: 1,
-      series: 'missed_call',
-      callSid: 'refused-call-sid',
-      from: '+919812345678',
-    },
-    // The Realtime wake-up of the person a ringing call waits for (T4).
-    'calls.ringing.signal': { entityId: 1, userId: newId(), providerCallId: newId() },
-    // W2: WhatsApp files removed after the retention period, and the sweep of keys no file names.
-    'messaging.media.expire': { entityId: 1, messageIds: [newId()], failed: 0 },
-    'messaging.media.record_orphans': {
-      entityId: 1,
-      startedAt: '2026-11-20T06:00:00.000Z',
-      removed: 0,
-      failed: 0,
-    },
-  };
-
   it('the Concierge holds exactly its own-scope grants: no cost, price, sales or platform-only grant', () => {
     // A3 (docs/03-roadmap-appendix/phase2.md §4): `own` is the one thread its run is bound to.
     const held = AGENT_MATRIX['agent:concierge'];
@@ -996,6 +484,8 @@ describe("agent principals cannot run the platform's own work: the file checks, 
       'crm.lead.write:own',
       'documents.write:own',
       'messaging.send:own',
+      // J9: its visit tool, for the chat its run is bound to.
+      'projects.visit.propose:own',
     ]);
     for (const g of held) {
       expect({
@@ -1021,7 +511,7 @@ describe("agent principals cannot run the platform's own work: the file checks, 
   });
 
   it('runs every check and the rescoring with nothing but platform-only permissions', () => {
-    for (const name of Object.keys(CHECKS)) {
+    for (const name of Object.keys(PLATFORM_INPUTS)) {
       const command = (commands as Record<string, AnyCommand>)[name];
       if (command === undefined) throw new Error(`no command ${name}`);
       expect({
@@ -1034,7 +524,7 @@ describe("agent principals cannot run the platform's own work: the file checks, 
   for (const agent of AGENTS) {
     it(`${agent} is refused at the guard by every file check and the rescoring`, async () => {
       const principal = principalFor(agent, [1]);
-      for (const [name, input] of Object.entries(CHECKS)) {
+      for (const [name, input] of Object.entries(PLATFORM_INPUTS)) {
         const command = (commands as Record<string, AnyCommand>)[name];
         if (command === undefined) throw new Error(`no command ${name}`);
         const error: unknown = await asPrincipal(principal, (context) =>
@@ -1051,6 +541,131 @@ describe("agent principals cannot run the platform's own work: the file checks, 
       }
     });
   }
+});
+
+/**
+ * The WhatsApp Concierge's visit tool (J9, docs/03-roadmap-appendix/phase4.md §4, §8.2): only the
+ * Concierge offers a chat's customer free times and records their pick as a proposed visit
+ * (`projects.visit.propose`, its alone and agent-only); every other agent and the workers are
+ * refused both at the guard, and the Concierge holds no schedule, project, cost or platform-only
+ * grant, so it books, confirms, moves and cancels nothing.
+ */
+describe('the Concierge’s visit tool', () => {
+  const byName = commands as Record<string, AnyCommand>;
+
+  it('has a valid input for each, and each is registered', () => {
+    for (const [name, input] of Object.entries(VISIT_TOOL_INPUTS)) {
+      expect({ name, valid: byName[name]?.input.safeParse(input).success }).toEqual({
+        name,
+        valid: true,
+      });
+    }
+  });
+
+  for (const role of SERVICES) {
+    it(`${role} is refused both at the guard, but the Concierge passes to its chat binding`, async () => {
+      const principal = principalFor(role, [1]);
+      for (const [name, input] of Object.entries(VISIT_TOOL_INPUTS)) {
+        const command = byName[name];
+        if (command === undefined) throw new Error(`${name} is not registered`);
+        const error: unknown = await asPrincipal(principal, (context) =>
+          runCommand(command, { context, audit, outbox }, input),
+        ).then(
+          () => undefined,
+          (e: unknown) => e,
+        );
+        // The Concierge passes the guard, then is refused: its run here is bound to no chat.
+        if (role === 'agent:concierge') {
+          expect({ role, name, error }).toMatchObject({
+            role,
+            name,
+            error: { code: 'forbidden', details: { reason: 'visit_thread_unbound' } },
+          });
+          expect(failureOf(error)?.stage).not.toBe('guard');
+        } else {
+          expect({ role, name, error }).toMatchObject({ role, name, error: { code: 'forbidden' } });
+          expect(failureOf(error)?.stage).toBe('guard');
+        }
+      }
+    });
+  }
+
+  it('gives projects.visit.propose to the Concierge alone, which holds no schedule or project grant', () => {
+    for (const role of SERVICES) {
+      const holds = grantsOf(role).some((g) => g.key === 'projects.visit.propose');
+      expect({ role, holds }).toEqual({ role, holds: role === 'agent:concierge' });
+    }
+    const held = AGENT_MATRIX['agent:concierge'].map((g) => g.key);
+    for (const key of [
+      'projects.read',
+      'projects.write',
+      'projects.schedule.write',
+      'projects.reminders.process',
+    ] as const) {
+      expect(held).not.toContain(key);
+    }
+  });
+});
+
+/**
+ * The Project Orchestrator (AG2, docs/03-roadmap-appendix/phase6.md §5, the run file's point 10):
+ * it proposes visits and raises late steps through commands it may run, and nothing later. A
+ * visit's confirmation, move, cancellation and record of being done, a step's completion, a
+ * document's filing or rejection, J9's visit tool, booking and reminders, a request for documents
+ * and the dismissal of an alert are each refused it at the guard, whatever its grants.
+ */
+describe('the Project Orchestrator', () => {
+  const byName = commands as Record<string, AnyCommand>;
+  const REFUSED: Record<string, unknown> = {
+    'projects.slot.confirm': PEOPLE_ONLY_INPUTS['projects.slot.confirm'],
+    'projects.slot.move': PEOPLE_ONLY_INPUTS['projects.slot.move'],
+    'projects.slot.cancel': PEOPLE_ONLY_INPUTS['projects.slot.cancel'],
+    'projects.slot.done': PEOPLE_ONLY_INPUTS['projects.slot.done'],
+    'projects.milestone.complete': PEOPLE_ONLY_INPUTS['projects.milestone.complete'],
+    'documents.intake.file': PEOPLE_ONLY_INPUTS['documents.intake.file'],
+    'documents.intake.reject': PEOPLE_ONLY_INPUTS['documents.intake.reject'],
+    'documents.request.create': PEOPLE_ONLY_INPUTS['documents.request.create'],
+    'projects.visit.book': PEOPLE_ONLY_INPUTS['projects.visit.book'],
+    'projects.visit.offer': { entityId: 1, threadId: newId(), projectId: newId() },
+    'projects.visit.propose': { entityId: 1, threadId: newId(), offerId: newId() },
+    'projects.visit.bind': { entityId: 1, threadId: newId(), batchId: newId(), actionId: newId() },
+    'projects.visit.remind': { entityId: 1 },
+    'projects.sla.dismiss': PEOPLE_ONLY_INPUTS['projects.sla.dismiss'],
+  };
+
+  it('has a valid input for each, and each is registered', () => {
+    for (const [name, input] of Object.entries(REFUSED)) {
+      expect({ name, valid: byName[name]?.input.safeParse(input).success }).toEqual({
+        name,
+        valid: true,
+      });
+    }
+  });
+
+  it('is refused each of them at the guard, run as itself', async () => {
+    const principal = principalFor('agent:orchestrator', [1]);
+    for (const [name, input] of Object.entries(REFUSED)) {
+      const command = byName[name];
+      if (command === undefined) throw new Error(`${name} is not registered`);
+      const error: unknown = await asPrincipal(principal, (context) =>
+        runCommand(command, { context, audit, outbox }, input),
+      ).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect({ name, error }).toMatchObject({ name, error: { code: 'forbidden' } });
+      expect({ name, stage: failureOf(error)?.stage }).toEqual({ name, stage: 'guard' });
+    }
+  });
+
+  it('holds its declared grants only: no cost, rate, sensitive document, messaging or price grant', () => {
+    expect(AGENT_MATRIX['agent:orchestrator'].map((g) => `${g.key}:${g.scope}`).sort()).toEqual([
+      'documents.write:entity',
+      'projects.read:entity',
+      'projects.schedule.write:entity',
+      'projects.write:entity',
+    ]);
+  });
 });
 
 /**
@@ -1127,6 +742,65 @@ describe('the Caller Co-pilot’s commands', () => {
   });
 });
 
+/**
+ * The Chief of Staff's briefing (AG3, docs/runs/phase6/ag3-chief-of-staff.md points 3 and 7): only
+ * the Chief records a briefing (`agents.briefing.write`, its alone), and only for a run it recorded
+ * itself; every other agent and the workers are refused. The Chief holds `reports.read` and its
+ * agent-only write beside its declared reads, and never `finance.read`, a cost or a rate grant.
+ */
+describe('the Chief of Staff’s briefing', () => {
+  const byName = commands as Record<string, AnyCommand>;
+  const BRIEFING = {
+    entityId: 1,
+    briefingDate: '2000-01-02',
+    narrative: 'Nothing is waiting this morning.',
+    facts: {},
+    agentRunId: newId(),
+  };
+
+  it('has a valid input, and is registered', () => {
+    expect(byName['agents.briefing.record']?.input.safeParse(BRIEFING).success).toBe(true);
+  });
+
+  for (const role of SERVICES) {
+    it(`${role} is refused a briefing of a run it did not record`, async () => {
+      const command = byName['agents.briefing.record'];
+      if (command === undefined) throw new Error('agents.briefing.record is not registered');
+      const error: unknown = await asPrincipal(principalFor(role, [1]), (context) =>
+        runCommand(command, { context, audit, outbox }, BRIEFING),
+      ).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect({ role, error }).toMatchObject({ role, error: { code: 'forbidden' } });
+    });
+  }
+
+  it('gives agents.briefing.write to the Chief alone, and the Chief none of the forbidden grants', () => {
+    for (const role of SERVICES) {
+      const holds = grantsOf(role).some((g) => g.key === 'agents.briefing.write');
+      expect({ role, holds }).toEqual({ role, holds: role === 'agent:chief' });
+    }
+    const held = AGENT_MATRIX['agent:chief'].map((g) => `${g.key}:${g.scope}`).sort();
+    expect(held).toEqual(
+      [
+        'agents.briefing.write:entity',
+        'crm.account.read:entity',
+        'crm.lead.read:entity',
+        'inventory.stock.read:entity',
+        'projects.read:entity',
+        'reports.read:entity',
+      ].sort(),
+    );
+    for (const key of AGENT_MATRIX['agent:chief'].map((g) => g.key)) {
+      expect({ key, forbidden: isRestricted(key) }).toEqual({ key, forbidden: false });
+    }
+    for (const key of ['finance.read', 'finance.cost.read', 'procurement.rate.read'] as const) {
+      expect(AGENT_MATRIX['agent:chief'].some((g) => g.key === key)).toBe(false);
+    }
+  });
+});
+
 describe('a voice session (SECURITY §3.4)', () => {
   it('is refused at the guard by every command for people only, even with its grants', async () => {
     // A voice session acts as its person but is not the person at a keyboard: an Executive's own
@@ -1140,6 +814,10 @@ describe('a voice session (SECURITY §3.4)', () => {
         'knowledge.ask.record',
         // A Teach session the person let be recorded files its audio in the vault (§7.5).
         'knowledge.file.add',
+        // ... and uploads that recording first (§7.5); no agent begins an upload (J3).
+        'files.upload.begin',
+        // VC1: a Command session files a spoken request as proposals; only the person confirms.
+        'voice.command.propose',
       ].sort(),
     );
     for (const command of PEOPLE_ONLY.filter((c) => c.voiceSession !== true)) {
@@ -1168,3 +846,272 @@ describe('a voice session (SECURITY §3.4)', () => {
     expect(PEOPLE_ONLY.length).toBeGreaterThan(20);
   });
 });
+
+// --- G6: the refusal sweep for Phase 6 (docs/runs/phase6/g6-phase6-exit.md point 7, phase6 §4) ---
+
+/** Cost, rate and sensitive document permissions, besides the restricted set above. */
+const NEVER_AN_AGENTS: readonly PermissionKey[] = [
+  'finance.cost.read',
+  'procurement.rate.read',
+  'documents.sensitive.read',
+];
+
+/**
+ * Whether a principal holding `grants` passes `command`'s guard for some input: never for a
+ * command for people only; its own permission at its scope (for a permission named by the input,
+ * any one of its keys); every `alsoRequires` at its scope, none for people only. What an input may
+ * add (`alsoRequiresByInput`) is left out, so the list is the widest the grants may reach.
+ */
+function passesGuard(command: AnyCommand, grants: readonly PermissionGrant[]): boolean {
+  if (command.peopleOnly === true) return false;
+  const own =
+    typeof command.permission === 'string'
+      ? hasGrant(grants, command.permission, command.minScope ?? 'own')
+      : command.permission.keys.some((key) => hasGrant(grants, key, 'own'));
+  if (!own) return false;
+  return (command.alsoRequires ?? []).every(
+    (r) => r.peopleOnly !== true && hasGrant(grants, r.permission, r.minScope),
+  );
+}
+
+/** A refused or failed call's error, or undefined when the call passed. */
+async function errorOf(
+  principal: ReturnType<typeof principalFor>,
+  command: AnyCommand,
+  input: unknown,
+): Promise<unknown> {
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, input),
+  ).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+}
+
+describe('G6: every action type an agent may propose', () => {
+  it('names a registered command, or is a shadow-only kind with none', () => {
+    const byName = commands as Record<string, AnyCommand>;
+    for (const type of Object.values(AGENT_ACTION_TYPES)) {
+      if (type.command === undefined) {
+        expect({ type: type.name, registered: Object.hasOwn(byName, type.name) }).toEqual({
+          type: type.name,
+          registered: false,
+        });
+      } else {
+        expect({ type: type.name, command: byName[type.name] }).toEqual({
+          type: type.name,
+          command: type.command,
+        });
+      }
+    }
+  });
+
+  it('needs no forbidden, cost, rate or sensitive document permission', () => {
+    for (const type of Object.values(AGENT_ACTION_TYPES)) {
+      const keys = [
+        ...type.requirements.map((r) => r.permission),
+        ...(type.command === undefined ? [] : needs(type.command)),
+      ];
+      const forbidden = keys.filter((k) => isRestricted(k) || NEVER_AN_AGENTS.includes(k));
+      expect({ type: type.name, forbidden }).toEqual({ type: type.name, forbidden: [] });
+    }
+  });
+});
+
+/**
+ * The Phase 6 action types, each with a valid input in company 1. Every agent that does not take
+ * one, and the workers, are refused at the guard; the agent that takes it passes the guard (the
+ * command may refuse it for its own reasons, here a record that does not exist, never as
+ * forbidden). A type for people only (`documents.request.create`) is refused to every service
+ * principal, its own agent too: a person approves it and it runs as them.
+ */
+const PHASE6_ACTION_INPUTS: Record<string, unknown> = {
+  'sales.quote.create': {
+    entityId: 1,
+    opportunityId: newId(),
+    scheme: 'none',
+    lines: [{ itemId: newId(), qty: '1' }],
+  },
+  'projects.slot.propose': {
+    entityId: 1,
+    projectId: newId(),
+    milestoneId: newId(),
+    engineerId: newId(),
+    crewId: null,
+    startsAt: '2031-04-08T04:00:00.000Z',
+    endsAt: '2031-04-08T06:00:00.000Z',
+  },
+  'projects.sla.alert': { entityId: 1, projectId: newId(), milestoneId: newId() },
+  'documents.request.create': PEOPLE_ONLY_INPUTS['documents.request.create'],
+};
+
+describe('G6: the Phase 6 action types, refused to every agent that does not take them', () => {
+  it('has a valid input for each Phase 6 action type that runs a command', () => {
+    const phase6 = Object.values(AGENT_ACTION_TYPES)
+      .filter((t) => t.command !== undefined)
+      .filter((t) =>
+        t.agents.some((a) => ['agent:sizing', 'agent:orchestrator', 'agent:chief'].includes(a)),
+      )
+      .map((t) => t.name)
+      .sort();
+    expect(phase6).toEqual(Object.keys(PHASE6_ACTION_INPUTS).sort());
+    for (const [name, input] of Object.entries(PHASE6_ACTION_INPUTS)) {
+      // Valid as a proposal and as the command's own input.
+      const type = AGENT_ACTION_TYPES[name];
+      expect({
+        name,
+        proposal: type?.input.safeParse(input).success,
+        command: type?.command?.input.safeParse(input).success,
+      }).toEqual({ name, proposal: true, command: true });
+    }
+  });
+
+  for (const role of SERVICES) {
+    it(`${role}: refused at the guard unless it takes the action type, and passed by it if it does`, async () => {
+      for (const [name, input] of Object.entries(PHASE6_ACTION_INPUTS)) {
+        const type = AGENT_ACTION_TYPES[name];
+        if (type?.command === undefined) throw new Error(`${name} runs no command`);
+        const takes = (type.agents as readonly string[]).includes(role);
+        const error = await errorOf(principalFor(role, [1]), type.command, input);
+        const stage = failureOf(error)?.stage;
+        if (takes && !personOnly(type)) {
+          // Refused past the guard for its own reasons (no such lead or project here), so
+          // nothing is written.
+          expect({ role, name, stage }).toEqual({ role, name, stage: 'handler' });
+          expect({ role, name, code: (error as { code?: string } | undefined)?.code }).not.toEqual({
+            role,
+            name,
+            code: 'forbidden',
+          });
+        } else {
+          expect({ role, name, error }).toMatchObject({ role, name, error: { code: 'forbidden' } });
+          expect({ role, name, stage }).toEqual({ role, name, stage: 'guard' });
+          if (personOnly(type)) {
+            expect({ role, name, error }).toMatchObject({
+              role,
+              name,
+              error: { details: { reason: 'people_only' } },
+            });
+          }
+        }
+      }
+    });
+  }
+});
+
+/**
+ * Each new agent's allow-list: the registered commands whose guard its grants pass, worked out
+ * from the registry and the matrix (`passesGuard`), written out here. A new grant or a new command
+ * that widens it fails until this list is changed in review.
+ */
+const PHASE6_ALLOW_LISTS: Record<'agent:sizing' | 'agent:orchestrator' | 'agent:chief', string[]> =
+  {
+    // Its run record, and a draft quote (a fresh one, or a requote of its own draft).
+    'agent:sizing': ['agents.run.record', 'sales.quote.create', 'sales.quote.requote'],
+    // Its run record, a proposed visit, a late step's alert, and a document upload's completion
+    // for a purpose its `documents.write` covers (the purposes the command names by input).
+    'agent:orchestrator': [
+      'agents.run.record',
+      'files.upload.complete',
+      'projects.sla.alert',
+      'projects.slot.propose',
+    ],
+    // Its run record and its own briefing.
+    'agent:chief': ['agents.briefing.record', 'agents.run.record'],
+  };
+
+describe('G6: each new agent’s allow-list', () => {
+  for (const [agent, expected] of Object.entries(PHASE6_ALLOW_LISTS)) {
+    it(`${agent} passes the guard of exactly its listed commands`, () => {
+      const grants = AGENT_MATRIX[agent as AgentRoleKey];
+      const allowed = Object.values(commands as Record<string, AnyCommand>)
+        .filter((command) => passesGuard(command, grants))
+        .map((command) => command.name)
+        .sort();
+      expect(allowed).toEqual([...expected].sort());
+    });
+  }
+
+  it('reads the guard as the runner does for a command of each kind', () => {
+    const byName = commands as Record<string, AnyCommand>;
+    const pick = (name: string): AnyCommand => {
+      const command = byName[name];
+      if (command === undefined) throw new Error(`${name} is not registered`);
+      return command;
+    };
+    // People only: never, whatever the grants.
+    expect(
+      passesGuard(pick('agents.promotion.signoff'), [
+        { key: 'agents.promotion.signoff', scope: 'all' },
+      ]),
+    ).toBe(false);
+    // A scope too narrow for the command's own.
+    expect(
+      passesGuard(pick('projects.slot.propose'), [
+        { key: 'projects.schedule.write', scope: 'own' },
+      ]),
+    ).toBe(false);
+    expect(
+      passesGuard(pick('projects.slot.propose'), [
+        { key: 'projects.schedule.write', scope: 'entity' },
+      ]),
+    ).toBe(true);
+  });
+});
+
+/**
+ * The commands for people only that Phase 6 added (AU1, RP1a, AG2 and VC1; AG1, AG3 and RP1b
+ * added none), each in the people-only block above with a valid input, and refused to every
+ * agent and to the workers at the guard with the people rule.
+ */
+const PHASE6_PEOPLE_ONLY = [
+  'agents.promotion.signoff',
+  'agents.reversal.note',
+  'reports.report.export',
+  'projects.sla.dismiss',
+  'voice.command.propose',
+  'voice.command.confirm',
+  'voice.command.discard',
+] as const;
+
+describe('G6: the Phase 6 commands for people only', () => {
+  it('are each in the people-only block, with a valid input', () => {
+    const names = PEOPLE_ONLY.map((c) => c.name);
+    for (const name of PHASE6_PEOPLE_ONLY) {
+      expect({ name, peopleOnly: names.includes(name) }).toEqual({ name, peopleOnly: true });
+      expect({ name, input: Object.hasOwn(PEOPLE_ONLY_INPUTS, name) }).toEqual({
+        name,
+        input: true,
+      });
+    }
+  });
+
+  for (const role of SERVICES) {
+    it(`${role} is refused each at the guard, even with every grant it needs`, async () => {
+      for (const name of PHASE6_PEOPLE_ONLY) {
+        const command = PEOPLE_ONLY.find((c) => c.name === name);
+        if (command === undefined) throw new Error(`${name} is not for people only`);
+        const base = principalFor(role, [1]);
+        const principal = {
+          ...base,
+          permissions: [
+            ...base.permissions,
+            ...needs(command).map((key) => ({ key, scope: 'all' as const })),
+          ],
+        };
+        const error = await errorOf(principal, command, PEOPLE_ONLY_INPUTS[name]);
+        expect({ role, name, error }).toMatchObject({
+          role,
+          name,
+          error: { code: 'forbidden', details: { reason: 'people_only' } },
+        });
+        expect({ role, name, stage: failureOf(error)?.stage }).toEqual({
+          role,
+          name,
+          stage: 'guard',
+        });
+      }
+    });
+  }
+});
+// --- End of G6 -------------------------------------------------------------------------------------

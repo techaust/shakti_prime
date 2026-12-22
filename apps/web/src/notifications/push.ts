@@ -1,4 +1,4 @@
-import { isPushServiceEndpoint, type PushTargetDto } from '@shakti/contracts';
+import { isPushServiceEndpoint, type BrowserPushTargetDto } from '@shakti/contracts';
 
 /*
  * Browser push (docs/03-roadmap-appendix/phase1.md §8.1): the VAPID keys and the sender behind a small
@@ -20,7 +20,7 @@ export interface PushMessage {
 export type PushOutcome = 'ok' | 'gone' | 'failed';
 
 export interface PushSender {
-  send(target: PushTargetDto, message: PushMessage): Promise<PushOutcome>;
+  send(target: BrowserPushTargetDto, message: PushMessage): Promise<PushOutcome>;
 }
 
 export interface VapidConfig {

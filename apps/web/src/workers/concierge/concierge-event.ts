@@ -9,6 +9,7 @@ import {
 import { aiProvider } from '../../integrations/ai';
 import { deliveryTimeLeft } from '../copilot/copilot-event';
 import type { EventHandlerContext } from '../events/registry';
+import { visitOfferAnswer } from '../messaging/answers';
 import { isHandledByPlatform } from '../messaging/handled-by-platform';
 
 /**
@@ -46,6 +47,8 @@ export async function handleConciergeEvent(
       provider: aiProvider(),
       keyValue: ctx.keyValue,
       timeLeft: deliveryTimeLeft(ctx),
+      // J9: the times its visit tool offers, in the catalogue's words.
+      visitOfferWords: visitOfferAnswer,
       handOff: async (reason) => {
         await executeCommand(
           ctx.principal,

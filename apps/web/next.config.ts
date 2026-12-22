@@ -18,8 +18,17 @@ const SECURITY_HEADERS = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
 ];
 
+/**
+ * The commit the release builds from (`BOS_COMMIT_SHA`, docs/03-roadmap-appendix/new-deployment.md
+ * §3.2), written into the build wherever the code reads `process.env.BOS_COMMIT_SHA`
+ * (`src/build-commit.ts`), so the running app knows it with no run-time variable. A build made
+ * without it (locally, in CI) inlines nothing.
+ */
+const BUILD_COMMIT = process.env.BOS_COMMIT_SHA;
+
 const config: NextConfig = {
   typedRoutes: true,
+  env: BUILD_COMMIT === undefined || BUILD_COMMIT === '' ? {} : { BOS_COMMIT_SHA: BUILD_COMMIT },
   transpilePackages: [
     '@shakti/contracts',
     '@shakti/db',
@@ -30,13 +39,16 @@ const config: NextConfig = {
   ],
   // Chromium's driver and the serverless Chromium build load files beside their own code at run
   // time, so they stay plain packages rather than bundled (ADR 0009); so does PDFium, which loads its
-  // WebAssembly beside its code.
+  // WebAssembly beside its code. The OCR masking step (tesseract.js) starts its worker from a
+  // script beside its own code too; bundled, that path pointed nowhere and every masked upload of
+  // a production build stopped there (J3's document journey).
   serverExternalPackages: [
     'postgres',
     '@node-rs/argon2',
     'playwright-core',
     '@sparticuz/chromium',
     '@hyzyla/pdfium',
+    'tesseract.js',
   ],
   // The serverless Chromium (`bin/*.br`, unpacked on a cold start) and the print fonts go only with
   // the render route, the one function that prints on a hosted runtime (docs/runbooks/deploy.md).
@@ -47,7 +59,11 @@ const config: NextConfig = {
     '/api/v1/workers/pdf/render': [
       '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
       './src/print/fonts/**',
+      // HP1: the render worker prints a role's one-page guide from its Markdown.
+      './help/guides/*.md',
     ],
+    // HP1: the help panel reads the help of the screen it opens on, from any staff screen.
+    '/**': ['./help/*.md'],
   },
   // No body limit is raised: every file, an import file included, goes straight to the file store
   // on a pre-signed address (docs/06-api.md §3.2), so server actions keep Next.js's default.
@@ -84,7 +100,7 @@ const config: NextConfig = {
 function withSentry(next: NextConfig): NextConfig {
   const authToken = process.env.SENTRY_AUTH_TOKEN;
   if (authToken === undefined || authToken.trim() === '') return next;
-  const commit = process.env.VERCEL_GIT_COMMIT_SHA;
+  const commit = process.env.BOS_COMMIT_SHA;
   const org = process.env.SENTRY_ORG;
   const project = process.env.SENTRY_PROJECT;
   return withSentryConfig(next, {
@@ -94,7 +110,7 @@ function withSentry(next: NextConfig): NextConfig {
     silent: true,
     telemetry: false,
     ...(commit === undefined || commit === '' ? {} : { release: { name: commit } }),
-    sourcemaps: { deleteSourcemapsAfterUpload: true },
+    sourcemaps: { delete: true },
   });
 }
 

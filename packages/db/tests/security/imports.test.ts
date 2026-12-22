@@ -9,6 +9,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  inLetters,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -391,7 +392,7 @@ describe('app.import_accounts_in_use: the customers a rollback keeps', () => {
         await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, created_by, archived_at)
           values (${lead}, 1, ${tagged}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${gm1.id}, ${gm1.id}, now())`;
         await tx`insert into tags (id, entity_id, name, created_by, updated_by)
-          values (${tag}, 1, ${`fixture ${tag.slice(-8)}`}, ${gm2.id}, ${gm2.id})`;
+          values (${tag}, 1, ${`fixture ${inLetters(tag.slice(-8))}`}, ${gm2.id}, ${gm2.id})`;
         await tx`insert into opportunity_tags (opportunity_id, account_id, tag_id, entity_id, created_by)
           values (${lead}, ${tagged}, ${tag}, 1, ${gm2.id})`;
       }),

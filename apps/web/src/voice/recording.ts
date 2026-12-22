@@ -11,7 +11,7 @@ import {
 } from '@shakti/contracts';
 import type { ClientMeta, KeyValue, VoiceSessionFacts } from '@shakti/domain';
 import en from '../../messages/en.json';
-import { apiFailure } from '../api-failure';
+import { apiFailure, apiJson } from '../api-failure';
 import { clientMeta } from '../auth/client-address';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import type { UploadCall } from '../files/uploads';
@@ -142,7 +142,7 @@ function refused(error: unknown, requestId: string, event: string): Response {
 }
 
 const ok = (body: unknown, requestId: string): Response =>
-  Response.json(body, { headers: { 'cache-control': 'no-store', 'x-request-id': requestId } });
+  apiJson(body, { headers: { 'cache-control': 'no-store', 'x-request-id': requestId } });
 
 /** The vault company of a session: its one company, or the first of those it covers. */
 function vaultCompany(session: VoiceSessionFacts): number {

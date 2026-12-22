@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentSession } from '../../../auth/current-principal';
 import { SIGN_IN_REASONS } from '../../../auth/sign-in-reasons';
@@ -38,6 +39,13 @@ export default async function SignInPage({
         nonce={await requestNonce()}
         returnTo={back === '/home' ? undefined : back}
       />
+      {/* DP1: the privacy notice, for anyone about to sign in. */}
+      <Link
+        href="/privacy"
+        className="text-accent-text text-sm font-medium underline-offset-4 hover:underline"
+      >
+        {t('privacyNotice')}
+      </Link>
     </Card>
   );
 }

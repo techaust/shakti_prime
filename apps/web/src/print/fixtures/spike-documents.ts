@@ -5,7 +5,9 @@
 // paise only so the rendered documents read consistently. In the product every amount comes
 // from the Price Master snapshot and the tax engine in packages/domain.
 import type { CompanyPrint, PrintImage } from '../company';
-import type { LabelPrint } from '../label-template';
+import type { HandoverKitPrint } from '../handover-kit-template';
+import type { BinLabelPrint, PackageLabelPrint, SerialLabelPrint } from '../label-template';
+import type { ProformaPrint } from '../proforma-template';
 import type { QuoteLinePrint, QuotePrint } from '../quote-template';
 
 interface Product {
@@ -223,16 +225,146 @@ export function spikeQuote(sites = 1): QuotePrint & { link: string } {
   };
 }
 
-/** `count` labels for pump controllers with consecutive serial numbers. */
-export function spikeLabels(count: number): LabelPrint[] {
-  return Array.from({ length: count }, (_, i) => {
-    const serial = `ASH26C${String(i + 1).padStart(6, '0')}`;
-    return {
-      entityName: 'Agro Solar Hub',
-      itemName: 'Pump controller with remote monitoring, 7.5 HP',
-      itemCode: 'ASH-PC-075',
-      serial,
-      qrPayload: `https://shaktiprime.com/s/${serial}`,
-    };
-  });
+/** FN1: the spike quotation as a proforma of its order, with an advance and a balance. */
+export function spikeProforma(): ProformaPrint {
+  const quote = spikeQuote(1);
+  const advance = Math.round(Number(quote.totals.total) / 2);
+  const balance = Number(quote.totals.total) - advance;
+  return {
+    company: quote.company,
+    upiId: 'agrosolarhub@sbi',
+    number: 'ASH/PI/2026-27/0001',
+    date: '2026-09-29',
+    orderNumber: 'ASH/SO/2026-27/0007',
+    cancelled: false,
+    customer: {
+      name: quote.customer.name,
+      addressLines: quote.customer.addressLines,
+      placeOfSupply: quote.customer.placeOfSupply,
+    },
+    lines: quote.lines,
+    totals: {
+      ...quote.totals,
+      taxes: [
+        {
+          tax: 'CGST',
+          amount: money(
+            quote.totals.taxes
+              .filter((x) => x.tax === 'CGST')
+              .reduce((sum, x) => sum + Math.round(Number(x.amount) * 100), 0),
+          ),
+        },
+        {
+          tax: 'SGST',
+          amount: money(
+            quote.totals.taxes
+              .filter((x) => x.tax === 'SGST')
+              .reduce((sum, x) => sum + Math.round(Number(x.amount) * 100), 0),
+          ),
+        },
+      ],
+    },
+    payments: [
+      { label: 'Advance', due: 'On confirmation', amount: money(advance * 100) },
+      { label: 'Balance', due: 'Before dispatch', amount: money(balance * 100) },
+    ],
+    preparedBy: 'Priya Sharma',
+  };
+}
+
+/**
+ * A fixed record id for the labels' fixtures: UUID version 7, numbered from 1. The payloads are
+ * written out as `labelPayload()` of @shakti/domain writes them, which this module does not load
+ * (the journeys' runner imports it); `labels.test.ts` reads each one back with the domain's parser.
+ */
+function fixtureId(n: number): string {
+  return `01960000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+}
+
+/** `count` serial labels for pump controllers with consecutive serial numbers. */
+export function spikeLabels(count: number): SerialLabelPrint[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind: 'serial',
+    qrPayload: `SP1:S:${fixtureId(i + 1)}`,
+    companyName: 'Agro Solar Hub',
+    itemName: 'Pump controller with remote monitoring, 7.5 HP',
+    sku: 'ASH-PC-075',
+    serialNo: `ASH26C${String(i + 1).padStart(6, '0')}`,
+  }));
+}
+
+/** `count` bin labels of one rack at the Jaipur godown. */
+export function spikeBinLabels(count: number): BinLabelPrint[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind: 'bin',
+    qrPayload: `SP1:B:${fixtureId(1000 + i + 1)}`,
+    hubName: 'Jaipur godown',
+    hubCode: 'JPR',
+    binCode: `R04-S${String(i + 1).padStart(2, '0')}`,
+  }));
+}
+
+/** The packages of one dispatch, for the package label dispatch prints (D2). */
+export function spikePackageLabels(count: number): PackageLabelPrint[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind: 'package',
+    qrPayload: `SP1:P:${fixtureId(2000 + i + 1)}`,
+    hubName: 'Jaipur godown',
+    dispatchNo: 'ASH/DC/2026-27/000127',
+    packageNo: i + 1,
+    packageCount: count,
+    customerName: 'Ramesh Kumar Meena',
+    place: 'Village Rampura, Chomu',
+  }));
+}
+
+/**
+ * A PM Surya Ghar handover kit (J11) with `serials` warranty cards (every fifth item with no
+ * warranty months, so "Not recorded yet"), three items without serials, its maintenance contract,
+ * and the commissioning report drawn from `photo` (the net meter certificate left unfiled).
+ */
+export function spikeHandoverKit(serials = 25, photo: PrintImage | null = null): HandoverKitPrint {
+  return {
+    kit: {
+      id: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b01',
+      entityId: 3,
+      projectId: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b02',
+      projectNo: 'ASH/PRJ/2026-27/0042',
+      soNo: 'ASH/SO/2026-27/0117',
+      flow: 'surya_ghar',
+      handedOverAt: '2026-11-28T06:30:00.000Z',
+      customerName: 'Ramesh Kumar Meena',
+      site: { village: 'Bassi', district: 'Jaipur', pin: '303301', stateCode: '08' },
+      cmc: { startsOn: '2026-11-28', endsOn: '2031-11-27' },
+      serials: Array.from({ length: serials }, (_, i) => ({
+        itemName: i % 5 === 4 ? 'Mounting structure kit, 3 kW' : 'Solar panel, 540 Wp mono PERC',
+        serialNo: `ASH-MOD-${String(240_100 + i)}`,
+        startsOn: i % 5 === 4 ? null : '2026-11-28',
+        endsOn: i % 5 === 4 ? null : '2051-11-27',
+      })),
+      items: [
+        { name: 'DC cable, 4 sq mm', qty: '30.000' },
+        { name: 'Earthing kit', qty: '1.000' },
+        { name: 'Lightning arrester', qty: '1.000' },
+      ],
+      certificates: [
+        {
+          requirementKey: 'commissioning_report',
+          file:
+            photo === null
+              ? null
+              : {
+                  id: '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8b03',
+                  key: '3/customer_document/commissioning.png',
+                  contentType: photo.contentType,
+                },
+        },
+        { requirementKey: 'net_meter_certificate', file: null },
+      ],
+    },
+    certificates: [
+      { requirementKey: 'commissioning_report', pages: photo === null ? null : [photo] },
+      { requirementKey: 'net_meter_certificate', pages: null },
+    ],
+  };
 }

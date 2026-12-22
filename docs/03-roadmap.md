@@ -29,17 +29,24 @@ Reached (dates from the merges on `main`; the full list is in [CHANGELOG.md](../
 | 15-11-2026 to 16-11-2026 | Phase 2 wave 2: K3, T3, I1, B1, W1 (#247 to #251) |
 | 18-11-2026 | Phase 2 wave 3: V2, T4, S3, A2, A3 (#261 to #265) |
 | 20-11-2026 | Phase 2 wave 4: G2 in four slices, W2 and the review follow-ups (#268 to #275); Phase 2 closed on its engineering work by the owner's decision (#277); Phase 3 starts with its design |
+| 23-11-2026 to 24-11-2026 | Phase 3 design approved (#281); Phase 3 wave 1: C5, H1, U1 (#286 to #288) |
+| 27-11-2026 | The Phase 4, 5, 6 and 7 designs approved (#295 to #297); the seven-day push starts: X4, Q1 (#298, #299) |
+| 28-11-2026 to 30-11-2026 | The first slices of Phases 4, 5 and 7 beside Phase 3's: J2, TC1, F1, J1, H2, FN1, HR1, U2, F2, TC2, J5, R3, SR1 part one, J3, LT1, FN3, DR1 (#300 to #338) |
+| 01-12-2026 to 06-12-2026 | The push of 01-12 to 07-12-2026: every engineering slice of Phases 3 to 6 merged, the four exit packs last, G4 (#395), G3 (#396), G6 (#397) and G5 (#398); Phase 7's DP1, HP1 and DP1b (#375, #376, #384); dev and staging migrated through 0409 |
+| 17-12-2026 | Every deployment deleted by the owner's decision, production included; the system goes onto a new stack and new accounts |
 
 Ahead (no date is set until what it depends on is in hand):
 
 | Milestone | Depends on |
 |---|---|
 | Quotes and calling with the client's own values (S1, T1 are merged with the built-in defaults) | Workshop SALE-1 (number format), PRICE-1 (tier per customer type), PRICE-4 (HSN and GST rates) with the CA's golden set, the price lists, CALL-1 (dispositions), CALL-2 (scripts), CALL-3 (retries) |
-| Agents and the Knowledge Vault running on dev and staging (AI0, K1 and A1 are merged) | Anthropic and Voyage keys for each environment |
+| The new deployment, from nothing | The owner's choice of stack, accounts and budget; then its design, an ADR for each service that changes, and DEPLOY, `release.yml` and `migrate.yml` rewritten for it |
+| Agents and the Knowledge Vault running on a hosted environment (AI0, K1 and A1 are merged) | The new deployment, and Anthropic and Voyage keys for it |
 | The data migration and UAT on the client's data (M1's packs are merged, #172) | The client's export of the current CRM and sheets (workshop CRM-4) |
-| Production readiness (G1), publishing on the group's domain | The paid accounts, ready by the owner's word (14-10-2026): a production Supabase project, Vercel Pro, Amazon SES production access, a GitHub plan with environments; and the domain's DNS settings |
-| Phase 1 exit gate | The two-week parallel run, reconciled migration counts and UAT sign-off per role |
-| Phase 2 start | DLT registration and numbers, Meta Business verification, the Exotel and WhatsApp sandboxes, the voice samples (§10) |
+| Phase 1's client items, moved to Phase 7 | The two-week parallel run, reconciled migration counts and UAT sign-off per role |
+| The gates of Phases 3 to 6 closed | The owner's decision on each (their engineering items are met); their final-phase steps with the client's people ([exit-gate-actions](13-client-packs/exit-gate-actions.md) §9, §11, §13 and §15) |
+| Phase 7's last slices: SR1 part two, SR1 sessions-lockout, CL1 and the go-live pack G7 | SR1 part two's pictures and its Realtime check on the new deployment's database (#348); the client's answers for CL1; G7 once every other slice has merged |
+| The release of Phases 2 to 7 to production | The new deployment, then the owner's release (DEPLOY §2) |
 
 ## 2. Phase 0 — Discovery & foundations (6–8 weeks)
 **Deliverables (blueprint §19):** ERD and data dictionary; state-machine specifications; permission matrix; API contracts; clickable wireframes; `docs/08-design-system.md` and preview page; ADRs; integration spikes; test strategy and security-suite skeleton; vendor quotes; Claude Code tooling.
@@ -107,20 +114,28 @@ Closed on its engineering work on 20-11-2026 (the owner's decision): the run on 
 ## 6. Phase 4 — Projects & field (11–13 weeks)
 **Scope:** standard and PM Surya Ghar flows; subsidy gates; document vault with masked WhatsApp filing; DISCOM packs; QC; scheduling board with Concierge site-visit booking; handover kit; CMC register; customer loans; Android app with offline sync, attendance and expense capture (Expo tooling confirmed at phase start).
 
+**Plan:** 17 slices in four waves, in [`docs/03-roadmap-appendix/phase4.md`](03-roadmap-appendix/phase4.md) §3, approved on 27-11-2026 with its twelve questions decided.
+
 **Exit gate:** pilot with 2–3 engineers on live jobs for two weeks; sync conflict cases exercised; staged rollout via EAS.
 
 ## 7. Phase 5 — Finance, costing & HR (9–11 weeks)
 **Scope:** proformas and payment milestones; Tally connector with AlterID reads and tombstones; reconciliation and review queue; dealer outstanding sync; stock valuation reconciliation; payment reminders; job costing and project profit; expense approval; attendance, leave, incentives, salary export.
+
+**Plan:** 14 slices in four waves, in [`docs/03-roadmap-appendix/phase5.md`](03-roadmap-appendix/phase5.md) §3, approved on 27-11-2026 with its eleven questions decided.
 
 **Exit gate:** one full month reconciled with Tally by Accounts for all four companies; connector catch-up test after a simulated 3-day outage.
 
 ## 8. Phase 6 — AI brain & autonomy (7–9 weeks)
 **Scope:** Sizing & Quote, Project Orchestrator and Chief of Staff agents; voice Command mode; autonomy promotions per action type with eval thresholds.
 
+**Plan:** 7 slices in three waves, in [`docs/03-roadmap-appendix/phase6.md`](03-roadmap-appendix/phase6.md) §3, approved on 27-11-2026 with its questions decided.
+
 **Exit gate:** eval thresholds met per action type; ≥ 95% unedited over ≥ 200 cases before any Automatic promotion; Executive sign-off recorded.
 
 ## 9. Phase 7 — Hardening & rollout (4–5 weeks)
 **Scope:** load test at 10k leads/day and 100 concurrent users; external security review and pentest; DR restore drill; DPDP readiness review; runbooks and onboarding guide; role-wise training and in-app help; go-live.
+
+**Plan:** 7 slices, in [`docs/03-roadmap-appendix/phase7.md`](03-roadmap-appendix/phase7.md) §3, approved on 27-11-2026 with its questions decided.
 
 **Exit gate:** go-live sign-off by the Executives; open findings closed or accepted in writing.
 

@@ -4,7 +4,15 @@ import {
   type LeadDto,
   type Principal,
 } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, createTestUser, principalFor } from '@shakti/db/testing';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestUser,
+  principalFor,
+  testPhone,
+  testTag,
+} from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAiProvider } from '../../src/ai/provider';
@@ -43,8 +51,8 @@ afterAll(async () => {
 });
 
 const E = 4;
-const MARK = `zqxc${Math.random().toString(36).slice(2, 10)}`;
-const DIGITS = `96${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
+const MARK = `zqxc${testTag(8)}`;
+const DIGITS = testPhone();
 
 let person: Principal;
 let colleague: Principal;

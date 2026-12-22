@@ -39,7 +39,7 @@ export const UpdatePipelineInput = z
   .refine(
     (v) =>
       v.name !== undefined || v.lockHours !== undefined || v.firstContactSlaMinutes !== undefined,
-    { message: 'nothing to change', path: ['name'] },
+    { error: 'nothing to change', path: ['name'] },
   );
 export type UpdatePipelineInput = z.infer<typeof UpdatePipelineInput>;
 
@@ -60,7 +60,7 @@ export type PipelineSettingsDto = z.infer<typeof PipelineSettingsDto>;
 const RequiredFields = z
   .array(StageExitFieldSchema)
   .max(10)
-  .refine((v) => new Set(v).size === v.length, { message: 'each detail once' });
+  .refine((v) => new Set(v).size === v.length, { error: 'each detail once' });
 
 export const StageSettingsDto = z
   .object({
@@ -89,7 +89,7 @@ export const UpdateStageInput = z
   })
   .strict()
   .refine((v) => v.name !== undefined || v.requiredFields !== undefined, {
-    message: 'nothing to change',
+    error: 'nothing to change',
     path: ['name'],
   });
 export type UpdateStageInput = z.infer<typeof UpdateStageInput>;
@@ -102,7 +102,7 @@ export const ReorderStagesInput = z
       .array(IdSchema)
       .min(1)
       .max(30)
-      .refine((v) => new Set(v).size === v.length, { message: 'each stage once' }),
+      .refine((v) => new Set(v).size === v.length, { error: 'each stage once' }),
   })
   .strict();
 export type ReorderStagesInput = z.infer<typeof ReorderStagesInput>;
@@ -142,10 +142,10 @@ export const SetDispositionsInput = z
       .array(DispositionInput)
       .max(9)
       .refine((v) => new Set(v.map((d) => d.key)).size === v.length, {
-        message: 'each number key once',
+        error: 'each number key once',
       })
       .refine((v) => new Set(v.map((d) => d.label.toLowerCase())).size === v.length, {
-        message: 'each outcome once',
+        error: 'each outcome once',
       }),
   })
   .strict();
@@ -176,7 +176,7 @@ const Points = z
   .int()
   .min(-50)
   .max(50)
-  .refine((v) => v !== 0, { message: 'a rule adds or takes away points' });
+  .refine((v) => v !== 0, { error: 'a rule adds or takes away points' });
 
 const between = (min: number | undefined, max: number | undefined) =>
   (min !== undefined || max !== undefined) &&
@@ -198,14 +198,14 @@ export const ScoreMatchSchemas = {
       max: z.number().min(0).max(10_000).optional(),
     })
     .strict()
-    .refine((v) => between(v.min, v.max), { message: 'a size range', path: ['min'] }),
+    .refine((v) => between(v.min, v.max), { error: 'a size range', path: ['min'] }),
   age_days: z
     .object({
       minDays: z.number().int().min(0).max(3650).optional(),
       maxDays: z.number().int().min(0).max(3650).optional(),
     })
     .strict()
-    .refine((v) => between(v.minDays, v.maxDays), { message: 'an age range', path: ['minDays'] }),
+    .refine((v) => between(v.minDays, v.maxDays), { error: 'an age range', path: ['minDays'] }),
 } as const satisfies Record<z.infer<typeof ScoreFactorSchema>, z.ZodType>;
 
 export const ScoreRuleInput = z.discriminatedUnion('factor', [
@@ -338,7 +338,7 @@ const Amount = z
   .string()
   .trim()
   .regex(/^\d{1,12}(\.\d{1,2})?$/)
-  .refine((v) => Number(v) > 0, { message: 'more than zero' });
+  .refine((v) => Number(v) > 0, { error: 'more than zero' });
 
 const EffectiveDate = z.iso.date();
 
@@ -357,11 +357,11 @@ export const SetCommissionRuleInput = z
   })
   .strict()
   .refine((v) => v.basis !== 'percent' || Number(v.amount) <= 100, {
-    message: 'a percentage is at most 100',
+    error: 'a percentage is at most 100',
     path: ['amount'],
   })
   .refine((v) => v.effectiveTo === undefined || v.effectiveTo > v.effectiveFrom, {
-    message: 'the end date must be after the start',
+    error: 'the end date must be after the start',
     path: ['effectiveTo'],
   });
 export type SetCommissionRuleInput = z.infer<typeof SetCommissionRuleInput>;

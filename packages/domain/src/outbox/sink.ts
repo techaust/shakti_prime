@@ -1,6 +1,7 @@
 import { isDelivered, isSubscribed, newId, type StoredEventPayload } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import { insertBatches } from '../command/insert-batches';
 
 /** One event as the runner stores it: checked against the catalogue, version added. */
 export interface OutboxRecord {
@@ -28,22 +29,25 @@ function writtenDelivered(record: OutboxRecord): boolean {
   return isSubscribed(record.type) && !isDelivered(record.type, record.payload);
 }
 
-/** The production sink: `outbox_events` through the caller's own connection and policies. */
+/**
+ * The production sink: `outbox_events` through the caller's own connection and policies, in as
+ * many statements as the rows need.
+ */
 export const databaseOutboxSink: OutboxSink = {
   async write(tx, records) {
-    if (records.length === 0) return;
+    const rows = records.map((r) => ({
+      id: newId(),
+      entityId: r.entityId,
+      type: r.type,
+      aggregateType: r.aggregateType,
+      aggregateId: r.aggregateId,
+      payloadJson: r.payload,
+      ...(writtenDelivered(r) ? { publishedAt: sql`now()` } : {}),
+    }));
     // No `returning`: the application role may insert events but not read them back.
-    await tx.insert(schema.outboxEvents).values(
-      records.map((r) => ({
-        id: newId(),
-        entityId: r.entityId,
-        type: r.type,
-        aggregateType: r.aggregateType,
-        aggregateId: r.aggregateId,
-        payloadJson: r.payload,
-        ...(writtenDelivered(r) ? { publishedAt: sql`now()` } : {}),
-      })),
-    );
+    for (const batch of insertBatches(schema.outboxEvents, rows)) {
+      await tx.insert(schema.outboxEvents).values(batch);
+    }
   },
 };
 

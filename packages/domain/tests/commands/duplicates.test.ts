@@ -8,6 +8,8 @@ import {
   createTestTeam,
   principalFor,
   stageId,
+  testPhone,
+  testTag,
   tierId,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
@@ -39,7 +41,7 @@ import { listAccountDuplicates, listDuplicates } from '../../src/queries/crm/dup
 afterAll(closeDb);
 vi.setConfig({ testTimeout: 60_000 });
 
-const RUN = newId().slice(-6);
+const RUN = testTag(6);
 
 let teamA: string;
 let teamB: string;
@@ -95,13 +97,9 @@ function refusal(work: Promise<unknown>): Promise<unknown> {
 
 const reason = (r: string) => ({ details: { reason: r } });
 
-let numbers = 0;
 /** A mobile number of this run only, as a caller types it. */
 function phone(): string {
-  numbers += 1;
-  return `93${RUN.replace(/[^0-9]/g, '7')
-    .padEnd(6, '7')
-    .slice(0, 6)}${String(numbers).padStart(2, '0')}`;
+  return testPhone();
 }
 
 interface Lead {
@@ -372,11 +370,16 @@ describe('crm.lead.create puts duplicates forward and attaches repeat enquiries 
 });
 
 describe('crm.customer.merge and crm.customer.unmerge', () => {
+  /** How many pairs this run has made, which numbers each pair's name and village. */
+  let pairs = 0;
+
   async function pair(owner: Principal = callerA) {
     const number = phone();
-    // A name and village of this pair only, so the card names the two of them.
-    const name = `Mohan ${RUN} ${number.slice(-2)}`;
-    const village = `Pali ${RUN} ${number.slice(-2)}`;
+    pairs += 1;
+    // A name and village of this pair only, so the card names the two of them and no customer of
+    // another pair (two pairs' numbers can share their last digits; the count never repeats).
+    const name = `Mohan ${RUN} ${pairs}`;
+    const village = `Pali ${RUN} ${pairs}`;
     const kept = await newLead(owner, { name, phone: number, village });
     const merged = await newLead(owner, {
       name,
@@ -384,9 +387,20 @@ describe('crm.customer.merge and crm.customer.unmerge', () => {
       pipelineKey: 'residential_rooftop',
       village,
     });
-    const [candidate] = await candidatesOf(merged.account.id);
+    const candidate = await cardOf(kept.account.id, merged.account.id);
     if (candidate === undefined) throw new Error('no candidate');
     return { kept, merged, candidate };
+  }
+
+  /**
+   * The customer card between these two customers, whatever other cards either has: the cards
+   * one lead creation records share its time, so the first of `candidatesOf()` may be another.
+   */
+  async function cardOf(first: string, second: string): Promise<CandidateRow | undefined> {
+    const [low, high] = [first, second].sort();
+    return (await candidatesOf(first)).find(
+      (c) => c.kind === 'customer' && c.account_id === low && c.other_account_id === high,
+    );
   }
 
   it('is refused without crm.lead.merge, outside the request, to an agent and across a colleague', async () => {
@@ -412,7 +426,7 @@ describe('crm.customer.merge and crm.customer.unmerge', () => {
     expect(await refusal(run(leadB, mergeCustomers, input))).toMatchObject(
       reason('duplicate_missing'),
     );
-    expect((await candidatesOf(merged.account.id))[0]?.state).toBe('open');
+    expect((await cardOf(kept.account.id, merged.account.id))?.state).toBe('open');
   });
 
   it('moves everything to the kept customer, archives the other and undoes it all', async () => {
@@ -469,7 +483,7 @@ describe('crm.customer.merge and crm.customer.unmerge', () => {
       rows: 0,
       merge: 1,
     });
-    expect((await candidatesOf(merged.account.id))[0]).toMatchObject({
+    expect(await cardOf(kept.account.id, merged.account.id)).toMatchObject({
       state: 'merged',
       decided_by: leadA.id,
     });
@@ -516,7 +530,7 @@ describe('crm.customer.merge and crm.customer.unmerge', () => {
       sites: 1,
       rows: done.moved.activities,
     });
-    expect((await candidatesOf(merged.account.id))[0]).toMatchObject({
+    expect(await cardOf(kept.account.id, merged.account.id)).toMatchObject({
       state: 'open',
       decided_by: null,
     });

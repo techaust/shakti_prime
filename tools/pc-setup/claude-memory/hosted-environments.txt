@@ -1,6 +1,6 @@
 ---
 name: hosted-environments
-description: "Hosted setup 29-09-2026 — Supabase dev+staging migrated/seeded; staging website live on Vercel Hobby (bom1) with Redis, QStash schedule, Turnstile; next first Executive"
+description: "History only: every hosted environment was deleted on 17-12-2026; what dev, staging and production were before that"
 metadata:
   node_type: memory
   type: project
@@ -8,7 +8,8 @@ metadata:
   modified: 2026-10-14T11:11:56.760Z
 ---
 
-**Current (20-10-2026):** dev and staging at 160 migrations (through 0159, read back 18-10), health 200 on 20-10 serving main 620ada3d; `app_backup` role present (login, bypassrls, conn limit 2, no password). Production project shakti-prime-production (Supabase ref ifnoytyhnedgiyhxxhhu, Vercel project with release-only build gate) exists but empty: waits on owner's DEPLOY §1 steps 4 d-f, 9 (AWS files + backup stacks via tools/secrets/set-backup-login.ps1), 10 (deploy hook), Vercel prod vars, then the owner-approved first release. GitHub env `production` made 17-10 (reviewer techaust, branch main, no admin bypass).
+**Current (17-12-2026):** every hosted environment is deleted, production included; only the GitHub repository, the domain and SES are kept, and new deployments start on a new stack the owner chooses (docs/10-status.md). Everything below is history.
+**Earlier (20-10-2026):** dev and staging at 160 migrations (through 0159, read back 18-10), health 200 on 20-10 serving main 620ada3d; `app_backup` role present (login, bypassrls, conn limit 2, no password). Production project shakti-prime-production (Supabase ref ifnoytyhnedgiyhxxhhu, Vercel project with release-only build gate) exists but empty: waits on owner's DEPLOY §1 steps 4 d-f, 9 (AWS files + backup stacks via tools/secrets/set-backup-login.ps1), 10 (deploy hook), Vercel prod vars, then the owner-approved first release. GitHub env `production` made 17-10 (reviewer techaust, branch main, no admin bypass).
 **Earlier (14-10-2026, read back from the PC):** dev and staging both at 156 migrations (through 0155), health 200; pg_cron jobs on both: activities-partitions, audit-logs-detach, audit-logs-partitions (daily 03:00 UTC), idempotency-keys-purge, outbox-events-purge. Owner still to add QStash `jobs-check-<env>` (and `lead-anonymise-<env>` after the CA), Sentry alerts, and validate six NOT VALID checks. Accounts signed in on the PC: Vercel team shakti-prime, Sentry org shakti-supreme, Upstash (Redis dev/staging), AWS IAM user claude-shakti (account 199476069348), Supabase, Context7, Playwright. Production does not exist yet (G1).
 **Earlier (09-10-2026):** dev and staging migrated through 0127 (128 migrations) via the migrate workflow, health 200. QStash (EU): outbox, rescore, files sweep, quote expire, duplicate scan and notification scan (every 5 min) per site. VAPID keys per site (owner, via `D:/shakti-wt/make-vapid-keys.ps1`). Every secret on both Vercel projects is Sensitive (non-secrets BOS_ENVIRONMENT, BETTER_AUTH_URL, MAILER, TURNSTILE_SITE_KEY, UPSTASH_REDIS_REST_URL stay readable). Logo upload proven on both. No Anthropic/Voyage keys yet. The history below is the 29-09 setup.
 

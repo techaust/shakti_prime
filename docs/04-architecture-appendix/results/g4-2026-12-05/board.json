@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-05T07:07:29.735Z",
+  "machine": {
+    "processors": 4,
+    "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memoryGb": 16
+  },
+  "target": "next start on this machine",
+  "board": {
+    "rounds": 10,
+    "engineers": 30,
+    "visits": 1260,
+    "ttfbMs": {
+      "n": 10,
+      "p50": 31.1,
+      "p95": 80.1,
+      "p99": 80.1,
+      "min": 26.8,
+      "max": 80.1
+    },
+    "visibleMs": {
+      "n": 10,
+      "p50": 972.4,
+      "p95": 1053.9,
+      "p99": 1053.9,
+      "min": 931,
+      "max": 1053.9
+    },
+    "script": {
+      "files": 24,
+      "rawBytes": 817557,
+      "gzipBytes": 253908
+    }
+  }
+}

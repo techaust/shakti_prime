@@ -1,10 +1,27 @@
+import { hasGrant, type ExtendAuthority, type Principal } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getOrderReminders } from '../../../../../actions/collections';
+import { getOrderPayments } from '../../../../../actions/finance';
+import type { ReactNode } from 'react';
+import { listOrderDispatches } from '../../../../../actions/dispatch';
+import { listHubs } from '../../../../../actions/inventory';
+import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
+import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
+import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
+import { listSurplusSuggestions } from '../../../../../actions/returns';
+import { OrderReturns } from '../../../../../components/returns/order-returns';
+import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
+import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
+import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
+import { StartProject } from '../../../../../components/projects/start-project';
+import { orderProject } from '../../../../../actions/projects';
+import { projectHref } from '../../../../../screens/projects';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
@@ -12,6 +29,13 @@ import { companyNames, screenAccess, screenTitle } from '../../../../../screens/
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
+
+/** The grant a person extends a hold with: the Inventory Manager's, else the General Manager's. */
+function extendAuthorityOf(principal: Principal): ExtendAuthority | null {
+  if (hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')) return 'stock';
+  if (hasGrant(principal.permissions, 'sales.order.cancel', 'entity')) return 'order';
+  return null;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -26,25 +50,129 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * One order (docs/03-roadmap-appendix/phase1.md §8.3): its lines and totals, and confirming, releasing or
- * cancelling it. An order the caller may not read, or an address that names none, shows the
- * not-found screen.
+ * cancelling it; below them its Loan tab (docs/03-roadmap-appendix/phase4.md §6.2) and its Payments
+ * tab (docs/03-roadmap-appendix/phase5.md §6.1). An order the caller may not read, or an address
+ * that names none, shows the not-found screen.
  */
 export default async function OrderPage({ params }: { params: Promise<Params> }) {
-  const { access } = await screenAccess(navRequires('orders'));
+  const { access, principal } = await screenAccess(navRequires('orders'));
   const { entityId: rawEntityId, orderId } = await params;
   const entityId = Number(rawEntityId);
   if (!Number.isInteger(entityId) || entityId < 1 || entityId > 32_767 || !UUID.test(orderId)) {
     notFound();
   }
-  const order = await getOrder({ entityId, orderId });
+  const readsStock = hasGrant(principal.permissions, 'inventory.stock.read', 'entity');
+  const canAdjust = hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity');
+  // The order, its Loan tab (J2), its stock (H2) and its Payments tab (FN1) are read at once. A
+  // caller who may not read the customer's loans sees the order without the Loan tab; a caller
+  // without finance.read sees it without the Payments tab, and the Payments tab's own failure is
+  // shown in its place.
+  // D2: the order's Dispatch tab, for whoever reads its stock or dispatches it.
+  const canDispatch = hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
+  const [order, loans, availability, reservations, hubs, payments, reminders, dispatches] =
+    await Promise.all([
+      getOrder({ entityId, orderId }),
+      getOrderLoans({ entityId, orderId }),
+      // H2: each line's availability, and the holds for a reader of stock.
+      getLineAvailability({ entityId, kind: 'order', id: orderId }),
+      readsStock ? listReservations({ entityId, orderId }) : undefined,
+      canAdjust ? listHubs({}) : undefined,
+      getOrderPayments({ entityId, orderId }),
+      // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
+      getOrderReminders({ entityId, orderId }),
+      readsStock || canDispatch
+        ? listOrderDispatches({ entityId, salesOrderId: orderId })
+        : undefined,
+    ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
+  // R2: the leftover stock of the order's items, for a reader of stock on an order past its draft.
+  const orderItems: [string, string][] = order.ok
+    ? order.data.lines.flatMap((l): [string, string][] =>
+        l.itemId === null ? [] : [[l.itemId, l.description]],
+      )
+    : [];
+  const leftovers =
+    readsStock &&
+    order.ok &&
+    !['draft', 'cancelled'].includes(order.data.state) &&
+    orderItems.length > 0
+      ? await listSurplusSuggestions({
+          entityId,
+          itemIds: [...new Set(orderItems.map(([itemId]) => itemId))],
+        })
+      : undefined;
   const t = await getTranslations('orders');
+  // J1: the order's project, or Start project for a manager when a confirmed order has none.
+  let projectPart: ReactNode;
+  if (order.ok && hasGrant(principal.permissions, 'projects.read', 'own')) {
+    const project = await orderProject({ entityId, orderId });
+    const words = await getTranslations('projects.order');
+    if (project.ok && project.data !== null) {
+      projectPart = (
+        <Link
+          href={projectHref(entityId, project.data.id)}
+          className="text-accent-text hover:underline"
+        >
+          {words('link', { projectNo: project.data.projectNo })}
+        </Link>
+      );
+    } else if (
+      project.ok &&
+      !['draft', 'cancelled'].includes(order.data.state) &&
+      hasGrant(principal.permissions, 'projects.write', 'entity')
+    ) {
+      projectPart = <StartProject entityId={entityId} orderId={orderId} soNo={order.data.soNo} />;
+    }
+  }
   return order.ok ? (
     <OrderScreen
-      key={order.data.id}
+      // A fresh screen when the order moves on, so its stock reads again with it.
+      key={`${order.data.id}:${order.data.state}`}
       initial={order.data}
       company={companyNames(access)[order.data.entityId] ?? ''}
-    />
+      availability={availability.ok ? availability.data : undefined}
+      stock={
+        reservations?.ok === true
+          ? {
+              reservations: reservations.data,
+              hubs: hubs?.ok === true ? hubs.data.hubs : [],
+              extendAuthority: extendAuthorityOf(principal),
+              canAdjust,
+            }
+          : undefined
+      }
+      project={projectPart}
+    >
+      {dispatches?.ok === true && order.data.state !== 'draft' ? (
+        <OrderDispatches
+          entityId={entityId}
+          salesOrderId={orderId}
+          data={dispatches.data}
+          canDispatch={canDispatch}
+        />
+      ) : null}
+      {dispatches?.ok === true && order.data.state !== 'draft' ? (
+        <OrderReturns
+          entityId={entityId}
+          dispatches={dispatches.data.dispatches}
+          canReturn={canAdjust}
+          suggestions={leftovers?.ok === true ? leftovers.data : undefined}
+          itemNames={Object.fromEntries(orderItems)}
+        />
+      ) : null}
+      {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
+      {payments.ok ? (
+        <OrderPaymentsPanel initial={payments.data} />
+      ) : payments.error === 'forbidden' ? null : (
+        // A reader without finance.read sees no tab; any other failure says so (review finding 11).
+        <FailureMessage failure={firstFailure(payments)} />
+      )}
+      {!payments.ok ? null : reminders.ok ? (
+        <OrderRemindersPanel reminders={reminders.data} />
+      ) : (
+        <FailureMessage failure={firstFailure(reminders)} />
+      )}
+    </OrderScreen>
   ) : (
     <Page
       title={t('title')}

@@ -10,6 +10,7 @@ import {
   closeDb,
   PLATFORM_TABLES,
   principalFor,
+  testTag,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -19,7 +20,7 @@ afterAll(async () => {
 });
 
 /** Every event this file writes carries its own aggregate type, so other suites' rows never count. */
-const TAG = `test_retention_${newId().slice(-8)}`;
+const TAG = `test_retention_${testTag(8)}`;
 
 /** The database's own message, whether the driver error is thrown bare or wrapped by Drizzle. */
 async function failure(promise: Promise<unknown>): Promise<string> {
@@ -150,7 +151,7 @@ describe('outbox retention (docs/05-database.md §7)', () => {
     // The job's own command on a schedule of seconds, under a name of this run, so the nightly
     // job is left as it is. A procedure that commits works only as a statement of its own, which
     // is how pg_cron sends it.
-    const name = `outbox-events-purge-check-${newId().slice(-8)}`;
+    const name = `outbox-events-purge-check-${testTag(8)}`;
     const [{ id } = { id: 0 }] = await asMigrator(
       (m) => m<{ id: number }[]>`
         select cron.schedule(${name}, '1 seconds', 'call app.purge_outbox_events()')::int as id`,
@@ -334,7 +335,7 @@ describe('audit partition detach (docs/05-database.md §7, BLUEPRINT §7.9)', ()
   const oldFrom = `${String(oldYear)}-${pad(oldMonth)}-01T00:00:00Z`;
   const conflictName = `audit_logs_${String(oldYear)}_${pad(oldMonth === 12 ? 11 : oldMonth + 1)}`;
   const conflictFrom = `${String(oldYear)}-${pad(oldMonth === 12 ? 11 : oldMonth + 1)}-01T00:00:00Z`;
-  const REQUEST = `test-detach-${newId().slice(-8)}`;
+  const REQUEST = `test-detach-${testTag(8)}`;
 
   afterAll(async () => {
     await asMigrator(async (m) => {

@@ -8,6 +8,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  testTag,
 } from '@shakti/db/testing';
 import type { RequestTx } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -23,7 +24,7 @@ import { reactivateUser, suspendUser } from '../../src/commands/admin/user-statu
 
 afterAll(closeDb);
 
-const email = () => `invite-${newId().slice(-12)}@shakti.test`;
+const email = () => `invite-${testTag(12)}@shakti.test`;
 
 /** A live session row for a user, written by the auth module's owner in real life. */
 async function addSession(userId: string): Promise<string> {

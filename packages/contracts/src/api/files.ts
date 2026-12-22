@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { FileStatusSchema } from '../imports/enums';
 
 /**
  * Uploads (docs/06-api.md §3.2, docs/04-architecture.md §9). File bytes never pass through the API: the
@@ -38,6 +39,39 @@ export const FILE_PURPOSES = [
   // A recorded call's transcript, masked before it is stored by the Caller Co-pilot's worker and
   // read with its call's lead (docs/03-roadmap-appendix/phase2.md §7.3).
   'call_transcript',
+  // U1: a supplier's quote document, read only with procurement.rate.read
+  // (docs/03-roadmap-appendix/phase3.md §6.3).
+  'vendor_quote',
+  // Q1: a sheet of QR labels the render worker printed (docs/03-roadmap-appendix/phase3.md §7.4).
+  'label_sheet',
+  // U2: a purchase order's PDF the render worker printed with its rates, read only with
+  // procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2).
+  'purchase_order_pdf',
+  // FN1: a proforma's PDF, rendered by the platform and read with the proforma
+  // (docs/03-roadmap-appendix/phase5.md §6.1).
+  'proforma_pdf',
+  // HP1: a role's one-page guide the render worker printed, read by anyone of the company.
+  'role_guide',
+  // DP1: the export of a person's records for their access request, a ZIP the worker builds; read
+  // only with privacy.read, through its request, until it expires.
+  'privacy_export',
+  // F4: a check-in's selfie, kept 90 days and read by the person and HR alone; an expense line's
+  // receipt, read by the person who claims (docs/03-roadmap-appendix/phase4.md §8.5).
+  'attendance_selfie',
+  'expense_receipt',
+  // D2: the photo of a dispatch's material at the site, taken by whoever records its arrival, and
+  // the delivery challan's PDF the render worker printed (docs/03-roadmap-appendix/phase3.md §8.1).
+  'arrival_photo',
+  'challan_pdf',
+  // J11: a project's handover kit the render worker printed, read with its handover
+  // (docs/03-roadmap-appendix/phase4.md §9.1).
+  'handover_kit_pdf',
+  // J10: a PM Surya Ghar gate's DISCOM pack the render worker printed, read only with its pack
+  // (docs/03-roadmap-appendix/phase4.md §8.3).
+  'discom_pack_pdf',
+  // HR4: a company's month of salary inputs for the CA, a workbook the BOS makes and records
+  // itself, read only with hr.export (docs/03-roadmap-appendix/phase5.md §9.1).
+  'salary_sheet',
 ] as const;
 export const FilePurposeSchema = z.enum(FILE_PURPOSES);
 export type FilePurpose = z.infer<typeof FilePurposeSchema>;
@@ -90,8 +124,55 @@ export const FileNameSchema = z
         // A slash, a backslash, or a control character.
         (code) => code === 0x2f || code === 0x5c || code < 0x20 || code === 0x7f,
       ),
-    { message: 'a file name has no folder and no control characters' },
+    { error: 'a file name has no folder and no control characters' },
   );
+
+/**
+ * F3 (FLD-01): the purposes of the photos the field app takes at a site, which may carry the place
+ * and time the phone read when the photo was taken (`files.captured_*`).
+ */
+export const FIELD_PHOTO_PURPOSES = [
+  'survey_photo',
+  'qc_photo',
+  'arrival_photo',
+  'signature',
+] as const satisfies readonly FilePurpose[];
+export type FieldPhotoPurpose = (typeof FIELD_PHOTO_PURPOSES)[number];
+
+/**
+ * When and where a field photo was taken, as the phone read them: its own clock and position,
+ * never checked against anything. A photo taken with location off, or with no fix, carries its
+ * time and no position.
+ */
+export const UploadCaptureSchema = z
+  .object({
+    at: z.iso.datetime(),
+    lat: z.number().min(-90).max(90).nullable(),
+    lng: z.number().min(-180).max(180).nullable(),
+    /** How far off the position may be, in metres, as the phone reported it. */
+    accuracyM: z.number().min(0).max(100_000).nullable(),
+  })
+  .strict()
+  .refine((c) => (c.lat === null) === (c.lng === null), {
+    error: 'a position has both its latitude and its longitude',
+    path: ['lng'],
+  })
+  .refine((c) => c.lat !== null || c.accuracyM === null, {
+    error: 'no accuracy without a position',
+    path: ['accuracyM'],
+  });
+export type UploadCapture = z.infer<typeof UploadCaptureSchema>;
+
+/** The place and time of a field photo as its DTOs carry it: null fields when none was read. */
+export const PhotoCaptureDto = z
+  .object({
+    capturedAt: z.iso.datetime().nullable(),
+    lat: z.number().min(-90).max(90).nullable(),
+    lng: z.number().min(-180).max(180).nullable(),
+    accuracyM: z.number().min(0).nullable(),
+  })
+  .strict();
+export type PhotoCaptureDto = z.infer<typeof PhotoCaptureDto>;
 
 /** The fields an upload declares before any byte is sent. */
 export const UPLOAD_FIELDS = {
@@ -102,6 +183,13 @@ export const UPLOAD_FIELDS = {
   // The largest upload of any kind; each purpose and type has its own limit (`UPLOAD_LIMITS`).
   size: z.number().int().min(1).max(MAX_AUDIO_UPLOAD_BYTES),
   sha256: FileSha256Schema,
+  /**
+   * J3: the customer a customer document is uploaded for (`files.account_id`), which the document
+   * may be filed against and no other; given for that purpose alone.
+   */
+  accountId: IdSchema.optional(),
+  /** F3: when and where a field photo was taken (`FIELD_PHOTO_PURPOSES` only). */
+  capture: UploadCaptureSchema.optional(),
 };
 
 /** The most bytes an upload of a type may have: a recording more than any other file. */
@@ -111,15 +199,35 @@ export function maxUploadBytes(contentType: string): number {
 
 /** The rules every upload keeps, whichever door it comes through. */
 export function withUploadRules<
-  T extends z.ZodType<{ purpose: FilePurpose; contentType: string; size: number }>,
+  T extends z.ZodType<{
+    purpose: FilePurpose;
+    contentType: string;
+    size: number;
+    accountId?: string | undefined;
+    capture?: UploadCapture | undefined;
+  }>,
 >(schema: T): T {
   return schema
+    .refine(
+      (v) =>
+        v.capture === undefined ||
+        (FIELD_PHOTO_PURPOSES as readonly FilePurpose[]).includes(v.purpose),
+      { error: 'only a field photo carries its place and time', path: ['capture'] },
+    )
+    .refine((v) => (v.purpose === 'customer_document') === (v.accountId !== undefined), {
+      error: 'a customer document names its customer, and no other file does',
+      path: ['accountId'],
+    })
     .refine((v) => v.size <= maxUploadBytes(v.contentType), {
-      message: 'the file is larger than its type may be',
+      error: 'the file is larger than its type may be',
       path: ['size'],
     })
     .refine((v) => v.purpose !== 'signature' || v.contentType === 'image/png', {
-      message: 'a signature is a PNG',
+      error: 'a signature is a PNG',
+      path: ['contentType'],
+    })
+    .refine((v) => v.purpose !== 'attendance_selfie' || v.contentType.startsWith('image/'), {
+      error: 'a selfie is a photo',
       path: ['contentType'],
     })
     .refine(
@@ -127,10 +235,10 @@ export function withUploadRules<
         v.purpose !== 'import' ||
         v.contentType === 'text/csv' ||
         v.contentType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      { message: 'an import file is a CSV or a workbook', path: ['contentType'] },
+      { error: 'an import file is a CSV or a workbook', path: ['contentType'] },
     )
     .refine((v) => v.contentType !== 'text/csv' || v.purpose === 'import', {
-      message: 'a CSV is an import file',
+      error: 'a CSV is an import file',
       path: ['contentType'],
     })
     .refine(
@@ -138,17 +246,17 @@ export function withUploadRules<
         v.contentType !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
         v.purpose === 'import' ||
         v.purpose === 'knowledge',
-      { message: 'a workbook is an import file or a vault file', path: ['contentType'] },
+      { error: 'a workbook is an import file or a vault file', path: ['contentType'] },
     )
     .refine(
       (v) =>
         v.contentType !==
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
         v.purpose === 'knowledge',
-      { message: 'a Word document is a vault file', path: ['contentType'] },
+      { error: 'a Word document is a vault file', path: ['contentType'] },
     )
     .refine((v) => v.contentType !== 'audio/wav' || v.purpose === 'knowledge', {
-      message: 'a recording is a vault file',
+      error: 'a recording is a vault file',
       path: ['contentType'],
     });
 }
@@ -195,11 +303,14 @@ export const FileCompleteParams = z.object({ id: IdSchema }).strict();
 export const FileCompleteRequest = z.object({ purpose: FilePurposeSchema }).strict();
 export type FileCompleteRequest = z.infer<typeof FileCompleteRequest>;
 
-/** `files.status` after the call; the record is usable when a later read shows `ready`. */
+/**
+ * `files.status` after the call (`scanning`); the record is usable when a later read shows
+ * `ready`. The uploader's repeat of a complete already made answers the file's status as it stands.
+ */
 export const FileCompleteResponse = z
   .object({
     fileId: IdSchema,
-    status: z.literal('scanning'),
+    status: FileStatusSchema,
   })
   .strict();
 export type FileCompleteResponse = z.infer<typeof FileCompleteResponse>;

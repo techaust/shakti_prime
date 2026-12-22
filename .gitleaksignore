@@ -8,3 +8,7 @@ b38fe6335b5d4b818e1f491854367e3a63510cbd:apps/web/src/auth/deps.test.ts:generic-
 # A sample UUID in the input masker's tests (identity-in-text), labelled as an idempotency key to
 # prove the masker leaves ids whole; a made-up value, no secret.
 ef0a4bedfbed9308434c9eb3c3c78553c332ecc1:packages/domain/src/privacy/input-masking.test.ts:generic-api-key:63
+# The fingerprint of the PGP key AWS publishes for checking the AWS CLI's installer (the new
+# deployment's release, ND3); a public value, no secret.
+547731619fcb7929a95b77c176fd5f3e8bf26be3:.github/workflows/release.yml:generic-api-key:185
+547731619fcb7929a95b77c176fd5f3e8bf26be3:apps/web/src/release-workflows.test.ts:generic-api-key:412

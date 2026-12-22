@@ -1,17 +1,29 @@
 // Structure tests for the print templates. They run without Chromium; the rendered PDFs,
 // page counts and QR scans are checked by `pnpm spike:print`.
 import QRCode from 'qrcode';
+import { SUBSIDY_GATE_KEYS, type SubsidyGateKey } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { bankBlock, companyBlock, imageSource } from './company';
 import { printCopy } from './copy';
-import { spikeCompany, spikeLabels, spikeQuote } from './fixtures/spike-documents';
+import {
+  spikeCompany,
+  spikeHandoverKit,
+  spikeLabels,
+  spikeProforma,
+  spikeQuote,
+} from './fixtures/spike-documents';
+import { declaresInstalled, discomPackFacts, renderDiscomPack } from './discom-pack-template';
+import { fixtureDiscomPackPrint } from './fixtures/discom-pack';
 import { formatRupees } from './format';
+import { renderHandoverKit } from './handover-kit-template';
 import { escapeHtml, html, trusted } from './html';
 import { renderLabelsHtml } from './label-template';
 import { renderLetterheadProof } from './letterhead-proof-template';
-import { qrMatrix, qrSvg } from './qr';
+import { QUIET_ZONE, qrMatrix, qrSvg } from './qr';
+import { renderProforma } from './proforma-template';
 import { renderQuote } from './quote-template';
+import { renderStockCountSheet, type StockCountPrint } from './stock-count-template';
 import { baseCss, lightColor } from './styles';
 
 describe('html', () => {
@@ -115,15 +127,61 @@ describe('quotation template', () => {
   });
 });
 
+describe('proforma template (FN1)', () => {
+  it('prints the proforma with its order, the tax split, the total in words and the payments', () => {
+    const proforma = spikeProforma();
+    const { html: page, options } = renderProforma(proforma);
+    expect(page).toContain(en.print.proforma.title);
+    expect(page).toContain(proforma.number);
+    expect(page).toContain(proforma.orderNumber);
+    expect(page).toContain('29-09-2026');
+    expect(page).toContain(formatRupees(proforma.totals.total));
+    expect(page).toContain(proforma.totals.totalInWords);
+    for (const tax of proforma.totals.taxes) expect(page).toContain(formatRupees(tax.amount));
+    for (const line of proforma.lines) {
+      expect(page).toContain(escapeHtml(line.description));
+      expect(page).toContain(line.hsn);
+    }
+    for (const payment of proforma.payments) expect(page).toContain(payment.label);
+    expect(page).toContain(escapeHtml(en.print.proforma.note));
+    expect(page).not.toContain(en.print.proforma.cancelled);
+    expect(options.format).toBe('A4');
+    expect(options.margin).toMatchObject({ left: '15mm', right: '15mm' });
+    expect(options.footerTemplate).toContain(proforma.number);
+  });
+
+  it('prints the bank account and the UPI ID, and neither when none is recorded', () => {
+    const proforma = spikeProforma();
+    const { html: page } = renderProforma(proforma);
+    expect(page).toContain(en.print.company.bankHeading);
+    expect(page).toContain(proforma.upiId ?? '');
+    const bare = renderProforma({
+      ...proforma,
+      upiId: null,
+      company: { ...proforma.company, bank: null },
+    });
+    expect(bare.html).not.toContain(en.print.company.bankHeading);
+    expect(bare.html).not.toContain(en.print.proforma.payHeading);
+  });
+
+  it('marks a cancelled proforma, and escapes a customer name instead of running it', () => {
+    const proforma = spikeProforma();
+    proforma.customer.name = '<img src=x onerror=alert(1)>';
+    const { html: page } = renderProforma({ ...proforma, cancelled: true });
+    expect(page).toContain(en.print.proforma.cancelled);
+    expect(page).not.toContain('<img src=x');
+  });
+});
+
 describe('labels', () => {
   it('prints one label per entry with its own QR code', async () => {
     const labels = spikeLabels(3);
     const page = await renderLabelsHtml(labels, '50x25');
-    expect(page.match(/<div class="label">/g)).toHaveLength(3);
+    expect(page.match(/<div class="label serial">/g)).toHaveLength(3);
     expect(page).toContain('@page{size:50mm 25mm;margin:0;}');
     for (const label of labels) {
-      expect(page).toContain(label.serial);
-      expect(page).toContain(await qrSvg(label.qrPayload));
+      expect(page).toContain(label.serialNo);
+      expect(page).toContain(await qrSvg(label.qrPayload, QUIET_ZONE));
     }
     expect(page).toContain(en.print.label.serial);
   });
@@ -208,5 +266,305 @@ describe('the proof page', () => {
     // Letterhead, logo, address, GSTIN and the four bank lines.
     expect(page.match(new RegExp(en.print.proof.missing, 'g'))).toHaveLength(8);
     expect(page).not.toContain(en.print.company.bankHeading);
+  });
+});
+
+describe('the stock count sheet', () => {
+  const sheet = (showsValues: boolean): StockCountPrint => ({
+    company: 'Shakti Supreme',
+    hub: '<Main> godown (GD-1)',
+    scope: 'The whole hub',
+    state: 'Posted',
+    startedAt: '2026-11-27T09:00:00.000Z',
+    startedBy: 'Inventory Manager',
+    postedAt: '2026-11-27T12:45:00.000Z',
+    note: 'Month-end count',
+    lines: [
+      {
+        bin: 'CA-01',
+        item: 'Cable <4 mm>',
+        sku: 'CAB-4',
+        serial: null,
+        atStart: '1250.000',
+        moved: '-10.000',
+        expected: '1240.000',
+        counted: '1238.500',
+        variance: '-1.500',
+        value: showsValues ? '-150.00' : null,
+      },
+      {
+        bin: 'CA-01',
+        item: 'Pump',
+        sku: 'PMP-1',
+        serial: 'SP-003',
+        atStart: '1.000',
+        moved: '0.000',
+        expected: '1.000',
+        counted: null,
+        variance: null,
+        value: null,
+      },
+    ],
+    showsValues,
+    netValue: showsValues ? '-150.00' : null,
+    printedOn: '2026-11-28',
+  });
+
+  it('prints every line with its quantities and difference, escaped, on A4', () => {
+    const { html: page, options } = renderStockCountSheet(sheet(false));
+    expect(page).toContain(en.print.stockCount.title);
+    expect(page).toContain(escapeHtml('<Main> godown (GD-1)'));
+    expect(page).toContain(escapeHtml('Cable <4 mm>'));
+    expect(page).not.toContain('<Main>');
+    expect(page).toContain('1,250');
+    expect(page).toContain('-10');
+    expect(page).toContain('1,238.5');
+    expect(page).toContain('-1.5');
+    expect(page).toContain('SP-003');
+    expect(page).toContain(en.print.stockCount.notCounted);
+    // Started and posted in IST.
+    expect(page).toContain('14:30');
+    expect(page).toContain('18:15');
+    expect(page).toContain(en.print.stockCount.signApproved);
+    expect(page).toMatch(/http-equiv="Content-Security-Policy"\s+content="default-src 'none'/);
+    expect(options).toMatchObject({ format: 'A4' });
+  });
+
+  it('prints values only for a reader of costs', () => {
+    const without = renderStockCountSheet(sheet(false)).html;
+    expect(without).not.toContain(en.print.stockCount.columns.value);
+    expect(without).not.toContain(en.print.stockCount.netValue);
+    expect(without).not.toContain(formatRupees('-150.00'));
+    const withValues = renderStockCountSheet(sheet(true)).html;
+    expect(withValues).toContain(en.print.stockCount.columns.value);
+    expect(withValues).toContain(en.print.stockCount.netValue);
+    expect(withValues).toContain(formatRupees('-150.00'));
+  });
+});
+
+describe('the handover kit (J11)', () => {
+  const photo = { contentType: 'image/png' as const, base64: 'iVBORw0KGgo=' };
+
+  it('prints the cover, a card per serial, the other items and the certificates, light only', () => {
+    const print = spikeHandoverKit(25, photo);
+    const company = spikeCompany();
+    const { html: page, options } = renderHandoverKit(print, company, '2026-11-28');
+    expect(page).toContain(en.print.handoverKit.title);
+    expect(page).toContain(print.kit.projectNo);
+    expect(page).toContain(print.kit.soNo);
+    expect(page).toContain('28-11-2026');
+    expect(page).toContain(escapeHtml(print.kit.customerName));
+    expect(page.match(/class="card"/g)).toHaveLength(25);
+    for (const s of print.kit.serials) expect(page).toContain(s.serialNo);
+    expect(page).toContain('27-11-2051');
+    expect(page).toContain(en.print.handoverKit.notRecorded);
+    expect(page).toContain('DC cable, 4 sq mm');
+    expect(page).toContain('<td class="num">30</td>');
+    expect(page).toContain(en.print.handoverKit.certificates.commissioning_report);
+    expect(page).toContain(`data:image/png;base64,${photo.base64}`);
+    expect(page).toContain('27-11-2031');
+    expect(page).not.toContain('prefers-color-scheme: dark');
+    expect(options.format).toBe('A4');
+    expect(options.margin).toMatchObject({ left: '15mm', right: '15mm' });
+    expect(options.footerTemplate).toContain(print.kit.projectNo);
+  });
+
+  it('prints the letterhead without the bank account, and no price, phone or identity digit', () => {
+    const print = spikeHandoverKit(3);
+    const company = spikeCompany();
+    const { html: page } = renderHandoverKit(print, company, '2026-11-28');
+    expect(page).toContain(escapeHtml(company.legalName));
+    expect(page).not.toContain(en.print.company.bankHeading);
+    expect(page).not.toContain(company.bank?.accountNumber ?? 'no account');
+    expect(page).not.toContain('₹');
+    // The words printed, without the embedded font and pictures.
+    const words = page.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/data:[^"]+/g, '');
+    expect(words).not.toMatch(/\+91|\b\d{4}\s?\d{4}\s?\d{4}\b/);
+  });
+
+  it('escapes a customer name and an item instead of running them', () => {
+    const print = spikeHandoverKit(1);
+    print.kit.customerName = '<img src=x onerror=alert(1)>';
+    print.kit.items = [{ name: '<script>alert(1)</script>', qty: '1.000' }];
+    const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
+    expect(page).not.toContain('<img src=x');
+    expect(page).not.toContain('<script>alert(1)');
+    expect(page).toContain(escapeHtml('<img src=x onerror=alert(1)>'));
+  });
+
+  it('says a standard project’s kit has no maintenance contract, and a kit with no serial has no cards', () => {
+    const print = spikeHandoverKit(0);
+    print.kit.flow = 'standard';
+    print.kit.cmc = null;
+    const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
+    expect(page).not.toContain(en.print.handoverKit.cmcTitle);
+    expect(page).toContain(en.print.handoverKit.noCards);
+  });
+});
+
+// J10 DISCOM packs
+describe('the pack for the electricity company (J10)', () => {
+  const words = en.print.discomPack;
+
+  it('prints four parts on A4 from the records, on the company’s letterhead, light only', () => {
+    const images = {
+      logo: { contentType: 'image/png' as const, base64: 'AQID' },
+      letterhead: { contentType: 'image/jpeg' as const, base64: 'BAUG' },
+    };
+    const data = { ...fixtureDiscomPackPrint(), company: spikeCompany(images) };
+    const { html: page, options } = renderDiscomPack(data);
+    expect(options.format).toBe('A4');
+    expect(page.match(/class="part"/g)).toHaveLength(3);
+    for (const heading of [
+      words.title,
+      words.sldHeading,
+      words.earthingHeading,
+      words.structuralHeading,
+    ]) {
+      expect(page).toContain(heading);
+    }
+    // The letterhead strip once, at the top of the cover; the logo and the company on each part.
+    expect(page.match(/data:image\/jpeg;base64,BAUG/g)).toHaveLength(1);
+    expect(page.match(/data:image\/png;base64,AQID/g)).toHaveLength(4);
+    expect(page).toContain(data.company.gstin ?? '');
+    // Never the bank account, which a pack does not carry.
+    expect(page).not.toContain(data.company.bank?.accountNumber ?? '');
+    expect(page).not.toContain(en.print.company.bankHeading);
+    // Light tokens only, Inter embedded, nothing loaded from outside the page.
+    expect(page).toContain(`--bg:${lightColor('bg')};`);
+    expect(page).toContain('color-scheme:light');
+    expect(page).not.toContain('prefers-color-scheme');
+    expect(page).not.toMatch(/https?:\/\/(?!www\.w3\.org\/2000\/svg)/);
+    // The records: the connection, the system supplied beside the sizing, and every serial.
+    for (const fact of [
+      data.pack.projectNo,
+      'Jaipur Vidyut Vitran Nigam',
+      '210987654321',
+      '10.00 kW, fixed at feasibility',
+      'ALMM-II-2024-0187',
+      'Hot-dip galvanised steel',
+      '10 kWp, 25 panels',
+      '10.00 kWp, 25 panels',
+      ...data.pack.serials.map((s) => s.serialNo),
+      words.requirements.sanctioned_load_letter,
+      'Filed on 28-11-2026',
+      words.notFiled,
+      words.signatory,
+      words.earthingDeclaration,
+      words.structuralDeclaration,
+    ]) {
+      expect({ fact, printed: page.includes(escapeHtml(fact)) }).toEqual({ fact, printed: true });
+    }
+    expect(page).toContain(words.nothingMissing);
+    expect(options.footerTemplate).toContain(data.company.brandName);
+    expect(options.footerTemplate).toContain(data.pack.projectNo);
+  });
+
+  it('declares the earthing and the structure only on a gate after the installation', () => {
+    const parts = (gate: SubsidyGateKey) => {
+      const { html: page } = renderDiscomPack(fixtureDiscomPackPrint(2, gate));
+      return {
+        gate,
+        newPages: page.match(/class="part"/g)?.length ?? 0,
+        diagram: page.includes(words.sldHeading),
+        earthing: page.includes(words.earthingHeading) || page.includes(words.earthingDeclaration),
+        structural:
+          page.includes(words.structuralHeading) || page.includes(words.structuralDeclaration),
+      };
+    };
+    // Before anything is installed: the cover and the diagram only.
+    expect(parts('portal_registration')).toEqual({
+      gate: 'portal_registration',
+      newPages: 1,
+      diagram: true,
+      earthing: false,
+      structural: false,
+    });
+    expect(parts('feasibility')).toEqual({
+      gate: 'feasibility',
+      newPages: 1,
+      diagram: true,
+      earthing: false,
+      structural: false,
+    });
+    // The net meter comes after the installation: both declarations, each signed.
+    expect(parts('net_metering')).toEqual({
+      gate: 'net_metering',
+      newPages: 3,
+      diagram: true,
+      earthing: true,
+      structural: true,
+    });
+    expect(SUBSIDY_GATE_KEYS.filter((gate) => declaresInstalled(gate))).toEqual(['net_metering']);
+  });
+
+  it('says how many inverters of what rating in plain words', () => {
+    const data = fixtureDiscomPackPrint(2);
+    const inverter = data.pack.lines.find((l) => l.category === 'inverter');
+    if (!inverter) throw new Error('no inverter');
+    inverter.qty = '2.000';
+    inverter.specs = { kw: 5, phase: 'three' };
+    const { html: page } = renderDiscomPack(data);
+    expect(page).toContain('2 inverters of 5 kW each, three phase');
+    expect(page).not.toContain('2 of 5 kW');
+    inverter.qty = '1.000';
+    expect(renderDiscomPack(data).html).toContain('5 kW, three phase');
+  });
+
+  it('escapes what the records hold instead of running it', () => {
+    const data = fixtureDiscomPackPrint(2);
+    data.pack.customerName = '<script>alert(1)</script> & Sons';
+    data.pack.connection.discom = '<img src=x onerror=alert(1)>';
+    const { html: page } = renderDiscomPack(data);
+    expect(page).not.toContain('<script>alert');
+    expect(page).not.toContain('<img src=x');
+    expect(page).toContain(escapeHtml('<script>alert(1)</script> & Sons'));
+  });
+
+  it('prints "Not recorded yet" for each fact the records lack and lists them on the cover', () => {
+    const data = fixtureDiscomPackPrint(2);
+    data.pack.site = null;
+    data.pack.connection = {
+      discom: null,
+      consumerNo: null,
+      portalApplicationNo: null,
+      sanctionedLoadKw: null,
+      sanctionedLoadLocked: false,
+    };
+    data.pack.lines = data.pack.lines.filter((l) => l.category === 'solar_module');
+    data.pack.sizing = null;
+    data.pack.delivered = false;
+    data.pack.serials = [];
+    const t = printCopy();
+    const facts = discomPackFacts(data, t);
+    expect(facts.missing).toEqual(
+      expect.arrayContaining([
+        `${words.customerHeading}: ${words.village}`,
+        `${words.connectionHeading}: ${words.consumerNo}`,
+        `${words.connectionHeading}: ${words.sanctionedLoad}`,
+        `${words.suppliedHeading}: ${words.categories.inverter}`,
+        `${words.suppliedHeading}: ${words.categories.structure}`,
+        `${words.sizedHeading}: ${words.sizedRecommended}`,
+      ]),
+    );
+    const { html: page } = renderDiscomPack(data);
+    expect(page).toContain(words.missingIntro);
+    expect(page).not.toContain(words.nothingMissing);
+    expect(page.split(words.missing).length - 1).toBeGreaterThan(facts.missing.length);
+    for (const gap of facts.missing) expect(page).toContain(escapeHtml(gap));
+    expect(page).toContain(words.noneDelivered);
+  });
+
+  it('prints a document by its requirement and day only: no identity digit, no price', () => {
+    const data = fixtureDiscomPackPrint(2);
+    const { html: page } = renderDiscomPack(data);
+    expect(page).toContain(words.requirements.identity_proof);
+    // Nothing of an identity number: no group of four digits but the dates, PINs and serials it prints.
+    const digits = page.replace(/<style>[\s\S]*?<\/style>/g, '').match(/\b\d{4}\b/g) ?? [];
+    // The dates, the project's and the listing's numbers, the serials, and the diagram's namespace.
+    const allowed = new Set(['2026', '0042', '1001', '1002', '0187', '2024', '2000']);
+    expect(digits.filter((d) => !allowed.has(d))).toEqual([]);
+    expect(page).not.toContain('₹');
+    expect(page).not.toMatch(/\b(price|rate|cost|amount)\b/i);
   });
 });
