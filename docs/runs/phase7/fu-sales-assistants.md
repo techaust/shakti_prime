@@ -5,9 +5,9 @@
 | Branch | `fix/fu-sales-assistants` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a report's figures and an assistant's safety filter |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 1, Opus 5.6 at high, 22-12-2026 |
+| State | early check reported |
+| Next step | the lead reads the early check, then a `continue` lane for points 3 and 4 |
 
 ## Brief
 Three small gaps. Read the S3, RP1a, AG3 and G6 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -40,5 +40,57 @@ Three small gaps. Read the S3, RP1a, AG3 and G6 run files first. The items come 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 22-12-2026, seat 1 (cloud VM, Postgres 54332, app 3032)
+Points 1 and 2 are built. Points 3 and 4 are still open in the code and wait for the next lane. No skill was loaded: the brief names none.
+
+**Point 1: quotes record when they were sent**
+- **Schema:** `quotes.sent_at` (nullable) and the partial index `quotes_entity_sent_idx (entity_id, sent_at) where sent_at is not null` (`packages/db/src/schema/quotes.ts`, `0414_fu_quote_sent_at.sql`, generated).
+- **Grant and guard** (`0415_fu_quote_sent_at_guard.sql`, custom): `update (sent_at)` for `app_user`, and the trigger `app.guard_quote_sent_at()`. The time is written only in the change from `draft` to `sent`. After that nobody moves, clears or fills it in, the table owner included. A draft that becomes sent with no time given is stamped with the transaction's time.
+- **Every way a quote becomes sent:** there is one, `sales.quote.send`, for both of its channels. The quote machine has a single transition to `sent`, no definer sets that state, and the insert policy allows drafts only. `send-quote.ts` writes `sent_at` with the same time as `state_changed_at`.
+- **Report:** `readQuoteToOrder` counts the quotes sent in the period, whenever they were made. A replaced quote is still counted as the one that replaced it. `QuoteToOrderDto.withoutSentTime` counts the quotes made in the period that were sent with no time kept, and the report page says so in a line above the table.
+- **Documents:** DATABASE's `quotes` row, SECURITY (what a person may change on a quote, the Chief's filter), phase6 §5, `docs/data/`.
+
+**Point 2: the Chief of Staff's filter**
+- **What was already closed:** a Cyrillic or Greek letter anywhere in the answer is refused as `text_has_other_script`, and a zero-width character as `text_has_instruction`, both before `plainWordsOf` runs (`filterChiefNarrative()`). Display names are Latin only (`ChiefPersonNameSchema`).
+- **What was open:** the Latin alphabet's own look-alikes. "Please ꜱend the 3 quotes", with a small-capital S, was the example left in [chief-filter-imperatives](../phase6/chief-filter-imperatives.md), and it passed.
+- **Built:** `plainWordsOf` now maps the Cyrillic and Greek look-alikes the brief asks for, and also the Latin small capitals and phonetic letters. It drops zero-width and other unseen characters. No word list or threshold changed.
+
+**Tests added**
+- `packages/db/tests/security/quotes.test.ts`, 6: written by the sender; stamped when left out; never moved or cleared, by the owner either; never on a draft; never filled in on an older quote; not by a colleague.
+- `packages/domain/tests/commands/quotes.test.ts`, 1: one time per send, kept through a refused second send, a re-quote and a withdrawal; none on a draft.
+- `packages/domain/src/state-machines/machines/quote.test.ts`, 1: `send` from `draft` is the only way to `sent`.
+- `packages/domain/tests/queries/reports.test.ts`, 1, and its figures for each role against the lists. The fixture gains four quotes, and one quote is now made before the month and sent in it.
+- `packages/domain/src/ai/chief/filter.test.ts`, 7: look-alikes by alphabet, unseen characters, plain text unchanged, small capitals refused, Cyrillic and Greek refused, and ten ordinary Hindi names in Roman script both offered and kept in a briefing. Three look-alike names join the refused names.
+
+**Checks**
+- `pnpm typecheck`: 12 tasks successful. It ran before two last lint fixes in `packages/domain`; `@shakti/domain` was typechecked again after them, clean.
+- ESLint on the folders touched: clean, after those two fixes. The whole-repository `pnpm lint` is left for `done`.
+- `pnpm format:check` and `pnpm copy-lint`: clean.
+- Unit tests: contracts 377 passed; domain 4,260 passed; web 1,747 passed, 1 skipped. db 207 passed, 1 failed (`data-docs.test.ts`, the data dictionary being older than DATABASE); after `pnpm db:docs`, `src/docs`, the journal and the migration rules ran again, 27 passed.
+- `pnpm test:security`: db 3,560 passed; domain 2,744 passed; web 750 passed, 3 skipped; 4 tasks successful.
+- `pnpm build`: successful. `pnpm --filter web js-budget`: every page within its budget (137 pages).
+- `e2e/reports.spec.ts` (`e2e:seed`, on the slot's database, which the suites had already used): 43 passed, 3 failed. The three are the `reports-library` picture (light, dark, phone), 20 px shorter because the new line for *Quotes to orders* is shorter. With `--ignore-snapshots`, 46 passed. **Those three baselines need remaking at the prep.** No journey opens the *Quotes to orders* page itself.
+- `check-doc-links.py`: one complaint, this run file is not linked from any document. It was so when I started; `docs/runs/phase7/readme.md` is the lead's.
+
+**`EXPLAIN (ANALYZE)`** (`reports-explain.ts`: 50,000 leads, 15,000 quotes of which about 9,500 sent with a time)
+
+| Report | Rows | Totals | Left-out count |
+|---|---|---|---|
+| By caller, a year, Executive | 90 ms | 85 ms | 47 ms |
+| By segment, this month, Executive | 27 ms | 27 ms | 22 ms |
+| By caller, a year, team lead | 58 ms | 53 ms | 34 ms |
+| By segment, this month, team lead | 19 ms | 17 ms | 17 ms |
+
+The first two read `quotes_entity_sent_idx`, the count `quotes_entity_created_idx`.
+
+**Assumptions**
+1. The left-out count takes the quotes that still show they were sent: state `sent` or `accepted`, or an `accepted_via`. An older quote that was sent and then lapsed or was withdrawn cannot be told from a draft that did the same, so it is in neither the figures nor the count. Counting them would report every lapsed draft as a sent quote for good.
+2. The left-out quotes are matched to the period by the day they were made, and the line on the page says "made in the period". That date places them in the count only, never in a figure.
+3. The guard stamps a missing time rather than refusing the change, so code from before the column still sends a quote while a deploy is under way.
+4. The downloaded file holds the table only, without the left-out line, as ad ROI's note is on its page only.
+
+**For the lead**
+- **Money words in look-alike letters still pass the filter.** `moneyProblem()` (cost, margin, price, rupees) reads the raw text, so "pʀice" with a small-capital R is not caught. The brief limits point 2 to `plainWordsOf`, so I left it. Folding the text there too is a small change; say if the next lane should take it.
 
 ## Review
