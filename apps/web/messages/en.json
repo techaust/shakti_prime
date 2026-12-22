@@ -9609,7 +9609,10 @@
           "serialNote": "Why {serial} is missing (optional)",
           "serialNoteInvalid": "Write 3 to 300 characters, or leave it empty.",
           "submit": "Post count",
-          "posted": "Count posted. The stock now matches what was counted."
+          "posted": "Count posted. The stock now matches what was counted.",
+          "confirmTitle": "Post this count now",
+          "confirmIntro": "{count, plural, =0 {No line changes stock: everything counted matches the records.} one {# line changes stock. This cannot be undone.} other {# lines change stock. This cannot be undone.}}",
+          "keepChecking": "Keep checking"
         },
         "cancel": {
           "open": "Cancel count",
@@ -9622,7 +9625,9 @@
           "keep": "Keep count",
           "cancelled": "Count cancelled."
         }
-      }
+      },
+      "cancelCount": "Cancel count",
+      "cancelFor": "Cancel the count of {hub}"
     }
   },
   "warranty": {
@@ -12620,6 +12625,25 @@
         "submit": "Save number",
         "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
       }
+    },
+    "waiting": {
+      "to_pick": "{count, plural, one {# dispatch waits to be picked.} other {# dispatches wait to be picked, the oldest first.}}",
+      "ready": "{count, plural, one {# dispatch waits to leave.} other {# dispatches wait to leave, the oldest first.}}",
+      "in_transit": "{count, plural, one {# dispatch is on the road.} other {# dispatches are on the road, the oldest first.}}"
+    },
+    "waits": {
+      "title": "What it waits for",
+      "nothingPicked": "Nothing is picked yet. Pick at least one item, then mark the dispatch ready.",
+      "holds": {
+        "eway_bill_required": "An e-way bill. Accounts or the Inventory Manager records it here.",
+        "vehicle_required": "The vehicle on its e-way bill. Accounts or the Inventory Manager records the bill again with the vehicle.",
+        "eway_bill_not_yet_valid": "Its e-way bill to start. If the dates are wrong, Accounts or the Inventory Manager records the bill again.",
+        "eway_bill_expired": "A new e-way bill, as this one has lapsed. Accounts or the Inventory Manager records it here.",
+        "payment_milestone_open": "A payment due before dispatch. Accounts records it when it comes in, or an Executive waives it.",
+        "loan_gate_pending": "The customer's loan. Whoever looks after the customer records its progress on the order.",
+        "loan_rejected": "The customer's loan, which the lender turned down. Whoever looks after the customer records a new loan on the order, or that the order no longer waits for one.",
+        "dcr_serials_unvalidated": "Its made-in-India (DCR) panels to be in order. The checks below name each panel, and the Inventory Manager records a missing certificate number."
+      }
     }
   },
   "expenses": {
@@ -13867,7 +13891,8 @@
       "returnFrom": "Return from dispatch {number}",
       "leftoversIntro": "Leftover stock of this order’s items, which its next dispatch can take:",
       "leftover": "{item}: {qty} at {hub}"
-    }
+    },
+    "waiting": "{count, plural, one {# return is open.} other {# returns are open, the oldest first.}}"
   },
   "inventoryHome": {
     "title": "Inventory overview",

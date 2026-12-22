@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { listReturns } from '../../../../actions/returns';
-import { ReturnTable } from '../../../../components/returns/return-table';
+import { ReturnList } from '../../../../components/returns/return-list';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
@@ -109,10 +109,12 @@ export default async function ReturnsPage({
         ))}
       </nav>
       {page.ok ? (
-        <ReturnTable
-          rows={page.data.items}
-          caption={t(`views.${view}`)}
-          empty={t(`empty.${view}`)}
+        <ReturnList
+          key={`${String(entityId)}-${view}-${kind}-${page.data.items.map((r) => r.id).join(',')}`}
+          initial={page.data}
+          entityId={entityId}
+          view={view}
+          kind={kind === 'all' ? undefined : kind}
         />
       ) : (
         <FailureMessage failure={firstFailure(page)} />

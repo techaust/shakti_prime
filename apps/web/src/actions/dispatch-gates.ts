@@ -3,12 +3,14 @@
 import {
   SetSerialDcrCertificateInput,
   type DispatchGatesDto,
+  type DispatchHoldsDto,
   type SerialDcrCertificateSetDto,
 } from '@shakti/contracts';
 import {
   executeCommand,
   executeQuery,
   readDispatchGates as readGatesQuery,
+  readDispatchHolds as readHoldsQuery,
   setSerialDcrCertificate as setCertificateCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -27,6 +29,19 @@ export async function readDispatchGates(
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (c) => readGatesQuery(c, rawInput), {
       name: 'readDispatchGates',
+    });
+  });
+}
+
+/** What keeps a ready dispatch from leaving now, as far as the reader may know it. */
+export async function readDispatchHolds(
+  rawInput: unknown,
+): Promise<ActionResult<DispatchHoldsDto>> {
+  return toResult('readDispatchHolds', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (c) => readHoldsQuery(c, rawInput), {
+      name: 'readDispatchHolds',
     });
   });
 }

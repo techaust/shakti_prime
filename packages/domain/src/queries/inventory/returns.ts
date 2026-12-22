@@ -104,8 +104,11 @@ export async function listReturns(ctx: Ctx, rawInput: unknown): Promise<ReturnLi
       : input.view === 'done'
         ? sql`r.state in ('closed', 'sent')`
         : sql`r.state = 'cancelled'`;
-  const kind = input.kind === undefined ? sql`true` : sql`r.kind = ${input.kind}`;
   const work = input.view === 'open';
+  // Naming both kinds lets the open list read only the open returns of the (company, kind, state)
+  // index, however long the history behind them.
+  const bothKinds = work ? sql`r.kind in ('customer', 'supplier')` : sql`true`;
+  const kind = input.kind === undefined ? bothKinds : sql`r.kind = ${input.kind}`;
   const after =
     input.after === undefined
       ? sql`true`
