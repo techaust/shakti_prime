@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { memoryKeyValue } from '../ports/key-value';
-import { noteConversation, budgetFor, messagingHealth, recordQuality, tierLimit } from './budget';
+import {
+  noteConversation,
+  budgetFor,
+  messagingHealth,
+  qualityIsLow,
+  recordQuality,
+  tierLimit,
+} from './budget';
 
 const NOW = new Date('2026-11-14T06:30:00.000Z');
 
@@ -55,5 +62,26 @@ describe('the WhatsApp portfolio budget (BLUEPRINT §13, design phase2 §6.1)', 
         { entityId: 2, event: 'FLAGGED', at: NOW.toISOString() },
       ],
     });
+  });
+
+  it('holds a company at Low until a better rating, and no other company', async () => {
+    let now = NOW.getTime();
+    const kv = memoryKeyValue(() => now);
+    expect(await qualityIsLow(kv, 1)).toBe(false);
+    await recordQuality(kv, 1, 'FLAGGED', undefined, NOW);
+    expect(await qualityIsLow(kv, 1)).toBe(true);
+    expect(await qualityIsLow(kv, 2)).toBe(false);
+    // An event that says nothing of the quality keeps the rating, and still brings the limit.
+    await recordQuality(kv, 1, 'THROUGHPUT_UPGRADE', 'TIER_10K', NOW);
+    expect(await qualityIsLow(kv, 1)).toBe(true);
+    expect((await budgetFor(kv, '919800000001', NOW)).limit).toBe(10_000);
+    // A year with no word from Meta is no better rating.
+    now += 365 * 24 * 3_600_000;
+    expect(await qualityIsLow(kv, 1)).toBe(true);
+    for (const better of ['UNFLAGGED', 'UPGRADE', 'DOWNGRADE', 'ONBOARDING']) {
+      await recordQuality(kv, 1, 'FLAGGED', undefined, new Date(now));
+      await recordQuality(kv, 1, better, undefined, new Date(now));
+      expect([better, await qualityIsLow(kv, 1)]).toEqual([better, false]);
+    }
   });
 });

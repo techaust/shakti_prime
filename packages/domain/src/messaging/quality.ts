@@ -1,4 +1,4 @@
-/** A number's quality as Integration Health shows it and `whatsapp.quality_low` reads it. */
+/** A number's quality as Integration Health shows it, the alert reads it and the sends obey it. */
 export type QualityRating = 'green' | 'yellow' | 'red' | 'unknown';
 
 /**

@@ -21,6 +21,7 @@ import {
   recordWhatsAppOptOut,
   readWhatsAppThread,
   recordInboundWhatsApp,
+  recordQuality,
   recordWhatsAppSend,
   sendWhatsAppMessage,
   type KeyValue,
@@ -831,6 +832,58 @@ describe('the messaging worker', () => {
     expect(stopped).toBe(true);
     expect(sent).toEqual([]);
     expect((await messagesOf(threadId)).find((m) => m.id === messageId)?.status).toBe('refused');
+  });
+
+  it('holds an offer while the company’s number is rated Low, and sends it once after a better rating', async () => {
+    const customer = await whatsappCustomer(1);
+    await whatsappHandler(deps())(
+      delivery(one.phoneNumberId, { messages: [text(customer.waId, 'HUMAN')] }),
+      context(),
+    );
+    const [thread] = await threadsOf(customer.waId);
+    const name = `offer_${testTag(12)}`;
+    await asMigrator(
+      (m) => m`insert into whatsapp_templates (id, entity_id, name, label, category, status, created_by)
+        values (${newId()}, 1, ${name}, 'Season offer', 'marketing', 'approved', ${executiveId})`,
+    );
+    const queue = (input: Record<string, unknown>) =>
+      executeCommand(customer.owner, { entityIds: [1] }, sendWhatsAppMessage, {
+        entityId: 1,
+        threadId: thread?.id,
+        ...input,
+      });
+    const offer = await queue({ kind: 'template', templateName: name, templateParams: [] });
+    const reply = await queue({ kind: 'text', body: 'Your engineer visits tomorrow.' });
+    const kv = memoryKeyValue();
+    await recordQuality(kv, 1, 'FLAGGED', undefined, new Date());
+    let n = 0;
+    const { fake, sent } = client(() => {
+      n += 1;
+      return Promise.resolve({ messageId: `wamid.${newId()}.${String(n)}`, waId: undefined });
+    });
+    expect(await sendQueuedMessage(job(offer.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'held',
+      held: 'quality_held',
+    });
+    expect(sent).toEqual([]);
+    // It keeps its place in the chat, waiting to go, and a reply goes meanwhile.
+    const statusOf = async (id: string) =>
+      (await messagesOf(thread?.id ?? '')).find((m) => m.id === id)?.status;
+    expect(await statusOf(offer.id)).toBe('queued');
+    expect(await sendQueuedMessage(job(reply.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'sent',
+    });
+    // Another company's rating holds nothing here.
+    await recordQuality(kv, 1, 'UNFLAGGED', undefined, new Date());
+    await recordQuality(kv, 2, 'FLAGGED', undefined, new Date());
+    expect(await sendQueuedMessage(job(offer.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'sent',
+    });
+    expect(await sendQueuedMessage(job(offer.id), workerDeps(fake, kv))).toMatchObject({
+      status: 'skipped',
+    });
+    expect(sent).toHaveLength(2);
+    expect(await statusOf(offer.id)).toBe('sent');
   });
 
   it('shows a message taken but never answered as not delivered, and the platform’s as sent automatically', async () => {

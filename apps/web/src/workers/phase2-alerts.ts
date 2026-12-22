@@ -4,6 +4,7 @@ import {
   executeQuery,
   istCalendarDate,
   messagingHealth,
+  qualityRating,
   partSpendKey,
   readAlertCounts,
   spendKey,
@@ -13,7 +14,6 @@ import {
 } from '@shakti/domain';
 import { logger } from '../log';
 import type { AlertName, AlertSink } from '../observability/alerts';
-import { qualityRating } from '../observability/whatsapp-quality';
 import { systemWorkersPrincipal } from './events/system-principal';
 
 /**

@@ -14,6 +14,7 @@ import {
   executeQuery,
   budgetFor,
   notifyEvent,
+  qualityIsLow,
   quoteButtonTokens,
   readSendExtras,
   readSendFacts,
@@ -179,10 +180,11 @@ async function tellQuoteSender(job: MessagingSendJob, deps: SendDeps, log: Logge
 /**
  * Checks and sends one queued WhatsApp message (docs/06-api.md §6, design phase2 §6.1) as
  * `system:workers` of its company: the facts through `app.whatsapp_send_facts()`, the portfolio's
- * budget from the key-value store, then `decideSend` in the design's order. A refusal is recorded
+ * budget and the quality of the company's number from the key-value store, then `decideSend` in the
+ * design's order. A refusal is recorded
  * on the message (`messaging.message.record_send`) and is final; a thread over its rate limit
  * throws `rate_limited`, so the queue delivers the message again later; a marketing template over
- * the hold share stays queued (`held`). A message that may go is taken once
+ * the hold share, or of a company whose number is rated Low, stays queued (`held`, with why). A message that may go is taken once
  * (`messaging.message.claim`) and handed to Meta once: a timeout or an error from Meta records it
  * `failed` and it is never sent again, since a timeout does not prove Meta did not deliver it. The
  * claim checks the opt-out again, so a STOP recorded meanwhile is still a refusal.
@@ -191,7 +193,7 @@ async function tellQuoteSender(job: MessagingSendJob, deps: SendDeps, log: Logge
 export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): Promise<Outcome> {
   const log = deps.logger ?? appLogger;
   const scope = { entityIds: [job.entityId], requestId: deps.requestId };
-  const done = (status: 'failed' | 'held' | 'skipped'): Outcome => ({
+  const done = (status: 'failed' | 'skipped'): Outcome => ({
     eventId: job.eventId,
     outcome: 'done',
     status,
@@ -205,7 +207,8 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
   if (facts === null) return done('skipped');
   const now = deps.now();
   const budget = await budgetFor(deps.keyValue, facts.waId, now);
-  const decision = decideSend(facts, budget, now, {
+  const qualityLow = await qualityIsLow(deps.keyValue, job.entityId);
+  const decision = decideSend(facts, { ...budget, qualityLow }, now, {
     ...DEFAULT_SEND_RULES,
     companyNumbers: facts.companyNumbers,
   });
@@ -231,8 +234,12 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
     if (decision.until === 'rate_limited') {
       throw new DomainError('rate_limited', `thread ${facts.threadId} is over its hourly limit`);
     }
-    log.log('info', 'messaging.send_held', { requestId: deps.requestId, messageId: job.messageId });
-    return done('held');
+    log.log('info', 'messaging.send_held', {
+      requestId: deps.requestId,
+      messageId: job.messageId,
+      held: decision.until,
+    });
+    return { eventId: job.eventId, outcome: 'done', status: 'held', held: decision.until };
   }
 
   const client = facts.phoneNumberId === null ? undefined : deps.client(facts.phoneNumberId);

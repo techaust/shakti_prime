@@ -1224,11 +1224,14 @@ export {
   type SendBudget,
   type SendDecision,
   type SendFacts,
+  type SendState,
 } from './messaging/send-checks';
+export { qualityRating, type QualityRating } from './messaging/quality';
 export {
   noteConversation,
   budgetFor,
   messagingHealth,
+  qualityIsLow,
   recordQuality,
   tierLimit,
 } from './messaging/budget';
