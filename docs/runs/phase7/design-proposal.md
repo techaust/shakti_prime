@@ -378,3 +378,48 @@ All lists and counts come from one invented set of 20 projects. An engineer and 
 **Wishes for the kit** (each done meanwhile in `money.css` or `money.js`): More that opens a menu; a dialog with a field for the reason; the toast; a class for words only a screen reader hears; a row whose whole area opens its record; a phone card's amount at the top right; 44 px for tabs, a heading's link and the way back on a phone (43, 22 and 20 px today); chips that do not wrap; the chosen tab scrolled into sight; a date that never breaks over two lines; the Page list naming the parent of a page with `hide` (blank today). Also: an `<aside>` in a page fails axe beside the shell's own (`landmark-unique`), and Home's day line fails `scrollable-region-focusable` on a phone.
 
 **Checked:** in Chromium 1360 px light and dark, and Phone in both, on every one of the 67 pages: axe (WCAG 2.2 A and AA and its best practices) 0 findings, 0 console errors, nothing wider than the phone, no target under 44 px. Each page as each role that opens it (283 views): no dead link, no link to a page closed to that role, at most one main action. Twelve questions answered from start to end, with axe on each dialog and focus on the page's title after it. The listed pages were looked at in light and phone, and the shared layouts in dark. No application code, database or package was touched. Each file of the drawing, the kit's own included, fails `pnpm exec eslint <file>` with `no-undef` (64 in `app.js` and `home.js`, 323 in `money.js`), because `eslint.config.mjs` does not know these browser pages: the lead leaves the folder out of lint or gives it browser globals before the pull request. The skill `web-design-guidelines` was loaded; its rule list is on a site a session may not reach, so its rules were applied from WCAG 2.2 and the design system.
+
+### rest (lane 492, seat 19, in the cloud, 22-12-2026 UTC)
+Branch `design/rest`. Usage: Opus 5.6 at high, seat 19. The skill `web-design-guidelines` was loaded; its rules are on an outside site a builder may not reach, so the design system and WCAG were used.
+
+**The money lane:** `design/money` (commit 40ed83944, read only) drew neither Staff nor Incentives of the menu, so both are here. It did draw a person's own incentives in My work, which I left out; my statement of Arjun Singh has the same figures.
+
+**Drawn**, in `pages/rest.js` and `pages/rest.css`: 46 pages in the Page list, and 77 behind them that a press opens.
+- **Returns and leftovers:** the list, one return decided item by item, going back to a vendor, recording a return, the leftovers, logging them.
+- **Warranty claims:** the list by who has the next move, one claim at each step, turned down, starting one.
+- **Imports:** the list, the seven kinds, the file for each kind, matching, the rows to correct, those that may be there already, done.
+- **Staff:** something missing, everyone, left; a person; adding and changing.
+- **Incentives:** the month, a month to confirm, referral partners, one statement of each.
+- **Talk to Shakti:** before, during, on a weak line, what it wants to do, the rules, after.
+- **Files:** a recording, correcting its words, adding a file, a file that cannot be added.
+
+**Checks**
+- Each of the 123 pages as every role that opens it, at 1360 px and on the phone, light and dark (1,412 looks): no console error, nothing wider than the screen, no target under 44 px on the phone, no more than one main button, no label over 24 characters, no link that leads nowhere or to a screen the role may not open. axe found one thing in that run, on two tabs of the leads import; mended, and those pages run again as each role without a finding.
+- After the last edits, every page once more as its first role, in the four looks (492): no finding of any kind.
+- 61 behaviours by script, over the desktop and the phone, all pass: deciding a return, a replacement, correcting and undoing an import, setting a shift, confirming a month, a talk, adding a file, Escape and focus. All 431 pages of the drawing load without an error.
+- Looked at by eye: all 123 pages in light, in dark and on the phone, as the Executive; pages that differ only by the person or the order, on small contact sheets. The phone in dark was looked at for 12 of them. Other roles were checked by script only.
+- ESLint on the final `rest.js`, through the lock: 275 findings, every one `no-undef` for the names of the kit (known, with the lead). It exits 1 for them. Nothing else.
+
+**The audits' findings**
+- **Answered:** inventory 2, 24, 27, and what `stock` left of 37 and 39; procurement P1, P25 to P30, P32, P45; finance-hr 12, 13 to 15, 17, 18, 31 and 39 for Staff and Incentives, 21 and 22 of its page list; public-knowledge F8, F21, F22, F38, F39, F43, F44.
+- **In part:** F9 (Talk leaves the menu and names its three uses; Ask and the Playbook are other lanes'). finance-hr 28 (Staff has a search and filters, no sorting).
+- **Not drawn:** P31 (who may bring in vendors and stock is the owner's; the Inventory Manager still cannot). finance-hr 33 and 42 (offices and incentive rules are settings). 41 (a failed search is `system`'s).
+
+**New, and marked so in `why`:** a dispatch that can use a leftover; a ready-made file for each kind; correcting or downloading rows; asking about a vendor of the same name; throwing away an import; a person's month on their page; playing a recording from a line.
+
+**Decided here, for the owner to see**
+- An import asks for a company only where the kind belongs to one; vendors, items and PIN codes are for all four.
+- Staff opens on what is missing for HR and the Executive, on the list for a General Manager and a Team Lead.
+- What is not decided on in an import is left out, never added.
+- A commission settled by a credit note is cancelled by a person, with a reason; it is not cancelled by itself.
+- A phone number shows its last four digits only.
+
+**For other lanes and the kit**
+- **Nothing leads to Imports yet:** the settings pages have no entry for it, and More on the leads, customers, vendors, items and stock does not open it (Items opens a dialog of its own). The pages are `imports` and `import-new`.
+- **On a phone nothing opens Talk to Shakti:** the microphone of the top bar is not shown there, and it has no menu entry. It needs a place in the phone's Menu.
+- In Files, my script leads "Add a file" and the row "A good first call" to my pages; `insight` could link them itself.
+- Links to `attendance-month` and to one leave open Attendance and Leave until `design/money` is in; they then lead to its pages by themselves.
+- No play icon in the kit: drawn in my file. A menu, a date field, a select and choice cards are my own, as in `stock`.
+- `no-undef` on every lane's script is with the lead.
+
+**Not done:** no screen reader and no real phone. The picture scripts ran outside the lock, one browser at a time.
