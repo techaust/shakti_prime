@@ -151,3 +151,91 @@ Built in the cloud VM of seat 5, on the early check as accepted.
 - A failed pull request that conflicts with `main` does not fail the look (above).
 
 ## Review
+
+### 22-12-2026, seat 10 (lane 505): first of the two Tier A reviews, the attack on the label
+Reviewed at `740f8a449` (code of `4f5b50133`), Opus 5.6 at high. **Verdict: do not merge yet.** The order of pushes and the label holds against everything I tried, but a change to the checks still reaches `main` unread by five other ways: two I confirmed in the definitions with GitHub's part confirmed or observed (1, 3), two confirmed in the definitions with GitHub's part assumed (2, 4), one plausible (5). Findings 1 and 2 (for a `package.json`) and the address in 8 are on `main` today as well; the slice did not bring them.
+
+**How it was tested.** The step, `CHECKS_PATH`, `MERGE_RULE`, `APPROVED_COMMIT`, `OWN_CHECKS` and `PUSH_JUDGE` were read from the workflow file and run unchanged, with a stand-in `gh` over a real git repository that parses addresses as a web client does and can change the world at any call of a look. A separate check compared the checks files each merge left on `main` with what the head at the label implied. "Seen" below is the step's own summary. No workflow was started, and nothing was written to GitHub but this branch.
+
+| # | Severity | Where (`automerge.yml`) | Finding | Status |
+|---|---|---|---|---|
+| 1 | High | `scripts_at()` and the loop that calls it | A `package.json` in an oddly named folder is compared with another file, so its `scripts` merge with no label | Confirmed, GitHub's side too |
+| 2 | High | `scripts_at()`, `fetch()` in `PUSH_JUDGE` | A checks file or `package.json` turned into a link counts as unchanged; the link's target can then change with no label | Confirmed in the definitions; that GitHub answers a link with its target's text is assumed |
+| 3 | High, the owner's to decide | `APPROVED_COMMIT`, `$added - 60` | A push while the owner reads, more than 60 seconds before the label, counts as read | Confirmed in the definitions; the builder names it as a limit |
+| 4 | High | `approval()`, the events' `--jq` | The label counts whoever added it, a workflow on the branch included | Confirmed in the definitions; that a branch's workflow can add it is assumed |
+| 5 | High if it holds | `BASE_REF=main` in `approval()` | A tag named `main` could stand in for the branch in both comparisons | Plausible |
+| 6 | Medium | the last read of the head in `judge()` | `hold` added, or `checks-ok` taken off, during a look does not stop the merge | Confirmed |
+| 7 | Medium | `fetch()` in `PUSH_JUDGE` | A checks file that answers 404 at all four commits counts as unchanged | Confirmed in the definitions; whether a real name does this on GitHub is plausible |
+| 8 | Medium | the branch's `DELETE` | A branch named `other#x` deletes the branch `other` | Confirmed in the definitions and the real `gh` client |
+| 9 | Low | `compared=` in `judge()` | One pull request that cannot be compared stops the look for all after it | Confirmed in the definitions; GitHub's 404 is assumed |
+
+**1. An oddly named folder.** `scripts_at` puts the path into the address as it is; only `OWN_CHECKS` encodes it.
+- Sequence: a pull request with no label adds `packages/%64b/package.json` with a `postinstall` script; CI passes; a look runs.
+- Seen: `merge | Merged pull request 1.` The same file under `packages/new/` gives `skip: changes the checks (packages/new/package.json (scripts))`. The folders `package.json#x` and `package.json<newline>packages` merge too.
+- GitHub, by GET on this repository: `contents/packages/%64b/package.json` answers with `packages/db/package.json`, and `contents/package.json?x/package.json` and `contents/package.json#x/package.json` with the root `package.json`, so both commits read alike.
+- `packages/*` is a workspace glob, so the folder is a real package, and `release.yml` runs `pnpm install`.
+- Fix: end the loop's own `jq` filter with `| split("/") | map(@uri) | join("/")`, as `judged` does. Tried on a copy: all three wait for the label.
+
+**2. A link in place of the file.** Both readers compare text and never the file's mode.
+- Sequence with no label: pull request 1 makes `packages/db/package.json` a link to a new `manifest.json` with the same text. Seen: `merge`. Pull request 2 changes `manifest.json` to `"test": "true"`. Seen: `merge`. The package's `scripts` on `main` are then `{"test":"true"}`.
+- Sequence after the label: the owner labels a pull request that changes `vitest.config.ts`; a push makes it a link to `src/v.ts` with the same text. Seen: `merge`. Any later change of `src/v.ts` needs no label.
+- The repository holds no link today, in its tree or in the history this clone has, so I could not see GitHub's answer for one.
+- Fix: `changed_between` already has the mode; mark a path whose mode is `120000` on either side, and skip for a person, labelled or not, when it is a checks path or a `package.json`.
+
+**3. A push while the owner reads.**
+- Sequence: the owner opens the pull request at commit 1; commit 2 changes `ci.yml` again; 61 seconds or more after that push the owner adds the label on the page still open. Seen: `merge`, of commit 2.
+- A minute is shorter than reading a change to the checks takes, and the pusher chooses the moment. It needs no trick, and a builder's routine push does it by accident. The documents ask the owner to open the page afresh, which is a habit, not a guard.
+- Fix: the approval names its commit (an owner's review comment holds it, as the builder says; not checked by me). Smaller, and only a mitigation: raise 60 seconds to 15 minutes, at the price of the owner adding the label again after a recent push. **The owner either picks one or accepts the limit in DECISIONS before this goes live.**
+
+**4. Who added the label.** The events carry `actor`, which the step drops.
+- Sequence: a push adds a workflow to the branch that runs on `push` with `pull-requests: write` and labels its own pull request; no person labels anything. Seen, with the event's actor `github-actions[bot]`: `merge`.
+- GitHub's records do tell the two apart: on #350 the owner's `labeled` is by `techaust` and the old workflow's `unlabeled` by `github-actions[bot]`.
+- Fix: read `actor: .actor.login` and answer `lapse` unless the newest `labeled` is by `techaust`. It cannot tell the lead from the owner, who share the account.
+- **What this does not close:** somebody who can push a workflow to a branch may need no label at all. The ruleset asks for no review and for six check names from GitHub Actions (read today), so a branch's own workflow could give those names and merge with its own token. Plausible, not tried, outside this slice. SECURITY should say that the label guards against an unread change by those trusted to push, not against a hostile account.
+
+**5. A tag named `main`.** The rule reads `main` by its commit, but `PUSH_JUDGE` compares with the bare name `main`.
+- Sequence: after the label, push a change to `ci.yml`, then a tag `main` on that commit. If GitHub reads the name as the tag, both comparisons list no file. Seen, with a stand-in that prefers the tag: `merge`. The ruleset covers the default branch only, so it does not refuse such a tag.
+- Which one GitHub prefers I could not find out without pushing a tag.
+- Fix: `BASE_REF=refs/heads/main`. GitHub accepts that form in `compare` (checked by GET).
+
+**6. `hold` or the label's removal during a look.** The last read asks for the head only.
+- Seen, for a labelled pull request with nothing pushed since: `hold` added at any call from the first comparison to the merge itself, and `checks-ok` taken off from the read of the pushes on, are both ignored and it merges. So is a change of base from the read of the pushes on, which (in the stand-in) then merges into that other branch. The window is seconds, longer for a large change.
+- Fix: make the last read the same `gh pr view … --json` as the first and skip when the two differ. Tried: only the merge call itself is left.
+
+**7. A file that is nowhere.** `fetch` takes 404 for "absent", and absent on all four sides is "the same".
+- Sequence: after the label, push `.github/workflows/a<byte FF>.yml`. The tree and the comparison list it with a replacement character, and the contents address for that name finds nothing. Seen: `merge`.
+- Fix: a listed file must exist on at least one side, or the approval lapses; and a name holding U+FFFD waits for a person.
+
+**8. A branch named `other#x`.** git allows the name, and `gh api -X DELETE …/git/refs/heads/other#x` sent `DELETE …/git/refs/heads/other` to a local server.
+- Sequence: a harmless pull request from `victim#x` merges. Seen: `victim` is deleted, which on GitHub closes its pull request, and `victim#x` stays. For `main#x` only the ruleset saves `main`.
+- Fix: encode the branch part by part, as in 1. No case covers it: the suite's stand-in takes addresses as plain text, so 1 passes it too. Give it the parsing of a real address.
+
+**9. One pull request stops the look.** Its branch forced to a commit with no history in common with `main`: the comparison fails, `set -e` ends the step (exit 1, empty summary), and the pull requests after it are not looked at, at every look. Nothing merges wrongly. Fix: say so, set `status=1` and go on to the next.
+
+I tried the fixes of 1, 2, 4, 5, 6, 8 and the name rule of 7 together on a scratch copy: each attack was refused (in 8, the right branch was deleted) and the controls still merged or waited as they should. The copy was not run through the suite, whose stand-in needs `actor` in its events.
+
+**Attacks that failed**
+- Pushes and the label in every order, 0, 1, 2, 30, 59, 60, 61, 62 and 200 seconds apart. Up to 60 seconds before the label lapses, except exactly 60, which counts as read, as the rule says.
+- The label taken off and added again, before and after pushes.
+- A head that moves at any call of a look: changed, changed and forced back, forced, branch deleted and made again, `main` moved, label or base changed.
+- A second whole look inside the first, at any call, although the concurrency group should not allow it.
+- A checks file renamed out of its path (waits), and out and in again with a change (lapses).
+- A merge commit that names `main` as a parent but keeps the branch's older checks: waits without the label, lapses with it. Two merge bases that hide such a revert: the look takes `main` in first, and the next one sees it.
+- A commit dated 1973: no date is read.
+- Base changed and changed back after the label: lapses.
+- 310 files: the checks file is found without the label. 299 files, then more than 300 after the label: lapses.
+- The head branch renamed onto a name used before: lapses (whether GitHub records a rename is assumed; without a record it lapses too).
+- Shell characters in a branch's name: every use is quoted or a `jq` argument (read; the suite's case passes).
+- A random search over 473 such worlds of up to three looks each: 113 merged, 96 of them with the label in force, and none left an unread checks file on `main`. One was flagged and was my own check's fault (it compared the head, not the merge's result); it replays clean. The search does find the hole when the judging, or the lapse on a doubt, is taken out of a copy. It cannot judge the 60 seconds, since it takes the head at the label as read; that is finding 3.
+
+**GitHub's behaviour: confirmed by reading**
+- How `contents` treats `%`, `?`, `#`, a missing file and a missing commit; `compare` with `main`, `heads/main`, `refs/heads/main` and a commit.
+- The label events with their actors; the branch's activity as `push` and `branch_creation`; the ruleset.
+
+**Assumed, not confirmed:** a link answered with its target's text; which of a tag and a branch wins; how a name that is not UTF-8 is listed; a branch's workflow adding a label; the activity's kinds for a force push, a merge, a deletion and a rename; one look at a time through the concurrency group. GitHub's documentation is closed to this session.
+
+**The rest of the slice**
+- `merge-workflows.test.ts` and `merge-evals-gate.test.ts`: 59 passed (59), run by me, on the definitions of the workflow file.
+- Points 3, 4 and 6 are as the report says (read). Point 5's loop ends: a failed pull request level with `main` is skipped. The job's permissions are unchanged, and `pull_request_target` is used nowhere.
+- The document lines match the code. SECURITY and DEPLOY say the label counts whoever added it, which changes with the fix of 4.
+- Not run: the journeys (no sign-in in this session, and the slice changes no screen or journey spec, so there was none to read), `pnpm test:security`, `pnpm build` and the whole-repository checks (the builder's figures, not repeated). Data isolation, definers, commands, money, copy and layout do not apply.
