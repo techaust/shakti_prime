@@ -29,13 +29,13 @@ import {
 } from '../../screens/schedule';
 import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
-import { useStepName } from '../projects/use-step-name';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { AwayPanel } from './away-panel';
 import { CrewsPanel } from './crews-panel';
 import { QueuePanel } from './queue-panel';
 import { SlotDialog } from './slot-dialog';
+import { useVisitStepName } from './use-visit-step-name';
 import { VisitForm, type VisitTarget } from './visit-form';
 
 // The grid and its drag layer (`@dnd-kit/core`), and the map (MapLibre), load only once shown, so
@@ -102,7 +102,7 @@ export function ScheduleScreen({
   now: string;
 }) {
   const t = useTranslations('schedule');
-  const stepName = useStepName();
+  const stepName = useVisitStepName();
   const router = useRouter();
   const [open, setOpen] = useState<BoardSlotDto | undefined>();
   const [visit, setVisit] = useState<VisitTarget | undefined>();
@@ -127,10 +127,10 @@ export function ScheduleScreen({
     router.refresh();
   }
 
-  function slotLabel(s: { projectNo: string; stepKey: string; stepTitle: string | null }) {
+  function slotLabel(s: BoardSlotDto | QueueItemDto) {
     return t('slotLabel', {
       projectNo: s.projectNo,
-      step: stepName({ key: s.stepKey, title: s.stepTitle }),
+      step: stepName(s),
     });
   }
 
@@ -307,6 +307,7 @@ export function ScheduleScreen({
               entityId: state.entityId,
               projectId: item.projectId,
               milestoneId: item.milestoneId,
+              subsidyStage: item.subsidyStage,
               label: slotLabel(item),
             });
           }}

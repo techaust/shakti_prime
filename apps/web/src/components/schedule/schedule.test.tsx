@@ -28,6 +28,7 @@ const slot: BoardSlotDto = {
   id: '01990000-0000-7000-8000-00000000c503',
   projectId: '01990000-0000-7000-8000-00000000c504',
   milestoneId: '01990000-0000-7000-8000-00000000c505',
+  subsidyStage: null,
   projectNo: 'PRJ/0001',
   stepKey: 'survey',
   stepTitle: null,
@@ -186,6 +187,7 @@ describe('the queue', () => {
               projectId: slot.projectId,
               projectNo: 'PRJ/0001',
               milestoneId: slot.milestoneId,
+              subsidyStage: null,
               stepKey: 'survey',
               stepTitle: null,
               customerName: null,
@@ -200,6 +202,32 @@ describe('the queue', () => {
     expect(html).toContain('aria-label="Book a visit for PRJ/0001"');
     expect(html).toContain('Site survey');
     expect(html).toContain('Customer not shown');
+  });
+
+  it('names the subsidy stage a PM Surya Ghar project waits at, as its Subsidy tab does', () => {
+    const html = render(
+      <QueuePanel
+        entityId={1}
+        queue={{
+          items: [
+            {
+              projectId: slot.projectId,
+              projectNo: 'PRJ/0003',
+              milestoneId: null,
+              subsidyStage: 'qc',
+              stepKey: 'qc',
+              stepTitle: null,
+              customerName: null,
+              village: null,
+              waitingSince: at('2026-11-20T10:00'),
+            },
+          ],
+        }}
+        onBook={() => undefined}
+      />,
+    );
+    expect(html).toContain('aria-label="Book a visit for PRJ/0003"');
+    expect(html).toContain('Quality check');
   });
 });
 

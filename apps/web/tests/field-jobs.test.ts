@@ -24,6 +24,7 @@ import {
   tierId,
 } from '@shakti/db/testing';
 import {
+  bookVisit,
   deliverDispatch,
   executeCommand,
   executeQuery,
@@ -100,6 +101,7 @@ async function removeRows(): Promise<void> {
       await tx`delete from qc_inspections where project_id in (${projects})`;
       await tx`delete from checklists where step_key = ${STEP}`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
+      await tx`delete from subsidy_applications where project_id in (${projects})`;
       await tx`delete from dispatches where sales_order_id in (${orders})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
@@ -519,6 +521,58 @@ describe('the pull of the F3 collections', () => {
     const { status, body } = await pullOnce(colleague, cursor);
     expect(status).toBe(400);
     expect(ErrorEnvelope.parse(body).error.details?.reason).toBe('cursor_expired');
+  });
+
+  it('a PM Surya Ghar visit reaches the engineer on it only, by its stage, and is recorded done from the phone', async () => {
+    const engineer = await phone('field_engineer');
+    const colleague = await phone('field_engineer');
+    const elsewhere = await phone('field_engineer', OTHER);
+    const job = await makeJob([]);
+    // The visit's project follows the subsidy flow, so it has stages and no steps.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from project_milestones where project_id = ${job.id}`;
+        await tx`update projects set segment = 'residential_rooftop', scheme = 'pm_surya_ghar',
+                                     flow = 'surya_ghar' where id = ${job.id}`;
+        await tx`insert into subsidy_applications (id, entity_id, project_id, created_by)
+          values (${nextId()}, ${E}, ${job.id}, ${office.id})`;
+      }),
+    );
+    const start = Date.now() + 2 * 3_600_000;
+    const booked = await executeCommand(office, {}, bookVisit, {
+      entityId: E,
+      projectId: job.id,
+      subsidyStage: 'survey',
+      engineerId: engineer.principal.id,
+      startsAt: new Date(start).toISOString(),
+      endsAt: new Date(start + 3_600_000).toISOString(),
+    });
+
+    const { changes } = await pullAll(engineer);
+    const record = changes.find((c) => c.id === booked.id);
+    expect(record).toMatchObject({
+      collection: 'schedule_slots',
+      record: { projectId: job.id, milestoneId: null, subsidyStage: 'survey', state: 'confirmed' },
+    });
+    expect(ids(changes, 'projects')).toEqual([job.id]);
+    for (const other of [colleague, elsewhere]) {
+      const theirs = (await pullAll(other)).changes;
+      expect(ids(theirs, 'schedule_slots')).not.toContain(booked.id);
+      expect(ids(theirs, 'projects')).not.toContain(job.id);
+    }
+
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set starts_at = now() - interval '1 hour', ends_at = now()
+                  where id = ${booked.id}`;
+      }),
+    );
+    const results = await pushed(engineer, [
+      command('projects.slot.done', booked.id, { entityId: E, slotId: booked.id }),
+    ]);
+    expect(results).toMatchObject([{ outcome: 'applied' }]);
   });
 });
 

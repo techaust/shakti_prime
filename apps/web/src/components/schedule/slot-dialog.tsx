@@ -18,11 +18,11 @@ import { useState, type SyntheticEvent } from 'react';
 import { cancelSlot, checkScheduleVisit, confirmSlot, doneSlot } from '../../actions/schedule';
 import { formatDate } from '../../screens/format';
 import { istTime, SLOT_STATE_TONE } from '../../screens/schedule';
-import { useStepName } from '../projects/use-step-name';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import { ConflictList } from './conflict-list';
+import { useVisitStepName } from './use-visit-step-name';
 
 type Asking = 'confirm' | 'cancel' | 'done' | undefined;
 
@@ -55,7 +55,7 @@ export function SlotDialog({
   const t = useTranslations('schedule.slot');
   const states = useTranslations('schedule.states');
   const common = useTranslations('common');
-  const stepName = useStepName();
+  const stepName = useVisitStepName();
   const [asking, setAsking] = useState<Asking>();
   const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>();
   const [reasonMissing, setReasonMissing] = useState(false);
@@ -122,7 +122,7 @@ export function SlotDialog({
     }
   }
 
-  const step = stepName({ key: slot.stepKey, title: slot.stepTitle });
+  const step = stepName(slot);
   const asksText = asking === 'cancel' || asking === 'done' || (conflicts?.length ?? 0) > 0;
   return (
     <Dialog

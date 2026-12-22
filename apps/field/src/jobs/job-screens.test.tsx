@@ -120,6 +120,35 @@ describe('the Today screen', () => {
     COLD_START_MS,
   );
 
+  it(
+    'names the subsidy stage of a PM Surya Ghar visit, whose project has no steps',
+    async () => {
+      const office = fakeOffice();
+      const projectId = officeId();
+      office.put('projects', projectId, {
+        ...projectRecord(officeId()),
+        segment: 'residential_rooftop',
+        scheme: 'pm_surya_ghar',
+        flow: 'surya_ghar',
+      });
+      office.put(
+        'schedule_slots',
+        officeId(),
+        slotRecord(projectId, null, new Date(office.now()).toISOString(), {
+          subsidyStage: 'net_metering',
+        }),
+      );
+      const engine = await synced(office);
+      await render(
+        <SyncEngineProvider value={engine}>
+          <TodayScreen onOpenJob={() => undefined} now={() => new Date(office.now())} />
+        </SyncEngineProvider>,
+      );
+      expect(await screen.findByText(t('jobs.stageNames.net_metering'))).toBeTruthy();
+    },
+    COLD_START_MS,
+  );
+
   it('says nothing is planned when the phone holds no job, and keeps F1’s words', async () => {
     const engine = await synced(fakeOffice());
     await render(

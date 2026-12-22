@@ -318,6 +318,12 @@
     "checklistButton": "Checklist: {step}",
     "materialButton": "Material",
     "signatureButton": "Customer's signature",
+    "stageNames": {
+      "survey": "Survey",
+      "installation": "Installation",
+      "qc": "Quality check",
+      "net_metering": "Net meter"
+    },
     "stepNames": {
       "survey": "Survey",
       "dispatch": "Dispatch",

@@ -3,6 +3,7 @@ import {
   type DraftProjectDto,
   type Principal,
   type ProjectDto,
+  type ScheduleSlotDto,
   type SubsidyFlowDto,
 } from '@shakti/contracts';
 import {
@@ -29,6 +30,14 @@ import { assignProject } from '../../src/commands/projects/assign-project';
 import { createProject, draftProject } from '../../src/commands/projects/create-project';
 import { cancelProject } from '../../src/commands/projects/move-project';
 import {
+  cancelSlot,
+  confirmSlot,
+  doneSlot,
+  moveSlot,
+  proposeSlot,
+} from '../../src/commands/projects/schedule-slots';
+import { bookVisit } from '../../src/commands/projects/visit-book';
+import {
   approveSubsidyFeasibility,
   approveSubsidyRegistration,
   cancelSubsidy,
@@ -52,6 +61,7 @@ import {
 } from '../../src/commands/projects/subsidy-gates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readProject } from '../../src/queries/projects/project-dto';
+import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
 import {
   getSubsidyFlow,
   listSubsidyQueue,
@@ -96,6 +106,7 @@ async function removeRows(): Promise<void> {
       await tx`set local session_replication_role = replica`;
       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
+      await tx`delete from schedule_slots where project_id in (${projects})`;
       await tx`delete from subsidy_gate_events where project_id in (${projects})`;
       await tx`delete from subsidy_gates where project_id in (${projects})`;
       await tx`delete from subsidy_applications where project_id in (${projects})`;
@@ -871,5 +882,213 @@ describe('the Subsidy tab and the approvals waiting', () => {
         listSubsidyQueue(context, { entityId: E }),
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('visits to a PM Surya Ghar project, which has stages in place of steps', () => {
+  // A day far ahead, in IST; each test books its own engineer, so no visit meets another's.
+  const DAY = '2097-05-13';
+  const at = (time: string) => new Date(`${DAY}T${time}:00+05:30`).toISOString();
+  const visit = (
+    projectId: string,
+    engineerId: string,
+    subsidyStage: string | null,
+    from = '10:00',
+    to = '12:00',
+  ) => ({
+    entityId: E,
+    projectId,
+    subsidyStage,
+    engineerId,
+    startsAt: at(from),
+    endsAt: at(to),
+  });
+  const newEngineer = async (): Promise<Principal> => {
+    const user = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+      name: 'subsidy visit engineer',
+    });
+    return principalFor('field_engineer', [E], { id: user.id });
+  };
+  const waiting = async (projectId: string) => {
+    const queue = await asPrincipal(manager, (context) => scheduleQueue(context, { entityId: E }));
+    return queue.items.filter((i) => i.projectId === projectId);
+  };
+  /** Puts a flow at a stage, as the migrator: the flow's own moves are tested above. */
+  const stageAt = (projectId: string, stage: string) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update subsidy_applications set state = ${stage}, state_changed_at = now()
+                  where project_id = ${projectId}`;
+      }),
+    );
+
+  it('waits for its survey visit, is booked with the customer told, shows on the board and leaves the queue', async () => {
+    const projectId = await drafted(await makeOrder());
+    const surveyor = await newEngineer();
+    expect(await waiting(projectId)).toMatchObject([
+      { milestoneId: null, subsidyStage: 'survey', stepKey: 'survey', stepTitle: null },
+    ]);
+
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      bookVisit,
+      visit(projectId, surveyor.id, 'survey'),
+    );
+    expect(booked).toMatchObject({
+      state: 'confirmed',
+      milestoneId: null,
+      subsidyStage: 'survey',
+      engineerId: surveyor.id,
+    });
+    expect(await eventsOf(booked.id)).toEqual(['projects.visit.booked']);
+    expect(await waiting(projectId)).toEqual([]);
+
+    const board = await asPrincipal(manager, (context) =>
+      scheduleBoard(context, { entityId: E, firstDay: DAY, days: 1 }),
+    );
+    expect(board.slots.filter((s) => s.projectId === projectId)).toMatchObject([
+      { id: booked.id, milestoneId: null, subsidyStage: 'survey', stepKey: 'survey' },
+    ]);
+    // The engineer on it is put on the project, as for any visit.
+    expect(await flowOf(surveyor, projectId)).toMatchObject({ stage: 'survey' });
+    // The audit row of the proposal says which stage it is for.
+    const audits = await asMigrator(
+      (m) => m<{ after: Record<string, unknown> }[]>`
+        select after_json as after from audit_logs
+         where aggregate_type = 'schedule_slot' and aggregate_id = ${booked.id}
+           and action = 'projects.slot.propose'`,
+    );
+    expect(audits).toMatchObject([{ after: { projectId, subsidyStage: 'survey' } }]);
+  });
+
+  it('never books a person twice: a clash with a step visit or another stage visit needs a reason', async () => {
+    const first = await drafted(await makeOrder());
+    const second = await drafted(await makeOrder());
+    const busy = await newEngineer();
+    await run(manager, bookVisit, visit(first, busy.id, 'survey'));
+    expect(
+      await failure(manager, bookVisit, visit(second, busy.id, 'survey', '11:00', '13:00')),
+    ).toMatchObject({ code: 'conflict', reason: 'schedule_conflict' });
+  });
+
+  it('the installation, the quality check and the net meter wait in turn; a paper stage waits for no visit', async () => {
+    const projectId = await drafted(await makeOrder());
+    for (const [stage, waits] of [
+      ['load_enhancement', false],
+      ['portal_registration', false],
+      ['feasibility', false],
+      ['agreement', false],
+      ['material', false],
+      ['installation', true],
+      ['qc', true],
+      ['net_metering', true],
+      ['dbt_tracking', false],
+    ] as const) {
+      await stageAt(projectId, stage);
+      expect({ stage, waiting: (await waiting(projectId)).map((w) => w.subsidyStage) }).toEqual({
+        stage,
+        waiting: waits ? [stage] : [],
+      });
+    }
+  });
+
+  it('a visit is proposed, moved, confirmed, done and cancelled as any other, by the right people', async () => {
+    const projectId = await drafted(await makeOrder());
+    const fitter = await newEngineer();
+    const proposed = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(projectId, fitter.id, 'installation'),
+    );
+    expect(proposed).toMatchObject({ state: 'proposed', subsidyStage: 'installation' });
+    const slot = { entityId: E, slotId: proposed.id };
+    await run(manager, moveSlot, {
+      ...slot,
+      engineerId: fitter.id,
+      startsAt: at('14:00'),
+      endsAt: at('16:00'),
+    });
+    await run(manager, confirmSlot, slot);
+    // It has started: only the engineer on it, never a stranger, records it done.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set starts_at = now() - interval '1 hour', ends_at = now()
+                  where id = ${proposed.id}`;
+      }),
+    );
+    expect(await failure(strangerEngineer, doneSlot, slot)).toMatchObject({ code: 'not_found' });
+    expect(await run<ScheduleSlotDto>(fitter, doneSlot, slot)).toMatchObject({
+      state: 'done',
+      subsidyStage: 'installation',
+      doneBy: fitter.id,
+    });
+    // Done, it moved no stage: the flow's own commands do.
+    expect((await flowOf(manager, projectId)).stage).toBe('survey');
+
+    const off = await run<ScheduleSlotDto>(manager, bookVisit, visit(projectId, fitter.id, 'qc'));
+    await run(manager, cancelSlot, { entityId: E, slotId: off.id, reason: 'subsidy suite' });
+    expect(await eventsOf(off.id)).toEqual(['projects.visit.booked', 'projects.visit.cancelled']);
+  });
+
+  it('refuses a stage already passed, a flow ended or on a standard project, no stage, and both', async () => {
+    const projectId = await drafted(await makeOrder());
+    const standard = await drafted(await makeOrder({ scheme: 'none' }));
+    const surveyor = await newEngineer();
+    const survey = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(projectId, surveyor.id, 'survey'),
+    );
+    await stageAt(projectId, 'portal_registration');
+    for (const refused of [
+      await failure(
+        manager,
+        proposeSlot,
+        visit(projectId, surveyor.id, 'survey', '15:00', '16:00'),
+      ),
+      // Proposed while the survey was open, confirmed after it was finished.
+      await failure(manager, confirmSlot, { entityId: E, slotId: survey.id }),
+    ]) {
+      expect(refused).toMatchObject({ code: 'conflict', reason: 'slot_step_closed' });
+    }
+    expect(
+      await failure(manager, proposeSlot, visit(standard, surveyor.id, 'survey')),
+    ).toMatchObject({ code: 'not_found', reason: 'milestone_missing' });
+    expect(await failure(manager, proposeSlot, visit(projectId, surveyor.id, null))).toMatchObject({
+      code: 'validation_failed',
+    });
+    expect(
+      await failure(manager, proposeSlot, {
+        ...visit(projectId, surveyor.id, 'qc'),
+        milestoneId: projectId,
+      }),
+    ).toMatchObject({ code: 'validation_failed' });
+    expect(
+      await failure(manager, proposeSlot, visit(projectId, surveyor.id, 'feasibility')),
+    ).toMatchObject({ code: 'validation_failed' });
+
+    await run(manager, cancelSubsidy, { entityId: E, projectId, reason: 'subsidy suite' });
+    expect(await waiting(projectId)).toEqual([]);
+    expect(await failure(manager, proposeSlot, visit(projectId, surveyor.id, 'qc'))).toMatchObject({
+      code: 'conflict',
+      reason: 'slot_project_not_active',
+    });
+  });
+
+  it('is refused to an engineer and for a request of another company, whose queue never shows it', async () => {
+    const projectId = await drafted(await makeOrder());
+    const input = visit(projectId, engineer.id, 'survey');
+    expect(await failure(engineer, bookVisit, input)).toMatchObject({ code: 'forbidden' });
+    expect(await failure(otherManager, bookVisit, input)).toMatchObject({ code: 'forbidden' });
+    expect(await failure(otherManager, bookVisit, { ...input, entityId: OTHER })).toMatchObject({
+      code: 'not_found',
+      reason: 'milestone_missing',
+    });
+    const theirs = await asPrincipal(otherManager, (context) =>
+      scheduleQueue(context, { entityId: OTHER }),
+    );
+    expect(theirs.items.map((i) => i.projectId)).not.toContain(projectId);
   });
 });

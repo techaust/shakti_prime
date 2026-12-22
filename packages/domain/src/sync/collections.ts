@@ -479,7 +479,8 @@ const scheduleSlots: SyncCollectionSpec = {
                     s.starts_at - ${WORKSHOP_DEFAULTS.field.visitDaysAhead} * interval '1 day') as since,
            greatest(s.updated_at, s.confirmed_at,
                     s.starts_at - ${WORKSHOP_DEFAULTS.field.visitDaysAhead} * interval '1 day') as changed_at,
-           s.entity_id::int as entity_id, s.project_id, s.milestone_id, s.engineer_id, s.crew_id,
+           s.entity_id::int as entity_id, s.project_id, s.milestone_id, s.subsidy_stage,
+           s.engineer_id, s.crew_id,
            ${isoText(sql`s.starts_at`)} as starts_at, ${isoText(sql`s.ends_at`)} as ends_at,
            s.travel_min::int as travel_min, s.state, ${isoText(sql`s.done_at`)} as done_at
       from public.schedule_slots s
@@ -502,7 +503,8 @@ const scheduleSlots: SyncCollectionSpec = {
       rows.map((r) => ({
         entityId: r.entity_id,
         projectId: r.project_id,
-        milestoneId: r.milestone_id,
+        milestoneId: text(r.milestone_id),
+        subsidyStage: text(r.subsidy_stage),
         engineerId: text(r.engineer_id),
         crewId: text(r.crew_id),
         startsAt: r.starts_at,

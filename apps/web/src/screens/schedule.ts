@@ -7,6 +7,7 @@ import type {
   ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
+  SubsidyVisitStage,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
@@ -289,13 +290,14 @@ export function visitStep(
   return reason === '' ? 'askReason' : 'saveWithReason';
 }
 
-/** What the visit form books: a step of a project (a new visit), or a visit to move. */
+/** What the visit form books: a step or subsidy stage of a project (a new visit), or a visit to move. */
 export type VisitTarget =
   | {
       mode: 'propose';
       entityId: number;
       projectId: string;
-      milestoneId: string;
+      milestoneId: string | null;
+      subsidyStage: SubsidyVisitStage | null;
       /** The project and step, as the dialog's title names them. */
       label: string;
     }
@@ -345,6 +347,7 @@ export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason
         entityId: target.entityId,
         projectId: target.projectId,
         milestoneId: target.milestoneId,
+        subsidyStage: target.subsidyStage,
         ...visit,
         overrideReason,
       }
