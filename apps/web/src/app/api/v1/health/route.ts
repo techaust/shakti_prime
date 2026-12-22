@@ -1,4 +1,5 @@
 import { HealthResponse } from '@shakti/contracts';
+import { apiJson } from '../../../../api-failure';
 import { builtCommit } from '../../../../build-commit';
 
 export const dynamic = 'force-dynamic';
@@ -21,5 +22,5 @@ export function GET(): Response {
     time: new Date().toISOString(),
     commit: deployedCommit(),
   });
-  return Response.json(body, { headers: { 'cache-control': 'no-store' } });
+  return apiJson(body, { headers: { 'cache-control': 'no-store' } });
 }

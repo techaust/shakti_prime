@@ -61,7 +61,8 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expect(form.getByText('Give a reason to book over the clash')).toBeVisible();
     await form.getByLabel('Why book it anyway').fill('The customer can only meet in the morning');
     await expectNoAxeViolations(page);
-    await snap(page, 'schedule-visit-clash', { element: form });
+    // A fixed screen, so where the dialog sits does not follow the length of the page behind it.
+    await snap(page, 'schedule-visit-clash', { element: form, screenHeight: 1400 });
     await form.getByRole('button', { name: 'Propose anyway' }).click();
     await expect(page.getByText('Visit proposed. Confirm it to book it.')).toBeVisible();
 

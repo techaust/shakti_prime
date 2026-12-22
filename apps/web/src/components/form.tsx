@@ -60,7 +60,7 @@ export function useFormFeedback(state: object): {
 }
 
 /** The catalogue sentence for a field the browser finds invalid (AUDIT L34). */
-function validityMessage(
+export function validityMessage(
   input: HTMLInputElement,
   t: ReturnType<typeof useTranslations<'fields'>>,
 ): string {

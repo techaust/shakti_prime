@@ -2,6 +2,7 @@ import { newId, type Principal } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadUserGrants } from '../../src/auth/user-grants';
 import { requireEnv } from '../../src/env';
 import {
   asMigrator,
@@ -127,7 +128,14 @@ describe('the application role and the identity tables', () => {
         )) as unknown as { id: string }[];
         return rows.length;
       });
-    expect(await revoke(principalFor('tele_caller_cc', [1], { id: user.id }))).toBe(0);
+    // The person may end their own session only as signed out by them (SR1-L1,
+    // `sessions_end_own`); any other reason breaks the policy's check.
+    await expect(revoke(principalFor('tele_caller_cc', [1], { id: user.id }))).rejects.toSatisfy(
+      (e: unknown) =>
+        e instanceof Error &&
+        e.cause instanceof Error &&
+        e.cause.message.includes('row-level security policy'),
+    );
     expect(await revoke(principalFor('general_manager', [1, 2]))).toBe(0);
     expect(await revoke(principalFor('executive'))).toBe(1);
   });
@@ -350,6 +358,29 @@ describe('the application role and the identity tables', () => {
       'theme',
       'two_factor_enabled',
     ]);
+  });
+
+  // SR1-L8: inside a request the definer answers for the caller only, whatever the caller holds.
+  it("app.user_grants() refuses a request asking for another person's grants", async () => {
+    const refused = (e: unknown) =>
+      e instanceof Error &&
+      e.cause instanceof Error &&
+      e.cause.message.includes('a request may read only its own grants');
+    await expect(
+      asPrincipal(principalFor('executive'), ({ tx }) =>
+        tx.execute(sql`select * from app.user_grants(${user.id}::uuid)`),
+      ),
+    ).rejects.toSatisfy(refused);
+    const own = (await asPrincipal(principalFor('accounts', [1], { id: user.id }), ({ tx }) =>
+      tx.execute(sql`select entity_id from app.user_grants(${user.id}::uuid)`),
+    )) as unknown as { entity_id: number }[];
+    expect(new Set(own.map((r) => r.entity_id))).toEqual(new Set([1, 2]));
+  });
+
+  it('app.user_grants() still answers sign-in, which runs before any request context', async () => {
+    const rows = await loadUserGrants(user.id);
+    expect(rows.length).toBeGreaterThan(2);
+    expect(rows[0]).toMatchObject({ email: user.email, status: 'active' });
   });
 
   it('app.user_grants() drops a role held in an archived entity', async () => {

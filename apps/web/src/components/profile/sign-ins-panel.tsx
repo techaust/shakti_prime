@@ -1,0 +1,163 @@
+'use client';
+
+import type { OwnPhoneDto, OwnSessionDto, OwnSignInsDto } from '@shakti/contracts';
+import { Button, StatusBadge } from '@shakti/ui';
+import dynamic from 'next/dynamic';
+import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { momentValues } from '../date-time';
+import { useDeviceName } from '../users/device-name';
+import type { Ending } from './sign-out-form';
+
+/**
+ * The dialog loads on first use: the profile carries none of its code, nor the dialog's and the
+ * toasts' libraries, until a Sign out is pressed (as the shell's menus and toasts load late).
+ */
+const SignOutDialog = dynamic(() => import('./sign-out-form').then((m) => m.SignOutDialog));
+
+/**
+ * The person's own live sign-ins (SR1-L1): browsers newest first, this one marked and kept (the
+ * profile menu's Sign out ends it), then field app phones. Sign out opens a dialog that asks for
+ * the current password; the row goes once the server has signed the device out.
+ */
+export function SignInsPanel({ initial }: { initial: OwnSignInsDto }) {
+  const t = useTranslations('profile.signIns');
+  const deviceName = useDeviceName();
+  const [sessions, setSessions] = useState(initial.sessions);
+  const [phones, setPhones] = useState(initial.phones);
+  const [ending, setEnding] = useState<Ending | undefined>();
+  const others = sessions.filter((s) => !s.current);
+
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <h3 className="text-sm font-semibold">{t('websiteHeading')}</h3>
+        <ul className="flex flex-col gap-3">
+          {sessions.map((s) => (
+            <SessionRow
+              key={s.id}
+              session={s}
+              device={deviceName(s.userAgent)}
+              onSignOut={(device) => {
+                setEnding({ kind: 'session', id: s.id, device });
+              }}
+            />
+          ))}
+        </ul>
+        {others.length === 0 ? (
+          <p className="text-text-muted text-sm">{t('noOtherSessions')}</p>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-3">
+        <h3 className="text-sm font-semibold">{t('phonesHeading')}</h3>
+        {phones.length === 0 ? (
+          <p className="text-text-muted text-sm">{t('noPhones')}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {phones.map((p) => (
+              <PhoneRow
+                key={p.id}
+                phone={p}
+                onSignOut={(device) => {
+                  setEnding({ kind: 'phone', id: p.id, device });
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+      {ending === undefined ? null : (
+        <SignOutDialog
+          key={`${ending.kind}:${ending.id}`}
+          ending={ending}
+          onClose={() => {
+            setEnding(undefined);
+          }}
+          onDone={() => {
+            if (ending.kind === 'session') {
+              setSessions((all) => all.filter((s) => s.id !== ending.id));
+            } else {
+              setPhones((all) => all.filter((p) => p.id !== ending.id));
+            }
+            setEnding(undefined);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function SessionRow({
+  session,
+  device,
+  onSignOut,
+}: {
+  session: OwnSessionDto;
+  device: string;
+  onSignOut: (device: string) => void;
+}) {
+  const t = useTranslations('profile.signIns');
+  return (
+    <li className="border-border flex flex-col gap-2 rounded-lg border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">{device}</span>
+        {session.current ? <StatusBadge tone="info">{t('thisDevice')}</StatusBadge> : null}
+      </div>
+      <div className="text-text-muted flex flex-col gap-1 text-sm">
+        <p>{t.rich('started', momentValues(session.createdAt))}</p>
+        {session.lastSeenAt === null ? null : (
+          <p>{t.rich('lastSeen', momentValues(session.lastSeenAt))}</p>
+        )}
+        {session.ipAddress === null ? null : (
+          <p className="break-all">{t('address', { address: session.ipAddress })}</p>
+        )}
+      </div>
+      {session.current ? null : (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          aria-label={t('signOutLabel', { device })}
+          onClick={() => {
+            onSignOut(device);
+          }}
+        >
+          {t('signOut')}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+function PhoneRow({
+  phone,
+  onSignOut,
+}: {
+  phone: OwnPhoneDto;
+  onSignOut: (device: string) => void;
+}) {
+  const t = useTranslations('profile.signIns');
+  const device = phone.name ?? t('phone');
+  return (
+    <li className="border-border flex flex-col gap-2 rounded-lg border p-4">
+      <span className="font-medium">{device}</span>
+      <div className="text-text-muted flex flex-col gap-1 text-sm">
+        <p>{t.rich('started', momentValues(phone.signedInAt))}</p>
+        {phone.lastSeenAt === null ? null : (
+          <p>{t.rich('lastUsed', momentValues(phone.lastSeenAt))}</p>
+        )}
+      </div>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        aria-label={t('signOutLabel', { device })}
+        onClick={() => {
+          onSignOut(device);
+        }}
+      >
+        {t('signOut')}
+      </Button>
+    </li>
+  );
+}

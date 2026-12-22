@@ -5,6 +5,7 @@ import { ownPresence } from '../../../../actions/handover';
 import { ChangePasswordForm } from '../../../../components/auth/home-forms';
 import { DialPhoneSection } from '../../../../components/profile/dial-phone-section';
 import { PresenceForm } from '../../../../components/profile/presence-form';
+import { SignInsSection } from '../../../../components/profile/sign-ins-section';
 import { Page } from '../../../../components/shell/page';
 import { ContrastSwitch, ThemeSwitch } from '../../../../components/theme';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
@@ -17,7 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The person's own settings, from the profile menu: the theme, the higher contrast (both kept on
- * the profile, so they follow the person to every device) and the password change.
+ * the profile, so they follow the person to every device), the password change and where the
+ * person is signed in (SR1-L1).
  */
 export default async function ProfilePage() {
   // Everyone who is signed in has a profile; it is reached from the profile menu, not the menu.
@@ -61,6 +63,7 @@ export default async function ProfilePage() {
       >
         <ChangePasswordForm />
       </section>
+      <SignInsSection />
     </Page>
   );
 }
