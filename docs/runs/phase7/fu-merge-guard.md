@@ -5,9 +5,9 @@
 | Branch | `fix/fu-merge-guard` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what decides that a change to the checks may merge |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 5 (lane 452), Opus 5.6 at high |
-| State | early check: points 1 to 3 built |
-| Next step | the lead reads the diff and gives a lane with the note continue (points 4 to 7) |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 5 (lanes 452 and 474), Opus 5.6 at high |
+| State | built: points 1 to 6 and the tested-commit point; point 7 left as documented |
+| Next step | the review lane, twice (Tier A) |
 
 ## Brief
 **The guard is dead.** `checks-ok-lapse.yml` takes the owner's `checks-ok` label off when a later push changes the checks. It runs on `pull_request_target`, which GitHub refuses by default on public repositories: every run since 03-12-2026 ends in `startup_failure` (its page says so: "GitHub restricts `pull_request_target` on public repositories by default"). `automerge.yml` trusts the label alone, so a commit pushed after the owner's approval can merge a change to the checks that the owner never read. Merge this slice before every other follow-up that changes the checks. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -105,5 +105,49 @@ The permissions are what GitHub's `X-Accepted-GitHub-Permissions` header answere
 **Assumptions**
 - The minute before the label is my number: of the seven pull requests whose records I read in full, the shortest wait between a push and the owner's label was 81 seconds (#426).
 - The approval is judged before `main` is taken in and before the live evals start too, not only before a merge, so a lapsed label is seen a CI run earlier.
+
+### 22-12-2026, seat 5 (lane 474): done, points 4 to 7 and the tested commit
+Built in the cloud VM of seat 5, on the early check as accepted.
+
+**What was built** (all in `.github/workflows/automerge.yml`)
+- **Everything the rule reads of a change comes from the tested commit** (the lead's added point). The changed files are the difference between two commits' own trees (`GET /git/trees/{commit}?recursive=1`, the tested commit and its merge base with `main`), in place of the pull request's own list; the `scripts`, the commits behind and the live evals' run were by commit already. A renamed file counts under both names. The list has no 300-file limit; a tree GitHub cuts short waits for the owner, as a cut list did.
+  - The head is read again after everything is judged and before anything is done. When it moved, the look skips, says so and leaves the label alone.
+  - The merge and the taking in of `main` stay bound to the tested commit (`--match-head-commit`, `expected_head_sha`).
+  - Two gaps closed on the way: a `package.json` that could be read at neither commit counted as unchanged and now waits for the owner; and a list of a thousand files or more no longer has to fit in one shell argument, which would have stopped the look for every pull request.
+- **Point 4:** when `gh pr merge` fails, the pull request is read up to five times over some seconds. Merged at the tested commit: the branch is deleted and CI started on `main`. Otherwise the run fails and says so, touching neither. A branch that cannot be deleted no longer keeps CI from starting on `main`.
+- **Point 5:** a failed pull request goes through the same rule, with one line more: behind `main`, it takes `main` in; level with it, it is skipped. The loop ends there, since the new commit holds the `main` it was tested with, and only a later move of `main` starts it again. `hold`, a missing or lapsed `checks-ok`, a fork, a draft or a major bump stop it first. When `main` conflicts with it, the summary says so and the look does not fail, since its red CI run has told its author already.
+- **Point 6:** the schedule is every 30 minutes, at 7 and 37 past. A test holds the three triggers as they were.
+- **Point 7: not built; the lead's step stays as documented.** I could not establish that the workflow's token may re-run a held run:
+  - `gh run rerun --help` names no permission. GitHub's documentation repository is refused by this session's `gh`, and I did not go round that.
+  - This repository's own runs show no re-run by the workflow: the held run #51055271852 has attempt 1 `action_required` by `github-actions[bot]` and attempt 2 by `techaust`, and each re-run in the last 500 runs was started by `techaust`.
+  - From memory, unverified: the call needs *Actions* write, which the token has, but GitHub holds these runs for a person so that a workflow does not start itself. Only a live try would settle it, which the brief rules out.
+- **Documents:** `CLAUDE.md`, TESTING §6 and slice-integration §8 say all this. `docs/10-status.md`'s lines on the merge workflow and the lapse workflow are the lead's to close.
+
+**Tests** (on the definitions read from the workflow file, `gh` a stand-in)
+- `merge-workflows.test.ts`: 51 cases, 15 more than at the early check. Six are on what a look reads: the two force pushes inside one look (the pull request's own list shows a harmless file and its head is the tested one at each read, yet the checks file is found, and that list is never asked for), the head moved during the look, a cut list or an unreadable `package.json`, scripts, deleted and renamed checks files, and thousands of files. Three are on a merge that answers with an error, four on a failed CI run, one on the triggers, and one was split off.
+- `merge-evals-gate.test.ts`: 8 cases, given the rule's two new inputs.
+- Twelve faults put in one at a time, the old way of listing files among them, each failed at least one case.
+
+**Checked against GitHub, reading only** (nothing started or changed)
+- The tree comparison gave exactly GitHub's own list for six pull requests (#433, #422, #397 with 118 files, #405, #438, #350), in about 1.2 seconds each.
+- The whole step was run on the five open pull requests with each change to GitHub printed in place of made: #441 not open (it had merged), #438 would take `main` in, #431 a major bump waits, #428 and #402 wait for `checks-ok`.
+
+**Checks on the final code**
+- `eslint --max-warnings 0 apps/web/src` and `pnpm format:check`: clean. `pnpm typecheck`: 12 successful, 12 total.
+- `pnpm --filter web test`: test files 229 passed (229), tests 1783 passed | 1 skipped (1784).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page is within its budget (137 pages).
+- `check-doc-links.py`: the one orphan of the early check, this run file.
+- Not run: `pnpm test:security` and journeys (no schema, command, query, suite or screen touched); `EXPLAIN` does not apply.
+
+**Not verified:** the workflow has not run on GitHub, and takes effect once merged.
+
+**For the lead**
+- With 48 looks a day, a standing failure turns a run red every 30 minutes, not twice a day: a held `pull_request` run whose merge GitHub refuses, or a green pull request that cannot take `main` in. GitHub refuses that whenever `main` changed a workflow file, so **once this pull request merges, every other open pull request that would otherwise merge fails each look, until the lead takes `main` into it by hand** or puts it on `hold`.
+- #438 (the React Native bump known to fail) will now take a full CI run at each move of `main`. `hold` stops it.
+- This pull request is still merged by the old workflow, on the label alone: push nothing after the owner's label.
+
+**Assumptions**
+- A merge GitHub refuses fails the run at its end, where it used to stop the look at once, so the other pull requests are still looked at.
+- A failed pull request that conflicts with `main` does not fail the look (above).
 
 ## Review
