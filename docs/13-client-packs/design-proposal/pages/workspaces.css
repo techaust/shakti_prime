@@ -107,7 +107,7 @@
 .workspaces-unit{display:none}
 .workspaces-load{display:grid;grid-template-columns:minmax(60px,1fr) auto;gap:10px;align-items:center;min-width:170px}
 .workspaces-own .workspaces-thread{min-height:0}.workspaces-own .workspaces-msgs{padding-top:0}
-@container app (max-width:1180px){.workspaces-lead .two-col{grid-template-columns:minmax(0,1fr)}.workspaces-outs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container app (max-width:1180px){.workspaces-work{grid-template-columns:232px minmax(0,1fr);gap:24px}.workspaces-side .workspaces-switch a{padding:0 6px;white-space:nowrap}.workspaces-lead .ph{flex-wrap:wrap;gap:12px}.workspaces-lead .ph>div:first-child{flex:1 0 100%}.workspaces-card .workspaces-cardfoot{flex-wrap:wrap}.workspaces-lead .two-col{grid-template-columns:minmax(0,1fr)}.workspaces-outs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container app (max-width:760px){
 .workspaces-work,.workspaces-chat{display:block}.workspaces-side{display:none}.workspaces-kbd,.workspaces-keys{display:none}
 .workspaces-fold{display:block;margin:-4px 0 16px;border:1px solid var(--border);border-radius:var(--r-panel)}.workspaces-fold summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;cursor:pointer}.workspaces-fold summary::-webkit-details-marker{display:none}.workspaces-fold summary b{font-weight:600}.workspaces-fold summary span{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.workspaces-fold[open] summary .i{transform:rotate(180deg)}.workspaces-fold>div{padding:0 12px 10px}
