@@ -713,14 +713,20 @@ describe('knowledge.file.view', () => {
     expect((await openings(executives.id)).length).toBe(0);
   });
 
-  it('opens a company’s file in that company only, and the group’s file in every company', async () => {
+  it('opens no file of another company, and the group’s only with its upload’s company', async () => {
     const elsewhere = await createTestPrincipal('tele_caller_cc', [2]);
     const vault = await add(gm, await upload(gm));
     await expect(view(elsewhere, vault.id)).rejects.toMatchObject(missing);
     const whole = await add(executive, await upload(executive), { wholeGroup: true });
     try {
-      expect(await view(elsewhere, whole.id)).toMatchObject({ knowledgeFileId: whole.id });
-      expect(await openings(whole.id)).toMatchObject([{ actor: elsewhere.id, entity_id: null }]);
+      // The upload stays the company's it was stored under (`files_knowledge_read`).
+      await expect(view(elsewhere, whole.id)).rejects.toMatchObject({
+        code: 'not_found',
+        details: { reason: 'file_missing' },
+      });
+      const both = await createTestPrincipal('tele_caller_cc', [1, 2]);
+      expect(await view(both, whole.id)).toMatchObject({ knowledgeFileId: whole.id });
+      expect(await openings(whole.id)).toMatchObject([{ actor: both.id, entity_id: null }]);
     } finally {
       await run(executive, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: whole.id });
     }

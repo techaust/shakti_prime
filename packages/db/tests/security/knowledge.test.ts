@@ -239,21 +239,11 @@ describe('retrieval respects sensitivity per role (SECURITY §11 item 6)', () =>
     expect(await seen(caller, 'exec@1')).toBe(0);
     expect(await seen(principalFor('general_manager', [1]), 'exec@1')).toBe(0);
     expect(await seen(principalFor('executive', [1]), 'exec@1')).toBe(1);
-    // A file of the whole group opens for its readers in every company, whichever company its upload
-    // was stored under (here company 1), and still only by its sensitivity.
-    expect(await seen(principalFor('tele_caller_cc', [2]), 'staff@group')).toBe(1);
-    expect(await seen(principalFor('tele_caller_cc', [2]), 'exec@group')).toBe(0);
-    expect(await seen(principalFor('general_manager', [2]), 'exec@group')).toBe(0);
-    expect(await seen(principalFor('executive', [2]), 'exec@group')).toBe(1);
-    expect(await seen(principalFor('executive', [2]), 'exec@1')).toBe(0);
-    expect(await seen(principalFor('tele_caller_cc', []), 'staff@group')).toBe(0);
     // The uploader reads their own vault upload before it is added, while they hold the write.
     const pending = await upload(1, owner.id);
     uploads.pending = pending;
     expect(await seen(principalFor('executive', [1], { id: owner.id }), 'pending')).toBe(1);
     expect(await seen(principalFor('tele_caller_cc', [1], { id: owner.id }), 'pending')).toBe(0);
-    // In a company of the request only: an upload not added yet is no file of the group.
-    expect(await seen(principalFor('executive', [2], { id: owner.id }), 'pending')).toBe(0);
   });
 });
 

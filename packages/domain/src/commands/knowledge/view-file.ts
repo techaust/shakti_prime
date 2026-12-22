@@ -19,7 +19,8 @@ const missing = (id: string) =>
  * short-lived address for the upload. An archived file, which left Knowledge, opens only for a
  * holder of `knowledge.vault.write`: a file tagged for the wrong people is archived and added
  * again, and its old address must open nothing for them. An upload still in its checks, or refused
- * by them, does not open.
+ * by them, does not open; nor does a file of the whole group in a request without the company its
+ * upload is stored under, whose row that request may not read (`files_knowledge_read`).
  */
 export const viewKnowledgeFile = defineCommand({
   name: 'knowledge.file.view',
