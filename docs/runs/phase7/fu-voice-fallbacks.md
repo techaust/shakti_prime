@@ -64,7 +64,8 @@ Built: the schema, migrations, commands, queries and worker of points 3 and 4, w
 
 **Checks**
 - Unit tests: contracts 377 passed; web 1,748 passed, 1 skipped. Domain and db each failed one test first (`refusal-coverage.test.ts`: no wrong-company case it could find for the new commands; `data-docs.test.ts`: a stale dictionary). I added the cases and regenerated the dictionary; the reruns are pending.
-- `pnpm test:security`, `typecheck`, lint: final runs pending.
+- `pnpm test:security` on a fresh database: db 3,565 passed (`fail-closed.test.ts` among them); domain and web are running.
+- `typecheck`, lint: final runs pending.
 
 **Plans** (`EXPLAIN (ANALYZE, BUFFERS)`, local, the definer's query as its owner)
 - Voice spend, with 8,000 sessions added in a transaction rolled back: index scan on `voice_sessions_started_idx`, 660 rows of the month, 0.63 ms.
