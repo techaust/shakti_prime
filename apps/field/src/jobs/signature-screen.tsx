@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 import type { Position } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
+import { useDraft } from '../capture/drafts';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
@@ -94,33 +95,54 @@ export function SignaturePad({
   );
 }
 
-/**
- * The customer's signature at handover (docs/03-roadmap-appendix/phase4.md §8.4): the customer
- * signs on the pad with a finger, the person types their name, and Accept keeps the signature as a
- * PNG on the phone with its place and time, recorded on the job's handover step once sent. A new
- * signature stands for display at the office, and every one is kept. Works offline.
- */
-export function SignatureScreen({
-  projectId,
-  owner,
-  onBack,
-  capture = deviceCapture,
-  files = devicePhotoFiles,
-}: {
+/** A signature drawn and a name typed, before Accept. */
+interface SignatureDraft {
+  strokes: readonly Stroke[];
+  name: string;
+}
+const NOTHING_SIGNED: SignatureDraft = { strokes: [], name: '' };
+
+interface SignatureProps {
   projectId: string;
   owner: string;
   onBack: () => void;
   capture?: Capture;
   files?: PhotoFiles;
-}) {
+}
+
+/**
+ * The customer's signature at handover (docs/03-roadmap-appendix/phase4.md §8.4): the customer
+ * signs on the pad with a finger, the person types their name, and Accept keeps the signature as a
+ * PNG on the phone with its place and time, recorded on the job's handover step once sent. A new
+ * signature stands for display at the office, and every one is kept. Works offline. Each job has a
+ * pad and a name of its own (the router keeps this screen for every job), kept for it until Accept.
+ */
+export function SignatureScreen(props: SignatureProps) {
+  return <JobSignature key={props.projectId} {...props} />;
+}
+
+function JobSignature({
+  projectId,
+  owner,
+  onBack,
+  capture = deviceCapture,
+  files = devicePhotoFiles,
+}: SignatureProps) {
   const engine = useSyncEngine();
   const [version, setVersion] = useState(0);
   const records = useJobRecords(engine, owner, version);
   const project = records.projects.find((p) => p.id === projectId);
   const handover = stepsOf(records, projectId).find((s) => s.key === 'handover');
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const draft = useDraft(engine, 'signature', projectId, NOTHING_SIGNED);
+  const { strokes, name } = draft.value;
+  const { change } = draft;
+  const draw = useCallback(
+    (drawn: Stroke[]) => {
+      change((now) => ({ ...now, strokes: drawn }));
+    },
+    [change],
+  );
   const [pad, setPad] = useState({ width: 0, height: PAD_HEIGHT });
-  const [name, setName] = useState('');
   const [problem, setProblem] = useState<'needsInk' | 'needsName' | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [position, setPosition] = useState<Position | undefined>(undefined);
@@ -133,6 +155,14 @@ export function SignatureScreen({
     return (
       <Screen title={t('signature.title')}>
         <Body>{t('signature.noHandover')}</Body>
+        <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      </Screen>
+    );
+  }
+
+  if (!draft.ready) {
+    return (
+      <Screen title={t('signature.title')}>
         <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       </Screen>
     );
@@ -161,8 +191,7 @@ export function SignatureScreen({
       owner,
     })
       .then(() => {
-        setStrokes([]);
-        setName('');
+        draft.clear();
         setVersion((v) => v + 1);
       })
       .finally(() => {
@@ -174,15 +203,22 @@ export function SignatureScreen({
     <Screen title={t('signature.title')}>
       <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       <Body muted>{t('signature.intro')}</Body>
-      <SignaturePad strokes={strokes} onChange={setStrokes} onSize={setPad} />
+      <SignaturePad strokes={strokes} onChange={draw} onSize={setPad} />
       <Button
         variant="secondary"
         label={t('signature.clear')}
         onPress={() => {
-          setStrokes([]);
+          draw([]);
         }}
       />
-      <Field label={t('signature.name')} value={name} onChangeText={setName} maxLength={120} />
+      <Field
+        label={t('signature.name')}
+        value={name}
+        onChangeText={(typed) => {
+          change((now) => ({ ...now, name: typed }));
+        }}
+        maxLength={120}
+      />
       <PositionLine position={position} />
       {problem === undefined ? null : <Notice>{t(`signature.${problem}`)}</Notice>}
       <Button label={t('signature.accept')} pending={saving} onPress={accept} />

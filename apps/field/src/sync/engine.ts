@@ -16,6 +16,7 @@ import { PHOTO_MISSING, type ApiResult } from '../auth/api';
 import type { PhotoFiles } from '../jobs/photo-files';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { SYNC_TABLES } from './schema';
+import { separateSurveyIds } from './survey-ids';
 import { uuidv7 } from './uuid';
 
 /**
@@ -133,8 +134,8 @@ const RETRY_LATER = new Set([
 
 const CURSOR_KEY = 'sync.cursor';
 const SEQ_KEY = 'sync.outboxSeq';
-const LAST_SYNC_KEY = 'sync.lastSyncedAt';
-const OWNER_KEY = 'sync.owner';
+export const LAST_SYNC_KEY = 'sync.lastSyncedAt';
+export const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
@@ -607,6 +608,7 @@ export function createSyncEngine(
   }
 
   async function push(): Promise<{ sent: number } | SyncOutcome> {
+    await separateSurveyIds(database, owner, { recordId: () => uuidv7(now()), key: randomUUID });
     let sent = 0;
     const tried = new Set<string>();
     for (let round = 0; round < 1_000; round += 1) {
@@ -678,6 +680,8 @@ export function createSyncEngine(
 
   return {
     database,
+    /** Whose work the store holds (`EngineOptions.owner`), or empty when no one was named. */
+    owner,
     getStatus: (): SyncStatus => status,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);

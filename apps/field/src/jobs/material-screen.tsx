@@ -12,21 +12,25 @@ import { Card, PositionLine } from './parts';
 /** A quantity as people read it: `2.000` → `2`, `1.500` → `1.5`. */
 const plain = (qty: string) => String(Number(qty));
 
+interface MaterialProps {
+  projectId: string;
+  onBack: () => void;
+  capture?: Capture;
+}
+
 /**
  * The material of a job (docs/03-roadmap-appendix/phase4.md §8.4, §14): each delivery for the job
  * that has left the store, with its challan, vehicle and driver's name, and what was sent on it with
  * the serial numbers, never a value or a cost. For a delivery on the way, Record arrival takes the
- * photo of the material at the site (`inventory.dispatch.arrive`); it works offline.
+ * photo of the material at the site (`inventory.dispatch.arrive`); it works offline. Each job has
+ * a screen of its own (the router keeps this one for every job), so a camera left open for one
+ * job's delivery never records it under another.
  */
-export function MaterialScreen({
-  projectId,
-  onBack,
-  capture = deviceCapture,
-}: {
-  projectId: string;
-  onBack: () => void;
-  capture?: Capture;
-}) {
+export function MaterialScreen(props: MaterialProps) {
+  return <JobMaterial key={props.projectId} {...props} />;
+}
+
+function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialProps) {
   const engine = useSyncEngine();
   const [version, setVersion] = useState(0);
   const records = useJobRecords(engine, undefined, version);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { Position } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
+import { useDraft } from '../capture/drafts';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
@@ -15,32 +16,42 @@ import { stepName } from './today-screen';
 /** The most photos one photo item takes (`QC_PHOTOS_PER_ITEM_MAX`). */
 const PHOTOS_PER_ITEM = 5;
 
+/** A checklist being filled: the choices and photos, and the numbers and words as typed. */
+interface ChecklistDraft {
+  answers: Record<string, ChecklistAnswer>;
+  typed: Record<string, string>;
+}
+const NOTHING_ANSWERED: ChecklistDraft = { answers: {}, typed: {} };
+
+interface ChecklistProps {
+  projectId: string;
+  stepKey: string;
+  onBack: () => void;
+  capture?: Capture;
+}
+
 /**
  * A step's checklist (J6's, docs/03-roadmap-appendix/phase4.md §7.3 and §8.4): each item answered
  * as its kind asks (yes or no, a number within its bounds, a few words, one to five photos taken
  * here with their place and time), then sent for sign-off with J6's `projects.qc.submit`. The
  * inspections of the step show their state and a turn-down's reason; sign-off stays on the
- * website. Works offline: the photos wait on the phone and go with the checklist.
+ * website. Works offline: the photos wait on the phone and go with the checklist. Each job's step
+ * has a form of its own (the router keeps this screen for every job), and what is answered and not
+ * sent yet is kept for it.
  */
-export function ChecklistScreen({
-  projectId,
-  stepKey,
-  onBack,
-  capture = deviceCapture,
-}: {
-  projectId: string;
-  stepKey: string;
-  onBack: () => void;
-  capture?: Capture;
-}) {
+export function ChecklistScreen(props: ChecklistProps) {
+  return <StepChecklist key={`${props.projectId}:${props.stepKey}`} {...props} />;
+}
+
+function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: ChecklistProps) {
   const engine = useSyncEngine();
   const [version, setVersion] = useState(0);
   const records = useJobRecords(engine, undefined, version);
   const project = records.projects.find((p) => p.id === projectId);
   const step = stepsOf(records, projectId).find((s) => s.key === stepKey);
   const checklist = checklistOf(records, projectId, stepKey);
-  const [answers, setAnswers] = useState<Record<string, ChecklistAnswer>>({});
-  const [typed, setTyped] = useState<Record<string, string>>({});
+  const draft = useDraft(engine, `checklist:${stepKey}`, projectId, NOTHING_ANSWERED);
+  const { answers, typed } = draft.value;
   const [camera, setCamera] = useState<string | undefined>(undefined);
   const [position, setPosition] = useState<Position | undefined>(undefined);
   const [problem, setProblem] = useState(false);
@@ -55,6 +66,13 @@ export function ChecklistScreen({
     return (
       <Screen title={title}>
         <Body>{t('checklist.none')}</Body>
+        <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      </Screen>
+    );
+  }
+  if (!draft.ready) {
+    return (
+      <Screen title={title}>
         <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       </Screen>
     );
@@ -83,9 +101,10 @@ export function ChecklistScreen({
               position,
               at: capture.now().toISOString(),
             }).then((local) => {
-              setAnswers((now) => {
-                const taken = now[key];
-                return { ...now, [key]: [...(Array.isArray(taken) ? taken : []), local] };
+              draft.change((now) => {
+                const taken = now.answers[key];
+                const photos = [...(Array.isArray(taken) ? taken : []), local];
+                return { ...now, answers: { ...now.answers, [key]: photos } };
               });
             });
           }}
@@ -139,6 +158,7 @@ export function ChecklistScreen({
       checklistId: checklist.checklistId,
       answers: out,
     }).then(() => {
+      draft.clear();
       setSent(true);
       setVersion((v) => v + 1);
     });
@@ -170,7 +190,10 @@ export function ChecklistScreen({
                       label={t(value ? 'checklist.yes' : 'checklist.no')}
                       selected={answers[item.key] === value}
                       onPress={() => {
-                        setAnswers((now) => ({ ...now, [item.key]: value }));
+                        draft.change((now) => ({
+                          ...now,
+                          answers: { ...now.answers, [item.key]: value },
+                        }));
                       }}
                     />
                   ))}
@@ -218,7 +241,10 @@ export function ChecklistScreen({
                 value={typed[item.key] ?? ''}
                 {...(item.kind === 'number' ? { keyboardType: 'decimal-pad' as const } : {})}
                 onChangeText={(value) => {
-                  setTyped((now) => ({ ...now, [item.key]: value }));
+                  draft.change((now) => ({
+                    ...now,
+                    typed: { ...now.typed, [item.key]: value },
+                  }));
                 }}
               />
             );

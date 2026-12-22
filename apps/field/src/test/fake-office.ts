@@ -428,6 +428,11 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         if (found !== undefined && found.record.state !== 'open') {
           return { ...base, status: 'conflict', reason: 'state_changed', server: found.record };
         }
+        // A survey's id is the office's primary key: another job's survey under it is refused for
+        // now (`concurrent_change`), however often it is sent.
+        if (found === undefined && records.has(String(input.surveyId))) {
+          return refused('conflict', 'concurrent_change');
+        }
         const id = found?.id ?? String(input.surveyId);
         const answers = { ...((found?.record.answers ?? {}) as Record<string, unknown>) };
         const sent = (input.answers ?? {}) as Record<string, unknown>;

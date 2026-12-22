@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { Position, TakenPhoto } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
+import { useDraft } from '../capture/drafts';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
@@ -42,29 +43,36 @@ function numberOf(typed: string): number | undefined {
   return typed.trim() === '' || !Number.isFinite(value) ? undefined : value;
 }
 
+/** The answers typed and not saved, by field. */
+type SurveyDraft = Record<string, string>;
+const NOTHING_TYPED: SurveyDraft = {};
+
+interface SurveyProps {
+  projectId: string;
+  onBack: () => void;
+  capture?: Capture;
+}
+
 /**
  * The site survey (docs/03-roadmap-appendix/phase4.md §8.4): the sizing inputs of the job's kind,
  * answered field by field and kept on the phone, the remarks, the photos of the site with where
  * and when each was taken (one may count as J3's site photo), and Submit once every field is
  * answered. Each save names only the fields the person changed, so two phones' answers merge at
- * the office field by field. All of it works offline.
+ * the office field by field. All of it works offline. Each job has a form of its own (the router
+ * keeps this screen for every job), and what is typed and not saved is kept for it.
  */
-export function SurveyScreen({
-  projectId,
-  onBack,
-  capture = deviceCapture,
-}: {
-  projectId: string;
-  onBack: () => void;
-  capture?: Capture;
-}) {
+export function SurveyScreen(props: SurveyProps) {
+  return <JobSurvey key={props.projectId} {...props} />;
+}
+
+function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) {
   const engine = useSyncEngine();
   const [version, setVersion] = useState(0);
   const records = useJobRecords(engine, undefined, version);
   const project = records.projects.find((p) => p.id === projectId);
   const survey = localSurvey(records, projectId);
-  const [typed, setTyped] = useState<Record<string, string>>({});
-  const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+  const draft = useDraft(engine, 'survey', projectId, NOTHING_TYPED);
+  const typed = draft.value;
   const [notice, setNotice] = useState<string | undefined>(undefined);
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [camera, setCamera] = useState(false);
@@ -87,30 +95,32 @@ export function SurveyScreen({
       </Screen>
     );
   }
+  if (!draft.ready) {
+    return (
+      <Screen title={t('survey.title')}>
+        <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
+      </Screen>
+    );
+  }
   const after = (message?: string) => {
     setVersion((v) => v + 1);
     setNotice(message);
   };
   const shown = (field: string): string => {
-    const typedNow = typed[field];
+    const typedNow = closed ? undefined : typed[field];
     if (typedNow !== undefined) return typedNow;
     const answer = survey.answers[field];
     return typeof answer === 'string' || typeof answer === 'number' ? String(answer) : '';
   };
   const set = (field: string, value: string) => {
-    setTyped((now) => ({ ...now, [field]: value }));
-    setEdited((now) => new Set([...now, field]));
+    draft.change((now) => ({ ...now, [field]: value }));
     setProblem(undefined);
   };
 
-  const save = () => {
-    if (edited.size === 0) {
-      setProblem(t('survey.nothingChanged'));
-      return;
-    }
+  /** What was typed as the survey keeps it, or undefined when a box says it is no number. */
+  const typedAnswers = (): Record<string, unknown> | undefined => {
     const answers: Record<string, unknown> = {};
-    for (const field of edited) {
-      const value = typed[field] ?? '';
+    for (const [field, value] of Object.entries(typed)) {
       if (field === 'remarks' || CHOICES[field] !== undefined) {
         if (value.trim() !== '') answers[field] = value.trim();
         continue;
@@ -118,29 +128,51 @@ export function SurveyScreen({
       const number = numberOf(value);
       if (number === undefined) {
         setProblem(t('survey.numberInvalid', { field: label(field) }));
-        return;
+        return undefined;
       }
       answers[field] = number;
     }
-    const named = Object.keys(answers);
-    if (named.length === 0) {
-      setProblem(t('survey.nothingChanged'));
-      return;
-    }
-    void saveSurveyAnswers(engine, {
+    return answers;
+  };
+  const keep = async (answers: Record<string, unknown>) => {
+    const saved = typed;
+    await saveSurveyAnswers(engine, {
       entityId: project.entityId,
       projectId,
       surveyId,
       answers,
-      edited: named,
-    }).then(() => {
-      setTyped({});
-      setEdited(new Set());
+      edited: Object.keys(answers),
+    });
+    // What was typed again while it was being kept stays typed.
+    draft.change((now) => {
+      const left = Object.entries(now).filter(([field, value]) => saved[field] !== value);
+      return left.length === 0 ? undefined : Object.fromEntries(left);
+    });
+  };
+  const save = () => {
+    const answers = typedAnswers();
+    if (answers === undefined) return;
+    if (Object.keys(answers).length === 0) {
+      setProblem(t('survey.nothingChanged'));
+      return;
+    }
+    void keep(answers).then(() => {
       after(t('survey.saved'));
     });
   };
 
-  const missing = SURVEY_FIELDS[survey.kind].filter((f) => survey.answers[f] === undefined);
+  const missing = SURVEY_FIELDS[survey.kind].filter((f) => shown(f).trim() === '');
+  /** What is typed goes with the survey: once submitted, it could no longer be saved. */
+  const submit = () => {
+    if (missing.length > 0) return;
+    const answers = typedAnswers();
+    if (answers === undefined) return;
+    void (async () => {
+      if (Object.keys(answers).length > 0) await keep(answers);
+      await submitSurvey(engine, { entityId: project.entityId, projectId, surveyId });
+      after();
+    })();
+  };
 
   if (camera) {
     return (
@@ -269,19 +301,7 @@ export function SurveyScreen({
           ) : (
             <Body muted>{t('survey.missing', { fields: missing.map(label).join(', ') })}</Body>
           )}
-          <Button
-            label={t('survey.submit')}
-            onPress={() => {
-              if (missing.length > 0 || survey.id === null) return;
-              void submitSurvey(engine, {
-                entityId: project.entityId,
-                projectId,
-                surveyId: survey.id,
-              }).then(() => {
-                after();
-              });
-            }}
-          />
+          <Button label={t('survey.submit')} onPress={submit} />
         </>
       )}
     </Screen>
