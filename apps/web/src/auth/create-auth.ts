@@ -335,11 +335,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
     const verifiedFirst = (await deps.keyValue.get(verifiedCodeKey(userId, code))) !== null;
     if (
       verifiedFirst &&
-      (await deps.keyValue.setIfAbsent(
-        `totp-reused-mail:${userId}`,
-        '1',
-        REUSED_CODE_MAIL_SECONDS,
-      ))
+      (await deps.keyValue.setIfAbsent(`totp-reused-mail:${userId}`, '1', REUSED_CODE_MAIL_SECONDS))
     ) {
       await notifyAccountChange(userId, 'authenticatorCodeReused');
     }
@@ -907,7 +903,10 @@ const fieldAppSecondFactorPlugin = {
       }
       const user = await ctx.context.internalAdapter.findUserById(userId);
       if ((user as { twoFactorEnabled?: unknown } | null)?.twoFactorEnabled !== true) {
-        throw new APIError('BAD_REQUEST', { message: 'no authenticator app', code: 'TOTP_NOT_ENABLED' });
+        throw new APIError('BAD_REQUEST', {
+          message: 'no authenticator app',
+          code: 'TOTP_NOT_ENABLED',
+        });
       }
       const cookie = ctx.context.createAuthCookie('two_factor', {
         maxAge: SECOND_FACTOR_STEP_SECONDS,

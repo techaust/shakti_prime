@@ -17,6 +17,7 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import {
+  createSignInGuard,
   executeCommand,
   executeQuery,
   fieldAppProfile,
@@ -27,6 +28,7 @@ import {
   resetTwoFactor,
   resolvePrincipalFromGrants,
   revokeMobileDevice,
+  SIGN_IN_ACCOUNT_CAP,
   setFeatureFlag,
   setUserRoles,
   suspendUser,
@@ -42,6 +44,7 @@ import {
   MOBILE_AUTH_CAPS,
   mobileRefreshRoute,
   mobileRevokeRoute,
+  mobileSecondFactorRoute,
   mobileTokenRoute,
   type MobileRouteDeps,
 } from '../src/auth/mobile-routes';
@@ -199,6 +202,7 @@ async function enrolAuthenticator(user: { email: string }) {
   });
   if (enrol.method !== 'totp') throw new Error('expected a totp enrolment');
   const secret = new URL(enrol.totpURI).searchParams.get('secret') ?? '';
+  const backupCodes = enrol.backupCodes;
   const intoStep = Date.now() % 30_000;
   if (intoStep > 27_000) await new Promise((done) => setTimeout(done, 30_100 - intoStep));
   const verified = await auth.api.verifyTOTP({
@@ -206,14 +210,14 @@ async function enrolAuthenticator(user: { email: string }) {
     headers: web,
     returnHeaders: true,
   });
-  return { secret, before, issued: verified.headers };
+  return { secret, backupCodes, before, issued: verified.headers };
 }
 
 /** An Executive with an authenticator app; answers the secret for making codes. */
 async function enrolledExecutive() {
   const user = await person([{ entityId: 1, roleKey: 'executive' }]);
-  const { secret } = await enrolAuthenticator(user);
-  return { user, secret };
+  const { secret, backupCodes } = await enrolAuthenticator(user);
+  return { user, secret, backupCodes };
 }
 
 function post(path: string, body: unknown, headers: Record<string, string> = {}): Request {
@@ -265,6 +269,27 @@ const refresh = (refreshToken: string, deviceId: string, headers: Record<string,
     deps(),
   );
 
+/** Every code a phone sent in this file, to look for in the logs and the audit trail. */
+const codesSent: string[] = [];
+
+/** SR1-M1: the code (or a backup code) given again with the phone's refresh token. */
+const secondFactor = (
+  refreshToken: string,
+  deviceId: string,
+  code: { totpCode: string } | { backupCode: string },
+  headers: Record<string, string> = {},
+) => {
+  codesSent.push('totpCode' in code ? code.totpCode : code.backupCode);
+  return mobileSecondFactorRoute(
+    post(
+      '/auth/mobile/second-factor',
+      { refreshToken, deviceId, appVersion: APP, ...code },
+      headers,
+    ),
+    deps(),
+  );
+};
+
 const bearer = (accessToken: string, headers: Record<string, string> = {}) => ({
   authorization: `Bearer ${accessToken}`,
   ...headers,
@@ -308,6 +333,61 @@ async function phoneRow(userId: string, deviceId: string) {
   return row;
 }
 
+/** An Executive with an authenticator app, signed in on a new phone with a code. */
+async function executiveOnPhone() {
+  const { user, secret, backupCodes } = await enrolledExecutive();
+  const phone = device();
+  const code = totpCode(secret, new Date());
+  codesSent.push(code);
+  const tokens = await pair(
+    await mobileTokenRoute(
+      post('/auth/mobile/token', {
+        email: user.email,
+        password: PASSWORD,
+        totpCode: code,
+        device: phone,
+      }),
+      deps(),
+    ),
+  );
+  return { user, secret, backupCodes, phone, tokens, signInCode: code };
+}
+
+/** Dates the phone's last code back to `at` (null: never, as a phone signed in before SR1-M1). */
+async function codeDue(userId: string, deviceId: string, at: Date | null = null) {
+  await asMigrator(
+    (m) => m`update mobile_devices set second_factor_at = ${at}
+              where user_id = ${userId} and device_id = ${deviceId}`,
+  );
+}
+
+async function secondFactorAt(userId: string, deviceId: string): Promise<Date | null> {
+  const [row] = await asMigrator(
+    (m) => m<{ at: Date | null }[]>`select second_factor_at as at from mobile_devices
+              where user_id = ${userId} and device_id = ${deviceId}`,
+  );
+  return row?.at ?? null;
+}
+
+/**
+ * The audit rows of the code checks, Better Auth's own and the phone's route, after the first
+ * `from` (those of the enrolment and the sign-in, which `codeRowsSoFar` counts).
+ */
+async function codeRows(userId: string, from = 0) {
+  const rows = await asMigrator(
+    (m) => m<
+      { command: string; outcome: string; error_code: string | null; input_json: unknown }[]
+    >`
+      select command, outcome, error_code, input_json from audit_logs
+       where actor_principal_id = ${userId}
+         and command in ('auth.two_factor.verify', 'auth.mobile.second_factor')
+       order by created_at, id`,
+  );
+  return rows.slice(from);
+}
+
+const codeRowsSoFar = async (userId: string) => (await codeRows(userId)).length;
+
 describe('a body that does not say it is JSON (SR1-L9)', () => {
   /** The 415 answer, and that it is an attachment like every API answer. */
   async function notJson(response: Response) {
@@ -349,6 +429,26 @@ describe('a body that does not say it is JSON (SR1-L9)', () => {
       ),
     ).toEqual(NOT_JSON);
     await pair(await refresh(tokens.refreshToken, phone.deviceId));
+  });
+
+  it('POST /auth/mobile/second-factor answers 415, checking no code and rotating nothing', async () => {
+    const { user, phone, tokens, secret } = await executiveOnPhone();
+    await codeDue(user.id, phone.deviceId);
+    const before = await codeRowsSoFar(user.id);
+    expect(
+      await notJson(
+        await secondFactor(
+          tokens.refreshToken,
+          phone.deviceId,
+          { totpCode: totpCode(secret, new Date(Date.now() + 30_000)) },
+          { 'content-type': 'text/plain' },
+        ),
+      ),
+    ).toEqual(NOT_JSON);
+    expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({
+      hash: refreshTokenHash(tokens.refreshToken),
+    });
+    expect(await codeRows(user.id, before)).toEqual([]);
   });
 
   it('POST /auth/mobile/revoke answers 415 and leaves the phone signed in', async () => {
@@ -963,6 +1063,201 @@ describe('people who share one installation', () => {
   });
 });
 
+describe('the authenticator code again on the phone, every 12 hours (SR1-M1)', () => {
+  const HOUR = 3_600_000;
+
+  it('asks at once on a phone signed in before the rule, and 12 hours after the last code, rotating nothing', async () => {
+    const { user, phone, tokens, secret } = await executiveOnPhone();
+    expect(await secondFactorAt(user.id, phone.deviceId)).toEqual(clock);
+    const before = await codeRowsSoFar(user.id);
+
+    // Signed in before this rule: no code recorded on the phone.
+    await codeDue(user.id, phone.deviceId);
+    const due = { status: 401, code: 'unauthorized', reason: 'second_factor_due' };
+    expect(await reasonOf(await refresh(tokens.refreshToken, phone.deviceId))).toEqual(due);
+    // The token is not spent: asked again, the same answer, never reuse; the access token goes on.
+    expect(await reasonOf(await refresh(tokens.refreshToken, phone.deviceId))).toEqual(due);
+    expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({
+      hash: refreshTokenHash(tokens.refreshToken),
+      revoked_at: null,
+    });
+    expect((await me(tokens.accessToken)).status).toBe(200);
+
+    // A code 12 hours old is due too; one a minute younger is not.
+    await codeDue(user.id, phone.deviceId, new Date(clock.getTime() - 12 * HOUR + 60_000));
+    const fresh = await pair(await refresh(tokens.refreshToken, phone.deviceId));
+    await codeDue(user.id, phone.deviceId, new Date(clock.getTime() - 12 * HOUR));
+    expect(await reasonOf(await refresh(fresh.refreshToken, phone.deviceId))).toEqual(due);
+
+    // The same token gets a new pair once the code is given, and the code is recorded.
+    const given = await pair(
+      await secondFactor(fresh.refreshToken, phone.deviceId, {
+        totpCode: totpCode(secret, new Date(Date.now() + 30_000)),
+      }),
+    );
+    expect(given.userId).toBe(user.id);
+    expect(given.refreshToken).not.toBe(fresh.refreshToken);
+    expect(await secondFactorAt(user.id, phone.deviceId)).toEqual(clock);
+    expect(
+      (await codeRows(user.id, before)).map((r) => [r.command, r.outcome, r.input_json]),
+    ).toEqual([
+      ['auth.two_factor.verify', 'ok', { method: 'totp' }],
+      ['auth.mobile.second_factor', 'ok', { method: 'totp' }],
+    ]);
+
+    // Refreshes work for 12 more hours, then the code is asked again.
+    const start = clock;
+    try {
+      clock = new Date(start.getTime() + 12 * HOUR - 60_000);
+      const later = await pair(await refresh(given.refreshToken, phone.deviceId));
+      clock = new Date(start.getTime() + 12 * HOUR);
+      expect(await reasonOf(await refresh(later.refreshToken, phone.deviceId))).toEqual(due);
+    } finally {
+      clock = start;
+    }
+  });
+
+  it('never asks a person without an authenticator app, whose phone keeps its 30 days', async () => {
+    const { user, phone, tokens } = await engineerOnPhone();
+    expect(await secondFactorAt(user.id, phone.deviceId)).toBeNull();
+    // Nothing to give: the route checks no code for a person with no app, and rotates nothing.
+    expect(
+      await reasonOf(
+        await secondFactor(tokens.refreshToken, phone.deviceId, { totpCode: '123456' }),
+      ),
+    ).toMatchObject({ status: 400, code: 'validation_failed' });
+    expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({
+      hash: refreshTokenHash(tokens.refreshToken),
+    });
+    const start = clock;
+    try {
+      let current = tokens.refreshToken;
+      for (const hours of [13, 24 * 15, 24 * 29]) {
+        clock = new Date(start.getTime() + hours * HOUR);
+        current = (await pair(await refresh(current, phone.deviceId))).refreshToken;
+      }
+    } finally {
+      clock = start;
+    }
+  });
+
+  it('refuses a wrong code, and after five locks the code for an hour with its wait', async () => {
+    const { user, phone, tokens, secret } = await executiveOnPhone();
+    await codeDue(user.id, phone.deviceId);
+    const before = await codeRowsSoFar(user.id);
+    for (const wrong of ['000001', '000002', '000003', '000004', '000005']) {
+      expect(
+        await reasonOf(
+          await secondFactor(tokens.refreshToken, phone.deviceId, { totpCode: wrong }),
+        ),
+      ).toEqual({ status: 401, code: 'unauthorized', reason: 'totp_invalid' });
+    }
+    const locked = await secondFactor(tokens.refreshToken, phone.deviceId, {
+      totpCode: totpCode(secret, new Date(Date.now() + 30_000)),
+    });
+    const wait = Number(locked.headers.get('retry-after'));
+    expect(await reasonOf(locked)).toEqual({
+      status: 401,
+      code: 'unauthorized',
+      reason: 'account_locked',
+    });
+    expect(wait).toBeGreaterThan(3_500);
+    expect(wait).toBeLessThanOrEqual(3_600);
+    // Still the phone's token: the wrong codes spent nothing.
+    expect(await phoneRow(user.id, phone.deviceId)).toMatchObject({
+      hash: refreshTokenHash(tokens.refreshToken),
+      revoked_at: null,
+    });
+    const rows = await codeRows(user.id, before);
+    expect(rows.filter((r) => r.command === 'auth.mobile.second_factor')).toHaveLength(6);
+    expect(rows.at(-1)).toMatchObject({ outcome: 'failed', error_code: 'account_locked' });
+  });
+
+  it('refuses a code already used and a backup code already used, auditing the reuse', async () => {
+    const { user, phone, tokens, backupCodes, signInCode } = await executiveOnPhone();
+    await codeDue(user.id, phone.deviceId);
+    // The code that signed the phone in, again within its two minutes: refused as a wrong one.
+    expect(
+      await reasonOf(
+        await secondFactor(tokens.refreshToken, phone.deviceId, { totpCode: signInCode }),
+      ),
+    ).toMatchObject({ status: 401, reason: 'totp_invalid' });
+    expect((await codeRows(user.id)).filter((r) => r.error_code === 'CODE_REUSED')).toHaveLength(1);
+    // Its owner is told: it verified at the sign-in.
+    expect(
+      mailer.sent.filter(
+        (m) =>
+          m.to === user.email && m.subject === 'A Shakti Prime authenticator code was used twice',
+      ),
+    ).toHaveLength(1);
+
+    const backup = backupCodes[0] ?? '';
+    const given = await pair(
+      await secondFactor(tokens.refreshToken, phone.deviceId, { backupCode: backup }),
+    );
+    expect(await codeRows(user.id)).toContainEqual(
+      expect.objectContaining({
+        command: 'auth.mobile.second_factor',
+        input_json: { method: 'backup_code' },
+      }),
+    );
+    await codeDue(user.id, phone.deviceId);
+    expect(
+      await reasonOf(
+        await secondFactor(given.refreshToken, phone.deviceId, { backupCode: backup }),
+      ),
+    ).toMatchObject({ status: 401, reason: 'totp_invalid' });
+  });
+
+  it('answers a token that is not the phone’s own as the refresh does, checking no code', async () => {
+    const { user, phone, tokens, secret } = await executiveOnPhone();
+    const before = await codeRowsSoFar(user.id);
+    const code = () => ({ totpCode: totpCode(secret, new Date(Date.now() + 30_000)) });
+
+    // Another phone's live token, sent with this phone's id: reuse, and that family ends.
+    const other = await engineerOnPhone();
+    expect(
+      await reasonOf(await secondFactor(other.tokens.refreshToken, phone.deviceId, code())),
+    ).toEqual({ status: 401, code: 'unauthorized', reason: 'refresh_reused' });
+    expect(await phoneRow(other.user.id, other.phone.deviceId)).toMatchObject({
+      revoked_reason: 'refresh_reused',
+    });
+
+    // A token rotated away, presented after its 120 seconds: reuse, and the family ends.
+    const second = await pair(await refresh(tokens.refreshToken, phone.deviceId));
+    const start = clock;
+    try {
+      clock = new Date(start.getTime() + 121_000);
+      expect(
+        await reasonOf(await secondFactor(tokens.refreshToken, phone.deviceId, code())),
+      ).toEqual({ status: 401, code: 'unauthorized', reason: 'refresh_reused' });
+      // A phone signed out.
+      expect(
+        await reasonOf(await secondFactor(second.refreshToken, phone.deviceId, code())),
+      ).toEqual({ status: 401, code: 'unauthorized', reason: 'device_revoked' });
+    } finally {
+      clock = start;
+    }
+    // No code was looked at for any of them.
+    expect(await codeRows(user.id, before)).toEqual([]);
+  });
+
+  it('answers the account-wide cap on the phone’s sign-in with its wait (SR1-M3)', async () => {
+    const user = await person([{ entityId: 1, roleKey: 'field_engineer' }]);
+    const guard = createSignInGuard(keyValue, () => clock.getTime());
+    for (let i = 0; i < SIGN_IN_ACCOUNT_CAP.max; i += 1) {
+      await guard.recordFailure(user.email, `10.9.${String(Math.floor(i / 200))}.${String(i + 1)}`);
+    }
+    const refused = await signIn(user.email);
+    expect(await reasonOf(refused)).toEqual({
+      status: 401,
+      code: 'unauthorized',
+      reason: 'account_locked',
+    });
+    expect(Number(refused.headers.get('retry-after'))).toBe(SIGN_IN_ACCOUNT_CAP.windowSeconds);
+  });
+});
+
 describe('no token reaches a log, the audit trail or Sentry', () => {
   it('holds for every pair issued in this file', async () => {
     expect(issued.length).toBeGreaterThan(10);
@@ -978,6 +1273,15 @@ describe('no token reaches a log, the audit trail or Sentry', () => {
     for (const token of issued) {
       expect(logs).not.toContain(token);
       expect(trail).not.toContain(token);
+      // Nor its hash, as the phone's row keeps it.
+      expect(logs).not.toContain(refreshTokenHash(token));
+      expect(trail).not.toContain(refreshTokenHash(token));
+    }
+    // Nor any code a phone sent (SR1-M1).
+    expect(codesSent.length).toBeGreaterThan(5);
+    for (const code of codesSent) {
+      expect(logs).not.toContain(`"${code}"`);
+      expect(trail).not.toContain(code);
     }
   });
 

@@ -3,6 +3,7 @@ import { fakeApi, me, no, ok, tokenPair } from '../test/fake-api';
 import type { Api } from './api';
 import {
   createSession,
+  endsSession,
   LOCK_AFTER_BACKGROUND_MS,
   nextPatch,
   PIN_TRIES,
@@ -336,5 +337,93 @@ describe('the session', () => {
     await restarted.start();
     expect(await restarted.unlockWithPin('2468')).toBeUndefined();
     expect(await tokenStore.userId()).toBe(me().principal.id);
+  });
+
+  describe('the authenticator code asked again every 12 hours (SR1-M1)', () => {
+    const due = () => no('second_factor_due');
+
+    it('asks for the code after the PIN, never ending the sign-in, and opens once it is given', async () => {
+      await session(fakeApi()).signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      const api = fakeApi({ refresh: jest.fn(due) });
+      const restarted = session(api);
+      await restarted.start();
+      expect(restarted.getState()).toEqual({ status: 'locked', hasPin: true });
+      expect(api.refresh).not.toHaveBeenCalled();
+      expect(await restarted.unlockWithPin('2468')).toBeUndefined();
+      expect(restarted.getState()).toEqual({ status: 'codeDue' });
+      expect(endsSession('second_factor_due')).toBe(false);
+      // The refresh token is kept: the code goes with it.
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(1).refreshToken);
+
+      expect(await restarted.giveCode(' 492039 ')).toEqual({ ok: true });
+      expect(api.secondFactor).toHaveBeenCalledWith(
+        tokenPair(1).refreshToken,
+        await tokenStore.deviceId(),
+        '492039',
+      );
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(3).refreshToken);
+      expect(restarted.getState()).toMatchObject({ status: 'ready', offline: false });
+      expect(await restarted.accessToken()).toBe(tokenPair(3).accessToken);
+    });
+
+    it('keeps asking after a wrong code, and acts on a refusal that ends the sign-in', async () => {
+      await session(fakeApi()).signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      const api = fakeApi({
+        refresh: jest.fn(due),
+        secondFactor: jest.fn(() => no('totp_invalid')),
+      });
+      const s = session(api);
+      await s.start();
+      await s.unlockWithPin('2468');
+      expect(await s.giveCode('000000')).toEqual({ ok: false, error: 'errors.totp_invalid' });
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      api.secondFactor.mockImplementation(() => no('account_locked'));
+      expect(await s.giveCode('000001')).toEqual({ ok: false, error: 'errors.account_locked' });
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      expect(await tokenStore.refreshToken()).toBe(tokenPair(1).refreshToken);
+
+      api.secondFactor.mockImplementation(() => no('device_revoked'));
+      await s.giveCode('000002');
+      expect(s.getState()).toEqual({ status: 'signedOut', notice: 'errors.device_revoked' });
+      expect(await tokenStore.refreshToken()).toBeNull();
+    });
+
+    it('asks while the app is open, at the next refresh, and leaves a locked phone to its unlock', async () => {
+      const clock = phoneClock();
+      const api = fakeApi();
+      const s = session(api, { now: clock.now });
+      await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+      await s.choosePin('2468');
+      api.refresh.mockImplementation(due);
+      clock.pass(ACCESS_MS);
+      expect(await s.accessToken()).toBeUndefined();
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+      // Another call asks again: the same screen, nothing ended.
+      expect(await s.withBearer(() => ok(me()))).toBeUndefined();
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+
+      // Five minutes away locks the code screen too; a call made while locked leaves it locked.
+      s.wentToBackground();
+      clock.pass(LOCK_AFTER_BACKGROUND_MS);
+      await s.cameToForeground();
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+      expect(await s.refused('second_factor_due')).toBe(true);
+      expect(s.getState()).toEqual({ status: 'locked', hasPin: true });
+      await s.unlockWithPin('2468');
+      expect(s.getState()).toEqual({ status: 'codeDue' });
+    });
+
+    it('works offline as before, asking for nothing until the office answers', async () => {
+      await session(fakeApi()).signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      const api = fakeApi({ refresh: jest.fn(() => no('offline')) });
+      const s = session(api);
+      await s.start();
+      await s.unlockWithPin('2468');
+      expect(s.getState()).toMatchObject({ status: 'ready', offline: true });
+      expect(api.secondFactor).not.toHaveBeenCalled();
+    });
   });
 });

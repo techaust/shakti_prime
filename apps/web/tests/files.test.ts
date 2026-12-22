@@ -893,9 +893,13 @@ describe('the upload routes', () => {
     );
     const fileId = '01990000-0000-7000-8000-00000000f415';
     const complete = await completeRoute(
-      post(`/files/${fileId}/complete`, { purpose: 'signed_quote' }, {
-        'content-type': 'multipart/form-data; boundary=x',
-      }),
+      post(
+        `/files/${fileId}/complete`,
+        { purpose: 'signed_quote' },
+        {
+          'content-type': 'multipart/form-data; boundary=x',
+        },
+      ),
       { id: fileId },
       d as never,
     );

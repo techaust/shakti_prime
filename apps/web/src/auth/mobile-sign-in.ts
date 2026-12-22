@@ -25,8 +25,7 @@ export type CredentialRefusal =
 
 /** `secondFactor`: whether a code or a backup code was verified on the way (SR1-M1). */
 export type CredentialOutcome =
-  | { kind: 'ok'; userId: string; secondFactor: boolean }
-  | ({ kind: 'refused' } & CredentialRefusal);
+  { kind: 'ok'; userId: string; secondFactor: boolean } | ({ kind: 'refused' } & CredentialRefusal);
 
 /** The code given at a sign-in or again: one of the two, as the contracts take them. */
 interface SecondFactorCode {
@@ -183,6 +182,26 @@ export async function verifyMobileSecondFactor(
     if (checked.kind === 'ok' && checked.userId !== userId) {
       throw new Error('the second factor named another person');
     }
+    if (checked.kind === 'refused' && checked.reason === 'account_locked') {
+      return { ...checked, retryAfter: checked.retryAfter ?? (await codeLockLeft(userId)) };
+    }
     return checked;
   });
+}
+
+/**
+ * Seconds left of the lock Better Auth puts on a person's second factor after five wrong codes,
+ * which its refusal does not say, so the phone can say when to try again.
+ */
+async function codeLockLeft(userId: string): Promise<string | undefined> {
+  const t = authSchema.user_two_factor;
+  const [row] = await authDb()
+    .select({ lockedUntil: t.lockedUntil })
+    .from(t)
+    .where(eq(t.userId, userId))
+    .limit(1);
+  if (!row?.lockedUntil) return undefined;
+  // Better Auth sets and checks the lock on the real clock, so this reads it the same way.
+  const left = Math.ceil((row.lockedUntil.getTime() - Date.now()) / 1000);
+  return left > 0 ? String(left) : undefined;
 }

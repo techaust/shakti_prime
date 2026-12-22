@@ -49,7 +49,11 @@ describe('accountChangeMail (SR1-M2)', () => {
 
   it('tells a person whose code was used twice what it may mean, with no code in it (ASVS 2.8.5)', () => {
     const at = new Date('2026-11-29T21:40:00Z');
-    const mail = accountChangeMail('authenticatorCodeReused', { email: 'm@shakti.test', name: 'M' }, at);
+    const mail = accountChangeMail(
+      'authenticatorCodeReused',
+      { email: 'm@shakti.test', name: 'M' },
+      at,
+    );
     expect(mail.text).toContain('used twice within two minutes');
     expect(mail.text).toContain('If you pressed the button twice, there is nothing to do.');
     expect(mail.text).toContain('someone may know your password');

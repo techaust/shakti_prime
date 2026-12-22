@@ -51,7 +51,15 @@ export type RotateOutcome =
 type NotLive = Exclude<RotateOutcome, { kind: 'rotated' } | { kind: 'codeDue' }>;
 
 /** Where a presented refresh token stands, read without rotating it (SR1-M1). */
-export type PresentedOutcome = { kind: 'live'; userId: string; deviceId: string } | NotLive;
+export type PresentedOutcome =
+  | {
+      kind: 'live';
+      userId: string;
+      deviceId: string;
+      /** Whether the person has an authenticator app: a person with none has no code to give. */
+      twoFactorEnabled: boolean;
+    }
+  | NotLive;
 
 export interface DeviceSignIn {
   userId: string;
@@ -227,7 +235,10 @@ async function classify(
     .from(d)
     .where(eq(d.deviceId, input.deviceId))
     .limit(1);
-  return { kind: 'other', outcome: signedOut === undefined ? { kind: 'unknown' } : { kind: 'revoked' } };
+  return {
+    kind: 'other',
+    outcome: signedOut === undefined ? { kind: 'unknown' } : { kind: 'revoked' },
+  };
 }
 
 export const authDeviceStore: DeviceStore = {
@@ -308,7 +319,12 @@ export const authDeviceStore: DeviceStore = {
       const found = await classify(tx, input);
       if (found.kind !== 'live') return found.outcome;
       if (found.live.expiresAt.getTime() <= input.now.getTime()) return { kind: 'expired' };
-      return { kind: 'live', userId: found.live.userId, deviceId: input.deviceId };
+      return {
+        kind: 'live',
+        userId: found.live.userId,
+        deviceId: input.deviceId,
+        twoFactorEnabled: found.live.twoFactorEnabled,
+      };
     });
   },
 

@@ -7,7 +7,8 @@ import { createSession } from '../auth/session';
 import { SessionProvider } from '../auth/session-context';
 import { tokenStore } from '../auth/token-store';
 import { t } from '../i18n';
-import { fakeApi, no } from '../test/fake-api';
+import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
+import { CodeAgainScreen } from './code-again-screen';
 import { SignInScreen } from './sign-in-screen';
 import { UnlockScreen } from './unlock-screen';
 import { recordCheckIn } from '../capture/capture';
@@ -90,6 +91,55 @@ const noBiometrics: Biometrics = {
   available: () => Promise.resolve(false),
   confirm: () => Promise.resolve(false),
 };
+
+describe('the authenticator code asked again (SR1-M1)', () => {
+  /** A phone signed in earlier, restarted and opened with its PIN, whose refresh says the code is due. */
+  async function codeDuePhone(api: ReturnType<typeof fakeApi>) {
+    await withSession(fakeApi()).session.signIn('exec@shaktisupreme.in', 'monsoon pump 2026 river');
+    await tokenStore.savePin('2468');
+    const { session, wrap } = withSession(api);
+    await session.start();
+    await session.unlockWithPin('2468');
+    expect(session.getState()).toEqual({ status: 'codeDue' });
+    return { session, wrap };
+  }
+
+  it('asks for the code with the sign-in screen’s field and hint, shows a refusal, and opens on the right one', async () => {
+    const api = fakeApi({
+      refresh: jest.fn(() => no('second_factor_due')),
+      secondFactor: jest.fn(() => no('totp_invalid')),
+    });
+    const { session, wrap } = await codeDuePhone(api);
+    await render(wrap(<CodeAgainScreen />));
+    expect(screen.getByText(t('codeAgain.title'))).toBeTruthy();
+    expect(screen.getByText(t('codeAgain.intro'))).toBeTruthy();
+    expect(screen.getByText(t('signIn.codeHint'))).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '000000');
+    await fireEvent.press(screen.getByRole('button', { name: t('codeAgain.submit') }));
+    expect(await screen.findByText(t('errors.totp_invalid'))).toBeTruthy();
+    expect(session.getState()).toEqual({ status: 'codeDue' });
+
+    api.secondFactor.mockImplementation(() => ok(tokenPair(3)));
+    await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), ' 492039 ');
+    await fireEvent.press(screen.getByRole('button', { name: t('codeAgain.submit') }));
+    await waitFor(() => {
+      expect(session.getState()).toMatchObject({ status: 'ready', offline: false });
+    });
+    expect(api.secondFactor.mock.calls.at(-1)?.[2]).toBe('492039');
+  });
+
+  it('signs the phone out from the code screen', async () => {
+    const api = fakeApi({ refresh: jest.fn(() => no('second_factor_due')) });
+    const { session, wrap } = await codeDuePhone(api);
+    await render(wrap(<CodeAgainScreen />));
+    await fireEvent.press(screen.getByRole('button', { name: t('settings.signOut') }));
+    await waitFor(() => {
+      expect(session.getState()).toEqual({ status: 'signedOut' });
+    });
+    expect(await tokenStore.refreshToken()).toBeNull();
+  });
+});
 
 describe('the unlock screen', () => {
   it('has a new PIN chosen and typed again, and starts over when the two differ', async () => {

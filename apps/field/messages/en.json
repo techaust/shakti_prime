@@ -12,6 +12,12 @@
     "submit": "Sign in",
     "pending": "Signing in…"
   },
+  "codeAgain": {
+    "title": "Type your authenticator code",
+    "intro": "For your safety, the app asks for the code from your authenticator app every 12 hours. Your changes and photos stay on this phone.",
+    "submit": "Continue",
+    "pending": "Checking…"
+  },
   "unlock": {
     "chooseTitle": "Choose a PIN",
     "chooseIntro": "You'll use these 4 digits to open the app. Pick numbers that are easy for you to remember and hard for others to guess.",

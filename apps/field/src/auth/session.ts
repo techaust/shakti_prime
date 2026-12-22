@@ -12,7 +12,8 @@ import { tokenStore, type KeptMinimum, type StoredPerson } from './token-store';
 
 /**
  * Where the app stands with the person (docs/03-roadmap-appendix/phase4.md §6.4): signed out, locked
- * behind the PIN or fingerprint, ready, or held by the update gate. The controller is plain
+ * behind the PIN or fingerprint, ready, asked for the authenticator code again (SR1-M1, every 12
+ * hours for a person with an app), or held by the update gate. The controller is plain
  * TypeScript, so the screens and the tests share it; `SessionProvider` hands it to the screens.
  */
 export type SessionState =
@@ -26,7 +27,14 @@ export type SessionState =
       /** F5: a newer version on the Play Store, as `/me` named it last; never blocks. */
       newerVersion?: string;
     }
+  | { status: 'codeDue' }
   | { status: 'updateRequired'; minimum?: string };
+
+/**
+ * SR1-M1: the refresh's answer when the person's authenticator code is due again. The phone stays
+ * signed in, its refresh token unspent, and asks for the code; it never ends the session.
+ */
+export const CODE_DUE = 'second_factor_due';
 
 /** Wrong PINs before the phone is signed out. */
 export const PIN_TRIES = 5;
@@ -68,6 +76,9 @@ export function endsSession(reason: string): boolean {
 
 export type SignInOutcome = { ok: true } | { ok: false; error: MessageKey; needsCode: boolean };
 
+/** The code given again: accepted, or why not, in the sign-in screen's words. */
+export type CodeOutcome = { ok: true } | { ok: false; error: MessageKey };
+
 export interface Biometrics {
   available(): Promise<boolean>;
   confirm(prompt: string): Promise<boolean>;
@@ -90,6 +101,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   let access: { token: string; useUntil: number } | undefined;
   let refreshing: Promise<string | undefined> | undefined;
   let backgroundSince: number | undefined;
+  /** True while the PIN or fingerprint is opening the app, which is when a due code is asked. */
+  let opening = false;
   const listeners = new Set<() => void>();
 
   const keepAccess = (pair: MobileTokenResponse) => {
@@ -130,8 +143,18 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     );
   }
 
-  /** Acts on a refusal any call can give: the update gate, or the end of the phone's sign-in. */
+  /**
+   * Acts on a refusal any call can give: the update gate, the end of the phone's sign-in, or
+   * (SR1-M1) the code due again, asked once the PIN or fingerprint has opened the app; a phone
+   * still locked is asked at its unlock, whose refresh hears the same answer.
+   */
   async function refused(reason: string): Promise<boolean> {
+    if (reason === CODE_DUE) {
+      access = undefined;
+      if (state.status === 'codeDue') return true;
+      if (state.status !== 'locked' || opening) setState({ status: 'codeDue' });
+      return true;
+    }
     if (reason === 'app_update_required') {
       await gate();
       return true;
@@ -198,7 +221,13 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
   /** After the PIN or fingerprint: the person and the version gate, or offline work. */
   async function opened(): Promise<void> {
-    const me = await readMe();
+    opening = true;
+    let me: Awaited<ReturnType<typeof readMe>>;
+    try {
+      me = await readMe();
+    } finally {
+      opening = false;
+    }
     if (me === 'refused') return;
     if (me === 'offline') {
       // F5: offline, the minimum kept from the last answer still holds the gate.
@@ -287,6 +316,30 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       return { ok: true };
     },
 
+    /**
+     * SR1-M1: the authenticator code given again, with the refresh token kept on the phone. Once
+     * accepted the app opens as after the PIN, back where it was; the phone's unsent work is left
+     * as it is throughout.
+     */
+    async giveCode(code: string): Promise<CodeOutcome> {
+      const token = await store.refreshToken();
+      if (token === null) {
+        await signOutHere();
+        return { ok: false, error: 'errors.unauthorized' };
+      }
+      const answer = await api.secondFactor(token, await store.deviceId(), code.trim());
+      if (!answer.ok) {
+        if (answer.reason === 'app_update_required' || SIGNED_OUT.has(answer.reason)) {
+          await refused(answer.reason);
+        }
+        return { ok: false, error: errorKey(answer.reason) };
+      }
+      await store.saveRefreshToken(answer.data.refreshToken);
+      keepAccess(answer.data);
+      await opened();
+      return { ok: true };
+    },
+
     async choosePin(pin: string): Promise<void> {
       await store.savePin(pin);
       await opened();
@@ -345,7 +398,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       const since = backgroundSince;
       backgroundSince = undefined;
       if (since === undefined || now() - since < LOCK_AFTER_BACKGROUND_MS) return;
-      if (state.status !== 'ready') return;
+      // SR1-M1: a code screen left open locks too; the unlock asks for the code again.
+      if (state.status !== 'ready' && state.status !== 'codeDue') return;
       // F5: the access token is dropped with the lock; the unlock's `/me` fetches a new one.
       access = undefined;
       setState({ status: 'locked', hasPin: await store.hasPin() });

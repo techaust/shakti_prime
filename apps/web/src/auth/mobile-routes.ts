@@ -445,12 +445,16 @@ export async function mobileSecondFactorRoute(
     }
 
     const method = body.totpCode === undefined ? 'backup_code' : 'totp';
-    const checked = await verifyMobileSecondFactor(
-      deps.auth,
-      presented.userId,
-      { totpCode: body.totpCode, backupCode: body.backupCode },
-      request.headers,
-    );
+    // A person with no authenticator app has no code to give, and no code is checked for them.
+    const checked: Awaited<ReturnType<typeof verifyMobileSecondFactor>> =
+      presented.kind === 'live' && !presented.twoFactorEnabled
+        ? { kind: 'noApp' }
+        : await verifyMobileSecondFactor(
+            deps.auth,
+            presented.userId,
+            { totpCode: body.totpCode, backupCode: body.backupCode },
+            request.headers,
+          );
     if (checked.kind !== 'ok') {
       const reason = checked.kind === 'noApp' ? 'validation_failed' : checked.reason;
       await recordAuthEvent(
