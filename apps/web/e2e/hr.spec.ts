@@ -21,7 +21,8 @@ import {
 // HR1's screens (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02). The seed puts the
 // tele-caller on company 1's staff, reporting to the team lead, with a leave type of each project's
 // own and her balance of it topped up (`e2e/setup/hr.ts`): she asks for a day of leave, her team
-// lead approves it and her balance falls by that day. HR sets a holiday for RCREF, a company no
+// lead approves it and her balance falls by that day. HR asks for a person with no sign-in, whose
+// manager, the team lead, decides it. HR sets a holiday for RCREF, a company no
 // leave journey asks in, and takes it off again. The snapshot company's Executive reads the staff
 // the seed alone writes there. Each run's notes and names carry a word of their own, so a row is
 // found by its own text on a database earlier runs used.
@@ -144,6 +145,90 @@ test.describe('as a tele-caller and her team lead, leave', () => {
     );
     await expect(page.getByText(HR_JOURNEY.lead.name).first()).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('as HR, leave for a person with no sign-in', () => {
+  test.use(signedInAs('hrAdmin'));
+
+  test('HR asks for a day of leave on the person’s page and their manager approves it', async ({
+    page,
+    browser,
+  }, testInfo) => {
+    const project = projectName();
+    const { name } = HR_JOURNEY.noSignIn;
+    const type = HR_JOURNEY.leaveTypes[project];
+    const day = plusDays(seededUsers().hr.noSignInLeaveDays[project], testInfo.retry);
+    const note = `Asked by phone, call ${String(Date.now()).slice(-8)}`;
+    const span = `${dmy(day)} to ${dmy(day)}`;
+
+    await page.goto('/hr/people');
+    await (await hydrated(page.getByLabel('Search by name'))).fill(name);
+    await rowOf(dataGrid(page, 'Staff'), name).getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(
+      page.getByText('Uses the system').locator('xpath=following-sibling::dd'),
+    ).toHaveText('No');
+
+    const askButton = page.getByRole('button', { name: 'Ask for leave' });
+    await (await hydrated(askButton)).click();
+    const dialog = page.getByRole('dialog', { name: `Ask for leave for ${name}` });
+    await expect(dialog).toBeVisible();
+    await dialog.getByLabel('Leave type', { exact: true }).selectOption({ label: type });
+    await expectNoAxeViolations(page);
+    // The list of leave types grows with other journeys' own; the one chosen is this project's.
+    await snap(page, 'leave-ask-for-person-dialog', {
+      element: dialog,
+      mask: [dialog.getByLabel('Leave type', { exact: true })],
+    });
+
+    // Both days are asked for before anything is sent, and Cancel leads back to the button.
+    await dialog.getByLabel('First day').fill(dmy(day));
+    await dialog.getByRole('button', { name: 'Ask for leave' }).click();
+    await expect(dialog.getByText('Type a date as DD-MM-YYYY.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(askButton).toBeFocused();
+
+    await askButton.click();
+    await dialog.getByLabel('Leave type', { exact: true }).selectOption({ label: type });
+    await dialog.getByLabel('First day').fill(dmy(day));
+    await dialog.getByLabel('Last day').fill(dmy(day));
+    await dialog.getByLabel('Note', { exact: true }).fill(note);
+    await dialog.getByRole('button', { name: 'Ask for leave' }).click();
+    await expect(page.getByText('Leave asked for: 1 working day.')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    const asked = dataGrid(page, 'Leave asked for, newest first');
+    await expect(rowOf(asked, span)).toContainText('Waiting');
+    await expect(rowOf(asked, span)).toContainText(type);
+    await expectNoAxeViolations(page);
+
+    // The manager finds it on their own Leave screen, approves it, and sees no way to ask for
+    // the person themselves.
+    const lead = await asRole(browser, 'teamLead');
+    await lead.goto('/hr/leave');
+    const waiting = dataGrid(lead, 'Leave waiting for a decision, oldest first');
+    const request = rowOf(waiting, note);
+    await expect(request).toContainText(name);
+    await (
+      await hydrated(request.getByRole('button', { name: `Approve ${name}'s leave` }))
+    ).click();
+    await lead
+      .getByRole('dialog', { name: `Approve ${name}'s leave` })
+      .getByRole('button', { name: 'Approve', exact: true })
+      .click();
+    await expect(
+      lead.getByText('Leave approved. The days are taken off the balance.'),
+    ).toBeVisible();
+    await expect(rowOf(waiting, note)).toHaveCount(0);
+    await lead.goto(new URL(page.url()).pathname);
+    await expect(lead.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(lead.getByRole('button', { name: 'Ask for leave' })).toHaveCount(0);
+    await lead.context().close();
+
+    // Back with HR: approved.
+    await page.reload();
+    await expect(rowOf(asked, span)).toContainText('Approved');
   });
 });
 

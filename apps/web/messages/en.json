@@ -10345,6 +10345,7 @@
       "joinedOn": "Joined on",
       "signsIn": "Uses the system",
       "edit": "Change details",
+      "askLeave": "Ask for leave",
       "changeBalance": "Change leave balance",
       "markLeft": "Mark as left",
       "balances": "Leave balance",
@@ -10374,6 +10375,10 @@
         "leftOnMissing": "Type the day the person left.",
         "submit": "Mark as left",
         "saved": "Marked as left."
+      },
+      "askForm": {
+        "title": "Ask for leave for {name}",
+        "intro": "It waits for their approver, as if they had asked themselves. Approved days come off their balance."
       },
       "balanceForm": {
         "title": "Change {name}'s leave balance",
@@ -10432,7 +10437,7 @@
         "dateHelper": "As DD-MM-YYYY.",
         "dateMissing": "Type a date as DD-MM-YYYY.",
         "note": "Note",
-        "noteHelper": "Optional. Your approver sees it.",
+        "noteHelper": "Optional. The approver sees it.",
         "submit": "Ask for leave",
         "saved": "{days, plural, one {Leave asked for: # working day.} other {Leave asked for: # working days.}}"
       },

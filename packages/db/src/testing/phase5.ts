@@ -1785,8 +1785,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR1',
     fields: words(`active archived balances createdAt days decidedAt decisionNote employee
       employeeId employeeName endTime entityId fromDate graceMinutes id joinedOn kind leaveRequestId
-      leaveTypeId leaveTypeName leftOn lunchMinutes managerId managerName movements name note office
-      phone phoneShown reason requests shift shiftId startTime state toDate userId weeklyOffDays`),
+      leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes managerId managerName movements name
+      note office phone phoneShown reason requests shift shiftId startTime state toDate userId
+      weeklyOffDays`),
   },
   HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
   LeaveScreenDto: {

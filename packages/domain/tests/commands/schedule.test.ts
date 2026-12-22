@@ -956,6 +956,42 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     ]);
   });
 
+  it('shows on the board of another company the person works in, by its time alone (SECURITY §3.2)', async () => {
+    const engineer = await person('field_engineer', [E, OTHER]);
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    const theirs = await asPrincipal(otherManager, (ctx) =>
+      scheduleBoard(ctx, { entityId: OTHER, firstDay: '2097-03-08', days: 7 }),
+    );
+    expect(theirs.away.filter((a) => a.personId === engineer.id)).toEqual([
+      expect.objectContaining({
+        kind: null,
+        startsAt: at('00:00', '2097-03-10'),
+        endsAt: at('00:00', '2097-03-12'),
+        ownCompany: false,
+      }),
+    ]);
+    // A visit planned there on those days clashes, without the reason; its own list of time away
+    // stays the company's.
+    const planned = await makeProject(HERE, OTHER);
+    const check = await asPrincipal(otherManager, (ctx) =>
+      checkScheduleVisit(ctx, {
+        entityId: OTHER,
+        projectId: planned.projectId,
+        engineerId: engineer.id,
+        startsAt: at('10:00'),
+        endsAt: at('11:00'),
+      }),
+    );
+    expect(check.conflicts).toEqual([
+      expect.objectContaining({ kind: 'unavailable', unavailabilityKind: null }),
+    ]);
+    const listed = await asPrincipal(otherManager, (ctx) =>
+      listUnavailability(ctx, { entityId: OTHER }),
+    );
+    expect(listed.items.filter((i) => i.personId === engineer.id)).toEqual([]);
+  });
+
   it('blocks from midnight in India, on both sides of 18:30 UTC, and not a minute more', async () => {
     const engineer = await person('field_engineer');
     const project = await makeProject();
