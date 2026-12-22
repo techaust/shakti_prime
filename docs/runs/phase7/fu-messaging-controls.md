@@ -5,9 +5,9 @@
 | Branch | `fix/fu-messaging-controls` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 14 (lane 454), Opus 5.6 at high, 22-12-2026 |
+| State | early check ready: points 1 to 3 and 5's worker side, with tests and no screens; the full suite is not green on the seat's aged database (see the report) |
+| Next step | the lead reads the early check, then a build lane on a fresh database: point 4, the screens of 2, 3 and 5, INCIDENTS §13 to §16, the journeys |
 
 ## Brief
 INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or calling goes wrong. Build the ones the code can do now. Read the W1, S3, T3, T4 and E1 run files and INCIDENTS §13 to §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -41,5 +41,47 @@ INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or c
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 22-12-2026, seat 14 (cloud, lane 454, slot 1): early check
+Points 1 to 3 and point 5's worker side, with their tests. No screen, no point 4, no INCIDENTS line yet. Skill loaded: `add-command`.
+
+**The full security suite has not passed in one run.** Every failure left is listed under Checks, with what is shown and what is inferred. The database needs a fresh start to settle two of them, and a builder may not run `fresh-db.sh`.
+
+**Built**
+1. **Low rating holds marketing.** `packages/domain/src/messaging/quality.ts` (the rating's reading, moved from `apps/web/src/observability/whatsapp-quality.ts`), `budget.ts` (`qualityIsLow`), `send-checks.ts`, `apps/web/src/workers/messaging/send.ts`. The check comes after opt-out, window and template approval, so it lets nothing past consent. The message stays queued with the reason `quality_held`; service messages, replies and the STOP confirmation go on.
+2. **Click-to-dial switch.** Flag `calls.click_to_dial` through the existing `admin.flag.set` (audited, Executive only); `clickToDialOn()` reads the company's row, else the group's, else on. `dial-call.ts` refuses with `click_to_dial_off` after every calling rule has passed. `dialReadiness` answers `switchedOff` for the screen.
+3. **A number brought back.** `org.channel.restore` (`admin.entities.write:all`), the query `listOutOfUseEntityChannels`, and the migration `fu_msg_channel_restore`: the guard accepts only the active mark set on the row as it was, takes a lock on the number, and refuses one another company has in use. It is now `security definer`, because it must see the other companies' rows.
+5. **Voice notes, videos, stickers (worker side).** The webhook keeps their file; `limits.ts` takes `audio/aac`, `amr`, `mpeg`, `mp4`, `ogg`, `video/mp4`, `video/3gpp` for `whatsapp_media` alone (16 MB); no upload accepts them. `apps/web/src/workers/files/recording-check.ts` reads each file as its container from first byte to last and takes out its tags and place of filming; `sticker-check.ts` wants a real WebP, then it is masked as a photo is. `messaging.media.checked`, the event J7's model answers, is now written only for a photo or PDF that is not a sticker. A file over its limit leaves the message without a file; before, it failed the delivery on every try.
+
+**Tests added:** 27 cases. Point 1: `send-checks` 2, `budget` 1, web `whatsapp` 1. Point 2: `click-to-dial` 3. Point 3: `dial-rules` 5 (denied, wrong company, happy path, in use elsewhere, channel taken). Point 5: `recording-check` 7, `sticker-check` 2, `limits` 1, the media client 1, web `whatsapp` 4; plus a voice note in the existing media retention test.
+
+**Two existing tests changed because the brief changes the behaviour:** db `entity-channels` said a number out of use is never put back; contracts `worker-jobs` now wants `held` to carry its reason. Each became two cases.
+
+**Checks**
+- `pnpm typecheck`: 12 of 12 tasks. `eslint` over `packages/contracts`, `packages/domain`, `packages/db`, `apps/web`: clean. `pnpm format:check` and `pnpm copy-lint`: clean.
+- Unit: contracts 378, db 208, domain 4,256, web 1,757 passed and 1 skipped.
+- `pnpm build`: passed. `js-budget`: every page within budget (137 pages). Both ran before the last commit, which changes tests and a test fixture only.
+- `pnpm db:docs` and `machines:docs`: run, committed. `check-doc-links.py`: 1 finding, `ORPHAN` for this run file, which no document links yet (the lead's).
+- `pnpm test:security`, run twice in full, then web alone because turbo stops at a failing workspace:
+  - db: 110 files, 3,555 passed, both times.
+  - domain, first run: 2 failed. `reader-parity` missed my new query; fixed. Second run: 2,749 passed, 1 failed.
+  - The one left is `visits.test.ts`, "takes one of two picks of different places made at once" (`visit_project_missing` for `visit_offer_taken`). It failed in both full runs and passed in 4 runs outside them. The R2, HR3 and HR4 run files record the same failure; this slice changes no visit code. I did not run it on `main`.
+  - web: 754 passed, 3 skipped, 1 failed: `sync.test.ts`, "pages a round and carries on from each page" (`the pull never finished`). The test allows 99 pages of 3 changes, and the suites have left 185 projects since this evening. I infer the database's age, not this slice, which changes no sync code; not confirmed on a fresh one.
+  - `reader-parity.test.ts` run again after all that: 5 of 8 timed out at 20 s. It passed whole in the second full run. Its first caller took 4.3 s, then 12.9 s, then 23.9 s over the three runs, with `bins` now at 308,000 rows, so I read this as age too.
+- Real files: `ffmpeg` samples (Opus, AAC, M4A, two MP3s, three MP4s, 3GP) were accepted under their own type, and a QuickTime film and Vorbis files refused; the cleaned MP4, M4A and MP3 still decoded. **AMR was not tried on a real file** (no encoder here), only on frames built in the test, and none came from a real WhatsApp message.
+- Journeys: not run, no screen touched.
+
+**`EXPLAIN (ANALYZE)`** of `listOutOfUseEntityChannels` as `app_user` under row security, 4,000 numbers out of use put in and rolled back (about 1,000 in the company): 133 ms, sequential scans and a nested-loop anti join, 50 rows. The cost grows with the square of a company's retired numbers. A real company has a handful, so I added no index.
+
+**Assumptions**
+- Medium counts as better than Low, so it ends the hold. A quality event that names no rating keeps the last one; a number newly started clears it. The rating is kept per company, so after a change of number the old Low stays until Meta reports on the new one.
+- A held message follows today's rule: it stays queued and nothing sends it again by itself when the rating improves.
+- With the switch off, a dial a calling rule refuses still shows that rule, so nobody is told to ring a barred number by hand.
+- A restore keeps the number's reference, header and verified date, and is refused while another number is on the channel.
+- A sticker's clear parts are made white; an animated one keeps its first picture.
+
+**For the lead**
+- `org.channel.set` still lets two companies enter the same new number, as before; only the restore checks the other companies. The brief names only the restore, so I left it.
+- Next lane, screens: the switch and the restore button; the caller's sentence with the number; the hold's reason in the chat; playing a recording (today the chat shows its Open link); the names of the new types in the activity log and in the removed file's line, which read "audio ogg" and "other" now.
 
 ## Review

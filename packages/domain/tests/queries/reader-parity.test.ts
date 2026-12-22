@@ -184,7 +184,10 @@ import {
 } from '../../src/queries/crm/loans';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
-import { listEntityChannels, listOutOfUseEntityChannels } from '../../src/queries/org/list-channels';
+import {
+  listEntityChannels,
+  listOutOfUseEntityChannels,
+} from '../../src/queries/org/list-channels';
 import { dialFacts } from '../../src/queries/calls/dial-plan';
 import {
   listIngestSources,
