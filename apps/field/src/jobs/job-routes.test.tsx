@@ -26,6 +26,13 @@ jest.mock('../auth/api', () => ({
   createApi: () => mockPhone.api,
 }));
 jest.mock('../sync/native-database', () => ({ phoneDatabase: () => mockPhone.database }));
+jest.mock('./photo-files', () => ({
+  devicePhotoFiles: {
+    keep: (uri: string) => Promise.resolve(uri),
+    write: (_bytes: Uint8Array, name: string) => Promise.resolve(`file:///documents/${name}`),
+    drop: () => undefined,
+  },
+}));
 jest.mock('../capture/device', () => ({
   get deviceCapture() {
     return mockPhone.capture;
@@ -129,6 +136,37 @@ const outbox = async () =>
 const inputs = async (name: string) =>
   (await outbox()).filter((r) => r.name === name).map((r) => r.input);
 
+/** A line drawn on the signature pad. */
+async function sign(pad: ReturnType<typeof screen.getByLabelText>): Promise<void> {
+  const touch = {
+    touchActive: true,
+    startPageX: 10,
+    startPageY: 10,
+    startTimeStamp: 0,
+    currentPageX: 60,
+    currentPageY: 40,
+    currentTimeStamp: 1,
+    previousPageX: 10,
+    previousPageY: 10,
+    previousTimeStamp: 0,
+  };
+  const touchHistory = {
+    numberActiveTouches: 1,
+    indexOfSingleActiveTouch: 0,
+    mostRecentTimeStamp: 1,
+    touchBank: [touch],
+  };
+  await fireEvent(pad, 'layout', { nativeEvent: { layout: { width: 300, height: 200 } } });
+  await fireEvent(pad, 'responderGrant', {
+    nativeEvent: { locationX: 10, locationY: 10 },
+    touchHistory,
+  });
+  await fireEvent(pad, 'responderMove', {
+    nativeEvent: { locationX: 60, locationY: 40, touches: [] },
+    touchHistory,
+  });
+}
+
 describe('two jobs, one phone', () => {
   it(
     "keeps each job's survey answers to itself, and gives each survey its own id",
@@ -167,6 +205,121 @@ describe('two jobs, one phone', () => {
         [a.id, { staticLevelM: 120 }],
       ]);
       expect(new Set(saves.map((s) => s.surveyId)).size).toBe(2);
+    },
+    TEST_MS,
+  );
+
+  it(
+    "keeps each job's checklist answers and photos to itself",
+    async () => {
+      const opened = await twoJobs();
+      const { a, b, office } = opened;
+      office.setOnline(false);
+      const work = t('jobs.checklistButton', { step: t('jobs.stepNames.install') });
+      const yes = () => screen.getByRole('radio', { name: t('checklist.yes') });
+      const photos = (count: number) => screen.findByText(t('checklist.photos', { count }));
+      await fromToday(a, work);
+      await fireEvent.changeText(await screen.findByLabelText('Pump depth'), '45');
+      await fireEvent.press(yes());
+      await press(t('checklist.takePhoto'));
+      await press('shutter');
+      await photos(1);
+      for (const change of Object.values(WAYS)) {
+        await change(opened, b, work);
+        await photos(0);
+        expect(screen.getByLabelText('Pump depth').props.value).toBe('');
+        expect(yes().props.accessibilityState).toEqual({ selected: false });
+        await change(opened, a, work);
+        await photos(1);
+        expect(screen.getByLabelText('Pump depth').props.value).toBe('45');
+        expect(yes().props.accessibilityState).toEqual({ selected: true });
+      }
+      // The other job's cannot be sent on this one's answers; this one's goes with its own.
+      await fromToday(b, work);
+      await photos(0);
+      await press(t('checklist.submit'));
+      expect(await screen.findByText(t('checklist.incomplete'))).toBeTruthy();
+      await fromToday(a, work);
+      await photos(1);
+      await press(t('checklist.submit'));
+      expect(await screen.findByText(t('checklist.sent'))).toBeTruthy();
+      const [sent, ...more] = await inputs('projects.qc.submit');
+      expect(more).toEqual([]);
+      expect(sent?.projectId).toBe(a.id);
+      expect(sent?.answers).toContainEqual({ key: 'depth', value: 45 });
+    },
+    TEST_MS,
+  );
+
+  it(
+    "keeps each job's drawn signature and signer's name to itself",
+    async () => {
+      const opened = await twoJobs();
+      const { a, b, office } = opened;
+      office.setOnline(false);
+      const work = t('jobs.signatureButton');
+      const name = () => screen.findByLabelText(t('signature.name'));
+      const inked = () => screen.getByLabelText(t('signature.pad')).children.length;
+      await fromToday(a, work);
+      await fireEvent.changeText(await name(), 'Bhanwar Lal');
+      await sign(screen.getByLabelText(t('signature.pad')));
+      const drawn = inked();
+      expect(drawn).toBeGreaterThan(0);
+      for (const change of Object.values(WAYS)) {
+        await change(opened, b, work);
+        expect((await name()).props.value).toBe('');
+        expect(inked()).toBe(0);
+        await change(opened, a, work);
+        expect((await name()).props.value).toBe('Bhanwar Lal');
+        expect(inked()).toBe(drawn);
+      }
+      await fromToday(b, work);
+      await name();
+      await press(t('signature.accept'));
+      expect(await screen.findByText(t('signature.needsInk'))).toBeTruthy();
+      await fireEvent.changeText(await name(), 'Kamla Devi');
+      await sign(screen.getByLabelText(t('signature.pad')));
+      await press(t('signature.accept'));
+      expect(await screen.findByText(t('signature.earlier'))).toBeTruthy();
+      expect((await inputs('projects.handover.sign')).map((s) => [s.projectId, s.signerName])).toEqual(
+        [[b.id, 'Kamla Devi']],
+      );
+      // Accepted, it is gone from its own job and still waiting on the other.
+      expect(inked()).toBe(0);
+      await fromToday(a, work);
+      expect((await name()).props.value).toBe('Bhanwar Lal');
+    },
+    TEST_MS,
+  );
+
+  it(
+    "never records one job's delivery with a camera left open for another's",
+    async () => {
+      const opened = await twoJobs();
+      const { a, b, office, phone } = opened;
+      office.setOnline(false);
+      const work = t('jobs.materialButton');
+      // The camera has no Back of its own, so the job is changed the other three ways.
+      const { 'Back and another job': _buttons, ...ways } = WAYS;
+      await openJob(a, work);
+      for (const change of Object.values(ways)) {
+        await fireEvent.press(
+          await screen.findByRole('button', { name: t('material.recordArrival') }),
+        );
+        expect(screen.getByRole('button', { name: 'shutter' })).toBeTruthy();
+        await change(opened, b, work);
+        await screen.findByText(t('material.challan', { number: 'CH/0002' }));
+        expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+        await phone.today();
+        await openJob(a, work);
+        await screen.findByText(t('material.challan', { number: 'CH/0001' }));
+      }
+      await fromToday(b, work);
+      await screen.findByText(t('material.challan', { number: 'CH/0002' }));
+      await press(t('material.recordArrival'));
+      await press('shutter');
+      expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
+      expect((await inputs('inventory.dispatch.arrive')).map((s) => s.projectId)).toEqual([b.id]);
     },
     TEST_MS,
   );

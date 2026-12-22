@@ -43,7 +43,8 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
   }
   return (
     <View className="gap-3">
-      <View className="h-80 overflow-hidden rounded-lg">
+      {/* As high as it is wide, on any phone: the picture fills its box, which needs a height. */}
+      <View className="aspect-square overflow-hidden rounded-lg">
         <CameraView ref={camera} facing={facing} style={{ flex: 1 }} />
       </View>
       {failed ? <Notice>{t('capture.photoFailed')}</Notice> : null}
