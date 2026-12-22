@@ -213,9 +213,6 @@ export const unavailability = pgTable(
       'unavailability_time_check',
       sql`${t.endsAt} > ${t.startsAt} and ${t.endsAt} - ${t.startsAt} <= interval '90 days'`,
     ),
-    check(
-      'unavailability_leave_check',
-      sql`${t.leaveRequestId} is null or ${t.kind} = 'leave'`,
-    ),
+    check('unavailability_leave_check', sql`${t.leaveRequestId} is null or ${t.kind} = 'leave'`),
   ],
 );
