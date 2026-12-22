@@ -58,6 +58,7 @@ export {
   SWEEP_POOLS,
   argumentFor,
   asPrincipalOn,
+  asReporter,
   callDefiner,
   definerShapes,
   definersNaming,

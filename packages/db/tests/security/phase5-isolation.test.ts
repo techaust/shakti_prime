@@ -28,7 +28,7 @@ import {
   STAFF_ROLE_KEYS,
 } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
-import postgres from 'postgres';
+import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   PHASE5_EVENTS,
@@ -43,6 +43,7 @@ import {
   REFUSED,
   SWEEP_POOLS,
   asMigrator,
+  asReporter,
   asPrincipalOn,
   asVoiceSession,
   callDefiner,
@@ -642,36 +643,6 @@ const REPORTER_TABLES = [
   'proformas',
   'reconciliation_links',
 ] as const satisfies readonly Phase5TableName[];
-
-/**
- * Runs `fn` signed in as `readonly_reporter` on the local database. The role has no sign-in, and
- * the migrator may not take it (`set role` is refused to it on the Supabase image), so it is given
- * one for the call, with a password made here, and loses both again whatever happens.
- */
-async function asReporter(fn: (reporter: postgres.Sql) => Promise<void>): Promise<void> {
-  const url = new URL(process.env.DATABASE_URL_MIGRATOR ?? '');
-  const password = newId();
-  await asMigrator(async (m) => {
-    try {
-      await m.unsafe(`alter role readonly_reporter login password '${password}'`);
-      url.username = 'readonly_reporter';
-      url.password = password;
-      const reporter = postgres(url.toString(), { max: 1, prepare: false });
-      try {
-        await fn(reporter);
-      } finally {
-        await reporter.end();
-      }
-    } finally {
-      await m`alter role readonly_reporter nologin password null`;
-    }
-  });
-  const [role] = await asMigrator(
-    (m) => m<{ login: boolean }[]>`
-      select rolcanlogin as login from pg_roles where rolname = 'readonly_reporter'`,
-  );
-  expect(role).toEqual({ login: false });
-}
 
 describe('readonly_reporter reads no Phase 5 row (point 2)', () => {
   // The catalogue first: where the role may select at all, row security is forced and no policy is
@@ -1342,6 +1313,40 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
    */
   const OWN_ROW_ONLY = 'app.tally_heartbeat_write(text,text,integer,integer,jsonb)';
 
+  /**
+   * The writers of what serves the whole group, a connector and its releases: they need a request
+   * for every active company (ADR 0016), also from somebody who holds the grant in each.
+   */
+  const WHOLE_GROUP: readonly string[] = [
+    'app.tally_connector_register(uuid,text,jsonb,text)',
+    'app.tally_connector_rotate(uuid,jsonb,text)',
+    'app.tally_connector_retire_key(uuid)',
+    'app.tally_connector_revoke(uuid)',
+    'app.tally_release_publish(uuid,text,text,text,text)',
+  ];
+  const executiveIn = (entityIds: number[]): Principal =>
+    principalFor('executive', entityIds, { id: PHASE5_RECORDS.owner, teamId: ownerTeamOf(1) });
+
+  it.each(WHOLE_GROUP)(
+    '%s refuses an Executive acting for fewer than every company',
+    async (fn) => {
+      const shape = shapes.find((s) => s.fn === fn);
+      if (shape === undefined) throw new Error(`${fn} is not a Phase 5 definer`);
+      for (const entityIds of [[1], [2], [1, 2, 3]]) {
+        const outcome = await call(shape, executiveIn(entityIds), 'app_user');
+        expect({ entityIds, outcome }).toMatchObject({
+          entityIds,
+          outcome: { kind: 'error', code: REFUSED },
+        });
+      }
+      // The control: with every company, the same call writes.
+      expect(await call(shape, executiveIn([1, 2, 3, 4]), 'app_user')).toMatchObject({
+        kind: 'answered',
+        wrote: true,
+      });
+    },
+  );
+
   it('refuses or answers nothing to anyone acting only in company 2, for company 1’s records', async () => {
     const found: unknown[] = [];
     for (const who of [owner('accounts', 2), owner('executive', 2), connectorIn(2)]) {
@@ -1409,13 +1414,15 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
   });
 
   it('answers its control: a principal its rule names reaches its answer with these arguments', async () => {
-    // Whom the answer is about, where it is not the fixture's owner: the managed person asks who
-    // manages them (the owner's own record has no manager).
+    // Who asks, where it is not the fixture's owner in company 1: the managed person asks who
+    // manages them (the owner's own record has no manager), and the whole group's writers need
+    // every company.
     const controls: Readonly<Record<string, Principal>> = {
       'app.hr_own_manager_name(uuid)': {
         ...owner('tele_caller_cc', 1),
         id: PHASE5_RECORDS.otherUser,
       },
+      ...Object.fromEntries(WHOLE_GROUP.map((fn) => [fn, executiveIn([1, 2, 3, 4])])),
     };
     const everyone = principals(1).map((w) => w.principal);
     const found: unknown[] = [];

@@ -12,13 +12,15 @@ import {
   type RoleKey,
 } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
+import postgres from 'postgres';
 import { AGENT_PRINCIPAL_SEED } from '../../seeds/principals';
 import { AGENT_MATRIX } from '../../seeds/role-permissions';
 import { ROLE_SEED } from '../../seeds/roles';
 import { rawDb, readerDb } from '../client';
 import { withRequestContext, type RequestContext } from '../context';
-// The index re-exports this module; principalFor is read only when a sweep calls sweepPrincipals.
-import { principalFor } from './index';
+// The index re-exports this module; both are read only when a sweep calls them.
+import { asMigrator, principalFor } from './index';
+import { assertLocalDatabase } from './local-database';
 
 /** The two request pools: `app_user` for commands and reads, `app_reader` for reads only. */
 export const SWEEP_POOLS = ['app_user', 'app_reader'] as const;
@@ -467,4 +469,36 @@ export async function callDefiner(
     return { kind: 'error', ...errorOf(e) };
   }
   throw new Error('the call was not undone');
+}
+
+/**
+ * Runs `fn` signed in as `readonly_reporter` on the local database. The role has no sign-in, and
+ * the migrator may not take it (`set role` is refused to it on the Supabase image), so it is given
+ * one for the call, with a password made here, and loses both again whatever happens.
+ */
+export async function asReporter(fn: (reporter: postgres.Sql) => Promise<void>): Promise<void> {
+  const migrator = process.env.DATABASE_URL_MIGRATOR ?? '';
+  assertLocalDatabase(migrator);
+  const url = new URL(migrator);
+  const password = newId();
+  await asMigrator(async (m) => {
+    try {
+      await m.unsafe(`alter role readonly_reporter login password '${password}'`);
+      url.username = 'readonly_reporter';
+      url.password = password;
+      const reporter = postgres(url.toString(), { max: 1, prepare: false });
+      try {
+        await fn(reporter);
+      } finally {
+        await reporter.end();
+      }
+    } finally {
+      await m`alter role readonly_reporter nologin password null`;
+    }
+  });
+  const [role] = await asMigrator(
+    (m) => m<{ login: boolean }[]>`
+      select rolcanlogin as login from pg_roles where rolname = 'readonly_reporter'`,
+  );
+  if (role?.login !== false) throw new Error('readonly_reporter still has a sign-in');
 }
