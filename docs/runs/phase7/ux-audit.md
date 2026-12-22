@@ -67,5 +67,8 @@ Before you finish: `python3 tools/integration/check-doc-links.py` names no broke
 | `print-mail` | Every template of `apps/web/src/print` (quote, proforma, challan, purchase order, labels, guides, handover kit, DISCOM pack, count sheet, salary sheet), rendered with the seeded company, and every account and notification email (`apps/web/src/auth/mail-copy.ts` and the mailer), as a mail program shows it |
 | `field-system` | The field app's screens (`apps/field/app`, `apps/field/src/screens`), in light, dark and with a large font; then the shared system: `packages/tokens`, every component of `packages/ui`, charts, icons, motion, and a count of where each kind of page, header, action row, table, empty, loading and error state is built in more than one way |
 
+### Screens with no picture today
+Take these yourself (point 2 of *How to look*), in your area: `/admin/privacy`, `/admin/privacy/incidents` and one incident, one role's editor, `/converters`, one person's page in HR, a count's sheet, a new return, the leftover stock log, a new purchase order, its edit and receive screens, and `/procurement/receipts`. Only a dialog or one part is pictured of: the assistants' reports and samples, their runs, `/admin/integrations/tally`, `/finance/reconciliation`, `/finance/stock-valuation`, attendance, holidays, incentive rules, leave, offices, salary sheets, a stock count and its review, `/projects/subsidy`, `/settings/lenders` and the single reports. `/tally-checks` is pictured empty only.
+
 ## Report
 Each area's report is its audit file.
