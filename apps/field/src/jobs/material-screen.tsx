@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
-import type { Position } from '../capture/capture';
+import { useState } from 'react';
 import { deviceCapture, type Capture } from '../capture/device';
+import { usePosition } from '../capture/position';
 import { Body, Button, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine } from '../sync/sync-context';
 import { recordArrival } from './job-actions';
 import { istDay, istTime, useJobRecords, waitingFor } from './job-records';
-import { Card, PositionLine } from './parts';
+import { Card, JobLine, PositionLine } from './parts';
 
 /** A quantity as people read it: `2.000` → `2`, `1.500` → `1.5`. */
 const plain = (qty: string) => String(Number(qty));
@@ -35,10 +35,7 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
   const [version, setVersion] = useState(0);
   const records = useJobRecords(engine, undefined, version);
   const [camera, setCamera] = useState<string | undefined>(undefined);
-  const [position, setPosition] = useState<Position | undefined>(undefined);
-  useEffect(() => {
-    void capture.position().then(setPosition);
-  }, [capture]);
+  const place = usePosition(capture);
   const project = records.projects.find((p) => p.id === projectId);
   const deliveries = records.material
     .filter((m) => m.projectId === projectId)
@@ -48,22 +45,23 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
     const dispatchId = camera;
     return (
       <Screen title={t('material.title')}>
+        <JobLine project={project} />
         <Body>{t('material.arrivalIntro')}</Body>
-        <PositionLine position={position} />
+        <PositionLine position={place.position} />
         <capture.Camera
           facing="back"
-          onTaken={(photo) => {
-            setCamera(undefined);
-            void recordArrival(engine, {
+          onTaken={async (photo) => {
+            const at = capture.now().toISOString();
+            await recordArrival(engine, {
               entityId: project.entityId,
               projectId,
               dispatchId,
               photo,
-              position,
-              at: capture.now().toISOString(),
-            }).then(() => {
-              setVersion((v) => v + 1);
+              position: await place.here(),
+              at,
             });
+            setCamera(undefined);
+            setVersion((v) => v + 1);
           }}
           onCancel={() => {
             setCamera(undefined);
@@ -75,6 +73,7 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
 
   return (
     <Screen title={t('material.title')}>
+      <JobLine project={project} />
       <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       <Body muted>{t('material.intro')}</Body>
       {deliveries.length === 0 ? <Body>{t('material.none')}</Body> : null}
@@ -127,6 +126,7 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
               <Button
                 label={t('material.recordArrival')}
                 onPress={() => {
+                  place.locate();
                   setCamera(d.id);
                 }}
               />

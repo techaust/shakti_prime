@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
-import type { Position } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { useDraft } from '../capture/drafts';
+import { usePosition } from '../capture/position';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine } from '../sync/sync-context';
 import { recordSignature } from './job-actions';
 import { istDay, istTime, stepsOf, useJobRecords } from './job-records';
-import { Card, Heading, PositionLine } from './parts';
+import { Card, Heading, JobLine, PositionLine } from './parts';
 import { devicePhotoFiles, type PhotoFiles } from './photo-files';
 import { hasInk, type Point, type Stroke } from './png';
 
@@ -106,6 +106,8 @@ interface SignatureProps {
   projectId: string;
   owner: string;
   onBack: () => void;
+  /** The router keeps the screen while another shows; its place is found again after. */
+  shown?: boolean;
   capture?: Capture;
   files?: PhotoFiles;
 }
@@ -125,6 +127,7 @@ function JobSignature({
   projectId,
   owner,
   onBack,
+  shown = true,
   capture = deviceCapture,
   files = devicePhotoFiles,
 }: SignatureProps) {
@@ -145,15 +148,13 @@ function JobSignature({
   const [pad, setPad] = useState({ width: 0, height: PAD_HEIGHT });
   const [problem, setProblem] = useState<'needsInk' | 'needsName' | undefined>(undefined);
   const [saving, setSaving] = useState(false);
-  const [position, setPosition] = useState<Position | undefined>(undefined);
-  useEffect(() => {
-    void capture.position().then(setPosition);
-  }, [capture]);
+  const place = usePosition(capture, shown);
   const taken = records.signatures.filter((s) => s.projectId === projectId);
 
   if (project === undefined || handover === undefined) {
     return (
       <Screen title={t('signature.title')}>
+        <JobLine project={project} />
         <Body>{t('signature.noHandover')}</Body>
         <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       </Screen>
@@ -163,6 +164,7 @@ function JobSignature({
   if (!draft.ready) {
     return (
       <Screen title={t('signature.title')}>
+        <JobLine project={project} />
         <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       </Screen>
     );
@@ -179,19 +181,25 @@ function JobSignature({
     }
     setProblem(undefined);
     setSaving(true);
-    void recordSignature(engine, files, {
-      entityId: project.entityId,
-      projectId,
-      handoverStepId: handover.id,
-      strokes,
-      pad,
-      signerName: name,
-      position,
-      at: capture.now().toISOString(),
-      owner,
-    })
+    const at = capture.now().toISOString();
+    void place
+      .here()
+      .then((position) =>
+        recordSignature(engine, files, {
+          entityId: project.entityId,
+          projectId,
+          handoverStepId: handover.id,
+          strokes,
+          pad,
+          signerName: name,
+          position,
+          at,
+          owner,
+        }),
+      )
       .then(() => {
-        draft.clear();
+        // What was drawn or typed again while the phone found its place stays.
+        change((now) => (now.strokes === strokes && now.name === name ? undefined : now));
         setVersion((v) => v + 1);
       })
       .finally(() => {
@@ -201,6 +209,7 @@ function JobSignature({
 
   return (
     <Screen title={t('signature.title')}>
+      <JobLine project={project} />
       <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       <Body muted>{t('signature.intro')}</Body>
       <SignaturePad strokes={strokes} onChange={draw} onSize={setPad} />
@@ -219,7 +228,7 @@ function JobSignature({
         }}
         maxLength={120}
       />
-      <PositionLine position={position} />
+      <PositionLine position={place.position} />
       {problem === undefined ? null : <Notice>{t(`signature.${problem}`)}</Notice>}
       <Button label={t('signature.accept')} pending={saving} onPress={accept} />
       {taken.length === 0 ? null : (

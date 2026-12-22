@@ -83,7 +83,8 @@ const extension = (contentType: string) =>
 
 /**
  * A check-in made now: the selfie kept on the phone with the place and time, and the command
- * queued with it. A site check-in names the visit's project and site.
+ * queued with it. A site check-in names the visit's project and site. With location off there is
+ * no place: the check-in goes without one and the office marks it for review.
  */
 export async function recordCheckIn(
   engine: SyncEngine,
@@ -91,7 +92,7 @@ export async function recordCheckIn(
     type: CheckInType;
     entityId: number;
     photo: TakenPhoto;
-    position: Position;
+    position: Position | undefined;
     at: string;
     visit?: { projectId: string; siteId: string };
   },
@@ -105,8 +106,7 @@ export async function recordCheckIn(
     size: args.photo.size,
     sha256: args.photo.sha256,
     takenAt: args.at,
-    lat: args.position.lat,
-    lng: args.position.lng,
+    ...(args.position === undefined ? {} : { lat: args.position.lat, lng: args.position.lng }),
   });
   const id = engine.newRecordId();
   await engine.enqueue({
@@ -118,11 +118,15 @@ export async function recordCheckIn(
       entityId: args.entityId,
       type: args.type,
       at: args.at,
-      geo: {
-        lat: args.position.lat,
-        lng: args.position.lng,
-        accuracyM: Math.min(10_000, Math.max(0, args.position.accuracyM)),
-      },
+      ...(args.position === undefined
+        ? {}
+        : {
+            geo: {
+              lat: args.position.lat,
+              lng: args.position.lng,
+              accuracyM: Math.min(10_000, Math.max(0, args.position.accuracyM)),
+            },
+          }),
       selfieFileId: photoId,
       ...(args.visit === undefined
         ? {}
@@ -172,6 +176,23 @@ export interface DraftClaim {
   lines: DraftLine[];
 }
 
+/** A claim open on the phone; a person of several companies has yet to choose its company. */
+export type OpenClaim = Omit<DraftClaim, 'entityId'> & { entityId: number | null };
+
+/** The claim being filled, kept on the phone until it is saved or the person leaves it. */
+export interface ClaimWork {
+  claim: OpenClaim | null;
+  /** The claim as it was opened or last saved. */
+  saved: OpenClaim | null;
+  /** The receipts that are photos on this phone, by local id. */
+  localPhotos: string[];
+}
+export const NO_CLAIM: ClaimWork = { claim: null, saved: null, localPhotos: [] };
+
+/** Whether leaving the claim would lose something the person did. */
+export const claimUnsaved = (work: ClaimWork): boolean =>
+  JSON.stringify(work.claim) !== JSON.stringify(work.saved);
+
 /** Why a draft cannot be sent as it is; each has a sentence in the catalogue. */
 export type DraftProblem = 'noLines' | 'receiptMissing' | 'amountInvalid' | 'detailsMissing';
 
@@ -184,6 +205,13 @@ export function moneyText(typed: string): string | undefined {
   const [rupees = '0', paise = ''] = value.split('.');
   const text = `${String(Number(rupees))}.${paise.padEnd(2, '0')}`;
   return /^0+\.00$/.test(text) ? undefined : text;
+}
+
+/** An amount as people here read it: `124750.00` → `1,24,750.00`. */
+export function rupees(amount: string): string {
+  const [whole = '', paise = '00'] = amount.split('.');
+  const lakhs = whole.slice(0, -3).replace(/\B(?=(?:\d\d)+$)/g, ',');
+  return `${lakhs === '' ? '' : `${lakhs},`}${whole.slice(-3)}.${paise}`;
 }
 
 /** The first problem of a draft to save (`submit` false) or send for approval. */

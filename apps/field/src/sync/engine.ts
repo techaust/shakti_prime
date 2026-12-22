@@ -13,9 +13,10 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
+import { forgetDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
-import { SYNC_TABLES } from './schema';
+import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from './schema';
 import { separateSurveyIds } from './survey-ids';
 import { uuidv7 } from './uuid';
 
@@ -134,8 +135,6 @@ const RETRY_LATER = new Set([
 
 const CURSOR_KEY = 'sync.cursor';
 const SEQ_KEY = 'sync.outboxSeq';
-export const LAST_SYNC_KEY = 'sync.lastSyncedAt';
-export const OWNER_KEY = 'sync.owner';
 /** The office's clock less the phone's, in milliseconds, as the last answer showed it. */
 const CLOCK_OFFSET_KEY = 'sync.clockOffset';
 
@@ -480,13 +479,15 @@ export function createSyncEngine(
 
   /**
    * The store becomes the signed-in person's: the records pulled for someone else leave, with the
-   * cursor that brought them, and the next pull brings this person's. Every command stays.
+   * cursor that brought them and what that person typed and never saved, and the next pull brings
+   * this person's. Every command stays.
    */
   async function claim(): Promise<void> {
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
     await database.write(async () => {
       if (current !== undefined) {
+        await forgetDrafts(database, current);
         const operations: Model[] = [];
         for (const { table } of Object.values(COLLECTION_TABLES)) {
           const rows = await database.get<Model>(table).query().fetch();

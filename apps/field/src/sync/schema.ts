@@ -29,6 +29,10 @@ export const SYNC_TABLES = {
   signatures: 'project_signatures',
 } as const;
 
+/** Kept beside the tables: when the last sync ended, and whose records the store holds. */
+export const LAST_SYNC_KEY = 'sync.lastSyncedAt';
+export const OWNER_KEY = 'sync.owner';
+
 const record = [
   { name: 'record', type: 'string' },
   { name: 'changed_at', type: 'string' },

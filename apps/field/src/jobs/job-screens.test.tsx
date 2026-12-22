@@ -1,5 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { withUploads } from '../test/with-uploads';
@@ -128,6 +128,45 @@ describe('the Today screen', () => {
       </SyncEngineProvider>,
     );
     expect(await screen.findByText(t('today.emptyTitle'))).toBeTruthy();
+  });
+
+  it('says it is reading until the phone has read its records, never that nothing is planned', async () => {
+    const office = fakeOffice();
+    seed(office);
+    const engine = await synced(office);
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reading: SyncEngine = {
+      ...engine,
+      waitingCommands: () => slow.then(() => engine.waitingCommands()),
+    };
+    await render(
+      <SyncEngineProvider value={reading}>
+        <TodayScreen onOpenJob={() => undefined} now={() => new Date(office.now())} />
+      </SyncEngineProvider>,
+    );
+    expect(screen.getByText(t('today.reading'))).toBeTruthy();
+    expect(screen.queryByText(t('today.emptyTitle'))).toBeNull();
+    await act(() => {
+      release();
+    });
+    expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+    expect(screen.queryByText(t('today.reading'))).toBeNull();
+  });
+
+  it('says nothing has come from the office yet on a phone that never reached it', async () => {
+    const office = fakeOffice();
+    office.setOnline(false);
+    const engine = await synced(office);
+    await render(
+      <SyncEngineProvider value={engine}>
+        <TodayScreen onOpenJob={() => undefined} />
+      </SyncEngineProvider>,
+    );
+    expect(await screen.findByText(t('today.notReached'))).toBeTruthy();
+    expect(screen.queryByText(t('today.emptyTitle'))).toBeNull();
   });
 });
 
@@ -372,7 +411,11 @@ describe('the Signature screen', () => {
       expect([...(written[0] ?? new Uint8Array(0)).subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
       const [row] = await outbox(engine);
       expect(row?.input).toMatchObject({ projectId: job.projectId, signerName: 'Bhanwar Lal' });
-      expect(await screen.findByText(/Bhanwar Lal/)).toBeTruthy();
+      expect(
+        await screen.findByText(
+          t('signature.taken', { name: 'Bhanwar Lal', time: '2026-11-28 10:00' }),
+        ),
+      ).toBeTruthy();
     },
     COLD_START_MS,
   );

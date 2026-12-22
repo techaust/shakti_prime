@@ -35,6 +35,8 @@ export interface Waiting {
 }
 
 export interface JobRecords {
+  /** False until the phone has read what it holds: nothing here yet is not nothing at all. */
+  read: boolean;
   projects: WithId<SyncProjectRecord>[];
   milestones: WithId<SyncMilestoneRecord>[];
   sites: WithId<SyncSiteRecord>[];
@@ -50,6 +52,7 @@ export interface JobRecords {
 }
 
 export const NO_RECORDS: JobRecords = {
+  read: false,
   projects: [],
   milestones: [],
   sites: [],
@@ -76,6 +79,7 @@ async function readAll(engine: SyncEngine, owner: string | undefined): Promise<J
     .fetch();
   const waiting = await engine.waitingCommands();
   return {
+    read: true,
     projects: await rows<SyncProjectRecord>(SYNC_TABLES.projects),
     milestones: await rows<SyncMilestoneRecord>(SYNC_TABLES.projectMilestones),
     sites: await rows<SyncSiteRecord>(SYNC_TABLES.customerSites),

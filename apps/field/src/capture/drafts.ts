@@ -1,21 +1,24 @@
 import type { Database } from '@nozbe/watermelondb';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { LAST_SYNC_KEY, OWNER_KEY, type SyncEngine } from '../sync/engine';
-import { SYNC_TABLES } from '../sync/schema';
+import type { SyncEngine } from '../sync/engine';
+import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from '../sync/schema';
 
 /**
- * What the person has typed and not saved yet, kept on the phone under the job it was typed for.
+ * What the person has typed and not saved yet, kept on the phone under the job it was typed for
+ * (an expense claim is of no one job).
  * The router keeps one copy of each screen for every job, and a lock takes every screen away, so
  * a screen's own state either shows one job's work under the next or loses it. A draft is neither:
  * it is read by its key, stays through a lock and the app being closed, and leaves when its work
  * is saved.
  *
- * Each person's drafts are kept apart, as their commands are, so nobody on a shared phone reads
- * another's. A draft whose job has left the person's work is dropped when the app next opens:
- * its screen can no longer be opened.
+ * Each person's drafts are kept apart, so nobody on a shared phone reads another's, and they leave
+ * with the person's records when someone else signs in (`forgetDrafts`): unlike a command, a draft
+ * is nothing the office waits for. Settings names them before a sign-out. A draft whose job has
+ * left the person's work is dropped when the app next opens: its screen can no longer be opened.
  */
 interface Kept {
-  projectId: string;
+  kind: string;
+  projectId: string | null;
   value: unknown;
 }
 
@@ -23,12 +26,17 @@ interface Drafts {
   /** False until what an earlier run of the app kept has been read. */
   ready: () => boolean;
   read: (key: string) => unknown;
+  /** Every draft kept, once what an earlier run of the app kept has been read. */
+  all: () => Promise<readonly Kept[]>;
   /** Changes a draft from what it holds now; undefined takes it away. */
-  change: (key: string, projectId: string, update: (now: unknown) => unknown) => void;
+  change: (of: Omit<Kept, 'value'>, update: (now: unknown) => unknown) => void;
+  /** Takes every draft away and keeps none from here on. */
+  forget: () => void;
   subscribe: (listener: () => void) => () => void;
 }
 
 const storageKey = (owner: string) => `drafts.${owner}`;
+const keyOf = ({ kind, projectId }: Omit<Kept, 'value'>) => `${kind}:${projectId ?? ''}`;
 
 /** The jobs on the phone, or undefined while the store does not hold this person's yet. */
 function jobsOf(database: Database, owner: string): Promise<ReadonlySet<string> | undefined> {
@@ -46,6 +54,7 @@ function openDrafts(database: Database, owner: string): Drafts {
   let ready = false;
   let writing = false;
   let changed = false;
+  let forgotten = false;
 
   const tell = () => {
     for (const listener of listeners) listener();
@@ -57,7 +66,7 @@ function openDrafts(database: Database, owner: string): Drafts {
     if (writing) return;
     writing = true;
     try {
-      while (changed) {
+      while (changed && !forgotten) {
         changed = false;
         await database.localStorage.set(storageKey(owner), Object.fromEntries(drafts));
       }
@@ -71,10 +80,12 @@ function openDrafts(database: Database, owner: string): Drafts {
   const load = async () => {
     try {
       const kept = await database.localStorage.get<Record<string, Kept>>(storageKey(owner));
-      if (kept !== undefined) {
+      if (kept !== undefined && !forgotten) {
         const jobs = await jobsOf(database, owner);
         for (const [key, draft] of Object.entries(kept)) {
-          if (jobs === undefined || jobs.has(draft.projectId)) drafts.set(key, draft);
+          if (draft.projectId === null || jobs === undefined || jobs.has(draft.projectId)) {
+            drafts.set(key, draft);
+          }
         }
         if (drafts.size < Object.keys(kept).length) void keep();
       }
@@ -84,17 +95,28 @@ function openDrafts(database: Database, owner: string): Drafts {
     ready = true;
     tell();
   };
-  void load();
+  const loaded = load();
 
   return {
     ready: () => ready,
     read: (key) => drafts.get(key)?.value,
-    change(key, projectId, update) {
+    async all() {
+      await loaded;
+      return [...drafts.values()];
+    },
+    change(of, update) {
+      if (forgotten) return;
+      const key = keyOf(of);
       const value = update(drafts.get(key)?.value);
       if (value === undefined) drafts.delete(key);
-      else drafts.set(key, { projectId, value });
+      else drafts.set(key, { ...of, value });
       tell();
       void keep();
+    },
+    forget() {
+      forgotten = true;
+      drafts.clear();
+      tell();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -114,6 +136,22 @@ function draftsOf({ database, owner }: Pick<SyncEngine, 'database' | 'owner'>): 
   return drafts;
 }
 
+/**
+ * Takes a person's drafts off the phone, with their records: the engine calls it when someone
+ * else's sign-in empties the store.
+ */
+export async function forgetDrafts(database: Database, owner: string): Promise<void> {
+  const people = open.get(database);
+  people?.get(owner)?.forget();
+  people?.delete(owner);
+  await database.localStorage.remove(storageKey(owner));
+}
+
+/** What the person has typed and not saved, whatever screen is open. */
+export function keptDrafts(engine: Pick<SyncEngine, 'database' | 'owner'>) {
+  return draftsOf(engine).all();
+}
+
 /** Forgets the drafts in memory, as closing the app does (tests open the app again). */
 export function closeDrafts(database: Database): void {
   open.delete(database);
@@ -123,30 +161,36 @@ export interface Draft<T> {
   value: T;
   /** False until the phone has read what it kept; nothing may be typed before. */
   ready: boolean;
-  /** Changes this job's draft (undefined: nothing is left of it), also from work that ends after the screen shows another job. */
+  /**
+   * Changes this job's draft (undefined, or back to `empty`: nothing is left of it), also from
+   * work that ends after the screen shows another job.
+   */
   change: (update: (now: T) => T | undefined) => void;
   clear: () => void;
 }
 
-/** The draft of `kind` for a job; `empty` (a constant) is a draft with nothing typed. */
+/** The draft of `kind` for a job, or of no one job; `empty` (a constant) has nothing typed. */
 export function useDraft<T extends object>(
   engine: SyncEngine,
   kind: string,
-  projectId: string,
+  projectId: string | null,
   empty: T,
 ): Draft<T> {
   const drafts = useMemo(() => draftsOf(engine), [engine]);
-  const key = `${kind}:${projectId}`;
+  const key = keyOf({ kind, projectId });
   const ready = useSyncExternalStore(drafts.subscribe, drafts.ready);
   const kept = useSyncExternalStore(drafts.subscribe, () => drafts.read(key)) as T | undefined;
   const change = useCallback(
     (update: (now: T) => T | undefined) => {
-      drafts.change(key, projectId, (now) => update((now as T | undefined) ?? empty));
+      drafts.change({ kind, projectId }, (now) => {
+        const next = update((now as T | undefined) ?? empty);
+        return JSON.stringify(next) === JSON.stringify(empty) ? undefined : next;
+      });
     },
-    [drafts, key, projectId, empty],
+    [drafts, kind, projectId, empty],
   );
   const clear = useCallback(() => {
-    drafts.change(key, projectId, () => undefined);
-  }, [drafts, key, projectId]);
+    drafts.change({ kind, projectId }, () => undefined);
+  }, [drafts, kind, projectId]);
   return { value: kept ?? empty, ready, change, clear };
 }

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import type { Position, TakenPhoto } from '../capture/capture';
+import type { TakenPhoto } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { useDraft } from '../capture/drafts';
+import { usePosition } from '../capture/position';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
@@ -10,7 +11,7 @@ import { Choice } from '../screens/check-in-screen';
 import { useSyncEngine } from '../sync/sync-context';
 import { addSurveyPhoto, removeSurveyPhoto, saveSurveyAnswers, submitSurvey } from './job-actions';
 import { localSurvey, useJobRecords } from './job-records';
-import { Card, Heading, PositionLine } from './parts';
+import { Card, Heading, JobLine, PositionLine } from './parts';
 
 /** The fields of each kind, in the order the survey asks them (`SURVEY_FIELDS`). */
 export const SURVEY_FIELDS = {
@@ -77,15 +78,11 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [camera, setCamera] = useState(false);
   const [sitePhoto, setSitePhoto] = useState(false);
-  const [position, setPosition] = useState<Position | undefined>(undefined);
+  const place = usePosition(capture);
   const [newId] = useState(() => engine.newRecordId());
   const surveyId = survey.id ?? newId;
   const fields = [...SURVEY_FIELDS[survey.kind], 'remarks'];
   const closed = survey.state === 'submitted' || survey.submitWaiting;
-
-  useEffect(() => {
-    void capture.position().then(setPosition);
-  }, [capture]);
 
   if (project === undefined) {
     return (
@@ -98,6 +95,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
   if (!draft.ready) {
     return (
       <Screen title={t('survey.title')}>
+        <JobLine project={project} />
         <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       </Screen>
     );
@@ -177,22 +175,23 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
   if (camera) {
     return (
       <Screen title={t('survey.title')}>
-        <PositionLine position={position} />
+        <JobLine project={project} />
+        <PositionLine position={place.position} />
         <capture.Camera
           facing="back"
-          onTaken={(photo: TakenPhoto) => {
-            setCamera(false);
-            void addSurveyPhoto(engine, {
+          onTaken={async (photo: TakenPhoto) => {
+            const at = capture.now().toISOString();
+            await addSurveyPhoto(engine, {
               entityId: project.entityId,
               projectId,
               surveyId,
               photo,
-              position,
-              at: capture.now().toISOString(),
+              position: await place.here(),
+              at,
               sitePhoto,
-            }).then(() => {
-              after();
             });
+            setCamera(false);
+            after();
           }}
           onCancel={() => {
             setCamera(false);
@@ -204,6 +203,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
 
   return (
     <Screen title={t('survey.title')}>
+      <JobLine project={project} />
       <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       {notice === undefined ? null : <Notice tone="info">{notice}</Notice>}
       {survey.state === 'submitted' ? (
@@ -292,6 +292,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
               variant="secondary"
               label={t('survey.takePhoto')}
               onPress={() => {
+                place.locate();
                 setCamera(true);
               }}
             />

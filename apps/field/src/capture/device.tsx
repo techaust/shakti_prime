@@ -16,7 +16,8 @@ import type { Position, TakenPhoto } from './capture';
  */
 export interface CameraProps {
   facing: 'front' | 'back';
-  onTaken: (photo: TakenPhoto) => void;
+  /** Ends once the photo is kept: the camera waits for it, and says when it could not be. */
+  onTaken: (photo: TakenPhoto) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -59,7 +60,7 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
               const picture = await camera.current?.takePictureAsync({ quality: 0.6 });
               if (picture === undefined) throw new Error('no picture');
               // F5: made smaller before it is kept; the size and SHA-256 are the smaller file's.
-              onTaken(await compressPhoto(picture.uri, picture.width, picture.height));
+              await onTaken(await compressPhoto(picture.uri, picture.width, picture.height));
             } catch {
               setFailed(true);
             } finally {
@@ -73,11 +74,23 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
   );
 }
 
+/** The longest the phone looks for its place; indoors it may never find one. */
+const POSITION_WAIT_MS = 15_000;
+
 async function devicePosition(): Promise<Position | undefined> {
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return undefined;
-    const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const fix = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(resolve, POSITION_WAIT_MS);
+      }),
+    ]).finally(() => {
+      clearTimeout(timer);
+    });
+    if (fix === undefined) return undefined;
     return {
       lat: fix.coords.latitude,
       lng: fix.coords.longitude,

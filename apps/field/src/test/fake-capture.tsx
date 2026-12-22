@@ -3,7 +3,9 @@ import type { Position, TakenPhoto } from '../capture/capture';
 import type { Capture, CameraProps } from '../capture/device';
 
 /** A stand-in for the phone's camera, position and clock, for the capture screens' tests. */
-export function fakeCapture(options: { position?: Position; now?: Date } = {}): Capture & {
+export function fakeCapture(
+  options: { position?: Position | undefined; now?: Date } = {},
+): Capture & {
   taken: number;
 } {
   let shots = 0;
@@ -23,7 +25,7 @@ export function fakeCapture(options: { position?: Position; now?: Date } = {}): 
               size: 90_000,
               sha256: String(shots).padStart(64, 'a'),
             };
-            onTaken(photo);
+            void onTaken(photo);
           }}
         >
           <Text>shutter</Text>

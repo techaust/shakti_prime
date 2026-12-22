@@ -19,9 +19,11 @@ import {
 import { memoryDatabase } from '../test/memory-database';
 import { ChecklistScreen } from './checklist-screen';
 import { SURVEY_FIELDS, SurveyScreen } from './survey-screen';
+import { unsavedWork } from './unsaved-work';
 
 // What a person typed for a job and did not save (`capture/drafts.ts`): kept on the phone when the
-// app is closed, each person's apart, gone with its job, and never sent under another.
+// app is closed, each person's apart, gone with its job or with the person's records, and never sent
+// under another.
 
 logger.silence();
 const COLD_START_MS = 20_000;
@@ -102,7 +104,7 @@ describe('work typed and not saved', () => {
     COLD_START_MS,
   );
 
-  it('is never shown to another person on the same phone, and waits for its own', async () => {
+  it('is never shown to another person on the same phone, and leaves it with the records', async () => {
     const { database, a, open } = phone();
     const first = await render(survey(await open(), a));
     await typeLevel(database, '120');
@@ -110,10 +112,38 @@ describe('work typed and not saved', () => {
     closeDrafts(database);
     const second = await render(survey(await open('other@shakti.test'), a));
     expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
+    expect(await keptDrafts(database)).toBeUndefined();
     await second.unmount();
     closeDrafts(database);
     await render(survey(await open(), a));
-    expect(await screen.findByDisplayValue('120')).toBeTruthy();
+    expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
+  });
+
+  it('leaves with the records while the app stays open, a write on its way included', async () => {
+    const { database, a, open } = phone();
+    const first = await render(survey(await open(), a));
+    await fireEvent.changeText(await screen.findByLabelText(LEVEL), '120');
+    await first.unmount();
+    // The same app, never closed: someone else signs in, then the first person again.
+    await open('other@shakti.test');
+    const engine = await open();
+    await render(survey(engine, a));
+    expect((await screen.findByLabelText(LEVEL)).props.value).toBe('');
+    expect(await keptDrafts(database)).toBeUndefined();
+    expect(await unsavedWork(engine)).toEqual([]);
+  });
+
+  it('is named by its form and its job', async () => {
+    const { a, b, open } = phone();
+    const engine = await open();
+    const view = await render(survey(engine, a));
+    await fireEvent.changeText(await screen.findByLabelText(LEVEL), '120');
+    await view.rerender(checklist(engine, b));
+    await fireEvent.press(await screen.findByRole('radio', { name: t('checklist.yes') }));
+    expect(await unsavedWork(engine)).toEqual([
+      `${t('survey.title')}, SS/PRJ/2026-27/0001`,
+      `${t('checklist.title', { step: t('jobs.stepNames.install') })}, SS/PRJ/2026-27/0002`,
+    ]);
   });
 
   it('is dropped once its job has left the person’s work', async () => {

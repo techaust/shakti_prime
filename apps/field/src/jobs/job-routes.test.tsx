@@ -1,8 +1,9 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import type { Database } from '@nozbe/watermelondb';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { t } from '../i18n';
-import type { OutboxModel } from '../sync/models';
+import type { OutboxModel, PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { fakeCapture } from '../test/fake-capture';
 import {
@@ -48,6 +49,8 @@ const TEST_MS = 60_000;
 const HERE = { lat: 26.5012, lng: 74.8503, accuracyM: 9 };
 let n = 0;
 let mockPhone: { api: unknown; database: Database; capture: ReturnType<typeof fakeCapture> };
+/** Where the phone is and what its clock says; the test moves both. */
+let where: { position: typeof HERE; now: Date };
 
 const A = 'SS/PRJ/2026-27/0001';
 const B = 'SS/PRJ/2026-27/0002';
@@ -83,10 +86,11 @@ async function twoJobs() {
   items.push({ key: 'depth', label: 'Pump depth', kind: 'number', min: 1, max: 300 });
   office.put('checklists', officeId(), checklist);
   n += 1;
+  where = { position: HERE, now: new Date('2026-11-28T04:30:00.000Z') };
   mockPhone = {
     api: officeApi(office),
     database: memoryDatabase(`job-routes-${String(n)}`),
-    capture: fakeCapture({ position: HERE }),
+    capture: fakeCapture(where),
   };
   const phone = await openApp();
   await screen.findByRole('button', { name: new RegExp(B) });
@@ -321,6 +325,126 @@ describe('two jobs, one phone', () => {
       await press('shutter');
       expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
       expect((await inputs('inventory.dispatch.arrive')).map((s) => s.projectId)).toEqual([b.id]);
+    },
+    TEST_MS,
+  );
+});
+
+/** The four screens of a job's work, by the button that opens each. */
+const WORK = [
+  t('jobs.surveyButton'),
+  t('jobs.checklistButton', { step: t('jobs.stepNames.install') }),
+  t('jobs.materialButton'),
+  t('jobs.signatureButton'),
+];
+
+describe("a job's work", () => {
+  it(
+    'says whose job it is, and Back opens that job, on the button and on the phone',
+    async () => {
+      const { a, b, phone } = await twoJobs();
+      for (const [job, customer] of [
+        [a, 'Bhanwar Lal'],
+        [b, 'Kamla Devi'],
+      ] as const) {
+        await openJob(job, WORK[0] ?? '');
+        for (const [i, work] of WORK.entries()) {
+          if (i > 0) await fireEvent.press(await screen.findByRole('button', { name: work }));
+          expect(await screen.findByText(`${customer} · ${job.no}`)).toBeTruthy();
+          if (i % 2 === 0) await press(t('jobs.back'));
+          else await phone.phoneBack();
+          // The job itself, by its number as the title and its own buttons.
+          expect(await screen.findByRole('header', { name: job.no })).toBeTruthy();
+          expect(screen.getByRole('button', { name: t('jobs.surveyButton') })).toBeTruthy();
+        }
+        // From the job, Back is Today, both ways.
+        if (job === a) await press(t('jobs.back'));
+        else await phone.phoneBack();
+        expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+      }
+    },
+    TEST_MS,
+  );
+
+  it(
+    'keeps each photo with the place it was taken at, not where the screen was opened',
+    async () => {
+      const { a, office } = await twoJobs();
+      office.setOnline(false);
+      const move = (step: number) => {
+        where.position = { ...HERE, lat: HERE.lat + step / 100 };
+        where.now = new Date(where.now.getTime() + 10 * 60_000);
+        return where.position;
+      };
+      const taken = async (purpose: string) => {
+        const photos = await mockPhone.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+        return photos.filter((p) => p.purpose === purpose).map((p) => p.position);
+      };
+      // Each screen is opened, its camera opened, and the person walks on before the picture.
+      await openJob(a, WORK[0] ?? '');
+      await fireEvent.changeText(
+        await screen.findByLabelText(t('survey.fields.staticLevelM')),
+        '120',
+      );
+      await press(t('survey.save'));
+      await fireEvent.press(await screen.findByRole('button', { name: t('survey.takePhoto') }));
+      const atSurvey = move(1);
+      await press('shutter');
+      expect(await screen.findByText(t('survey.photoWaiting', { number: 1 }))).toBeTruthy();
+      expect(await taken('survey_photo')).toEqual([atSurvey]);
+
+      await fromToday(a, WORK[1] ?? '');
+      await fireEvent.press(await screen.findByRole('button', { name: t('checklist.takePhoto') }));
+      const atCheck = move(2);
+      await press('shutter');
+      expect(await screen.findByText(t('checklist.photos', { count: 1 }))).toBeTruthy();
+      expect(await taken('qc_photo')).toEqual([atCheck]);
+
+      await fromToday(a, WORK[2] ?? '');
+      await fireEvent.press(
+        await screen.findByRole('button', { name: t('material.recordArrival') }),
+      );
+      const atArrival = move(3);
+      await press('shutter');
+      expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
+      expect(await taken('arrival_photo')).toEqual([atArrival]);
+
+      await fromToday(a, WORK[3] ?? '');
+      await fireEvent.changeText(await screen.findByLabelText(t('signature.name')), 'Bhanwar Lal');
+      await sign(screen.getByLabelText(t('signature.pad')));
+      const atHandover = move(4);
+      await press(t('signature.accept'));
+      expect(await screen.findByText(t('signature.earlier'))).toBeTruthy();
+      expect(await taken('signature')).toEqual([atHandover]);
+    },
+    TEST_MS,
+  );
+});
+
+describe('signing out', () => {
+  it(
+    'names what is typed and not saved first, and goes only on the person’s word',
+    async () => {
+      const { a, office } = await twoJobs();
+      office.setOnline(false);
+      await openJob(a, WORK[0] ?? '');
+      await fireEvent.changeText(
+        await screen.findByLabelText(t('survey.fields.staticLevelM')),
+        '120',
+      );
+      await act(() => {
+        router.navigate('/settings');
+      });
+      await screen.findByText(t('settings.signOutConfirm'));
+      const named = t('settings.unsaved', { work: `${t('survey.title')}, ${a.no}` });
+      await press(t('settings.signOut'));
+      expect(await screen.findByText(named)).toBeTruthy();
+      await press(t('settings.stay'));
+      expect(screen.queryByText(named)).toBeNull();
+      await press(t('settings.signOut'));
+      await screen.findByText(named);
+      await press(t('settings.signOut'));
+      expect(await screen.findByText(t('signIn.intro'))).toBeTruthy();
     },
     TEST_MS,
   );

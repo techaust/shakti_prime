@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import type { Position } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { useDraft } from '../capture/drafts';
+import { usePosition } from '../capture/position';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
@@ -10,7 +10,7 @@ import { Choice } from '../screens/check-in-screen';
 import { useSyncEngine } from '../sync/sync-context';
 import { keepFieldPhoto, submitChecklist, type ChecklistAnswer } from './job-actions';
 import { checklistOf, stepsOf, useJobRecords, waitingFor } from './job-records';
-import { Card, Heading, PositionLine } from './parts';
+import { Card, Heading, JobLine, PositionLine } from './parts';
 import { stepName } from './today-screen';
 
 /** The most photos one photo item takes (`QC_PHOTOS_PER_ITEM_MAX`). */
@@ -53,18 +53,15 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
   const draft = useDraft(engine, `checklist:${stepKey}`, projectId, NOTHING_ANSWERED);
   const { answers, typed } = draft.value;
   const [camera, setCamera] = useState<string | undefined>(undefined);
-  const [position, setPosition] = useState<Position | undefined>(undefined);
+  const place = usePosition(capture);
   const [problem, setProblem] = useState(false);
   const [sent, setSent] = useState(false);
-
-  useEffect(() => {
-    void capture.position().then(setPosition);
-  }, [capture]);
 
   const title = t('checklist.title', { step: stepName(step) });
   if (project === undefined || step === undefined || checklist === undefined) {
     return (
       <Screen title={title}>
+        <JobLine project={project} />
         <Body>{t('checklist.none')}</Body>
         <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       </Screen>
@@ -73,6 +70,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
   if (!draft.ready) {
     return (
       <Screen title={title}>
+        <JobLine project={project} />
         <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       </Screen>
     );
@@ -89,24 +87,25 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
     const key = camera;
     return (
       <Screen title={title}>
-        <PositionLine position={position} />
+        <JobLine project={project} />
+        <PositionLine position={place.position} />
         <capture.Camera
           facing="back"
-          onTaken={(photo) => {
-            setCamera(undefined);
-            void keepFieldPhoto(engine, {
+          onTaken={async (photo) => {
+            const at = capture.now().toISOString();
+            const local = await keepFieldPhoto(engine, {
               purpose: 'qc_photo',
               entityId: project.entityId,
               photo,
-              position,
-              at: capture.now().toISOString(),
-            }).then((local) => {
-              draft.change((now) => {
-                const taken = now.answers[key];
-                const photos = [...(Array.isArray(taken) ? taken : []), local];
-                return { ...now, answers: { ...now.answers, [key]: photos } };
-              });
+              position: await place.here(),
+              at,
             });
+            draft.change((now) => {
+              const taken = now.answers[key];
+              const photos = [...(Array.isArray(taken) ? taken : []), local];
+              return { ...now, answers: { ...now.answers, [key]: photos } };
+            });
+            setCamera(undefined);
           }}
           onCancel={() => {
             setCamera(undefined);
@@ -166,6 +165,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
 
   return (
     <Screen title={title}>
+      <JobLine project={project} />
       <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       {sent || waiting ? <Notice tone="info">{t('checklist.sent')}</Notice> : null}
       {inspections.map((i) => (
@@ -216,6 +216,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
                       variant="secondary"
                       label={t('checklist.takePhoto')}
                       onPress={() => {
+                        place.locate();
                         setCamera(item.key);
                       }}
                     />
