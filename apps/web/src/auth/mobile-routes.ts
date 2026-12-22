@@ -49,9 +49,10 @@ import { appVersionAccepted, fieldAppVersions } from './mobile-version';
 
 /**
  * The field app's routes (docs/06-api.md §3.1, docs/03-roadmap-appendix/phase4.md §6.4):
- * `POST /auth/mobile/token`, `/refresh`, `/second-factor` and `/revoke`, and `GET /me`. Each refuses an app below the
- * minimum version first, then caps the caller, then reads anything. No token, password, code or
- * hash is ever logged: failures log the route's event and the error's own redacted fields only.
+ * `POST /auth/mobile/token`, `/refresh`, `/second-factor` and `/revoke`, and `GET /me`. Each
+ * refuses an app below the minimum version first, then caps the caller, then reads anything. No
+ * token, password, code or hash is ever logged: failures log the route's event and the error's own
+ * redacted fields only.
  */
 
 /** The sign-in body: the device's push token may be 4 KiB, the rest is small. */
@@ -384,7 +385,9 @@ async function tokenNotOwn(
  * In order: the version gate, a JSON body, the caps per address and per phone, then the token,
  * which must be the phone's own live one (anything else gets the refresh's answer and no code is
  * checked), then the person, then the code through Better Auth's two-factor plugin. A right code
- * is recorded on the phone and one rotation hands out a new pair.
+ * is recorded on the phone and one rotation hands out a new pair. The same call again within the
+ * refresh's 120 seconds, its answer lost, gets that rotation's pair and no code is checked: the
+ * code is spent, and the refresh gives this token the same pair without one.
  */
 export async function mobileSecondFactorRoute(
   request: Request,
@@ -443,11 +446,36 @@ export async function mobileSecondFactorRoute(
       await deps.devices.signOut(presented.userId, presented.deviceId, 'signed_out', now);
       return refused(resolved, requestId);
     }
+    /** The pair this token's rotation hands out, whichever call made it. */
+    const answerPair = async (refreshExpiresAt: Date): Promise<Response> => {
+      const access = await signMobileAccessToken(
+        {
+          userId: presented.userId,
+          deviceId: presented.deviceId,
+          roleKey: resolved.principal.roleKey as StaffRoleKey,
+          entityIds: resolved.principal.entityIds,
+        },
+        setup.keys,
+        { issuer: setup.issuer, now },
+      );
+      return answer(
+        MobileTokenResponse.parse({
+          tokenType: 'Bearer',
+          accessToken: access.token,
+          accessTokenExpiresAt: access.expiresAt.toISOString(),
+          refreshToken,
+          refreshTokenExpiresAt: refreshExpiresAt.toISOString(),
+          userId: presented.userId,
+        }),
+        requestId,
+      );
+    };
+    if (presented.kind === 'retried') return await answerPair(presented.expiresAt);
 
     const method = body.totpCode === undefined ? 'backup_code' : 'totp';
     // A person with no authenticator app has no code to give, and no code is checked for them.
     const checked: Awaited<ReturnType<typeof verifyMobileSecondFactor>> =
-      presented.kind === 'live' && !presented.twoFactorEnabled
+      !presented.twoFactorEnabled
         ? { kind: 'noApp' }
         : await verifyMobileSecondFactor(
             deps.auth,
@@ -502,27 +530,7 @@ export async function mobileSecondFactorRoute(
       },
       deps.logger,
     );
-    const access = await signMobileAccessToken(
-      {
-        userId: presented.userId,
-        deviceId: presented.deviceId,
-        roleKey: resolved.principal.roleKey as StaffRoleKey,
-        entityIds: resolved.principal.entityIds,
-      },
-      setup.keys,
-      { issuer: setup.issuer, now },
-    );
-    return answer(
-      MobileTokenResponse.parse({
-        tokenType: 'Bearer',
-        accessToken: access.token,
-        accessTokenExpiresAt: access.expiresAt.toISOString(),
-        refreshToken,
-        refreshTokenExpiresAt: refreshExpiresAt.toISOString(),
-        userId: presented.userId,
-      }),
-      requestId,
-    );
+    return await answerPair(refreshExpiresAt);
   } catch (error) {
     return failed(deps, 'mobile.second_factor_failed', requestId, error);
   }

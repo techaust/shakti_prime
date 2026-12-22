@@ -1209,6 +1209,39 @@ describe('the authenticator code again on the phone, every 12 hours (SR1-M1)', (
     ).toMatchObject({ status: 401, reason: 'totp_invalid' });
   });
 
+  it('answers a lost answer again within two minutes, checking no code and mailing nobody', async () => {
+    const { user, phone, tokens, secret } = await executiveOnPhone();
+    await codeDue(user.id, phone.deviceId);
+    const mails = mailer.sent.length;
+    const code = { totpCode: totpCode(secret, new Date(Date.now() + 30_000)) };
+    const given = await pair(await secondFactor(tokens.refreshToken, phone.deviceId, code));
+    const after = await codeRowsSoFar(user.id);
+    const start = clock;
+    try {
+      clock = new Date(start.getTime() + 100_000);
+      // The same code typed again, or any other: the code was accepted, and this token's rotation
+      // hands out the pair it did, as the refresh answers it.
+      for (const again of [code, { totpCode: '000000' }]) {
+        const repeat = await pair(await secondFactor(tokens.refreshToken, phone.deviceId, again));
+        expect(repeat.refreshToken).toBe(given.refreshToken);
+        expect(repeat.refreshTokenExpiresAt).toBe(given.refreshTokenExpiresAt);
+      }
+      expect((await pair(await refresh(tokens.refreshToken, phone.deviceId))).refreshToken).toBe(
+        given.refreshToken,
+      );
+      expect(await codeRows(user.id, after)).toEqual([]);
+      expect(mailer.sent).toHaveLength(mails);
+      expect(await secondFactorAt(user.id, phone.deviceId)).toEqual(start);
+      // Past the two minutes the old token is reuse, as at the refresh.
+      clock = new Date(start.getTime() + 121_000);
+      expect(
+        await reasonOf(await secondFactor(tokens.refreshToken, phone.deviceId, code)),
+      ).toMatchObject({ status: 401, reason: 'refresh_reused' });
+    } finally {
+      clock = start;
+    }
+  });
+
   it('answers a token that is not the phone’s own as the refresh does, checking no code', async () => {
     const { user, phone, tokens, secret } = await executiveOnPhone();
     const before = await codeRowsSoFar(user.id);
