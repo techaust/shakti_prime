@@ -401,3 +401,21 @@ R1 to R8 are seat 1's findings, 1 to 12 seat 6's. **Fix every point below, each 
 | L | R4 | **Not here:** the slice `fu-phone-signout`, briefed once this merges. It must stop the alerts to that phone too. |
 
 Also add the case seat 1 found missing: an unknown email and a real one answer alike, on the first failure and after 50.
+
+## Integration prep
+
+### 22-12-2026 by the VM's clock, seat 14, lane 495 (slot 3: Postgres 54333, app 3033; the integration database on 54340)
+- **`main`:** `6c3badf55` (Merge pull request #442, the audit's pictures), 61 commits past `f503ad01`. Premerge `15292d0f8`, merge commit `13d02eb59`. No conflict, and no file changed on both sides, so no merge helper was needed. Beside documents, `main` brings pnpm 12.10.1, Better Auth 1.7.31, Next 16.5.3, Expo 58.1.4 and other dependency bumps.
+- **Install:** `pnpm install --offline --frozen-lockfile` stopped (`ERR_PNPM_NO_OFFLINE_META`: the VM's pnpm cache has no metadata for the new versions), so `pnpm install --frozen-lockfile` ran, as `integrate.sh` falls back to; the lockfile did not change.
+- **Migrations:** `renumber-migrations.mjs origin/main 15292d0f8`: `0414_sr1_second_factor_at` stays 0414, since `main`'s last is 0413; its journal time is new and after `main`'s, and the snapshot follows 0413's. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` changed nothing. No number appears twice.
+- **Redefinitions checked against `main`'s latest:** none to compare. The slice's one migration is `ALTER TABLE "mobile_devices" ADD COLUMN "second_factor_at"`: it redefines no function, check constraint, foreign key, policy or grant, and `main` added no migration since `f503ad01`. On the migrated database neither `app_user` nor `app_reader` has a grant on the column; `auth_service` reads and writes it, and `app_backup` reads it as it does the whole table.
+- **Shared lists:** no key twice in the website's or the field app's `en.json` (parsed with a duplicate check), nor for `auth.mobile.second_factor` in the audit events, the endpoints, the fixtures, `redact.ts` and the audit screen's labels, nor for `second_factor_due` in the reasons.
+- **First after the merge, on the fresh slot database:** `auth`, `mobile-auth` and `phase4-sweep` on Better Auth 1.7.31: 3 files, 108 passed.
+- **`listHubs` on a fresh database:** its case, which timed out at 20 s on the PC's aged database, took 20 ms (`inventory.test.ts`, 8 passed), so the timeout was that database's age. `EXPLAIN (ANALYZE)` as the migrator, so without row security, on 3 hubs and 7 bins: hubs 0.06 ms (sequential scan and sort), bins 0.08 ms (`bins_warehouse_code_unique` for each hub).
+- **Typecheck:** the first try stopped before it read any code (`Exec format error`: pnpm's own switch to 12.10.1 was cut short); `repair_pnpm_self_install` of `lib.sh` mended it, and the typecheck then ran in the first part below: 12 of 12 tasks, none cached.
+- **`integrate.sh`, in parts, through the lock, without e2e:**
+  - `install lint format copylint generated typecheck`: `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0.
+  - `unit`: `=== INTEGRATION PARTIAL (unit)`, rc=0. tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, field 177, domain 4265 (163 files), web 1757 and 1 skipped (230 files).
+  - `security dbverify`: `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0. db 3555 (110 files), domain 2743 (180 files), web 778 and 3 skipped (70 files); `db:verify`: "every migration is applied as it is on disk".
+  - `audit build jsbudget gitleaks`: `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0. Audit: 7 ignored (5 moderate, 2 high), all already reviewed; build "Tasks: 2 successful, 2 total" (0 cached); "Every page is within its budget (137 pages)"; gitleaks "21 commits scanned … no leaks found".
+- **Fixed:** nothing; the merge broke nothing.
