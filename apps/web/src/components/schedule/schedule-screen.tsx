@@ -36,12 +36,13 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { AwayPanel } from './away-panel';
 import { CrewsPanel } from './crews-panel';
 import { QueuePanel } from './queue-panel';
-import { SlotDialog } from './slot-dialog';
 import { useVisitStepName } from './use-visit-step-name';
 import { VisitForm, type VisitTarget } from './visit-form';
 
 // The grid and its drag layer (`@dnd-kit/core`), and the map (MapLibre), load only once shown, so
 // the page's own script stays within its budget (docs/03-roadmap-appendix/phase4.md §7.2).
+// A visit's details load when one is opened.
+const SlotDialog = dynamic(() => import('./slot-dialog').then((m) => m.SlotDialog));
 const BoardGrid = dynamic(() => import('./board-grid').then((m) => m.BoardGrid), {
   ssr: false,
   loading: () => <Skeleton className="h-96 w-full" />,

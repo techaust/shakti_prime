@@ -1,5 +1,3 @@
-'use client';
-
 import type { ProjectVisitDto, ProjectVisitsDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { formatDate } from '../../screens/format';
@@ -15,7 +13,7 @@ const SENTENCE = {
 
 /**
  * What the project's page says of its visits (docs/03-roadmap-appendix/phase4.md §7.2): each visit
- * proposed or booked, with whom and when; that none is, else, with the last one done.
+ * proposed or booked, with whom and when; that none is, else, with the last one done. Drawn on the server.
  */
 export function ProjectVisits({ visits }: { visits: ProjectVisitsDto }) {
   const t = useTranslations('projects.page');

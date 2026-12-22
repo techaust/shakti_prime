@@ -1,5 +1,3 @@
-'use client';
-
 import type { SubsidyVisitStage } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useStepName } from '../projects/use-step-name';
