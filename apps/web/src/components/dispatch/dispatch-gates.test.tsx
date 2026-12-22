@@ -8,11 +8,13 @@ import { DispatchGates, OrderDispatchChecks } from './dispatch-gates';
 
 const read = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/dispatch-gates', () => ({ readDispatchGates: read }));
-vi.mock('../../screens/access', () => ({ screenAccess: async () => ({ can: () => true }) }));
+vi.mock('../../screens/access', () => ({
+  screenAccess: () => Promise.resolve({ can: () => true }),
+}));
 vi.mock('../inventory/serial-dcr', () => ({ RecordCertificateButton: () => null }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: async (namespace: 'dispatch.gates') =>
-    createTranslator({ locale: 'en', messages: en, namespace }),
+  getTranslations: (namespace: 'dispatch.gates') =>
+    Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
 }));
 
 // The warehouse learns every reason a dispatch waits before Send off, on the order and on the

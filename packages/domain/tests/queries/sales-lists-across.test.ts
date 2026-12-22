@@ -142,7 +142,10 @@ afterAll(async () => {
 const named = (rows: Record<string, string>, ids: readonly string[]) =>
   ids.flatMap((id) => Object.keys(rows).filter((name) => rows[name] === id));
 
-type Page = { items: { id: string }[]; nextCursor: string | null };
+interface Page {
+  items: { id: string }[];
+  nextCursor: string | null;
+}
 
 /** Every page of a list, by the names of this file's rows, newest first. */
 async function names(

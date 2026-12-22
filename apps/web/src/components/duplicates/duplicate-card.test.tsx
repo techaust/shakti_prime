@@ -1,4 +1,4 @@
-import { DuplicateRowDto, type DuplicateSideDto } from '@shakti/contracts';
+import { DuplicateReasonSchema, DuplicateRowDto, type DuplicateSideDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,7 +34,7 @@ describe('the duplicate card', () => {
       id: '01990000-0000-7000-8000-00000000e010',
       entityId: 1,
       kind: 'customer',
-      reason: 'name_village',
+      reason: DuplicateReasonSchema.enum.name_village,
       signals: ['same_name'],
       confidence: 60,
       state: 'open',
