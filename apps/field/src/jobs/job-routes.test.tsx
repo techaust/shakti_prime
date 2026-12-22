@@ -174,7 +174,8 @@ describe('two jobs, one phone', () => {
       const opened = await twoJobs();
       const { a, b, office } = opened;
       office.setOnline(false);
-      const level = () => screen.getByLabelText(t('survey.fields.staticLevelM')).props.value;
+      const level = () =>
+        screen.getByLabelText(t('survey.fields.staticLevelM')).props.value as unknown;
       await fromToday(a, t('jobs.surveyButton'));
       await fireEvent.changeText(
         await screen.findByLabelText(t('survey.fields.staticLevelM')),
@@ -281,9 +282,9 @@ describe('two jobs, one phone', () => {
       await sign(screen.getByLabelText(t('signature.pad')));
       await press(t('signature.accept'));
       expect(await screen.findByText(t('signature.earlier'))).toBeTruthy();
-      expect((await inputs('projects.handover.sign')).map((s) => [s.projectId, s.signerName])).toEqual(
-        [[b.id, 'Kamla Devi']],
-      );
+      expect(
+        (await inputs('projects.handover.sign')).map((s) => [s.projectId, s.signerName]),
+      ).toEqual([[b.id, 'Kamla Devi']]);
       // Accepted, it is gone from its own job and still waiting on the other.
       expect(inked()).toBe(0);
       await fromToday(a, work);
@@ -300,9 +301,9 @@ describe('two jobs, one phone', () => {
       office.setOnline(false);
       const work = t('jobs.materialButton');
       // The camera has no Back of its own, so the job is changed the other three ways.
-      const { 'Back and another job': _buttons, ...ways } = WAYS;
+      const ways = Object.entries(WAYS).filter(([way]) => way !== 'Back and another job');
       await openJob(a, work);
-      for (const change of Object.values(ways)) {
+      for (const [, change] of ways) {
         await fireEvent.press(
           await screen.findByRole('button', { name: t('material.recordArrival') }),
         );

@@ -12,7 +12,10 @@ interface Files {
 interface TailwindContext {
   getClassOrder(classes: readonly string[]): [name: string, place: unknown][];
 }
-type GenerateRules = (names: Set<string>, context: TailwindContext) => [unknown, object][];
+type GenerateRules = (
+  names: Set<string>,
+  context: TailwindContext,
+) => [unknown, { toString(): string }][];
 
 const files = jest.requireActual('node:fs') as Files;
 const { createContext } = jest.requireActual('tailwindcss/lib/lib/setupContextUtils') as {
@@ -88,14 +91,16 @@ describe("the app's class names", () => {
     const [element] = elementsOf('one.tsx', source);
     expect(element?.classes).toEqual(['p-4', 'h-80', 'bg-text', 'bg-nope', 'flex-1']);
     expect(unknown(element?.classes ?? [])).toEqual(['h-80', 'bg-nope']);
-    expect(() => elementsOf('two.tsx', '<View className={shade} />')).toThrow('where they are used');
+    expect(() => elementsOf('two.tsx', '<View className={shade} />')).toThrow(
+      'where they are used',
+    );
   });
 
   it("give a height to the camera's picture, the one every screen that takes a photo shows", () => {
     const box = elementsOf('src/capture/device.tsx')
       .filter(({ holds }) => holds.includes('<CameraView'))
       .at(-1);
-    const css = generateRules(new Set(box?.classes), theme).map(([, rule]) => String(rule));
+    const css = generateRules(new Set(box?.classes), theme).map(([, rule]) => rule.toString());
     // The width is the screen's, so a shape gives the height.
     expect(css.join('\n')).toMatch(/(^|\s)(height|aspect-ratio): (?!0|auto)/);
   });

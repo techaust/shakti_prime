@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, configure, fireEvent, screen } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
@@ -36,7 +36,8 @@ export function officeApi(office: FakeOffice) {
       transport.push(key, commands),
     presignPhoto: (_token: string, photo: Parameters<typeof transport.photos.presign>[0]) =>
       transport.photos.presign(photo),
-    sendPhoto: transport.photos.send,
+    sendPhoto: (...args: Parameters<typeof transport.photos.send>) =>
+      transport.photos.send(...args),
     completePhoto: (_token: string, fileId: string, purpose: 'survey_photo', key: string) =>
       transport.photos.complete(fileId, purpose, key),
   };
@@ -53,14 +54,15 @@ export async function openApp() {
   await tokenStore.saveUserId(PERSON);
   await tokenStore.savePin(PIN);
   forgetAppUploader();
+  // The whole app opens and changes screens under these waits, on a loaded machine too.
+  configure({ asyncUtilTimeout: 10_000 });
   const listeners = new Set<(next: AppStateStatus) => void>();
-  jest.spyOn(AppState, 'addEventListener').mockImplementation(((
-    _event: string,
-    listener: (next: AppStateStatus) => void,
-  ) => {
-    listeners.add(listener);
-    return { remove: () => listeners.delete(listener) };
-  }) as never);
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event: string, listener: (next: AppStateStatus) => void) => {
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
+    });
   const app = await renderRouter('./app');
   // The router's own helper starts Jest's fake timers; the store and the sync need real ones.
   jest.useRealTimers();
