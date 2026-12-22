@@ -133,13 +133,16 @@ async function inlineImage(
  * then the bank account opened and the images fetched outside the read's transaction.
  */
 export async function loadCompanyPrint(ctx: LoadContext): Promise<CompanyPrint> {
-  const read: CompanyForPrint = await executeQuery(
+  return companyPrintOf(await readCompanyForPrint(ctx), ctx);
+}
+
+function readCompanyForPrint(ctx: LoadContext): Promise<CompanyForPrint> {
+  return executeQuery(
     ctx.principal,
     { entityIds: [ctx.entityId], requestId: ctx.requestId },
     (q) => loadCompanyForPrint(q, ctx.entityId),
     { name: 'print.company.load' },
   );
-  return companyPrintOf(read, ctx);
 }
 
 /**
@@ -207,7 +210,14 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
   // The proof's id is its file's id: the screen that asked for it waits for that file.
   fileId: (_job, target) => target.documentId,
   fileName: (data) => printCopy()('proof.fileName', { name: data.company.brandName }),
-  load: async (_target, ctx) => ({ company: await loadCompanyPrint(ctx), printedOn: ctx.today }),
+  load: async (_target, ctx) => {
+    const read = await readCompanyForPrint(ctx);
+    return {
+      company: await companyPrintOf(read, ctx),
+      upiId: read.entity.upiId,
+      printedOn: ctx.today,
+    };
+  },
   render: (data) => renderLetterheadProof(data),
   // Each proof page prints the bank account in full, so the company's earlier pages are retired
   // and their bytes deleted once this one is recorded (P4 review L10); a replaced account is then

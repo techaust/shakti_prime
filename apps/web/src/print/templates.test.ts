@@ -264,7 +264,7 @@ describe('the company block', () => {
       proforma: renderProforma({ ...spikeProforma(), company }).html,
       kit: renderHandoverKit(spikeHandoverKit(1), company, '2026-10-04').html,
       pack: renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
-      proof: renderLetterheadProof({ company, printedOn: '2026-10-04' }).html,
+      proof: renderLetterheadProof({ company, upiId: null, printedOn: '2026-10-04' }).html,
     };
     for (const [paper, page] of Object.entries(papers)) {
       expect(page, paper).toContain('+91 98123 45678');
@@ -276,7 +276,12 @@ describe('the company block', () => {
 describe('the proof page', () => {
   it('prints every detail as documents do, and says which are not recorded yet', () => {
     const company = spikeCompany({ logo: { contentType: 'image/png', base64: 'AQID' } });
-    const { html: page, options } = renderLetterheadProof({ company, printedOn: '2026-10-04' });
+    const { html: page, options } = renderLetterheadProof({
+      company,
+      upiId: 'agrosolarhub@sbi',
+      printedOn: '2026-10-04',
+    });
+    expect(page).toMatch(/UPI ID<\/th>\s*<td>agrosolarhub@sbi</);
     expect(page).toContain(en.print.proof.heading);
     expect(page).toContain(escapeHtml(company.legalName));
     for (const line of company.addressLines) expect(page).toContain(escapeHtml(line));
@@ -298,9 +303,13 @@ describe('the proof page', () => {
 
   it('marks the GSTIN, address, phone and account not recorded when they are not', () => {
     const company = { ...spikeCompany(), addressLines: [], gstin: null, bank: null };
-    const { html: page } = renderLetterheadProof({ company, printedOn: '2026-10-04' });
-    // Letterhead, logo, address, GSTIN, phone, email, website and the four bank lines.
-    expect(page.match(new RegExp(en.print.proof.missing, 'g'))).toHaveLength(11);
+    const { html: page } = renderLetterheadProof({
+      company,
+      upiId: null,
+      printedOn: '2026-10-04',
+    });
+    // Letterhead, logo, address, GSTIN, phone, email, website, UPI ID and the four bank lines.
+    expect(page.match(new RegExp(en.print.proof.missing, 'g'))).toHaveLength(12);
     expect(page).not.toContain(en.print.company.bankHeading);
   });
 });
@@ -344,6 +353,14 @@ describe('the stock count sheet', () => {
     showsValues,
     netValue: showsValues ? '-150.00' : null,
     printedOn: '2026-11-28',
+  });
+
+  it('says so when the records held no stock where it was counted', () => {
+    const { html: page } = renderStockCountSheet({ ...sheet(true), lines: [], netValue: '0.00' });
+    expect(page).toContain(en.print.stockCount.empty);
+    expect(page).toContain('<td colspan="9">');
+    expect(page).not.toContain(en.print.stockCount.netValue);
+    expect(renderStockCountSheet(sheet(true)).html).not.toContain(en.print.stockCount.empty);
   });
 
   it('prints every line with its quantities and difference, escaped, on A4', () => {

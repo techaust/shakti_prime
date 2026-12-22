@@ -4256,7 +4256,7 @@
     "proof": {
       "title": "Proof page of {name}",
       "heading": "Proof page",
-      "intro": "This page shows the letterhead, logo, address, GSTIN, phone, email, website and bank account exactly as the company's documents print them. Check each line before quotes go out. Anything not recorded yet can be added on Settings, Companies.",
+      "intro": "This page shows the letterhead, logo, address, GSTIN, phone, email, website, UPI ID and bank account exactly as the company's documents print them. Check each line before quotes go out. Anything not recorded yet can be added on Settings, Companies.",
       "missing": "Not recorded yet",
       "letterhead": "Letterhead",
       "printedAbove": "Printed at the top of this page",
@@ -4419,6 +4419,7 @@
         "variance": "Difference",
         "value": "Value"
       },
+      "empty": "The records held no stock here when this count started.",
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
       "printedOn": "Printed on {date}",
