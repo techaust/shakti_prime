@@ -186,6 +186,12 @@ describe('a menu opened on a press', () => {
     expect(grid).toContain('packages/ui/src/deferred-menu.tsx');
     expect(grid).not.toContain('packages/ui/src/dropdown-menu.tsx');
   });
+
+  it('is in no working page: the Views menu and the rows fetch theirs too', () => {
+    // The design preview draws the open menu itself.
+    expect(pagesLoading('packages/ui/src/dropdown-menu.tsx')).toEqual(['/design']);
+    expect(pagesLoading('apps/web/src/components/screens/views-dialogs.tsx')).toEqual([]);
+  });
 });
 
 describe('the ? key, told apart by address instead of by the menu table', () => {
