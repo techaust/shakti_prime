@@ -404,7 +404,7 @@ Also add the case seat 1 found missing: an unknown email and a real one answer a
 
 ### 22-12-2026 by the VM's clock, seat 6, lane 494: the fixes of findings 1 to 12 (`24e7db18a` to `d92b2b96d`, slot Postgres 54331)
 
-**Verdict: ready to merge.** Findings 1 to 12 are fixed; no critical, high or medium finding is open. Four low ones are new, each a small fix: the lead may take them before the merge or as follow-ups. Finding 3's fix misses one order (V1).
+**Verdict: ready to merge, with one caveat:** the random run below gave one sign-out that nobody asked for whose order is not traced, so its cause is open. Findings 1 to 12 are fixed; no critical, high or medium finding is open. Four low ones are new, each a small fix: the lead may take them before the merge or as follow-ups. Finding 3's fix misses one order (V1).
 
 | # | Severity | Finding | State |
 |---|---|---|---|
@@ -423,7 +423,7 @@ Also add the case seat 1 found missing: an unknown email and a real one answer a
 - *10:* of 140 wrong passwords (60 through the token route, which its own cap cut to 10, then 80 at once on the website) exactly 50 were checked. A place is taken by `setIfAbsent` and `incr`, given back by its holder only, and counted under its window's own name, so I agree with the builder's use of `setIfAbsent` and `delIfValue`. Website sign-ins have no way round the wrapper: `/sign-in/email` is off the HTTP router.
 - *11:* the list test now reads one case for both the handler and the 415.
 
-**Trying to break the session:** a temporary random run drove `session.ts` against a model of the office (rotation, the 120 seconds, the 12 hours, revocation, lost and slow answers) and a slow token store, mixing syncs, codes, locks, PINs, sign-outs, new sign-ins and sign-outs at the office: 15,000 runs on the fixed code gave V1 once, V2's order twice and V3 once, and nothing else. `rotate()` always ended (at most 18 refreshes in a run of 60 steps): it turns again only when the kept token has changed. No run was left stuck on the code screen or holding a token the office did not know. The same run on the code before the fixes failed in 2,428 of 2,500, so it does see these defects. One limit stays, by design: a refresh that reaches the office more than 120 seconds after the code rotated its token is reuse, and signs the phone out.
+**Trying to break the session:** a temporary random run drove `session.ts` against a model of the office (rotation, the 120 seconds, the 12 hours, revocation, lost and slow answers) and a slow token store, mixing syncs, codes, locks, PINs, sign-outs, new sign-ins and sign-outs at the office: 15,000 runs on the fixed code gave V1 once, V3 once, and two sign-outs that nobody asked for while the office had the phone live: one traced to V2, the other not traced, so its cause is open. `rotate()` always ended (at most 18 refreshes in a run of 60 steps): it turns again only when the kept token has changed. No run was left stuck on the code screen or holding a token the office did not know. The same run on the code before the fixes failed in 2,428 of 2,500, so it does see these defects. One limit stays, by design: a refresh that reaches the office more than 120 seconds after the code rotated its token is reuse, and signs the phone out.
 
 **Run here, through the lock:** `mobile-auth`, `phase4-sweep` and `auth`, 3 files, 108 passed; the field app, 26 suites, 177 passed; domain `src/auth`, 2 files, 30 passed; web `src/auth` and `json-routes`, 10 files, 92 passed. The temporary test files are deleted.
 
