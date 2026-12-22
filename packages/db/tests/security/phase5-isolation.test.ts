@@ -701,6 +701,8 @@ describe('readonly_reporter reads no Phase 5 row (point 2)', () => {
     ).toEqual([...REPORTER_TABLES].sort());
   });
 
+  const DENIED = 'permission denied';
+
   /** What the role gets from one read, acting with an Executive's settings in company 1. */
   const answers = (sqlOf: postgres.Sql, read: (tx: postgres.TransactionSql) => Promise<number>) =>
     sqlOf
@@ -716,7 +718,14 @@ describe('readonly_reporter reads no Phase 5 row (point 2)', () => {
       })
       .then(
         (rows) => rows,
-        (e: unknown) => codeOf(e),
+        (e: unknown) => {
+          // Refused the table or the function itself; a guard inside a function it could call
+          // raises the same code with a message of its own.
+          const message = e instanceof Error ? e.message : String(e);
+          return codeOf(e) === REFUSED && message.startsWith('permission denied for ')
+            ? DENIED
+            : `${codeOf(e)} ${message}`;
+        },
       );
 
   it('signed in as itself it reads its company, and no row of any Phase 5 table or of the view', async () => {
@@ -751,7 +760,7 @@ describe('readonly_reporter reads no Phase 5 row (point 2)', () => {
       Object.fromEntries(
         [...PHASE5_TABLE_NAMES, 'unlinked_vouchers'].map((table) => [
           table,
-          (REPORTER_TABLES as readonly string[]).includes(table) ? 0 : REFUSED,
+          (REPORTER_TABLES as readonly string[]).includes(table) ? 0 : DENIED,
         ]),
       ),
     );
@@ -782,7 +791,7 @@ describe('readonly_reporter reads no Phase 5 row (point 2)', () => {
       }
     });
     expect(shapes.length).toBeGreaterThan(50);
-    expect(Object.entries(called).filter(([, outcome]) => outcome !== REFUSED)).toEqual([]);
+    expect(Object.entries(called).filter(([, outcome]) => outcome !== DENIED)).toEqual([]);
   });
 });
 

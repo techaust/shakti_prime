@@ -655,8 +655,7 @@ const callAs = (
 
 const matches = (outcome: SweepOutcome, refusal: DefinerCall['refused']): boolean =>
   outcome.kind === 'error' &&
-  refusal !== undefined &&
-  outcome.code === refusal.code &&
+  outcome.code === refusal?.code &&
   refusal.message.test(outcome.message);
 
 /** Whether an error is a refusal: the missing grant or company, or one its call names. */
