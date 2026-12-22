@@ -1613,7 +1613,11 @@ describe('a website session ends 12 hours after its sign-in (SR1-M1, ASVS 3.3.2)
 describe('the account-wide cap of 50 wrong passwords an hour (SR1-M3, ASVS 2.2.1)', () => {
   /** 50 addresses, one wrong password from each. */
   const address = (i: number) => `10.50.${String(Math.floor(i / 200))}.${String((i % 200) + 1)}`;
-  const hourCount = (email: string) => keyValue.get(`signin-hour:${email}:count`);
+  /** The failures counted in the account's open hour, or null when none is open. */
+  const hourCount = async (email: string) => {
+    const hour = await keyValue.get(`signin-hour:${email}`);
+    return hour === null ? null : keyValue.get(`signin-hour:${email}:${hour}:count`);
+  };
   const retryAfterOf = (e: unknown) =>
     Number(new Headers((e as { headers?: HeadersInit }).headers).get('retry-after'));
 
@@ -1672,7 +1676,7 @@ describe('the account-wide cap of 50 wrong passwords an hour (SR1-M3, ASVS 2.2.1
     const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
     const guard = createSignInGuard(keyValue, () => clock.getTime());
     for (let i = 0; i < SIGN_IN_ACCOUNT_CAP.max - 1; i += 1) {
-      await guard.recordFailure(user.email, address(i));
+      await (await guard.take(user.email, address(i))).failed();
     }
     await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.52.0.1' })).resolves.toBeDefined();
     expect(await hourCount(user.email)).toBe('49');
@@ -1685,7 +1689,102 @@ describe('the account-wide cap of 50 wrong passwords an hour (SR1-M3, ASVS 2.2.1
 
     await clearSignInLock({ keyValue, now: () => clock }, user.email);
     await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.52.0.1' })).resolves.toBeDefined();
-    expect(await hourCount(user.email)).toBeNull();
+    // The hour the lifted lock was in is closed; the new one holds nothing of a right password.
+    expect(await hourCount(user.email)).toBe('0');
+  });
+
+  /** What sign-ins sent at the same moment were answered, by reason; `ok` for one let in. */
+  async function together(tries: { email: string; password: string; ip: string }[]) {
+    const answers = await Promise.all(
+      tries.map((t) =>
+        signIn(t.email, t.password, { ip: t.ip }).then(
+          () => 'ok',
+          (e: unknown) => code(e),
+        ),
+      ),
+    );
+    return (answer: string) => answers.filter((a) => a === answer).length;
+  }
+
+  it('checks at most 50 of 150 passwords sent together from 150 addresses', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const count = await together(
+      Array.from({ length: 150 }, (_, i) => ({
+        email: user.email,
+        password: i === 149 ? GOOD_PASSWORD : 'wrong password here',
+        ip: address(i),
+      })),
+    );
+    expect(count('sign_in_failed') + count('ok')).toBeLessThanOrEqual(SIGN_IN_ACCOUNT_CAP.max);
+    expect(count('sign_in_failed')).toBeGreaterThanOrEqual(SIGN_IN_ACCOUNT_CAP.max - 1);
+    expect(count('account_locked')).toBeGreaterThanOrEqual(100);
+    expect(await hourCount(user.email)).toBe(String(count('sign_in_failed')));
+  }, 120_000);
+
+  it('lets the owner in after a burst of 50 from one address, five of which were checked', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const count = await together(
+      Array.from({ length: 50 }, () => ({
+        email: user.email,
+        password: 'wrong password here',
+        ip: '10.53.0.1',
+      })),
+    );
+    expect(count('sign_in_failed')).toBe(5);
+    expect(count('account_locked')).toBe(45);
+    expect(await hourCount(user.email)).toBe('5');
+    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.53.0.2' })).resolves.toBeDefined();
+  }, 120_000);
+
+  it('counts nothing for a try that ends in an error of ours or a right password awaiting its code', async () => {
+    const ip = '10.53.0.3';
+    const { user } = await enrolledExecutive(3);
+    const before = Number(await hourCount(user.email));
+    // More tries than the pair's five free places, one after another.
+    for (let i = 0; i < 6; i += 1) {
+      const { response } = await signIn(user.email, GOOD_PASSWORD, { ip });
+      expect(response).toMatchObject({ twoFactorRedirect: true });
+    }
+    await asMigrator(
+      (m) => m`update auth_accounts set password = 'not a hash' where user_id = ${user.id}`,
+    );
+    for (let i = 0; i < 6; i += 1) {
+      const error: unknown = await signIn(user.email, GOOD_PASSWORD, { ip }).catch(
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect(['sign_in_failed', 'account_locked']).not.toContain(code(error));
+    }
+    expect(Number(await hourCount(user.email))).toBe(before);
+  });
+
+  it('answers an email with no account as it answers a real one, on the first failure and after 50', async () => {
+    const user = await inviteAndSetPassword([{ entityId: 4, roleKey: 'field_engineer' }]);
+    const answerOf = async (email: string, ip: string) => {
+      const error: unknown = await signIn(email, 'wrong password here', { ip }).catch(
+        (e: unknown) => e,
+      );
+      const { statusCode, body } = error as { statusCode: number; body: unknown };
+      return {
+        statusCode,
+        body,
+        retryAfter: new Headers((error as { headers?: HeadersInit }).headers).get('retry-after'),
+      };
+    };
+    const emails = [user.email, `nobody-${user.email}`];
+    const first = await Promise.all(emails.map((email) => answerOf(email, address(0))));
+    expect(first[0]).toMatchObject({ statusCode: 401 });
+    expect(first[1]).toEqual(first[0]);
+
+    const guard = createSignInGuard(keyValue, () => clock.getTime());
+    for (const email of emails) {
+      for (let i = 1; i < SIGN_IN_ACCOUNT_CAP.max; i += 1) {
+        await (await guard.take(email, address(i))).failed();
+      }
+    }
+    const capped = await Promise.all(emails.map((email) => answerOf(email, '10.54.0.1')));
+    expect(capped[0]).toMatchObject({ statusCode: 429, retryAfter: '3600' });
+    expect(capped[1]).toEqual(capped[0]);
   });
 });
 

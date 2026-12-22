@@ -7,7 +7,7 @@ import {
   SESSION_IDLE_SECONDS,
 } from '@shakti/contracts';
 import { authDb, authSchema } from '@shakti/db/auth';
-import { createSignInGuard, type Logger } from '@shakti/domain';
+import { createSignInGuard, type Logger, type SignInPlace } from '@shakti/domain';
 import { logger as appLogger } from '../log';
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -47,6 +47,9 @@ const ARGON2 = { memoryCost: 64 * 1024, timeCost: 3, parallelism: 1, algorithm: 
 const RESET_LINK_SECONDS = 60 * 60;
 const INVITE_LINK_SECONDS = 24 * 60 * 60;
 const RESET_PREFIX = 'reset-password:';
+
+/** Better Auth's code for a wrong password, or an email with no account. */
+const WRONG_PASSWORD = 'INVALID_EMAIL_OR_PASSWORD';
 
 /** Paths guarded by Turnstile and the lockout. */
 const SIGN_IN_PATH = '/sign-in/email';
@@ -371,9 +374,16 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
     return row;
   }
 
-  /** A wrong password: lengthen the lock, and tell the owner at every tenth failure. */
-  async function recordSignInFailure(email: string, address: string | undefined): Promise<void> {
-    const { notify } = await guard.recordFailure(email, address);
+  /**
+   * A wrong password: the sign-in's place stays counted, which lengthens the lock, and the owner
+   * is told at every tenth failure.
+   */
+  async function recordSignInFailure(email: string): Promise<void> {
+    const attempt = signInAttempt.getStore();
+    const place = attempt?.place;
+    if (attempt === undefined || place === undefined) return;
+    attempt.place = undefined;
+    const { notify } = await place.failed();
     if (!notify) return;
     const user = await userByEmail(email);
     if (user === undefined || !ACTIVE_STATUSES.has(user.status)) return;
@@ -466,7 +476,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
   const errorCodeOf = (e: APIError): string =>
     typeof e.body?.code === 'string' ? e.body.code : String(e.statusCode);
 
-  return betterAuth({
+  const auth = betterAuth({
     appName: 'Shakti Prime',
     baseURL: options.baseURL ?? process.env.BETTER_AUTH_URL,
     secret: options.secret ?? process.env.BETTER_AUTH_SECRET,
@@ -701,8 +711,11 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         const body = ctx.body as { email?: unknown; password?: unknown } | undefined;
         if (typeof body?.email !== 'string' || body.email === '') return;
         const email = body.email;
+        const attempt = signInAttempt.getStore();
+        // Every sign-in comes through `auth.api.signInEmail`, which opens the attempt below.
+        if (attempt === undefined) throw new Error('a sign-in outside its attempt');
         try {
-          await guard.check(email, address);
+          attempt.place = await guard.take(email, address);
         } catch (e) {
           const details =
             typeof e === 'object' && e !== null && 'details' in e
@@ -724,18 +737,18 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         const user = await userByEmail(email);
         if (user && !ACTIVE_STATUSES.has(user.status)) {
           await spendPasswordVerify(body.password);
-          await recordSignInFailure(email, address);
+          await recordSignInFailure(email);
           await audit({
             event: 'auth.sign_in',
             outcome: 'denied',
             actorId: user.id,
-            errorCode: 'INVALID_EMAIL_OR_PASSWORD',
+            errorCode: WRONG_PASSWORD,
             fields: { email, detail: 'inactive' },
             headers: ctx.headers,
           });
           throw new APIError('UNAUTHORIZED', {
             message: 'account not active',
-            code: 'INVALID_EMAIL_OR_PASSWORD',
+            code: WRONG_PASSWORD,
           });
         }
       }),
@@ -750,7 +763,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
           if (typeof email !== 'string' || email === '') return;
           const user = await userByEmail(email);
           if (failed) {
-            if (returned.statusCode === 401) await recordSignInFailure(email, address);
+            if (errorCode === WRONG_PASSWORD) await recordSignInFailure(email);
             await audit({
               event: 'auth.sign_in',
               outcome,
@@ -863,6 +876,35 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
       ...(options.nextCookies === false ? [] : [nextCookies()]),
     ],
   });
+  Object.assign(auth.api, {
+    signInEmail: new Proxy(auth.api.signInEmail, {
+      apply: (signInEmail, self, args) =>
+        withSignInPlace(() => Reflect.apply(signInEmail, self, args) as Promise<unknown>, log),
+    }),
+  });
+  return auth;
+}
+
+/**
+ * The place a sign-in holds on the lockout's counts (docs/07-security.md §2), from the before hook
+ * that takes it until the password is found wrong (`recordSignInFailure` keeps it counted).
+ */
+const signInAttempt = new AsyncLocalStorage<{ place: SignInPlace | undefined }>();
+
+/**
+ * Runs one sign-in and, however it ends, gives back a place no wrong password claimed: a right
+ * password, a refusal for another reason, or an error of ours, which reaches no after hook. A
+ * place the store does not take back stays counted, which only ever locks sooner.
+ */
+async function withSignInPlace<T>(signIn: () => Promise<T>, log: Logger): Promise<T> {
+  const attempt: { place: SignInPlace | undefined } = { place: undefined };
+  try {
+    return await signInAttempt.run(attempt, signIn);
+  } finally {
+    await attempt.place?.giveBack().catch((error: unknown) => {
+      log.log('error', 'auth.sign_in_place_kept', { error });
+    });
+  }
 }
 
 export type Auth = ReturnType<typeof createAuth>;

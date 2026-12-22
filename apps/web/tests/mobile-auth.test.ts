@@ -1246,7 +1246,8 @@ describe('the authenticator code again on the phone, every 12 hours (SR1-M1)', (
     const user = await person([{ entityId: 1, roleKey: 'field_engineer' }]);
     const guard = createSignInGuard(keyValue, () => clock.getTime());
     for (let i = 0; i < SIGN_IN_ACCOUNT_CAP.max; i += 1) {
-      await guard.recordFailure(user.email, `10.9.${String(Math.floor(i / 200))}.${String(i + 1)}`);
+      const from = `10.9.${String(Math.floor(i / 200))}.${String(i + 1)}`;
+      await (await guard.take(user.email, from)).failed();
     }
     const refused = await signIn(user.email);
     expect(await reasonOf(refused)).toEqual({
