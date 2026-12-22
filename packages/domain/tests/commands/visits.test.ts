@@ -433,11 +433,11 @@ async function heldPick(customer: Customer, offerId: string): Promise<HeldPick> 
     concierge(),
     { agentThreadId: customer.threadId },
     async (context) => {
-      const slot = (await runCommand(
+      const slot = await runCommand(
         proposeVisit,
         { context, audit, outbox },
         { entityId: E, threadId: customer.threadId, offerId },
-      )) as ScheduleSlotDto;
+      );
       const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
         pid: number;
       }[];
@@ -1285,11 +1285,14 @@ describe('a pick stands only on the offer’s own reply, sent to the customer (t
     const [earlier] = await offered(customer, 'needs_approval', 'approve');
     const [later] = await offered(customer, 'needs_approval', 'approve');
     if (earlier === undefined || later === undefined) throw new Error('no time offered');
-    // Offers with different engineers, so neither engineer's schedule makes one pick wait.
-    await asMigrator(async (m) => {
-      await m`update visit_offers set engineer_id = ${engineer.id} where id = ${earlier.id}`;
-      await m`update visit_offers set engineer_id = ${secondEngineer.id} where id = ${later.id}`;
+    // The second offer is another engineer's, one with an empty diary, so neither engineer's
+    // schedule makes one pick wait for the other.
+    const free = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+      name: 'Visit Suite Free Engineer',
     });
+    await asMigrator(
+      (m) => m`update visit_offers set engineer_id = ${free.id} where id = ${later.id}`,
+    );
     const winner = await heldPick(customer, earlier.id);
     let refused: Promise<Failure>;
     try {
