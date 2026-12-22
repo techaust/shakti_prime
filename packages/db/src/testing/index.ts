@@ -62,6 +62,7 @@ export {
   definerShapes,
   definersNaming,
   forbiddenFields,
+  didNothing,
   isNothing,
   isPersonOwn,
   observeTables,

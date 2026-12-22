@@ -43,10 +43,13 @@ import {
   asMigrator,
   asPrincipalOn,
   asVoiceSession,
+  callDefiner,
   closeDb,
+  definerShapes,
   entityMatrixFixture,
   forbiddenFields,
   hasPhase5Stem,
+  isNothing,
   isPhase5EventType,
   MATRIX_ROW_KEY,
   principalFor,
@@ -61,6 +64,9 @@ import {
   type Phase5Function,
   type Phase5Table,
   type Phase5TableName,
+  type SweepDefinerShape,
+  type SweepOutcome,
+  type SweepParam,
   type SweepPool,
   type SweepRule,
 } from '../../src/testing/index';
@@ -823,17 +829,6 @@ describe('every Phase 5 function is the kind the inventory says (point 3)', () =
   });
 });
 
-interface Param {
-  name: string;
-  type: string;
-}
-interface Shape {
-  fn: string;
-  name: string;
-  params: Param[];
-  set: boolean;
-}
-
 /** The record a parameter names, or a fresh id. */
 function recordFor(fn: string, param: string): string | null {
   const f = PHASE5_FUNCTIONS[fn];
@@ -872,7 +867,7 @@ const RECORD_LISTS: Record<string, () => string[]> = {
 };
 
 /** An argument naming one of company 1's records, by the parameter's name and type. */
-function argumentFor(fn: string, param: Param): SQL {
+function argumentFor(fn: string, param: SweepParam): SQL {
   const n = param.name;
   switch (param.type) {
     case 'uuid': {
@@ -923,49 +918,13 @@ function argumentFor(fn: string, param: Param): SQL {
   }
 }
 
-class Undo extends Error {
-  constructor(readonly answer: unknown) {
-    super('undo');
-  }
-}
-
-type Outcome = { kind: 'refused'; code: string } | { kind: 'answered'; answer: unknown };
-
 /** Calls the definer as `who` (or with no context), in a transaction that is always undone. */
-async function call(shape: Shape, who: Principal | null, pool: SweepPool): Promise<Outcome> {
-  const args = sql.join(
-    shape.params.map((p) => argumentFor(shape.fn, p)),
-    sql`, `,
-  );
-  const fn = sql.raw(shape.name);
-  const statement = shape.set
-    ? sql`select coalesce(json_agg(r), '[]'::json) as answer from ${fn}(${args}) r`
-    : sql`select to_json(${fn}(${args})) as answer`;
-  try {
-    if (who === null) {
-      const rows = await withoutContextOn<{ answer: unknown }>(pool, statement);
-      return { kind: 'answered', answer: rows[0]?.answer ?? null };
-    }
-    await asPrincipalOn(who, pool, async ({ tx }) => {
-      const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
-      throw new Undo(rows[0]?.answer ?? null);
-    });
-  } catch (e) {
-    if (e instanceof Undo) return { kind: 'answered', answer: e.answer };
-    return { kind: 'refused', code: codeOf(e) };
-  }
-  return { kind: 'refused', code: 'none' };
-}
-
-/** Nothing: no row, or a value with nothing in it (null, false, 0, '', [], {}, all empty). */
-function isNothing(value: unknown): boolean {
-  if (value === null || value === undefined || value === false || value === 0 || value === '') {
-    return true;
-  }
-  if (Array.isArray(value)) return value.every(isNothing);
-  if (typeof value === 'object') return Object.values(value).every(isNothing);
-  return false;
-}
+const call = (
+  shape: SweepDefinerShape,
+  who: Principal | null,
+  pool: SweepPool,
+): Promise<SweepOutcome> =>
+  callDefiner(shape, who, pool, {}, { args: shape.params.map((p) => argumentFor(shape.fn, p)) });
 
 /** The names a cost, a supplier's rate or a margin goes by in a definer's answer. */
 const COST_KEYS = [
@@ -981,32 +940,14 @@ const COST_KEYS = [
 ];
 
 describe('every Phase 5 definer answers only those its rule names (point 3)', () => {
-  let shapes: Shape[];
-  const definers = Object.entries(PHASE5_FUNCTIONS).filter(([, f]) => f.kind === 'definer');
+  let shapes: SweepDefinerShape[];
+  const definers = Object.entries(PHASE5_FUNCTIONS)
+    .filter(([, f]) => f.kind === 'definer')
+    .map(([fn]) => fn);
 
   beforeAll(async () => {
-    const rows = await withoutContextOn<{
-      fn: string;
-      name: string;
-      names: string[] | null;
-      types: string[];
-      set: boolean;
-    }>(
-      'app_user',
-      sql`select p.oid::regprocedure::text as fn, n.nspname || '.' || p.proname as name,
-                 p.proargnames as names,
-                 array(select format_type(t, null) from unnest(p.proargtypes::oid[]) t) as types,
-                 p.proretset as set
-            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where p.oid::regprocedure::text = any(${`{${definers.map(([fn]) => `"${fn}"`).join(',')}}`}::text[])`,
-    );
-    shapes = rows.map((r) => ({
-      fn: r.fn,
-      name: r.name,
-      params: r.types.map((type, i) => ({ name: r.names?.[i] ?? `p${String(i)}`, type })),
-      set: r.set,
-    }));
-    expect(shapes.map((s) => s.fn).sort()).toEqual(definers.map(([fn]) => fn).sort());
+    shapes = await definerShapes(definers);
+    expect(shapes.map((s) => s.fn).sort()).toEqual([...definers].sort());
   });
 
   const poolsOf = (fn: string): readonly SweepPool[] => PHASE5_FUNCTIONS[fn]?.pools ?? [];

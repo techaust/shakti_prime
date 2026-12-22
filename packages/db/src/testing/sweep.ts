@@ -384,14 +384,43 @@ export function isNothing(value: unknown): boolean {
 /** The SQLSTATE of a refusal for a missing permission or company (`insufficient_privilege`). */
 export const REFUSED = '42501';
 
-/** What a definer call came to: an answer, or an error with its SQLSTATE and message. */
+/**
+ * What a definer call came to: an answer, with whether the call wrote any row (a writer that
+ * answers nothing may still have changed a record), or an error with its SQLSTATE and message.
+ */
 export type SweepOutcome =
-  { kind: 'answered'; answer: unknown } | { kind: 'error'; code: string; message: string };
+  | { kind: 'answered'; answer: unknown; wrote: boolean }
+  | { kind: 'error'; code: string; message: string };
+
+/** A call that came to nothing: no answer and no row written (a refusal is an error's code). */
+export const didNothing = (outcome: SweepOutcome): boolean =>
+  outcome.kind === 'answered' && !outcome.wrote && isNothing(outcome.answer);
 
 class Undo extends Error {
-  constructor(readonly answer: unknown) {
+  constructor(
+    readonly answer: unknown,
+    readonly wrote: boolean,
+  ) {
     super('undo');
   }
+}
+
+type Tx = Pick<RequestContext['tx'], 'execute'>;
+
+/** The rows this session counts as written; Postgres never clears it inside a transaction. */
+async function rowsWritten(tx: Tx): Promise<number> {
+  const [row] = (await tx.execute(sql`
+    select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::int as n
+      from pg_stat_xact_all_tables`)) as unknown as { n: number }[];
+  if (row === undefined) throw new Error('no count of the rows written');
+  return row.n;
+}
+
+/** Runs the call, compares the rows written before and after it, and undoes it. */
+async function callAndUndo(tx: Tx, statement: SQL): Promise<never> {
+  const before = await rowsWritten(tx);
+  const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
+  throw new Undo(rows[0]?.answer ?? null, (await rowsWritten(tx)) !== before);
 }
 
 function errorOf(e: unknown): { code: string; message: string } {
@@ -429,18 +458,12 @@ export async function callDefiner(
   try {
     if (who === null) {
       const db = pool === 'app_reader' ? readerDb() : rawDb();
-      await db.transaction(async (tx) => {
-        const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
-        throw new Undo(rows[0]?.answer ?? null);
-      });
+      await db.transaction((tx) => callAndUndo(tx, statement));
     } else {
-      await asPrincipalOn(who, pool, async ({ tx }) => {
-        const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
-        throw new Undo(rows[0]?.answer ?? null);
-      });
+      await asPrincipalOn(who, pool, ({ tx }) => callAndUndo(tx, statement));
     }
   } catch (e) {
-    if (e instanceof Undo) return { kind: 'answered', answer: e.answer };
+    if (e instanceof Undo) return { kind: 'answered', answer: e.answer, wrote: e.wrote };
     return { kind: 'error', ...errorOf(e) };
   }
   throw new Error('the call was not undone');
