@@ -5,9 +5,9 @@
 | Branch | `fix/fu-field-jobs` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what a field engineer records, and under which job |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 18, Opus 5.6 at high |
-| State | early check: points 1 and 3 built with their tests |
-| Next step | the lead reads the early check, answers point 7, and gives a new lane for the other points |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 18, Opus 5.6 at high |
+| State | done: all eight points built with their tests; not reviewed |
+| Next step | the review; at the merge its migration 0414 moves after SR1's 0414 |
 
 ## Brief
 The field app keeps one copy of each job screen for every job, so what was typed for one job is saved under the next. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -86,5 +86,75 @@ Both points were still open in the code at `05b5fee86`. No skill was named by th
 - Answers typed for a survey that someone else submitted meanwhile are no longer shown, since they cannot be saved; the notice that the survey is submitted stays.
 
 **Still to build:** points 2, 4, 5, 6 and 8. Point 6 is part done: each job's screen now finds its place when that job is opened, not yet when the photo is taken.
+
+### 23-12-2026, seat 18: done (points 2, 4 to 8, and the two checks on the drafts)
+All eight points are built. Point 7 is built on the server and in the app, as the lead's note says. No skill was named by the brief, so none was loaded.
+
+**What changed**
+
+| Point | What the person gets | Where |
+|---|---|---|
+| 2 (F2) | `Bhanwar Lal · SS/PRJ/2026-27/0001` under the title of the survey, checklist, material and signature screens, camera views included, in their own body text | `src/jobs/parts.tsx` (`JobLine`) |
+| 4 (F4) | Back from a job's work opens that job, on the button and on the phone's own Back; from the job, Back is Today as before. **`_layout.tsx` was not needed** | `src/jobs/back-to-job.ts` (new), the four route files |
+| 5 (F5) | "Back to my claims" on a claim with unsaved changes asks first, with "Go on with this claim" and "Leave without saving". The claim being filled, receipts included, is a draft on the phone, so a lock or a closed app does not lose it | `src/screens/expenses-screen.tsx`, `src/capture/capture.ts` |
+| 5 (F6) | One company: named. Several: chosen before the rest of the claim shows, and changeable until a receipt is added | the same |
+| 6 (F7) | The place at the press or the shutter: a reading under 30 seconds old, else a new one, else none; never an older one. The phone looks for 15 seconds at most | `src/capture/position.ts` (new), `src/capture/device.tsx` |
+| 7 (F13) | A check-in with location off is sent with no place and marked for review. Team attendance says "No place was sent" where the distance goes | below |
+| 8 (F17) | Each job in Check in and in a claim carries its number | `src/capture/records.ts`, `check-in-screen.tsx` |
+| 8 (F21) | "Check in", "Check out", "Expense claim saved" and "Expense claim sent for approval" in place of "A change you made", with a sentence for five of their refusals. A step already done says so, with no two equal sides | `src/sync/describe.ts` |
+| 8 (F24) | "Reading your visits and jobs…" until the phone has read its records; on a phone that never reached the office, that they will show after it has | `src/jobs/today-screen.tsx` |
+| 8 (F26) | ₹1,24,750.00 | `src/capture/capture.ts` (`rupees`) |
+
+**Point 7, the server**
+- `CheckInRequest.geo` is optional; half a place is still refused. An older app that sends one works as before (its tests are unchanged and pass).
+- Migration `0414_fu_check_in_without_place`: `lat`, `lng` and `accuracy_m` may be null, and the new check `attendance_events_geo_check` (`NOT VALID`) keeps the three all there or all absent, with no distance and no office when absent.
+- `measureCheckIn()` and `hr.attendance.check_in`: no distance, not within the geofence, for review. A visit is still checked to be the person's own.
+- No list or search query changed, so there is no new `EXPLAIN`.
+
+**The two checks on the drafts**
+- **Wiped with the records:** the engine empties the earlier person's drafts in the same step that empties their records (`claim()` in `src/sync/engine.ts`, `forgetDrafts()` in `src/capture/drafts.ts`), from memory too. This reverses the early check, where drafts waited for their own person.
+- **Named before a sign-out:** Sign out in Settings first names each unsaved form and its job, and offers "Stay signed in"; a second press signs out. This is in `settings-screen.tsx`, which neither slice lists and SR1 does not change.
+- **For SR1, only if wanted:** a sign-out by the office (or after too many wrong PINs) empties neither records nor drafts today; both stay until another person signs in, and the same person finds them again. If the office's sign-out must empty the phone at once, SR1 has to add it in `signOutHere()` of `src/auth/session.ts`, with the store passed in: run what `claim()` does, which includes `forgetDrafts(database, owner)`. Nothing is needed from SR1 for the rest.
+
+**Tests: 26 new cases, five changed**
+
+| File | New | What they prove |
+|---|---|---|
+| `apps/field/src/screens/capture-screens.test.tsx` | 9 | points 5, 6, 7 and F17, F26 on the screens |
+| `apps/field/src/jobs/job-routes.test.tsx` | 3 | real router: points 2 and 4 on the four screens; each photo's own place; the sign-out question |
+| `apps/field/src/sync/describe.test.ts` | 3 | F21 |
+| `apps/field/src/capture/device.test.ts` | 3 | the fix, no permission, 15 seconds |
+| `apps/field/src/jobs/job-screens.test.tsx`, `unsaved-work.test.tsx` | 2 and 2 | F24; drafts wiped with a write on its way, and named |
+| `geofence.test.ts`, `commands/attendance-expenses.test.ts`, the web and the db `attendance-expenses.test.ts` | 1 each | point 7: office and visit, a visit that is not theirs, the wrong company, the audit row without a position, the route, the check |
+
+- **Seen to fail on the old code:** the five early-check cases of `unsaved-work.test.tsx` (on the screens before point 1), and 19 of the 22 new app cases. The other three guard what already worked: a skipped step in `describe.test.ts`, and the fix and no permission in `device.test.ts`. On the server, the geofence, command and route cases failed too, and so did the changed contract case. The new case on the database check was not run against the old table, which refuses a null place outright.
+- **Changed, as the points name:** `field.test.ts` (a check-in without a place is now taken), `conflicts-screen.test.tsx` (it asserted "Yours: Done"), "is never shown to another person" (drafts now leave), the signature case (the customer's name is now on the screen twice), `attendance-review.test.ts` (one waiting check-in has no place). The attendance journey's team lead now has a check-in with no place.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` in full | passed: db 3,555, domain 2,743, web 751 with 3 skipped, none by this slice |
+| `pnpm typecheck` | 12 of 12 |
+| eslint on `apps/field`, `apps/web`, `packages/contracts`, `packages/db`, `packages/domain` | clean |
+| Unit tests | field 187, contracts 377, domain 4,253, db 208, web 1,747 with 1 skipped |
+| `pnpm build`, `js-budget` | passed, 137 pages within budget |
+| `pnpm format:check`, `pnpm copy-lint`, `pnpm db:docs`, `machines:docs` | clean, nothing left to write |
+| Journey `attendance.spec.ts`, fresh seed, every project | 31 passed |
+| `check-doc-links.py` | one finding, this run file linked from nowhere; left to the lead |
+
+- **One first run of the security suite was stopped by me:** `enum-sync` read the check's `in (0, 3)` as a value list. The check was rewritten and the suite run again from the start. The later commits touch `apps/field` only.
+- **Not run:** Linux screenshots (no baseline shows the changed line), the other journeys, and any phone or emulator. The phone's own Back rests on React Native's event for it.
+
+**For the lead**
+1. **Migration number:** SR1's branch now holds a 0414 too. A trial merge conflicts only in the journal, that snapshot and `docs/data/`; `main` merges clean. `docs/05-database.md` names 0414 for this change.
+2. **My attendance still says "Away from the office"** for a check-in with no place, as it does for one with no office set up (`attendance-day.ts:181`). The lead's note changes Team attendance only, so it was left.
+3. **Receipts of a claim left unsaved** are still uploaded as photos no claim names, as before this slice; the app has no way to drop a photo yet.
+
+**Assumptions**
+- The question on leaving a claim sits where its Back button is, made of the notice and buttons the app has. The drafts make every other way out (a tab, the phone's Back, a lock) lose nothing, so only that button asks.
+- A claim's company is fixed once a receipt is added, because the photo is filed under the company as it is taken; the screen says so. Changing it before that clears the job chosen on each spend, since a job is one company's.
+- Files outside the owned list: `src/sync/engine.ts` and `schema.ts` (the wipe, two key names), `settings-screen.tsx`, the route files under `app/`.
+- `checkIn.needs` is no longer shown; it stays in the catalogue, which is append-only.
 
 ## Review
