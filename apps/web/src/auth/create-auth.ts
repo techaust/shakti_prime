@@ -331,6 +331,18 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
   }
 
   /**
+   * A step of the shared store on a key that holds a code. The store's own error names the command
+   * it was sent, so the code with it, and whoever catches it logs it: only its name goes on.
+   */
+  async function withoutCode<T>(step: Promise<T>): Promise<T> {
+    try {
+      return await step;
+    } catch (error) {
+      throw new Error(`the shared store refused a used code's step: ${nameOf(error)}`);
+    }
+  }
+
+  /**
    * A code is spent by its first use, right or wrong, for as long as it could verify (AUDIT M5).
    * A second use is refused as a wrong code is, and written to the audit trail here, since Better
    * Auth runs no after hook for a refusal thrown before the endpoint (ASVS 2.8.5). When the first
@@ -343,7 +355,9 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
     if (typeof code !== 'string') return;
     const userId = await secondFactorUserId(ctx);
     if (userId === undefined) return;
-    const uses = await deps.keyValue.incr(usedCodeKey(userId, code), USED_CODE_SECONDS);
+    const uses = await withoutCode(
+      deps.keyValue.incr(usedCodeKey(userId, code), USED_CODE_SECONDS),
+    );
     if (uses <= 1) return;
     await audit({
       event: 'auth.two_factor.verify',
@@ -353,7 +367,8 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
       fields: { method: 'totp' },
       headers: ctx.headers,
     });
-    const verifiedFirst = (await deps.keyValue.get(verifiedCodeKey(userId, code))) !== null;
+    const verifiedFirst =
+      (await withoutCode(deps.keyValue.get(verifiedCodeKey(userId, code)))) !== null;
     if (
       verifiedFirst &&
       (await deps.keyValue.setIfAbsent(`totp-reused-mail:${userId}`, '1', REUSED_CODE_MAIL_SECONDS))

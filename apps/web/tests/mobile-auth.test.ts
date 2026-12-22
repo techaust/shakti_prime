@@ -35,6 +35,7 @@ import {
 } from '@shakti/domain';
 import { sql } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
+import { inspect } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuth, type Auth } from '../src/auth/create-auth';
 import { mobileCaller } from '../src/auth/mobile-bearer';
@@ -1251,13 +1252,16 @@ describe('the authenticator code again on the phone, every 12 hours (SR1-M1)', (
       return row?.n ?? 0;
     };
     /** The same app on a store that refuses one kind of write, naming the command as Upstash does. */
-    function failingOn(refuses: (command: 'set' | 'del', key: string) => boolean) {
-      const guarded = (command: 'set' | 'del', key: string, run: () => Promise<void>) =>
+    type Command = 'get' | 'set' | 'del' | 'incr';
+    function failingOn(refuses: (command: Command, key: string) => boolean) {
+      const guarded = <T>(command: Command, key: string, run: () => Promise<T>): Promise<T> =>
         refuses(command, key)
           ? Promise.reject(new Error(`store down, command was: ["${command}","${key}"]`))
           : run();
       const broken = {
         ...keyValue,
+        get: (key: string) => guarded('get', key, () => keyValue.get(key)),
+        incr: (key: string, ttl: number) => guarded('incr', key, () => keyValue.incr(key, ttl)),
         set: (key: string, value: string, ttl: number) =>
           guarded('set', key, () => keyValue.set(key, value, ttl)),
         del: (key: string) => guarded('del', key, () => keyValue.del(key)),
@@ -1299,6 +1303,45 @@ describe('the authenticator code again on the phone, every 12 hours (SR1-M1)', (
       const line = authLogger.entries.find((e) => e.event === 'auth.code_mark_failed');
       expect(line?.fields).toEqual({ userId: user.id, failure: 'Error' });
       expect(JSON.stringify(authLogger.entries)).not.toContain(code);
+    });
+
+    it('logs no code when the store refuses to count its use, or to say how the first use ended', async () => {
+      const { user, phone, tokens, secret } = await executiveOnPhone();
+      await codeDue(user.id, phone.deviceId);
+      const code = totpCode(secret, new Date(Date.now() + 30_000));
+      codesSent.push(code);
+      const attempts: [Command, string, string][] = [
+        ['incr', 'totp-used:', 'the count'],
+        // The first use is counted by hand, so the next one asks how it ended.
+        ['get', 'totp-ok:', 'the mark'],
+      ];
+      for (const [refused, prefix, what] of attempts) {
+        if (refused === 'get') await keyValue.incr(`totp-used:${user.id}:${code}`, 120);
+        const seen = [logger.entries.length, authLogger.entries.length];
+        let hit = 0;
+        const answer = await mobileSecondFactorRoute(
+          post('/auth/mobile/second-factor', {
+            refreshToken: tokens.refreshToken,
+            deviceId: phone.deviceId,
+            appVersion: APP,
+            totpCode: code,
+          }),
+          deps({
+            auth: failingOn((command, key) => {
+              const refuse = command === refused && key.includes(prefix);
+              if (refuse) hit += 1;
+              return refuse;
+            }),
+          }),
+        );
+        expect(answer.status, what).toBe(500);
+        expect(hit, what).toBe(1);
+        const lines = [...logger.entries.slice(seen[0]), ...authLogger.entries.slice(seen[1])];
+        const line = lines.find((e) => e.event === 'mobile.second_factor_failed');
+        expect(line, what).toBeDefined();
+        expect(inspect(lines, { depth: 10 }), what).not.toContain(code);
+        expect(inspect(line, { depth: 10 }), what).toContain('used code');
+      }
     });
 
     it('leaves no website session behind a check that ends in an error', async () => {
