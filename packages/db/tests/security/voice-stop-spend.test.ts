@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestVoicePrincipal,
+  principalFor,
 } from '../../src/testing/index';
 
 // Talk to Shakti's stop switch and spend (docs/runs/phase7/fu-voice-fallbacks.md, DATABASE §4.1):
@@ -151,7 +152,8 @@ describe('app.voice_spend', () => {
 
   it('is refused to anyone without an agent control', async () => {
     const accounts = await createTestPrincipal('accounts', [1]);
-    const agent = await createTestPrincipal('agent:chief', [1]);
+    // No row of its own: the suites count the agents of the seed.
+    const agent = principalFor('agent:chief', [1]);
     // A talk acts as its person without the controls (SECURITY §3.4).
     const voice = await createTestVoicePrincipal('general_manager', [1]);
     for (const who of [accounts, agent, { ...voice, permissions: [] }]) {
