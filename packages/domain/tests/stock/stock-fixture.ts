@@ -76,13 +76,14 @@ async function withDependants(
     roots.map((r) => r.at),
   );
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    for (const key of keys.filter((k) => k.parent === next?.table)) {
+    const { table: parent, rows: parentRows } = next;
+    for (const key of keys.filter((k) => k.parent === parent)) {
       const on = key.childColumns.map((c, i) => `c."${c}" = p."${key.parentColumns[i] ?? ''}"`);
       const rows = await tx.unsafe<{ at: string }[]>(
         `select distinct c.ctid::text as at from public."${key.child}" c
            join public."${key.parent}" p on ${on.join(' and ')}
           where p.ctid = any($1::tid[])`,
-        [next.rows],
+        [parentRows],
       );
       take(
         key.child,
