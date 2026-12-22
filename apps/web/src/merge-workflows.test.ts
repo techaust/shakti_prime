@@ -852,8 +852,9 @@ interface Look {
 
 /** The files of a commit as GitHub lists them, a file's text in place of its id. */
 function tree(files: Record<string, unknown>, truncated = false) {
-  const blobs = Object.entries({ ...files, 'README.md': 'same' }).flatMap(([path, text]) =>
-    text === undefined ? [] : [{ path, mode: '100644', type: 'blob', sha: JSON.stringify(text) }],
+  const blobs = Object.entries<unknown>({ ...files, 'README.md': 'same' }).flatMap(
+    ([path, text]) =>
+      text === undefined ? [] : [{ path, mode: '100644', type: 'blob', sha: JSON.stringify(text) }],
   );
   return { truncated, tree: [{ path: 'apps', mode: '040000', type: 'tree', sha: 'x' }, ...blobs] };
 }
