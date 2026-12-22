@@ -7,7 +7,7 @@
 .stock-gap{margin-top:10px}
 .stock-note{margin-top:16px;font-size:13px}
 .stock-total{font-size:18px}
-.stock-sum{max-width:300px;margin:16px 0 0 auto}.stock-sum p{font-size:12px;line-height:16px;margin-top:8px}
+.stock-sum{width:100%;max-width:300px;margin:16px 0 0 auto}.stock-sum p{font-size:12px;line-height:16px;margin-top:8px}
 .stock-foot{display:flex;align-items:center;gap:12px;margin-top:14px;color:var(--muted);font-size:13px}
 /* The menu behind More */
 .stock-more{position:relative}.stock-more>summary{list-style:none}.stock-more>summary::-webkit-details-marker{display:none}
@@ -49,13 +49,13 @@
 /* the whole row opens the record; its button stays above */
 .stock-t tr{position:relative}.stock-t td>a.strong::after{content:"";position:absolute;inset:0}.stock-t .b{position:relative;z-index:1}
 .stock-t td.wide .two{margin-top:3px}.stock-t td.stock-left{text-align:left}
-.stock-t .hidep{display:none}
+.stock-t .hidep,.stock-same{display:none}
 .stock-more{flex:0 0 46px}.stock-more>summary{width:46px}.stock-more>div{top:auto;bottom:calc(100% + 16px);min-width:250px}
 .stock-steps{gap:4px}.stock-steps b{font-size:12px;line-height:16px}.stock-steps li:not(.cur) span{display:none}.stock-steps li{line-height:15px}
 .stock-two,.stock-came{grid-template-columns:minmax(0,1fr)}.stock-came>*,.stock-came>div:first-child{grid-column:1;grid-row:auto}
 .stock-pick>div{grid-template-columns:1fr 1fr}.stock-pick label{height:46px;font-size:14px;padding:0 10px}
 .stock-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stock-name,.stock-amt{grid-column:1/-1}.stock-amt{display:flex;justify-content:space-between}.stock-amt span{margin:0}
 .stock-chips li{height:44px}.stock-chips button{width:44px;height:44px}
-.stock-sum{max-width:none;width:100%}
+.stock-sum{max-width:none}
 .stock-pin{position:absolute;left:0;right:0;bottom:60px;margin:0;padding:10px 16px;background:var(--surface);border-top:1px solid var(--border);z-index:5;flex-direction:column;align-items:stretch;gap:8px}.stock-pin>div .b{height:46px}.stock-pin>div .b.p{flex:1}
 .stock-form{padding-bottom:36px}}
