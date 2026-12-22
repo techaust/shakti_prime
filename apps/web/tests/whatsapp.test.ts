@@ -843,7 +843,9 @@ describe('the messaging worker', () => {
     const [thread] = await threadsOf(customer.waId);
     const name = `offer_${testTag(12)}`;
     await asMigrator(
-      (m) => m`insert into whatsapp_templates (id, entity_id, name, label, category, status, created_by)
+      (
+        m,
+      ) => m`insert into whatsapp_templates (id, entity_id, name, label, category, status, created_by)
         values (${newId()}, 1, ${name}, 'Season offer', 'marketing', 'approved', ${executiveId})`,
     );
     const queue = (input: Record<string, unknown>) =>
@@ -852,7 +854,7 @@ describe('the messaging worker', () => {
         threadId: thread?.id,
         ...input,
       });
-    const offer = await queue({ kind: 'template', templateName: name, templateParams: [] });
+    const offer = await queue({ kind: 'template', templateName: name, params: [] });
     const reply = await queue({ kind: 'text', body: 'Your engineer visits tomorrow.' });
     const kv = memoryKeyValue();
     await recordQuality(kv, 1, 'FLAGGED', undefined, new Date());

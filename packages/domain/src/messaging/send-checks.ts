@@ -85,7 +85,8 @@ export function decideSend(
   }
   const marketing = facts.templateCategory === 'marketing';
   // The confirmation of a STOP (`system`) is no offer, whatever category its template has.
-  if (marketing && facts.kind !== 'system' && budget.qualityLow) return { kind: 'wait', until: 'quality_held' };
+  if (marketing && facts.kind !== 'system' && budget.qualityLow)
+    return { kind: 'wait', until: 'quality_held' };
   const businessInitiated = !windowOpen;
   if (businessInitiated && !budget.alreadyCounted) {
     if (marketing && budget.used >= Math.floor(budget.limit * rules.marketingHoldShare)) {

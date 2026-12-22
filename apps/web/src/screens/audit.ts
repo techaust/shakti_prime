@@ -96,6 +96,7 @@ const ACTIONS = {
   'org.entity.update': 'entityUpdate',
   'org.channel.set': 'channelSet',
   'org.channel.archive': 'channelArchive',
+  'org.channel.restore': 'channelRestore',
   'crm.phone.dnd_record': 'phoneDndRecord',
   'messaging.message.send': 'whatsappSend',
   'messaging.reply.send': 'whatsappReply',

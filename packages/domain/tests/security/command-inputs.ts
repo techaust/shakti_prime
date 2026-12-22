@@ -242,6 +242,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     verified: false,
   },
   'org.channel.archive': { entityId: 1, channelId: newId() },
+  'org.channel.restore': { entityId: 1, channelId: newId() },
   // The WhatsApp template registry decides what the platform may send in a company's name
   // (docs/03-roadmap-appendix/phase2.md §4): an Executive's, never an agent's.
   'messaging.template.register': {

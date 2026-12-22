@@ -442,6 +442,10 @@
     "channel_provider_ref_taken": "Another number already uses this reference from the calling or WhatsApp service. Check the reference and try again.",
     "channel_missing": "We couldn't find this number. It may have been replaced. Refresh the page.",
     "channel_already_archived": "This number is already out of use.",
+    "channel_already_active": "This number is already in use.",
+    "channel_in_use": "Another number is in use here. Take that one out of use first, then bring this one back.",
+    "channel_number_elsewhere": "Another company uses this number now. Take it out of use there first.",
+    "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "recipient_on_dnd": "This number is on the do-not-disturb list, so a sales call to it is not allowed.",
     "webhook_not_failed": "This message is not on the failed list, so there is nothing to process again. Refresh the page to see where it stands.",
     "payload_unreadable": "The message from the other system could not be read, so it was set aside.",
@@ -2618,6 +2622,7 @@
       "playbookDraftFromFile": "Playbook rules drafted from a Knowledge Vault file",
       "channelSet": "Company number set",
       "channelArchive": "Company number taken out of use",
+      "channelRestore": "Company number brought back into use",
       "phoneDndRecord": "Do-not-disturb list checked",
       "webhookClaim": "A message from another system taken up",
       "webhookMark": "A message from another system handled",
@@ -5552,7 +5557,8 @@
       "masked": "Numbers on the photo covered",
       "sheet_checked": "Spreadsheet checked before reading",
       "document_checked": "Word document opened and its text read",
-      "audio_checked": "Recording checked and saved again without hidden details"
+      "audio_checked": "Recording checked and saved again without hidden details",
+      "recording_checked": "Voice note or video checked to be the kind it says it is"
     },
     "scanStatus": {
       "NO_THREATS_FOUND": "No harmful content found",

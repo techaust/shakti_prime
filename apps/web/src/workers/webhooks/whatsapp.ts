@@ -2,6 +2,7 @@ import {
   DomainError,
   newId,
   type Principal,
+  type StoredContentType,
   type WhatsAppInboundMessage,
   type WhatsAppStatus,
   type WhatsAppWebhook,
@@ -24,6 +25,7 @@ import {
   recordWhatsAppOptOut,
   recordWhatsAppStatus,
   recordWhatsAppTemplateStatus,
+  UPLOAD_LIMITS,
   uploadKey,
   whatsappChannelEntity,
   whatsappTemplateEntities,
@@ -33,7 +35,7 @@ import {
   WORKSHOP_DEFAULTS,
 } from '@shakti/domain';
 import { createHash } from 'node:crypto';
-import type { DownloadedMedia } from '../../integrations/whatsapp/media';
+import { MediaTooLarge, type DownloadedMedia } from '../../integrations/whatsapp/media';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
 import { queueAnswer, statusAnswer } from '../messaging/answers';
@@ -135,8 +137,8 @@ const ANSWERED_SECONDS = 24 * 60 * 60;
 /** Why a chat goes to people when the customer writes HUMAN. */
 const KEYWORD_HANDOFF = 'keyword';
 
-/** The file types a customer's message brings in: photos and PDFs, as the file checks read them. */
-const MEDIA_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+/** The file types a customer's message brings in, as the file checks read them. */
+const MEDIA_TYPES: ReadonlySet<string> = new Set(UPLOAD_LIMITS.whatsapp_media?.contentTypes);
 
 /** Meta's template events, as a template's status reads them; others change nothing. */
 const TEMPLATE_EVENTS: Readonly<
@@ -159,6 +161,8 @@ function readMessage(message: WhatsAppInboundMessage): {
   buttonPayload: string | null;
   mediaId: string | undefined;
   mediaType: string | undefined;
+  /** Sent as a sticker, which is never a document. */
+  sticker?: boolean;
 } | null {
   const text = (value: string | undefined): string | null => {
     const trimmed = value?.trim() ?? '';
@@ -198,19 +202,23 @@ function readMessage(message: WhatsAppInboundMessage): {
       // A reaction to a message is no message of its own.
       return null;
     case 'image':
-    case 'document': {
-      const media = message.image ?? message.document;
+    case 'document':
+    case 'audio':
+    case 'video':
+    case 'sticker': {
+      const media = message[message.type];
       return {
         kind: 'media',
         body: text(media?.caption),
         buttonPayload: null,
         mediaId: media?.id,
         mediaType: media?.mime_type,
+        sticker: message.type === 'sticker',
       };
     }
     default:
-      // A voice note, video, sticker, place or contact card: recorded as something sent, with no
-      // file kept; the chat says the customer sent something it cannot show.
+      // A place, a contact card or a message Meta could not carry: recorded as something sent, with
+      // no file; the chat says the customer sent something it cannot show.
       return {
         kind: 'media',
         body: null,
@@ -231,8 +239,8 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * one company, so a message for one company never writes in another; a change naming no active
  * number of any company records nothing and the row is processed with `whatsapp_number_unknown`.
  * For each message, in order: it is recorded once (a repeat changes nothing, and answers what the
- * first delivery recorded); a photo or PDF is downloaded with the system key, stored and attached
- * to the message for its checks, unless the message already has its file; a number no customer
+ * first delivery recorded); a photo, PDF, voice note, video or sticker is downloaded with the system key,
+ * stored and attached to the message for its checks, unless the message already has its file; a number no customer
  * holds goes to the lead intake, and the chat is matched to the customer it made; STOP (or Meta's
  * "Stop promotions" reply) opts the number out and sends the one confirmation, HUMAN hands the
  * chat to people; STATUS, and six digits while a quote's one-time code waits on the chat, are
@@ -403,7 +411,8 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
     // Once kept, it is never downloaded or stored again, since its checks may have replaced the
     // original with a masked copy.
     if (read.kind === 'media' && read.mediaId !== undefined && recorded.fileId === null) {
-      await keepMedia(entityId, recorded.messageId, read.mediaId, read.mediaType, run);
+      const { mediaId, mediaType, sticker = false } = read;
+      await keepMedia(entityId, recorded.messageId, { mediaId, mediaType, sticker }, run);
     }
 
     if (recorded.accountId === null && recorded.holders === 0) {
@@ -524,8 +533,11 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
   async function keepMedia(
     entityId: number,
     messageId: string,
-    mediaId: string,
-    mediaType: string | undefined,
+    {
+      mediaId,
+      mediaType,
+      sticker,
+    }: { mediaId: string; mediaType: string | undefined; sticker: boolean },
     run: <T>(command: Parameters<typeof executeCommand>[2], input: unknown) => Promise<T>,
   ): Promise<void> {
     const type = mediaType?.split(';')[0]?.trim().toLowerCase();
@@ -537,13 +549,20 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
         'no WhatsApp media download or file store here',
       );
     }
-    const media = await deps.downloadMedia(mediaId);
+    let media: DownloadedMedia;
+    try {
+      media = await deps.downloadMedia(mediaId);
+    } catch (error) {
+      if (!(error instanceof MediaTooLarge)) throw error;
+      // No smaller on another try: the message stands with no file, and the rest of it goes on.
+      log.log('warn', 'messaging.media_too_large', { messageId, contentType: error.contentType });
+      return;
+    }
     if (!MEDIA_TYPES.has(media.contentType)) {
       log.log('warn', 'messaging.media_refused', { messageId, contentType: media.contentType });
       return;
     }
-    const contentType = media.contentType as
-      'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
+    const contentType = media.contentType as StoredContentType;
     // A file id, and so a key, of this try's own: a delivery of the same message running at the
     // same time stores under another key, so neither can write an original over a copy the
     // checks already masked. Whichever attaches first keeps its file; the other's attach is
@@ -559,6 +578,7 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
         bucket: deps.store.bucket,
         key,
         contentType,
+        sticker,
         size: media.bytes.length,
         sha256: createHash('sha256').update(media.bytes).digest('hex'),
       });

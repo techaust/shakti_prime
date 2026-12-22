@@ -4,6 +4,7 @@ import {
   EntityChannelDto,
   EntityChannelKindSchema,
   newId,
+  RestoreEntityChannelInput,
   SetEntityChannelInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
@@ -163,8 +164,8 @@ export const setEntityChannel = defineCommand({
 
 /**
  * `org.channel.archive`: an Executive takes a company's number out of use. It is kept, so what
- * named it keeps its record, and is never put back (`entity_channels_guard`): the number is set
- * again as a new row. A number of another company, or one the request cannot see, is not found.
+ * named it keeps its record, and `org.channel.restore` brings it back. A number of another company,
+ * or one the request cannot see, is not found.
  */
 export const archiveEntityChannel = defineCommand({
   name: 'org.channel.archive',
@@ -204,6 +205,62 @@ export const archiveEntityChannel = defineCommand({
       entityId: row.entityId,
       before: { isActive: true },
       after: { isActive: false },
+    });
+    return toEntityChannelDto(row);
+  },
+});
+
+/**
+ * `org.channel.restore`: an Executive brings back a number taken out of use, as it was (its
+ * reference, header and check kept), so the chats and calls that named it go on under the same row.
+ * Refused while another number is in use on its channel (`channel_in_use`: that one is taken out of
+ * use first) and while another company has the number in use (`channel_number_elsewhere`), which
+ * `app.entity_channels_guard()` checks, since the request reads no other company's numbers. A number
+ * of another company, or one the request cannot see, is not found.
+ */
+export const restoreEntityChannel = defineCommand({
+  name: 'org.channel.restore',
+  permission: 'admin.entities.write',
+  minScope: 'all',
+  input: RestoreEntityChannelInput,
+  output: EntityChannelDto,
+  auditFields: ['isActive'],
+  constraintReasons: {
+    entity_channels_active_unique: 'channel_in_use',
+    entity_channels_provider_ref_unique: 'channel_provider_ref_taken',
+    entity_channels_number_elsewhere: 'channel_number_elsewhere',
+  },
+  async handler(ctx, input) {
+    requireEntity(ctx, input.entityId);
+    const c = schema.entityChannels;
+    const [current] = await ctx.tx
+      .select()
+      .from(c)
+      .where(and(eq(c.id, input.channelId), eq(c.entityId, input.entityId)))
+      .limit(1)
+      .for('update');
+    if (!current) {
+      throw new DomainError('not_found', `channel ${input.channelId} is not visible`, {
+        reason: 'channel_missing',
+      });
+    }
+    if (current.isActive) {
+      throw new DomainError('conflict', 'the number is already in use', {
+        reason: 'channel_already_active',
+      });
+    }
+    const [row] = await ctx.tx
+      .update(c)
+      .set({ isActive: true, updatedBy: ctx.principal.id })
+      .where(eq(c.id, current.id))
+      .returning();
+    if (!row) throw new DomainError('forbidden', `channel ${current.id} is outside the scope`);
+    ctx.audit({
+      aggregateType: 'entity_channel',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { isActive: false },
+      after: { isActive: true },
     });
     return toEntityChannelDto(row);
   },

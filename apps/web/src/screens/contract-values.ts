@@ -1138,6 +1138,7 @@ export const FILE_SANITISING = [
   'sheet_checked',
   'document_checked',
   'audio_checked',
+  'recording_checked',
 ] as const satisfies readonly FileSanitising[];
 
 /** `PLAYBOOK_DIRECTIVE_TYPES` (`@shakti/contracts`). */

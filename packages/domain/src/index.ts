@@ -27,7 +27,11 @@ export { commands, getCommand } from './command/registry';
 export { executeCommand, executeQuery } from './command/execute';
 export type { ExecuteOptions } from './command/execute';
 export { updateEntity } from './commands/org/update-entity';
-export { archiveEntityChannel, setEntityChannel } from './commands/org/channels';
+export {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from './commands/org/channels';
 export { recordPhoneDnd } from './commands/crm/record-phone-dnd';
 export { sendWhatsAppMessage } from './commands/messaging/send-message';
 export { sendWhatsAppReply } from './commands/messaging/reply';
@@ -118,7 +122,7 @@ export {
   unreachableClickToDial,
 } from './ports/click-to-dial';
 export type { ClickToDial, ClickToDialRequest, PlacedProviderCall } from './ports/click-to-dial';
-export { listEntityChannels } from './queries/org/list-channels';
+export { listEntityChannels, listOutOfUseEntityChannels } from './queries/org/list-channels';
 export { dialFacts, dndRecordInput, toDialPlanDto } from './queries/calls/dial-plan';
 export { createLead } from './commands/crm/create-lead';
 export { moveOpportunityStage } from './commands/crm/move-opportunity-stage';
@@ -456,6 +460,7 @@ export { setFeatureFlag } from './commands/admin/set-feature-flag';
 export { revokeMobileDevice } from './commands/field/revoke-device';
 export { listMobileDevices } from './queries/field/devices';
 export {
+  clickToDialOn,
   readFeatureFlags,
   resolveFeatureFlags,
   type FeatureFlagRow,

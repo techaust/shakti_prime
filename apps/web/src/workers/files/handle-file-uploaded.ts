@@ -4,7 +4,7 @@ import {
   type FileRejectReason,
   type FileSanitising,
   type Principal,
-  type UploadContentType,
+  type StoredContentType,
 } from '@shakti/contracts';
 import {
   executeCommand,
@@ -38,7 +38,9 @@ import {
   type LastFour,
   type PageLimits,
 } from './mask-pdf-pages';
+import { checkCustomerRecording, isRecordingType } from './recording-check';
 import { isImageType, reencodeImage } from './reencode-image';
+import { checkSticker } from './sticker-check';
 import { maskInTime } from './timed-mask';
 
 /** The tag GuardDuty Malware Protection for S3 writes on each object it scans. */
@@ -102,7 +104,7 @@ type Checked =
       ok: true;
       sanitising: FileSanitising;
       bytes: Uint8Array;
-      contentType: UploadContentType;
+      contentType: StoredContentType;
       regionsMasked: number;
       /** The last four digits of the numbers the masking step hid; set only on a masked file. */
       lastFour?: LastFour;
@@ -125,7 +127,7 @@ type Checked =
  *    kept as a PDF of the masked pictures; a delivery masks one page and sends the next, since a
  *    page takes about half a minute and a delivery lives for a minute), a vault Word document or workbook checked as the ZIP
  *    archive of its type, a vault recording read as a WAV no longer than 30 minutes and written
- *    afresh from its samples. A changed copy is stored under its own key and the
+ *    afresh from its samples, a customer's voice note or video read as the container its type names. A changed copy is stored under its own key and the
  *    upload's bytes are deleted, every version of them.
  * 3. `ready` with the checked copy's key, type, size and checksum, or `rejected` with the reason
  *    the uploader is shown; a rejected file's bytes are deleted.
@@ -360,7 +362,7 @@ async function maskVaultPdf(
 }
 
 /** Where a changed copy goes: beside the upload, under a name of its own. */
-export function checkedKey(file: Pick<StoredFile, 'key'>, contentType: UploadContentType): string {
+export function checkedKey(file: Pick<StoredFile, 'key'>, contentType: StoredContentType): string {
   const stem = file.key.replace(/\.[A-Za-z0-9]+$/, '');
   return `${stem}-checked.${EXTENSIONS[contentType]}`;
 }
@@ -378,7 +380,7 @@ async function check(
           ok: true,
           sanitising: 'sheet_checked',
           bytes,
-          contentType: file.contentType as UploadContentType,
+          contentType: file.contentType as StoredContentType,
           regionsMasked: 0,
         }
       : { ok: false, reason: 'file_unreadable' };
@@ -391,7 +393,7 @@ async function check(
           ok: true,
           sanitising: office.sanitising,
           bytes,
-          contentType: file.contentType as UploadContentType,
+          contentType: file.contentType as StoredContentType,
           regionsMasked: 0,
         }
       : office;
@@ -428,6 +430,19 @@ async function check(
         }
       : recording;
   }
+  if (file.purpose === 'whatsapp_media' && isRecordingType(file.contentType)) {
+    // A customer's voice note, sound or video: what it is by its own bytes, never by the claim.
+    const recording = checkCustomerRecording(bytes, file.contentType);
+    return recording.ok
+      ? {
+          ok: true,
+          sanitising: recording.sanitising,
+          bytes: recording.bytes,
+          contentType: file.contentType,
+          regionsMasked: 0,
+        }
+      : recording;
+  }
   if (!isImageType(file.contentType)) return { ok: false, reason: 'file_unreadable' };
   if (MASKED_PURPOSES.has(file.purpose)) {
     if (deps.masker === undefined) return { ok: false, reason: 'file_masking_unavailable' };
@@ -435,7 +450,11 @@ async function check(
     // with no metadata, so it re-encodes as well; it wipes the buffer it is given.
     // Under the same limits as a PDF page: a wait for its turn is delivered again, a mask that runs
     // past its time once it has its turn is refused.
-    const timed = await maskInTime(Buffer.from(bytes), {
+    // A sticker is first made a plain picture: a WebP by its content, its clear parts white.
+    const picture =
+      file.sticker === true ? await checkSticker(bytes) : { ok: true as const, bytes };
+    if (!picture.ok) return picture;
+    const timed = await maskInTime(Buffer.from(picture.bytes), {
       masker: deps.masker,
       discardMasker: deps.discardMasker,
       maskMs: deps.pageLimits?.maskMs ?? PAGE_MASK_LIMIT_MS,

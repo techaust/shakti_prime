@@ -119,7 +119,11 @@ import { purgeImportRows, recordImportFilesDeleted } from '../commands/imports/p
 import { rollbackImportJob } from '../commands/imports/rollback-job';
 import { replayDeadLetter } from '../commands/integrations/replay-dead-letter';
 import { updateEntity } from '../commands/org/update-entity';
-import { archiveEntityChannel, setEntityChannel } from '../commands/org/channels';
+import {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from '../commands/org/channels';
 import { recordPhoneDnd } from '../commands/crm/record-phone-dnd';
 import { sendWhatsAppReply } from '../commands/messaging/reply';
 import { sendWhatsAppMessage } from '../commands/messaging/send-message';
@@ -510,6 +514,7 @@ export const commands = Object.freeze({
   [updateEntity.name]: updateEntity,
   [setEntityChannel.name]: setEntityChannel,
   [archiveEntityChannel.name]: archiveEntityChannel,
+  [restoreEntityChannel.name]: restoreEntityChannel,
   [recordPhoneDnd.name]: recordPhoneDnd,
   [sendWhatsAppMessage.name]: sendWhatsAppMessage,
   [sendWhatsAppReply.name]: sendWhatsAppReply,
