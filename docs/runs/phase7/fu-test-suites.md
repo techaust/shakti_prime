@@ -4,10 +4,10 @@
 |---|---|
 | Branch | `fix/fu-test-suites` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
-| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the security suites' own truth |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 5, Opus 5.6 at high, 22-12-2026 |
-| State | blocked: a real leak in the Tally connector's writers (Report) |
-| Next step | the lead's decision on the company rule, then the rest of the breaking proofs and points 3 to 6 |
+| Tier | A from the lead's answer of 23-12-2026, with two reviews ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the security suites' own truth, and the group rule in five definers |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 460) and the rest (lane 498) built by seat 5, Opus 5.6 at high, 22 and 23-12-2026 |
+| State | built: the leak closed, points 1 to 6 done (Report, lane 498) |
+| Next step | the two reviews, and the lead's word on the same gap found elsewhere (Report) |
 
 ## Brief
 Some suites pass for the wrong reason, and some fail for one. Read TESTING first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -150,5 +150,120 @@ Skills loaded: none (the brief names none).
 - **Look for the same gap elsewhere:** every definer and command that writes a row with no company, or a row many companies use, under a permission of scope `all` alone. List them with what each checks. A second leak of the kind is fixed here when it is the same one line; anything else is reported.
 - **Finish the breaking proofs** you queued, repair `targets.test.ts:466` so that its refusal comes from the function, then go on to points 3 to 6.
 - Nothing is deployed, so nobody was exposed; the report stays as it is.
+
+### 23-12-2026, seat 5 (lane 498), in the cloud: done
+
+The leak is closed, in the database and in the commands. The breaking proofs are finished and points 3 to 6 are built. The same gap exists in five more places, which are reported here and not fixed.
+
+#### For the lead to decide
+1. **The same gap elsewhere** (table below). Hubs and bins matter most: a rule the documents state for them is not held.
+2. **`listHubs` takes 12.3 seconds with 300 hubs and a transit hub**, against the 300 ms allowed (point 4). It needs a slice of its own.
+
+#### The leak, closed
+- **Definers:** one migration redefines `app.tally_connector_register()`, `_rotate()`, `_retire_key()`, `_revoke()` and `app.tally_release_publish()` from `main`'s latest bodies. After `app.tally_require_admin()` each refuses with `42501` unless `app.request_covers_group()`.
+- **Commands:** `assertTallyGroupScope()` (`packages/domain/src/commands/tally/group-scope.ts`) refuses first, with the reason `tally_needs_all_companies` and its sentence in `en.json`. `map` and `unmap` keep their rule.
+- **A second leak, fixed as the same line:** `feature_flags`. An Executive acting in one company could write the group's row. Its insert and update policies now need `app.request_covers_group()` for that row, and `admin.flag.set` refuses through `assertConfigScope()`. No screen uses this command.
+- **Documents:** ADR 0016, DATABASE §4.1 and the `feature_flags` row, SECURITY's shared rows, and `docs/data` regenerated.
+- `tally-connectors-screen.tsx` is untouched. Until fu-settings-safety merges, it still offers these actions in one company's view, and the refusal's sentence is what the person sees.
+
+#### The same gap elsewhere, not fixed
+Each writes a row with no company, or one many companies use, under a permission of scope `all`.
+
+| Where | What it checks | What is missing |
+|---|---|---|
+| `warehouses`, `bins`: insert and update policies, and the commands `inventory.hub.*` and `inventory.bin.*` | `inventory.stock.adjust:all` | The group rule, in four policies and six commands, with their screens. The design (phase3.md §2 question 1 (a)) states it |
+| `app.webhook_replay()`, `webhooks.event.replay` | `integrations.dlq.replay:all` | Any company check; `webhook_inbox.entity_id` may be null, and the screen lists every delivery |
+| `app.replay_dead_letter()` | The same permission; its command refuses an event of a company outside the request | The definer does not hold the command's rule |
+| `mobile_devices` revoke and read policies | `field.device.revoke:all` | An Executive in one company can sign out the phone of a person of another |
+| `referral_partners` (`crm.referral_partner.set`), `crm.account.tier.set` | One company of the request | Nothing by ADR 0008's design; named because the row is shared |
+
+**Looked at and sound:**
+- They hold the group rule: `agent_configs`, `holidays`, `leave_types`, `shifts`, `knowledge_files`, the playbook tables, `pin_codes`, roles, tags, the catalogue and tax tables.
+- They compare the person's companies with the request's: `users`, `sessions` and the two-factor reset.
+- They serve only the caller's own row, or only the workers principal: the remaining definers.
+
+#### Breaking proofs
+Each rule was broken, the suite run, and the rule restored. "Before" is the suite at `5ad050bc5`.
+
+| Broken | Now | Before |
+|---|---|---|
+| The five Tally definers without the group check | 8 fail | no such case |
+| `app.tally_require_admin()` checking nothing, too | 32 fail | 24 fail |
+| `stock_count_review`, `purchase_order_for_print` and `incentive_accrual_details` raising `22023` | 77 fail | 4 fail; every sweep case, the expected-quantity case and the voice session case for Accounts passed |
+| `target_actuals` granted to the reporting role | 1 fails, by name | not run |
+| `feature_flags` policies as they were | 1 fails | no such case |
+| The Tally commands without their own refusal | 2 fail | no such case |
+| `admin.flag.set` without its scope check | 1 fails | no such case |
+| `app.subsidy_applications_guard()` counting UTC's day (at 22:33 UTC) | 2 fail | all 19 pass |
+| The stock fixture removing nothing | 2 fail | no such case |
+| A masking pattern that costs the square of the length | 2 fail, at ratios of 15 to 16 | all 105 pass |
+
+`targets.test.ts:466`: the case now signs in as `readonly_reporter`, reads `app.user_id()` as its control, and is refused with `permission denied for function target_actuals`.
+
+#### Point 3: India's day
+- `INDIA_TODAY` in `sweep.ts` replaces `current_date` in the sweep and the five db suites named; `sync-exit.test.ts` uses `istCalendarDate()`. "After today" in `subsidy.test.ts` is now India's tomorrow, not two days on. The domain suites of the same names built no UTC day, and the monthly partition tests are unchanged.
+- Both sides of 18:30 UTC were real times, with no clock changed: @@BOTH@@
+- Only the subsidy guard compares its date with today, so only that change has a breaking proof. In `finance`, `imports`, the sweeps and `sync-exit` the date is an argument no rule there compares with today.
+
+#### Point 4: stock fixtures and `listHubs`
+- `stock-fixture.ts` removes its hubs, bins and everything put in them when the file ends, then its items. An item that another record still names is archived instead. It stops with an error if a hub were ever named by a customer, a person or a company.
+- **The fixture was not the main cause.** `inventory.test.ts` left about 130 hubs a run, and each transit hub gets a bin for every pair, about 20,000 bins a run. It now removes its hubs too, as do `atp-parity` and `ledger-concurrency`. After those files ran three times the whole database held 98 bins, and the `listHubs` case takes 19 to 30 ms.
+- About 20 hubs a run remain, from other suites' own fixtures, none with pair bins that build up.
+
+`listHubs` with 300 hubs, on this VM:
+
+| Case | Bins | Median | Slowest |
+|---|---|---|---|
+| Six bins a hub, no transit hub (20 runs) | 1,808 | 22 ms | 30 ms |
+| With one transit hub and its pairs, as the hub command makes them (5 runs) | 46,359 | 12,340 ms | 13,063 ms |
+
+In the second case the two reads take 113 ms together. The rest is in the application: `byHub.set(id, [...bins, bin])` (`packages/domain/src/queries/inventory/hubs.ts`) copies the transit hub's whole list for each bin, and every bin is then parsed. Appending in place is the first fix; the pickers also do not need pair bins at all.
+
+```
+Sort  (actual time=40.481..45.639 rows=46362 loops=1)
+  Sort Key: bins.code
+  Sort Method: external merge  Disk: 5856kB
+  ->  Hash Join  (actual time=0.175..11.693 rows=46362 loops=1)
+        Hash Cond: (bins.warehouse_id = warehouses.id)
+        ->  Seq Scan on bins  (actual time=0.044..3.333 rows=46363 loops=1)
+        ->  Hash  ->  Seq Scan on warehouses  (actual time=0.027..0.099 rows=310 loops=1)
+Execution Time: 48.025 ms
+```
+
+The hubs' own read is a sequential scan and sort of 310 rows, 0.394 ms. The plans are of the same reads written as SQL, with a subselect where the code passes the hubs' ids.
+
+#### Point 5: `lead-anonymise-complete.test.ts`
+- **Likely cause: the test's own marker, not load.** On 24-11-2026 the marker was random base 36. The Triage agent's output filter refuses a note with six digits in a row, as a phone number, and then no action is recorded. A marker fixed at `zqxc894664ic` gives exactly the recorded failure: `filtered`, `actionId` null. In 300,000 random markers it happened 329 times, about once in 900 runs.
+- **Already fixed** by #334 (30-11-2026), whose tags hold no digit: 0 of 300,000 are refused. The original run's log is gone, so this is the cause that fits, not one seen in it.
+- 50 runs under load (six busy processes on four processors): 50 passed.
+- The set-up now checks the run's outcome with its action, so a refusal would say why.
+
+#### Point 6: limits
+- `event-emitters`, `client-namespaces`, `voice-token-routes` and the connector's `sync.test.ts` set 60 seconds in the file, as `handover.test.ts` does. No other limit changed.
+- `model-text.test.ts` compares times and must stay under ten times. The brief's 5,000 against 50,000 characters misses a slow pattern on digits, because a long run of digits is cut back to nothing before any pattern reads it. So a text at the 20,000 limit, uncut, is compared too. Under load it reads on for up to three seconds until its best times settle: 40 of 40 loaded runs passed.
+
+The sweep also counted written rows through a slow view, which took one case past 20 seconds beside a typecheck. It now reads the functions under that view, and skips the second count when the call took no transaction id. The case takes 8.4 seconds; its limit is unchanged.
+
+#### Counts
+| | Before the slice | Early check | Now |
+|---|---|---|---|
+| Phase 3, 4 and 5 isolation files | 343 | 347 | 352 |
+| db suite | 3,554 | 3,558 | 3,564 |
+| domain suite | 2,742 | 2,742 | 2,747 |
+| web suite | 750 and 3 skipped | the same | the same |
+
+No case was dropped or skipped. The "before" of the db suite is worked out from the early check's count less its 4 new cases. The Tally suites' permission refusals act in all companies now, so that the permission refuses them and not the new rule.
+
+#### Checks
+@@CHECKS@@
+
+#### Assumptions
+- The flags' fix counts as "the same one line", though it touches two policies and one command.
+- `inventory.test.ts`, `atp-parity.test.ts` and `ledger-concurrency.test.ts` are not in "Files owned". They were changed because point 4's failure came back without them.
+- The fixture's clean-up turns triggers off for its own transaction, as `finance.test.ts` does, since the stock ledger is append-only.
+- The slot's database was empty when the lane started. The migration was applied again to it by removing its own journal row, after its text changed.
+- `check-doc-links.py` names this run file as an orphan: no document links to it yet, as for a new run file.
+
+Skills loaded: `add-command` (its checklist, read from the file).
 
 ## Review
