@@ -176,6 +176,9 @@ export async function asWebhookReceiver<T>(fn: (sql: postgres.Sql) => Promise<T>
   }
 }
 
+/** A transaction on the migrator's connection (`asMigrator((m) => m.begin(async (tx) => …))`). */
+export type MigratorTx = postgres.TransactionSql;
+
 /** Runs `fn` with a short-lived migrator connection (table owner, bypasses RLS) for fixtures. */
 export async function asMigrator<T>(fn: (sql: postgres.Sql) => Promise<T>): Promise<T> {
   const url = requireEnv('DATABASE_URL_MIGRATOR');

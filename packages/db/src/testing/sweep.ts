@@ -412,20 +412,36 @@ class Undo extends Error {
 
 type Tx = Pick<RequestContext['tx'], 'execute'>;
 
-/** The rows this session counts as written; Postgres never clears it inside a transaction. */
+/**
+ * The rows this session counts as written. The count may hold an earlier transaction's rows, so
+ * only two compared tell what a call wrote; Postgres never clears it inside a transaction. It is
+ * read from the functions under `pg_stat_xact_all_tables`: the view costs more than most calls.
+ */
 async function rowsWritten(tx: Tx): Promise<number> {
   const [row] = (await tx.execute(sql`
-    select coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0)::int as n
-      from pg_stat_xact_all_tables`)) as unknown as { n: number }[];
+    select coalesce(sum(pg_stat_get_xact_tuples_inserted(oid)
+                      + pg_stat_get_xact_tuples_updated(oid)
+                      + pg_stat_get_xact_tuples_deleted(oid)), 0)::int as n
+      from pg_class where relkind in ('r', 't', 'm', 'p')`)) as unknown as { n: number }[];
   if (row === undefined) throw new Error('no count of the rows written');
   return row.n;
+}
+
+/** Whether the transaction has an id: without one it has written nothing, so needs no count. */
+async function mayHaveWritten(tx: Tx): Promise<boolean> {
+  const [row] = (await tx.execute(
+    sql`select pg_current_xact_id_if_assigned() is not null as started`,
+  )) as unknown as { started: boolean }[];
+  if (row === undefined) throw new Error('no answer on the transaction');
+  return row.started;
 }
 
 /** Runs the call, compares the rows written before and after it, and undoes it. */
 async function callAndUndo(tx: Tx, statement: SQL): Promise<never> {
   const before = await rowsWritten(tx);
   const rows = (await tx.execute(statement)) as unknown as { answer: unknown }[];
-  throw new Undo(rows[0]?.answer ?? null, (await rowsWritten(tx)) !== before);
+  const wrote = (await mayHaveWritten(tx)) && (await rowsWritten(tx)) !== before;
+  throw new Undo(rows[0]?.answer ?? null, wrote);
 }
 
 function errorOf(e: unknown): { code: string; message: string } {

@@ -3,8 +3,7 @@
 // reads every hub of the group, so the hubs of many runs would slow every later read of them.
 // Values are test data, never copy.
 import { newId } from '@shakti/contracts';
-import { asMigrator, testTag } from '@shakti/db/testing';
-import type postgres from 'postgres';
+import { asMigrator, testTag, type MigratorTx } from '@shakti/db/testing';
 import { afterAll } from 'vitest';
 
 export interface StockFixture {
@@ -31,6 +30,13 @@ export interface StockFixture {
 
 /** The fixtures this file made and has not removed. */
 const made: StockFixture[] = [];
+/** Hubs the file made beside them. */
+const ownHubs: string[] = [];
+
+/** Has a hub the file made itself, with what is put in it, removed with the fixture's. */
+export function removeHubAtEnd(hubId: string): void {
+  ownHubs.push(hubId);
+}
 
 // Registered as the file that imports this module is read, so it runs after the file's own hooks.
 afterAll(removeStockFixtures);
@@ -48,7 +54,7 @@ type Taken = Map<string, Set<string>>;
 
 /** The rows, and every row that names one of them, however far: a movement, its cost, a dispatch. */
 async function withDependants(
-  tx: postgres.TransactionSql,
+  tx: MigratorTx,
   keys: readonly ForeignKey[],
   table: string,
   ids: readonly string[],
@@ -87,7 +93,7 @@ async function withDependants(
   return taken;
 }
 
-async function remove(tx: postgres.TransactionSql, taken: Taken): Promise<void> {
+async function remove(tx: MigratorTx, taken: Taken): Promise<void> {
   for (const [table, rows] of taken) {
     await tx`delete from ${tx(table)} where ctid = any(${[...rows]}::tid[])`;
   }
@@ -126,7 +132,11 @@ const NEVER: ReadonlySet<string> = new Set([
  */
 export async function removeStockFixtures(): Promise<void> {
   const fixtures = made.splice(0);
-  if (fixtures.length === 0) return;
+  const hubIds = [
+    ...ownHubs.splice(0),
+    ...fixtures.flatMap((f) => [f.hub, f.otherHub, f.transitHub]),
+  ];
+  if (hubIds.length === 0) return;
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -140,12 +150,7 @@ export async function removeStockFixtures(): Promise<void> {
                   join pg_attribute a on a.attrelid = c.confrelid and a.attnum = k.num) as "parentColumns"
           from pg_constraint c
          where c.contype = 'f' and c.connamespace = 'public'::regnamespace`;
-      const hubs = await withDependants(
-        tx,
-        keys,
-        'warehouses',
-        fixtures.flatMap((f) => [f.hub, f.otherHub, f.transitHub]),
-      );
+      const hubs = await withDependants(tx, keys, 'warehouses', hubIds);
       const kept = [...hubs.keys()].filter((table) => NEVER.has(table));
       if (kept.length > 0) throw new Error(`a fixture's hub is named by ${kept.join(', ')}`);
       await remove(tx, hubs);
