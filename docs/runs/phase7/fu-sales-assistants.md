@@ -5,9 +5,9 @@
 | Branch | `fix/fu-sales-assistants` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a report's figures and an assistant's safety filter |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 1, Opus 5.6 at high, 22-12-2026 |
-| State | early check reported |
-| Next step | the lead reads the early check, then a `continue` lane for points 3 and 4 |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026 |
+| State | done reported; `pnpm test:security` still to pass whole on a fresh database |
+| Next step | the security suite on a fresh database, then the review |
 
 ## Brief
 Three small gaps. Read the S3, RP1a, AG3 and G6 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -92,5 +92,52 @@ The first two read `quotes_entity_sent_idx`, the count `quotes_entity_created_id
 
 **For the lead**
 - **Money words in look-alike letters still pass the filter.** `moneyProblem()` (cost, margin, price, rupees) reads the raw text, so "pʀice" with a small-capital R is not caught. The brief limits point 2 to `plainWordsOf`, so I left it. Folding the text there too is a small change; say if the next lane should take it.
+
+### Done, 22-12-2026, seat 1 (cloud VM, Postgres 54332, app 3032)
+All four points are built, and the money words. **One check is open: `pnpm test:security` has not passed whole in this lane.** Three cases failed on rows that the journeys' seed had left in the slot's database, because I ran the journeys first. It needs one run on a fresh database, which a builder may not make (see Checks). No skill was loaded: the brief names none.
+
+**Money words (the lead's addition to point 2)**
+- `moneyProblem()` now tests both the text as written and the text with look-alike letters read as Latin ones (`asSeen()` in `packages/domain/src/ai/chief/filter.ts`). No word, pattern or threshold changed. `agents.briefing.record` calls the same function, so it is stricter in the same way.
+
+**Point 3: the review sheet**
+- `shadow-review-sheet.tsx` names PM Surya Ghar's steps from `subsidy.stages`, the subsidy screen's own names. No copy was added.
+
+**Point 4: the call in Converting**
+- `lead-workspace.tsx`: the call bar sits with the open lead, above the tabs, and stays mounted through a change of tab and of lead. It shows a call only on the lead it was placed on.
+- **A second fault, found by the new journey:** the first time the Sizing or Quote tab opened, the whole page gave way to its loading screen while that part's code loaded, and the live call went out of sight with it. The parts loaded later now each have a placeholder of their own.
+- `use-call-logging.ts`: saving one lead's call no longer resets the bar over a call placed since on another lead (`afterSave()`). An outcome waiting for its detail is dropped when another lead opens.
+- `converting-screen.tsx`: the read after a save no longer switches back to the saved lead when another is open.
+- `docs/03-roadmap-appendix/phase2.md` says where the bar is; SECURITY says the money checks read look-alikes.
+- Nothing under `components/calls`, `components/leads` or `components/calling` changed.
+
+**Tests added**
+- `filter.test.ts`, 3: 16 look-alike spellings refused; counts and the ten Hindi names find nothing; price, margin, cost and rupees refused through the whole filter.
+- `shadow-review-sheet.test.tsx`, 3 (new file).
+- `converting.test.tsx`, 2: `afterSave()`.
+- `e2e/converting.spec.ts`: the earlier dialled-call journey is now "keeps a call with its lead, live and ended, through other tabs and leads, and saves it there". It holds a call live through Sizing, Quote and another lead, lets it end, checks it again through a tab and a lead, logs the other lead by hand, then saves the call. The recording is then on the dialled lead's customer only. Before the placeholders it failed in all three projects.
+
+**Checks**
+- `pnpm typecheck`: 12 tasks successful. Whole-repository `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: clean.
+- Unit tests: domain 4,263 passed; web 1,752 passed, 1 skipped.
+- `pnpm build`: successful. `js-budget`: every page within its budget (137 pages); `/converting` is at 218.2 of 220.
+- `pnpm test:security`: stopped at the db suite, **3,559 passed, 1 failed**, so I ran the other two on their own: domain **2,742 passed, 2 failed**; web 750 passed, 3 skipped. I read the rows behind the failures in the database:
+  - `alert-counts.test.ts`: the journeys' seed had already set a Co-pilot cap for company 3, which the test inserts itself.
+  - `attendance-review.test.ts`, 2 cases: the seed's "Salary sheet journeys holiday" in company 2 is on 06-10-2026, the day the test expects a late mark.
+  - The branch changes no attendance, holiday or alert code, and all three passed at the early check. I removed no row to get a pass.
+- Journeys, converting, click-to-dial, calling, phase6-reports and reports, `e2e:seed` first:
+  - With pictures, before the placeholders: 76 passed, 21 failed (7 tests in each project): the new journey, and 6 pictures. Not run with pictures since.
+  - On the final code with `--ignore-snapshots`: **97 passed**.
+- **Pictures:** `reports-library` is 20 px shorter, as expected, and is the prep's. `calling`, `call-bar-ended`, `converting-board`, `sizing-report-kinds` and `orchestrator-report-kinds` are the right size and differ by about 1 to 3 % of pixels. In the four light-desktop differences I opened (not `sizing-report-kinds`) only the edges of the text differ, with nothing moved, on screens I did not change too. I take that as this VM drawing text unlike the Playwright image; the prep's run in that image will confirm it.
+- `check-doc-links.py`: this run file is still the one orphan; the phase's readme is the lead's.
+- `db:docs` and `machines:docs` do not apply: no schema, DATABASE or state machine change in this lane. No list or search was added, so there is no new `EXPLAIN`.
+
+**Assumptions**
+1. The survey step keeps its standard name, "Site survey", on the review sheet, while the subsidy screen says "Survey": it is a step of both flows, and a suggestion does not say which flow its project is on.
+2. The bar holds one call, as on the calling screen: placing a call on another lead takes the place of an unsaved one there.
+
+**For the lead**
+- **Recreate the slot's database and run `pnpm test:security` once before any journey.**
+- The calling screen, not this slice's to change, reads the lead again after a save and keeps a picked outcome in the way Converting did. It may need the same two guards.
+- `main` has moved since the branch was cut and is not merged in.
 
 ## Review
