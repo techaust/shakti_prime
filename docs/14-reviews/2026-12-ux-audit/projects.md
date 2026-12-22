@@ -120,7 +120,7 @@ Score: 1 to 10, as the screen is today. Weight: the page's limit and its last me
 |---|---|---|---|
 | V1 | High | [projects-visit-queue-phone.png](pictures/projects-visit-queue-phone.png), [projects-visit-dialog-phone.png](pictures/projects-visit-dialog-phone.png), `components/schedule/queue-panel.tsx:32` | On a 400 px phone "Book a visit" starts at 424 px, off the screen, with nothing to hint at it; the table also widens the whole page, so the visit form is cut at the right edge. |
 | V2 | High | [schedule-board-day](../../../apps/web/e2e/__screenshots__/desktop-light/schedule.spec.ts/schedule-board-day.png), `components/schedule/schedule-screen.tsx:60` | The day view on a desktop shows hours but no date anywhere, so after pressing "Next day" twice a visit can be dropped on the wrong day. |
-| V3 | Medium | [schedule-board-day](../../../apps/web/e2e/__screenshots__/desktop-light/schedule.spec.ts/schedule-board-day.png), `board-grid.tsx:255` | In the day view a visit's number, village and state run outside its box, and the box has the same size for one hour or six. |
+| V3 | Medium | [schedule-board-day](../../../apps/web/e2e/__screenshots__/desktop-light/schedule.spec.ts/schedule-board-day.png), `board-grid.tsx:255` | In the day view a visit's number, village and state run outside its box (101 px of words in 57 px), and the box has the same size for one hour or six. |
 | V4 | Medium | `schedule-board-day`, `board-grid.tsx:287` | A visit names the project's number and village but never the customer. |
 | V5 | Medium | `board-grid.tsx:279`, `:285`, `:292` | On a desktop a clash is an amber edge and a 12 px triangle, with its words only for screen readers; `docs/08-design-system.md` asks for the danger colour. |
 | V6 | Medium | `schedule-board-day` | The visits still to book are in another tab, so they cannot be dragged on to a day, although the design places them at the board's right. |
@@ -157,7 +157,7 @@ Score: 1 to 10, as the screen is today. Weight: the page's limit and its last me
 | X2 | Medium | The six screens as the Executive | A person with several companies chooses one in four ways on these pages besides the top bar: a filter that needs a press (Projects), a field that acts at once (Visit schedule), a row of buttons (Subsidy, CMC) and a field that is forgotten on reload (Documents). |
 | X3 | Medium | Home as the Project Manager, seen | The Project Manager's home is a copy of the menu as cards, so no screen gathers the visits, papers and approvals waiting today; the `home` area covers it. |
 | X4 | Low | `projects-screen.tsx`, `cmc-register.tsx`, `queue-panel.tsx`, `handover-panel.tsx` | Tables are built in four ways, tabs in two and empty states in two (a framed box or a plain line), and the end of a list is "Load more" or "Show more". |
-| X5 | Low | `components/screens/screen.tsx:53`, seen on Projects | While loading, every page shows the same six-row list, the board and the project page too, so the page jumps when it arrives. |
+| X5 | Low | `components/screens/screen.tsx:7`, seen on Projects | While loading, every page shows the same six-row list, the board and the project page too, so the page jumps when it arrives. |
 
 ### Accessibility
 - **Good:** every drag has another way (a visit's Move form, by keyboard and on a phone); tables have captions; the open tab is announced. On the project page the Tab key followed the reading order.
