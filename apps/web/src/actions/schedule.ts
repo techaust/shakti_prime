@@ -25,6 +25,7 @@ import {
   type UnavailabilityDto,
   type UnavailabilityListDto,
   type VisitCheckDto,
+  type VisitContactDto,
 } from '@shakti/contracts';
 import {
   cancelSlot as cancelSlotCommand,
@@ -45,6 +46,7 @@ import {
   scheduleBoard as scheduleBoardQuery,
   scheduleQueue as scheduleQueueQuery,
   suggestScheduleSlots as suggestScheduleSlotsQuery,
+  visitContact as visitContactQuery,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -113,6 +115,21 @@ export async function projectVisits(rawInput: unknown): Promise<ActionResult<Pro
       { entityIds: [input.entityId], requestId },
       (context) => projectVisitsQuery(context, input),
       { name: 'projectVisits' },
+    );
+  });
+}
+
+/** The customer's number for a visit's details; null for a person who may not read the customer. */
+export async function visitContact(rawInput: unknown): Promise<ActionResult<VisitContactDto>> {
+  return toResult('visitContact', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitContactQuery(context, input),
+      { name: 'visitContact' },
     );
   });
 }
