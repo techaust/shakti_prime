@@ -5,9 +5,9 @@
 | Branch | `fix/fu-hr-leave` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built on Opus 5.6 at high, seat 19 (lane 456) |
+| State | early check reported |
+| Next step | the lead reads the early check; then a lane for point 1 (the screen) |
 
 ## Brief
 HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -40,5 +40,58 @@ HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 22-12-2026 (VM clock), seat 19, lane 456
+Opus 5.6 at high. Skill loaded: `add-command`. Stopped at the early check: point 2 is built with its migrations and tests. Point 1 (the screen) is not started.
+
+**The points against the code as it is:**
+- **Point 1 is still open.** `requestLeave` allows HR to ask for anyone (`packages/domain/src/commands/hr/leave.ts`, the `leave_for_someone_else` check), and no screen offers it.
+- **Point 2 was open** (`subscribed: false`) and is built below.
+- **Point 3 needs no change to the board.** It works out every visit's clashes as it is read (`scheduleBoard()`), so the new time away shows on visits already booked. A test now proves it.
+
+**Built:**
+- **Migrations** `0414_fu_hr_leave.sql` (generated) and `0415_fu_hr_leave_rls.sql` (custom):
+  - `unavailability.leave_request_id`, with a composite foreign key to the leave of the same company, a unique index on the leave and the start, and a check that such a row is of kind `leave`;
+  - `app.record_leave_unavailability(entity, request)`, the only way such a row is written;
+  - `app.unavailability_guard()` again: J5's latest body, with rows that name a leave kept to the platform;
+  - `app.platform_only_permissions()` again: every key of `main`'s latest list (DP1's), and the new one.
+- **Permission** `projects.unavailability.process`, platform-only, held by `system:workers` alone. The workers gain no permission a person holds.
+- **Command** `projects.unavailability.record_leave` (`packages/domain/src/commands/projects/leave-unavailability.ts`), one audit row per row written and none when nothing changed.
+- **Worker** `apps/web/src/workers/projects/leave-approved-event.ts`, its registry entry, and `hr.leave.approved` subscribed.
+- **Copy:** the Activity log's name of the command and the permission's label.
+- **Documents:** DATABASE §4.1 and the `unavailability` row, SECURITY §3.1 to §3.3, phase 5 design §6.4, `docs/data`.
+
+**The review checklist:**
+
+| Line | How it holds | Proved by |
+|---|---|---|
+| The same event twice writes once | The unique index and `on conflict do nothing`; the delivery's own event id comes first | Repeats one after another, three at once, and a delivery whose id was forgotten |
+| Another company's leave never arrives | The definer reads the leave by its own company; the foreign key holds the company | The command, the definer, the foreign key and the event route |
+| No person's permission for the workers | The new key is platform-only; a direct write by the workers is refused | The role and holder test, and the direct insert and delete |
+| IST days right on both sides of 18:30 UTC | Midnight to midnight `Asia/Kolkata`, worked out in the database | Visits ending and starting at exactly 18:30 UTC, at both ends of the leave |
+
+**Tests added (15):** 7 in the new `packages/domain/tests/commands/leave-unavailability.test.ts`; 2 in `packages/domain/tests/commands/schedule.test.ts`; 4 in `packages/db/tests/security/schedule.test.ts`; 2 in the new `apps/web/tests/leave-approved-event.test.ts`. The command and the definer also joined the Phase 4 and Phase 5 sweeps, the new check joined `enum-sync`, and the event joined the subscribed list.
+
+**Checks run (Postgres on 54331):**
+- `pnpm test:security`: db 3558 passed (110 files); domain 2751 passed (181 files); web 752 passed, 3 skipped (71 files). None of the skips is this slice's. The first full run failed on `enum-sync` (the new check was not paired); this is the run after the pairing.
+- Unit tests: contracts 377, db 209, domain 4252 passed; web 1747 passed, 1 skipped.
+- `pnpm typecheck` 12 of 12 tasks; `pnpm format:check` and `pnpm copy-lint` clean; `eslint --max-warnings 0` clean on every folder touched.
+- `pnpm build` passed; `js-budget`: every page within its budget (137 pages).
+- `python3 tools/integration/check-doc-links.py`: one finding, `ORPHAN docs/runs/phase7/fu-hr-leave.md`. No document links this run file; it was so before this lane, and the index is left to the lead.
+- Not run: the whole-repository `pnpm lint` (kept for `done`) and journeys (no screen changed).
+- `EXPLAIN (ANALYZE)`: none, since no list or search was added. The definer reads one leave by its key.
+
+**Assumptions:**
+1. **Half days.** Leave has none: `hr.leave.request` takes a first and a last day, and nothing records which half. So each day is blocked whole. If HR-2 brings half-day leave, the request must say which half first.
+2. **Days off inside the leave** (a Sunday, a holiday) are part of the time away: one stretch from the first day to the last. The balance still counts working days only.
+3. **Long leave** is written as stretches of at most 90 days, the table's limit, which follow each other without a gap.
+4. **A person with a sign-in but no role in the leave's company** gets no row, since J5 keeps time away to people of the company.
+5. **The days are read from the leave,** not from the event, and only while it is approved. So an event delivered after a later cancellation writes nothing.
+
+**For the lead:**
+- A scheduler can still remove a leave's time away on the board, as any other row (`schedule-unavailability.ts` is not this slice's). If the event were then delivered again, the row would come back.
+- A sign-in given to a person after their leave was approved does not add the time away for that leave.
+- The guard still refuses every removal by the platform. The slice that cancels approved leave has to widen it.
+- At the merge: 0414 and 0415 are renumbered here and in DATABASE, and `app.platform_only_permissions()` and `app.unavailability_guard()` are checked against `main`'s latest.
 
 ## Review
