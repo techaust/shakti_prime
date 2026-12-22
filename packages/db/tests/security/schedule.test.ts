@@ -4,8 +4,15 @@
 // scheduler or the Orchestrator proposes; only a person changes a visit afterwards, and the person
 // on a confirmed visit only records it done. app.schedule_busy() tells a scheduler when the people
 // of the request's companies are busy in every company, never where another company's visit is.
+// The time away of an approved leave is written by the platform alone, through
+// app.record_leave_unavailability(), for the leave's own company.
 // The visits use the role × company fixture's project and step of companies 1 and 2.
-import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+} from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withRequestContext } from '../../src/context';
@@ -37,6 +44,10 @@ const CREW = id(0x0010);
 const CREW_MEMBER = id(0x0011);
 const AWAY_A = id(0x0020);
 const AWAY_B = id(0x0021);
+/** Engineer A's record on the staff of company 1, and a leave of theirs a manager approved. */
+const EMPLOYEE_A = id(0x0030);
+const LEAVE_TYPE = id(0x0031);
+const LEAVE_A = id(0x0032);
 
 let manager: Principal;
 let engineerA: Principal;
@@ -54,7 +65,11 @@ async function removeRows(): Promise<void> {
                  or project_id in (${project(1)}, ${project(2)})`;
       await tx`delete from crew_members where crew_id::text like ${like}`;
       await tx`delete from crews where id::text like ${like}`;
-      await tx`delete from unavailability where id::text like ${like}`;
+      await tx`delete from unavailability where id::text like ${like}
+                 or leave_request_id::text like ${like}`;
+      await tx`delete from leave_requests where id::text like ${like}`;
+      await tx`delete from employees where id::text like ${like}`;
+      await tx`delete from leave_types where id::text like ${like}`;
     }),
   );
 }
@@ -90,6 +105,14 @@ beforeAll(async () => {
       await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, created_by) values
         (${AWAY_A}, 1, ${engineerA.id}, '2098-07-01T00:00:00Z', '2098-07-02T00:00:00Z', 'leave', ${manager.id}),
         (${AWAY_B}, 1, ${engineerB.id}, '2098-07-01T00:00:00Z', '2098-07-02T00:00:00Z', 'training', ${manager.id})`;
+      await tx`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+        values (${EMPLOYEE_A}, 1, ${engineerA.id}, 'schedule suite engineer', '2090-01-01', ${manager.id})`;
+      await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
+        values (${LEAVE_TYPE}, 1, 'schedule suite leave', 12, false, true, ${manager.id})`;
+      await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days,
+                 state, requested_by, decided_by, decided_at)
+        values (${LEAVE_A}, 1, ${EMPLOYEE_A}, ${LEAVE_TYPE}, '2098-09-01', '2098-09-02', 2, 'approved',
+          ${engineerA.id}, ${manager.id}, now())`;
     }),
   );
 });
@@ -332,6 +355,83 @@ describe('an agent writes no crew and no time away (J5 review M1)', () => {
     // The same writes from a scheduler go through (rolled back).
     expect(await trial(manager, [removeAway])).toBe(1);
     expect(await trial(manager, [removeMember])).toBe(1);
+  });
+});
+
+describe("the time away of an approved leave is the platform's alone", () => {
+  const workers = (entityIds: number[] = [1]) =>
+    principalFor('system:workers', entityIds, { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+  const record = (entityId: number, leave = LEAVE_A) =>
+    sql`select away_id from app.record_leave_unavailability(${entityId}::smallint, ${leave}::uuid)`;
+  /** A row naming a leave, written straight into the table. */
+  const linked = (entityId: number, personId: string) => sql`
+    insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, leave_request_id, created_by)
+    values (${newId()}, ${entityId}, ${personId}, '2098-09-01T00:00:00Z', '2098-09-02T00:00:00Z', 'leave',
+      ${LEAVE_A}, (select app.user_id())) returning id`;
+
+  it('writes it once through its definer, refused to every person, agent and other company', async () => {
+    expect(await trial(workers(), [record(1)])).toBe(1);
+    expect(await trial(workers(), [record(1), record(1)])).toBe(0);
+    // Another company's schedule never takes it, whichever companies the platform acts for.
+    expect(await trial(workers([1, 2]), [record(2)])).toBe(0);
+    for (const [who, company] of [
+      [workers([2]), 1],
+      [manager, 1],
+      [engineerA, 1],
+      [orchestrator, 1],
+      [principalFor('executive', [1]), 1],
+      [principalFor('hr_admin', [1]), 1],
+    ] as const) {
+      const code = causeOf(await trial(who, [record(company)])).code;
+      expect({ who: who.roleKey, code }).toEqual({ who: who.roleKey, code: '42501' });
+    }
+  });
+
+  it('refuses a row that names a leave to a scheduler and to the platform itself', async () => {
+    for (const who of [manager, workers(), orchestrator]) {
+      const refused = causeOf(await trial(who, [linked(1, engineerA.id)])).code;
+      expect({ who: who.roleKey, refused }).toEqual({ who: who.roleKey, refused: '42501' });
+    }
+    // The platform records no other time away, and removes none.
+    const plain = sql`
+      insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, created_by)
+      values (${newId()}, 1, ${engineerA.id}, '2098-09-01T00:00:00Z', '2098-09-02T00:00:00Z', 'leave',
+        (select app.user_id())) returning id`;
+    expect(causeOf(await trial(workers(), [plain])).code).toBe('42501');
+    expect(
+      await trial(workers(), [
+        record(1),
+        sql`delete from unavailability where leave_request_id = ${LEAVE_A} returning id`,
+      ]),
+    ).toBe(0);
+  });
+
+  it("holds the link to the leave's own company, and to time away of kind leave", async () => {
+    const write = (entityId: number, kind: string) =>
+      asMigrator(
+        (m) => m`
+          insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, leave_request_id, created_by)
+          values (${id(0x0040)}, ${entityId}, ${bothEngineer.id}, '2098-09-01T00:00:00Z',
+            '2098-09-02T00:00:00Z', ${kind}, ${LEAVE_A}, ${manager.id})`,
+      );
+    await expect(write(2, 'leave')).rejects.toMatchObject({
+      constraint_name: 'unavailability_leave_request_fk',
+    });
+    await expect(write(1, 'training')).rejects.toMatchObject({
+      constraint_name: 'unavailability_leave_check',
+    });
+  });
+
+  it('is a permission no person or agent role holds or may hold', async () => {
+    const rows = await asMigrator(
+      (m) => m<{ holders: string[]; staff: boolean; platform: boolean }[]>`
+        select (select array_agg(r.key order by r.key) from role_permissions rp
+                  join roles r on r.id = rp.role_id
+                 where rp.permission_key = 'projects.unavailability.process') as holders,
+               app.role_may_hold('project_manager', 'projects.unavailability.process') as staff,
+               app.role_may_hold('system:workers', 'projects.unavailability.process') as platform`,
+    );
+    expect(rows).toEqual([{ holders: ['system:workers'], staff: false, platform: true }]);
   });
 });
 

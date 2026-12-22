@@ -39,6 +39,7 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../../src/commands/projects/schedule-unavailability';
+import { recordLeaveUnavailability } from '../../src/commands/projects/leave-unavailability';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
   checkScheduleVisit,
@@ -91,7 +92,11 @@ async function removeRows(): Promise<void> {
       await tx`delete from schedule_slots where project_id in (${projects})`;
       await tx`delete from crew_members where crew_id in (select id from crews where name like 'schedule suite%')`;
       await tx`delete from crews where name like 'schedule suite%'`;
-      await tx`delete from unavailability where note like 'schedule suite%'`;
+      await tx`delete from unavailability where note like 'schedule suite%'
+                 or leave_request_id::text like ${`${P}%`}`;
+      await tx`delete from leave_requests where id::text like ${`${P}%`}`;
+      await tx`delete from employees where id::text like ${`${P}%`}`;
+      await tx`delete from leave_types where id::text like ${`${P}%`}`;
       await tx`delete from project_milestones where project_id in (${projects})`;
       await tx`delete from projects where sales_order_id in (${orders})`;
       await tx`delete from sales_orders where price_list_id::text like ${`${P}%`}`;
@@ -885,6 +890,100 @@ describe('projects.unavailability.record and .remove', () => {
     expect(
       await failure(manager, recordUnavailability, { ...input, endsAt: at('00:00', '2097-07-10') }),
     ).toMatchObject({ code: 'validation_failed' });
+  });
+});
+
+describe('approved leave on the board (projects.unavailability.record_leave)', () => {
+  /** An approved leave of `who` in company 2, as HR1 leaves it, written with the migrator. */
+  async function approvedLeave(who: Principal, from: string, to: string): Promise<string> {
+    const [employee, type, leave] = [nextId(), nextId(), nextId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+          values (${employee}, ${E}, ${who.id}, 'schedule suite engineer', '2090-01-01', ${manager.id})`;
+        await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
+          values (${type}, ${E}, ${`schedule suite ${inLetters(type.slice(-4))}`}, 12, false, true, ${manager.id})`;
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
+                   days, state, requested_by, decided_by, decided_at)
+          values (${leave}, ${E}, ${employee}, ${type}, ${from}, ${to}, 2, 'approved', ${who.id},
+                  ${manager.id}, now())`;
+      }),
+    );
+    return leave;
+  }
+
+  it('shows a visit already booked on those days as a clash and moves nothing', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const board = async () =>
+      await asPrincipal(manager, (ctx) =>
+        scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-08', days: 7 }),
+      );
+    expect((await board()).slots.find((x) => x.id === booked.id)?.conflicts).toEqual([]);
+
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    expect(
+      await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave }),
+    ).toEqual({ recorded: 1 });
+
+    const after = await board();
+    const shown = after.slots.find((x) => x.id === booked.id);
+    expect(shown).toMatchObject({
+      startsAt: booked.startsAt,
+      endsAt: booked.endsAt,
+      state: 'proposed',
+      engineerId: engineer.id,
+    });
+    expect(shown?.conflicts).toEqual([
+      expect.objectContaining({
+        kind: 'unavailable',
+        personId: engineer.id,
+        unavailabilityKind: 'leave',
+      }),
+    ]);
+    expect(after.away.filter((a) => a.personId === engineer.id)).toEqual([
+      expect.objectContaining({
+        kind: 'leave',
+        startsAt: at('00:00', '2097-03-10'),
+        endsAt: at('00:00', '2097-03-12'),
+        ownCompany: true,
+      }),
+    ]);
+  });
+
+  it('blocks from midnight in India, on both sides of 18:30 UTC, and not a minute more', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    const clashes = async (startsAt: string, endsAt: string) =>
+      (
+        await asPrincipal(manager, (ctx) =>
+          checkScheduleVisit(ctx, {
+            entityId: E,
+            projectId: project.projectId,
+            engineerId: engineer.id,
+            startsAt,
+            endsAt,
+          }),
+        )
+      ).conflicts.map((c) => c.kind);
+    // The night before, up to midnight in India, which is 18:30 UTC.
+    expect(await clashes('2097-03-09T17:30:00.000Z', '2097-03-09T18:30:00.000Z')).toEqual([]);
+    // The first and the last hour of the leave.
+    expect(await clashes('2097-03-09T18:30:00.000Z', '2097-03-09T19:30:00.000Z')).toEqual([
+      'unavailable',
+    ]);
+    expect(await clashes('2097-03-11T17:30:00.000Z', '2097-03-11T18:30:00.000Z')).toEqual([
+      'unavailable',
+    ]);
+    // The day after, from its midnight in India.
+    expect(await clashes('2097-03-11T18:30:00.000Z', '2097-03-11T19:30:00.000Z')).toEqual([]);
   });
 });
 
