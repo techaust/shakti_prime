@@ -4,6 +4,7 @@ import {
   createLockout,
   createSignInGuard,
   lockoutDelaySeconds,
+  SIGN_IN_ACCOUNT_CAP,
   SIGN_IN_NOTICE_EVERY,
 } from './lockout';
 
@@ -165,5 +166,103 @@ describe('createSignInGuard (AUDIT M6)', () => {
     await guard.clear(email);
     await expect(guard.check(email, '10.0.2.1')).resolves.toBeUndefined();
     await expect(guard.check(email, '10.0.2.2')).resolves.toBeUndefined();
+  });
+});
+
+describe('the account-wide cap of 50 failures an hour (SR1-M3)', () => {
+  const email = 'Ravi@Shakti.test';
+  const address = (i: number) => `10.1.${String(Math.floor(i / 250))}.${String((i % 250) + 1)}`;
+
+  function guarded() {
+    const clock = { now: 5_000_000 };
+    const store = memoryKeyValue(() => clock.now);
+    return { clock, store, guard: createSignInGuard(store, () => clock.now) };
+  }
+
+  it('is 50 an hour, the owner’s decision', () => {
+    expect(SIGN_IN_ACCOUNT_CAP).toEqual({ max: 50, windowSeconds: 3600 });
+  });
+
+  it('after 50 failures from 50 addresses refuses every address until the hour from the first ends', async () => {
+    const { clock, guard } = guarded();
+    for (let i = 0; i < 49; i += 1) {
+      await guard.recordFailure(email, address(i));
+      clock.now += 60_000;
+    }
+    // 49 failures over 49 minutes: a new address still gets in.
+    await expect(guard.check(email, '10.9.9.9')).resolves.toBeUndefined();
+    await guard.recordFailure(email, address(49));
+    const refusal = guard.check(email, '10.9.9.9');
+    await expect(refusal).rejects.toMatchObject({
+      code: 'rate_limited',
+      details: { reason: 'account_locked', scope: 'account', retryAfterSeconds: 11 * 60 },
+    });
+    await expect(guard.check(email.toLowerCase(), address(0))).rejects.toMatchObject({
+      details: { scope: 'account' },
+    });
+    // Another account is not touched.
+    await expect(guard.check('meena@shakti.test', '10.9.9.9')).resolves.toBeUndefined();
+
+    clock.now += 11 * 60_000 - 1_000;
+    await expect(guard.check(email, '10.9.9.9')).rejects.toMatchObject({
+      details: { retryAfterSeconds: 1 },
+    });
+    clock.now += 1_000;
+    await expect(guard.check(email, '10.9.9.9')).resolves.toBeUndefined();
+  });
+
+  it('is not reset by a sign-in that succeeds within the hour', async () => {
+    const { guard } = guarded();
+    for (let i = 0; i < 49; i += 1) await guard.recordFailure(email, address(i));
+    await guard.succeeded(email, '10.9.9.8');
+    await expect(guard.check(email, '10.9.9.8')).resolves.toBeUndefined();
+    await guard.recordFailure(email, address(60));
+    await expect(guard.check(email, '10.9.9.8')).rejects.toMatchObject({
+      details: { scope: 'account', retryAfterSeconds: 3600 },
+    });
+  });
+
+  it('is lifted at once by an administrator, with the pair locks', async () => {
+    const { guard } = guarded();
+    for (let i = 0; i < 50; i += 1) await guard.recordFailure(email, i < 5 ? '10.2.0.1' : address(i));
+    await expect(guard.check(email, '10.2.0.1')).rejects.toMatchObject({ code: 'rate_limited' });
+    await guard.clear(email);
+    await expect(guard.check(email, '10.2.0.1')).resolves.toBeUndefined();
+    await expect(guard.check(email, '10.9.9.9')).resolves.toBeUndefined();
+  });
+
+  it('gives the longer wait, named as the pair lock’s while the cap is not reached', async () => {
+    const { clock, guard } = guarded();
+    for (let i = 0; i < 39; i += 1) await guard.recordFailure(email, address(i));
+    clock.now += 45 * 60_000;
+    for (let i = 0; i < 10; i += 1) await guard.recordFailure(email, '10.3.0.1');
+    await expect(guard.check(email, '10.3.0.1')).rejects.toMatchObject({
+      details: { scope: 'pair', retryAfterSeconds: lockoutDelaySeconds(10) },
+    });
+    await guard.recordFailure(email, '10.3.0.1');
+    // The 50th: capped with 15 minutes left of its hour, while this address's own lock is longer.
+    await expect(guard.check(email, '10.3.0.1')).rejects.toMatchObject({
+      details: { scope: 'account', retryAfterSeconds: lockoutDelaySeconds(11) },
+    });
+    await expect(guard.check(email, '10.9.9.9')).rejects.toMatchObject({
+      details: { scope: 'account', retryAfterSeconds: 15 * 60 },
+    });
+  });
+
+  it('still tells the owner at every tenth failure, the 50th among them', async () => {
+    const { guard } = guarded();
+    const notices: number[] = [];
+    for (let i = 1; i <= 50; i += 1) {
+      if ((await guard.recordFailure(email, address(i))).notify) notices.push(i);
+    }
+    expect(notices).toEqual([10, 20, 30, 40, 50]);
+  });
+
+  it('counts every one of 50 failures that arrive together', async () => {
+    const { guard } = guarded();
+    await Promise.all(Array.from({ length: 50 }, (_, i) => guard.recordFailure(email, address(i))));
+    await expect(guard.check(email, '10.9.9.9')).rejects.toMatchObject({
+      details: { scope: 'account', retryAfterSeconds: 3600 },
+    });
   });
 });

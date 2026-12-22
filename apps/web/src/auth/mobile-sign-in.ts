@@ -3,7 +3,12 @@ import { authDb, authSchema } from '@shakti/db/auth';
 import { APIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { normaliseBackupCode } from './backup-codes';
-import { signInFromFieldApp, type Auth } from './create-auth';
+import {
+  codeAgainFromFieldApp,
+  openFieldAppSecondFactor,
+  signInFromFieldApp,
+  type Auth,
+} from './create-auth';
 
 /**
  * Checks the field app's email, password and second factor through the app's one Better Auth
@@ -18,8 +23,16 @@ export type CredentialRefusal =
   | { reason: 'invalid_credentials' | 'totp_required' | 'totp_invalid' }
   | { reason: 'account_locked'; retryAfter: string | undefined };
 
+/** `secondFactor`: whether a code or a backup code was verified on the way (SR1-M1). */
 export type CredentialOutcome =
-  { kind: 'ok'; userId: string } | ({ kind: 'refused' } & CredentialRefusal);
+  | { kind: 'ok'; userId: string; secondFactor: boolean }
+  | ({ kind: 'refused' } & CredentialRefusal);
+
+/** The code given at a sign-in or again: one of the two, as the contracts take them. */
+interface SecondFactorCode {
+  totpCode?: string | undefined;
+  backupCode?: string | undefined;
+}
 
 /** Better Auth's codes for a wrong second factor, and for one locked after five wrong codes. */
 const WRONG_CODE = new Set(['INVALID_CODE', 'INVALID_BACKUP_CODE', 'INVALID_TWO_FACTOR_COOKIE']);
@@ -101,28 +114,75 @@ export async function verifyMobileCredentials(
       await dropSession(answer.token);
       const userId = answer.user?.id;
       if (typeof userId !== 'string') throw new Error('the sign-in named no person');
-      return { kind: 'ok', userId };
+      return { kind: 'ok', userId, secondFactor: false };
     }
     if (request.totpCode === undefined && request.backupCode === undefined) {
       return { kind: 'refused', reason: 'totp_required' };
     }
-    const pending = new Headers(headers);
-    pending.set('cookie', cookieHeader(first.headers));
-    let second: { token?: unknown; user?: { id?: unknown } };
+    return checkCode(auth, headers, first.headers, request);
+  });
+}
+
+/**
+ * The code (or backup code) against a pending second factor whose cookie `opened` set, through
+ * the two-factor plugin: its lock after five wrong codes, the module's one-use rule and the audit
+ * row `auth.two_factor.verify`. The website session the plugin makes is deleted at once.
+ */
+async function checkCode(
+  auth: Auth,
+  headers: Headers,
+  opened: Headers,
+  code: SecondFactorCode,
+): Promise<CredentialOutcome> {
+  const pending = new Headers(headers);
+  pending.set('cookie', cookieHeader(opened));
+  let second: { token?: unknown; user?: { id?: unknown } };
+  try {
+    second =
+      code.totpCode !== undefined
+        ? await auth.api.verifyTOTP({ body: { code: code.totpCode }, headers: pending })
+        : await auth.api.verifyBackupCode({
+            body: { code: normaliseBackupCode(code.backupCode ?? '') },
+            headers: pending,
+          });
+  } catch (error) {
+    return refusalOf(error, 'code');
+  }
+  await dropSession(second.token);
+  const userId = second.user?.id;
+  if (typeof userId !== 'string') throw new Error('the second factor named no person');
+  return { kind: 'ok', userId, secondFactor: true };
+}
+
+/**
+ * SR1-M1: the authenticator code given again on a phone whose person has an app, every 12 hours.
+ * The pending second factor is opened for the person as a right password opens it at a sign-in
+ * (`openFieldAppSecondFactor`), and the code is checked as at a sign-in (`checkCode`), so the
+ * phone keeps the website's lock, one-use codes, backup codes that verify once and audit rows.
+ * The caller has already found the presented refresh token to be the phone's own live one.
+ */
+export async function verifyMobileSecondFactor(
+  auth: Auth,
+  userId: string,
+  code: SecondFactorCode,
+  incoming: Headers,
+): Promise<CredentialOutcome | { kind: 'noApp' }> {
+  const headers = authHeadersFrom(incoming);
+  return codeAgainFromFieldApp(userId, async () => {
+    let opened: Headers;
     try {
-      second =
-        request.totpCode !== undefined
-          ? await auth.api.verifyTOTP({ body: { code: request.totpCode }, headers: pending })
-          : await auth.api.verifyBackupCode({
-              body: { code: normaliseBackupCode(request.backupCode ?? '') },
-              headers: pending,
-            });
+      opened = await openFieldAppSecondFactor(auth, headers);
     } catch (error) {
-      return refusalOf(error, 'code');
+      // A person with no authenticator app has no code to give: the phone is never asked for one.
+      if (error instanceof APIError && error.body?.code === 'TOTP_NOT_ENABLED') {
+        return { kind: 'noApp' };
+      }
+      throw error;
     }
-    await dropSession(second.token);
-    const userId = second.user?.id;
-    if (typeof userId !== 'string') throw new Error('the second factor named no person');
-    return { kind: 'ok', userId };
+    const checked = await checkCode(auth, headers, opened, code);
+    if (checked.kind === 'ok' && checked.userId !== userId) {
+      throw new Error('the second factor named another person');
+    }
+    return checked;
   });
 }

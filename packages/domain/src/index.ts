@@ -584,6 +584,7 @@ export {
   createSignInGuard,
   lockoutDelaySeconds,
   LOCKOUT_FREE_ATTEMPTS,
+  SIGN_IN_ACCOUNT_CAP,
   SIGN_IN_NOTICE_EVERY,
 } from './auth/lockout';
 export type { Lockout, SignInGuard } from './auth/lockout';

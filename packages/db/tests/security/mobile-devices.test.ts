@@ -120,6 +120,22 @@ describe('mobile_devices fail closed', () => {
       ),
     ).rejects.toThrow();
   });
+
+  it('keeps when a phone last gave an authenticator code to the auth module (SR1-M1)', async () => {
+    const [row] = await withoutContext<Record<string, boolean>>(sql`
+      select has_column_privilege('app_user', 'mobile_devices', 'second_factor_at', 'SELECT') as app,
+             has_column_privilege('app_user', 'mobile_devices', 'second_factor_at', 'UPDATE') as app_write,
+             has_column_privilege('app_reader', 'mobile_devices', 'second_factor_at', 'SELECT') as reader,
+             has_column_privilege('auth_service', 'mobile_devices', 'second_factor_at', 'SELECT') as auth_read,
+             has_column_privilege('auth_service', 'mobile_devices', 'second_factor_at', 'UPDATE') as auth_write`);
+    expect(row).toEqual({
+      app: false,
+      app_write: false,
+      reader: false,
+      auth_read: true,
+      auth_write: true,
+    });
+  });
 });
 
 describe('who reads a phone', () => {

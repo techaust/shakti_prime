@@ -9,9 +9,15 @@ import {
 import { authDb, authSchema } from '@shakti/db/auth';
 import { createSignInGuard, type Logger } from '@shakti/domain';
 import { logger as appLogger } from '../log';
-import { betterAuth } from 'better-auth';
+import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import {
+  APIError,
+  createAuthEndpoint,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from 'better-auth/api';
+import { generateRandomString } from 'better-auth/crypto';
 import { nextCookies } from 'better-auth/next-js';
 import { haveIBeenPwned, twoFactor } from 'better-auth/plugins';
 import { and, eq, isNull, like, ne } from 'drizzle-orm';
@@ -155,6 +161,10 @@ const RESET_PER_LINK = { window: 15 * 60, max: 5 };
 
 /** A second-factor code verifies once: long enough to cover the ±1 step Better Auth accepts. */
 const USED_CODE_SECONDS = 120;
+/** At most one mail an hour about a reused code goes to one person (ASVS 2.8.5). */
+const REUSED_CODE_MAIL_SECONDS = 60 * 60;
+/** How long a pending second factor lasts: the two-factor plugin's own default for its cookie. */
+const SECOND_FACTOR_STEP_SECONDS = 10 * 60;
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('base64url');
 
@@ -204,7 +214,7 @@ export const ACCOUNT_MAIL_TIMEOUT_MS = 5_000;
 /**
  * The Better Auth instance (docs/03-roadmap-appendix/backend-weeks-3-5.md §2.2): email and password with
  * Argon2id, the breached-password check, Turnstile and the sign-in lockout, sessions with a 12 h
- * idle limit and the 7 d absolute limit, TOTP with backup codes, no trusted devices and no reused
+ * idle limit and the 12 h absolute limit, TOTP with backup codes, no trusted devices and no reused
  * codes, and invites through the password-reset flow. No self sign-up. A session the app has
  * revoked (admin, role change, suspension, expiry) is refused on every route, not only in
  * `currentPrincipal()`, and no session is created for an inactive user.
@@ -295,7 +305,16 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
     return found?.value;
   }
 
-  /** A code is spent by its first use, right or wrong, for as long as it could verify (AUDIT M5). */
+  const usedCodeKey = (userId: string, code: string) => `totp-used:${userId}:${code}`;
+  /** Marks a code that verified, beside its use count and for as long (ASVS 2.8.5). */
+  const verifiedCodeKey = (userId: string, code: string) => `totp-ok:${userId}:${code}`;
+
+  /**
+   * A code is spent by its first use, right or wrong, for as long as it could verify (AUDIT M5).
+   * A second use is refused as a wrong code is, and written to the audit trail here, since Better
+   * Auth runs no after hook for a refusal thrown before the endpoint (ASVS 2.8.5). When the first
+   * use verified, the person is mailed, at most once an hour: someone else may have typed it.
+   */
   async function refuseReusedCode(
     ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0],
   ): Promise<void> {
@@ -303,10 +322,28 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
     if (typeof code !== 'string') return;
     const userId = await secondFactorUserId(ctx);
     if (userId === undefined) return;
-    const uses = await deps.keyValue.incr(`totp-used:${userId}:${code}`, USED_CODE_SECONDS);
-    if (uses > 1) {
-      throw new APIError('UNAUTHORIZED', { message: 'code already used', code: 'INVALID_CODE' });
+    const uses = await deps.keyValue.incr(usedCodeKey(userId, code), USED_CODE_SECONDS);
+    if (uses <= 1) return;
+    await audit({
+      event: 'auth.two_factor.verify',
+      outcome: 'denied',
+      actorId: userId,
+      errorCode: 'CODE_REUSED',
+      fields: { method: 'totp' },
+      headers: ctx.headers,
+    });
+    const verifiedFirst = (await deps.keyValue.get(verifiedCodeKey(userId, code))) !== null;
+    if (
+      verifiedFirst &&
+      (await deps.keyValue.setIfAbsent(
+        `totp-reused-mail:${userId}`,
+        '1',
+        REUSED_CODE_MAIL_SECONDS,
+      ))
+    ) {
+      await notifyAccountChange(userId, 'authenticatorCodeReused');
     }
+    throw new APIError('UNAUTHORIZED', { message: 'code already used', code: 'INVALID_CODE' });
   }
 
   /** The person a set-password link was sent to, while the link is still unused. */
@@ -671,19 +708,20 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         try {
           await guard.check(email, address);
         } catch (e) {
-          const retryAfter =
+          const details =
             typeof e === 'object' && e !== null && 'details' in e
-              ? (e as { details?: { retryAfterSeconds?: number } }).details?.retryAfterSeconds
+              ? (e as { details?: { retryAfterSeconds?: number; scope?: unknown } }).details
               : undefined;
+          // The account-wide cap (SR1-M3) and the pair lock answer alike; the trail tells them apart.
           await audit({
             event: 'auth.sign_in',
             outcome: 'denied',
             actorId: (await userByEmail(email))?.id,
             errorCode: AUTH_ERROR_CODES.ACCOUNT_LOCKED,
-            fields: { email, detail: 'locked' },
+            fields: { email, detail: details?.scope === 'account' ? 'account_capped' : 'locked' },
             headers: ctx.headers,
           });
-          throw tooMany(retryAfter);
+          throw tooMany(details?.retryAfterSeconds);
         }
         // A suspended or offboarded user gets the same answer, delay and lock as a wrong
         // password, so the lock does not reveal which accounts are inactive (AUDIT L21).
@@ -794,6 +832,12 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         ) {
           await authDeviceStore.signOutEverywhere(actorId, 'password_changed', deps.now());
         }
+        if (ctx.path === VERIFY_TOTP_PATH && !failed && actorId !== undefined) {
+          const used = (ctx.body as { code?: unknown } | undefined)?.code;
+          if (typeof used === 'string') {
+            await deps.keyValue.set(verifiedCodeKey(actorId, used), '1', USED_CODE_SECONDS);
+          }
+        }
         if (!failed) {
           if (ctx.path === CHANGE_PASSWORD_PATH)
             await notifyAccountChange(actorId, 'passwordChanged');
@@ -802,7 +846,8 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
             await notifyAccountChange(actorId, 'authenticatorSetUp');
           }
         }
-        if (verifying && !failed) {
+        // A code given again on a phone completes no sign-in: no password was given (SR1-M1).
+        if (verifying && !failed && fieldAppSecondFactorFor.getStore() === undefined) {
           const user = ctx.context.newSession?.user;
           if (user) await completeSignIn({ id: user.id, email: user.email }, address);
         }
@@ -818,6 +863,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         backupCodeOptions: { customBackupCodesGenerate: generateBackupCodes },
       }),
       haveIBeenPwned(),
+      fieldAppSecondFactorPlugin,
       ...(options.nextCookies === false ? [] : [nextCookies()]),
     ],
   });
@@ -836,6 +882,70 @@ const fieldAppSignIn = new AsyncLocalStorage<true>();
 /** Runs a Better Auth sign-in, and its second factor, for the field app (see `fieldAppSignIn`). */
 export function signInFromFieldApp<T>(work: () => Promise<T>): Promise<T> {
   return fieldAppSignIn.run(true, work);
+}
+
+/** The person whose second factor the field app asks for again; only our server code sets it. */
+const fieldAppSecondFactorFor = new AsyncLocalStorage<string>();
+
+/**
+ * SR1-M1: opens the pending second-factor step for a person whose phone must give the
+ * authenticator code again, as a right password opens it at a sign-in: the two-factor plugin's
+ * own verification value, its attempts counter and its signed `two_factor` cookie, which
+ * `verifyTOTP` and `verifyBackupCode` then take. So the code goes through the plugin's one check,
+ * with its lock after five wrong codes, and through this module's one-use rule and audit rows.
+ *
+ * Server-only: never on the HTTP router, and it opens nothing unless the field app's own route
+ * named the person (`openFieldAppSecondFactor` below) inside a field app sign-in.
+ */
+const fieldAppSecondFactorPlugin = {
+  id: 'shakti-field-app-second-factor',
+  endpoints: {
+    openFieldAppSecondFactor: createAuthEndpoint.serverOnly({ method: 'POST' }, async (ctx) => {
+      const userId = fieldAppSecondFactorFor.getStore();
+      if (userId === undefined || fieldAppSignIn.getStore() !== true) {
+        throw new APIError('FORBIDDEN', { message: 'not a field app call' });
+      }
+      const user = await ctx.context.internalAdapter.findUserById(userId);
+      if ((user as { twoFactorEnabled?: unknown } | null)?.twoFactorEnabled !== true) {
+        throw new APIError('BAD_REQUEST', { message: 'no authenticator app', code: 'TOTP_NOT_ENABLED' });
+      }
+      const cookie = ctx.context.createAuthCookie('two_factor', {
+        maxAge: SECOND_FACTOR_STEP_SECONDS,
+      });
+      const identifier = `2fa-${generateRandomString(20)}`;
+      const expiresAt = new Date(Date.now() + SECOND_FACTOR_STEP_SECONDS * 1000);
+      await ctx.context.internalAdapter.createVerificationValue({
+        value: userId,
+        identifier,
+        expiresAt,
+      });
+      await ctx.context.internalAdapter.createVerificationValue({
+        value: '0',
+        identifier: `2fa-attempts-${identifier}`,
+        expiresAt,
+      });
+      await ctx.setSignedCookie(cookie.name, identifier, ctx.context.secret, cookie.attributes);
+      return ctx.json({ opened: true });
+    }),
+  },
+} satisfies BetterAuthPlugin;
+
+/**
+ * Runs the field app's code given again for the person (SR1-M1): inside it the pending second
+ * factor can be opened for them, and a verified code completes no sign-in, since no password was
+ * given (the sign-in lock and the last sign-in time are left as they are).
+ */
+export function codeAgainFromFieldApp<T>(userId: string, work: () => Promise<T>): Promise<T> {
+  return fieldAppSignIn.run(true, () => fieldAppSecondFactorFor.run(userId, work));
+}
+
+/**
+ * Opens the pending second factor for the person `codeAgainFromFieldApp` names (see
+ * `fieldAppSecondFactorPlugin`); answers the response's headers, whose `set-cookie` holds it.
+ */
+export async function openFieldAppSecondFactor(auth: Auth, headers: Headers): Promise<Headers> {
+  const opened = await auth.api.openFieldAppSecondFactor({ headers, returnHeaders: true });
+  return opened.headers;
 }
 
 /** Marks a reset request whose caller is answered once its checks pass (see below). */
