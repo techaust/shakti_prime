@@ -25,15 +25,18 @@ import {
   type RuleDraft,
 } from '../../screens/pipeline-settings';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { ListWait } from '../screens/list-wait';
+import { useCommand } from '../screens/use-command';
+import { useScopedList } from '../screens/use-scoped-list';
 import type { CompanyChoice } from './pipeline-settings-screen';
-import { ScopePicker, type ScopeValue } from './scope-picker';
+import { EVERY_SCOPE, ScopePicker, type ScopeValue } from './scope-picker';
 
 const checkbox = 'accent-accent size-4 shrink-0 cursor-pointer';
 
 /**
  * The lead score rules of one scope, edited as a list and saved as a set (`crm.score_rule.set`),
- * which scores the scope's open leads again in the same change.
+ * which scores the scope's open leads again in the same change. While a scope's rules are read,
+ * and when they do not load, nothing is shown or saved.
  */
 export function ScoreRulesEditor({
   companies,
@@ -45,19 +48,16 @@ export function ScoreRulesEditor({
   initial: ScoreRuleDto[];
 }) {
   const t = useTranslations('pipelineSettings');
-  const [scope, setScope] = useState<ScopeValue>({ company: 'group', segment: 'all' });
-  const [drafts, setDrafts] = useState<RuleDraft[]>(() => initial.map(ruleDraft));
-  const read = useQuery<ScoreRuleDto[]>();
-  const save = useCommand(setScoreRules);
+  const [first] = useState(() => initial.map(ruleDraft));
+  const list = useScopedList<ScopeValue, RuleDraft[]>(EVERY_SCOPE, first, async (next) => {
+    const read = await listScoreRules(scopeOf(next.company, next.segment));
+    return read.ok ? { ok: true, data: read.data.map(ruleDraft) } : read;
+  });
+  const { scope, data: drafts } = list;
+  const save = useCommand(setScoreRules, `${scope.company}/${scope.segment}`);
 
-  function choose(next: ScopeValue) {
-    setScope(next);
-    read.load(
-      () => listScoreRules(scopeOf(next.company, next.segment)),
-      (rules) => {
-        setDrafts(rules.map(ruleDraft));
-      },
-    );
+  function setDrafts(change: (all: RuleDraft[]) => RuleDraft[]) {
+    list.update(scope, change);
   }
 
   function change(rowId: string, patch: Partial<RuleDraft>) {
@@ -66,10 +66,10 @@ export function ScoreRulesEditor({
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (save.pending || read.pending) return;
-    save.run(scoreRulesInput(scopeOf(scope.company, scope.segment), drafts), (list) => {
-      setDrafts(list.rules.map(ruleDraft));
-      toast.success(t('rulesSaved', { count: list.rescored }));
+    if (save.pending || drafts === undefined) return;
+    save.run(scoreRulesInput(scopeOf(scope.company, scope.segment), drafts), (saved) => {
+      setDrafts(() => saved.rules.map(ruleDraft));
+      toast.success(t('rulesSaved', { count: saved.rescored }));
     });
   }
 
@@ -79,12 +79,18 @@ export function ScoreRulesEditor({
       noValidate
       className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4 sm:p-5"
     >
-      <ScopePicker idPrefix="rules" companies={companies} value={scope} onChange={choose} />
-      <FailureMessage failure={read.failure} />
-      {drafts.length === 0 ? (
+      <ScopePicker idPrefix="rules" companies={companies} value={scope} onChange={list.choose} />
+      {drafts === undefined ? (
+        <ListWait
+          failure={list.failure}
+          onRetry={() => {
+            list.choose(scope);
+          }}
+        />
+      ) : drafts.length === 0 ? (
         <EmptyState message={t('rulesEmpty')} />
       ) : (
-        <ol className="flex flex-col gap-3" aria-busy={read.pending || undefined}>
+        <ol className="flex flex-col gap-3">
           {drafts.map((d, i) => (
             <li key={d.rowId}>
               <RuleRow
@@ -116,7 +122,7 @@ export function ScoreRulesEditor({
           id="rules-add"
           type="button"
           variant="secondary"
-          disabled={read.pending}
+          disabled={drafts === undefined}
           onClick={() => {
             const rowId = crypto.randomUUID();
             setDrafts((all) => [...all, emptyRule(rowId)]);
@@ -127,7 +133,7 @@ export function ScoreRulesEditor({
         >
           {t('addRule')}
         </Button>
-        <Button type="submit" pending={save.pending} disabled={read.pending}>
+        <Button type="submit" pending={save.pending} disabled={drafts === undefined}>
           {t('saveRules')}
         </Button>
       </div>

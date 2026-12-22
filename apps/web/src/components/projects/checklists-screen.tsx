@@ -10,13 +10,14 @@ import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, useTransition, type SyntheticEvent } from 'react';
 import { publishChecklist } from '../../actions/project-qc';
 import { CHECKLIST_ITEM_KINDS, CHECKLIST_ITEMS_MAX_WEB } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
 import { boundFromTyped } from '../../screens/project-qc';
 import { stepKeyFrom } from '../../screens/projects';
 import { FailureMessage } from '../screens/failure';
+import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';
 import { useStepName } from './use-step-name';
 
@@ -59,6 +60,8 @@ export function ChecklistsScreen({
   const stepName = useStepName();
   const router = useRouter();
   const [editing, setEditing] = useState<string | undefined>();
+  // While another company's page is on its way, nothing of this one stands under its name.
+  const [leaving, startLeaving] = useTransition();
   const ids = Object.keys(companies).map(Number);
 
   return (
@@ -68,7 +71,10 @@ export function ChecklistsScreen({
           <Select
             defaultValue={String(entityId)}
             onChange={(e) => {
-              router.push(`/settings/checklists?company=${e.currentTarget.value}` as Route);
+              const next = `/settings/checklists?company=${e.currentTarget.value}` as Route;
+              startLeaving(() => {
+                router.push(next);
+              });
             }}
           >
             {ids.map((id) => (
@@ -79,7 +85,8 @@ export function ChecklistsScreen({
           </Select>
         </Field>
       ) : null}
-      {initial.segments.map((s) => (
+      {leaving ? <ListWait /> : null}
+      {(leaving ? [] : initial.segments).map((s) => (
         <section
           key={s.segment}
           aria-labelledby={`checklists-${s.segment}`}

@@ -803,6 +803,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'documents.requirement.set': {
     entityId: 1,
+    mode: 'change',
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',

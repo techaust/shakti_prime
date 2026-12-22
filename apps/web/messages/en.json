@@ -756,7 +756,8 @@
     "document_missing": "We could not find this document. It may have been unfiled, or you may not be allowed to see it.",
     "document_already_unfiled": "This document is already unfiled.",
     "document_identity_kind": "This file shows an identity or bank account number, so it can only be filed as an identity proof or bank proof. Ask someone who may file identity papers, such as your project manager.",
-    "document_requirement_taken": "Someone added this requirement to the step just now. Refresh the page and change it there.",
+    "document_requirement_taken": "This step already lists that document, so nothing was changed. Refresh the page, then use Edit beside it.",
+    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
     "stock_check_missing": "This month has no stock check yet. Record one first.",
@@ -1767,6 +1768,11 @@
     }
   },
   "common": {
+    "list": {
+      "loading": "Loading the list",
+      "notLoaded": "The list is not shown because it did not load.",
+      "tryAgain": "Try again"
+    },
     "loadMore": "Load more",
     "cancel": "Cancel",
     "close": "Close",
@@ -11907,7 +11913,9 @@
       "mandatoryCheck": "Must be filed before the step is completed",
       "activeCheck": "In use",
       "submitRequirement": "Save requirement",
-      "savedToast": "Requirement saved."
+      "savedToast": "Requirement saved.",
+      "requirementHelper": "Only documents this step does not list yet. To change one it lists, use Edit beside it.",
+      "stepListsAll": "This step already lists every document. Use Edit beside one to change it."
     },
     "intakeState": {
       "pending": "Received",

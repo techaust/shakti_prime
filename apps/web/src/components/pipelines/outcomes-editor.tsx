@@ -14,15 +14,18 @@ import {
   type OutcomeDraft,
 } from '../../screens/pipeline-settings';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
-import { ScopePicker, type ScopeValue } from './scope-picker';
+import { ListWait } from '../screens/list-wait';
+import { useCommand } from '../screens/use-command';
+import { useScopedList } from '../screens/use-scoped-list';
+import { EVERY_SCOPE, ScopePicker, type ScopeValue } from './scope-picker';
 import type { CompanyChoice } from './pipeline-settings-screen';
 
 const KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 /**
  * The call outcomes of one scope, edited as a list and saved as a set (`crm.disposition.set`):
- * each with its number key, its name and what the queue does next.
+ * each with its number key, its name and what the queue does next. While a scope's list is read,
+ * and when it does not load, nothing is shown or saved.
  */
 export function OutcomesEditor({
   companies,
@@ -32,20 +35,17 @@ export function OutcomesEditor({
   initial: DispositionDto[];
 }) {
   const t = useTranslations('pipelineSettings');
-  const [scope, setScope] = useState<ScopeValue>({ company: 'group', segment: 'all' });
-  const [drafts, setDrafts] = useState<OutcomeDraft[]>(() => outcomeDrafts(initial));
-  const read = useQuery<{ dispositions: DispositionDto[] }>();
-  const save = useCommand(setDispositions);
-  const free = nextFreeKey(drafts);
+  const [first] = useState(() => outcomeDrafts(initial));
+  const list = useScopedList<ScopeValue, OutcomeDraft[]>(EVERY_SCOPE, first, async (next) => {
+    const read = await listDispositions(scopeOf(next.company, next.segment));
+    return read.ok ? { ok: true, data: outcomeDrafts(read.data.dispositions) } : read;
+  });
+  const { scope, data: drafts } = list;
+  const save = useCommand(setDispositions, `${scope.company}/${scope.segment}`);
+  const free = nextFreeKey(drafts ?? []);
 
-  function choose(next: ScopeValue) {
-    setScope(next);
-    read.load(
-      () => listDispositions(scopeOf(next.company, next.segment)),
-      (list) => {
-        setDrafts(outcomeDrafts(list.dispositions));
-      },
-    );
+  function setDrafts(change: (all: OutcomeDraft[]) => OutcomeDraft[]) {
+    list.update(scope, change);
   }
 
   function change(rowId: string, patch: Partial<OutcomeDraft>) {
@@ -54,9 +54,9 @@ export function OutcomesEditor({
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (save.pending || read.pending) return;
-    save.run(dispositionsInput(scopeOf(scope.company, scope.segment), drafts), (list) => {
-      setDrafts(outcomeDrafts(list.dispositions));
+    if (save.pending || drafts === undefined) return;
+    save.run(dispositionsInput(scopeOf(scope.company, scope.segment), drafts), (saved) => {
+      setDrafts(() => outcomeDrafts(saved.dispositions));
       toast.success(t('outcomesSaved'));
     });
   }
@@ -67,12 +67,18 @@ export function OutcomesEditor({
       noValidate
       className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4 sm:p-5"
     >
-      <ScopePicker idPrefix="outcomes" companies={companies} value={scope} onChange={choose} />
-      <FailureMessage failure={read.failure} />
-      {drafts.length === 0 ? (
+      <ScopePicker idPrefix="outcomes" companies={companies} value={scope} onChange={list.choose} />
+      {drafts === undefined ? (
+        <ListWait
+          failure={list.failure}
+          onRetry={() => {
+            list.choose(scope);
+          }}
+        />
+      ) : drafts.length === 0 ? (
         <EmptyState message={t('outcomesEmpty')} />
       ) : (
-        <ul className="flex flex-col gap-3" aria-busy={read.pending || undefined}>
+        <ul className="flex flex-col gap-3">
           {drafts.map((d, i) => (
             <li
               key={d.rowId}
@@ -157,7 +163,7 @@ export function OutcomesEditor({
             id="outcomes-add"
             type="button"
             variant="secondary"
-            disabled={free === undefined || read.pending}
+            disabled={free === undefined || drafts === undefined}
             onClick={() => {
               if (free === undefined) return;
               const rowId = crypto.randomUUID();
@@ -171,7 +177,7 @@ export function OutcomesEditor({
           </Button>
           {free === undefined ? <p className="text-text-muted text-sm">{t('keysFull')}</p> : null}
         </div>
-        <Button type="submit" pending={save.pending} disabled={read.pending}>
+        <Button type="submit" pending={save.pending} disabled={drafts === undefined}>
           {t('saveOutcomes')}
         </Button>
       </div>

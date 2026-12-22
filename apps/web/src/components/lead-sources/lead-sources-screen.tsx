@@ -12,14 +12,13 @@ import {
   Field,
   Input,
   Select,
-  Skeleton,
   StatusBadge,
   toast,
   useFocusTargets,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useId, useState, type SyntheticEvent } from 'react';
 import {
   archiveIngestSource,
   createIngestKey,
@@ -30,7 +29,9 @@ import { mapIsComplete } from '../../screens/lead-sources';
 import { momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
+import { ListWait } from '../screens/list-wait';
+import { useCommand } from '../screens/use-command';
+import { useScopedList } from '../screens/use-scoped-list';
 
 /** The source form, fetched when an Executive first opens it rather than with the page. */
 const SourceDialog = dynamic(() => import('./source-dialog').then((m) => m.SourceDialog));
@@ -42,31 +43,39 @@ const SourceDialog = dynamic(() => import('./source-dialog').then((m) => m.Sourc
  * a Facebook form, whether its Page is connected; and the website keys, made (shown once) and
  * turned off here. An Executive's screen (`crm.sources.write`).
  */
-export function LeadSourcesScreen({
-  companies,
-  pipelines,
-}: {
+export function LeadSourcesScreen(props: {
   companies: readonly { id: number; name: string }[];
   pipelines: readonly PipelineDto[];
 }) {
   const t = useTranslations('leadSources');
+  const first = props.companies[0]?.id;
+  if (first === undefined) return <EmptyState message={t('noCompany')} />;
+  return <CompanySources {...props} first={first} />;
+}
+
+function CompanySources({
+  companies,
+  pipelines,
+  first,
+}: {
+  companies: readonly { id: number; name: string }[];
+  pipelines: readonly PipelineDto[];
+  /** The company the screen opens at. */
+  first: number;
+}) {
+  const t = useTranslations('leadSources');
   const pickerId = useId();
-  const [entityId, setEntityId] = useState(companies[0]?.id);
-  const { load, failure } = useQuery<IngestSourcesDto>();
-  const [data, setData] = useState<IngestSourcesDto | undefined>();
+  const list = useScopedList<number, IngestSourcesDto>(first, undefined, (company) =>
+    listIngestSources({ entityId: company }),
+  );
+  const { scope: entityId, data } = list;
   const [editing, setEditing] = useState<IngestSourceDto | 'new' | undefined>();
   const focus = useFocusTargets<string>();
 
-  const reload = useCallback(() => {
-    if (entityId === undefined) return;
-    load(() => listIngestSources({ entityId }), setData);
-  }, [entityId, load]);
+  const reload = () => {
+    list.reload(entityId);
+  };
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  if (entityId === undefined) return <EmptyState message={t('noCompany')} />;
   const offered = pipelines.filter((p) => p.entityId === null || p.entityId === entityId);
   const pipelineName = (id: string) => pipelines.find((p) => p.id === id)?.name ?? '';
 
@@ -76,9 +85,7 @@ export function LeadSourcesScreen({
         <Select
           value={String(entityId)}
           onChange={(e) => {
-            // The lists of the company chosen replace the last one's once they arrive.
-            setData(undefined);
-            setEntityId(Number(e.currentTarget.value));
+            list.choose(Number(e.currentTarget.value));
           }}
         >
           {companies.map((c) => (
@@ -90,11 +97,12 @@ export function LeadSourcesScreen({
       </Field>
 
       {data === undefined ? (
-        failure === undefined ? (
-          <Skeleton className="h-40 w-full" />
-        ) : (
-          <FailureMessage failure={failure} />
-        )
+        <ListWait
+          failure={list.failure}
+          onRetry={() => {
+            list.choose(entityId);
+          }}
+        />
       ) : (
         <>
           <section aria-labelledby={`${pickerId}-sources`} className="flex flex-col gap-3">
