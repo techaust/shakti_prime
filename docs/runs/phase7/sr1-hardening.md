@@ -6,8 +6,8 @@
 | Runs on | a seat (seats protocol v2); the lead integrates in the cloud (owner, 27-11-2026, the seven-day push) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): sign-in mails, a definer's check, a migration of channel policies |
 | Usage | briefed 30-11-2026 07:30 UTC; builder on Opus 5.5 at high effort (the seat's own account), from 30-11-2026 07:32 UTC to the early check, and from 01-12-2026 02:00 UTC to done; the fix round from 01-12-2026 05:08 UTC to 06:35 UTC, Opus 5.5 at high; the journey fixes in the lead's cloud VM on 01-12-2026, Opus 5.5 at high |
-| State | journey fixes done |
-| Next step | the lead: read the journey fixes' diff, then integration again from the journeys (finding 6's read-only check on dev at the merge) |
+| State | merged (#348, 22-12-2026) |
+| Next step | none; the read-only check of finding 6 (the migrating role creating policies on `realtime.messages`, migration 0411) runs before production's first migration |
 
 ## Brief
 Fix the engineering findings of SR1 part one that need no owner decision. The findings, with their evidence and the fix the reviewer proposes, are in `docs/runs/phase7/sr1-security-review.md` (Report, Findings), on `main` once #328 merges and on `origin/feat/sr1-security-review` until then. Read `docs/04-architecture-appendix/asvs-l2.md` for each one's requirement.
