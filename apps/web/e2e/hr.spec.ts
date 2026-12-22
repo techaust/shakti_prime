@@ -176,11 +176,7 @@ test.describe('as HR, leave for a person with no sign-in', () => {
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Leave type', { exact: true }).selectOption({ label: type });
     await expectNoAxeViolations(page);
-    // The list of leave types grows with other journeys' own; the one chosen is this project's.
-    await snap(page, 'leave-ask-for-person-dialog', {
-      element: dialog,
-      mask: [dialog.getByLabel('Leave type', { exact: true })],
-    });
+    await snap(page, 'leave-ask-for-person-dialog', { element: dialog });
 
     // Both days are asked for before anything is sent, and Cancel leads back to the button.
     await dialog.getByLabel('First day').fill(dmy(day));

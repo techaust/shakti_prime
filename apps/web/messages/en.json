@@ -10378,7 +10378,7 @@
       },
       "askForm": {
         "title": "Ask for leave for {name}",
-        "intro": "It waits for their approver, as if they had asked themselves. Approved days come off their balance."
+        "intro": "Their approver decides it, as if they had asked themselves. Approved days come off their balance."
       },
       "balanceForm": {
         "title": "Change {name}'s leave balance",
