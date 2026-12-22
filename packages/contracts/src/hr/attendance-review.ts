@@ -293,7 +293,8 @@ export const CheckInToReviewDto = z
     placeName: z.string().nullable(),
     atSite: z.boolean(),
     distanceM: z.number().int().min(0).nullable(),
-    accuracyM: z.number().int().min(0),
+    /** Null when no place was sent; then there is no distance either. */
+    accuracyM: z.number().int().min(0).nullable(),
     /** The caller may accept or reject it: in their scope, never their own. */
     canDecide: z.boolean(),
     /** The selfie, only to HR and the Executive (`hr.attendance.manage`). */

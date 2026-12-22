@@ -10705,7 +10705,8 @@
         "monthTitle": "{month} in numbers",
         "monthCaption": "Each person's month, by name",
         "nobody": "There is nobody to show here.",
-        "nextPage": "Next page"
+        "nextPage": "Next page",
+        "noPlaceSent": "No place was sent"
       },
       "reject": {
         "checkInsTitle": "Reject {name}'s check-in",

@@ -2899,6 +2899,13 @@
       "when": 1796467103839,
       "tag": "0413_sr1_session_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1797975021913,
+      "tag": "0414_fu_check_in_without_place",
+      "breakpoints": true
     }
   ]
 }

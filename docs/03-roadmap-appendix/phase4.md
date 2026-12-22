@@ -419,7 +419,7 @@ A Field Engineer's `own` scope means the projects and schedule slots they are as
 
 ### 8.5 F4 Attendance and expense capture
 - **Attendance:** `attendance_sites` (an office or hub with its point and radius, `WORKSHOP_DEFAULTS.attendance.geofenceMetres`) and `attendance_events` (person, kind `in` or `out`, time, place, accuracy, distance from the nearest site, selfie file, `needs_review`).
-  - `POST /api/v1/attendance/check-in` records outside the geofence with the distance and marks it for review, never refusing it (API §3.2).
+  - `POST /api/v1/attendance/check-in` records outside the geofence with the distance and marks it for review, never refusing it, and one sent with no place the same way, with no distance (API §3.2).
   - A field check-in at the job site is a check-in at the visit's site.
   - The selfie is kept 90 days and never used for face matching (push plan P5-6; DPDP).
 - **Expenses:** `expense_claims` and `expense_lines` (category travel, fuel, food or site_purchase; amount; receipt photo; project or overhead), through the `expense-claim` machine's `create` and `submit`.
