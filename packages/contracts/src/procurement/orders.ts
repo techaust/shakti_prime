@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ItemUnitSchema, MoneySchema, RateSchema, SignedMoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { DcrCertificateNoSchema } from '../inventory/dcr';
 import { SerialNoSchema, StockQtySchema } from '../inventory/stock';
 import { CalendarDateSchema, QuantitySchema } from '../tax/engine';
 import { RateInputSchema } from './quotes';
@@ -65,7 +66,7 @@ export const PurchaseOrderLineInput = z
   .refine(
     (line) => !(line.rateFromQuote === true && line.rate !== undefined && line.rate !== null),
     {
-      message: 'a typed rate or the quote, not both',
+      error: 'a typed rate or the quote, not both',
       path: ['rateFromQuote'],
     },
   );
@@ -76,7 +77,7 @@ const Lines = z
   .min(1)
   .max(PO_LINES_MAX)
   .refine((lines) => new Set(lines.map((l) => l.itemId)).size === lines.length, {
-    message: 'each item once',
+    error: 'each item once',
   });
 
 /** `procurement.po.create`: a draft purchase order of a company to a vendor, for a hub. */
@@ -123,7 +124,7 @@ export const SendPurchaseOrderInput = z
   })
   .strict()
   .refine((v) => (v.via === 'email') === (v.vendorContactId !== undefined), {
-    message: 'an email goes to one of the vendor’s people',
+    error: 'an email goes to one of the vendor’s people',
     path: ['vendorContactId'],
   });
 export type SendPurchaseOrderInput = z.infer<typeof SendPurchaseOrderInput>;
@@ -207,6 +208,8 @@ export const GoodsReceiptLineInput = z
     qty: QuantitySchema,
     binId: IdSchema.nullable().optional(),
     serialNos: z.array(SerialNoSchema).max(RECEIPT_SERIALS_MAX).optional(),
+    // J8: the DCR certificate number for every serial of a DCR item's line, typed or scanned.
+    dcrCertificateNo: DcrCertificateNoSchema.optional(),
   })
   .strict();
 export type GoodsReceiptLineInput = z.input<typeof GoodsReceiptLineInput>;
@@ -221,7 +224,7 @@ export const PostGoodsReceiptInput = z
       .min(1)
       .max(PO_LINES_MAX)
       .refine((lines) => new Set(lines.map((l) => l.poLineId)).size === lines.length, {
-        message: 'each line once',
+        error: 'each line once',
       }),
   })
   .strict();
@@ -258,7 +261,7 @@ export const SetReorderRuleInput = z
     itemId: IdSchema,
     warehouseId: IdSchema,
     reorderLevel: RuleQty,
-    reorderQty: RuleQty.refine((v) => Number(v) > 0, { message: 'above zero' }),
+    reorderQty: RuleQty.refine((v) => Number(v) > 0, { error: 'above zero' }),
   })
   .strict();
 export type SetReorderRuleInput = z.input<typeof SetReorderRuleInput>;
@@ -303,6 +306,8 @@ export const PurchaseOrderLineDto = z
     itemName: z.string(),
     isSerialTracked: z.boolean(),
     serialPattern: z.string().nullable(),
+    // J8: a DCR item's line takes the DCR certificate number at receipt.
+    isDcr: z.boolean(),
     qty: StockQtySchema,
     purchaseUnit: ItemUnitSchema,
     stockUnit: ItemUnitSchema,

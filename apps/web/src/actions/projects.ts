@@ -14,6 +14,7 @@ import {
   ProjectRefInput,
   ProjectTemplatesInput,
   PublishProjectTemplateInput,
+  SlaDismissInput,
   type OrderProjectDto,
   type ProjectDto,
   type ProjectFiltersDto,
@@ -23,6 +24,7 @@ import {
   type ProjectTemplateDto,
   type ProjectTemplatesDto,
   type ProjectViewDto,
+  type SlaAlertDto,
 } from '@shakti/contracts';
 import {
   accountProjects as accountProjectsQuery,
@@ -30,6 +32,7 @@ import {
   cancelProject as cancelProjectCommand,
   completeMilestone as completeMilestoneCommand,
   completeProject as completeProjectCommand,
+  dismissLateStep as dismissLateStepCommand,
   createProject as createProjectCommand,
   executeCommand,
   executeQuery,
@@ -274,6 +277,23 @@ export async function publishProjectTemplate(
     'publishProjectTemplate',
     PublishProjectTemplateInput,
     publishProjectTemplateCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/**
+ * AG2: a late step's notice marked Not needed (`projects.sla.dismiss`), by the person told or a
+ * writer of the company's projects, with why: the step is not late, or it is in hand.
+ */
+export async function dismissLateStep(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<SlaAlertDto>> {
+  return companyCommand(
+    'dismissLateStep',
+    SlaDismissInput,
+    dismissLateStepCommand,
     rawInput,
     idempotencyKey,
   );

@@ -6,10 +6,13 @@ import {
   type Logger,
   type Mailer,
 } from '@shakti/domain';
+import { after } from 'next/server';
 import { AWS_DEFAULT_REGION } from '../aws-region';
+import { onHostedPlatform } from '../hosting';
 import { logger } from '../log';
 import { sesMailer } from '../mail/ses-mailer';
-import { mobileKeyProblems } from './mobile-keys';
+import { fcmConfigProblems } from '../notifications/fcm';
+import { MOBILE_KEY_ENV, mobileKeyProblems } from './mobile-keys';
 import { fieldVersionProblems } from './mobile-version';
 import { upstashKeyValue } from './upstash-key-value';
 
@@ -25,6 +28,11 @@ export interface AuthDeps {
   logger?: Logger;
   /** The hostname a Turnstile answer must come from; unchecked with Cloudflare's test keys. */
   turnstileHostname?: string | undefined;
+  /**
+   * Keeps work that outlives the answer running (a sign-in details mail past its bound): Next.js's
+   * `after()` in a request, so the function is not frozen with it. Unset, the work runs unheld.
+   */
+  background?: (task: Promise<unknown>) => void;
 }
 
 /** Variables a hosted deployment cannot run without (docs/07-security.md §2). */
@@ -51,9 +59,8 @@ const PUBLISHED_SECRETS = new Set([
 ]);
 const MIN_SECRET_LENGTH = 32;
 /**
- * Which hosted environment this is. Each environment is its own Vercel project whose `main`
- * deployments are Vercel's "production" target, so `VERCEL_ENV` cannot tell staging from
- * production; this variable does.
+ * Which hosted environment this is. The platform's own markers say only that a runtime is hosted,
+ * not which environment it serves; this variable does.
  */
 const BOS_ENVIRONMENTS = ['dev', 'staging', 'production'] as const;
 /** Cloudflare's published Turnstile test keys, which pass or fail every visitor. */
@@ -63,7 +70,7 @@ const TURNSTILE_TEST_KEY = /^[123]x0+AA$/;
  * `BOS_ENVIRONMENT=local` marks a production build started on a developer's machine or a CI
  * runner (`next start` for the end-to-end journeys and Lighthouse), which uses the local stores
  * and the console mailer. It counts only with `BETTER_AUTH_URL` on this machine (localhost,
- * 127.0.0.1 or [::1]) and never on Vercel, where `VERCEL` is always set. Any other production
+ * 127.0.0.1 or [::1]) and never on a hosted platform (`onHostedPlatform`). Any other production
  * runtime is hosted and fails closed: with the marker, `BOS_ENVIRONMENT` is not one of the three
  * hosted names, so it refuses to start.
  */
@@ -81,14 +88,15 @@ function onThisMachine(url: string | undefined): boolean {
 
 /**
  * True for a runtime that carries the local marker (`BOS_ENVIRONMENT=local`) with its address on
- * this machine and is not on Vercel: the only runtime that may honour a test-only switch, such as
- * the journeys' calling-hours clock (`src/test-clock.ts`). A development server without the marker
- * is not one.
+ * this machine and is not on a hosted platform: the only runtime that may honour a test-only
+ * switch, such as the journeys' calling-hours clock (`src/test-clock.ts`). A development server
+ * without the marker is not one.
  */
 export function localRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
-  const onVercel = env.VERCEL !== undefined && env.VERCEL !== '';
   return (
-    !onVercel && env.BOS_ENVIRONMENT === LOCAL_PRODUCTION && onThisMachine(env.BETTER_AUTH_URL)
+    !onHostedPlatform(env) &&
+    env.BOS_ENVIRONMENT === LOCAL_PRODUCTION &&
+    onThisMachine(env.BETTER_AUTH_URL)
   );
 }
 
@@ -168,9 +176,20 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
       `WHATSAPP_BUTTON_SECRET must be at least ${String(MIN_SECRET_LENGTH)} characters when set`,
     );
   }
-  // The field app's key pair (F1): optional until the app is rolled out (its routes answer
-  // unavailable without it), and when set, both halves of one P-256 key.
+  // The field app's key pair (F1): when set, both halves of one P-256 key. F5: required in
+  // production, where the app is rolled out; dev and staging may run without it (the mobile
+  // routes then answer unavailable).
   problems.push(...mobileKeyProblems(env));
+  // One half alone is already named by mobileKeyProblems(); production refuses neither.
+  const keyNames = [MOBILE_KEY_ENV.private, MOBILE_KEY_ENV.public];
+  if (environment === 'production' && keyNames.every((name) => (env[name] ?? '').trim() === '')) {
+    problems.push(
+      `${keyNames.join(' and ')} must be set in production, or the field app cannot sign in`,
+    );
+  }
+  // F5: the field app's push through FCM, all three variables or none (none: phones get no push
+  // until the final phase's Firebase project); the key a PEM private key. No message names a value.
+  problems.push(...fcmConfigProblems(env));
   // The field app's minimum and newest versions: unset, the workshop default applies; set, each
   // must be readable, so a minimum meant to stop old apps is never silently ignored.
   problems.push(...fieldVersionProblems(env));
@@ -225,6 +244,15 @@ function hostedMailer(hosted: boolean, env: NodeJS.ProcessEnv = process.env): Ma
   return recipientOnlyMailer();
 }
 
+/** `after()` for work begun in a request; outside one (a script) the process outlives it. */
+function keepAfterAnswer(task: Promise<unknown>): void {
+  try {
+    after(() => task);
+  } catch {
+    // Outside a request: nothing freezes the process before the task ends.
+  }
+}
+
 let deps: AuthDeps | undefined;
 
 export function defaultAuthDeps(): AuthDeps {
@@ -238,6 +266,7 @@ export function defaultAuthDeps(): AuthDeps {
     turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY ?? '',
     logger,
     turnstileHostname: hostnameOf(process.env.BETTER_AUTH_URL),
+    background: keepAfterAnswer,
   };
   return deps;
 }

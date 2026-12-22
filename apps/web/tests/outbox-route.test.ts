@@ -228,14 +228,14 @@ describe('POST /api/v1/workers/outbox/publish', () => {
   });
 
   it("answers with the platform's request id over the caller's, as every route and action does", async () => {
-    const platform = `bom1::route-${newId()}`;
+    const platform = `cf-route-${newId()}==`;
     const response = await POST(
       new Request(ROUTE_URL, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
           'upstash-signature': sign('{}'),
-          'x-vercel-id': platform,
+          'x-amz-cf-id': platform,
           'x-request-id': 'chosen-by-caller',
         },
         body: '{}',

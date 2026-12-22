@@ -2,9 +2,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   AskStreamEvent,
   FilePresignResponse,
+  VoiceCommandProposalDto,
   VoiceRecordingCompleteResponse,
   VoiceTokenResponse,
   type AskSourceLabelDto,
+  type VoiceCommandSpoken,
 } from '@shakti/contracts';
 
 /**
@@ -48,6 +50,8 @@ export class BosError extends Error {
   constructor(
     readonly status: number,
     readonly code: string | undefined,
+    /** The refusal's reason (`details.reason`), a catalogue key, when it gave one. */
+    readonly reason?: string,
   ) {
     super(`the BOS answered ${String(status)}${code === undefined ? '' : ` (${code})`}`);
     this.name = 'BosError';
@@ -56,11 +60,17 @@ export class BosError extends Error {
 
 async function errorOf(response: Response): Promise<BosError> {
   const body: unknown = await response.json().catch(() => undefined);
-  const code =
+  const error =
     typeof body === 'object' && body !== null && 'error' in body
-      ? (body as { error?: { code?: unknown } }).error?.code
+      ? (body as { error?: { code?: unknown; details?: { reason?: unknown } } }).error
       : undefined;
-  return new BosError(response.status, typeof code === 'string' ? code : undefined);
+  const code = error?.code;
+  const reason = error?.details?.reason;
+  return new BosError(
+    response.status,
+    typeof code === 'string' ? code : undefined,
+    typeof reason === 'string' ? reason : undefined,
+  );
 }
 
 export class BosClient {
@@ -186,6 +196,26 @@ export class BosClient {
     }
     if (answer === undefined) throw new BosError(200, undefined);
     return answer;
+  }
+
+  /**
+   * VC1: one spoken request of a Command session, filed as proposals the person confirms on
+   * screen (`POST /api/v1/voice/command`), with the turn's key so a retry files nothing twice.
+   * Answers what the filing came to, with no name or record; a refusal throws with its reason.
+   */
+  async command(
+    spoken: VoiceCommandSpoken,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ): Promise<VoiceCommandProposalDto> {
+    const response = await this.call('/voice/command', {
+      method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey },
+      body: JSON.stringify(spoken),
+      ...(signal === undefined ? {} : { signal }),
+    });
+    if (!response.ok) throw await errorOf(response);
+    return VoiceCommandProposalDto.parse(await response.json());
   }
 
   /**

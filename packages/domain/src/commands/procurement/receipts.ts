@@ -16,6 +16,10 @@ import { nextDocumentNo } from '../../numbering/next-document-no';
 import { auditReceiptMovements, emitReceiptMoved } from '../../procurement/receipt-moves';
 import { stockRefusal } from '../../stock/move';
 import {
+  DCR_CERTIFICATE_CONSTRAINT_REASONS,
+  recordReceiptCertificates,
+} from '../inventory/serial-dcr';
+import {
   lockOrder,
   ORDER_CONSTRAINT_REASONS,
   orderLines,
@@ -45,6 +49,8 @@ const RECEIPT_AUDIT_FIELDS = [
   'stockReason',
   'quantity',
   'serialNo',
+  // J8: a serial's DCR certificate number, written at receipt.
+  'dcrCertificateNo',
 ] as const;
 
 const RECEIPT_CONSTRAINT_REASONS = {
@@ -61,6 +67,8 @@ const RECEIPT_CONSTRAINT_REASONS = {
   goods_receipt_bin_unusable: 'goods_receipt_bin_unusable',
   // Two receipts of one new serial at once, on two orders: the second meets
   // serials_item_serial_no_unique, which the ledger's own mapping answers (`stock_serial_exists`).
+  // J8: the refusals of app.serial_dcr_receipt() and the serials' certificate guard.
+  ...DCR_CERTIFICATE_CONSTRAINT_REASONS,
 } as const;
 
 const RECEIVING_KINDS: readonly string[] = ['receiving', 'storage', 'quarantine'];
@@ -261,6 +269,8 @@ export const postGoodsReceipt = defineCommand({
   input: PostGoodsReceiptInput,
   output: GoodsReceiptRefDto,
   auditFields: RECEIPT_AUDIT_FIELDS,
+  // J8: a manufacturer's DCR certificate number is a reference that may run to twelve digits.
+  unmaskedFields: ['lines.dcrCertificateNo'],
   constraintReasons: RECEIPT_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const order = await lockOrder(ctx, input.purchaseOrderId);
@@ -294,8 +304,10 @@ export const postGoodsReceipt = defineCommand({
       createdBy: ctx.principal.id,
     });
     const serials: Record<string, string[]> = {};
+    const receiptLineOf = new Map<string, string>();
     for (const c of checked) {
       const lineId = newId();
+      receiptLineOf.set(c.line.id, lineId);
       await ctx.tx.insert(schema.goodsReceiptLines).values({
         id: lineId,
         receiptId,
@@ -316,6 +328,26 @@ export const postGoodsReceipt = defineCommand({
       )) as unknown as { ids: string[] }[];
       return rows[0]?.ids ?? [];
     });
+    // J8: the DCR certificate number typed or scanned for a DCR item's line goes on its serials.
+    await recordReceiptCertificates(
+      ctx,
+      order.entityId,
+      receiptId,
+      input.lines.flatMap((l) => {
+        const receiptLineId = receiptLineOf.get(l.poLineId);
+        const line = checked.find((c) => c.line.id === l.poLineId);
+        return l.dcrCertificateNo === undefined || receiptLineId === undefined || !line
+          ? []
+          : [
+              {
+                receiptLineId,
+                itemId: line.line.itemId,
+                tracked: line.tracked,
+                certificateNo: l.dcrCertificateNo,
+              },
+            ];
+      }),
+    );
     for (const c of checked) {
       await ctx.tx
         .update(schema.poLines)

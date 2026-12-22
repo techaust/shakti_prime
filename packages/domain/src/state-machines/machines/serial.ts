@@ -12,6 +12,7 @@ export type SerialEvent =
   | 'pick'
   | 'unpick'
   | 'depart'
+  | 'transfer_out'
   | 'arrive'
   | 'deliver'
   | 'replace'
@@ -20,7 +21,10 @@ export type SerialEvent =
   | 'repair'
   | 'rma_raise'
   | 'supplier_return'
-  | 'settle';
+  | 'supplier_return_held'
+  | 'settle'
+  | 'leftover'
+  | 'reuse';
 
 export interface SerialRecord {
   state: SerialState | null;
@@ -70,7 +74,7 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
     in_stock: 'In a bin of a hub, free or held.',
     reserved: 'Set aside for an order line (H2).',
     picked: "Moved to the hub's dispatch bin for a dispatch (D2).",
-    in_transit: 'Left the hub on a dispatch, or between two hubs (D2).',
+    in_transit: 'Left the hub on a delivery or a collection, until it is delivered (D2).',
     with_customer: 'Delivered; its warranty runs from the delivery (D2, R3).',
     faulty: 'Back from a customer as a fault, in quarantine (R3).',
     with_supplier: 'Sent to the supplier under their warranty or returned to them (R3, R2).',
@@ -94,7 +98,7 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       permission: 'inventory.stock.move',
       scope: 'entity',
       guard: inFromBin,
-      note: 'Moved between two bins of a hub, or back by the reversal of such a move (H1).',
+      note: "Moved between two bins of a hub, or back by the reversal of such a move (H1); a transfer's arrival from the transit hub's bin into the receiving hub's receiving bin (D2).",
       effects: [{ key: 'move_bin', description: "the serial's bin becomes the movement's" }],
     },
     {
@@ -104,7 +108,7 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       permission: 'inventory.stock.adjust',
       scope: 'entity',
       guard: inFromBin,
-      note: 'An adjustment loss, damage or a count loss, or the reversal of the movement that brought it in (H1).',
+      note: 'An adjustment loss, damage or a count loss, or the reversal of the movement that brought it in (H1); a returned serial written off from quarantine (`return_customer` out, R3 and R2); a leftover written off out of a surplus bin (`damage`, R2).',
       effects: [{ key: 'clear_bin', description: 'the serial leaves its bin' }],
     },
     {
@@ -160,7 +164,19 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       permission: 'inventory.dispatch.write',
       scope: 'entity',
       proposed: true,
-      note: later('D2', 'the dispatch departs through the e-way bill gate'),
+      note: later('D2', 'a delivery or a collection departs through the e-way bill gate (`issue`)'),
+    },
+    {
+      from: ['picked'],
+      event: 'transfer_out',
+      to: 'in_stock',
+      permission: 'inventory.dispatch.write',
+      scope: 'entity',
+      proposed: true,
+      note: later(
+        'D2',
+        "a transfer departs into the transit hub's bin for the pair (`issue`), in stock there until it arrives",
+      ),
     },
     {
       from: ['in_transit'],
@@ -169,7 +185,7 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       permission: 'inventory.dispatch.write',
       scope: 'entity',
       proposed: true,
-      note: later('D2', 'a transfer between hubs arrives at the receiving hub'),
+      note: 'Not fired: a transfer stays in stock through the transit hub (`transfer_out`), and arrives by `transfer`.',
     },
     {
       from: ['in_transit'],
@@ -192,11 +208,14 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
     {
       from: ['with_customer'],
       event: 'return_customer',
-      to: 'in_stock',
-      permission: 'inventory.stock.adjust',
+      to: 'faulty',
+      permission: 'inventory.warranty.write',
       scope: 'entity',
       proposed: true,
-      note: later('R2', 'returned after delivery into quarantine'),
+      note: later(
+        'R2',
+        "a customer return received into the hub's quarantine bin on R3's `return_customer` row, until the Inventory Manager decides",
+      ),
     },
     {
       from: ['with_customer'],
@@ -214,7 +233,10 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       permission: 'inventory.stock.adjust',
       scope: 'entity',
       proposed: true,
-      note: later('R3', 'found sound and moved back to storage'),
+      note: later(
+        'R3 and R2',
+        'found sound and moved back to storage (`return_customer` transfer out of quarantine; it loses its customer)',
+      ),
     },
     {
       from: ['faulty'],
@@ -228,11 +250,26 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
     {
       from: ['in_stock'],
       event: 'supplier_return',
-      to: 'with_supplier',
-      permission: 'procurement.grn.write',
+      to: 'faulty',
+      permission: 'procurement.po.write',
       scope: 'entity',
       proposed: true,
-      note: later('R2', 'returned to the supplier against its receipt'),
+      note: later(
+        'R2',
+        "returned to the supplier against its receipt: set aside into the hub's quarantine bin (`return_supplier` transfer), then sent by R3's `return_supplier` out row (`rma_raise`'s path) in the same batch",
+      ),
+    },
+    {
+      from: ['in_stock'],
+      event: 'supplier_return_held',
+      to: 'with_supplier',
+      permission: 'procurement.po.write',
+      scope: 'entity',
+      proposed: true,
+      note: later(
+        'R2',
+        "received into a quarantine bin of the hub (dead on arrival) and returned to the supplier against its receipt from where it is, by R3's `return_supplier` out row, which R2 opens to `in_stock` too",
+      ),
     },
     {
       from: ['with_supplier'],
@@ -244,6 +281,30 @@ export const serialMachine = defineMachine<SerialState, SerialEvent, SerialRecor
       note: later(
         'R3',
         "the supplier's credit or replacement settles it; a replacement is a new serial",
+      ),
+    },
+    {
+      from: ['with_customer', 'scrapped'],
+      event: 'leftover',
+      to: 'in_stock',
+      permission: 'inventory.stock.adjust',
+      scope: 'entity',
+      proposed: true,
+      note: later(
+        'R2',
+        "a delivered serial back as a leftover, or a returned one written off and kept, into the hub's surplus bin at zero value (`surplus_in`); it loses its customer",
+      ),
+    },
+    {
+      from: ['in_stock'],
+      event: 'reuse',
+      to: 'in_transit',
+      permission: 'inventory.dispatch.write',
+      scope: 'entity',
+      proposed: true,
+      note: later(
+        'R2',
+        'a leftover held for a dispatch leaves with it at zero value, straight out of the surplus bin (`surplus_out`)',
       ),
     },
   ],

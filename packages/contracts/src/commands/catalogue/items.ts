@@ -28,7 +28,7 @@ export const PurchaseUnitFactorSchema = z
   .string()
   .trim()
   .regex(/^\d{1,9}(\.\d{1,3})?$/)
-  .refine((v) => Number(v) >= 1, { message: 'at least 1' });
+  .refine((v) => Number(v) >= 1, { error: 'at least 1' });
 
 /** The longest serial pattern an item keeps. */
 export const SERIAL_PATTERN_MAX = 200;
@@ -192,7 +192,7 @@ const KitComponents = z
   .min(1)
   .max(50)
   .refine((rows) => new Set(rows.map((r) => r.itemId)).size === rows.length, {
-    message: 'each item appears once',
+    error: 'each item appears once',
   });
 
 /** `catalogue.kit.create` (INV-03): a bundle sold as one line, with its items and quantities. */

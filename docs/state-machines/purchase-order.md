@@ -6,7 +6,7 @@
 
 Sources: docs/03-roadmap-appendix/phase3.md §7.2; docs/03-roadmap-appendix/phase3.md §2 question 5 (a); BLUEPRINT §8.4; PRD INV-04.
 
-Every state and transition comes from the governing documents.
+Items marked *proposed* are not named in the governing documents; they were chosen for this specification and need review.
 
 ## States
 
@@ -32,6 +32,7 @@ Every state and transition comes from the governing documents.
 | `receive_all` | `sent`, `partially_received` → `received` | `procurement.grn.write` at entity scope or wider | – | `stock_in`: `receipt` movements through `app.stock_move()` | `procurement.receipt.posted` |
 | `unreceive` | `partially_received`, `received` → `sent` | `procurement.grn.write` at entity scope or wider | – | – | `procurement.receipt.reversed` |
 | `unreceive_part` | `partially_received`, `received` → `partially_received` | `procurement.grn.write` at entity scope or wider | – | – | `procurement.receipt.reversed` |
+| `return_goods` *(proposed)* | `partially_received`, `received` → `partially_received` | `procurement.grn.write` at entity scope or wider | – | – | – |
 | `close` | `partially_received`, `received` → `closed` | `procurement.po.write` at entity scope or wider | a reason is given | – | `procurement.po.closed` |
 | `cancel` | `draft`, `approved`, `sent` → `cancelled` | `procurement.po.write` at entity scope or wider | a reason is given | – | `procurement.po.cancelled` |
 
@@ -45,6 +46,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 - `receive_all`: A receipt after which every line is received in full.
 - `unreceive`: The reversal of the order’s only receipt still standing.
 - `unreceive_part`: The reversal of one receipt while another still stands.
+- `return_goods`: R2: a supplier return sent from a receipt; each line’s received quantity falls by what went back, so the replacement is received against the order, or it is short-closed for a credit.
 - `close`: Short-closed from partially received: what is still to come is no longer expected.
 
 ## Diagram
@@ -63,6 +65,8 @@ stateDiagram-v2
   received --> sent : unreceive
   partially_received --> partially_received : unreceive_part
   received --> partially_received : unreceive_part
+  partially_received --> partially_received : return_goods
+  received --> partially_received : return_goods
   partially_received --> closed : close
   received --> closed : close
   draft --> cancelled : cancel

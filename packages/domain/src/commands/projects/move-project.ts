@@ -10,6 +10,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { milestoneFacts, readMilestones, readProject } from '../../queries/projects/project-dto';
+// J11 handover, warranty and the CMC register
+import { recordHandover } from '../../projects/handover';
 import { transition } from '../../state-machines/define-machine';
 import { projectStandardMachine } from '../../state-machines/machines/project-standard';
 import {
@@ -44,6 +46,17 @@ async function missingDocuments(
 }
 
 /**
+ * Whether the step's quality check lets it be marked done (`app.project_qc_signed_off()`, J6): it
+ * has no checklist, or one of its inspections is signed off.
+ */
+async function qcSignedOff(ctx: CommandContext, projectId: string, key: string): Promise<boolean> {
+  const rows = (await ctx.tx.execute(
+    sql`select app.project_qc_signed_off(${projectId}::uuid, ${key}) as ok`,
+  )) as unknown as { ok: boolean }[];
+  return rows[0]?.ok === true;
+}
+
+/**
  * `projects.milestone.complete`: the next open step of the checklist, once every mandatory
  * document it requires is filed (the guard `documents_missing`, which names what is missing). A
  * Field Engineer completes the steps of a project they are on.
@@ -56,6 +69,8 @@ export const completeMilestone = defineCommand({
   input: CompleteMilestoneInput,
   output: ProjectDto,
   auditFields: [...MILESTONE_AUDIT_FIELDS],
+  // J6: the database holds the quality check's line on every path too.
+  constraintReasons: { qc_not_signed_off: 'qc_not_signed_off' },
   async handler(ctx, input) {
     const row = await lockProject(ctx, input.entityId, input.projectId);
     requireStandardFlow(row);
@@ -65,12 +80,17 @@ export const completeMilestone = defineCommand({
       throw new DomainError('not_found', 'step not found', { reason: 'milestone_missing' });
     }
     const missing = await missingDocuments(ctx, row.id, step.key);
+    const qcDone = await qcSignedOff(ctx, row.id, step.key);
     try {
       transition(
         projectStandardMachine,
         projectRecordOf(
           row,
-          milestoneFacts(steps, { key: step.key, documentsComplete: missing.length === 0 }),
+          milestoneFacts(steps, {
+            key: step.key,
+            documentsComplete: missing.length === 0,
+            qcSignedOff: qcDone,
+          }),
         ),
         'milestone.complete',
         { actor: personActor(ctx), now: ctx.now, params: { milestoneCode: step.key } },
@@ -188,8 +208,8 @@ export const resumeProject = defineCommand({
 });
 
 /**
- * `projects.project.complete`: an active project with every step done. The handover kit and the
- * warranty per serial come with J11.
+ * `projects.project.complete`: an active project with every step done, handed over in the same
+ * change (J11: the warranty per serial and the kit).
  */
 export const completeProject = defineCommand({
   name: 'projects.project.complete',
@@ -208,6 +228,8 @@ export const completeProject = defineCommand({
       aggregateId: row.id,
       payload: { accountId: row.accountId },
     });
+    // J11: the handover, with the warranty per serial and the kit (the machine's effects).
+    await recordHandover(ctx, row.id);
     return readProject(ctx.tx, row.entityId, row.id);
   },
 });

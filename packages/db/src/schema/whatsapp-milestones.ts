@@ -54,8 +54,9 @@ export const whatsappMilestones = pgTable(
 );
 
 /**
- * Each milestone once per subject (docs/03-roadmap-appendix/phase2.md §7.1): the platform's record
- * that it queued the milestone's template for a quote or an order on a chat (`queued`, with the
+ * Each milestone once per subject (docs/03-roadmap-appendix/phase2.md §7.1), and a project's visit
+ * milestones once per visit and time (J9, `occasion`): the platform's record that it queued the
+ * milestone's template for a quote, an order, a dispatch or a project on a chat (`queued`, with the
  * message), or held it because the template is not approved (`held`, WA-01). A second ask for the
  * same milestone and subject finds the key and sends nothing. Written and read only by the
  * platform's definers (`messaging.process`); no request role reads it.
@@ -75,6 +76,12 @@ export const whatsappMilestoneSends = pgTable(
     messageId: uuid('message_id'),
     outcome: text('outcome').notNull(),
     /**
+     * Which time of the subject the milestone was for, when a subject has one more than once (J9):
+     * a visit's confirmation names the visit and its confirmed start, its reminder the visit and
+     * its day in India. Empty for a quote's or an order's milestone, which goes once.
+     */
+    occasion: text('occasion').notNull().default(''),
+    /**
      * The person whose action brought the milestone (a quote's sender), told when its message is
      * refused later; null for a milestone no person asked for.
      */
@@ -85,7 +92,12 @@ export const whatsappMilestoneSends = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    unique('whatsapp_milestone_sends_subject_unique').on(t.milestone, t.subjectKind, t.subjectId),
+    unique('whatsapp_milestone_sends_subject_unique').on(
+      t.milestone,
+      t.subjectKind,
+      t.subjectId,
+      t.occasion,
+    ),
     foreignKey({
       name: 'whatsapp_milestone_sends_thread_fk',
       columns: [t.threadId, t.entityId],
@@ -97,7 +109,7 @@ export const whatsappMilestoneSends = pgTable(
     ),
     check(
       'whatsapp_milestone_sends_subject_kind_check',
-      sql`${t.subjectKind} in ('quote', 'sales_order')`,
+      sql`${t.subjectKind} in ('quote', 'sales_order', 'dispatch', 'project')`,
     ),
     check('whatsapp_milestone_sends_outcome_check', sql`${t.outcome} in ('queued', 'held')`),
     // A queued milestone names its chat and message; a held one neither.

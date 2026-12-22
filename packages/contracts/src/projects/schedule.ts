@@ -173,7 +173,7 @@ export const SaveCrewInput = z
       .array(IdSchema)
       .min(1)
       .max(CREW_MEMBERS_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'each person once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'each person once' }),
     archived: z.boolean().default(false),
     /** Why the people joining are added over a clash with the crew's visits to come. */
     ...override,
@@ -294,6 +294,13 @@ export const BoardSlotDto = z
     conflicts: z.array(ScheduleConflictDto),
     lat: z.number().nullable(),
     lng: z.number().nullable(),
+    /**
+     * J9: proposed by the WhatsApp assistant from the time its customer picked
+     * (`projects.visit.propose`), for a person to confirm.
+     */
+    byAssistant: z.boolean(),
+    /** AG2: proposed by the Project Orchestrator on its own (Automatic), for a person to confirm. */
+    byOrchestrator: z.boolean(),
   })
   .strict();
 export type BoardSlotDto = z.infer<typeof BoardSlotDto>;

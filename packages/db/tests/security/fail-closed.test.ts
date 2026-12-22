@@ -1,8 +1,10 @@
 import { AGENT_ROLE_KEYS, PERMISSION_KEYS, ROLE_KEYS, STAFF_ROLE_KEYS } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ALL_ENTITY_IDS,
+  asMigrator,
   asPrincipal,
   closeDb,
   countRows,
@@ -12,7 +14,20 @@ import {
   withoutContext,
 } from '../../src/testing/index';
 
-afterAll(closeDb);
+// The PIN code master is shared and not seeded: one office of this file's own, so the shared-table
+// case below finds a row whichever file ran before it.
+const pinOffice = randomUUID();
+beforeAll(async () => {
+  await asMigrator(
+    (m) => m`insert into pin_codes (id, pin, office_name, district, created_by)
+      values (${pinOffice}, '999980', 'fail-closed office', 'fixture district',
+        (select id from principals order by created_at limit 1))`,
+  );
+});
+afterAll(async () => {
+  await asMigrator((m) => m`delete from pin_codes where id = ${pinOffice}`);
+  await closeDb();
+});
 
 describe('RLS fails closed', () => {
   it.each(RLS_TABLES)('%s returns zero rows with no request context', async (table) => {

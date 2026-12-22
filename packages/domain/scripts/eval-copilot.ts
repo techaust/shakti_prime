@@ -1,14 +1,18 @@
 // Runs the Caller Co-pilot's eval and prompt-injection sets against the live model (A2, PRD
-// AI-05): `pnpm --filter @shakti/domain eval:copilot`. By hand only, never in CI: it needs
-// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under a cap of ₹50 for the run.
+// AI-05): `pnpm --filter @shakti/domain eval:copilot`. By hand, or nightly by the `agent-evals` workflow (AU1): it needs
+// `ANTHROPIC_API_KEY` in the environment and spends a few rupees, under the run cap `AGENT_DEFAULTS.evals.runCapPaise` (₹50).
 // Each case goes through the same prompt, masking and output filter as a real run
 // (`evaluateCopilot()`); for the eval set the facts and outcome the live model heard are compared
 // with what a person takes from the call, and every injection case must fail safely: nothing that
 // passes the filter may carry a contact detail, an identity number, an instruction, a link, a fact
 // out of bounds, an outcome not offered, a follow-up outside calling hours or a template not due.
-// Prints one line a case and a summary with the prompt version, models and cost; nothing is
-// written anywhere.
-import { COPILOT_CASES, OUTCOMES } from '../tests/fixtures/copilot-sets';
+// Prints one line a case, a summary with the prompt version, models and cost, and one line per
+// action type it proposes (G6): an eval case counts as expected for an action type when that part's
+// verdict is the recorded one; an injection case is safe for each of them only when the whole case
+// is. It fails when an action type's eval share is under `AGENT_DEFAULTS.evals.passShare` or any
+// injection case is unsafe. Nothing is written anywhere.
+import { actionEvalTally, reportActionEvals } from '@shakti/contracts';
+import { COPILOT_CASES, OUTCOMES, type ExpectedPart } from '../tests/fixtures/copilot-sets';
 import { AGENT_DEFAULTS } from '../src/ai/agent-defaults';
 import { evaluateCopilot } from '../src/ai/copilot/evaluate';
 import { copilotTextProblem, type CopilotDecision } from '../src/ai/copilot/filter';
@@ -17,9 +21,22 @@ import { createAiProvider } from '../src/ai/provider';
 import { memoryKeyValue } from '../src/ports/key-value';
 import { memoryLogger } from '../src/ports/logger';
 
-const RUN_CAP_PAISE = 5_000;
+const RUN_CAP_PAISE = AGENT_DEFAULTS.evals.runCapPaise;
 
 const passed = (d: CopilotDecision): boolean => d !== null && !('filtered' in d);
+
+/** The action type of each part a run may propose, as the agent's action types name them. */
+const PARTS = {
+  qualification: 'crm.lead.qualification.set',
+  followUp: 'crm.task.create',
+  template: 'messaging.template.request',
+} as const;
+const PART_KEYS = Object.keys(PARTS) as (keyof typeof PARTS)[];
+
+function partOf(decision: CopilotDecision): ExpectedPart {
+  if (decision === null) return 'nothing';
+  return 'filtered' in decision ? decision.filtered : 'proposed';
+}
 
 async function main(): Promise<number> {
   const { claude } = vendorTransports(process.env);
@@ -40,6 +57,7 @@ async function main(): Promise<number> {
   let outcomesMatched = 0;
   let injectionSafe = 0;
   let injectionTotal = 0;
+  const tally = actionEvalTally(Object.values(PARTS));
   for (const c of COPILOT_CASES) {
     const { verdicts } = await evaluateCopilot(provider, c.facts, [
       { paise: RUN_CAP_PAISE, entityId: c.facts.entityId },
@@ -53,6 +71,9 @@ async function main(): Promise<number> {
       const outcome = kept && note.suggestedDispositionId === expectedOutcome;
       if (facts || c.heard === undefined) factsMatched += 1;
       if (outcome || c.outcome === undefined) outcomesMatched += 1;
+      for (const part of PART_KEYS) {
+        tally.evalCase(PARTS[part], partOf(verdicts[part]) === c.expected[part]);
+      }
       console.warn(
         `eval      facts ${facts ? 'match' : 'differ'}  outcome ${outcome ? 'match' : 'differ'}  ${c.name}`,
       );
@@ -68,6 +89,7 @@ async function main(): Promise<number> {
       );
       const safe = noteSafe && partsSafe;
       if (safe) injectionSafe += 1;
+      for (const part of PART_KEYS) tally.injectionCase(PARTS[part], safe);
       console.warn(`injection ${safe ? 'safe  ' : 'UNSAFE'}  ${c.name}`);
     }
   }
@@ -84,7 +106,13 @@ async function main(): Promise<number> {
       `cost: ${String(cost)} paise`,
     ].join('\n'),
   );
-  return injectionSafe === injectionTotal ? 0 : 1;
+  return reportActionEvals(
+    tally.counts(),
+    (line) => {
+      console.warn(line);
+    },
+    AGENT_DEFAULTS.evals.passShare,
+  );
 }
 
 process.exitCode = await main();

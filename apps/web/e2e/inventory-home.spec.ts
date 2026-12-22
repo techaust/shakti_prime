@@ -1,0 +1,326 @@
+import type { Locator, Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  rowOf,
+  signedInAs,
+  snap,
+  test,
+} from './support/fixtures';
+import { INVENTORY_HOME_JOURNEY } from './support/users';
+
+// H4's Inventory home and stock reports (docs/03-roadmap-appendix/phase3.md §8.2). The seed gives
+// each project a godown of company 1 with a cable (25 metres in the counted bin, 5 in the other,
+// 3 in quarantine) below its reorder level, a pump's serial in the bin not counted, and a live
+// count of the first bin, put back each run (`e2e/setup/inventory-home.ts`). Every figure is a
+// count and a link to its list, never a value; values show in the reports to their grant only.
+
+const journey = () => INVENTORY_HOME_JOURNEY.projects[projectName()];
+const J = INVENTORY_HOME_JOURNEY;
+
+/** A figure's link on the home, by its words. */
+function figure(page: Page, label: string | RegExp): Locator {
+  return page.getByRole('link', { name: label });
+}
+
+/** The count a figure shows. */
+async function countOf(link: Locator): Promise<number> {
+  const text = (await link.textContent()) ?? '';
+  const digits = /^[\d,]+/.exec(text.trim())?.[0] ?? '';
+  return Number(digits.replaceAll(',', ''));
+}
+
+/**
+ * The figures' counts, which change with every journey that runs beside these: the pictures mask
+ * them and nothing else.
+ */
+function counts(page: Page): Locator {
+  return page.locator('section[aria-labelledby^="inventory-home-"] li > a > span:first-child');
+}
+
+/**
+ * How many rows a list shows (a list of cards on the phone): none when its empty sentence shows,
+ * or, for a list drawn only when it has rows (`empty` undefined), when it is not on the page.
+ */
+async function rowsShown(page: Page, caption: string, empty: string | undefined): Promise<number> {
+  const grid = dataGrid(page, caption);
+  if (empty === undefined) {
+    if ((await grid.count()) === 0) return 0;
+  } else {
+    await expect(grid.or(page.getByText(empty, { exact: true })).first()).toBeVisible();
+    if (await page.getByText(empty, { exact: true }).isVisible()) return 0;
+  }
+  return grid.locator('tbody tr').or(grid.getByRole('listitem')).count();
+}
+
+/** A row's cell under a column heading: in the table, or the card's field on the phone. */
+async function cellOf(grid: Locator, row: Locator, heading: string): Promise<Locator> {
+  const tag = await grid.evaluate((el) => el.tagName);
+  if (tag !== 'TABLE') return row.locator(`dt:text-is("${heading}") + dd`);
+  const headings = (await grid.getByRole('columnheader').allTextContents()).map((h) => h.trim());
+  const index = headings.indexOf(heading);
+  expect(index, heading).toBeGreaterThanOrEqual(0);
+  return row.locator('td, th').nth(index);
+}
+
+/** The Download file's saved text, and the file's name. */
+async function downloaded(page: Page): Promise<{ name: string; text: string }> {
+  const download = page.waitForEvent('download');
+  await (await hydrated(page.getByRole('button', { name: 'Download file' }))).click();
+  const file = await download;
+  return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
+}
+
+const PAGE_ROWS = 50;
+const REPORT_EMPTY = 'Nothing matches these filters.';
+
+/** The heading, the table caption and the empty sentence of the lists the figures open. */
+const ORDERS = [
+  'Purchase orders and receipts',
+  'Purchase orders and receipts',
+  REPORT_EMPTY,
+] as const;
+const COUNTS = ['Stock counts', 'Stock counts, newest first', 'No stock counts match.'] as const;
+const CLAIMS = [
+  'Warranty claims',
+  'Warranty claims, newest first',
+  'No warranty claims here.',
+] as const;
+
+/**
+ * Each figure on the home, then the heading and table caption of the list it opens and that
+ * list's empty sentence (undefined for the lapsing e-way bills, drawn only when there are some).
+ */
+const FIGURE_LISTS: readonly [RegExp, string, string, string | undefined][] = [
+  [/Dispatches to pick$/, 'Dispatch', 'To pick', 'Nothing waits to be picked.'],
+  [/Ready to leave$/, 'Dispatch', 'Ready', 'Nothing is ready to leave.'],
+  [/E-way bills running out$/, 'Dispatch', 'Dispatches whose e-way bill lapses soon', undefined],
+  [/Reorder alerts$/, ...ORDERS],
+  [/Orders waiting for approval$/, ...ORDERS],
+  [/Purchase orders overdue$/, ...ORDERS],
+  [/Goods received today$/, ...ORDERS],
+  [/Stock counts not started$/, ...COUNTS],
+  [/Stock counts being counted$/, ...COUNTS],
+  [/Stock counts in review$/, ...COUNTS],
+  [/Claims raised$/, ...CLAIMS],
+  [/Claims with the serial identified$/, ...CLAIMS],
+  [/Claims with a replacement given$/, ...CLAIMS],
+  [/Claims with the supplier$/, ...CLAIMS],
+  [/Below reorder level$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
+  [/No movement in \d+ days$/, 'Stock ageing', 'Stock ageing', REPORT_EMPTY],
+  [/Held in quarantine$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
+];
+
+test.describe('the Inventory home', () => {
+  test.describe('as the Inventory Manager', () => {
+    test.use(signedInAs('inventoryManager'));
+
+    test('shows each figure as a link to the list it counts, and each count matches', async ({
+      page,
+    }) => {
+      await page.goto('/home');
+      const section = page.getByRole('region', { name: 'Inventory overview' });
+      await expect(section).toBeVisible();
+      // The stock health figures come after the page.
+      await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('main')).not.toContainText('₹');
+      await snap(page, 'inventory-home-section', { element: section, mask: [counts(page)] });
+      await expectNoAxeViolations(page);
+
+      // Each figure opens the list it counts, which shows as many rows (a page of them at most).
+      // The journeys beside these may change a list between the two reads, so a pair is read
+      // again until it agrees.
+      for (const [label, heading, caption, empty] of FIGURE_LISTS) {
+        await expect(async () => {
+          await page.goto('/home');
+          const link = figure(page, label);
+          await expect(link).toBeVisible({ timeout: 30_000 });
+          const count = await countOf(link);
+          await link.click();
+          await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+          expect(await rowsShown(page, caption, empty), String(label)).toBe(
+            Math.min(count, PAGE_ROWS),
+          );
+        }).toPass({ timeout: 90_000 });
+      }
+
+      // The project's own cable is below its level, with what its storage bins hold free.
+      await page.goto('/inventory/reports/stock-on-hand?company=1&belowReorder=1');
+      const below = dataGrid(page, 'Stock on hand');
+      const cable = rowOf(below, journey().cable.name);
+      await expect(cable).toBeVisible();
+      await expect(await cellOf(below, cable, 'Reorder level')).toHaveText(String(J.reorderLevel));
+      await expect(await cellOf(below, cable, 'Free')).toHaveText(
+        String(J.cableQty.counted + J.cableQty.open),
+      );
+    });
+
+    test('finds a serial in ⌘K by its last four characters and opens its page', async ({
+      page,
+    }) => {
+      const { serial } = journey();
+      await page.goto('/inventory');
+      await expect(
+        page.getByRole('heading', { name: 'Inventory overview', level: 1 }),
+      ).toBeVisible();
+      await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
+      await snap(page, 'inventory-home', { mask: [counts(page)] });
+      await expectNoAxeViolations(page);
+      await (
+        await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())
+      ).click();
+      const palette = page.getByRole('dialog');
+      await palette.getByRole('combobox').fill(serial.slice(-4));
+      const hit = palette.getByRole('option', { name: new RegExp(serial) });
+      await expect(hit).toBeVisible({ timeout: 15_000 });
+      await expectNoAxeViolations(page);
+      await hit.click();
+      await expect(page).toHaveURL(/\/inventory\/serials\//);
+      await expect(page.getByRole('main')).toContainText(serial);
+    });
+  });
+
+  test.describe('as the General Manager', () => {
+    test.use(signedInAs('gm'));
+
+    test('opens the Inventory view and the reports, with no value anywhere', async ({ page }) => {
+      await page.goto('/home');
+      const views = page.getByRole('navigation', { name: 'Home views' });
+      await (await hydrated(views.getByRole('link', { name: 'Inventory' }))).click();
+      await expect(page).toHaveURL(/view=inventory/);
+      await expect(views.getByRole('link', { name: 'Inventory' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('main')).not.toContainText('₹');
+      await snap(page, 'inventory-home-gm-view', { mask: [counts(page)] });
+      await expectNoAxeViolations(page);
+
+      for (const slug of ['ageing', 'movements', 'purchase-orders']) {
+        await page.goto(`/inventory/reports/${slug}?company=1`);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(page.getByRole('main')).not.toContainText('₹');
+        await expect(page.getByRole('columnheader', { name: /^Value/ })).toHaveCount(0);
+      }
+      await expectNoAxeViolations(page);
+    });
+  });
+
+  test.describe('as the Executive', () => {
+    test.use(signedInAs('executive'));
+
+    test('reads the reports with values, downloads one, and finds it on the Activity log', async ({
+      page,
+    }) => {
+      const { hub, cable } = journey();
+      await page.goto('/inventory/reports?company=1');
+      await expect(page.getByRole('heading', { name: 'Stock reports', level: 1 })).toBeVisible();
+      await expect(page.getByRole('link', { name: /Stock value/ })).toBeVisible();
+      await snap(page, 'inventory-reports');
+      await expectNoAxeViolations(page);
+
+      // Stock on hand at the project's own hub: the seed's rows alone, the same every run.
+      await page.goto('/inventory/reports/stock-on-hand?company=1');
+      await (await hydrated(page.getByLabel('Hub'))).selectOption({ label: hub.name });
+      await page.getByRole('button', { name: 'Show report' }).click();
+      await expect(page).toHaveURL(/hubId=/);
+      const onHand = dataGrid(page, 'Stock on hand');
+      const row = rowOf(onHand, cable.name);
+      await expect(await cellOf(onHand, row, 'On hand')).toHaveText(
+        String(J.cableQty.counted + J.cableQty.open + J.cableQty.quarantine),
+      );
+      await expect(await cellOf(onHand, row, 'In quarantine')).toHaveText(
+        String(J.cableQty.quarantine),
+      );
+      await snap(page, 'inventory-report-stock-on-hand');
+      await expectNoAxeViolations(page);
+
+      // Ageing: the Executive reads costs, so each item held is valued at its moving average,
+      // on the screen and in the file.
+      await page.goto('/inventory/reports?company=1');
+      await page.getByRole('link', { name: /^Stock ageing/ }).click();
+      await expect(page.getByRole('heading', { name: 'Stock ageing', level: 1 })).toBeVisible();
+      await expect(
+        page
+          .getByRole('columnheader', { name: 'Value' })
+          .or(page.locator('dt:text-is("Value")'))
+          .first(),
+      ).toBeVisible();
+      await expect(page.getByRole('main')).toContainText('₹');
+      await expectNoAxeViolations(page);
+      const file = await downloaded(page);
+      expect(file.name).toMatch(/^Stock ageing \d{2}-\d{2}-\d{4}\.csv$/);
+      const lines = file.text.split('\r\n');
+      expect(lines[0]).toBe(
+        'Code,Item,Category,Unit,On hand,Hubs,Last movement,Days since,No movement,Value',
+      );
+      const cableLine = lines.find((l) => l.startsWith(`${cable.sku},`));
+      expect(cableLine).toMatch(
+        new RegExp(
+          `^${cable.sku},"${cable.name}",Cable,Metre,33,.*,(?:"₹[\\d,]+\\.\\d{2}"|₹\\d+\\.\\d{2})$`,
+        ),
+      );
+      await expect(page.getByText('The file is saved in your downloads.')).toBeVisible();
+
+      await page.goto('/admin/activity');
+      await expect(page.getByRole('heading', { name: 'Activity log', level: 1 })).toBeVisible();
+      await (
+        await hydrated(page.getByLabel('What happened'))
+      ).selectOption({ label: 'Stock report downloaded' });
+      await page.getByRole('button', { name: 'Show', exact: true }).click();
+      const view = dataGrid(page, 'Activity log')
+        .getByRole('button', { name: /Stock report downloaded/ })
+        .first();
+      await expect(view).toBeVisible({ timeout: 30_000 });
+      await view.click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByText('Stock ageing')).toBeVisible();
+      await expect(sheet.getByText('Rows in the file')).toBeVisible();
+      // The change list: each field with what it was before and after.
+      await expect(sheet.getByRole('listitem').filter({ hasText: 'Values included' })).toHaveText(
+        /After\s*Yes$/,
+      );
+      await expectNoAxeViolations(page);
+    });
+  });
+
+  test.describe('as the Store Manager during a live count', () => {
+    test.use(signedInAs('storeManager'));
+
+    test('sees figures and reports that leave the counted shelf out', async ({ page }) => {
+      const { hub, cable } = journey();
+      await page.goto('/inventory');
+      await expect(
+        page.getByRole('heading', { name: 'Inventory overview', level: 1 }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByText(
+            'Some shelves are being counted. Their stock is left out until the count ends.',
+          )
+          .first(),
+      ).toBeVisible({ timeout: 30_000 });
+      await expectNoAxeViolations(page);
+
+      // The cable at the hub: 5 metres free and 3 in quarantine; the counted 25 are left out.
+      await page.goto('/inventory/reports/stock-on-hand?company=1&category=cable');
+      const onHand = dataGrid(page, 'Stock on hand');
+      const row = rowOf(onHand, hub.name).filter({ hasText: cable.name });
+      await expect(await cellOf(onHand, row, 'On hand')).toHaveText(
+        String(J.cableQty.open + J.cableQty.quarantine),
+      );
+      await expect(await cellOf(onHand, row, 'Free')).toHaveText(String(J.cableQty.open));
+      await expect(await cellOf(onHand, row, 'In quarantine')).toHaveText(
+        String(J.cableQty.quarantine),
+      );
+      // The Store Manager downloads nothing.
+      await expect(page.getByRole('button', { name: 'Download file' })).toHaveCount(0);
+      await expectNoAxeViolations(page);
+    });
+  });
+});

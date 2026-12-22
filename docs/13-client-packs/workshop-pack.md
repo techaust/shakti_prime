@@ -223,17 +223,20 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 ### B5. Stock and dispatch (STOCK) — needed before Phase 3
 
 **STOCK-1 · Stock in Tally and valuation practice** — Accounts, CA
+- *Today:* stock reports flag an item held with no movement for 180 days, and the Inventory overview counts such items; the number can be changed.
 - *Needed:* whether stock is kept in Tally for each company, how it is valued today, and who does the month-end count.
 
 **STOCK-2 · Negative average cost** — Accounts, CA
 - *Context:* stock cost is worked out as a moving average. After a return while the stock count is below zero, the average can come out negative.
 - *Options:* allow it and correct it at the next purchase; or stop the movement until stock is corrected; or hold the last positive average.
 - *Today:* the cost fields accept any value, including a negative one, until this is decided.
+- *Also needed:* when goods go back to a supplier after a receipt, whether they should leave stock at the receipt's purchase rate or at the average cost (today: at the average cost, which the return leaves as it was).
 
 **STOCK-3 · E-way bill practice and threshold** — Accounts
 - *Context:* a dispatch above the e-way bill threshold cannot leave "ready" until the e-way bill number, validity and vehicle are entered.
-- *Today:* the threshold is ₹50,000 and can be changed.
-- *Needed:* confirmation of the threshold, who generates e-way bills (in Tally or on the portal), and whether e-invoicing applies to any company.
+- *Today:* the threshold is ₹50,000 and can be changed; the people who sent a dispatch and the Inventory Managers are warned 6 hours before its e-way bill lapses on the road, and again once it has lapsed.
+- *Needed:* confirmation of the threshold, who generates e-way bills (in Tally or on the portal), whether e-invoicing applies to any company, and whether a stock transfer between the company's own godowns counts its value with GST for the threshold (today a transfer is counted at the stock's average cost, without GST).
+- *Today, goods back to a supplier:* a supplier return above the threshold needs its e-way bill and vehicle too, its value worked out at the receipt's rate with GST.
 
 **STOCK-4 · How long stock is held for an order** — Accounts, Owner
 - *Context:* when a sales order is confirmed, stock is set aside for its lines. A hold on an order that is never dispatched should end, so the stock can be sold to someone else.
@@ -256,17 +259,28 @@ Numbering: the letters say the area (CRM for leads and customers, CALL for tele-
 
 **PROJ-4 · Field days: travel time and days without signal** — Project manager
 - *Context:* the scheduling board warns when two visits are too close together to travel between, and the field app must keep working where there is no mobile data.
-- *Today:* the scheduling board reckons the time between two visits as the straight-line distance between the two sites × 1.4 for the roads, at 30 km/h, plus 15 minutes between visits, and offers visit times within 09:30 to 18:00 (`WORKSHOP_DEFAULTS.projects.schedule`); no map service is used for it.
-- *Needed:* the usual travel time to allow between two visits (for example 30 or 60 minutes, or by distance), and the longest time an engineer works without mobile data. The app is designed to work 5 days offline.
+- *Today:* the scheduling board reckons the time between two visits as the straight-line distance between the two sites × 1.4 for the roads, at 30 km/h, plus 15 minutes between visits, and offers visit times within 09:30 to 18:00 (`WORKSHOP_DEFAULTS.projects.schedule`); no map service is used for it. A site visit the WhatsApp assistant offers a customer is taken to last 2 hours (`WORKSHOP_DEFAULTS.projects.visitMinutes`). The field app keeps the engineer's booked visits from 14 days ahead (`WORKSHOP_DEFAULTS.field.visitDaysAhead`, F3), more than the 5 days it is designed to work offline.
+- *Needed:* the usual travel time to allow between two visits (for example 30 or 60 minutes, or by distance), how long a site visit usually takes, and the longest time an engineer works without mobile data. The app is designed to work 5 days offline.
+
+**PROJ-5 · Warranty start and the maintenance contract (CMC)** — Project manager
+- *Context:* at a project's handover the system dates the warranty of each product installed and, for a PM Surya Ghar installation, opens its maintenance contract (CMC), reminds the General Manager ahead of each year of the contract and of its end, and lists every contract by its state on Projects › CMC register. The owner decided that every PM Surya Ghar installation gets a CMC at its handover.
+- *Today:* each warranty starts on the handover day, not the delivery day (`WORKSHOP_DEFAULTS.projects.handover.warrantyStartsAt`); a contract runs 5 years from the handover (`WORKSHOP_DEFAULTS.projects.handover.cmc.termYears`); the General Manager is reminded 30 days before each year of the contract begins, and a contract is marked due for renewal 30 days before it ends (`WORKSHOP_DEFAULTS.projects.handover.cmc.reminderDaysBefore`). The handover kit names the contract's dates but lists no covered work.
+- *Needed:* whether a warranty starts at the handover or at delivery; how long a contract runs for each scheme and what it covers; and how many days ahead the General Manager should be told.
+
+**PROJ-6 · How long a project step may wait** — Project manager
+- *Context:* the Project Orchestrator tells a project's manager (or the General Managers, when nobody runs the project) when its current step has waited too long, and asks the customer again for missing papers.
+- *Today:* every step may stay current for 7 calendar days in India before its manager is told; a step still late is raised again after 3 days; missing papers are asked for again after 3 days (`AGENT_DEFAULTS.orchestrator.stepSlaDays`, `slaRepeatDays` and `documentChaseDays`, the owner's decision of 01-12-2026).
+- *Needed:* confirmation of the 7, 3 and 3 days, or the days per step of the standard list and of the PM Surya Ghar flow.
 
 ### B7. Finance and Tally (FIN) — the Tally visit is needed before the Tally test and Phase 5
 
 **FIN-1 · Tally set-up** — Accounts
 - *Needed:* the Tally companies for each of the four companies, the Tally version, whether the "Buyer Order No." field is filled today, and a time for the Tally discovery visit.
+- *In the system until answered:* a job's revenue is each sales invoice's amount less its entries on ledgers whose names hold CGST, SGST, UTGST, IGST or Cess (`WORKSHOP_DEFAULTS.finance.gstLedgerWords`, the lead's decision of 01-12-2026). *Needed at the visit:* the names of each company's GST ledgers in Tally, so that rule finds every one of them.
 
 **FIN-2 · Record retention periods** — CA
 - *Proposed (from the blueprint):* financial records, proformas, sales orders and audit records 8 years; customer identity copies and subsidy documents the life of the project plus 8 years; call recordings 12 months (the written summary is kept); WhatsApp media 3 years; leads with no sale 24 months after the last contact, then anonymised; field photos the life of the project plus 5 years.
-- *In the system until answered:* a customer and all their leads are anonymised once nothing about them has changed for 24 months, in every company that knows them, provided that no lead of theirs ever reached the Qualified stage or was won, and that they have no quote, order, commission, dealer credit or referral-partner record. A customer is kept, whatever the time, while they are a dealer or referral partner, while a company holds them as a customer without any lead, or while a merge of two customer records into theirs stands. Anonymising removes the person's name, numbers, email, address, village and notes everywhere, the history of changes included, and keeps the fact of each consent with its signed form, which holds the person's name; the CA says whether that form is kept or deleted too. A refused entry in the history of changes keeps none of the person's details from the start. A message another system sends in (a WhatsApp message, a lead form, a call update) keeps what it said for 30 days after it was handled and is removed 90 days after it arrived (`WORKSHOP_DEFAULTS.retention.webhookPayloadDays` and `webhookRowDays`, the owner's decision of 13-11-2026). A call's recording is removed 12 months after the call and the call's record is kept (`WORKSHOP_DEFAULTS.retention.callRecordingMonths`). A project, its steps and the people named on it are kept 8 years after it was completed or cancelled, as its order is (`WORKSHOP_DEFAULTS.retention.projectYears`, for the CA). An Ask the Business conversation is removed 90 days after it was last used, and each question and answer 90 days after it was asked (`WORKSHOP_DEFAULTS.retention.askDays`, the owner's decision of 13-11-2026); each person may spend ₹50 a day on it and the group ₹1,000 (`AGENT_DEFAULTS.ask`).
+- *In the system until answered:* a customer and all their leads are anonymised once nothing about them has changed for 24 months, in every company that knows them, provided that no lead of theirs ever reached the Qualified stage or was won, and that they have no quote, order, commission, dealer credit or referral-partner record. A customer is kept, whatever the time, while they are a dealer or referral partner, while a company holds them as a customer without any lead, or while a merge of two customer records into theirs stands. Anonymising removes the person's name, numbers, email, address, village and notes everywhere, the history of changes included, and keeps the fact of each consent with its signed form, which holds the person's name; the CA says whether that form is kept or deleted too. A refused entry in the history of changes keeps none of the person's details from the start. A message another system sends in (a WhatsApp message, a lead form, a call update) keeps what it said for 30 days after it was handled and is removed 90 days after it arrived (`WORKSHOP_DEFAULTS.retention.webhookPayloadDays` and `webhookRowDays`, the owner's decision of 13-11-2026). A call's recording is removed 12 months after the call and the call's record is kept (`WORKSHOP_DEFAULTS.retention.callRecordingMonths`). A project, its steps and the people named on it are kept 8 years after it was completed or cancelled, as its order is (`WORKSHOP_DEFAULTS.retention.projectYears`, for the CA). Incentive rules, each month's incentive statements and their releases are kept as pay records, with nothing removed, until the CA gives their period (proposed 8 years, as financial records). An Ask the Business conversation is removed 90 days after it was last used, and each question and answer 90 days after it was asked (`WORKSHOP_DEFAULTS.retention.askDays`, the owner's decision of 13-11-2026); each person may spend ₹50 a day on it and the group ₹1,000 (`AGENT_DEFAULTS.ask`).
 - *Needed:* the CA's confirmation or changes.
 
 **FIN-3 · How long an import keeps the file it was given** — Owner, CA
@@ -402,6 +416,8 @@ Fill one row per question during the workshop. Items marked "bring" can be sent 
 | PROJ-2 | | | | |
 | PROJ-3 | | | | |
 | PROJ-4 | | | | |
+| PROJ-5 | | | | |
+| PROJ-6 | | | | |
 | FIN-1 | | | | |
 | FIN-2 | | | | |
 | FIN-3 | | | | |

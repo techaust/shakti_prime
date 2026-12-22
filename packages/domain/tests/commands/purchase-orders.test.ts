@@ -1267,6 +1267,75 @@ describe('the order and receipt reads', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('page orders and receipts made in the same microsecond across a page boundary, each once', async () => {
+    // Five closed orders, and five receipts of the first, at one instant with microseconds a
+    // millisecond cannot hold and later than any other, read two at a time, so pages end inside
+    // each group. Removed at the end, so no other list meets them.
+    const at = '2098-03-04T05:06:07.123456Z';
+    const orders = Array.from({ length: 5 }, () => newId());
+    const receipts = Array.from({ length: 5 }, () => newId());
+    const [first] = orders;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const [i, id] of orders.entries()) {
+          await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id,
+                     state, drafted_by, approved_by, approved_at, place_of_supply_state_code,
+                     created_by, created_at)
+                   values (${id}, 1, ${`PO-MICRO-${f.tag}-${i}`}, ${vendor}, ${f.hub}, 'closed',
+                           ${manager.id}, ${checker.id}, ${at}::timestamptz, '08', ${manager.id},
+                           ${at}::timestamptz)`;
+        }
+        for (const [i, id] of receipts.entries()) {
+          await tx`insert into goods_receipts (id, entity_id, grn_no, po_id, warehouse_id, received_at,
+                     received_by, created_by)
+                   values (${id}, 1, ${`GRN-MICRO-${f.tag}-${i}`}, ${first ?? ''}, ${f.hub},
+                           ${at}::timestamptz, ${manager.id}, ${manager.id})`;
+        }
+      }),
+    );
+    try {
+      /** The group's rows as the pages show them, in the order shown. */
+      const pages = async (
+        group: string[],
+        read: (cursor: string | undefined) => Promise<{ ids: string[]; next: string | null }>,
+      ) => {
+        const seen: string[] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < 6; page++) {
+          const { ids, next } = await read(cursor);
+          seen.push(...ids.filter((id) => group.includes(id)));
+          if (next === null || seen.length >= group.length) break;
+          cursor = next;
+        }
+        return seen;
+      };
+      const seenOrders = await pages(orders, async (cursor) => {
+        const page = await asPrincipal(manager, (context) =>
+          listPurchaseOrders(context, { entityId: 1, state: 'closed', limit: 2, cursor }),
+        );
+        return { ids: page.items.map((o) => o.id), next: page.nextCursor };
+      });
+      const seenReceipts = await pages(receipts, async (cursor) => {
+        const page = await asPrincipal(manager, (context) =>
+          listGoodsReceipts(context, { entityId: 1, purchaseOrderId: first, limit: 2, cursor }),
+        );
+        return { ids: page.items.map((r) => r.id), next: page.nextCursor };
+      });
+      // One check, so a failure shows both lists.
+      expect({ orders: [...seenOrders].sort(), receipts: [...seenReceipts].sort() }).toEqual({
+        orders: [...orders].sort(),
+        receipts: [...receipts].sort(),
+      });
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`delete from goods_receipts where id = any(${receipts}::uuid[])`;
+          await tx`delete from purchase_orders where id = any(${orders}::uuid[])`;
+        }),
+      );
+    }
+  });
+
   it('call an open order overdue a week after its expected date, in India', () => {
     const now = new Date('2026-11-27T20:00:00.000Z'); // 28-11-2026 01:30 in India
     expect(purchaseOrderOverdue('sent', '2026-11-20', now)).toBe(true);

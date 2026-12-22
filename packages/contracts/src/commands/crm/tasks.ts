@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { TaskKindSchema, TaskStateSchema } from '../../crm/enums';
 import { EntityIdSchema, IdSchema } from '../../ids';
 
-/** A short label a person gives a task, beside its kind. */
-const TaskTitle = z.string().trim().min(1).max(80);
+/** A short label a person gives a task, beside its kind (also a spoken title's bound, VC1). */
+export const TaskTitle = z.string().trim().min(1).max(80);
 
 /**
  * `crm.task.create`: a callback, follow-up, nurture or review due at a time, on a lead of the

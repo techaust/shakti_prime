@@ -32,8 +32,8 @@ describe('the sync collections registry', () => {
       for (const spec of collection.commands) {
         expect(isRegistered(spec.command)).toBe(true);
         expect(collection.conflict).not.toBe('none');
-        // A field merge belongs to a collection that merges fields, and only there.
-        expect(spec.merge !== undefined).toBe(collection.conflict === 'fields');
+        // A field merge belongs to a command that merges fields, and only there.
+        expect(spec.merge !== undefined).toBe((spec.conflict ?? collection.conflict) === 'fields');
       }
     }
     expect(pushableCommand('projects.milestone.complete')?.collection.collection).toBe(

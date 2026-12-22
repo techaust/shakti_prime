@@ -263,10 +263,8 @@ describe('concurrent reservers', () => {
     await waitUntilBlockedBy(held.pid);
     held.release();
     const results = await Promise.allSettled([held.done, loss]);
-    expect(reasonOf(results[0] as PromiseSettledResult<unknown>)).toBeUndefined();
-    expect(reasonOf(results[1] as PromiseSettledResult<unknown>)).toBe(
-      'stock_reserved_insufficient',
-    );
+    expect(reasonOf(results[0])).toBeUndefined();
+    expect(reasonOf(results[1])).toBe('stock_reserved_insufficient');
     expect(await balanceOf(E, s.binA, item)).toEqual({ onHand: '1.000', reserved: '1.000' });
   });
 

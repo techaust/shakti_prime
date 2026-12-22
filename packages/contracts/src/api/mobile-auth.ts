@@ -51,7 +51,7 @@ export const MobileTokenRequest = z
   })
   .strict()
   .refine((v) => v.totpCode === undefined || v.backupCode === undefined, {
-    message: 'send an authenticator code or a backup code, not both',
+    error: 'send an authenticator code or a backup code, not both',
     path: ['backupCode'],
   });
 export type MobileTokenRequest = z.infer<typeof MobileTokenRequest>;
@@ -93,6 +93,20 @@ export const MobileRevokeResponse = z
   .object({ revoked: z.literal(true), deviceId: z.uuid() })
   .strict();
 export type MobileRevokeResponse = z.infer<typeof MobileRevokeResponse>;
+
+/**
+ * F5 `POST /auth/mobile/push-token`: the phone's FCM token now, or null when it has none (alerts
+ * declined, or no Firebase in the build). Firebase changes a token over time, so the app sends it
+ * at each start when it changed and whenever Firebase gives a new one; the bearer names the phone.
+ */
+export const MobilePushTokenRequest = z
+  .object({ pushToken: z.string().min(1).max(4096).nullable() })
+  .strict();
+export type MobilePushTokenRequest = z.infer<typeof MobilePushTokenRequest>;
+
+/** Whether this phone now holds a token for alerts; the token itself is never sent back. */
+export const MobilePushTokenResponse = z.object({ registered: z.boolean() }).strict();
+export type MobilePushTokenResponse = z.infer<typeof MobilePushTokenResponse>;
 
 /**
  * Claims of the mobile access token. `sid` names the device (`mobile_devices.device_id`), whose

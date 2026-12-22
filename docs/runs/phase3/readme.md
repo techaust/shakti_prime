@@ -3,8 +3,7 @@
 One file per slice, `docs/runs/phase3/<slug>.md`, kept as [the Phase 2 run files](../phase2/readme.md) are: the brief, the builder's report, the review and the integration notes, on the slice's branch while it runs and on `main` once it merges. The design is [`docs/03-roadmap-appendix/phase3.md`](../../03-roadmap-appendix/phase3.md); where each slice stands is in [STATUS](../../10-status.md).
 
 ## Slices in flight
-Each run file is on its slice's branch until the slice merges.
-- `d2-dispatch` and H4 (no branch yet): wave 3 (STATUS has each one's state).
+None: every Phase 3 slice has merged.
 
 ## Merged
 - [Alert counts at every time of day](alert-counts-midnight.md) (#282).
@@ -21,3 +20,10 @@ Each run file is on its slice's branch until the slice merges.
 - [U2 Purchase orders and goods receipt](u2-purchase-orders.md) (#311).
 - [R3 Warranty claims and supplier returns](r3-warranty.md) (#317).
 - [`h3-stock-counts`](h3-stock-counts.md) (#343): wave 2, stock counts
+- [D2 Dispatch, challans and the e-way bill gate](d2-dispatch.md) (#347).
+- [The menu out of the shared pages' JavaScript](shell-menu-budget.md) (#352).
+- [Two flaky tests found](test-flakes.md) (#383).
+- [H4 Inventory home and stock reports](h4-inventory-home.md) (#387).
+- [R2 Returns and the surplus pool](r2-returns-surplus.md) (#388).
+- [Identity numbers in stored webhook deliveries](inbox-identity-mask.md) (#391).
+- [G3 The Phase 3 exit pack](g3-phase3-exit.md) (#396).

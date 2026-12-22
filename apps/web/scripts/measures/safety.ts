@@ -38,6 +38,10 @@ export const VENDOR_CREDENTIALS = [
   'VAPID_PRIVATE_KEY',
   'VAPID_PUBLIC_KEY',
   'VAPID_SUBJECT',
+  // F5: alerts on the field app's phones through Firebase Cloud Messaging.
+  'FCM_PROJECT_ID',
+  'FCM_CLIENT_EMAIL',
+  'FCM_PRIVATE_KEY',
   'WHATSAPP_ACCESS_TOKEN',
   'WHATSAPP_PHONE_NUMBER_ID',
   'QSTASH_TOKEN',
@@ -95,6 +99,7 @@ export const KEPT_LOOKALIKES = {
   settings: [
     'AWS_REGION',
     'SARVAM_STT_MODEL',
+    'SARVAM_STT_MODE',
     'SARVAM_TTS_MODEL',
     'SARVAM_TTS_SPEAKER',
     'SENTRY_ORG',

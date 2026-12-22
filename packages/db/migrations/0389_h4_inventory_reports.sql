@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS "stock_movements_entity_moved_idx" ON "stock_movements" USING btree ("entity_id","moved_at");

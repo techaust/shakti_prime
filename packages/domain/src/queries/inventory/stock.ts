@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { assertEntityInScope } from '../../commands/imports/shared';
 import { checkPermission } from '../../command/run-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 /**
@@ -31,7 +32,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 const BalanceCursor = z.tuple([z.uuid(), z.uuid(), z.uuid()]);
-const CardCursor = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
+const CardCursor = z.tuple([CursorTimeSchema, z.uuid()]);
 
 /** `%`, `_` and `\` typed into a search match themselves. */
 function likeText(text: string): string {
@@ -230,14 +231,14 @@ export async function getStockCard(
   }
   if (input.cursor !== undefined) {
     const [at, id] = decodeCursor(CardCursor, input.cursor);
-    where.push(sql`(m.moved_at, m.id) < (${at}::timestamptz, ${id}::uuid)`);
+    where.push(sql`(m.moved_at, m.id) < (${cursorTime(at)}, ${id}::uuid)`);
   }
   const rows = (await ctx.tx.execute(sql`
-    select ${MOVEMENT_SELECT}
+    select ${MOVEMENT_SELECT}, ${microsecondText(sql`m.moved_at`)} as "movedKey"
       from stock_movements m ${MOVEMENT_JOINS}
      where ${sql.join(where, sql` and `)}
      order by m.moved_at desc, m.id desc
-     limit ${input.limit + 1}`)) as unknown as MovementRow[];
+     limit ${input.limit + 1}`)) as unknown as (MovementRow & { movedKey: string })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return StockCardDto.parse({
@@ -248,7 +249,7 @@ export async function getStockCard(
     movements: page.map((r) => toMovementDto(ctx, r, now)),
     nextCursor:
       rows.length > input.limit && last !== undefined
-        ? encodeCursor([new Date(last.movedAt).toISOString(), last.id])
+        ? encodeCursor([last.movedKey, last.id])
         : null,
   });
 }
@@ -265,8 +266,13 @@ export async function getSerial(
     select s.id, s.entity_id as "entityId", s.item_id as "itemId", s.serial_no as "serialNo",
            s.state, s.bin_id as "binId", b.code as "binCode", w.code as "hubCode",
            s.delivered_at as "deliveredAt", s.warranty_until::text as "warrantyUntil",
-           s.supplier_warranty_until::text as "supplierWarrantyUntil"
+           s.warranty_starts_on::text as "warrantyStartsOn",
+           s.supplier_warranty_until::text as "supplierWarrantyUntil",
+           -- J8: the DCR facts of the panel.
+           i.is_dcr as "isDcr", s.dcr_certificate_no as "dcrCertificateNo",
+           i.almm_ref as "almmRef", s.dcr_validated_at as "dcrValidatedAt"
       from serials s
+      join items i on i.id = s.item_id
       left join bins b on b.id = s.bin_id
       left join warehouses w on w.id = b.warehouse_id
      where s.id = ${input.serialId} and s.entity_id = ${input.entityId}`)) as unknown as {
@@ -280,7 +286,12 @@ export async function getSerial(
     hubCode: string | null;
     deliveredAt: string | Date | null;
     warrantyUntil: string | null;
+    warrantyStartsOn: string | null;
     supplierWarrantyUntil: string | null;
+    isDcr: boolean;
+    dcrCertificateNo: string | null;
+    almmRef: string | null;
+    dcrValidatedAt: string | Date | null;
   }[];
   if (!serial) {
     throw new DomainError('not_found', 'serial not found', { reason: 'stock_serial_unknown' });
@@ -302,8 +313,14 @@ export async function getSerial(
         ? null
         : { id: serial.binId, code: serial.binCode ?? '', hubCode: serial.hubCode ?? '' },
     deliveredAt: serial.deliveredAt === null ? null : new Date(serial.deliveredAt).toISOString(),
+    warrantyStartsOn: serial.warrantyStartsOn,
     warrantyUntil: serial.warrantyUntil,
     supplierWarrantyUntil: serial.supplierWarrantyUntil,
+    isDcr: serial.isDcr,
+    dcrCertificateNo: serial.dcrCertificateNo,
+    almmRef: serial.almmRef,
+    dcrValidatedAt:
+      serial.dcrValidatedAt === null ? null : new Date(serial.dcrValidatedAt).toISOString(),
     movements: rows.map((r) => toMovementDto(ctx, r, now)),
   });
 }
@@ -321,6 +338,10 @@ export async function readStockValuation(ctx: Ctx, rawInput: unknown): Promise<S
   const cut = sql`((${input.asOf}::date + 1)::timestamp at time zone 'Asia/Kolkata')`;
   // One pass over the company's movements up to the date, each counted in the bin it entered
   // (plus) and the bin it left (minus), summed per hub and item before the hubs and items join.
+  // R2: leftover stock in the surplus bins is at zero value and counts apart, so no surplus
+  // quantity is counted and the average is the costed stock's. A bin's kind is read as it is now
+  // (accepted at R2's review): a bin changes kind only while it holds nothing (app.bins_guard()),
+  // so only a date before such a change would count that bin's leftovers of the time, at zero.
   const rows = (await ctx.tx.execute(sql`
     with x as materialized (
       select bn.warehouse_id as hub, m.item_id, sum(v.sign * m.qty) as q,
@@ -328,7 +349,7 @@ export async function readStockValuation(ctx: Ctx, rawInput: unknown): Promise<S
         from stock_movements m
         join stock_movement_costs c on c.movement_id = m.id
         cross join lateral (values (m.to_bin_id, 1), (m.from_bin_id, -1)) as v(bin_id, sign)
-        join bins bn on bn.id = v.bin_id
+        join bins bn on bn.id = v.bin_id and bn.kind <> 'surplus'
        where m.entity_id = ${input.entityId} and m.moved_at < ${cut}
        group by bn.warehouse_id, m.item_id
     )

@@ -5,7 +5,6 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   newBackupPassword,
   poolerAddress,
-  PRODUCTION_PROJECT_REF,
   scramVerifier,
   setBackupVerifier,
 } from '../../src/backup-login';
@@ -73,16 +72,27 @@ describe("the backup login's password", () => {
     expect(() => scramVerifier('pass word')).toThrow('printable ASCII');
   });
 
-  it("builds only the production project's Mumbai session pooler address", () => {
-    expect(poolerAddress('app_backup', 'aws-1-ap-south-1.pooler.supabase.com', 'a/b:c@d')).toBe(
-      `postgresql://app_backup.${PRODUCTION_PROJECT_REF}:a%2Fb%3Ac%40d@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
+  it("builds only the named project's Mumbai session pooler address", () => {
+    // The project is the caller's (the owner names production's); no file names it.
+    const ref = 'abcdefghijklmnopqrst';
+    expect(
+      poolerAddress('app_backup', 'aws-1-ap-south-1.pooler.supabase.com', 'a/b:c@d', ref),
+    ).toBe(
+      `postgresql://app_backup.${ref}:a%2Fb%3Ac%40d@aws-1-ap-south-1.pooler.supabase.com:5432/postgres`,
     );
     for (const host of [
-      `db.${PRODUCTION_PROJECT_REF}.supabase.co`,
+      `db.${ref}.supabase.co`,
       'aws-1-us-east-1.pooler.supabase.com',
       'aws-1-ap-south-1.pooler.supabase.com.example.in',
     ]) {
-      expect(() => poolerAddress('app_backup', host, 'value')).toThrow('session pooler in Mumbai');
+      expect(() => poolerAddress('app_backup', host, 'value', ref)).toThrow(
+        'session pooler in Mumbai',
+      );
+    }
+    for (const other of ['', 'abc', 'ABCDEFGHIJKLMNOPQRST', `${ref}x`, 'abcdefghij@lmnopqrst']) {
+      expect(() =>
+        poolerAddress('app_backup', 'aws-1-ap-south-1.pooler.supabase.com', 'value', other),
+      ).toThrow('not a Supabase project ref');
     }
   });
 });

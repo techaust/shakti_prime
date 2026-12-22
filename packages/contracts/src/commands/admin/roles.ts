@@ -29,7 +29,7 @@ export const SetRolePermissionsInput = z
       .array(RoleGrantInput)
       .max(PERMISSION_KEYS.length)
       .refine((rows) => new Set(rows.map((r) => r.permission)).size === rows.length, {
-        message: 'one scope per permission',
+        error: 'one scope per permission',
       }),
     /**
      * The fingerprint of the grant set the editor read (`RoleGrantsDto.version`): a save is

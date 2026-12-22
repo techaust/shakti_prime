@@ -5,8 +5,9 @@ import * as SecureStore from 'expo-secure-store';
  * What the app keeps between launches, all in expo-secure-store, which seals each value with a key
  * held in the Android Keystore (docs/07-security.md §2): the refresh token, the installation's id
  * (a random UUID from expo-crypto), the PIN as a salted SHA-256 and its wrong tries, and the
- * person's name and email for the screens while offline. The access token lives in memory only,
- * and nothing is kept in the app's plain storage.
+ * person's name and email for the screens while offline, and (F5) the oldest and newest app
+ * versions the office named last, so the update gate holds after a restart with no network. The
+ * access token lives in memory only, and nothing is kept in the app's plain storage.
  */
 const KEYS = {
   refreshToken: 'shakti.refresh_token',
@@ -14,7 +15,23 @@ const KEYS = {
   pin: 'shakti.pin',
   pinTries: 'shakti.pin_tries',
   person: 'shakti.person',
+  // F5: the signed-in person's id, so an alert for someone else opens Today.
+  userId: 'shakti.user_id',
+  // F5: the phone's alert token the office last accepted, so it is sent only when it changes.
+  alertToken: 'shakti.alert_token',
+  // F5: the versions the office named last; kept across a sign-out, since they are the app's.
+  minimumVersion: 'shakti.minimum_version',
+  latestVersion: 'shakti.latest_version',
 } as const;
+
+/**
+ * F5: the oldest app version the office accepts, as last known: from `/me` (`known`), or a bound
+ * just above this app's version from an `app_update_required` answer that named none.
+ */
+export interface KeptMinimum {
+  version: string;
+  known: boolean;
+}
 
 /** Readable only while the phone is unlocked, and never copied to another phone by a backup. */
 const OPTIONS: SecureStore.SecureStoreOptions = {
@@ -93,13 +110,44 @@ export const tokenStore = {
     }
   },
   savePerson: (person: StoredPerson) => set(KEYS.person, JSON.stringify(person)),
-  /** Signs the phone out: every value but the installation's id is removed. */
+  /** F5: the signed-in person's id, as the sign-in answered it. */
+  userId: () => get(KEYS.userId),
+  saveUserId: (userId: string) => set(KEYS.userId, userId),
+  /** F5: the alert token the office last accepted for this phone, or null. */
+  sentAlertToken: () => get(KEYS.alertToken),
+  saveSentAlertToken: (token: string) => set(KEYS.alertToken, token),
+  /** F5: the office was told this phone has no alerts token (the permission was taken back). */
+  forgetSentAlertToken: () => remove(KEYS.alertToken),
+  /** F5: the oldest version the office accepts, as last known, or null before any answer. */
+  async keptMinimum(): Promise<KeptMinimum | null> {
+    const raw = await get(KEYS.minimumVersion);
+    if (raw === null) return null;
+    try {
+      const value = JSON.parse(raw) as Partial<KeptMinimum>;
+      return typeof value.version === 'string' && typeof value.known === 'boolean'
+        ? { version: value.version, known: value.known }
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  saveMinimum: (minimum: KeptMinimum) => set(KEYS.minimumVersion, JSON.stringify(minimum)),
+  /** F5: the newest version on the Play Store, as `/me` named it last. */
+  latestVersion: () => get(KEYS.latestVersion),
+  saveLatestVersion: (version: string) => set(KEYS.latestVersion, version),
+  /**
+   * Signs the phone out: every value but the installation's id is removed, and (F5) the versions,
+   * which are the app's, not the person's.
+   */
   async clear(): Promise<void> {
     await Promise.all([
       remove(KEYS.refreshToken),
       remove(KEYS.pin),
       remove(KEYS.pinTries),
       remove(KEYS.person),
+      remove(KEYS.userId),
+      // F5: signed out, the office keeps no token for the phone; the next person sends theirs.
+      remove(KEYS.alertToken),
     ]);
   },
 };

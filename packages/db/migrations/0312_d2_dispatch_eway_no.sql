@@ -1,0 +1,1 @@
+CREATE INDEX "eway_bills_entity_ewb_idx" ON "eway_bills" USING btree ("entity_id","ewb_no");

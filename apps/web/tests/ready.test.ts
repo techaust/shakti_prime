@@ -26,6 +26,7 @@ const ALL_OK: ReadyChecks = {
   key_value: 'ok',
   config: 'ok',
   outbox: 'ok',
+  realtime_policies: 'ok',
 };
 
 /** An address no other test used, so the per-address cap never carries over between tests. */
@@ -61,11 +62,13 @@ describe('GET /api/v1/health/ready', () => {
 
   it("answers with the platform's request id over the caller's, as every route and action does", async () => {
     const response = await ready({
-      'x-vercel-id': 'bom1::ready-1',
+      'x-amz-cf-id': 'ready1n4XV6Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
       'x-request-id': 'chosen-by-caller',
       'x-forwarded-for': address(),
     });
-    expect(response.headers.get('x-request-id')).toBe('bom1::ready-1');
+    expect(response.headers.get('x-request-id')).toBe(
+      'ready1n4XV6Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
+    );
   });
 
   it('answers 503 naming no dependency, and logs which one is down with the request id', async () => {
@@ -128,6 +131,23 @@ describe('GET /api/v1/health/ready', () => {
   });
 });
 
+describe('the Realtime channel policies check (SR1-L12)', () => {
+  it('is ok where the spike-only send policy is absent, as on every database without Realtime', async () => {
+    expect((await readiness.checkReadiness()).realtime_policies).toBe('ok');
+  });
+
+  it('turns readiness down, naming no check, when the spike-only send policy is found', async () => {
+    vi.spyOn(readiness, 'checkReadiness').mockResolvedValue({
+      ...ALL_OK,
+      realtime_policies: 'down',
+    });
+    vi.spyOn(logger, 'log').mockImplementation(() => undefined);
+    const response = await ready({ 'x-forwarded-for': address() });
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain('realtime');
+  });
+});
+
 describe('the reader check (audit 2026-10, OPS-9)', () => {
   it("asks the queries' own pool when it is set, and is ok when the queries read on app_user", async () => {
     expect(process.env.DATABASE_URL_READER).toBeTruthy();
@@ -141,7 +161,7 @@ describe('the reader check (audit 2026-10, OPS-9)', () => {
     }
   });
 
-  it('is down when the reader refuses its password, as after a rotation that missed Vercel', async () => {
+  it('is down when the reader refuses its password, as after a rotation that missed the hosted environment', async () => {
     const url = new URL(process.env.DATABASE_URL_READER ?? '');
     url.password = 'not-the-reader-password';
     await closeDb();

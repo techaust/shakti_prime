@@ -171,7 +171,10 @@ const MINUTE = '[0-5]\\d';
 const CLOCK = `${HOUR}:${MINUTE}(?::${MINUTE}(?:\\.\\d{1,6})?)?(?: ?(?:[+-]\\d{2}(?::?\\d{2})?|Z))?(?: ?[aApP]\\.?[mM]\\.?)?`;
 const TIME = `(?:${CLOCK}|${HOUR}\\.${MINUTE})`;
 const DATE = `(?:${DAY}-${MONTH}-${YEAR}|${DAY}\\.${MONTH}\\.${YEAR}|${DAY}/${MONTH}/${YEAR}|${YEAR}-${MONTH}-${DAY}|${YEAR}/${MONTH}/${DAY})`;
-const DATE_TIME = `${DATE}(?:[ T]${CLOCK})?`;
+// A date and its time, joined by a space, a `T`, or a comma as people write it
+// (`26-12-2026, 12:45 pm`): read apart, their five groups can make twelve digits that pass the
+// Aadhaar check digit. The clock needs its colon, so a number after the comma is never a time.
+const DATE_TIME = `${DATE}(?:(?:, ?| |T)${CLOCK})?`;
 const RANGE = '(?: ?- ?| | to | till | until )';
 const DATES = new RegExp(
   `${ALONE_BEFORE}${DATE_TIME}(?:${RANGE}${DATE_TIME})?${ALONE_AFTER}`,

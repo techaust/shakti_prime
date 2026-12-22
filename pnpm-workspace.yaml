@@ -24,6 +24,12 @@ minimumReleaseAge: 1440
 
 auditConfig:
   ignoreGhsas:
+    # minimatch.escape() output (GHSA-c859-jr93-m5j4, moderate, >=7.4.0 <=11.0.7) has a patched
+    # release only in the 11.x line, which the override below gives our 11.x paths; the 9.x and
+    # 10.x copies reach us only through @expo/fingerprint (the field app's build-time fingerprint)
+    # and jest's coverage tooling (test-exclude), which match the repository's own globs and never
+    # escape outside input. Remove this entry when those lines have a patched release.
+    - GHSA-c859-jr93-m5j4
     # esbuild's development server (GHSA-67mh-4wv8-2f99) reaches us only through drizzle-kit,
     # a build tool linked from the workspace; it is never run as a server nor shipped (AUDIT M46).
     - GHSA-67mh-4wv8-2f99
@@ -61,17 +67,42 @@ auditConfig:
     # patterns, and no app code calls glob or passes outside input to one. Remove this entry when
     # jest, @livekit/throws-transformer and @sentry/bundler-plugins reach glob 14.0.6.
     - GHSA-qxr8-q827-836c
+    # glob (GHSA-c6wh-w8c3-cv3g, an absolute `ignore` pattern is skipped when the `root` or `cwd`
+    # path holds braces, every version to 14.0.5, patched only in 14.0.6) reaches us through the
+    # same build and test tools as the entry above, and through archiver on 7.x under exceljs,
+    # which never calls its glob; each walks the repository's own folders, whose paths hold no
+    # braces, and no app code calls glob or passes outside input to one. Remove this entry when
+    # every path reaches glob 14.0.6.
+    - GHSA-c6wh-w8c3-cv3g
+    # plist (GHSA-rwwr-mcmf-whxp, uncontrolled recursion in its binary property-list parser,
+    # patched only in 5.0.1) reaches us only through expo > @expo/config-plugins > xcode >
+    # simple-plist, which asks for plist 3.x; it edits the iOS project's own files at build time,
+    # the field app is built only for Android, and no app code parses a property list from
+    # outside. Remove this entry when simple-plist or xcode moves to plist 5.
+    - GHSA-rwwr-mcmf-whxp
+    # parse5 (GHSA-wp8c-jm64-5g84, a denial of service through an incorrect low-surrogate pair,
+    # >=7.0.0 <8.1.1) reaches us only through jsdom 26, the tests' browser environment under
+    # vitest, which asks for parse5 7.x; it parses the tests' own markup, never a page or input
+    # from outside, and nothing that ships uses it. Remove this entry when jsdom moves to parse5 8.
+    - GHSA-wp8c-jm64-5g84
 
 overrides:
   # exceljs pins uuid 8, below the fix for GHSA-w5hq-g745-h8pq; 11.x keeps the CommonJS build
   # exceljs requires, and exceljs calls only v4.
   'exceljs>uuid': ^11.1.1
+  # exceljs pins unzipper 0.10, below the fix for GHSA-2756-j7rr-9464 (Zip Slip in Extract); its
+  # streaming reader calls only Parse({ forceStream }), which 0.12 keeps, and the imports' and the
+  # salary sheet's tests read real workbooks through it.
+  'exceljs>unzipper': ^0.12.4
   # WatermelonDB 0.28.0 (the field app, ADR 0012) pins an @babel/runtime with GHSA-968p-4wvh-cqc8;
   # the patched 7.x line is a drop-in for its generated helpers.
   '@nozbe/watermelondb>@babel/runtime': ^7.28.6
   # source-map-js before 1.2.2 (GHSA-68fv-2mgg-jv7q) reaches us through postcss, vite and
   # magicast; 1.2.2 is the patch release of the same API.
   source-map-js: ^1.2.2
+  # minimatch 11.0.0 to 11.0.6 (GHSA-cf2h-pxjq-68xw, high) reaches us through @sentry/nextjs and
+  # typescript-eslint on 11.0.5; 11.0.7 and later are patch releases of the same API.
+  'minimatch@>=11.0.0 <11.0.7': ^11.0.7
   # cross-spawn before 7.1.0 (GHSA-ghv9-86vm-4v8m, critical: command injection on Windows when
   # spawning batch files) reaches us through the field app's Expo, Metro and jest tooling on 7.0.6;
   # 7.1.x is a minor release of the same API, inside every caller's range.

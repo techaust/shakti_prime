@@ -102,7 +102,7 @@ describe('app.customer_search_ids(): who may call it', () => {
   });
 
   it('refuses a caller who reads neither customers nor leads, and a connection with no request', async () => {
-    expect(await failure(found(principalFor('agent:sizing', [1]), WORD))).toMatch(
+    expect(await failure(found(principalFor('agent:orchestrator', [1]), WORD))).toMatch(
       /permission crm.account.read or crm.lead.read required/,
     );
     expect(await failure(withoutContext(call(WORD)))).toMatch(/permission/);

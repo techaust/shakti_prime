@@ -161,6 +161,14 @@ async function main(): Promise<void> {
   await explained('receipts list, first page (Inventory Manager)', manager, (ctx) =>
     listGoodsReceipts(ctx, { entityId: 1, limit: 50 }),
   );
+  const receipts = await asPrincipal(manager, (ctx) =>
+    listGoodsReceipts(ctx, { entityId: 1, limit: 50 }),
+  );
+  if (receipts.nextCursor !== null) {
+    await explained('receipts list, second page (Inventory Manager)', manager, (ctx) =>
+      listGoodsReceipts(ctx, { entityId: 1, limit: 50, cursor: receipts.nextCursor ?? '' }),
+    );
+  }
   await closeDb();
 }
 

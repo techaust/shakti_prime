@@ -160,6 +160,50 @@ describe('a spoken question', () => {
   });
 });
 
+describe('a spoken request (VC1)', () => {
+  it('is filed with the turn’s key and the session’s token, and a refusal keeps its reason', async () => {
+    const groupId = newId();
+    const seen: { key: string | null; body: unknown }[] = [];
+    const env = deps((_url, init) => {
+      seen.push({
+        key: new Headers(init?.headers).get('idempotency-key'),
+        body: JSON.parse(typeof init?.body === 'string' ? init.body : '') as unknown,
+      });
+      return Promise.resolve(
+        seen.length === 1
+          ? Response.json({ outcome: 'filed', groupId, choices: 1 })
+          : Response.json(
+              {
+                error: {
+                  code: 'forbidden',
+                  message: 'refused',
+                  requestId: newId(),
+                  details: { reason: 'voice_command_not_allowed' },
+                },
+              },
+              { status: 403 },
+            ),
+      );
+    });
+    const client = new BosClient(API, token(1), () => undefined, env.d);
+    const spoken = {
+      actionType: 'crm.opportunity.assign' as const,
+      lead: 'Ramesh',
+      person: 'self',
+    };
+    const key = newId();
+    expect(await client.command(spoken, key)).toEqual({ outcome: 'filed', groupId, choices: 1 });
+    expect(env.calls[0]?.url).toBe(`${API}/voice/command`);
+    expect(env.calls[0]?.auth).toBe(`Bearer ${token(1).token}`);
+    expect(seen[0]).toEqual({ key, body: spoken });
+    await expect(client.command(spoken, newId())).rejects.toMatchObject({
+      status: 403,
+      code: 'forbidden',
+      reason: 'voice_command_not_allowed',
+    });
+  });
+});
+
 describe('the worker’s own helpers', () => {
   it('reads drafts only as the contract shapes them, at most five', () => {
     const one = { type: 'faq', audience: 'customer', title: 'Subsidy', text: 'Subsidy milti hai.' };
@@ -180,6 +224,7 @@ describe('the worker’s own helpers', () => {
       prices: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
       paisePerUsd: 10_400,
       speechPaisePerMinute: 50,
+      command: { maxTokens: 600, historyTurns: 6 },
     });
     meter.addReply({
       inputTokens: 1_000,

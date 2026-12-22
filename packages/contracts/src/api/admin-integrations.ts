@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { CursorSchema, PageLimitSchema } from './common';
-import { TallyCompanyProblemSchema, TallyCompanySchema } from './connector';
+import { CursorSchema, PageLimitSchema, SemverSchema } from './common';
+import {
+  TallyCompanyProblemSchema,
+  TallyCompanySchema,
+  TallyUpdateProblemSchema,
+} from './connector';
 import { MessagingRefusalSchema } from './messaging';
 import { AgentNameSchema } from './worker-jobs';
 
@@ -131,7 +135,15 @@ export const ConnectorHealth = z
     entityId: EntityIdSchema,
     company: TallyCompanySchema,
     connectorVersion: z.string().nullable(),
+    /** TC4: the latest release published, null before the first. */
+    latestVersion: SemverSchema.nullable(),
+    /** TC4: the connector runs a version older than the latest release. */
     updateAvailable: z.boolean(),
+    /** TC4: the connector's last self-update that failed, as its heartbeat reports it. */
+    updateFailed: z
+      .object({ version: SemverSchema, problem: TallyUpdateProblemSchema, reportedAt: Instant })
+      .strict()
+      .nullable(),
     lastHeartbeatAt: Instant.nullable(),
     /** When the company's cursor last moved: its last batch. */
     lastBatchAt: Instant.nullable(),
@@ -204,9 +216,13 @@ export type AgentSpend = z.infer<typeof AgentSpend>;
  */
 export const DATABASE_JOBS = [
   'activities-partitions',
+  // AU1: the agents' run traces, kept 30 days.
+  'agent-run-traces-purge',
   'ask-conversations-purge',
   'audit-logs-detach',
   'audit-logs-partitions',
+  // AG3: the Chief of Staff's briefings, kept 90 days.
+  'chief-briefings-purge',
   'idempotency-keys-purge',
   'outbox-events-purge',
   'whatsapp-messages-partitions',
@@ -222,9 +238,11 @@ export type DatabaseJob = z.infer<typeof DatabaseJobSchema>;
  */
 export const DATABASE_JOB_EVERY_HOURS: Readonly<Record<DatabaseJob, number>> = {
   'activities-partitions': 31 * 24,
+  'agent-run-traces-purge': 24,
   'ask-conversations-purge': 24,
   'audit-logs-detach': 31 * 24,
   'audit-logs-partitions': 24,
+  'chief-briefings-purge': 24,
   'idempotency-keys-purge': 24,
   'outbox-events-purge': 24,
   'whatsapp-messages-partitions': 31 * 24,

@@ -34,7 +34,7 @@ export const ProjectStepSchema = z
       .array(StepKeySchema)
       .max(STEP_REQUIRES_MAX)
       .default([])
-      .refine((keys) => new Set(keys).size === keys.length, { message: 'each document once' }),
+      .refine((keys) => new Set(keys).size === keys.length, { error: 'each document once' }),
   })
   .strict();
 export type ProjectStep = z.infer<typeof ProjectStepSchema>;
@@ -45,7 +45,7 @@ export const ProjectStepsSchema = z
   .min(1)
   .max(PROJECT_STEPS_MAX)
   .refine((steps) => new Set(steps.map((s) => s.key)).size === steps.length, {
-    message: 'each step once',
+    error: 'each step once',
   });
 
 /** `projects.template.publish`: a new version of one company's checklist for a segment. */
@@ -143,7 +143,7 @@ export const AssignProjectInput = z
     assigneeIds: z
       .array(IdSchema)
       .max(PROJECT_ASSIGNEES_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'each person once' }),
+      .refine((ids) => new Set(ids).size === ids.length, { error: 'each person once' }),
   })
   .strict();
 export type AssignProjectInput = z.input<typeof AssignProjectInput>;

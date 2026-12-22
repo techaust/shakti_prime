@@ -439,8 +439,12 @@ describe('sync pull', () => {
     for (const p of projects) await age(p);
     const settled = await pullAll(manager);
     const quiet = await pullAll(manager, settled.cursor);
+    // The project's own collections: the company's reference data and offices (F4) are other
+    // suites' to change while this one runs.
     const projectRecords = (changes: readonly SyncChange[]) =>
-      changes.filter((c) => c.collection !== 'reference').map((c) => c.id);
+      changes
+        .filter((c) => ['projects', 'project_milestones', 'customer_sites'].includes(c.collection))
+        .map((c) => c.id);
     expect(projectRecords(quiet.changes)).toEqual([]);
 
     // The office completes a step: the project and its steps come again.
@@ -518,6 +522,29 @@ describe('sync pull', () => {
 });
 
 describe('sync push', () => {
+  it('answers 415 to a body that does not say it is JSON, and applies nothing (SR1-L9)', async () => {
+    const engineer = await phone('field_engineer');
+    const project = await makeProject({ assignees: [engineer.principal.id] });
+    const response = await syncPushRoute(
+      new Request(`${ISSUER}/api/v1/sync/push`, {
+        method: 'POST',
+        headers: headers(engineer, {
+          'content-type': 'text/plain',
+          'idempotency-key': crypto.randomUUID(),
+        }),
+        body: JSON.stringify({ commands: [completeStep(project, 0)] }),
+      }),
+      deps(),
+    );
+    expect(response.status).toBe(415);
+    expect(response.headers.get('content-disposition')).toBe('attachment');
+    expect(ErrorEnvelope.parse(await response.json()).error).toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'content_type_not_json' },
+    });
+    expect(await stepStates(project)).toEqual(['open', 'open', 'open']);
+  });
+
   it('applies commands in order, and replays a batch sent again after a lost answer', async () => {
     const engineer = await phone('field_engineer');
     const project = await makeProject({ assignees: [engineer.principal.id] });

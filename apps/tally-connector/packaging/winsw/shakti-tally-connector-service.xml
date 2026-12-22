@@ -5,12 +5,16 @@
   window with `shakti-tally-connector-service.exe install /p`, which asks for the service's own
   Windows account (a local account that is not an administrator); run the connector's setup once
   under that same account, so the sealed settings open for the service (apps/tally-connector/README.md).
+  The connector itself runs from the service's own folder under ProgramData, where it can replace
+  itself with a signed release and keep the last good version beside it (TC4); this file and WinSW
+  stay in Program Files, which the service's account cannot change. A new version starts when the
+  connector ends with exit code 75, through the restarts below.
 -->
 <service>
   <id>ShaktiTallyConnector</id>
   <name>Shakti Tally Connector</name>
   <description>Reads Tally and sends its vouchers to Shakti Prime. It never changes Tally.</description>
-  <executable>%BASE%\shakti-tally-connector.exe</executable>
+  <executable>%ProgramData%\ShaktiTallyConnector\bin\shakti-tally-connector.exe</executable>
   <arguments>run</arguments>
   <workingdirectory>%BASE%</workingdirectory>
   <env name="TALLY_URL" value="http://localhost:9000" />

@@ -1,8 +1,8 @@
 // The options every write of the load seed runs with, and the import's batches. The seed never
 // publishes the outbox: no command it runs carries `onCommitted` (the nudge that would run a
-// publisher in this process, `apps/web/src/workers/outbox.ts`), so against staging every event it
-// writes waits for staging's own publisher, and none of staging's other events is claimed here
-// (review finding 2). `options.test.mjs` holds the seed to that.
+// publisher in this process, `apps/web/src/workers/outbox.ts`), so against a hosted site every
+// event it writes waits for that site's own publisher, and none of its other events is claimed
+// here (review finding 2). `options.test.mjs` holds the seed to that.
 
 /** What the audit rows record as the device of the seed's changes, as the demo loader does. */
 export const LOAD_CLIENT = { ip: null, device: 'tools/load/seed' } as const;

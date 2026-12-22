@@ -10,6 +10,7 @@ export {
   type SelectProps,
 } from './input';
 export { DateInput, type DateInputProps } from './date-input';
+export { PasswordInput, type PasswordInputProps } from './password-input';
 export { formatDmy, maskDmy, parseDmy } from './date';
 export { StatusBadge, statusBadgeVariants, type StatusTone } from './status-badge';
 export { Skeleton } from './skeleton';

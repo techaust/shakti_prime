@@ -2,12 +2,23 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import type { VoiceCommandDto } from '@shakti/contracts';
+import { withCommands } from './voice-commands';
 import { dayMinutesLeft, VoiceScreen } from './voice-screen';
 
 vi.mock('../../actions/playbook', () => ({ draftDirective: vi.fn() }));
-vi.mock('../../actions/voice', () => ({ readVoiceToday: vi.fn() }));
+vi.mock('../../actions/voice', () => ({
+  readVoiceToday: vi.fn(),
+  readVoiceCommands: vi.fn(),
+  confirmVoiceCommand: vi.fn(),
+  discardVoiceCommand: vi.fn(),
+}));
 
-function render(setUp: boolean, minutesLeft = 30): string {
+function render(
+  setUp: boolean,
+  minutesLeft = 30,
+  openCommands: readonly VoiceCommandDto[] = [],
+): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en}>
       <VoiceScreen
@@ -15,6 +26,7 @@ function render(setUp: boolean, minutesLeft = 30): string {
         minutesLeft={minutesLeft}
         sessionMaxMinutes={Math.min(15, minutesLeft)}
         companies={[{ id: 1, name: 'Shakti Supreme' }]}
+        openCommands={openCommands}
       />
     </NextIntlClientProvider>,
   );
@@ -51,5 +63,77 @@ describe('/voice during a talk', () => {
     expect(dayMinutesLeft({ dayMinutesAtStart: 30, talkMinutes: 15, minutesLeft: 0 })).toBe(15);
     // The last 4 minutes of the day, used up.
     expect(dayMinutesLeft({ dayMinutesAtStart: 4, talkMinutes: 4, minutesLeft: 0 })).toBe(0);
+  });
+});
+
+/** A proposal as `listVoiceCommands` answers it. */
+function proposal(over: Partial<VoiceCommandDto> = {}): VoiceCommandDto {
+  return {
+    id: '01a00000-0000-7000-8000-000000000001',
+    groupId: '01a00000-0000-7000-8000-0000000000a1',
+    entityId: 1,
+    actionType: 'crm.task.create',
+    state: 'proposed',
+    expired: false,
+    expiresAt: '2026-12-01T04:45:00.000Z',
+    createdAt: '2026-12-01T04:30:00.000Z',
+    opportunityId: '01a00000-0000-7000-8000-0000000000b1',
+    customerName: 'Ramesh Patel',
+    village: 'Sikar',
+    personName: 'Suresh Kumar',
+    forSelf: false,
+    taskKind: 'callback',
+    dueAt: '2026-12-02T04:30:00.000Z',
+    title: null,
+    ...over,
+  };
+}
+
+describe('/voice in Command mode (VC1)', () => {
+  it('offers Command beside Ask and Teach', () => {
+    const html = render(true);
+    expect(html).toContain(en.voice.start.command);
+    expect(html).toMatch(/name="mode" value="command"/);
+  });
+
+  it('puts a proposal in words with the names read for the viewer, and its two buttons', () => {
+    const html = render(true, 30, [proposal()]);
+    expect(html).toContain(
+      'A callback for Suresh Kumar on Ramesh Patel&#x27;s lead in Sikar, Wednesday 2 December at 10:00.',
+    );
+    expect(html).toContain('>Confirm<');
+    expect(html).toContain('>Discard<');
+  });
+
+  it('offers a choice between readings, and says when one expired or was decided', () => {
+    const two = render(true, 30, [
+      proposal(),
+      proposal({ id: '01a00000-0000-7000-8000-000000000002', customerName: 'Ramesh Pal' }),
+    ]);
+    expect(two).toContain(en.voice.command.choose);
+    expect(two.match(/name="voice-command-[^"]*"/g)).toHaveLength(2);
+    expect(render(true, 30, [proposal({ expired: true })])).toContain(en.voice.command.expired);
+    expect(render(true, 30, [proposal({ state: 'confirmed' })])).toContain(
+      en.voice.command.confirmed,
+    );
+    const mine = render(true, 30, [
+      proposal({
+        actionType: 'crm.opportunity.assign',
+        forSelf: true,
+        taskKind: null,
+        dueAt: null,
+      }),
+    ]);
+    expect(mine).toContain('Give Ramesh Patel&#x27;s lead in Sikar to you.');
+  });
+
+  it('takes a group read again in place of its earlier readings', () => {
+    const old = proposal();
+    const other = proposal({
+      id: '01a00000-0000-7000-8000-000000000009',
+      groupId: '01a00000-0000-7000-8000-0000000000a9',
+    });
+    const fresh = { ...old, state: 'discarded' as const };
+    expect(withCommands([old, other], [fresh])).toEqual([fresh, other]);
   });
 });

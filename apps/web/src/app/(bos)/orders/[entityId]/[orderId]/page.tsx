@@ -7,10 +7,14 @@ import { notFound } from 'next/navigation';
 import { getOrderReminders } from '../../../../../actions/collections';
 import { getOrderPayments } from '../../../../../actions/finance';
 import type { ReactNode } from 'react';
+import { listOrderDispatches } from '../../../../../actions/dispatch';
 import { listHubs } from '../../../../../actions/inventory';
 import { getOrderLoans } from '../../../../../actions/loans';
 import { getOrder } from '../../../../../actions/orders';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
+import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
+import { listSurplusSuggestions } from '../../../../../actions/returns';
+import { OrderReturns } from '../../../../../components/returns/order-returns';
 import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
 import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
@@ -63,18 +67,40 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
   // caller who may not read the customer's loans sees the order without the Loan tab; a caller
   // without finance.read sees it without the Payments tab, and the Payments tab's own failure is
   // shown in its place.
-  const [order, loans, availability, reservations, hubs, payments, reminders] = await Promise.all([
-    getOrder({ entityId, orderId }),
-    getOrderLoans({ entityId, orderId }),
-    // H2: each line's availability, and the holds for a reader of stock.
-    getLineAvailability({ entityId, kind: 'order', id: orderId }),
-    readsStock ? listReservations({ entityId, orderId }) : undefined,
-    canAdjust ? listHubs({}) : undefined,
-    getOrderPayments({ entityId, orderId }),
-    // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
-    getOrderReminders({ entityId, orderId }),
-  ]);
+  // D2: the order's Dispatch tab, for whoever reads its stock or dispatches it.
+  const canDispatch = hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
+  const [order, loans, availability, reservations, hubs, payments, reminders, dispatches] =
+    await Promise.all([
+      getOrder({ entityId, orderId }),
+      getOrderLoans({ entityId, orderId }),
+      // H2: each line's availability, and the holds for a reader of stock.
+      getLineAvailability({ entityId, kind: 'order', id: orderId }),
+      readsStock ? listReservations({ entityId, orderId }) : undefined,
+      canAdjust ? listHubs({}) : undefined,
+      getOrderPayments({ entityId, orderId }),
+      // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
+      getOrderReminders({ entityId, orderId }),
+      readsStock || canDispatch
+        ? listOrderDispatches({ entityId, salesOrderId: orderId })
+        : undefined,
+    ]);
   if (!order.ok && ['order_missing', 'forbidden'].includes(order.error)) notFound();
+  // R2: the leftover stock of the order's items, for a reader of stock on an order past its draft.
+  const orderItems: [string, string][] = order.ok
+    ? order.data.lines.flatMap((l): [string, string][] =>
+        l.itemId === null ? [] : [[l.itemId, l.description]],
+      )
+    : [];
+  const leftovers =
+    readsStock &&
+    order.ok &&
+    !['draft', 'cancelled'].includes(order.data.state) &&
+    orderItems.length > 0
+      ? await listSurplusSuggestions({
+          entityId,
+          itemIds: [...new Set(orderItems.map(([itemId]) => itemId))],
+        })
+      : undefined;
   const t = await getTranslations('orders');
   // J1: the order's project, or Start project for a manager when a confirmed order has none.
   let projectPart: ReactNode;
@@ -117,6 +143,23 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       }
       project={projectPart}
     >
+      {dispatches?.ok === true && order.data.state !== 'draft' ? (
+        <OrderDispatches
+          entityId={entityId}
+          salesOrderId={orderId}
+          data={dispatches.data}
+          canDispatch={canDispatch}
+        />
+      ) : null}
+      {dispatches?.ok === true && order.data.state !== 'draft' ? (
+        <OrderReturns
+          entityId={entityId}
+          dispatches={dispatches.data.dispatches}
+          canReturn={canAdjust}
+          suggestions={leftovers?.ok === true ? leftovers.data : undefined}
+          itemNames={Object.fromEntries(orderItems)}
+        />
+      ) : null}
       {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}
       {payments.ok ? (
         <OrderPaymentsPanel initial={payments.data} />

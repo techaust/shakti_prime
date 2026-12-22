@@ -43,6 +43,13 @@ export async function ensureFieldPhones(
 ): Promise<void> {
   await asMigrator(async (m) => {
     await signedInPhone(m, snapshotCallerId, FIELD_PHONES.snapshot);
+    // G4: the snapshot phone's sync lines, at fixed times.
+    const { sync } = FIELD_PHONES.snapshot;
+    await m`update mobile_devices set last_synced_at = ${sync.lastSyncedAt}, sync_failures = 0,
+              sync_failing_since = null, photos_waiting = ${sync.photosWaiting},
+              oldest_photo_at = ${sync.oldestPhotoAt}, commands_waiting = ${sync.commandsWaiting},
+              status_reported_at = ${sync.lastSyncedAt}
+            where user_id = ${snapshotCallerId} and device_id = ${FIELD_PHONES.snapshot.deviceId}`;
     const now = new Date().toISOString();
     for (const project of PROJECTS) {
       await signedInPhone(m, owners[project], {

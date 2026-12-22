@@ -10,7 +10,13 @@ import {
 } from './http';
 import { romanOnly } from './roman-script';
 import { keyFrom, parseVendorJson } from './vendor-json';
-import { systemClock, type Clock, type ReplyModel, type ReplyUsage } from './ports';
+import {
+  systemClock,
+  type Clock,
+  type ReplyModel,
+  type ReplyToolCall,
+  type ReplyUsage,
+} from './ports';
 
 /** A sentence's end inside a reply: . ? ! or the danda, with more text after it. */
 const SENTENCE_END_ANY = /[.?!\u0964](?=\s)/u;
@@ -138,6 +144,16 @@ export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator
   }
 }
 
+/** A tool call's streamed input, parsed; undefined when it is not JSON (the caller refuses it). */
+function toolInput(json: string): unknown {
+  if (json.trim() === '') return {};
+  try {
+    return JSON.parse(json) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export function claudeReplyModel(
   config: ClaudeConfig,
   deps: HttpDeps = defaultHttpDeps(CLAUDE_TIMEOUT_MS),
@@ -157,11 +173,23 @@ export function claudeReplyModel(
         },
         body: JSON.stringify({
           model: config.model,
-          max_tokens: config.maxTokens,
+          max_tokens: options.maxTokens ?? config.maxTokens,
           stream: true,
           system,
           ...(config.thinking === undefined ? {} : { thinking: { type: config.thinking } }),
           output_config: { effort: config.effort },
+          // Strict tools, chosen by the model (`auto`): Sonnet 5.5 refuses a forced choice.
+          ...(options.tools === undefined || options.tools.length === 0
+            ? {}
+            : {
+                tools: options.tools.map((tool) => ({
+                  name: tool.name,
+                  description: tool.description,
+                  input_schema: tool.inputSchema,
+                  strict: true,
+                })),
+                tool_choice: { type: 'auto' },
+              }),
           messages: [
             ...(options.history ?? []).map((turn) => ({ role: turn.role, content: turn.text })),
             { role: 'user', content: userText },
@@ -183,6 +211,8 @@ export function claudeReplyModel(
       let firstSentenceMs: number | undefined;
       let firstSentence = '';
       let stopReason: string | undefined;
+      // Tool calls by their content block's index, their input as it streams in.
+      const calls = new Map<number, { name: string; json: string }>();
       // Where the sentences handed to `onSentence` end.
       let spoken = 0;
       const usage: ReplyUsage = {
@@ -209,8 +239,25 @@ export function claudeReplyModel(
           stopReason = asString(at(body, 'delta', 'stop_reason')) ?? stopReason;
           continue;
         }
+        if (sse.event === 'content_block_start') {
+          const body = parseVendorJson('anthropic', sse.data);
+          const block = asObject(at(body, 'content_block'));
+          const index = asNumber(at(body, 'index'));
+          if (block?.type === 'tool_use' && index !== undefined) {
+            const name = asString(block.name) ?? '';
+            if (calls.size === 0) options.onToolStart?.(name);
+            calls.set(index, { name, json: '' });
+          }
+          continue;
+        }
         if (sse.event !== 'content_block_delta') continue;
-        const delta = asObject(at(parseVendorJson('anthropic', sse.data), 'delta'));
+        const event = parseVendorJson('anthropic', sse.data);
+        const delta = asObject(at(event, 'delta'));
+        if (delta?.type === 'input_json_delta') {
+          const call = calls.get(asNumber(at(event, 'index')) ?? -1);
+          if (call !== undefined) call.json += asString(delta.partial_json) ?? '';
+          continue;
+        }
         if (delta?.type !== 'text_delta') continue;
         const piece = asString(delta.text) ?? '';
         if (piece === '') continue;
@@ -240,7 +287,11 @@ export function claudeReplyModel(
           vendorCode: 'refusal',
         });
       }
-      if (text.trim() === '') {
+      const toolCalls: ReplyToolCall[] = [...calls.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([, call]) => ({ name: call.name, input: toolInput(call.json) }));
+      // A reply is its words, its tool calls, or both; neither is no answer.
+      if (text.trim() === '' && toolCalls.length === 0) {
         throw new ProviderError('anthropic', 'invalid_response', { status: response.status });
       }
       // The prompt asks for Roman script; a reply in another script is refused here, as a
@@ -255,6 +306,7 @@ export function claudeReplyModel(
         firstSentence: firstSentence === '' ? text.trim() : firstSentence,
         totalMs,
         usage,
+        toolCalls,
       };
     },
   };

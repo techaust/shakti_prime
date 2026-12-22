@@ -174,7 +174,7 @@ test.describe('as the Inventory Manager of company 1, on the vendor the managers
     await quote.getByRole('button', { name: 'Save quote' }).click();
     await expect(quote).toBeHidden();
     await expect(
-      sheet.getByRole('button', { name: /^Open the quote for Solar cable 4 sq mm/ }),
+      sheet.getByRole('button', { name: /^Open quote for Solar cable 4 sq mm/ }),
     ).toBeVisible();
 
     await sheet

@@ -30,7 +30,7 @@ export const MergeCustomersInput = z
   })
   .strict()
   .refine((v) => v.keptAccountId !== v.mergedAccountId, {
-    message: 'a customer is not merged into itself',
+    error: 'a customer is not merged into itself',
     path: ['mergedAccountId'],
   });
 export type MergeCustomersInput = z.infer<typeof MergeCustomersInput>;
@@ -83,7 +83,7 @@ export const MergeLeadsInput = z
   })
   .strict()
   .refine((v) => v.keptOpportunityId !== v.mergedOpportunityId, {
-    message: 'a lead is not merged into itself',
+    error: 'a lead is not merged into itself',
     path: ['mergedOpportunityId'],
   });
 export type MergeLeadsInput = z.infer<typeof MergeLeadsInput>;
@@ -115,7 +115,7 @@ export const SuggestDuplicateInput = z
   .object({ entityId: EntityIdSchema, opportunityId: IdSchema, otherOpportunityId: IdSchema })
   .strict()
   .refine((v) => v.opportunityId !== v.otherOpportunityId, {
-    message: 'a lead is not a duplicate of itself',
+    error: 'a lead is not a duplicate of itself',
     path: ['otherOpportunityId'],
   });
 export type SuggestDuplicateInput = z.infer<typeof SuggestDuplicateInput>;

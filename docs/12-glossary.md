@@ -95,7 +95,7 @@ The words the documents, the code and the group use, each in one or two plain se
 | Run file | The file `docs/runs/phase1/<slice>.md` that holds one slice's brief, builder reports, review findings and integration notes, and is where its state and next step are recorded (`docs/runs/phase1/readme.md`). |
 | Slice | A vertical piece of a phase, from contract and schema to screen and tests, built on its own branch and merged by one pull request (`docs/03-roadmap-appendix/phase1.md` §3). |
 | Spike | A short, measured experiment that answers one technical question before the build relies on it; each has its note in `docs/04-architecture-appendix/`. |
-| Standing go-ahead | The owner's standing permission for the hosted steps after a green merge: migrate dev then staging, redeploy, check health and readiness, and the few settings listed in `docs/11-decisions.md`. Anything else on a hosted service asks the owner first. |
+| Standing go-ahead | The owner's standing permission for hosted steps after a green merge. None is in force: nothing is deployed, and everything hosted asks the owner first (`docs/11-decisions.md`, 17-12-2026). |
 | Wave | A tier of slices that depend only on earlier waves, so the slices of one wave can be built side by side. |
 | Worktree | A second working copy of the repository (`git worktree`), where one slice is built on its own branch beside the others. |
 

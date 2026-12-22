@@ -7,8 +7,8 @@
 | Runs on | cloud, beside M1 and the database follow-ups (owner, 12-10-2026: all pending Phase 0–1 work at once), heavy commands through the VM's lock |
 | Tier | B (tooling and tests, no schema): build Opus 5.5 medium, review Opus 5.5 high |
 | Usage | no reading posted at the start; the owner said to proceed (12-10-2026) |
-| State | integrating: every check passed; pull request opened (12-10-2026) |
-| Next step | merge on green |
+| State | merged (#167) on 13-10-2026 |
+| Next step | none |
 
 ## Brief
 Open follow-ups from [STATUS](../../10-status.md#open-follow-ups) on the scripts and on tests that fail by order or time. No migration, no product behaviour change.

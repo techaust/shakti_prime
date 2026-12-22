@@ -52,5 +52,10 @@ export function voiceDispatchModel(): VoiceModelDispatch {
     },
     paisePerUsd: AGENT_DEFAULTS.paisePerUsd,
     speechPaisePerMinute: AGENT_DEFAULTS.voice.speechPaisePerMinute,
+    // VC1 Command mode: a tool turn's answer and the earlier turns its model reads.
+    command: {
+      maxTokens: AGENT_DEFAULTS.voice.command.maxTokens,
+      historyTurns: AGENT_DEFAULTS.voice.command.historyTurns,
+    },
   };
 }

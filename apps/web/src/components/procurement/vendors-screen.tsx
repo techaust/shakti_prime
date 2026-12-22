@@ -135,6 +135,7 @@ export function VendorsScreen({
       city: vendor.address.city ?? null,
       paymentTermsDays: vendor.paymentTermsDays,
       leadTimeDays: vendor.leadTimeDays,
+      kind: vendor.kind,
       isActive: vendor.isActive,
       itemCount,
     };

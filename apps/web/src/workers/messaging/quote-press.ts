@@ -149,7 +149,7 @@ async function acceptPressed(
   if (!open(subject, deps.now())) {
     return quoteNoLongerOpen(chat, quoteId, subject.ref, noticeEventId, deps);
   }
-  if (!needsAcceptanceCode(subject.grandTotal)) {
+  if (subject.grandTotal !== null && !needsAcceptanceCode(subject.grandTotal)) {
     return accept(chat, quoteId, subject.ref, 'whatsapp_reply', noticeEventId, deps);
   }
   // From the code's value: the code first, once while it is valid (a second press, or a double
@@ -224,7 +224,8 @@ export async function handleCodeReply(
 interface QuoteNow {
   accountId: string;
   ref: string;
-  grandTotal: string;
+  /** A quote always has its total; the subject's type leaves it null only for a dispatch (D2). */
+  grandTotal: string | null;
   validUntil: Date | null;
   state: string;
 }

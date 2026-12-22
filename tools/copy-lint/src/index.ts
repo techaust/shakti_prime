@@ -2,11 +2,20 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkCatalogues, checkString, flatten, type Issue, type LengthLimit } from './rules';
+import {
+  checkCatalogues,
+  checkMarkdown,
+  checkString,
+  flatten,
+  type Issue,
+  type LengthLimit,
+} from './rules';
 
 interface Config {
   catalogues: { dir: string; locales: string[] }[];
   templateDirs: string[];
+  /** HP1: folders of help files in Markdown, every `.md` file in them and their subfolders. */
+  markdownDirs: string[];
   limits: LengthLimit[];
 }
 
@@ -18,12 +27,12 @@ function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
-function* jsonFiles(dir: string): Generator<string> {
+function* filesEnding(dir: string, ending: string): Generator<string> {
   if (!existsSync(dir)) return;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) yield* jsonFiles(full);
-    else if (entry.name.endsWith('.json')) yield full;
+    if (entry.isDirectory()) yield* filesEnding(full, ending);
+    else if (entry.name.endsWith(ending)) yield full;
   }
 }
 
@@ -57,11 +66,26 @@ for (const templateDir of config.templateDirs) {
     });
     continue;
   }
-  for (const file of jsonFiles(join(repoRoot, templateDir))) {
+  for (const file of filesEnding(join(repoRoot, templateDir), '.json')) {
     for (const [key, value] of flatten(readJson(file))) {
       for (const issue of checkString(key, value, 'template', config.limits)) {
         findings.push({ file: relative(repoRoot, file), issue });
       }
+    }
+  }
+}
+
+for (const markdownDir of config.markdownDirs) {
+  if (!existsSync(join(repoRoot, markdownDir))) {
+    findings.push({
+      file: markdownDir,
+      issue: { key: '*', locale: '*', reason: 'configured help folder is missing' },
+    });
+    continue;
+  }
+  for (const file of filesEnding(join(repoRoot, markdownDir), '.md')) {
+    for (const issue of checkMarkdown(readFileSync(file, 'utf8'))) {
+      findings.push({ file: relative(repoRoot, file), issue });
     }
   }
 }
@@ -73,4 +97,4 @@ if (findings.length > 0) {
   console.error(`copy-lint: ${findings.length} issue(s)`);
   process.exit(1);
 }
-console.log('copy-lint: catalogues and templates are clean');
+console.log('copy-lint: catalogues, templates and help files are clean');

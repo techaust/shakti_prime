@@ -10,6 +10,7 @@ import {
 } from '@shakti/contracts';
 import {
   asMigrator,
+  asOutboxPublisher,
   asPrincipal,
   closeDb,
   createTestTeam,
@@ -612,6 +613,66 @@ describe('projects.slot.confirm, .move and .cancel', () => {
       code: 'conflict',
       reason: 'schedule_slot_transition_not_allowed',
     });
+  });
+
+  it('cancels a confirmed visit: who confirmed it and when leave the visit for its audit row', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const confirmed = await run<ScheduleSlotDto>(manager, confirmSlot, {
+      entityId: E,
+      slotId: slot.id,
+    });
+    const cancelled = await run<ScheduleSlotDto>(manager, cancelSlot, {
+      entityId: E,
+      slotId: slot.id,
+      reason: 'customer away',
+    });
+    expect(cancelled).toMatchObject({
+      state: 'cancelled',
+      cancelReason: 'customer away',
+      confirmedAt: null,
+      confirmedBy: null,
+    });
+    const [row] = await asMigrator(
+      (m) => m<{ before: Record<string, unknown> | null; after: Record<string, unknown> | null }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where aggregate_id = ${slot.id} and command = 'projects.slot.cancel'`,
+    );
+    expect(row).toEqual({
+      before: {
+        slotState: 'confirmed',
+        confirmedAt: confirmed.confirmedAt,
+        confirmedById: manager.id,
+      },
+      after: { slotState: 'cancelled', cancelReason: 'customer away' },
+    });
+    // A proposed visit's cancel records no confirmation it never had.
+    const proposed = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '13:00', '14:00'),
+    );
+    await run(manager, cancelSlot, { entityId: E, slotId: proposed.id, reason: 'customer away' });
+    expect(
+      await asMigrator(
+        (m) => m<{ before: Record<string, unknown> | null }[]>`
+          select before_json as before from audit_logs
+           where aggregate_id = ${proposed.id} and command = 'projects.slot.cancel'`,
+      ),
+    ).toEqual([{ before: { slotState: 'proposed' } }]);
+    // F5: the confirmed visit's people are told it is off (ids only); a proposed one tells no one.
+    const cancels = (id: string) =>
+      asOutboxPublisher(
+        (p) => p<{ payload: unknown }[]>`select payload_json as payload from outbox_events
+          where aggregate_id = ${id} and type = 'projects.visit.cancelled'`,
+      );
+    expect(await cancels(slot.id)).toEqual([{ payload: { projectId: project.projectId, v: 1 } }]);
+    expect(await cancels(proposed.id)).toEqual([]);
   });
 });
 

@@ -22,15 +22,15 @@ describe('GET /api/v1/health', () => {
     expect(time).toBeLessThanOrEqual(after);
   });
 
-  it('names the commit Vercel built the deployment from, which a release compares', async () => {
+  it('names the commit the release built the deployment from, which a release compares', async () => {
     const sha = '485a43eb0c1f6d2e9b7a3c5d8e1f2a4b6c9d0e7f';
-    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', sha);
+    vi.stubEnv('BOS_COMMIT_SHA', sha);
     expect(HealthResponse.parse(await GET().json()).commit).toBe(sha);
   });
 
-  it('names no commit off Vercel, or for a value that is not a full commit', async () => {
-    for (const value of ['', '485a43e', 'not a commit', 'A'.repeat(40)]) {
-      vi.stubEnv('VERCEL_GIT_COMMIT_SHA', value);
+  it('names no commit for a build made without one, or for a value that is not a full commit', async () => {
+    for (const value of ['', '485a43e', 'not a commit', 'A'.repeat(40), `${'a'.repeat(40)}\n`]) {
+      vi.stubEnv('BOS_COMMIT_SHA', value);
       expect(HealthResponse.parse(await GET().json()).commit).toBeNull();
     }
   });

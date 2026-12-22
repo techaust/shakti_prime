@@ -1,0 +1,61 @@
+{
+  "at": "2026-12-05T07:12:57.980Z",
+  "machine": {
+    "processors": 4,
+    "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memoryGb": 16
+  },
+  "target": "next start on this machine",
+  "pull": {
+    "rounds": 20,
+    "collections": {
+      "reference": 29,
+      "projects": 15,
+      "project_milestones": 75,
+      "customer_sites": 15,
+      "schedule_slots": 28,
+      "checklists": 1,
+      "surveys": 12,
+      "material_issues": 4
+    },
+    "full": {
+      "pages": 1,
+      "changes": 179,
+      "rawBytes": 67633,
+      "gzipBytes": 4790
+    },
+    "fullMs": {
+      "n": 20,
+      "p50": 96.1,
+      "p95": 123,
+      "p99": 137.4,
+      "min": 84.8,
+      "max": 137.4
+    },
+    "fullPageMs": {
+      "n": 20,
+      "p50": 94.4,
+      "p95": 121.8,
+      "p99": 135.7,
+      "min": 83.5,
+      "max": 135.7
+    },
+    "incremental": {
+      "pages": 1,
+      "changes": 9,
+      "rawBytes": 4042,
+      "gzipBytes": 744
+    },
+    "incrementalMs": {
+      "n": 20,
+      "p50": 81.7,
+      "p95": 93.5,
+      "p99": 95.9,
+      "min": 74,
+      "max": 95.9
+    },
+    "company": {
+      "projects": 20069
+    }
+  }
+}

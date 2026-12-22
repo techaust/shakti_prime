@@ -2,7 +2,7 @@
 name: doc-clerk
 description: Drafts the mechanical document updates of Shakti Prime BOS for the lead session: CHANGELOG lines from merged pull requests, the status page's tables, the run files' list, and fixes for links the link check reports. The lead checks the draft before it is committed; it never commits, pushes or opens a pull request.
 tools: Read, Edit, Write, Grep, Glob, Bash
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 omitClaudeMd: true
 ---

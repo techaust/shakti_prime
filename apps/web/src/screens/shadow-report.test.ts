@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { istDay } from './ist';
 import {
   agreementShare,
+  askedPeriodProblem,
+  dayParam,
   defaultShadowPeriod,
   periodProblem,
   sampleHref,
@@ -65,5 +67,27 @@ describe('the review sample’s address (G2 shadow pack)', () => {
         to: '2026-11-20',
       });
     }
+  });
+});
+
+describe('the period a G6 report’s form sends', () => {
+  it('takes a day only as YYYY-MM-DD', () => {
+    expect(dayParam('2025-07-07')).toBe('2025-07-07');
+    for (const value of ['', '07-07-2025', '2025-13-45', undefined, ['2025-07-07']]) {
+      expect(dayParam(value)).toBeUndefined();
+    }
+  });
+
+  it('finds nothing wrong without a period, or with one the report takes', () => {
+    expect(askedPeriodProblem({})).toBeUndefined();
+    expect(askedPeriodProblem({ company: '2' })).toBeUndefined();
+    expect(askedPeriodProblem({ from: '2025-07-07', to: '2025-07-13' })).toBeUndefined();
+  });
+
+  it('names a date left out or mistyped, an end before the start and a period too long', () => {
+    expect(askedPeriodProblem({ from: '', to: '2025-07-13' })).toBe('periodMissing');
+    expect(askedPeriodProblem({ from: '2025-07-07' })).toBe('periodMissing');
+    expect(askedPeriodProblem({ from: '2025-07-13', to: '2025-07-07' })).toBe('periodReversed');
+    expect(askedPeriodProblem({ from: '2025-01-01', to: '2025-12-31' })).toBe('periodTooLong');
   });
 });

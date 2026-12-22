@@ -20,7 +20,8 @@ export type SyncConflictReason =
  * - `state`: transitions are the server's; a move the record's state no longer allows is
  *   `state_changed`.
  * - `fields`: an edit merges field by field by `clientTime`; a field someone else changed on the
- *   server after the engineer did is `field_newer_on_server`, and the others apply.
+ *   server after the engineer did is `field_newer_on_server`, and the others apply; an edit the
+ *   record's state no longer allows (a survey submitted since) is `state_changed`.
  * - `stock`: a movement the stock cannot cover is `stock_short`.
  * - `none`: the collection takes no command (reference data).
  */
@@ -173,16 +174,21 @@ export type FailureAnswer =
 /**
  * The answer to a command that failed, by its collection's rule: a removed record first (any
  * collection), then the rule's own conflict, else a rejection with the error's code and reason.
+ * A reason the command names in `refusals` (F3) is always a rejection with that reason.
  */
 export function answerFailure(
   error: unknown,
   rule: ConflictRule,
   recordStillReadable: boolean,
+  refusals: readonly string[] = [],
 ): FailureAnswer {
   if (isRecordRemoved(error, recordStillReadable)) {
     return { status: 'conflict', reason: 'record_removed' };
   }
-  if (rule === 'state' && isStateChanged(error))
+  const ownRefusal = refusals.includes(reasonOf(error) ?? '');
+  // F3: a record whose edits merge by field may also have moved on in its state (a survey
+  // submitted since), which no edit may change.
+  if ((rule === 'state' || rule === 'fields') && !ownRefusal && isStateChanged(error))
     return { status: 'conflict', reason: 'state_changed' };
   if (rule === 'stock' && isStockShort(error)) return { status: 'conflict', reason: 'stock_short' };
   if (!isDomainError(error)) return { status: 'rejected', code: 'internal' };

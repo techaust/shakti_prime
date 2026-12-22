@@ -101,7 +101,7 @@ async function seedRun(row: {
                                         autonomy, state, edited, decided_by, decided_at,
                                         created_at, created_by)
              values (${id}, ${entityId}, ${runId}, ${row.agent}, ${row.actionType},
-                     ${m.json(action.input as never)}, ${autonomy}, ${action.state},
+                     ${m.json(action.input)}, ${autonomy}, ${action.state},
                      ${action.edited ?? false}, ${decided ? person.id : null},
                      ${decided ? row.at : null}, ${row.at}, ${AGENT_PRINCIPAL_IDS[row.agent]})`,
   );

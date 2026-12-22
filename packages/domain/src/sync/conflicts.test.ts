@@ -171,11 +171,29 @@ describe('the answer to a failed command', () => {
       reason: 'stock_short',
     });
     // A rule a collection does not follow is no conflict there.
-    expect(answerFailure(conflict('stock_insufficient'), 'fields', true)).toEqual({
+    expect(answerFailure(conflict('stock_insufficient'), 'state', true)).toEqual({
+      status: 'conflict',
+      reason: 'state_changed',
+    });
+    expect(answerFailure(conflict('stock_insufficient'), 'none', true)).toEqual({
       status: 'rejected',
       code: 'conflict',
       reason: 'stock_insufficient',
     });
+    // F3: an edit that merges by field, on a record whose state moved on (a survey submitted).
+    expect(answerFailure(conflict('survey_transition_not_allowed'), 'fields', true)).toEqual({
+      status: 'conflict',
+      reason: 'state_changed',
+    });
+    // F3: a command's own refusal keeps its reason, under either rule; another is a change of state.
+    for (const rule of ['state', 'fields'] as const) {
+      expect(
+        answerFailure(conflict('qc_checklist_changed'), rule, false, ['qc_checklist_changed']),
+      ).toEqual({ status: 'rejected', code: 'conflict', reason: 'qc_checklist_changed' });
+    }
+    expect(
+      answerFailure(conflict('qc_step_closed'), 'state', true, ['qc_checklist_changed']),
+    ).toEqual({ status: 'conflict', reason: 'state_changed' });
     expect(answerFailure(conflict('concurrent_change'), 'state', true)).toEqual({
       status: 'rejected',
       code: 'conflict',

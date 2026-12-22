@@ -1,0 +1,47 @@
+{
+  "ranAt": "2026-12-03T11:04:01.694Z",
+  "platform": "linux x64, Node v24.23.0",
+  "serials": 25,
+  "coldStart": {
+    "launchMs": 95,
+    "firstKitMs": 195
+  },
+  "inputs": {
+    "reportPdfBytes": 31691,
+    "smoothPhotoBytes": 854402,
+    "noisePhotoBytes": [
+      6328290,
+      6328935
+    ]
+  },
+  "kits": {
+    "none": {
+      "detail": "no certificate filed",
+      "pages": 7,
+      "bytes": 42911,
+      "medianMs": 190,
+      "withinRoute": true,
+      "withinLimit": true
+    },
+    "typical": {
+      "detail": "a 3-page PDF report and a smooth 12 MP phone photo",
+      "pages": 9,
+      "bytes": 1419897,
+      "medianMs": 597,
+      "withinRoute": true,
+      "withinLimit": true
+    },
+    "heavy": {
+      "detail": "two 12 MP phone photos of pure noise (the largest a JPEG of that size gets)",
+      "pages": 7,
+      "bytes": 12700992,
+      "medianMs": 1949,
+      "withinRoute": true,
+      "withinLimit": true
+    }
+  },
+  "limits": {
+    "routeMs": 60000,
+    "kitBytes": 15728640
+  }
+}

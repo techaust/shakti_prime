@@ -4,6 +4,8 @@ A guide to the documents: what each one is for, who reads it and in what order. 
 
 **Contents:** [Read order](#read-order) · [The numbered documents](#the-numbered-documents) · [The appendix folders](#the-appendix-folders) · [Other folders](#other-folders) · [Generated files](#generated-files) · [Who reads what](#who-reads-what)
 
+**Nothing is deployed yet** ([STATUS](10-status.md#hosted-environments)): the new deployment is stack A, AWS Amplify Hosting in Mumbai with Supabase, Upstash and AWS ([the design](03-roadmap-appendix/new-deployment.md)), and no account of it is opened before the owner's go-ahead, the trial (ND5) first.
+
 ## Read order
 1. [CLAUDE.md](../CLAUDE.md): the project's rules and where things live.
 2. The relevant section of the [blueprint](01-blueprint.md): it governs on any conflict.
@@ -37,7 +39,7 @@ Each holds the detail of the numbered document with the same number.
 
 | Folder | What it holds |
 |---|---|
-| [03-roadmap-appendix/](03-roadmap-appendix/) | The Phase 1 design (23 slices in six waves), the Phase 2 design ([phase2.md](03-roadmap-appendix/phase2.md), 15 slices in four waves, approved and built), the backend weeks 3 to 5 design, the Phase 3 design ([phase3.md](03-roadmap-appendix/phase3.md), 12 slices in four waves, approved), and each later phase's design once drafted. Read the design before building what it covers. |
+| [03-roadmap-appendix/](03-roadmap-appendix/) | The Phase 1 design (23 slices in six waves), the Phase 2 design ([phase2.md](03-roadmap-appendix/phase2.md), 15 slices in four waves, approved and built), the backend weeks 3 to 5 design, the Phase 3 design ([phase3.md](03-roadmap-appendix/phase3.md), 12 slices in four waves, approved), each later phase's design once drafted, and the new deployment's design on stack A ([new-deployment.md](03-roadmap-appendix/new-deployment.md)). Read the design before building what it covers. |
 | [04-architecture-appendix/](04-architecture-appendix/readme.md) | Spike notes: short, measured experiments (print, OCR, imports, lists, Account 360, calling, Exotel, WhatsApp, voice, Tally, Realtime). |
 | [13-client-packs/](13-client-packs/readme.md) | Documents the Shakti group and the development team work through together: the workshop pack, client actions, the wireframe review, design sign-off, vendor quotes, progress for the client, and the Phase 0 gate checklist. Written in business words. |
 | [14-reviews/](14-reviews/readme.md) | Dated review notes and the production-readiness audit with its resolution record. |

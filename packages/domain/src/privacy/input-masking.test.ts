@@ -59,6 +59,13 @@ describe('masking an Aadhaar number typed into a command input', () => {
     expect(masked('2345 6789 0124, 98765 43210')).toBe('XXXX XXXX XXXX, XXXXX X3210');
   });
 
+  it('still masks a number joined to a date by a comma, which no clock reads as a time', () => {
+    expect(maskTypedIdentity('Saturday 26-12-2026, 2345 6789 0124')).toEqual({
+      text: 'Saturday XX-XX-XXXX, XXXX XXXX 0124',
+      masked: 1,
+    });
+  });
+
   it('changes nothing the second time', () => {
     for (const text of [AADHAAR, '2345 6789 0124', DEVANAGARI, 'Plot 12, 2345 6789 0124']) {
       const once = masked(text);
@@ -74,6 +81,8 @@ describe('masking an Aadhaar number typed into a command input', () => {
     ['a money string with one decimal', `${AADHAAR}.5`],
     ['a money string with spaces around it', ` ${AADHAAR}.00 `],
     ['a date', '2026-11-09'],
+    // 261220261245 passes the check digit: read as one run it would be masked (CI, 19-12-2026).
+    ['a date and its time joined by a comma', 'Saturday 26-12-2026, 12:45 pm'],
     ['a timestamp', '2026-11-09T10:15:30.123Z'],
     ['a timestamp with its offset', '2026-11-09T15:45:30.123456+05:30'],
     ['an Indian phone in E.164', '+919876543210'],

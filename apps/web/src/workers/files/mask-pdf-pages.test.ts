@@ -88,6 +88,8 @@ describe('masking a vault PDF one page per delivery', () => {
     expect(Buffer.from(last.bytes).includes(Buffer.from(SPACED))).toBe(false);
     expect(Buffer.from(last.bytes).includes(Buffer.from('Second page'))).toBe(false);
     expect(await renderMaskedPages(last.bytes)).toHaveLength(3);
+    // J7's classifier draws only the pages it reads.
+    expect(await renderMaskedPages(last.bytes, 2)).toHaveLength(2);
     // The pages waited in the store beside the upload, and the caller deletes them.
     expect([...store.objects.keys()].every((k) => k.startsWith(`${partsPrefix(KEY)}/`))).toBe(true);
     expect(store.objects.size).toBe(6);

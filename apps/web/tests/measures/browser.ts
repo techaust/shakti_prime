@@ -46,7 +46,7 @@ export interface Person {
   password: string;
 }
 
-async function newContext(browser: Browser, baseUrl: string): Promise<BrowserContext> {
+export async function newContext(browser: Browser, baseUrl: string): Promise<BrowserContext> {
   const context = await browser.newContext({
     baseURL: baseUrl,
     locale: 'en-IN',
@@ -60,8 +60,8 @@ async function newContext(browser: Browser, baseUrl: string): Promise<BrowserCon
   return context;
 }
 
-/** Signs in through the screens (no second check: both people are tele-callers). */
-async function signIn(page: Page, person: Person): Promise<void> {
+/** Signs in through the screens (no second check: the people measured hold no role that needs one). */
+export async function signIn(page: Page, person: Person): Promise<void> {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(person.email);
   await page.getByLabel('Password', { exact: true }).fill(person.password);

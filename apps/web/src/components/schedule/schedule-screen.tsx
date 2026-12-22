@@ -360,8 +360,14 @@ export function ScheduleScreen({
           onClose={() => {
             setVisit(undefined);
           }}
-          onDone={() => {
-            refreshed(visit.mode === 'propose' ? t('proposed') : t('moved'));
+          onDone={(saved) => {
+            refreshed(
+              visit.mode === 'move'
+                ? t('moved')
+                : saved.state === 'confirmed'
+                  ? t('booked')
+                  : t('proposed'),
+            );
           }}
         />
       )}

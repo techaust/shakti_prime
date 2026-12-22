@@ -32,12 +32,17 @@ import type { WavRecorder } from './wav-recorder';
  * refreshing its token (the token's refusal past `notAfter` is the BOS's own backstop).
  */
 
-/** What answers a turn: Ask through the BOS, Teach through the model. */
+/** What answers a turn: Ask through the BOS, Teach through the model, Command through both. */
 export interface Responder {
   respond(
     text: string,
     turn: { signal: AbortSignal; onSentence: (sentence: string) => void },
-  ): Promise<{ usage?: ReplyUsage; cards?: AskSourceLabelDto[] }>;
+  ): Promise<{
+    usage?: ReplyUsage;
+    cards?: AskSourceLabelDto[];
+    /** Command only: the group of proposals a filing made, which the page reads itself. */
+    commandGroupId?: string;
+  }>;
   /** Teach only: the interview so far as drafted directives. */
   makeDrafts?(signal: AbortSignal): Promise<{ drafts: VoiceDraft[]; usage?: ReplyUsage }>;
 }
@@ -174,7 +179,13 @@ export class VoiceSession {
     void this.pumpAudio();
     await this.setState('listening');
     await this.sendMinutes();
-    this.say(metadata.mode === 'teach' ? 'voice_greeting_teach' : 'voice_greeting_ask');
+    this.say(
+      metadata.mode === 'teach'
+        ? 'voice_greeting_teach'
+        : metadata.mode === 'command'
+          ? 'voice_greeting_command'
+          : 'voice_greeting_ask',
+    );
     if (this.deps.stt === undefined) await this.fallBack();
     else void this.listen();
     await this.finished;
@@ -417,6 +428,10 @@ export class VoiceSession {
       if (answer.usage !== undefined) this.spend.addReply(answer.usage);
       if (answer.cards !== undefined && answer.cards.length > 0 && !signal.aborted) {
         await this.deps.room.send({ type: 'cards', cards: answer.cards });
+      }
+      // The group's id only: the page reads the proposals under the person's own sign-in.
+      if (answer.commandGroupId !== undefined && !signal.aborted) {
+        await this.deps.room.send({ type: 'command', groupId: answer.commandGroupId });
       }
       await this.speech;
     } catch (error) {

@@ -32,19 +32,49 @@ export async function listMobileDevices(
       lastSeenAt: d.lastSeenAt,
       revokedAt: d.revokedAt,
       revokedReason: d.revokedReason,
+      // G4: the sync columns the auth module keeps (no secret among them).
+      lastSyncedAt: d.lastSyncedAt,
+      syncFailures: d.syncFailures,
+      syncFailingSince: d.syncFailingSince,
+      photosWaiting: d.photosWaiting,
+      oldestPhotoAt: d.oldestPhotoAt,
+      commandsWaiting: d.commandsWaiting,
+      statusReportedAt: d.statusReportedAt,
     })
     .from(d)
     .where(eq(d.userId, input.userId))
     .orderBy(desc(d.signedInAt), desc(d.id))
     .limit(50);
   return MobileDeviceListDto.parse(
-    rows.map((r) => ({
-      ...r,
-      signedInAt: r.signedInAt.toISOString(),
-      lastSeenAt: r.lastSeenAt?.toISOString() ?? null,
-      revokedAt: r.revokedAt?.toISOString() ?? null,
-      revokedReason:
-        r.revokedReason === null ? null : MobileDeviceRevokeReasonSchema.parse(r.revokedReason),
-    })),
+    rows.map(
+      ({
+        lastSyncedAt,
+        syncFailingSince,
+        photosWaiting,
+        oldestPhotoAt,
+        commandsWaiting,
+        statusReportedAt,
+        ...r
+      }) => ({
+        ...r,
+        signedInAt: r.signedInAt.toISOString(),
+        lastSeenAt: r.lastSeenAt?.toISOString() ?? null,
+        revokedAt: r.revokedAt?.toISOString() ?? null,
+        revokedReason:
+          r.revokedReason === null ? null : MobileDeviceRevokeReasonSchema.parse(r.revokedReason),
+        lastSyncedAt: lastSyncedAt?.toISOString() ?? null,
+        syncFailingSince: syncFailingSince?.toISOString() ?? null,
+        // The check constraint keeps the report's columns null together.
+        waiting:
+          statusReportedAt === null || photosWaiting === null || commandsWaiting === null
+            ? null
+            : {
+                changes: commandsWaiting,
+                photos: photosWaiting,
+                oldestPhotoAt: oldestPhotoAt?.toISOString() ?? null,
+                reportedAt: statusReportedAt.toISOString(),
+              },
+      }),
+    ),
   );
 }

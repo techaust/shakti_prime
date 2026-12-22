@@ -6,22 +6,26 @@ import type {
   QuoteDto,
   QuoteLineInput,
   QuotePreviewDto,
+  QuoteSuggestionDto,
   SubsidyScheme,
 } from '@shakti/contracts';
-import { Button, Field, Input, Select, StatusBadge, toast } from '@shakti/ui';
+import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { Plus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { editSuggestion } from '../../actions/agents';
 import { createQuote, previewQuote } from '../../actions/quotes';
 import { previewLineAvailability } from '../../actions/reservations';
 import { QUOTE_MAX_QTY, SUBSIDY_SCHEMES } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
-import { quoteHref } from '../../screens/quotes';
+import { quoteBuilderHref, quoteHref } from '../../screens/quotes';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { QuoteLinesTable, QuoteTotals } from './quote-tables';
+import { SizingSummary } from './sizing-summary';
 
 /** One line as the builder holds it: the chosen item or kit as `item:<id>` or `kit:<id>`. */
 interface DraftLine {
@@ -62,26 +66,50 @@ function linesOf(draft: readonly DraftLine[]): QuoteLineInput[] | undefined {
   return lines.length === 0 ? undefined : lines;
 }
 
+/** The builder's lines filled in from a suggestion's, or one empty line. */
+function initialLines(suggestion: QuoteSuggestionDto | undefined): DraftLine[] {
+  const lines = (suggestion?.lines ?? []).map((line, index) => ({
+    key: index + 1,
+    choice: line.kitId === undefined ? `item:${line.itemId ?? ''}` : `kit:${line.kitId}`,
+    qty: line.qty,
+    worksContract: line.worksContract,
+  }));
+  return lines.length === 0 ? [{ key: 1, choice: '', qty: '1', worksContract: false }] : lines;
+}
+
 /**
  * The quote builder (docs/03-roadmap-appendix/phase1.md §7.3): the person picks items or kits from the
  * customer's price list and the quantities; the server works out the quote (`previewQuote`) and
  * makes it (`createQuote`) with the prices of the list and the tax of the engine. No amount is
  * typed or worked out here.
+ *
+ * AG1: opened from a suggestion of the Sizing & Quote agent, it starts with the suggested lines and
+ * scheme. At Suggest the person makes the quote themselves, as from any other start. Under Needs
+ * approval it is the suggestion's suggestion mode: the person changes what they need and approves
+ * the suggestion with those lines (`agents.inbox.edit`), which makes the draft from the sizing the
+ * agent proposed it from, and counts as edited when anything changed. A suggestion whose lead was
+ * sized again since cannot be approved, so it offers no approval: the way back to the Inbox to
+ * reject it, and the lead's builder without the suggestion.
  */
 export function QuoteBuilder({
   builder,
   onCreated,
+  suggestion,
 }: {
   builder: QuoteBuilderDto;
   /** Told of the quote made, for a screen that stays where it is; the default opens the quote. */
   onCreated?: (quote: QuoteDto) => void;
+  /** AG1: the Sizing & Quote agent's suggestion the builder was opened from. */
+  suggestion?: QuoteSuggestionDto;
 }) {
   const t = useTranslations('quotes.builder');
   const router = useRouter();
-  const [lines, setLines] = useState<DraftLine[]>([
-    { key: 1, choice: '', qty: '1', worksContract: false },
-  ]);
-  const [scheme, setScheme] = useState<SubsidyScheme>('none');
+  const [lines, setLines] = useState<DraftLine[]>(() => initialLines(suggestion));
+  const [scheme, setScheme] = useState<SubsidyScheme>(suggestion?.scheme ?? 'none');
+  const approving = suggestion?.autonomy === 'needs_approval';
+  // The approval would be refused (`quote_sizing_changed`), so it is not offered.
+  const approvable = !approving || !suggestion.sizedAgain;
+  const approve = useCommand(editSuggestion);
   const [preview, setPreview] = useState<QuotePreviewDto | undefined>();
   // H2: the worked-out lines' availability, as the reader may see it; none when it cannot be read.
   const [availability, setAvailability] = useState<LineAvailabilityDto | undefined>();
@@ -130,7 +158,27 @@ export function QuoteBuilder({
     );
   }
 
+  function approveSuggestion() {
+    const wanted = input();
+    if (wanted === undefined || suggestion === undefined || approve.pending) return;
+    approve.run(
+      {
+        entityId: suggestion.entityId,
+        itemId: suggestion.itemId,
+        changes: { lines: JSON.stringify(wanted.lines), scheme: wanted.scheme },
+      },
+      () => {
+        toast.success(t('suggestionApproved'));
+        router.push('/inbox');
+      },
+    );
+  }
+
   function makeQuote() {
+    if (approving) {
+      approveSuggestion();
+      return;
+    }
     const wanted = input();
     if (wanted === undefined || make.pending) return;
     make.run(wanted, (quote) => {
@@ -140,20 +188,35 @@ export function QuoteBuilder({
     });
   }
 
-  const sizing = builder.sizing;
-  const sizingText =
-    sizing === null
-      ? t('sizingNone')
-      : sizing.stale
-        ? t('sizingStale')
-        : sizing.kind === 'pump'
-          ? sizing.hp === null
-            ? t('sizingPumpNoHp')
-            : t('sizingPump', { hp: formatCount(sizing.hp) })
-          : t('sizingRooftop', { kwp: formatCount(sizing.kwp ?? 0) });
-
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      {suggestion === undefined ? null : (
+        <div
+          role="note"
+          className="border-border bg-surface-2 flex flex-col gap-1 rounded-md border p-3 text-sm"
+        >
+          <p>{approving ? t('suggestionApprove') : t('suggestionFilled')}</p>
+          {suggestion.sizedAgain ? (
+            <p className="text-danger">{t('suggestionSizedAgain')}</p>
+          ) : null}
+          {suggestion.liveQuote ? <p>{t('suggestionLiveQuote')}</p> : null}
+          {approvable ? null : (
+            <>
+              <p>{t('suggestionSizedAgainNext')}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button asChild variant="secondary">
+                  <Link href="/inbox">{t('backToInbox')}</Link>
+                </Button>
+                <Button asChild variant="secondary">
+                  <Link href={quoteBuilderHref(builder.entityId, builder.opportunityId)}>
+                    {t('startNewQuote')}
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-text-muted text-sm">{t('lead')}</dt>
@@ -165,13 +228,8 @@ export function QuoteBuilder({
         </div>
         <div className="flex min-w-0 flex-col gap-0.5">
           <dt className="text-text-muted text-sm">{t('sizing')}</dt>
-          <dd className="flex flex-wrap items-center gap-2 break-words">
-            <span>{sizingText}</span>
-            {sizing === null || sizing.stale ? null : (
-              <StatusBadge tone={sizing.inBounds ? 'success' : 'warning'}>
-                {sizing.inBounds ? t('sizingInside') : t('sizingOutside')}
-              </StatusBadge>
-            )}
+          <dd>
+            <SizingSummary sizing={builder.sizing} />
           </dd>
         </div>
       </dl>
@@ -342,12 +400,14 @@ export function QuoteBuilder({
             availability={availability}
           />
           <QuoteTotals totals={preview.totals} supplyKind={preview.supplyKind} />
-          <FailureMessage failure={make.failure} />
-          <div className="flex flex-wrap gap-2">
-            <Button pending={make.pending} onClick={makeQuote}>
-              {t('createQuote')}
-            </Button>
-          </div>
+          <FailureMessage failure={approving ? approve.failure : make.failure} />
+          {approvable ? (
+            <div className="flex flex-wrap gap-2">
+              <Button pending={approving ? approve.pending : make.pending} onClick={makeQuote}>
+                {approving ? t('approveLines') : t('createQuote')}
+              </Button>
+            </div>
+          ) : null}
         </section>
       )}
     </div>

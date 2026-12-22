@@ -149,7 +149,7 @@ export const RecordConsentInput = z
     textVersion: z
       .string()
       .trim()
-      .regex(CONSENT_TEXT_VERSION, { message: 'consent_version_invalid' }),
+      .regex(CONSENT_TEXT_VERSION, { error: 'consent_version_invalid' }),
     givenAt: z.iso.datetime({ offset: true }),
     evidenceFileId: IdSchema.optional(),
   })

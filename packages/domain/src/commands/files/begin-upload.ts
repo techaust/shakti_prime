@@ -43,7 +43,8 @@ export const beginUpload = defineCommand({
     // A file's SHA-256 in hexadecimal, checked against the stored bytes.
     'sha256',
   ],
-  // The file's name is what a person called it, which can carry a customer's name; it stays out.
+  // The file's name is what a person called it, which can carry a customer's name; it stays out,
+  // and so does where a field photo was taken.
   auditInput: (input) => ({
     entityId: input.entityId,
     purpose: input.purpose,
@@ -86,6 +87,12 @@ export const beginUpload = defineCommand({
       // J3: the customer a customer document is for; the restrictive insert policy holds it to a
       // customer of the company within the uploader's documents.write scope.
       accountId: input.accountId ?? null,
+      // F3 (FLD-01): where and when a field photo was taken, as the phone read them.
+      capturedAt: input.capture === undefined ? null : new Date(input.capture.at),
+      capturedLat: input.capture?.lat == null ? null : input.capture.lat.toFixed(6),
+      capturedLng: input.capture?.lng == null ? null : input.capture.lng.toFixed(6),
+      capturedAccuracyM:
+        input.capture?.accuracyM == null ? null : Math.round(input.capture.accuracyM),
       contentType: input.contentType,
       size: input.size,
       sha256: input.sha256,

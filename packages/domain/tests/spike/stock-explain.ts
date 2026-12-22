@@ -186,8 +186,19 @@ async function main(): Promise<void> {
       select m.item_id as id from stock_movements m
        where m.entity_id = 1 and m.ref_type = 'stock_plan' limit 1`,
   );
-  await explained('stock card of one item, newest first', manager, (ctx) =>
-    getStockCard(ctx, { entityId: 1, itemId: item?.id ?? '', limit: 50 }),
+  const card = await explained('stock card of one item, newest first, ten a page', manager, (ctx) =>
+    getStockCard(ctx, { entityId: 1, itemId: item?.id ?? '', limit: 10 }),
+  );
+  await explained(
+    'stock card of one item, next page (its cursor to the microsecond)',
+    manager,
+    (ctx) =>
+      getStockCard(ctx, {
+        entityId: 1,
+        itemId: item?.id ?? '',
+        limit: 50,
+        cursor: card.nextCursor ?? undefined,
+      }),
   );
   const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
   await explained('valuation of company 1 today', accounts, (ctx) =>

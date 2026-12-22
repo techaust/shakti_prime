@@ -105,10 +105,17 @@ export async function* renderPdfPages(
   }
 }
 
-/** The pages of a PDF that holds only pictures (a masked PDF), each as a JPEG, in order. */
-export async function renderMaskedPages(bytes: Uint8Array): Promise<Uint8Array[]> {
+/**
+ * The pages of a PDF that holds only pictures (a masked PDF), each as a JPEG, in order; with
+ * `limit`, the first pages only, so no page past them is drawn (J7's classifier reads two).
+ */
+export async function renderMaskedPages(bytes: Uint8Array, limit?: number): Promise<Uint8Array[]> {
   const pages: Uint8Array[] = [];
-  for await (const page of renderPdfPages(bytes, 'jpeg')) pages.push(page.image);
+  if (limit !== undefined && limit <= 0) return pages;
+  for await (const page of renderPdfPages(bytes, 'jpeg')) {
+    pages.push(page.image);
+    if (limit !== undefined && pages.length >= limit) break;
+  }
   return pages;
 }
 

@@ -282,7 +282,11 @@ describe('the screen-pop on the local stack', () => {
       CallTo: national(IVR),
     };
     expect((await simulated({ ...process.env, BOS_ENVIRONMENT: '' }, fields)).status).toBe(404);
-    const hosted = { ...LOCAL, NODE_ENV: 'production', VERCEL: '1' } as NodeJS.ProcessEnv;
+    const hosted = {
+      ...LOCAL,
+      NODE_ENV: 'production',
+      BOS_HOSTING: 'amplify',
+    } as NodeJS.ProcessEnv;
     expect((await simulated(hosted, fields)).status).toBe(404);
     const stored = await asMigrator(
       (m) => m<{ n: number }[]>`

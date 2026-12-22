@@ -2,7 +2,7 @@ import { defineMachine, reasonGiven, type Guard } from '../define-machine';
 
 export const SCHEDULE_SLOT_STATES = ['proposed', 'confirmed', 'done', 'cancelled'] as const;
 export type ScheduleSlotMachineState = (typeof SCHEDULE_SLOT_STATES)[number];
-export type ScheduleSlotEvent = 'propose' | 'confirm' | 'move' | 'cancel' | 'done';
+export type ScheduleSlotEvent = 'propose' | 'choose' | 'confirm' | 'move' | 'cancel' | 'done';
 
 /** What the slot commands preload for the guards. */
 export interface ScheduleSlotRecord {
@@ -55,11 +55,12 @@ export const scheduleSlotMachine = defineMachine<
   name: 'schedule_slot',
   title: 'Scheduled visit',
   summary:
-    "`schedule_slots.state`. One engineer's or one crew's visit to a project's step, from a start to an end. Proposed by a scheduler or the Orchestrator; booked only when a person confirms it.",
+    "`schedule_slots.state`. One engineer's or one crew's visit to a project's step, from a start to an end. Proposed by a scheduler, the Orchestrator, or the Concierge from a customer's pick; booked only when a person confirms it.",
   sources: [
     'docs/03-roadmap-appendix/phase4.md §7.2',
     'PRD PRJ-04',
     'docs/03-roadmap-appendix/phase4.md §2 question 6',
+    'docs/03-roadmap-appendix/phase4.md §8.2',
   ],
   states: SCHEDULE_SLOT_STATES,
   initial: 'proposed',
@@ -81,6 +82,22 @@ export const scheduleSlotMachine = defineMachine<
         { key: 'travel_min', description: 'record the travel from the visit before' },
       ],
       note: 'The Orchestrator may propose (`projects.schedule.write`); every later event is a person’s.',
+    },
+    {
+      from: 'new',
+      event: 'choose',
+      to: 'proposed',
+      permission: 'projects.visit.propose',
+      scope: 'own',
+      guard: startAhead,
+      effects: [
+        {
+          key: 'check_conflicts',
+          description: 'name the conflicts; never saved over them, since an agent gives no reason',
+        },
+        { key: 'travel_min', description: 'record the travel from the visit before' },
+      ],
+      note: "J9: the WhatsApp Concierge records the time the chat's customer picked from its offer (`projects.visit.propose`), for their own project; a person confirms it.",
     },
     {
       from: ['proposed'],

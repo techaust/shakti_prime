@@ -1,38 +1,33 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Shakti Prime BOS file storage for one environment: the S3 bucket for uploads (encrypted with the environment's KMS key, scanned by GuardDuty Malware Protection), the key that also seals bank details, and the app's IAM user. One stack per environment (docs/runbooks/files-setup.md). Written in YAML's JSON form.",
+  "Description": "Shakti Prime BOS file storage for one Amplify environment: the S3 bucket for uploads (encrypted with the environment's KMS key, scanned by GuardDuty Malware Protection) and the key that also seals bank details. The app reaches both through the environment's execution role (infra/aws/app.yaml); no IAM user or access key is made. One stack per environment (docs/runbooks/files-setup.md). Written in YAML's JSON form.",
   "Metadata": {
     "Notes": [
       "Region: ap-south-1 (Mumbai), beside the database.",
-      "The browser uploads from the environment's address: https://shakti-prime-<environment>.vercel.app for dev and staging, https://shaktiprime.com for production (DECISIONS, 15-10-2026).",
-      "The app user's access key is made by hand after the stack is created and goes into the environment's Vercel project; it is never an output.",
-      "SesIdentity and SesFromAddress stay empty until the client's domain is verified in SES; the mail statement is left out until then."
+      "The browser uploads from the environment's address: https://shaktiprime.com for production, https://preview.shaktiprime.com for preview (docs/03-roadmap-appendix/new-deployment.md §2).",
+      "Order: create this stack with AppExecutionRoleArn empty, then the environment's app stack (infra/aws/app.yaml) with this stack's outputs, then update this stack with the app stack's ExecutionRoleArn. A policy cannot name a role before it exists.",
+      "ReadOnlyUserName stays empty until a read-only IAM user exists; with it empty, no permission is given to any user."
     ]
   },
   "Parameters": {
     "EnvironmentName": {
       "Type": "String",
       "AllowedValues": [
-        "dev",
-        "staging",
-        "production"
+        "production",
+        "preview"
       ],
-      "Description": "The hosted environment this stack serves."
+      "Description": "The Amplify environment this stack serves."
     },
     "ReadOnlyUserName": {
       "Type": "String",
-      "Default": "claude-shakti",
-      "Description": "The existing read-only IAM user that may list the bucket and read its settings, never its objects."
+      "Default": "",
+      "Description": "An existing read-only IAM user that may list the bucket and read its settings, never its objects; empty for none."
     },
-    "SesIdentity": {
+    "AppExecutionRoleArn": {
       "Type": "String",
       "Default": "",
-      "Description": "The verified SES identity (the client's domain) mail is sent from; empty until it is verified."
-    },
-    "SesFromAddress": {
-      "Type": "String",
-      "Default": "",
-      "Description": "SES_FROM: the one address the app may send from; empty until the domain is verified."
+      "AllowedPattern": "^(arn:aws:iam::[0-9]{12}:role/shakti-prime-app-(production|preview))?$",
+      "Description": "The ARN of the environment's execution role, the app stack's output ExecutionRoleArn; empty until that stack exists."
     }
   },
   "Conditions": {
@@ -44,30 +39,26 @@
         "production"
       ]
     },
-    "HasSes": {
-      "Fn::And": [
+    "HasAppRole": {
+      "Fn::Not": [
         {
-          "Fn::Not": [
+          "Fn::Equals": [
             {
-              "Fn::Equals": [
-                {
-                  "Ref": "SesIdentity"
-                },
-                ""
-              ]
-            }
+              "Ref": "AppExecutionRoleArn"
+            },
+            ""
           ]
-        },
+        }
+      ]
+    },
+    "HasReadOnlyUser": {
+      "Fn::Not": [
         {
-          "Fn::Not": [
+          "Fn::Equals": [
             {
-              "Fn::Equals": [
-                {
-                  "Ref": "SesFromAddress"
-                },
-                ""
-              ]
-            }
+              "Ref": "ReadOnlyUserName"
+            },
+            ""
           ]
         }
       ]
@@ -96,6 +87,28 @@
               },
               "Action": "kms:*",
               "Resource": "*"
+            },
+            {
+              "Fn::If": [
+                "HasAppRole",
+                {
+                  "Sid": "AppUsesTheKey",
+                  "Effect": "Allow",
+                  "Principal": {
+                    "AWS": {
+                      "Ref": "AppExecutionRoleArn"
+                    }
+                  },
+                  "Action": [
+                    "kms:Decrypt",
+                    "kms:GenerateDataKey"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
             }
           ]
         }
@@ -164,9 +177,7 @@
                   "Fn::If": [
                     "IsProduction",
                     "https://shaktiprime.com",
-                    {
-                      "Fn::Sub": "https://shakti-prime-${EnvironmentName}.vercel.app"
-                    }
+                    "https://preview.shaktiprime.com"
                   ]
                 }
               ],
@@ -196,7 +207,7 @@
               "Id": "expire-earlier-versions",
               "Status": "Enabled",
               "NoncurrentVersionExpiration": {
-                "NoncurrentDays": 1
+                "NoncurrentDays": 7
               },
               "ExpiredObjectDeleteMarker": true
             }
@@ -234,6 +245,63 @@
                   "aws:SecureTransport": "false"
                 }
               }
+            },
+            {
+              "Fn::If": [
+                "HasAppRole",
+                {
+                  "Sid": "AppFileObjects",
+                  "Effect": "Allow",
+                  "Principal": {
+                    "AWS": {
+                      "Ref": "AppExecutionRoleArn"
+                    }
+                  },
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:PutObject",
+                    "s3:DeleteObject",
+                    "s3:DeleteObjectVersion",
+                    "s3:GetObjectTagging"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "${FilesBucket.Arn}/*"
+                    }
+                  ]
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
+            },
+            {
+              "Fn::If": [
+                "HasAppRole",
+                {
+                  "Sid": "AppFileVersions",
+                  "Effect": "Allow",
+                  "Principal": {
+                    "AWS": {
+                      "Ref": "AppExecutionRoleArn"
+                    }
+                  },
+                  "Action": [
+                    "s3:ListBucketVersions"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "FilesBucket",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Ref": "AWS::NoValue"
+                }
+              ]
             }
           ]
         }
@@ -427,96 +495,9 @@
         }
       }
     },
-    "AppUser": {
-      "Type": "AWS::IAM::User",
-      "Properties": {
-        "UserName": {
-          "Fn::Sub": "shakti-prime-${EnvironmentName}-app"
-        },
-        "Policies": [
-          {
-            "PolicyName": "files-key-and-mail",
-            "PolicyDocument": {
-              "Version": "2012-10-17",
-              "Statement": [
-                {
-                  "Sid": "FileObjects",
-                  "Effect": "Allow",
-                  "Action": [
-                    "s3:GetObject",
-                    "s3:PutObject",
-                    "s3:DeleteObject",
-                    "s3:DeleteObjectVersion",
-                    "s3:GetObjectTagging"
-                  ],
-                  "Resource": [
-                    {
-                      "Fn::Sub": "${FilesBucket.Arn}/*"
-                    }
-                  ]
-                },
-                {
-                  "Sid": "FileVersions",
-                  "Effect": "Allow",
-                  "Action": [
-                    "s3:ListBucketVersions"
-                  ],
-                  "Resource": [
-                    {
-                      "Fn::GetAtt": [
-                        "FilesBucket",
-                        "Arn"
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "Sid": "EnvironmentKey",
-                  "Effect": "Allow",
-                  "Action": [
-                    "kms:Decrypt",
-                    "kms:GenerateDataKey"
-                  ],
-                  "Resource": {
-                    "Fn::GetAtt": [
-                      "FilesKey",
-                      "Arn"
-                    ]
-                  }
-                },
-                {
-                  "Fn::If": [
-                    "HasSes",
-                    {
-                      "Sid": "MailFromTheVerifiedSender",
-                      "Effect": "Allow",
-                      "Action": [
-                        "ses:SendEmail"
-                      ],
-                      "Resource": {
-                        "Fn::Sub": "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesIdentity}"
-                      },
-                      "Condition": {
-                        "StringEquals": {
-                          "ses:FromAddress": {
-                            "Ref": "SesFromAddress"
-                          }
-                        }
-                      }
-                    },
-                    {
-                      "Ref": "AWS::NoValue"
-                    }
-                  ]
-                }
-              ]
-            }
-          }
-        ]
-      }
-    },
     "ReadOnlyFilesPolicy": {
       "Type": "AWS::IAM::ManagedPolicy",
+      "Condition": "HasReadOnlyUser",
       "Properties": {
         "ManagedPolicyName": {
           "Fn::Sub": "shakti-prime-${EnvironmentName}-files-read-only"
@@ -562,24 +543,18 @@
   },
   "Outputs": {
     "FilesBucket": {
-      "Description": "FILES_BUCKET in the environment's Vercel project.",
+      "Description": "FILES_BUCKET, a plain variable of the Amplify environment, and FilesBucketName in the environment's app stack.",
       "Value": {
         "Ref": "FilesBucket"
       }
     },
     "FilesKmsKeyId": {
-      "Description": "FILES_KMS_KEY_ID in the environment's Vercel project.",
+      "Description": "FILES_KMS_KEY_ID, a plain variable of the Amplify environment, and FilesKmsKeyArn in the environment's app stack.",
       "Value": {
         "Fn::GetAtt": [
           "FilesKey",
           "Arn"
         ]
-      }
-    },
-    "AppUserName": {
-      "Description": "The IAM user whose access key goes into Vercel as AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.",
-      "Value": {
-        "Ref": "AppUser"
       }
     }
   }

@@ -1,0 +1,168 @@
+'use server';
+
+import {
+  ArchiveIncentiveRuleInput,
+  CancelIncentiveInput,
+  ConfirmIncentiveMonthInput,
+  ListIncentiveMonthInput,
+  ListIncentiveMonthsInput,
+  ListIncentiveRulesInput,
+  PublishIncentiveRuleInput,
+  ReadIncentiveStatementInput,
+  type IncentiveAccrualMovedDto,
+  type IncentiveMonthConfirmedDto,
+  type IncentiveMonthPageDto,
+  type IncentiveMonthsDto,
+  type IncentiveRuleDto,
+  type IncentiveRuleListDto,
+  type IncentiveStatementDto,
+} from '@shakti/contracts';
+import {
+  archiveIncentiveRule as archiveCommand,
+  cancelIncentive as cancelCommand,
+  confirmIncentiveMonth as confirmCommand,
+  executeCommand,
+  executeQuery,
+  listIncentiveMonth as listMonthQuery,
+  listIncentiveMonths as listMonthsQuery,
+  listIncentiveRules as listRulesQuery,
+  publishIncentiveRule as publishCommand,
+  readIncentiveStatement as readStatementQuery,
+  type AnyCommand,
+} from '@shakti/domain';
+import { toResult, type ActionResult } from './result';
+import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+
+// HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3): HR › Incentives and HR › Incentive
+// rules, each call in a request narrowed to the company named. Every read runs under the
+// viewer's own rights, so a person reads their own statement and HR and the Executive the
+// company's; every write is HR's, in person, audited.
+
+/** The caller, the input and the request id of a read narrowed to the company named. */
+async function companyRead<I extends { entityId: number }>(schema: Schema<I>, rawInput: unknown) {
+  const principal = await signedIn();
+  const input = parseInput(schema, rawInput);
+  const { requestId } = await requestMeta();
+  return { principal, input, scope: { entityIds: [input.entityId], requestId } };
+}
+
+async function companyCommand<T>(
+  action: string,
+  schema: Schema<{ entityId: number }>,
+  command: AnyCommand,
+  rawInput: unknown,
+  idempotencyKey: unknown,
+): Promise<ActionResult<T>> {
+  return toResult(action, async () => {
+    const principal = await signedIn();
+    const input = parseInput(schema, rawInput);
+    const meta = await requestMeta();
+    return (await executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      command,
+      input,
+      commandOptions(meta, idempotencyKey),
+    )) as T;
+  });
+}
+
+/** A company's closed months, newest first. */
+export async function listIncentiveMonths(
+  rawInput: unknown,
+): Promise<ActionResult<IncentiveMonthsDto>> {
+  return toResult('listIncentiveMonths', async () => {
+    const { principal, input, scope } = await companyRead(ListIncentiveMonthsInput, rawInput);
+    return executeQuery(principal, scope, (context) => listMonthsQuery(context, input), {
+      name: 'listIncentiveMonths',
+    });
+  });
+}
+
+/** A month's payees the caller reads, a page at a time. */
+export async function listIncentiveMonth(
+  rawInput: unknown,
+): Promise<ActionResult<IncentiveMonthPageDto>> {
+  return toResult('listIncentiveMonth', async () => {
+    const { principal, input, scope } = await companyRead(ListIncentiveMonthInput, rawInput);
+    return executeQuery(principal, scope, (context) => listMonthQuery(context, input), {
+      name: 'listIncentiveMonth',
+    });
+  });
+}
+
+/** One payee's statement of a month. */
+export async function readIncentiveStatement(
+  rawInput: unknown,
+): Promise<ActionResult<IncentiveStatementDto>> {
+  return toResult('readIncentiveStatement', async () => {
+    const { principal, input, scope } = await companyRead(ReadIncentiveStatementInput, rawInput);
+    return executeQuery(principal, scope, (context) => readStatementQuery(context, input), {
+      name: 'readIncentiveStatement',
+    });
+  });
+}
+
+/** A company's rules, every version. */
+export async function listIncentiveRules(
+  rawInput: unknown,
+): Promise<ActionResult<IncentiveRuleListDto>> {
+  return toResult('listIncentiveRules', async () => {
+    const { principal, input, scope } = await companyRead(ListIncentiveRulesInput, rawInput);
+    return executeQuery(principal, scope, (context) => listRulesQuery(context, input), {
+      name: 'listIncentiveRules',
+    });
+  });
+}
+
+export async function publishIncentiveRule(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<IncentiveRuleDto>> {
+  return companyCommand(
+    'publishIncentiveRule',
+    PublishIncentiveRuleInput,
+    publishCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+export async function archiveIncentiveRule(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<IncentiveRuleDto>> {
+  return companyCommand(
+    'archiveIncentiveRule',
+    ArchiveIncentiveRuleInput,
+    archiveCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+export async function confirmIncentiveMonth(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<IncentiveMonthConfirmedDto>> {
+  return companyCommand(
+    'confirmIncentiveMonth',
+    ConfirmIncentiveMonthInput,
+    confirmCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+export async function cancelIncentive(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<IncentiveAccrualMovedDto>> {
+  return companyCommand(
+    'cancelIncentive',
+    CancelIncentiveInput,
+    cancelCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}

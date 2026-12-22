@@ -25,6 +25,7 @@ import {
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DocumentMasker } from '../src/workers/ocr/mask-document';
+import { digitsOn, expectNoHiddenDigits, hiddenForms } from './support/identity-scan';
 import { AADHAAR, AADHAAR_SPACED, coveringMasker, pdfOf, scanOf } from './support/pdf-fixtures';
 
 // SECURITY ยง11 items 7 and 8 for the J3 customer documents (docs/03-roadmap-appendix/phase4.md
@@ -66,7 +67,7 @@ const { renderMaskedPages } = await import('../src/workers/files/pdf-pages');
 const realOcr = (process.env.OCR_LANG_PATH ?? '') !== '';
 
 /** Every way the hidden digits could be written: whole, spaced, or its first eight together. */
-const HIDDEN = [AADHAAR, AADHAAR_SPACED, AADHAAR.slice(0, 8), AADHAAR_SPACED.slice(0, 9)];
+const HIDDEN = hiddenForms(AADHAAR);
 const LAST_FOUR = AADHAAR.slice(8);
 
 const store = memoryFileStore('memory');
@@ -181,22 +182,6 @@ function file(
   );
 }
 
-/** The digits OCR reads off a kept picture: what a model would be shown of it. */
-async function digitsOn(jpeg: Uint8Array): Promise<string> {
-  const { createWorker } = await import('tesseract.js');
-  const reader = await createWorker('eng', 1, {
-    langPath: process.env.OCR_LANG_PATH ?? '',
-    cacheMethod: 'none',
-    gzip: true,
-  });
-  try {
-    const { data } = await reader.recognize(Buffer.from(jpeg));
-    return data.text.replace(/\D/g, '');
-  } finally {
-    await reader.terminate();
-  }
-}
-
 /** Every row, audit value, event, log line and error report about `ids`, as one text. */
 async function everythingAbout(ids: readonly string[]): Promise<string> {
   const rows = await asMigrator(async (m) => [
@@ -223,10 +208,6 @@ async function everythingAbout(ids: readonly string[]): Promise<string> {
   ].join('\n');
 }
 
-function expectNoHiddenDigits(text: string) {
-  for (const hidden of HIDDEN) expect(text).not.toContain(hidden);
-}
-
 describe.skipIf(!realOcr)('an identity number on a customer document (SECURITY ยง11 item 8)', () => {
   it('keeps a photo of an identity paper only masked, with its last four digits', async () => {
     const [photo] = await renderMaskedPages(await pdfOf([`Aadhaar No ${AADHAAR_SPACED}`]));
@@ -247,7 +228,7 @@ describe.skipIf(!realOcr)('an identity number on a customer document (SECURITY ย
       sensitive: true,
       lastFour: [{ kind: 'aadhaar', lastFour: LAST_FOUR }],
     });
-    expectNoHiddenDigits(await everythingAbout([slot.fileId, document.id]));
+    expectNoHiddenDigits(await everythingAbout([slot.fileId, document.id]), HIDDEN);
   }, 180_000);
 
   it('keeps a scanned PDF of an identity paper only as its masked pages', async () => {
@@ -265,7 +246,7 @@ describe.skipIf(!realOcr)('an identity number on a customer document (SECURITY ย
 
     const document = await file(slot.fileId, 'identity_proof');
     expect(document.lastFour).toEqual([{ kind: 'aadhaar', lastFour: LAST_FOUR }]);
-    expectNoHiddenDigits(await everythingAbout([slot.fileId, document.id]));
+    expectNoHiddenDigits(await everythingAbout([slot.fileId, document.id]), HIDDEN);
   }, 180_000);
 });
 

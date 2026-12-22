@@ -2,7 +2,7 @@
   "permissions": {
     "allow": ["Bash(python -)", "Bash(bash tools/integration/heavy.sh:*)"]
   },
-  "enabledMcpjsonServers": ["shadcn", "vercel"],
+  "enabledMcpjsonServers": ["shadcn"],
   "disableClaudeAiConnectors": true,
   "syncClaudeAiSkills": false,
   "enabledPlugins": {

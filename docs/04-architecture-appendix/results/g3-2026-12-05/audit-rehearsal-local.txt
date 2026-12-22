@@ -1,0 +1,134 @@
+target: the database on this machine
+acting as: Rehearsal Executive
+items: 40 (RH-MFUGI-01 to RH-MFUGI-40)
+hub RH-MFUGI-A: Site A (rehearsal)
+hub RH-MFUGI-B: Site B (rehearsal)
+opening stock: 4 companies and hubs, 12 items each
+count posted: RH-MFUGI-A, company 1
+count posted: RH-MFUGI-B, company 1
+count posted: RH-MFUGI-A, company 2
+count posted: RH-MFUGI-B, company 2
+
+## Stock audit rehearsal MFUGI
+
+### Site A (rehearsal) (RH-MFUGI-A), company 1
+
+- Posted: 2026-12-05T08:52:18.186Z
+- Lines counted: 18
+- Lines with a difference: 5
+- Differences by item: RH-MFUGI-01 +2.000, RH-MFUGI-33 -1.000, RH-MFUGI-02 -1.000
+- The ledger after posting equals the count: yes
+- The ledger check answers nothing for these bins: yes
+
+| Bin | Item | Serial | Ledger when counted | Counted | Difference |
+|---|---|---|---|---|---|
+| S1 | RH-MFUGI-01 |  | 12.000 | 14.000 | +2.000 |
+| S1 | RH-MFUGI-03 |  | 6.000 | 6.000 | 0.000 |
+| S1 | RH-MFUGI-04 |  | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-05 |  | 20.000 | 20.000 | 0.000 |
+| S1 | RH-MFUGI-07 |  | 14.000 | 14.000 | 0.000 |
+| S1 | RH-MFUGI-09 |  | 8.000 | 8.000 | 0.000 |
+| S1 | RH-MFUGI-33 | RH-MFUGI-1A-33-1 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-33 | RH-MFUGI-1A-33-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-33 | RH-MFUGI-1A-33-3 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-34 | RH-MFUGI-1A-34-1 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-34 | RH-MFUGI-1A-34-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-34 | RH-MFUGI-1A-34-3 | 1.000 | 1.000 | 0.000 |
+| S2 | RH-MFUGI-02 |  | 19.000 | 18.000 | -1.000 |
+| S2 | RH-MFUGI-04 |  | 12.000 | 12.000 | 0.000 |
+| S2 | RH-MFUGI-06 |  | 7.000 | 7.000 | 0.000 |
+| S2 | RH-MFUGI-08 |  | 21.000 | 21.000 | 0.000 |
+| S2 | RH-MFUGI-10 |  | 15.000 | 15.000 | 0.000 |
+| S2 | RH-MFUGI-34 | RH-MFUGI-1A-34-1 | 0.000 | 1.000 | +1.000 |
+
+### Site B (rehearsal) (RH-MFUGI-B), company 1
+
+- Posted: 2026-12-05T08:52:18.396Z
+- Lines counted: 18
+- Lines with a difference: 5
+- Differences by item: RH-MFUGI-09 +2.000, RH-MFUGI-35 -1.000, RH-MFUGI-10 -1.000
+- The ledger after posting equals the count: yes
+- The ledger check answers nothing for these bins: yes
+
+| Bin | Item | Serial | Ledger when counted | Counted | Difference |
+|---|---|---|---|---|---|
+| S1 | RH-MFUGI-09 |  | 8.000 | 10.000 | +2.000 |
+| S1 | RH-MFUGI-11 |  | 22.000 | 22.000 | 0.000 |
+| S1 | RH-MFUGI-12 |  | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-13 |  | 16.000 | 16.000 | 0.000 |
+| S1 | RH-MFUGI-15 |  | 10.000 | 10.000 | 0.000 |
+| S1 | RH-MFUGI-17 |  | 24.000 | 24.000 | 0.000 |
+| S1 | RH-MFUGI-35 | RH-MFUGI-1B-35-1 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-35 | RH-MFUGI-1B-35-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-35 | RH-MFUGI-1B-35-3 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-36 | RH-MFUGI-1B-36-1 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-36 | RH-MFUGI-1B-36-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-36 | RH-MFUGI-1B-36-3 | 1.000 | 1.000 | 0.000 |
+| S2 | RH-MFUGI-10 |  | 15.000 | 14.000 | -1.000 |
+| S2 | RH-MFUGI-12 |  | 8.000 | 8.000 | 0.000 |
+| S2 | RH-MFUGI-14 |  | 23.000 | 23.000 | 0.000 |
+| S2 | RH-MFUGI-16 |  | 17.000 | 17.000 | 0.000 |
+| S2 | RH-MFUGI-18 |  | 11.000 | 11.000 | 0.000 |
+| S2 | RH-MFUGI-36 | RH-MFUGI-1B-36-1 | 0.000 | 1.000 | +1.000 |
+
+### Site A (rehearsal) (RH-MFUGI-A), company 2
+
+- Posted: 2026-12-05T08:52:18.601Z
+- Lines counted: 18
+- Lines with a difference: 5
+- Differences by item: RH-MFUGI-17 +2.000, RH-MFUGI-37 -1.000, RH-MFUGI-18 -1.000
+- The ledger after posting equals the count: yes
+- The ledger check answers nothing for these bins: yes
+
+| Bin | Item | Serial | Ledger when counted | Counted | Difference |
+|---|---|---|---|---|---|
+| S1 | RH-MFUGI-17 |  | 24.000 | 26.000 | +2.000 |
+| S1 | RH-MFUGI-19 |  | 18.000 | 18.000 | 0.000 |
+| S1 | RH-MFUGI-20 |  | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-21 |  | 12.000 | 12.000 | 0.000 |
+| S1 | RH-MFUGI-23 |  | 6.000 | 6.000 | 0.000 |
+| S1 | RH-MFUGI-25 |  | 20.000 | 20.000 | 0.000 |
+| S1 | RH-MFUGI-37 | RH-MFUGI-2A-37-1 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-37 | RH-MFUGI-2A-37-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-37 | RH-MFUGI-2A-37-3 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-38 | RH-MFUGI-2A-38-1 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-38 | RH-MFUGI-2A-38-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-38 | RH-MFUGI-2A-38-3 | 1.000 | 1.000 | 0.000 |
+| S2 | RH-MFUGI-18 |  | 11.000 | 10.000 | -1.000 |
+| S2 | RH-MFUGI-20 |  | 4.000 | 4.000 | 0.000 |
+| S2 | RH-MFUGI-22 |  | 19.000 | 19.000 | 0.000 |
+| S2 | RH-MFUGI-24 |  | 13.000 | 13.000 | 0.000 |
+| S2 | RH-MFUGI-26 |  | 7.000 | 7.000 | 0.000 |
+| S2 | RH-MFUGI-38 | RH-MFUGI-2A-38-1 | 0.000 | 1.000 | +1.000 |
+
+### Site B (rehearsal) (RH-MFUGI-B), company 2
+
+- Posted: 2026-12-05T08:52:18.786Z
+- Lines counted: 18
+- Lines with a difference: 5
+- Differences by item: RH-MFUGI-25 +2.000, RH-MFUGI-39 -1.000, RH-MFUGI-26 -1.000
+- The ledger after posting equals the count: yes
+- The ledger check answers nothing for these bins: yes
+
+| Bin | Item | Serial | Ledger when counted | Counted | Difference |
+|---|---|---|---|---|---|
+| S1 | RH-MFUGI-01 |  | 12.000 | 12.000 | 0.000 |
+| S1 | RH-MFUGI-25 |  | 20.000 | 22.000 | +2.000 |
+| S1 | RH-MFUGI-27 |  | 14.000 | 14.000 | 0.000 |
+| S1 | RH-MFUGI-28 |  | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-29 |  | 8.000 | 8.000 | 0.000 |
+| S1 | RH-MFUGI-31 |  | 22.000 | 22.000 | 0.000 |
+| S1 | RH-MFUGI-39 | RH-MFUGI-2B-39-1 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-39 | RH-MFUGI-2B-39-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-39 | RH-MFUGI-2B-39-3 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-40 | RH-MFUGI-2B-40-1 | 1.000 | 0.000 | -1.000 |
+| S1 | RH-MFUGI-40 | RH-MFUGI-2B-40-2 | 1.000 | 1.000 | 0.000 |
+| S1 | RH-MFUGI-40 | RH-MFUGI-2B-40-3 | 1.000 | 1.000 | 0.000 |
+| S2 | RH-MFUGI-02 |  | 19.000 | 19.000 | 0.000 |
+| S2 | RH-MFUGI-26 |  | 7.000 | 6.000 | -1.000 |
+| S2 | RH-MFUGI-28 |  | 20.000 | 20.000 | 0.000 |
+| S2 | RH-MFUGI-30 |  | 15.000 | 15.000 | 0.000 |
+| S2 | RH-MFUGI-32 |  | 9.000 | 9.000 | 0.000 |
+| S2 | RH-MFUGI-40 | RH-MFUGI-2B-40-1 | 0.000 | 1.000 | +1.000 |
+
+Result: every count reconciles with the ledger

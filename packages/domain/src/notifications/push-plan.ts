@@ -87,12 +87,13 @@ export function choiceFor(
 
 /**
  * Whether a new notice is pushed now: `off` when the person turned pushes off for its kind,
- * `none` without a browser to send to, `held` in their quiet hours (never sent later: the notice
+ * `none` without a browser or phone to send to (`targets` counts both, F5: one switch per kind
+ * and the same quiet hours for both), `held` in their quiet hours (never sent later: the notice
  * waits in the centre), `send` otherwise.
  */
-export function pushPlan(choice: NoticeChoice, browsers: number, at: Date): PushPlan {
+export function pushPlan(choice: NoticeChoice, targets: number, at: Date): PushPlan {
   if (!choice.push) return 'off';
-  if (browsers === 0) return 'none';
+  if (targets === 0) return 'none';
   if (inQuietHours(at, choice.quietFrom, choice.quietTo)) return 'held';
   return 'send';
 }

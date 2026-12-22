@@ -3,6 +3,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { recordReversal } from '../agents/demotion';
 import { moveCallTasks } from './call-tasks';
 import {
   auditOpportunity,
@@ -124,6 +125,9 @@ export const assignOpportunity = defineCommand({
         assignedById: ctx.principal.id,
       },
     });
+    // A person giving a lead an agent assigned on its own to someone else demotes its action type
+    // (AU1).
+    await recordReversal(ctx, 'crm.opportunity.assign', row.entityId, row.id);
     return toOpportunityDto(updated);
   },
 });

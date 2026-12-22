@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 # price for five minutes and 2 times for an hour. Haiku 5.5 costs 5 times as much above 100,000
 # prompt tokens.
 PRICES = {
+    'claude-opus-5-6': (4.00, 20.00, 0.20),
     'claude-opus-5-5': (4.00, 20.00, 0.20),
     'claude-sonnet-5-5': (2.00, 10.00, 0.20),
     'claude-haiku-5-5': (0.10, 0.50, 0.01),

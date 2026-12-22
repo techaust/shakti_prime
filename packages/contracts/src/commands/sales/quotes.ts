@@ -18,13 +18,13 @@ export const QuoteLineInput = z
     itemId: IdSchema.optional(),
     kitId: IdSchema.optional(),
     qty: QuantitySchema.refine((qty) => Number(qty) <= QUOTE_MAX_QTY, {
-      message: 'quantity above the most one line takes',
+      error: 'quantity above the most one line takes',
     }),
     worksContract: z.boolean().default(false),
   })
   .strict()
   .refine((line) => (line.itemId === undefined) !== (line.kitId === undefined), {
-    message: 'a line is an item or a kit',
+    error: 'a line is an item or a kit',
   });
 export type QuoteLineInput = z.input<typeof QuoteLineInput>;
 
@@ -43,6 +43,14 @@ export const CreateQuoteInput = z
     /** The subsidy scheme the system is sold under; the DCR rule depends on it. */
     scheme: SubsidySchemeSchema.default('none'),
     lines: z.array(QuoteLineInput).min(1).max(QUOTE_MAX_LINES),
+    /**
+     * AG1: the sizing the quote rests on, when it was proposed from one (the Sizing & Quote
+     * agent's suggestion): refused with `quote_sizing_changed` unless it is still the newest
+     * sizing a person recorded on the lead. Carried by an agent, also refused with
+     * `quote_lead_quoted` while the lead has a draft, sent or accepted quote. Left out, the newest
+     * sizing is used, as always.
+     */
+    sizingId: IdSchema.optional(),
   })
   .strict();
 export type CreateQuoteInput = z.input<typeof CreateQuoteInput>;

@@ -123,7 +123,7 @@ function randomLine(
   return random.pick<StockMoveLine>([
     { reason: 'adjust_gain', entityId, itemId: f.inactive, toBinId: bin(), qty },
     { reason: 'adjust_gain', entityId, itemId: f.cable, toBinId: f.archivedBin, qty },
-    { reason: 'issue', entityId, itemId: f.cable, fromBinId: bin(), qty },
+    { reason: 'surplus_out', entityId, itemId: f.cable, fromBinId: bin(), qty },
   ]);
 }
 

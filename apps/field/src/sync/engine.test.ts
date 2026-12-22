@@ -12,7 +12,7 @@ import {
   type FakeOffice,
 } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
-import { createSyncEngine, PUSH_BATCH, type SyncEngine } from './engine';
+import { AppUpdateRequiredError, createSyncEngine, PUSH_BATCH, type SyncEngine } from './engine';
 import type { OutboxModel } from './models';
 import { SYNC_TABLES } from './schema';
 
@@ -461,5 +461,44 @@ describe('pushing the outbox', () => {
     await south.syncOnce();
     expect(office.records.get(j.siteId)?.record).toMatchObject({ village: 'Kishangarh East' });
     expect(south.getStatus()).toMatchObject({ waiting: 0, toCheck: 0 });
+  });
+});
+
+describe('the update gate and the uploader (F5)', () => {
+  it('keeps no new work while the gate is on, and tells the uploader when a photo is kept', async () => {
+    const office = fakeOffice();
+    let gated = true;
+    const kept: string[] = [];
+    n += 1;
+    const engine = createSyncEngine(memoryDatabase(`phone-${String(n)}`), office.transport(), {
+      now: office.now,
+      blocked: () => gated,
+      onPhotoKept: (id) => kept.push(id),
+    });
+    const photo = {
+      purpose: 'attendance_selfie' as const,
+      entityId: ENTITY,
+      uri: 'file:///photos/selfie.jpg',
+      name: 'selfie.jpg',
+      contentType: 'image/jpeg',
+      size: 120_000,
+      sha256: 'f'.repeat(64),
+      takenAt: new Date(office.now()).toISOString(),
+    };
+    await expect(engine.addPhoto(photo)).rejects.toBeInstanceOf(AppUpdateRequiredError);
+    await expect(
+      engine.enqueue({
+        name: 'hr.attendance.check_in',
+        entityId: ENTITY,
+        input: {},
+      } as unknown as Parameters<SyncEngine['enqueue']>[0]),
+    ).rejects.toBeInstanceOf(AppUpdateRequiredError);
+    expect(await engine.database.get(SYNC_TABLES.photos).query().fetchCount()).toBe(0);
+    expect(await engine.database.get(SYNC_TABLES.outbox).query().fetchCount()).toBe(0);
+    expect(kept).toEqual([]);
+
+    gated = false;
+    const id = await engine.addPhoto(photo);
+    expect(kept).toEqual([id]);
   });
 });

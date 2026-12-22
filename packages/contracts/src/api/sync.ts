@@ -101,7 +101,7 @@ export const SyncPushRequest = z
   })
   .strict()
   .refine((v) => new Set(v.commands.map((c) => c.idempotencyKey)).size === v.commands.length, {
-    message: 'each command carries its own idempotency key',
+    error: 'each command carries its own idempotency key',
     path: ['commands'],
   });
 export type SyncPushRequest = z.infer<typeof SyncPushRequest>;

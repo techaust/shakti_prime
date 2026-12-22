@@ -2,7 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { PRODUCTION_PROJECT_REF } from './demo-data-target';
+
+// Production's project as the person running the script names it (made up here).
+const PRODUCTION_PROJECT_REF = 'productionrefmadeupx';
 
 // The command line itself: the target is decided before the first query. The addresses name the
 // production project on hosts under `.invalid`, which never resolve, so even a script that tried
@@ -37,6 +39,7 @@ describe('scripts/demo-data.ts', () => {
         DATABASE_URL_OUTBOX: address('outbox_publisher'),
         DATABASE_URL_READER: address('app_reader'),
         BOS_ENVIRONMENT: 'staging',
+        PRODUCTION_PROJECT_REF,
       });
       expect(result.status).toBe(1);
       expect(result.stderr).toMatch(/refused: DATABASE_URL names the production project/);

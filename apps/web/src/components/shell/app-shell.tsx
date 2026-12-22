@@ -8,12 +8,13 @@ import { useTheme } from 'next-themes';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { NAV_ITEMS } from '../../nav';
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
+import { HelpButton } from '../help/help-button';
 import type { ScreenPopSettings } from '../calls/screen-pop';
 import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
+import type { ShellNavEntry } from './nav-entry';
 import { rememberSidebar } from './sidebar-state';
 import { SidebarNav } from './sidebar-nav';
 
@@ -102,7 +103,7 @@ function InboxLink({ count }: { count: number | null }) {
 
 /**
  * The BOS app shell (docs/08-design-system.md §5): a 240 px sidebar that collapses to 56 px icons and remembers
- * the choice on this device, a 48 px top bar with the company switcher, the ⌘K palette, the
+ * the choice on this device, a 48 px top bar with the company switcher, the ⌘K palette, Help, the
  * notification bell, the Agent Inbox and the profile menu, and the page below. Under `md` the sidebar opens as a sheet from the top bar.
  * Everything shown is decided on the server: the screens come from the principal's grants.
  */
@@ -110,7 +111,8 @@ export function AppShell({
   user,
   companies,
   activeCompany,
-  navIds,
+  nav,
+  iconSprite,
   actionIds,
   searchable,
   theme,
@@ -124,8 +126,10 @@ export function AppShell({
   user: { name: string; role: string };
   companies: readonly CompanyOption[];
   activeCompany: number | undefined;
-  /** The ids of the `nav.ts` items the principal's grants open, from `visibleNav()`. */
-  navIds: readonly string[];
+  /** The menu entries the principal's grants open, from `shellNav()`. */
+  nav: readonly ShellNavEntry[];
+  /** The versioned address of the menu's icon sprite, from `menuIconsHref()`. */
+  iconSprite: string;
   /** The ids of the palette actions the principal's grants allow, from `visibleActions()`. */
   actionIds: readonly string[];
   /** Whether the palette may search leads or team members, from `canSearch()`. */
@@ -150,7 +154,6 @@ export function AppShell({
   const { resolvedTheme } = useTheme();
   const isMac = useIsMac();
 
-  const items = useMemo(() => NAV_ITEMS.filter((i) => navIds.includes(i.id)), [navIds]);
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
   const [menuOpen, setMenuOpen] = useState(false);
   // Mounted from the first opening on, so the menu then behaves like any sheet.
@@ -196,7 +199,7 @@ export function AppShell({
       >
         <Brand collapsed={collapsed} />
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
-          <SidebarNav items={items} collapsed={collapsed} />
+          <SidebarNav items={nav} iconSprite={iconSprite} collapsed={collapsed} />
         </div>
         <div className={cn('border-border border-t p-2', collapsed && 'flex justify-center')}>
           <Button
@@ -238,7 +241,8 @@ export function AppShell({
             >
               <Brand collapsed={false} />
               <SidebarNav
-                items={items}
+                items={nav}
+                iconSprite={iconSprite}
                 onNavigate={() => {
                   setMenuOpen(false);
                 }}
@@ -270,6 +274,8 @@ export function AppShell({
             </Button>
           </div>
 
+          {/* HP1: the help of this screen, its feedback form and the role's guide. */}
+          <HelpButton />
           <NotificationBell initial={noticeCount} pushKey={pushKey} />
           {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
           <DeferredProfileMenu name={user.name} role={user.role} theme={theme} />
@@ -288,7 +294,8 @@ export function AppShell({
         <ShellPalette
           open={paletteOpen}
           onOpenChange={setPaletteOpen}
-          nav={items}
+          nav={nav}
+          iconSprite={iconSprite}
           actionIds={actionIds}
           searchable={searchable}
         />

@@ -21,7 +21,8 @@ export type PurchaseOrderEvent =
   | 'unreceive'
   | 'unreceive_part'
   | 'close'
-  | 'cancel';
+  | 'cancel'
+  | 'return_goods';
 
 export interface PurchaseOrderRecord {
   state: PurchaseOrderMachineState | null;
@@ -206,6 +207,15 @@ export const purchaseOrderMachine = defineMachine<
       scope: 'entity',
       emits: 'procurement.receipt.reversed',
       note: 'The reversal of one receipt while another still stands.',
+    },
+    {
+      from: ['partially_received', 'received'],
+      event: 'return_goods',
+      to: 'partially_received',
+      permission: 'procurement.grn.write',
+      scope: 'entity',
+      proposed: true,
+      note: 'R2: a supplier return sent from a receipt; each line’s received quantity falls by what went back, so the replacement is received against the order, or it is short-closed for a credit.',
     },
     {
       from: ['partially_received', 'received'],

@@ -10,7 +10,13 @@ import { t } from '../i18n';
 import { fakeApi, no } from '../test/fake-api';
 import { SignInScreen } from './sign-in-screen';
 import { UnlockScreen } from './unlock-screen';
-import { UpdateScreen } from './update-screen';
+import { recordCheckIn } from '../capture/capture';
+import { PHOTO_MISSING } from '../auth/api';
+import { createSyncEngine } from '../sync/engine';
+import { SYNC_TABLES } from '../sync/schema';
+import { ENTITY, fakeOffice } from '../test/fake-office';
+import { memoryDatabase } from '../test/memory-database';
+import { keptOnPhone, UpdateScreen } from './update-screen';
 
 const values = (SecureStore as unknown as { __values: Map<string, string> }).__values;
 
@@ -145,5 +151,68 @@ describe('the update gate', () => {
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: t('update.open') }));
     expect(open).toHaveBeenCalledWith('market://details?id=com.shaktiprime.field');
+  });
+
+  it('says what is kept on the phone and that it is sent after the update (F5)', async () => {
+    const engine = createSyncEngine(memoryDatabase('update-gate'), fakeOffice().transport(), {});
+    await recordCheckIn(engine, {
+      type: 'office_in',
+      entityId: ENTITY,
+      photo: {
+        uri: 'file:///photos/selfie.jpg',
+        contentType: 'image/jpeg',
+        size: 120_000,
+        sha256: 'f'.repeat(64),
+      },
+      position: { lat: 26.4508, lng: 74.6399, accuracyM: 12 },
+      at: '2026-12-04T05:00:00.000Z',
+    });
+    expect(await keptOnPhone(engine.database)).toEqual({ changes: 1, photos: 1 });
+    await render(<UpdateScreen minimum="1.2.0" database={engine.database} />);
+    expect(await screen.findByText(t('update.kept', { changes: 1, photos: 1 }))).toBeTruthy();
+  });
+
+  it('counts only what is sent after the update: not To check, not a photo gone (F5)', async () => {
+    const engine = createSyncEngine(
+      memoryDatabase('update-gate-sent'),
+      fakeOffice().transport(),
+      {},
+    );
+    for (const [name, at] of [
+      ['first', '2026-12-04T05:00:00.000Z'],
+      ['second', '2026-12-04T06:00:00.000Z'],
+    ] as const) {
+      await recordCheckIn(engine, {
+        type: 'office_in',
+        entityId: ENTITY,
+        photo: {
+          uri: `file:///photos/${name}.jpg`,
+          contentType: 'image/jpeg',
+          size: 120_000,
+          sha256: 'f'.repeat(64),
+        },
+        position: { lat: 26.4508, lng: 74.6399, accuracyM: 12 },
+        at,
+      });
+    }
+    expect(await keptOnPhone(engine.database)).toEqual({ changes: 2, photos: 2 });
+    const [change] = await engine.database.get(SYNC_TABLES.outbox).query().fetch();
+    const [photo] = await engine.database.get(SYNC_TABLES.photos).query().fetch();
+    await engine.database.write(async () => {
+      await change?.update((row) => {
+        row._setRaw('status', 'conflict');
+      });
+      await photo?.update((row) => {
+        row._setRaw('last_reason', PHOTO_MISSING);
+      });
+    });
+    expect(await keptOnPhone(engine.database)).toEqual({ changes: 1, photos: 1 });
+  });
+
+  it('says nothing is kept when nothing waits', async () => {
+    const database = memoryDatabase('update-gate-empty');
+    expect(await keptOnPhone(database)).toEqual({ changes: 0, photos: 0 });
+    await render(<UpdateScreen database={database} />);
+    expect(screen.queryByText(/Kept on this phone/)).toBeNull();
   });
 });

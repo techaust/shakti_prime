@@ -2,6 +2,7 @@ import { Button } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { conciergeSample } from '../../actions/concierge';
+import { orchestratorSample, sizingSample } from '../../actions/agent-runs';
 import { copilotSample } from '../../actions/copilot';
 import { navRequires } from '../../nav';
 import { companyNames, screenAccess } from '../../screens/access';
@@ -17,11 +18,15 @@ import { ShadowReviewSheet } from './shadow-review-sheet';
 export const REVIEW_TITLE = {
   concierge: 'review.conciergeTitle',
   copilot: 'review.copilotTitle',
+  sizing: 'review.sizingTitle',
+  orchestrator: 'review.orchestratorTitle',
 } as const satisfies Record<SampleAgent, string>;
 
 const REVIEW_INTRO = {
   concierge: 'review.conciergeIntro',
   copilot: 'review.copilotIntro',
+  sizing: 'review.sizingIntro',
+  orchestrator: 'review.orchestratorIntro',
 } as const satisfies Record<SampleAgent, string>;
 
 /**
@@ -47,7 +52,12 @@ export async function ShadowReviewPage({
     new Date(),
   );
   const { entityId } = query;
-  const read = agent === 'concierge' ? conciergeSample : copilotSample;
+  const read = {
+    concierge: conciergeSample,
+    copilot: copilotSample,
+    sizing: sizingSample,
+    orchestrator: orchestratorSample,
+  }[agent];
   const sample =
     entityId === undefined ? undefined : await read({ entityId, from: query.from, to: query.to });
   return (

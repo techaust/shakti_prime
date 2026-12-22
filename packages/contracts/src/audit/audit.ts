@@ -25,6 +25,8 @@ export const AUTH_AUDIT_EVENTS = [
   'auth.mobile.sign_in',
   'auth.mobile.sign_out',
   'auth.mobile.refresh_reused',
+  // SR1 hardening: the current password checked before signing out a browser or a phone.
+  'auth.password.verify',
 ] as const;
 export const AuthAuditEventSchema = z.enum(AUTH_AUDIT_EVENTS);
 export type AuthAuditEvent = z.infer<typeof AuthAuditEventSchema>;
@@ -53,11 +55,11 @@ export const AuditQueryInput = z
   })
   .strict()
   .refine((q) => Date.parse(q.from) < Date.parse(q.to), {
-    message: 'from must be before to',
+    error: 'from must be before to',
     path: ['to'],
   })
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 93 * 24 * 60 * 60 * 1000, {
-    message: 'the window is at most 93 days',
+    error: 'the window is at most 93 days',
     path: ['from'],
   });
 export type AuditQueryInput = z.input<typeof AuditQueryInput>;
@@ -98,11 +100,11 @@ export const AuditPeopleInput = z
   .object({ from: z.iso.datetime({ offset: true }), to: z.iso.datetime({ offset: true }) })
   .strict()
   .refine((q) => Date.parse(q.from) < Date.parse(q.to), {
-    message: 'from must be before to',
+    error: 'from must be before to',
     path: ['to'],
   })
   .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 93 * 24 * 60 * 60 * 1000, {
-    message: 'the window is at most 93 days',
+    error: 'the window is at most 93 days',
     path: ['from'],
   });
 export type AuditPeopleInput = z.input<typeof AuditPeopleInput>;

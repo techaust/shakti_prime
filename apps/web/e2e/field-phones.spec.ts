@@ -24,6 +24,11 @@ test.describe('as an Executive', () => {
     await expect(sheet.getByText(FIELD_PHONES.snapshot.model)).toBeVisible();
     await expect(sheet.getByText('Signed in', { exact: true })).toBeVisible();
     await expect(sheet.getByText('App version 1.0.0')).toBeVisible();
+    // G4: how its sync stands, as the mobile routes keep it.
+    await expect(sheet.getByText(/^Last synced /)).toBeVisible();
+    await expect(
+      sheet.getByText(/^Waiting on the phone at .+: 3 changes, 2 photos \(the oldest taken .+\)$/),
+    ).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await snap(page, 'team-member-phones');
   });

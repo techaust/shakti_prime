@@ -39,7 +39,7 @@ const SerialNos = z
   .min(1)
   .max(100)
   .refine((list) => new Set(list.map((s) => s.toLowerCase())).size === list.length, {
-    message: 'each serial once',
+    error: 'each serial once',
   });
 
 const siteFields = {
@@ -55,7 +55,7 @@ const siteFields = {
 export const HubPinCodesSchema = z
   .array(PinCode)
   .max(2000)
-  .refine((list) => new Set(list).size === list.length, { message: 'each PIN code once' });
+  .refine((list) => new Set(list).size === list.length, { error: 'each PIN code once' });
 
 export const CreateHubInput = z
   .object({
@@ -68,7 +68,7 @@ export const CreateHubInput = z
   })
   .strict()
   .refine((v) => v.kind === 'transit' || (v.stateCode !== null && v.pinCode !== null), {
-    message: 'a godown or factory has its state and PIN code',
+    error: 'a godown or factory has its state and PIN code',
     path: ['pinCode'],
   });
 export type CreateHubInput = z.input<typeof CreateHubInput>;
@@ -119,8 +119,8 @@ export const TransferStockInput = z
     ...what,
   })
   .strict()
-  .refine(oneOfWhat, { message: 'a quantity or serials', path: ['qty'] })
-  .refine((v) => v.fromBinId !== v.toBinId, { message: 'two bins', path: ['toBinId'] });
+  .refine(oneOfWhat, { error: 'a quantity or serials', path: ['qty'] })
+  .refine((v) => v.fromBinId !== v.toBinId, { error: 'two bins', path: ['toBinId'] });
 export type TransferStockInput = z.input<typeof TransferStockInput>;
 
 export const STOCK_ADJUSTMENTS = ['gain', 'loss', 'damage'] as const;
@@ -138,7 +138,7 @@ export const AdjustStockInput = z
     ...what,
   })
   .strict()
-  .refine(oneOfWhat, { message: 'a quantity or serials', path: ['qty'] });
+  .refine(oneOfWhat, { error: 'a quantity or serials', path: ['qty'] });
 export type AdjustStockInput = z.input<typeof AdjustStockInput>;
 
 /** Undo a movement made in error, within the reversal window (`inventory.stock.adjust`). */
@@ -326,8 +326,16 @@ export const SerialDto = z
     state: SerialStateSchema,
     bin: BinRef.nullable(),
     deliveredAt: z.string().nullable(),
+    // J11: the warranty's first day, set at the project's handover (a day in India).
+    warrantyStartsOn: z.string().nullable(),
     warrantyUntil: z.string().nullable(),
     supplierWarrantyUntil: z.string().nullable(),
+    // J8: a DCR item's panel, its certificate number, the item's ALMM reference and when a
+    // dispatch's gate last passed it.
+    isDcr: z.boolean(),
+    dcrCertificateNo: z.string().nullable(),
+    almmRef: z.string().nullable(),
+    dcrValidatedAt: z.string().nullable(),
     movements: z.array(StockMovementRowDto),
   })
   .strict();

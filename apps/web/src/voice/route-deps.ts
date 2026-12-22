@@ -3,6 +3,7 @@ import {
   executeCommand,
   executeQuery,
   liveVoiceSessionFacts,
+  proposeVoiceCommand,
   recordVoiceSession,
   refreshVoiceToken,
   startVoiceSession,
@@ -14,6 +15,7 @@ import { defaultAuthDeps } from '../auth/deps';
 import { voicePrincipalFromToken } from '../auth/voice-principal';
 import { completeUploadFor, presignUpload } from '../files/uploads';
 import { systemWorkersPrincipal } from '../workers/events/system-principal';
+import type { CommandRouteDeps } from './command';
 import type { SessionRouteDeps, TokenRouteDeps } from './handlers';
 import type { RecordingRouteDeps } from './recording';
 
@@ -101,5 +103,25 @@ export function recordingRouteDeps(): RecordingRouteDeps {
     },
     options: commandOptions,
     keyValue: defaultAuthDeps().keyValue,
+  };
+}
+
+/**
+ * VC1: the Command route's real dependencies: the voice token, the shared store that counts
+ * filings, and `voice.command.propose` run as the voice principal in the session's companies, with
+ * the turn's key.
+ */
+export function commandRouteDeps(): CommandRouteDeps {
+  return {
+    voicePrincipal: (token) => voicePrincipalFromToken(token),
+    keyValue: defaultAuthDeps().keyValue,
+    propose: (principal, input, meta) =>
+      executeCommand(
+        principal,
+        { entityIds: principal.entityIds, requestId: meta.requestId },
+        proposeVoiceCommand,
+        input,
+        commandOptions(meta, meta.idempotencyKey),
+      ),
   };
 }

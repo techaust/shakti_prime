@@ -1,0 +1,57 @@
+import { hasGrant } from '@shakti/contracts';
+import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import { getPrivacyRequest } from '../../../../../actions/privacy';
+import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
+import { FailureMessage } from '../../../../../components/screens/failure';
+import { Page } from '../../../../../components/shell/page';
+import { navRequires } from '../../../../../nav';
+import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
+import { companyParam } from '../../../../../screens/customers';
+import { firstFailure } from '../../../../../screens/result';
+
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return screenTitle(navRequires('admin-privacy'), (await getTranslations('privacy'))('title'));
+}
+
+/**
+ * A privacy case's page (DP1). `?company=` names the case's company; a case the caller may not
+ * read shows the not-found screen.
+ */
+export default async function PrivacyCasePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { principal, access, activeEntityId } = await screenAccess(navRequires('admin-privacy'));
+  const { id } = await params;
+  const asked = companyParam((await searchParams).company);
+  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
+  if (entityId === undefined || !principal.entityIds.includes(entityId) || !UUID.test(id)) {
+    notFound();
+  }
+  const request = await getPrivacyRequest({ entityId, requestId: id });
+  if (!request.ok && request.error === 'privacy_request_missing') notFound();
+  if (!request.ok) {
+    const t = await getTranslations('privacy');
+    return (
+      <Page title={t('title')} width="detail">
+        <FailureMessage failure={firstFailure(request)} />
+      </Page>
+    );
+  }
+  return (
+    <PrivacyCaseScreen
+      request={request.data}
+      company={companyNames(access)[entityId] ?? ''}
+      canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
+    />
+  );
+}

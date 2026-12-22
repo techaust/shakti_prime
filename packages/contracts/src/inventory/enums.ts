@@ -87,6 +87,12 @@ export const OPEN_STOCK_REASONS = {
   return_supplier: 'procurement.po.write',
   // U2: a goods receipt, posted and reversed by its own commands (procurement.grn.post, .reverse).
   receipt: 'procurement.grn.write',
+  // D2: a dispatch's pick and its departure's issue, posted only by the dispatch's definers.
+  pick: 'inventory.dispatch.write',
+  issue: 'inventory.dispatch.write',
+  // R2: leftovers into a surplus bin, and out of it with a dispatch, posted only by R2's definers.
+  surplus_in: 'inventory.stock.adjust',
+  surplus_out: 'inventory.dispatch.write',
 } as const satisfies Partial<Record<StockReason, string>>;
 
 /**
@@ -129,5 +135,9 @@ export const STOCK_REFUSALS = [
   // H2: an outbound line would take a bin below what it holds for orders.
   'stock_reserved_insufficient',
   'opening_stock_posted',
+  // R2: leftover stock's surplus bins, kept at zero value and equal to the leftover lots.
+  'stock_surplus_bin',
+  'stock_surplus_only',
+  'surplus_lot_held',
 ] as const;
 export type StockRefusal = (typeof STOCK_REFUSALS)[number];

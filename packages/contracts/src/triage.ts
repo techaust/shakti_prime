@@ -74,10 +74,10 @@ export const ShadowReportInput = z
     limit: z.number().int().min(1).max(100),
   })
   .strict()
-  .refine((i) => i.from <= i.to, { path: ['to'], message: 'period_reversed' })
+  .refine((i) => i.from <= i.to, { path: ['to'], error: 'period_reversed' })
   .refine(
     (i) => Date.parse(i.to) - Date.parse(i.from) <= (SHADOW_REPORT_MAX_DAYS - 1) * 86_400_000,
-    { path: ['from'], message: 'period_too_long' },
+    { path: ['from'], error: 'period_too_long' },
   );
 export type ShadowReportInput = z.infer<typeof ShadowReportInput>;
 

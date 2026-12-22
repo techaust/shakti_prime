@@ -79,7 +79,7 @@ export const UpdateEntityInput = z
       v.gstin === null ||
       v.stateCode === undefined ||
       v.gstin.startsWith(v.stateCode),
-    { path: ['gstin'], message: 'the GSTIN starts with the GST state code' },
+    { path: ['gstin'], error: 'the GSTIN starts with the GST state code' },
   );
 
 export type UpdateEntityInput = z.infer<typeof UpdateEntityInput>;

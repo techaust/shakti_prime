@@ -83,6 +83,21 @@ async function ownPhone(page: Page): Promise<void> {
   await expect(field).toHaveValue('+91 98000 00191');
 }
 
+/**
+ * Waits until the outcomes take a number key again. A saved call reads its lead and the queue
+ * again, and React holds every transition that starts meanwhile (the call bar's reads, a dial, the
+ * Co-pilot's reading every 20 seconds) with the save's, so the outcome buttons stay disabled until
+ * the last of them answers. The workspace ignores an outcome key while they are disabled, so a
+ * key pressed then saves nothing, and the lead shows one call where two were pressed.
+ */
+async function outcomesTakeKeys(page: Page): Promise<void> {
+  await expect(
+    page
+      .getByRole('region', { name: 'How did the call go?' })
+      .getByRole('button', { name: 'Not reachable' }),
+  ).toBeEnabled();
+}
+
 test.describe('click-to-dial as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
   // One after another: the tele-caller's dials share one person, and a second dial within a
@@ -110,12 +125,20 @@ test.describe('click-to-dial as a tele-caller', () => {
     await expect(ended).toHaveCount(0);
     await page.keyboard.press('d');
     await expect(page.getByText('Number to dial')).toBeVisible();
+    await outcomesTakeKeys(page);
     await page.keyboard.press('3');
     await expect(page.getByText(/^Call saved\. /).first()).toBeVisible();
+    // The save reads the lead again and, when the read arrives, gives its heading the keyboard:
+    // a search typed before then can lose its Enter to the heading and find nothing. The saved
+    // call in the lead's activity shows that the read has arrived.
+    await expect(
+      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
+    ).toBeVisible();
 
     // Back on the dialled lead, its call still waits for its outcome, and saves as itself.
     await switchTo(page, dialledLead);
     await expect(ended).toBeVisible();
+    await outcomesTakeKeys(page);
     await page.keyboard.press('3');
     await expect(
       page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
@@ -187,6 +210,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     });
 
     // 3 is Not reachable: the call is saved as the provider reported it.
+    await outcomesTakeKeys(page);
     await page.locator('body').press('3');
     await expect(page.getByText(/^Call saved\. Next try /).first()).toBeVisible();
     await expect(
@@ -203,6 +227,8 @@ test.describe('click-to-dial as a tele-caller', () => {
     await heading.focus();
     await page.keyboard.press('d');
     await expect(page.getByText('Number to dial')).toBeVisible();
+    // The first save still settles: the call bar mounted afresh reads whether it can dial.
+    await outcomesTakeKeys(page);
     await page.keyboard.press('3');
     await expect(page.getByText(/^Call saved\. /).first()).toBeVisible();
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
@@ -256,6 +282,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     await expect(time).toHaveText(/^0:0\d$/);
     await expect(status).toContainText('Call ended', { timeout: 15_000 });
     await expect(time).toHaveText('0:03');
+    await outcomesTakeKeys(page);
     await page.locator('body').press('3');
     await expect(page.getByText(/^Call saved\. Next try /).first()).toBeVisible();
     await expect(bar.getByRole('status')).toHaveCount(0);

@@ -158,7 +158,7 @@ export const ListPriceChangesInput = z
   })
   .strict()
   .refine((v) => (v.itemId === undefined) !== (v.kitId === undefined), {
-    message: 'exactly one of itemId or kitId',
+    error: 'exactly one of itemId or kitId',
     path: ['itemId'],
   });
 export type ListPriceChangesInput = z.input<typeof ListPriceChangesInput>;

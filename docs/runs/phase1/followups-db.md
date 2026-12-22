@@ -7,8 +7,8 @@
 | Runs on | cloud, beside M1 and the tooling follow-ups (owner, 12-10-2026: all pending Phase 0–1 work at once), heavy commands through the VM's lock |
 | Tier | A (row-level security definer and a money column): build Opus 5.5 high, review Opus 5.5 xhigh |
 | Usage | no reading posted at the start; the owner said to proceed (12-10-2026) |
-| State | integrating: every check passed; pull request opened (13-10-2026) |
-| Next step | merge on green, then `migrate-hosted` (0130 to 0133) |
+| State | merged (#168) on 13-10-2026 |
+| Next step | none |
 
 ## Brief
 Five open follow-ups from [STATUS](../../10-status.md#open-follow-ups), each small and self-contained. Read each one's origin first (the slice's run file and review named in brackets).

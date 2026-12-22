@@ -26,6 +26,8 @@ import { projectStandardMachine } from '../../state-machines/machines/project-st
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from '../crm/opportunity-shared';
 import { PROJECT_AUDIT_FIELDS, personActor } from './project-shared';
+// J4 PM Surya Ghar: a Surya Ghar project's subsidy flow opens with it.
+import { openSubsidyFlow, SUBSIDY_OPEN_AUDIT_FIELDS } from './subsidy-shared';
 
 /** What `app.project_order_facts()` answers about an order of the company, if it is one. */
 async function orderFacts(
@@ -165,7 +167,7 @@ export const draftProject = defineCommand({
   minScope: 'entity',
   input: DraftProjectInput,
   output: DraftProjectDto,
-  auditFields: [...PROJECT_AUDIT_FIELDS],
+  auditFields: [...PROJECT_AUDIT_FIELDS, ...SUBSIDY_OPEN_AUDIT_FIELDS],
   // Run for every confirmed order: a call that drafted nothing leaves no audit row.
   auditWhen: 'changed',
   constraintReasons: CREATE_CONSTRAINTS,
@@ -195,6 +197,23 @@ export const draftProject = defineCommand({
       aggregateId: projectId,
       payload: { salesOrderId: input.orderId, accountId: facts.accountId },
     });
+    // J4 PM Surya Ghar: the subsidy flow (its application and gates) opens with the project.
+    if (
+      flowOf(decision.scheme) === 'surya_ghar' &&
+      (await openSubsidyFlow(ctx, {
+        entityId: input.entityId,
+        projectId,
+        actor: { kind: 'system', job: 'project-drafting' },
+      })) !== undefined
+    ) {
+      ctx.emit({
+        type: 'projects.subsidy.opened',
+        entityId: input.entityId,
+        aggregateType: 'project',
+        aggregateId: projectId,
+        payload: { accountId: facts.accountId },
+      });
+    }
     return { outcome: 'drafted' as const, projectId };
   },
 });
@@ -213,7 +232,7 @@ export const createProject = defineCommand({
   peopleOnly: true,
   input: CreateProjectInput,
   output: ProjectDto,
-  auditFields: [...PROJECT_AUDIT_FIELDS],
+  auditFields: [...PROJECT_AUDIT_FIELDS, ...SUBSIDY_OPEN_AUDIT_FIELDS],
   constraintReasons: CREATE_CONSTRAINTS,
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
@@ -254,6 +273,23 @@ export const createProject = defineCommand({
       aggregateId: projectId,
       payload: { salesOrderId: input.orderId, accountId: facts.accountId },
     });
+    // J4 PM Surya Ghar: the subsidy flow (its application and gates) opens with the project.
+    if (
+      flowOf(schemeOf(facts)) === 'surya_ghar' &&
+      (await openSubsidyFlow(ctx, {
+        entityId: input.entityId,
+        projectId,
+        actor: personActor(ctx),
+      })) !== undefined
+    ) {
+      ctx.emit({
+        type: 'projects.subsidy.opened',
+        entityId: input.entityId,
+        aggregateType: 'project',
+        aggregateId: projectId,
+        payload: { accountId: facts.accountId },
+      });
+    }
     return readProject(ctx.tx, input.entityId, projectId);
   },
 });

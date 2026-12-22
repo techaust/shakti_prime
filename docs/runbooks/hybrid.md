@@ -2,9 +2,9 @@
 
 How Shakti Prime BOS work is split between Claude Code cloud sessions and the owner's Windows PC, and how a piece of work moves between them. This page is the one owner of that split.
 
-**Each working session runs wholly on the PC or wholly in a cloud session, as the owner chooses that day** (owner, 09-10-2026, [DECISIONS](../11-decisions.md)). A PC day follows [CLAUDE.md](../../CLAUDE.md) and [slice-integration](slice-integration.md) on the PC. This page is the cloud day: the lead session, its builders and reviewers, the merge with `main`, integration, baselines, pull requests, the hosted steps and the end-of-day documents all run in one cloud session. The trial of [§10](#10-the-trial) showed each part works.
+**Each working session runs wholly on the PC or wholly in a cloud session, as the owner chooses that day** (owner, 09-10-2026, [DECISIONS](../11-decisions.md)). A PC day follows [CLAUDE.md](../../CLAUDE.md) and [slice-integration](slice-integration.md) on the PC. This page is the cloud day: the lead session, its builders and reviewers, the merge with `main`, integration, baselines, pull requests and the end-of-day documents all run in one cloud session. The trial of [§10](#10-the-trial) showed each part works.
 
-The slice procedure itself (brief, build, review, merge with `main`, integration, baselines, pull request) is [slice-integration](slice-integration.md); the hosted migration is [DEPLOY §2](deploy.md#2-every-deploy).
+The slice procedure itself (brief, build, review, merge with `main`, integration, baselines, pull request) is [slice-integration](slice-integration.md). There are no hosted steps: nothing is deployed ([DECISIONS](../11-decisions.md), 17-12-2026).
 
 **Contents:** [1. What runs where](#1-what-runs-where) · [2. What a cloud session has and lacks](#2-what-a-cloud-session-has-and-lacks) · [3. The cloud environment, once](#3-the-cloud-environment-once) · [4. Starting a builder or a reviewer](#4-starting-a-builder-or-a-reviewer) · [5. How many at once](#5-how-many-at-once) · [6. How a cloud day ends](#6-how-a-cloud-day-ends) · [7. Moving a session between the cloud and the PC](#7-moving-a-session-between-the-cloud-and-the-pc) · [8. What only the PC has](#8-what-only-the-pc-has) · [9. A reclaimed VM or a usage limit](#9-a-reclaimed-vm-or-a-usage-limit) · [10. The trial](#10-the-trial) · [11. Seats on the owner's other accounts](#11-seats-on-the-owners-other-accounts)
 
@@ -20,8 +20,7 @@ On a cloud day everything runs in the cloud: the lead session is itself a cloud 
 | The integration run (`integrate.sh`) | The lead session | In parts with `INTEGRATE_STEPS` (for example `install lint format copylint generated typecheck`, then `unit`, then `security dbverify`, then `audit build jsbudget gitleaks`, then `e2e`), each under the 30-minute limit of [§2](#2-what-a-cloud-session-has-and-lacks); `E2E_SPECS` for the slice's own journeys |
 | Linux screenshot baselines (`e2e:snap`) | The lead session | The Playwright image in the VM's Docker, the slice's own screens |
 | Push, open the pull request | The lead session | `gh api repos/techaust/shakti_prime/pulls -f title=… -f head=<branch> -f base=main -F body=@<file>`, then the `hold` label with `gh api …/issues/<n>/labels` where needed (the proxy allows REST only); the merge workflow merges on green |
-| Migrate dev and staging, check health | The lead session | the migrate workflow started through `gh api` (`actions/workflows/migrate.yml/dispatches` with `inputs[environment]` and `inputs[seed]`), as [DEPLOY §2](deploy.md#2-every-deploy) says; the workflow's `db:verify` is the migration check, since the Supabase tools are on the PC only; health with `curl` (both sites are on the environment's network list) |
-| Any other change to a hosted service | The owner, with the lead's steps | The cloud has no Vercel, Upstash, AWS or Sentry tools; the standing go-ahead and its scope: [DECISIONS](../11-decisions.md) |
+| Any change to a hosted service | The owner, with the lead's steps | The cloud has no Upstash, AWS or Sentry tools, and every such change asks the owner first: [DECISIONS](../11-decisions.md) |
 | STATUS, CHANGELOG and DECISIONS at the end of the day | The lead session | The `end-session` skill, its pull request opened with `gh` |
 | Look up a library's documentation | Any session | No Context7 in the cloud: read the installed package's types and README under `node_modules` |
 
@@ -33,8 +32,7 @@ flowchart LR
   D --> E[One fix round; lead reads the diff]
   E --> F[Lead: merge main, integrate in parts, baselines]
   F --> G[Lead: pull request, merge on green]
-  G --> H[Lead: migrate dev, then staging, health]
-  H --> I[Lead: end the day, documents pull request]
+  G --> H[Lead: end the day, documents pull request]
 ```
 
 ## 2. What a cloud session has and lacks
@@ -46,7 +44,7 @@ From Anthropic's documentation (04-10-2026):
 - The repository's `.claude/settings.json` hooks run in the cloud as on the PC; `CLAUDE_CODE_REMOTE=true` marks a cloud session.
 - A foreground command waits 2 minutes by default (10 at most); a command sent to the background runs at most 30 more minutes, unless the environment raises `BASH_DEFAULT_TIMEOUT_MS` and `BASH_MAX_TIMEOUT_MS`.
 - An idle VM pauses after a few minutes and may be reclaimed: background work is lost, the conversation is kept.
-- The plugins and MCP servers signed in on the PC are absent: no Context7, Supabase, Vercel, Upstash, AWS or Sentry tools. The browser pane and `.claude/launch.json` belong to the desktop app on the PC.
+- The plugins and MCP servers signed in on the PC are absent: no Context7, Supabase, Upstash, AWS or Sentry tools. The browser pane and `.claude/launch.json` belong to the desktop app on the PC.
 - Usage counts against the owner's Claude plan, shared with the PC's sessions. The cloud session cannot read the usage card, so the owner posts the 5-hour bar at the session's start and whenever the lead asks before an agent, in one line: `usage: 5h 12` ([models-and-usage §5](models-and-usage.md#5-the-budget-gate)).
 
 What this repository adds:
@@ -73,11 +71,9 @@ The owner does these steps once, in the browser. The labels follow Anthropic's d
      api.pwnedpasswords.com
      cdn.playwright.dev
      playwright.download.prss.microsoft.com
-     shakti-prime-dev.vercel.app
-     shakti-prime-staging.vercel.app
      productionresultssa10.blob.core.windows.net
      ```
-     The first two are the sign-in screens' outside calls (the Turnstile widget and the breached-password check); the Playwright hosts serve the browser download; the two sites answer the health checks; the last holds CI's logs and reports.
+     The first two are the sign-in screens' outside calls (the Turnstile widget and the breached-password check); the Playwright hosts serve the browser download; the last holds CI's logs and reports.
    - **Environment variables** (visible to anyone who uses the environment, so never a secret):
      ```
      BASH_DEFAULT_TIMEOUT_MS=600000
@@ -111,6 +107,7 @@ then commit and push. Never open a pull request, merge, or touch a hosted servic
 
 ## 5. How many at once
 - As many agents at once as the VM's resources allow on a cloud day: another starts while `free -m` shows at least 3 GB available and the 1-minute load average (`uptime`) is below `nproc`, up to five, at most two of them driving a browser ([models-and-usage §3](models-and-usage.md#3-who-runs-what)); `bash tools/integration/cloud-capacity.sh --agents <n> --browser-agents <n> [--browser]` checks the four rules and says `yes` or which rule stops the start; each builder has its own worktree and Postgres container in the lead's VM, and heavy commands still take turns through `bash tools/integration/heavy.sh <command>`, since the VM has 16 GB and 4 vCPUs.
+- A background command the lead starts is stopped at two hours, and a stopped journeys run leaves its Playwright container running and the heavy lock held: run one screenshot project (update or verify) per background command, and after a stop the lead stops the orphaned container with `docker stop`; the lock then stays held until it is 90 minutes old, unless the owner removes it.
 - One agent per slice and per branch: two agents pushing one branch overwrite each other's work.
 - A builder started instead as its own cloud session (the first messages of [§4](#4-starting-a-builder-or-a-reviewer)) counts toward the five.
 - No cloud session runs while a PC session works, and the reverse: a day is wholly one or the other.
@@ -130,7 +127,7 @@ Every move goes through a pushed branch: commit and push before moving.
 - A branch that GitHub refuses to update without a force push (history rewritten on one side) goes up under a fresh name, such as `feat/c3-pipelines-r2`; the run file names the branch in use.
 
 ## 8. What only the PC has
-- **The Supabase, Vercel, Upstash, AWS and Sentry tools** ([tooling](tooling.md)): on a cloud day the migrate workflow's `db:verify` replaces the migration count, and any other look at a hosted service is done by the owner from the steps the lead gives.
+- **The Supabase, Upstash, AWS and Sentry tools** ([tooling](tooling.md)): nothing of the BOS is hosted today; on a cloud day any look at a hosted service is done by the owner from the steps the lead gives.
 - **Context7 and the browser pane** (`.claude/launch.json`, the preview logs).
 - **The owner's secret scripts** (hidden-prompt PowerShell scripts): a step that needs a secret is done by the owner on the PC or in the service's own console.
 

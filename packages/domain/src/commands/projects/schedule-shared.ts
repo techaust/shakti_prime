@@ -34,6 +34,7 @@ export const SLOT_AUDIT_FIELDS = [
   'overrideReason',
   'conflicts',
   'cancelReason',
+  'confirmedAt',
   'doneNote',
 ] as const;
 

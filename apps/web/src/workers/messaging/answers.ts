@@ -2,12 +2,14 @@ import {
   newId,
   type Principal,
   type SalesOrderState,
+  type VisitOfferDto,
   type WhatsAppAnswerQueued,
 } from '@shakti/contracts';
 import {
   executeCommand,
   queueWhatsAppAnswer,
   STANDARD_MILESTONES,
+  visitTimeWords,
   WORKSHOP_DEFAULTS,
   type StatusLine,
 } from '@shakti/domain';
@@ -91,6 +93,21 @@ export function statusAnswer(lines: readonly StatusLine[]): string {
       : t('statusQuote', values);
   });
   return [t('statusHeading'), ...rows].join('\n');
+}
+
+/**
+ * J9: the Concierge's reply offering a customer the free times of a visit
+ * (docs/03-roadmap-appendix/phase4.md §8.2), numbered as the offer keeps them, so the customer's
+ * reply picks one by its number alone. Each time is written as the visit's messages write it.
+ */
+export function visitOfferAnswer(offers: readonly VisitOfferDto[]): string {
+  const t = answerWords();
+  const times = [...offers]
+    .sort((a, b) => a.position - b.position)
+    .map((o) =>
+      t('visitOfferTime', { number: o.position, time: visitTimeWords(new Date(o.startsAt)) }),
+    );
+  return t('visitOffer', { times: times.join('\n') });
 }
 
 /** A quote accepted on WhatsApp, or pressed again after it was. */

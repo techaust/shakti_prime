@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { loadDocumentSettings } from '../../../../actions/document-collection';
 import { listDocumentRequirements } from '../../../../actions/documents';
+import { TrialSetting } from '../../../../components/documents/trial-setting';
 import { RequirementsScreen } from '../../../../components/documents/requirements-screen';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
@@ -27,9 +29,18 @@ export default async function DocumentRequirementsPage() {
   const names = companyNames(access);
   const companies = principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }));
   const first = companies[0]?.id ?? 1;
-  const requirements = await listDocumentRequirements({ entityId: first });
+  const [requirements, settings] = await Promise.all([
+    listDocumentRequirements({ entityId: first }),
+    // J7: the company's trial, beside its requirements.
+    loadDocumentSettings({ entityId: first }),
+  ]);
   return (
     <Page title={t('title')} description={t('intro')} width="detail">
+      {settings.ok ? (
+        <TrialSetting companies={companies} initial={settings.data} />
+      ) : (
+        <FailureMessage failure={firstFailure(settings)} />
+      )}
       {requirements.ok ? (
         <RequirementsScreen
           companies={companies}

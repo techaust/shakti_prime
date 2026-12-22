@@ -65,6 +65,11 @@ const REVIEWED: Record<string, string> = {
     "A person's own saved view: the input names no company and every person's role holds profile.write:own. saved-views tests refuse another person's view.",
   'profile.view.save':
     "A person's own saved view: the input names no company and every person's role holds profile.write:own.",
+  // SR1 hardening: a person's own sign-ins
+  'profile.phone.sign_out':
+    "A person's own phone: the input names no company and every person's role holds profile.write:own. own-sign-ins.test.ts refuses another person's phone, an agent, and a direct write to another's row.",
+  'profile.session.end':
+    "A person's own website session: the input names no company and every person's role holds profile.write:own. own-sign-ins.test.ts refuses another person's session, an agent, and a direct write to another's row.",
   'tax.composite.set':
     'Tax rates are shared by every company: the company case is a request for fewer than every company, refused in tax.test.ts ("is refused to Accounts … acting for fewer than every company" and "… acting for one company").',
   'tax.rate.set':
@@ -97,6 +102,9 @@ const REVIEWED: Record<string, string> = {
     'The jobs check records an alert about a connector, which belongs to no company: it runs as `system:workers` with no company (`platform.jobs.check:all`), and the denied case refuses an Executive in tally.test.ts "is the jobs check\'s alone".',
   'tally.heartbeat.record':
     'A heartbeat names no company: it reports for every company mapped to the connector, and a name not mapped is left out by `app.tally_heartbeat_write()`; the denied cases refuse a person and a revoked connector in tally.test.ts "records the connector\'s report for its mapped companies only" and "unmaps a company, then revokes the connector".',
+  // TC4 the connector's releases.
+  'tally.release.publish':
+    'A connector release belongs to no company: an Executive acting for the group (`admin.integrations.write:all`, in person) publishes it; the input names no company, and the denied case refuses the GM, Accounts, an agent, the workers and the connector in tally-releases.test.ts "refuses every role without admin.integrations.write, an agent and the connector".',
 };
 
 const DENIED = "'forbidden'";

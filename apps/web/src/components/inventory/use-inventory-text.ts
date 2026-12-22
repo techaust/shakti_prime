@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { wordsOf } from '../../screens/audit';
+import { wordsOf } from '../../screens/words';
 import {
   BIN_KINDS,
   SERIAL_STATES,

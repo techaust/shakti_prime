@@ -7,6 +7,7 @@ import {
   searchPeople,
   searchQuotes,
   searchSalesOrders,
+  searchSerials,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedIn } from './support';
@@ -15,7 +16,8 @@ import { parseInput, requestMeta, signedIn } from './support';
 const HITS_PER_KIND = 8;
 
 /**
- * The ⌘K palette's search (docs/08-design-system.md §6): the leads, the quotes and orders by number and, for a user
+ * The ⌘K palette's search (docs/08-design-system.md §6): the leads, the quotes and orders by number, the serials
+ * by their last characters (H4) and, for a user
  * administrator, the team members that match the typed text, in one read. A kind the caller may not read is skipped,
  * not refused, so a person who cannot see team members still finds their leads.
  */
@@ -41,6 +43,10 @@ export async function searchPalette(rawInput: unknown): Promise<ActionResult<Pal
           hasGrant(grants, 'crm.lead.read', 'own') || hasGrant(grants, 'crm.account.read', 'own')
             ? await searchSalesOrders(context, { q, limit: HITS_PER_KIND })
             : [],
+        // H4: serials by their last characters (RPT-03), for whoever opens the serial page.
+        serials: hasGrant(grants, 'inventory.stock.read', 'entity')
+          ? await searchSerials(context, { q, limit: HITS_PER_KIND })
+          : [],
         people: hasGrant(grants, 'admin.users.write', 'all')
           ? await searchPeople(context, { q, limit: HITS_PER_KIND })
           : [],
