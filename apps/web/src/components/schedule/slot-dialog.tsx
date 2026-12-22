@@ -197,7 +197,14 @@ export function SlotDialog({
                   : (fieldError('reason') ?? fieldError('overrideReason') ?? fieldError('note'))
               }
             >
-              <Textarea name="text" rows={3} maxLength={asking === 'done' ? 500 : 300} />
+              <Textarea
+                name="text"
+                rows={3}
+                maxLength={asking === 'done' ? 500 : 300}
+                onChange={() => {
+                  setReasonMissing(false);
+                }}
+              />
             </Field>
           ) : null}
           <FailureMessage failure={check.failure} />
