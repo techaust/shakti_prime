@@ -18,7 +18,8 @@ import {
 // Manager records the payout on the order's Loan section, and the dispatch leaves. The panel's
 // dispatch is refused until the Inventory Manager records the certificate number from the sheet's
 // checks; the Project Manager then records Material delivered. The Inventory Manager receives a
-// panel with its certificate number, and its serial's page shows it. The steps run in order.
+// panel with its certificate number, and its serial's page shows it. An order whose balance is due
+// before its dispatch says so on the order and on the dispatch's sheet. The steps run in order.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -35,7 +36,7 @@ function checks(page: Page) {
 /** Makes the order's dispatch from its Dispatch tab, picks its one line and marks it ready. */
 async function dispatchOrder(page: Page, orderId: string, serial: string | null): Promise<void> {
   await page.goto(`/orders/${String(g.entityId)}/${orderId}`);
-  const tab = page.getByRole('region', { name: 'Dispatch' });
+  const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
   await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
   await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
   await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
@@ -131,6 +132,29 @@ test.describe("a dispatch waiting for the customer's loan", () => {
       await expect(checks(page).getByText('The loan has reached the agreed stage')).toBeVisible();
       await sendOff(page);
     });
+  });
+});
+
+test.describe('a dispatch waiting for a payment', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('the Inventory Manager reads it on the order and on the dispatch, before picking', async ({
+    page,
+  }) => {
+    const waits = 'Waits for a payment due before dispatch';
+    await page.goto(`/orders/${String(g.entityId)}/${g.paymentOrders[projectName()]}`);
+    const before = page.getByRole('region', { name: 'What the next dispatch waits for' });
+    await expect(before.getByText(waits)).toBeVisible();
+    // Whoever has no finance.read learns that a payment is due, never how much.
+    await expect(before.getByText(/₹|4,000/)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
+    await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
+    await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to the dispatch' }).click();
+    await expect(checks(page).getByText(waits)).toBeVisible();
+    await expect(checks(page).getByText(/₹|4,000/)).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 });
 

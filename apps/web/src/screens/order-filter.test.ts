@@ -1,7 +1,7 @@
 import { SalesOrderStateSchema } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
-import { ORDER_FILTERS, orderFilter, orderFilterInput, ordersHref } from './orders';
+import { ORDER_FILTERS, orderFilter, orderFilterInput, ordersHref } from './order-filter';
 
 describe('what the orders list offers to show', () => {
   it('is the orders held for credit first, then every state an order can be in', () => {

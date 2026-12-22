@@ -19,12 +19,11 @@ import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatDate, formatRupees } from '../../screens/format';
 import {
   ORDER_FILTERS,
-  ORDER_STATE_TONE,
   orderFilter,
   orderFilterInput,
-  orderHref,
   type OrderFilter,
-} from '../../screens/orders';
+} from '../../screens/order-filter';
+import { ORDER_STATE_TONE, orderHref } from '../../screens/orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useQuery } from '../screens/use-command';
