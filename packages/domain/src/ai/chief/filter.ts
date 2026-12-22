@@ -246,14 +246,46 @@ const PASSIVE: ReadonlySet<string> = new Set(['be', 'been', 'get', 'got']);
 const CLAUSE_BREAK = /[.!?;:()[\]\n–—…/]+|\s-\s/u;
 
 /**
- * The words of a text as the instruction check reads them, with each comma as a word of its own:
- * lower case, accents and other marks dropped (`cáll` reads as `call`), a hyphen splitting a word,
- * `e-mail` read as `email` and the check's own `first-contact` as one word.
+ * Letters that look like a plain Latin one, each with the letter it is read as, as pairs of
+ * strings of equal length: Cyrillic, Greek, and the Latin alphabet's own small capitals and
+ * phonetic letters, which are Latin script and so pass the other-script check. Capitals are
+ * listed apart, because a capital and its small letter can look like different letters (the Greek
+ * capital eta like H, the small one like n). Letters with a compatibility form (full-width,
+ * mathematical) need no entry: NFKD reads them already.
  */
-const plainWordsOf = (text: string): string[] =>
+const LOOK_ALIKES: readonly (readonly [string, string])[] = [
+  // Cyrillic.
+  ['авеһіјкӏмнорԛгѕтцѵԝхуԁсьпү', 'abehijklmhopqrstuvwxydcbny'],
+  ['АВСԀЕНІЈКӀМОРԚЅТѴԜХУҮ', 'abcdehijklmopqstvwxyy'],
+  // Greek. NFKD has already turned the lunate sigma into a final sigma.
+  ['αβςεηικμνοσρτυωχγϳ', 'abcenikuvooptuwxyj'],
+  ['ΑΒΕΖΗΙͿΚΜΝΟΡΤΧΥ', 'abezhijkmnoptxy'],
+  // Latin.
+  ['ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘꞯʀꜱᴛᴜᴠᴡʏᴢ', 'abcdefghijklmnopqrstuvwyz'],
+  ['ɑɡıȷ', 'agij'],
+];
+
+/** Each look-alike letter with the Latin letter it is read as. */
+const LATIN_OF: ReadonlyMap<string, string> = new Map(
+  LOOK_ALIKES.flatMap(([letters, latin]) =>
+    [...letters].map((letter, i): [string, string] => [letter, latin.charAt(i)]),
+  ),
+);
+
+/** Marks, and characters that take no space on the page and could split a word unseen. */
+const UNSEEN = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/**
+ * The words of a text as the instruction check reads them, with each comma as a word of its own:
+ * lower case, accents, other marks and zero-width characters dropped (`cáll` reads as `call`), a
+ * look-alike letter read as the Latin one (`LOOK_ALIKES`), a hyphen splitting a word, `e-mail`
+ * read as `email` and the check's own `first-contact` as one word.
+ */
+export const plainWordsOf = (text: string): string[] =>
   text
     .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+    .replace(UNSEEN, '')
+    .replace(/[^\p{ASCII}]/gu, (letter) => LATIN_OF.get(letter) ?? letter)
     .toLowerCase()
     .replace(/(?<![\p{L}\p{N}])e-mail(?![\p{L}\p{N}])/gu, 'email')
     .replace(/(?<![\p{L}\p{N}])first-contact(?![\p{L}\p{N}])/gu, 'firstcontact')
