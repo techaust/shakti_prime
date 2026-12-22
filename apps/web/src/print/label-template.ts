@@ -27,16 +27,19 @@ export interface BinLabelPrint {
   binCode: string;
 }
 
-/** A dispatch package's label (D2): the dispatch, the package's place in it, where it goes. */
+/**
+ * A dispatch package's label (D2): the dispatch's challan, the package's place among its packages,
+ * and who and where it goes to; no place on one the customer collects at the hub.
+ */
 export interface PackageLabelPrint {
   kind: 'package';
   qrPayload: string;
   hubName: string;
-  dispatchNo: string;
+  challanNo: string;
   packageNo: number;
   packageCount: number;
-  customerName: string;
-  place: string;
+  toName: string;
+  place: string | null;
 }
 
 export type LabelPrint = SerialLabelPrint | BinLabelPrint | PackageLabelPrint;
@@ -99,13 +102,13 @@ function labelText(label: LabelPrint): Html {
         ${field(t('label.hub'), label.hubCode)}`;
     case 'package':
       return html`<div class="over">${label.hubName}</div>
-        <div class="name">${label.customerName}</div>
-        ${field(t('label.dispatch'), label.dispatchNo)}
+        <div class="name">${label.toName}</div>
+        ${field(t('label.challan'), label.challanNo)}
         ${field(
           t('label.package'),
           t('label.packageOf', { n: label.packageNo, count: label.packageCount }),
         )}
-        ${field(t('label.place'), label.place)}`;
+        ${label.place === null ? '' : field(t('label.place'), label.place)}`;
   }
 }
 

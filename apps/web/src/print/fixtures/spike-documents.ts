@@ -151,6 +151,9 @@ export function spikeCompany(
     brandName: 'Agro Solar Hub',
     addressLines: ['Plot 14, Sitapura Industrial Area', 'Jaipur, Rajasthan 302022'],
     gstin: '08AAKFA4821M1Z3',
+    phone: null,
+    email: null,
+    website: null,
     logo: images.logo ?? null,
     letterhead: images.letterhead ?? null,
     bank: {
@@ -310,10 +313,10 @@ export function spikePackageLabels(count: number): PackageLabelPrint[] {
     kind: 'package',
     qrPayload: `SP1:P:${fixtureId(2000 + i + 1)}`,
     hubName: 'Jaipur godown',
-    dispatchNo: 'ASH/DC/2026-27/000127',
+    challanNo: 'ASH/DC/2026-27/000127',
     packageNo: i + 1,
     packageCount: count,
-    customerName: 'Ramesh Kumar Meena',
+    toName: 'Ramesh Kumar Meena',
     place: 'Village Rampura, Chomu',
   }));
 }

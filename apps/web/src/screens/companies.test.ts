@@ -14,6 +14,9 @@ const company: EntityDto = {
   addressLine2: null,
   city: null,
   pin: null,
+  phone: null,
+  email: null,
+  website: null,
   bankDetailsSet: false,
 };
 

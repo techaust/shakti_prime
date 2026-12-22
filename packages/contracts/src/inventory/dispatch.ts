@@ -462,6 +462,8 @@ export const DispatchSheetDto = DispatchRowDto.extend({
   packages: z.array(
     z
       .object({
+        /** What its label is printed by (`inventory.label.print`). */
+        id: IdSchema,
         packageNo: z.number().int().min(1),
         weightKg: z.string().nullable(),
         lines: z.array(z.object({ lineId: IdSchema, qty: StockQtySchema }).strict()),

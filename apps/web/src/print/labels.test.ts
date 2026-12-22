@@ -159,11 +159,19 @@ describe('the label kinds', () => {
       'Ramesh Kumar Meena',
       'Village Rampura, Chomu',
       'Jaipur godown',
-      en.print.label.dispatch,
+      en.print.label.challan,
       en.print.label.place,
     ]) {
       expect(page).toContain(text);
     }
+  });
+
+  it('a package the customer collects names no place to deliver to', async () => {
+    const [label] = spikePackageLabels(1);
+    if (label === undefined) throw new Error('a label');
+    const page = await renderLabelsHtml([{ ...label, place: null }], '100x50');
+    expect(page).toContain('Ramesh Kumar Meena');
+    expect(page).not.toContain(en.print.label.place);
   });
 
   it('escapes what a person typed, so a name cannot become markup', async () => {

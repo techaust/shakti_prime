@@ -235,6 +235,42 @@ describe('the company block', () => {
     expect(block).not.toContain('<img');
     expect(bankBlock(company, t)).toBe('');
   });
+
+  it('says how to reach the company, each only when recorded', () => {
+    const t = printCopy();
+    const { phone, email, website } = en.print.company;
+    const bare = companyBlock(spikeCompany(), t).value;
+    for (const label of [phone, email, website]) expect(bare).not.toContain(label);
+    const known = {
+      ...spikeCompany(),
+      phone: '+91 98123 45678',
+      email: 'office@agrosolarhub.in',
+      website: 'agrosolarhub.in',
+    };
+    const block = companyBlock(known, t).value;
+    expect(block).toContain(`<p>${phone}: +91 98123 45678</p>`);
+    expect(block).toContain(`<p>${email}: office@agrosolarhub.in</p>`);
+    expect(block).toContain(`<p>${website}: agrosolarhub.in</p>`);
+    const phoneOnly = companyBlock({ ...known, email: null, website: null }, t).value;
+    expect(phoneOnly).toContain(phone);
+    expect(phoneOnly).not.toContain(email);
+    expect(phoneOnly).not.toContain(website);
+  });
+
+  it('is printed by every paper that carries the company', () => {
+    const company = { ...spikeCompany(), phone: '+91 98123 45678', website: 'agrosolarhub.in' };
+    const papers = {
+      quote: renderQuote({ ...spikeQuote(), company }).html,
+      proforma: renderProforma({ ...spikeProforma(), company }).html,
+      kit: renderHandoverKit({ ...spikeHandoverKit(), company }).html,
+      pack: renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
+      proof: renderLetterheadProof({ company, printedOn: '2026-10-04' }).html,
+    };
+    for (const [paper, page] of Object.entries(papers)) {
+      expect(page, paper).toContain('+91 98123 45678');
+      expect(page, paper).toContain('agrosolarhub.in');
+    }
+  });
 });
 
 describe('the proof page', () => {
@@ -260,11 +296,11 @@ describe('the proof page', () => {
     expect(options.footerTemplate).toContain(escapeHtml(company.brandName));
   });
 
-  it('marks the GSTIN, address and account not recorded when they are not', () => {
+  it('marks the GSTIN, address, phone and account not recorded when they are not', () => {
     const company = { ...spikeCompany(), addressLines: [], gstin: null, bank: null };
     const { html: page } = renderLetterheadProof({ company, printedOn: '2026-10-04' });
-    // Letterhead, logo, address, GSTIN and the four bank lines.
-    expect(page.match(new RegExp(en.print.proof.missing, 'g'))).toHaveLength(8);
+    // Letterhead, logo, address, GSTIN, phone, email, website and the four bank lines.
+    expect(page.match(new RegExp(en.print.proof.missing, 'g'))).toHaveLength(11);
     expect(page).not.toContain(en.print.company.bankHeading);
   });
 });

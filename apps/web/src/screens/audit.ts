@@ -1025,6 +1025,7 @@ const FIELD_KINDS = [
   ['addressLine2', 'text'],
   ['city', 'text'],
   ['pin', 'text'],
+  ['website', 'text'],
   ['bankAccount', 'text'],
   ['price', 'money'],
   ['reason', 'text'],
