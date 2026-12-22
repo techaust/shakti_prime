@@ -109,3 +109,31 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 **Checks:** 11 pages, each at 1360 px light and dark and as a phone light and dark (44 pictures, looked at and mended): no console error, nothing past the phone's edge, no target under 44 px on a phone, one main button a page. axe over WCAG 2.0 to 2.2 A and AA: no violation in the 44; its best-practice rules name only the two shell points above. All 16 pages of the drawing opened from the Page list with no console error, Home opened as all 11 roles, and the links to the walk-in form and the order followed. The outside rules of the `web-design-guidelines` skill were not read (their page is outside the sites a slice may reach); `dataviz` was loaded for the bars.
 
 **For the lead:** `pnpm lint` reads this folder (docs are left out of Prettier only) and fails on it: 218 errors here, 104 of them in `app.js`, `icons.js`, `home.js`, `sales.js` and `settings.js`, nearly all `no-undef`, because the pages share their helpers as plain scripts. The 114 of `homes.js` are all `no-undef`. The branch needs the folder named in `eslint.config.mjs` before its pull request; that file is a checks file, so no lane touched it.
+### public (seat 17, cloud, 23-12-2026)
+**Drawn** in `pages/public.js` and `pages/public.css`: 12 entries of the Page list, 26 looks. A page with several looks keeps them in one entry, with a small row above it ("In this drawing: First visit, Wrong password"). They are the landing page, sign in, forgotten password, the code, setting up the code, a new password, the privacy notice, a quotation, a proforma (to pay, cancelled), a delivery challan (delivery, collection, between hubs), labels (an item, a bin, a package) and the emails (invitation, new password link, wrong password notice).
+
+**Answered from `public-knowledge`:** F26, F27, F28, F29 (one button opens the app on the phone, new), F46 to F52. F47 and F52 share one top, one foot and one look for a link on every public page. **From `print-mail`:** F1 and F2 (signing blocks, and a phone and an email under the company's name), F3, F4, F5 (new), F6, F7, F9, F10, F11 for these three papers, F12 (the UPI code is new), F14, F15, F26, F27, F31, F32, F33, F34, F37, F38, F39, F41, F42 for these three emails.
+
+**Not answered, and why:**
+- `public-knowledge` F1 to F25, F30 to F45, F53, F54: signed-in screens, drawn by `insight`, `system` and the kit.
+- `print-mail` F13, F16 to F20, F28, F43: the purchase order and its email, the count sheet, the handover kit and the DISCOM pack are not in this lane. The header, the band of answers, the signing block and the foot fit all of them.
+- F8, F21 to F23, F29, F30: what warns before a paper goes out, and where its button stands, belong to the pages it is opened from. One name is proposed for it: "Open the quotation", "Open the challan".
+- F24, F25, F35, F40: a tagged PDF, the salary workbook, letter spacing in the PDF and the role guides are not things a drawing settles.
+- F36 half: the company's and the paper's names are now equal in size and the violet is gone, but the four companies' papers differ at a glance only once their logos are here.
+
+**For the lead and the owner to know:**
+- Needed in the records before this can be built: a phone and an email per company (F2), a hub's address and phone (F14), the date a proforma was cancelled, a date for each version of the privacy notice, and the inviting person's name in the invitation.
+- The robot check shows itself only when it needs the person; whether the check we use allows that on our plan is to be confirmed.
+- The code on the 50 × 25 mm labels goes from 23 to 18.5 mm with its white border, which gives long codes their room. It must be tried on the real printer and scanner first.
+- The proforma's dates ("By 08-12-2026") are the due dates of the order's payments; a payment due on an event without a date prints the event.
+- The GST rates, HSN codes and amounts are invented. Phone numbers, GSTINs and account numbers are dots, and the codes to scan lead nowhere.
+- The notice's words are today's, put in lists and a table. One heading is longer ("How to use your rights"); the client's legal review should see it again.
+
+**Kit wishes:**
+- A text box shows no focus: `.inp input` takes the outline off and nothing puts it on `.inp`. Mine have it (`.public-page .inp:focus-within`).
+- `.ev.done` on the day line is 4.2:1 in light, under 4.5:1. Mine uses `--muted`.
+- `.stage.phone .app` sits inside the container query of `.app` itself, so it never applies: the phone is as tall as the page, and the bottom bar and the header's buttons stand at the end of the page, not of the screen. My pages do not need it.
+- A bare page has no top, foot or skip link in the kit; mine are `outside()` in `public.js`.
+- A field (label, box, help, error, show password) and a row of looks have no helper; mine are `field()` and `strip()`.
+
+**Checks:** all 26 looks in light, dark, phone and dark phone (104 pictures, all looked at): no axe violation (WCAG 2.0 to 2.2, A and AA), no text under 4.5:1 in light or dark, nothing outside the page, no paper longer than its A4 sheet, no label cut, no target under 44 px on the phone but the tick box, whose row is 44 px. No page wider than 360, 390, 780 and 1,000 px. No console error on any of the 17 pages in the list. Every link and form was pressed through, with the focus on the new heading, and the banned words were searched for (none; "500" occurs only inside amounts). The skill `web-design-guidelines` was loaded; its rules are on an outside site that was not reached, so the design system and WCAG were used.
