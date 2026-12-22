@@ -5,9 +5,9 @@
 | Branch | `fix/fu-field-jobs` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what a field engineer records, and under which job |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 18, Opus 5.6 at high |
+| State | early check: points 1 and 3 built with their tests |
+| Next step | the lead reads the early check, answers point 7, and gives a new lane for the other points |
 
 ## Brief
 The field app keeps one copy of each job screen for every job, so what was typed for one job is saved under the next. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -48,5 +48,43 @@ The field app keeps one copy of each job screen for every job, so what was typed
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 18: early check (points 1 and 3)
+Both points were still open in the code at `05b5fee86`. No skill was named by the brief, so none was loaded.
+
+**Point 1, one job's answers never reach another**
+- `src/capture/drafts.ts` (new): what is typed and not saved is kept per person and per job, in WatermelonDB's own key-value store (no schema change). It comes back after another job, a lock and a closed app; it leaves when the work is saved, or when its job has left the person's work and the app is opened again.
+- The survey, checklist and signature screens use it, and with the material screen are made anew for each job (and step), so a message, an open camera or a place does not carry over either. A checklist photo still being kept when the job is changed goes to the job it was taken for.
+- The survey's Submit first saves what is typed. It submitted the saved answers before, and left the typed ones on a form that could no longer be saved.
+- `src/sync/survey-ids.ts` (new), called at the start of the engine's push: surveys an earlier version kept under one id are parted before they are sent. This is worse than the audit thought: the office answers the second one `concurrent_change`, the app takes that as "not now", and **nothing made after it ever left the phone**.
+
+**Point 3, the camera shows its picture**
+- `src/capture/device.tsx`: `aspect-square` in place of `h-80`, so the picture is as high as the screen's width, 328 px on a 360 px phone. The theme's largest height is 48 px, so no `h-` class could do it. The five uses share this one component.
+- `src/class-names.test.ts` (new) reads every class name under `app` and `src` against the app's own theme. `h-80` was the only one it does not make.
+
+**Tests: 14 new, and each fix's tests were seen to fail without it**
+
+| File | Tests | What it proves |
+|---|---|---|
+| `src/jobs/job-routes.test.tsx` | 4 | The app's own `app/` files under the real router, two jobs, the four screens: Back and another job, the phone's own Back, a locked app, a notice that opens a job. The material screen leaves out the Back buttons, since its open camera has none. All four failed on the old screens |
+| `src/jobs/unsaved-work.test.tsx` | 5 | App closed and opened, another person on the phone, a job gone, submit with typed answers, a photo kept late. Not run against the old screens |
+| `src/sync/survey-ids.test.ts` | 2 | Shared ids parted, both at the office. Both failed with the call taken out |
+| `src/class-names.test.ts` | 3 | Two failed on `h-80`; the third checks the reader itself |
+
+`src/test/open-app.tsx` (new) opens the whole app for a test. `fake-office.ts` now refuses a survey id used by another job, as the office's primary key does.
+
+**Checks:** `pnpm typecheck` 12 of 12; `eslint --max-warnings 0 apps/field` clean; `pnpm format:check` clean; `pnpm copy-lint` clean; `@shakti/field` 29 suites, 165 tests passed. Not run, since no server code, schema, query, web screen or text changed: the security suite, `pnpm build`, journeys, `EXPLAIN`.
+
+**Not verified:** no phone or emulator here. The camera's height rests on the compiled class (`aspectRatio: 1`), and the phone's own Back on React Native's event for it.
+
+**Blocked: point 7 needs server code, so it is stopped as the brief says.** The design never refuses a check-in for its place (phase 4 §8.5), and the command does mark one with no *known office* for review. One with no *position* is refused: `CheckInRequest.geo` is required (`packages/contracts/src/api/attendance.ts:20`), the command reads it unconditionally (`packages/domain/src/commands/hr/attendance.ts:282-295`), and `attendance_events.lat`, `lng` and `accuracy_m` are not null (`packages/db/src/schema/attendance-expenses.ts:85-87`).
+- **Question for the lead:** who makes `geo` optional, the three columns nullable, and the review reason for "no position"? Until the office takes it, a check-in sent without a place would only land in Changes to check as refused.
+
+**Assumptions**
+- Two files outside the owned list were changed for point 1, and SR1 does not touch them: `src/sync/engine.ts` (it names its `owner`, exports two key names, calls the parting) and `jest.config.js` (one ESM package the real router loads is compiled). A trial merge with `feat/sr1-sessions-lockout` has no conflict.
+- "Counts as a site photo" is a switch for the next photo, not typed work, so it starts off for each opening of a survey.
+- Answers typed for a survey that someone else submitted meanwhile are no longer shown, since they cannot be saved; the notice that the survey is submitted stays.
+
+**Still to build:** points 2, 4, 5, 6 and 8. Point 6 is part done: each job's screen now finds its place when that job is opened, not yet when the photo is taken.
 
 ## Review
