@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FileSha256Schema } from './api/files';
 import { EntityIdSchema, IdSchema } from './ids';
 import type { StaffRoleKey } from './roles';
 
@@ -79,10 +80,16 @@ export function guideOfVersion(version: number): Guide | undefined {
   return GUIDES[version - 1];
 }
 
-/** `help.guide.request`: the caller's own role's guide, printed in a company they work in. */
-export const RequestGuideInput = z.object({ entityId: EntityIdSchema }).strict();
+/**
+ * `help.guide.request`: the caller's own role's guide, printed in a company they work in. The
+ * server gives its `edition`, the SHA-256 of the guide as it prints now (words, template, styles
+ * and fonts); a browser never does.
+ */
+export const RequestGuideInput = z
+  .object({ entityId: EntityIdSchema, edition: FileSha256Schema })
+  .strict();
 export type RequestGuideInput = z.infer<typeof RequestGuideInput>;
 
-/** The guide being printed and the file the render worker stores it as, which the panel waits for. */
+/** The guide and its file: stored already, or being printed, which the panel waits for. */
 export const GuideRequestedDto = z.object({ fileId: IdSchema, guide: GuideSchema }).strict();
 export type GuideRequestedDto = z.infer<typeof GuideRequestedDto>;

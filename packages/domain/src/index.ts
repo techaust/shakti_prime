@@ -1528,6 +1528,7 @@ export {
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';
+export { guideFileIds } from './help/guide-file';
 // DP1 privacy rights requests, incidents and the grievance contact
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {

@@ -56,7 +56,8 @@ export interface RenderOutcome {
 /**
  * A file already recorded for the job: a delivery that ran again answers it unchanged. A proof
  * page a newer one retired (`file_replaced`) is done for good: printing it again would put its
- * bank account back in the store under a record that can never be served.
+ * bank account back in the store under a record that can never be served. So is a role's guide a
+ * changed one replaced.
  */
 async function recorded(
   deps: RenderDeps,
@@ -79,6 +80,8 @@ async function recorded(
 interface RenderPlan {
   purpose: RenderedFilePurpose;
   fileId: string;
+  /** A document's version, recorded with its file. */
+  documentVersion?: number;
   /** What the job's log line names besides its file. */
   logged: Record<string, string | number>;
   print: (
@@ -100,6 +103,7 @@ function documentPlan(job: PdfRenderJob, target: DocumentTarget): RenderPlan {
   return {
     purpose: registered.purpose,
     fileId: registered.fileId(job, target),
+    documentVersion: target.version,
     logged: { documentType: target.documentType },
     print: async (ctx, renderer) => {
       const { document, fileName } = await registered.print(target, ctx);
@@ -246,6 +250,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
       name: printed.fileName,
       size: stored.length,
       sha256: sha256Hex(stored),
+      ...(plan.documentVersion === undefined ? {} : { documentVersion: plan.documentVersion }),
     },
     { hosted: deps.hosted },
   );

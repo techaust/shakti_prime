@@ -27,6 +27,7 @@ import {
   attachQuotePdf,
   executeCommand,
   executeQuery,
+  guideFileIds,
   labelPayload,
   loadChallanForPrint,
   loadCompanyForPrint,
@@ -61,6 +62,7 @@ import { printCopy, type PrintCopy } from './copy';
 import { renderDiscomPack, type DiscomPackPrint } from './discom-pack-template';
 import { istDay } from '../screens/ist';
 import { formatDate } from './format';
+import { guideEdition } from './guide-edition';
 import { guideFileName, renderGuide, type GuidePrint } from './guide-template';
 import { renderLabelsHtml, type LabelPrint } from './label-template';
 import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-proof-template';
@@ -200,6 +202,36 @@ export async function companyPrintOf(
   };
 }
 
+/**
+ * Retires the company's earlier files a new one replaces and deletes their bytes
+ * (`files.document.retire`). A delivery that runs again finds nothing left to retire, so a deletion
+ * the store refuses is logged and left to the hourly files sweep (`sweepRetiredFiles`).
+ */
+async function retireEarlier(
+  ctx: AttachContext,
+  keepFileId: string,
+  kind: { purpose: 'print_proof' } | { purpose: 'role_guide'; documentVersion: number },
+): Promise<void> {
+  const { keys } = await executeCommand(
+    ctx.principal,
+    { entityIds: [ctx.entityId], requestId: ctx.requestId },
+    retireRenderedFiles,
+    { entityId: ctx.entityId, keepFileId, ...kind },
+    { hosted: ctx.hosted },
+  );
+  for (const key of keys) {
+    try {
+      await ctx.store.delete(key);
+    } catch (error) {
+      ctx.logger.log('warn', 'print.retired_delete_failed', {
+        requestId: ctx.requestId,
+        entityId: ctx.entityId,
+        error,
+      });
+    }
+  }
+}
+
 const letterheadProof: DocumentType<LetterheadProofPrint> = {
   purpose: 'print_proof',
   // The proof's id is its file's id: the screen that asked for it waits for that file.
@@ -208,35 +240,15 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
   load: async (_target, ctx) => ({ company: await loadCompanyPrint(ctx), printedOn: ctx.today }),
   render: (data) => renderLetterheadProof(data),
   // Each proof page prints the bank account in full, so the company's earlier pages are retired
-  // and their bytes deleted once this one is recorded (P4 review L10); a replaced account is then
-  // readable nowhere. A delivery that runs again finds nothing left to retire, so a deletion the
-  // store refuses is logged and left to the hourly files sweep (`sweepRetiredFiles`).
-  attach: async (_target, fileId, ctx) => {
-    const { keys } = await executeCommand(
-      ctx.principal,
-      { entityIds: [ctx.entityId], requestId: ctx.requestId },
-      retireRenderedFiles,
-      { entityId: ctx.entityId, purpose: 'print_proof', keepFileId: fileId },
-      { hosted: ctx.hosted },
-    );
-    for (const key of keys) {
-      try {
-        await ctx.store.delete(key);
-      } catch (error) {
-        ctx.logger.log('warn', 'print.retired_delete_failed', {
-          requestId: ctx.requestId,
-          entityId: ctx.entityId,
-          error,
-        });
-      }
-    }
-  },
+  // once this one is recorded (P4 review L10); a replaced account is then readable nowhere.
+  attach: (_target, fileId, ctx) => retireEarlier(ctx, fileId, { purpose: 'print_proof' }),
 };
 
 // HP1: a role's one-page guide.
 const roleGuide: DocumentType<GuidePrint> = {
   purpose: 'role_guide',
-  // The document's id is its file's id: the help panel that asked for it waits for that file.
+  // The document's id is its file's id, worked out from the company, the guide and its edition
+  // (`guideFileIds`): the help panel that asked for it waits for that file.
   fileId: (_job, target) => target.documentId,
   fileName: (data) => guideFileName(data.title),
   // The version names the guide (`guideVersion`); the guide is the repository's own Markdown, with
@@ -251,6 +263,18 @@ const roleGuide: DocumentType<GuidePrint> = {
     return guideHelp(guide);
   },
   render: (data) => renderGuide(data),
+  // The guide's earlier editions are retired once the one the app prints now is recorded. A late
+  // job of an earlier edition retires nothing: its own file goes when the current one is printed.
+  attach: async (target, fileId, ctx) => {
+    const guide = guideOfVersion(target.version);
+    if (guide === undefined) return;
+    const current = guideFileIds(ctx.entityId, guide, await guideEdition(guide));
+    if (!current.includes(fileId)) return;
+    await retireEarlier(ctx, fileId, {
+      purpose: 'role_guide',
+      documentVersion: target.version,
+    });
+  },
 };
 
 /** A quote's site as the customer block prints it: the street, the village and the district. */

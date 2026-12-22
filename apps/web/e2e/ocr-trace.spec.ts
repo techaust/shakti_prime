@@ -84,6 +84,8 @@ function loadEngine(script: string): Promise<string> {
 test.describe('the files the masking route is packed with', () => {
   test.beforeEach(() => {
     test.skip(projectName() !== 'desktop-light', 'one build, one trace: read once');
+    // The hosted app runs on Linux, as CI does; Windows links are absolute, into the repository.
+    test.skip(process.platform === 'win32', 'the traced links are Linux ones');
   });
 
   test('start the OCR worker with nothing else of the repository, and not with one left out', async () => {

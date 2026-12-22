@@ -1,5 +1,6 @@
 import {
   ErrorEnvelope,
+  guideVersion,
   newId,
   PdfRenderResult,
   SYSTEM_WORKERS_PRINCIPAL_ID,
@@ -21,6 +22,7 @@ import {
   databaseAuditSink,
   databaseOutboxSink,
   envelopeCipher,
+  guideFileIds,
   localDiskFileStore,
   localKeyProvider,
   memoryKeyValue,
@@ -94,6 +96,7 @@ const { POST } = await import('../src/app/api/v1/workers/pdf/render/route');
 const { renderPdfJob } = await import('../src/workers/pdf/render-job');
 const { renderDeps } = await import('../src/workers/pdf/deps');
 const { RETIRED_AFTER_MS, sweepRetiredFiles } = await import('../src/workers/files/sweep-retired');
+const { guideEdition } = await import('../src/print/guide-edition');
 const { deliverEvent } = await import('../src/workers/events/deliver');
 
 // Low-entropy phrases, so the secret scan never mistakes them for real keys (CLAUDE.md).
@@ -413,6 +416,58 @@ describe('POST /api/v1/workers/pdf/render (ADR 0009)', () => {
     const later = () => new Date(Date.now() + RETIRED_AFTER_MS + 60_000);
     await sweepRetiredFiles({ store: state.store, requestId: newId(), now: later });
     expect(await state.store?.get(earlierRow?.key ?? '')).toBeUndefined();
+  });
+
+  /** A job of a role's guide, as `help.guide.request` asks for it. */
+  const guideJob = (fileId: string, version = 1): PdfRenderJob => ({
+    eventId: newId(),
+    entityId: ENTITY,
+    target: { kind: 'document', documentType: 'role_guide', documentId: fileId, version },
+  });
+
+  it('prints one file for two jobs of one guide at the same moment, and retires its earlier editions', async () => {
+    // Prints of earlier runs hold the edition's first ids: the next one is this test's.
+    const free = async (ids: string[]) => {
+      for (const id of ids) if ((await fileRow(id)) === undefined) return id;
+      throw new Error('every id of the edition is taken');
+    };
+    const earlier = guideFileIds(ENTITY, 'tele-caller', sha256Hex(randomBytes(32)))[0] ?? '';
+    const current = await free(
+      guideFileIds(ENTITY, 'tele-caller', await guideEdition('tele-caller')),
+    );
+    const otherRole = guideFileIds(ENTITY, 'store', sha256Hex(randomBytes(32)))[0] ?? '';
+
+    // A job of an earlier edition prints its file and retires nothing.
+    await renderPdfJob(guideJob(otherRole, guideVersion('store')), renderDeps(worker, newId()));
+    await renderPdfJob(guideJob(earlier), renderDeps(worker, newId()));
+    expect((await fileRow(earlier))?.status).toBe('ready');
+
+    const outcomes = await Promise.all([
+      renderPdfJob(guideJob(current), renderDeps(worker, newId())),
+      renderPdfJob(guideJob(current), renderDeps(worker, newId())),
+    ]);
+    expect(outcomes.map((outcome) => outcome.fileId)).toEqual([current, current]);
+    const row = await fileRow(current);
+    expect(row).toMatchObject({ purpose: 'role_guide', status: 'ready', sha256: sha256Hex(PDF) });
+    expect(await state.store?.get(row?.key ?? '')).toEqual(PDF);
+
+    const gone = await fileRow(earlier);
+    expect(gone?.status).toBe('rejected');
+    expect(await state.store?.get(gone?.key ?? '')).toBeUndefined();
+    expect((await fileRow(otherRole))?.status).toBe('ready');
+
+    // The earlier edition's job delivered again after it was replaced: the current one stays.
+    await renderPdfJob(guideJob(earlier), renderDeps(worker, newId()));
+    expect((await fileRow(current))?.status).toBe('ready');
+
+    // The files sweep records the replaced edition as it does a proof page.
+    const later = () => new Date(Date.now() + RETIRED_AFTER_MS + 60_000);
+    await sweepRetiredFiles({ store: state.store, requestId: newId(), now: later });
+    const [swept] = await asMigrator(
+      (m) => m<{ gone: boolean }[]>`
+        select deleted_at is not null as gone from files where id = ${earlier}`,
+    );
+    expect(swept?.gone).toBe(true);
   });
 
   it('answers the recorded file when a job whose id was lost runs again, rendering nothing', async () => {

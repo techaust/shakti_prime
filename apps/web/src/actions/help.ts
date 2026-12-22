@@ -16,6 +16,7 @@ import {
   requestGuide as requestGuideCommand,
   submitFeedback,
 } from '@shakti/domain';
+import { guideEdition } from '../print/guide-edition';
 import { screenHelp } from '../help/content';
 import type { HelpBlock } from '../help/markdown';
 import { helpScreenOf, isHelpScreen } from '../help/registry';
@@ -80,9 +81,10 @@ export async function sendFeedback(
 }
 
 /**
- * Asks the render worker for the caller's own role's one-page guide (`help.guide.request`), in the
- * first company the caller is viewing; the panel waits for the file it answers and then opens it.
- * Without a queue the guide is printed before this answers.
+ * Asks for the caller's own role's one-page guide (`help.guide.request`), in the first company the
+ * caller is viewing: the file printed before when the guide has not changed since, else one the
+ * render worker prints. The panel waits for the file it answers and then opens it. Without a queue
+ * the guide is printed before this answers.
  */
 export async function requestGuide(
   rawInput: unknown,
@@ -90,15 +92,18 @@ export async function requestGuide(
 ): Promise<ActionResult<GuideRequestedDto>> {
   return toResult('requestGuide', async () => {
     const principal = await signedIn();
-    parseInput(RequestGuideInput.omit({ entityId: true }), rawInput);
+    parseInput(RequestGuideInput.omit({ entityId: true, edition: true }), rawInput);
     const entityId = principal.entityIds[0];
     if (entityId === undefined) throw new DomainError('forbidden', 'no company in the request');
+    const guide = guideFor(principal.roleKey);
+    if (guide === undefined) throw new DomainError('not_found', 'no guide for this role');
+    const edition = await guideEdition(guide);
     const meta = await requestMeta();
     return executeCommand(
       principal,
       { entityIds: [entityId], requestId: meta.requestId },
       requestGuideCommand,
-      { entityId },
+      { entityId, edition },
       commandOptions(meta, idempotencyKey),
     );
   });
