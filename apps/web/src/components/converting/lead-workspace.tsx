@@ -1,7 +1,7 @@
 'use client';
 
 import type { CallLeadDto, ConvertingLeadDto, ConvertingPanel, SizingDto } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge } from '@shakti/ui';
+import { Button, EmptyState, Skeleton, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -22,22 +22,30 @@ import { FailureMessage } from '../screens/failure';
 import type { useCallLogging } from './use-call-logging';
 
 // The sizing form and the quote form load when their panel first opens, so the screen's first
-// load carries neither.
-const SizingPanel = dynamic(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel));
-const QuotePanel = dynamic(() => import('./quote-panel').then((m) => m.QuotePanel));
+// load carries neither. Each part loaded later names what stands in its place meanwhile: without
+// one the whole page gives way to its loading screen, and a call on the line goes out of sight.
+const SizingPanel = dynamic(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel), {
+  loading: () => <Skeleton className="h-96 w-full" />,
+});
+const QuotePanel = dynamic(() => import('./quote-panel').then((m) => m.QuotePanel), {
+  loading: () => <Skeleton className="h-96 w-full" />,
+});
 // The customer's WhatsApp chat beside the lead (docs/03-roadmap-appendix/phase2.md §6.1).
-const WhatsAppChats = dynamic(() =>
-  import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
+const WhatsAppChats = dynamic(
+  () => import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
+  { loading: () => <Skeleton className="h-40 w-full" /> },
 );
 // The lead's qualification details, shown with the sizing they feed.
-const QualificationCard = dynamic(() =>
-  import('../leads/qualification-card').then((m) => m.QualificationCard),
+const QualificationCard = dynamic(
+  () => import('../leads/qualification-card').then((m) => m.QualificationCard),
+  { loading: () => <Skeleton className="h-40 w-full" /> },
 );
 
 // The dialog for an outcome's detail loads when an outcome first needs it, as in the calling
 // workspace.
-const OutcomeDialog = dynamic(() =>
-  import('../calling/outcome-dialog').then((m) => m.OutcomeDialog),
+const OutcomeDialog = dynamic(
+  () => import('../calling/outcome-dialog').then((m) => m.OutcomeDialog),
+  { loading: () => null },
 );
 
 /** What the summary says of the lead's sizing. */
