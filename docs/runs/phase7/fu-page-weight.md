@@ -5,9 +5,9 @@
 | Branch | `fix/fu-page-weight` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every signed-in page's first load |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, Opus 5.6 at high |
+| State | early check done, nothing built yet |
+| Next step | the lead's answers to the three questions in the early check, then the build lane |
 
 ## Brief
 Every page sits within about 1 kB of its limit in `apps/web/js-budget.json`, so the visual build has no room. Find what every signed-in page loads and does not need at first, and take it out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`, `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`, `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`. **Needs:** nothing unmerged.
@@ -44,5 +44,72 @@ Every page sits within about 1 kB of its limit in `apps/web/js-budget.json`, so 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 22-12-2026, seat 4 (cloud VM)
+**Result:** about 22 kB can come off every signed-in page (the target was 10), and up to 72 kB off the heaviest lists. The average signed-in page goes from 228 to 190 kB. Nothing is built yet: the sizes under "after" come from a rough prototype of points A to G, built and measured, then taken out of the worktree. Three questions for the lead are at the end.
+
+**How it was measured:** `next build` with browser source maps, each first-load chunk's gzip size shared out to its source files by their minified bytes. The totals are therefore up to 0.9 kB above `pnpm --filter web js-budget`, which passes on this branch as it is (137 pages). Signed-in pages: 130.
+
+#### 1. What the first load holds, in kB gzip
+| Page | Next.js and React | Words (next-intl) | Class merging | Menu table | Icons every page loads | Shell and the rest shared by all | Menus and dialogs (Radix) | Grid | `contract-values.ts` | `audit.ts` | The page's own | **Now** | **After A to G** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Home | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 18.7 | 0.2 | 0 | 0 | 0 | 2.1 | **200.9** | **177.2** |
+| Leads | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.1 | 34.3 | 2.9 | 4.9 | 13.0 | 7.3 | **261.5** | **219.8** |
+| Leads board | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.0 | 31.3 | 0 | 0 | 0 | 7.7 | **237.9** | **215.1** |
+| One customer | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.3 | 0.2 | 0 | 4.1 | 0 | 8.3 | **211.9** | **184.4** |
+| New quote | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 18.8 | 0.2 | 0 | 4.4 | 0 | 7.3 | **210.6** | **182.9** |
+| Price lists | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.3 | 34.2 | 2.9 | 4.9 | 13.0 | 10.4 | **264.6** | **222.2** |
+| Converting | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.1 | 0.2 | 0 | 4.4 | 0 | 16.2 | **219.9** | **192.2** |
+| One project | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.2 | 15.5 | 0 | 4.8 | 0 | 23.3 | **242.8** | **214.5** |
+| Stock | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.1 | 30.8 | 2.9 | 4.8 | 13.0 | 5.7 | **256.2** | **183.8** |
+| One report | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.1 | 30.8 | 2.9 | 4.8 | 13.0 | 7.4 | **257.9** | **185.7** |
+| Your profile | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 18.8 | 0.2 | 0 | 0 | 0 | 5.6 | **204.5** | **182.6** |
+| Activity log | 147.8 | 13.0 | 9.5 | 3.1 | 6.5 | 19.3 | 31.3 | 2.9 | 0 | 13.0 | 5.5 | **251.8** | **197.9** |
+
+The largest files of a page's own: `account-screen.tsx` 5.4 (One customer); `subsidy-panel.tsx` 4.3, `qc-panel.tsx` 2.4 and `costs-panel.tsx` 2.0 (One project); `price-master-screen.tsx` 3.6; `lead-board-screen.tsx` 2.9; `quote-builder.tsx` 2.6; `copilot-panel.tsx` 2.3 and `lead-workspace.tsx` 2.2 (Converting); `views-menu.tsx` 1.8 (Leads, Price lists).
+
+#### 2. What will be taken out
+| | What, and why it is there | Pages | Saves, kB | Files | The test that fails before the fix |
+|---|---|---|---|---|---|
+| A | **The whole menu table and its icons.** `nav.ts` says it stays on the server, but the Help button imports `help/registry.ts`, which imports it, for one rule: `?` belongs to Converting. The rule becomes a path check in `screens/help.ts`. `BELL_POLL_MS` leaves `screens/notices.ts` for a file of its own, or the table would only move into the bell's code. The table still comes with the help panel and the notice list, when pressed. | 130 | 8.4 | `components/help/help-button.tsx`, `screens/help.ts`, `components/notifications/notification-bell.tsx` (its import) | An import walk from the (bos) layout's client files, stopping at `import()`, never reaches `nav.ts`; the path rule agrees with `helpScreenOf` for every menu address |
+| B | **The parser of message patterns.** The browser parses each sentence's pattern while the page runs. next-intl can compile the catalogue in the build (`experimental.messages.precompile`, in the installed 4.17.4), so only the small formatter is sent. | 137, public ones too | 9.4 | `next.config.ts`; `actions/notifications.ts` and `voice/recording.ts`, see below | Every message gives the same text both ways; `next.config.ts` keeps the setting |
+| C | **Class merging's full table.** `cn()` carries rules for all 388 kinds of Tailwind class; the app uses about 120. It gets a table of the ones in use. | 130 | 3.3 | `packages/ui/src/cn.ts` and a new file beside it | Every class in the source of `web` and `ui` gets the same kind and conflicts from the short table as from the full one, so a new kind of class fails until it is added |
+| D | **The column chooser's menu.** `DataGrid` imports the Radix menu for its Columns button, which only 8 of 65 grid pages show. It loads on pointer, focus or press, as the shell's menus do, with the button drawn at once. | 55 | 18.8; 30.8 on the 34 with no dialog | `packages/ui/src/data-grid.tsx` and a new file for the menu | `data-grid.tsx` does not statically import the menu; the keyboard journey of the chooser |
+| E | **The Activity log's table of names** (13.0 kB). Eleven other pages load it for three one-line helpers (`oneOf`, `wordsOf`, `istToday`), which move to `screens/words.ts` and `screens/ist.ts`. | 11 | 13.0 | `screens/audit.ts`, `words.ts`, `ist.ts` and the imports of 11 files | Only the Activity log and Integration health reach `audit.ts` |
+| F | **`contract-values.ts`** goes whole to any page that uses one list of it. It is split by area behind the same import path, as `theme-values.ts` already is, so no screen changes. | 76 | 4.5 to 5.7 | `screens/contract-values.ts` and new files beside it | The import walk: a page's values come only from its areas |
+| G | **The theme switches' code**, loaded everywhere because `ThemeSync` shares a file with them. `ThemeSync` and `ContrastSync` get their own file. | 33 by 1 or more | up to 3.0 | `components/theme.tsx`, a new `theme-sync.tsx`, `app/(bos)/layout.tsx` (its import) | The import walk: the (bos) layout does not reach `useCommand` through the theme |
+
+- **All of A to G, per signed-in page:** at least 21.9, half of them 28.4 or more, at most 72.5 (Privacy). The one exception is the design preview, 14.0, which shows every component on purpose.
+- **H, the same treatment for the Views menu and the row menus** (not in the prototype): 18.8 kB by the size of its chunk on Leads, Customers, Imports, Catalogue, Kits, Price lists, Team members, Dealer credit, Hubs and Leads board, or 30.8 where the page has no dialog of its own. After A to G these ten are nearly the heaviest pages left. It edits `views-menu.tsx` and four screens, so it comes last.
+- **No file of `components/shell` changes**, so nothing clashes with fu-shell-search. The Help button and the bell are in their own folders, and only their imports and the `?` rule are touched.
+
+**Checked for B and C, the two that could change what a person sees**
+- B: every message, with plain, plural and select values and its tags, formatted by both formatters: 47,729 comparisons, no difference. The landing page and sign-in were opened on the prototype build and their text, rich text included, was right. The page's HTML grows by about 0.1 kB.
+- B: compiled messages are lists, not strings, when they hold a value. Two server places put values in by hand with `.replace` and would fail: `actions/notifications.ts:79` and `voice/recording.ts:177` and `:226`. Both change to `createTranslator`, with a test that no code reads such a message by hand. No error sentence and no phone alert holds a value.
+- C: 583 classes in use, all with the same kind and conflicts in both tables. The one difference, `drop-shadow`, was a false find in a file's text.
+
+**Not worth it, or not here**
+- Next.js and React, 147.8 kB: fixed without a change of version.
+- Dialog code, about 19 kB on each of the 46 pages that still have it after A to G: every screen would have to split off its own dialogs, in files other slices are changing now. Better done screen by screen in the visual build.
+- The panels of One project (about 10 kB): its tabs are the project slice's files.
+- The rest of the shell, toast and theme parts: already deferred, or needed for the first frame.
+
+#### 3. Found beside the brief: the error sentences
+All 937 error sentences travel in the HTML of every signed-in page: 26 of the 31 kB (gzip) of words the shell sends on each full page load. The JavaScript check does not count this; the `documents` limit of Leads (55 kB) does. Sending each part of the app only its own sentences would save more than any single point above. A sentence left out would show the general error instead, so it needs a sure way to know which errors each action can give. I have not planned it.
+
+#### Questions for the lead
+1. **F now or later?** It moves most of a 1,967-line file that other slices are adding to. I propose to do it last, so a clash at the merge is small. Without F, 76 pages save about 5 kB less.
+2. **What margin for the new limits?** `docs/09-testing.md` and the file's own description say measured size plus 5 %, but limits were raised by 1 kB at a time and 123 of 137 now sit 1.5 kB or less above their page. I propose 5 % again, as written: Home's limit would be about 187 kB, and every limit still goes down.
+3. **The error sentences:** a slice of their own, or left?
+
+#### Assumptions
+- `experimental.messages.precompile` is taken as acceptable: it is part of the installed library, though its author still marks it experimental. If an update drops it, the setting comes out and the pages gain 9.4 kB back.
+- When the chooser's code cannot be fetched, the button stays, the next press tries again, and the person gets one of the existing error sentences, passed in by the screen as the kit's words are.
+
+#### Checks
+- `pnpm build` and `pnpm --filter web js-budget` on the branch as it is: "Every page is within its budget (137 pages)".
+- The prototype was built with the type check off and was not linted or run through the journeys; it only gives sizes. No test was written yet.
+- `python3 tools/integration/check-doc-links.py`: one finding, this run file is linked from no document. It was there before this report; the link belongs in the lead's documents.
+- Skills: none loaded; the brief names none.
 
 ## Review
