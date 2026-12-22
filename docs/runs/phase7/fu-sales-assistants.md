@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a report's figures and an assistant's safety filter |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026 |
-| State | done reported; `pnpm test:security` still to pass whole on a fresh database |
-| Next step | the security suite on a fresh database, then the review |
+| State | done reported; `pnpm test:security` passed whole on a fresh database |
+| Next step | the review |
 
 ## Brief
 Three small gaps. Read the S3, RP1a, AG3 and G6 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -94,7 +94,7 @@ The first two read `quotes_entity_sent_idx`, the count `quotes_entity_created_id
 - **Money words in look-alike letters still pass the filter.** `moneyProblem()` (cost, margin, price, rupees) reads the raw text, so "pʀice" with a small-capital R is not caught. The brief limits point 2 to `plainWordsOf`, so I left it. Folding the text there too is a small change; say if the next lane should take it.
 
 ### Done, 22-12-2026, seat 1 (cloud VM, Postgres 54332, app 3032)
-All four points are built, and the money words. **One check is open: `pnpm test:security` has not passed whole in this lane.** Three cases failed on rows that the journeys' seed had left in the slot's database, because I ran the journeys first. It needs one run on a fresh database, which a builder may not make (see Checks). No skill was loaded: the brief names none.
+All four points are built, and the money words. `pnpm test:security` passed whole on a fresh database once the seat had recreated it; my own runs before that met three failures on rows the journeys' seed had left, because I ran the journeys first (see Checks). No skill was loaded: the brief names none.
 
 **Money words (the lead's addition to point 2)**
 - `moneyProblem()` now tests both the text as written and the text with look-alike letters read as Latin ones (`asSeen()` in `packages/domain/src/ai/chief/filter.ts`). No word, pattern or threshold changed. `agents.briefing.record` calls the same function, so it is stricter in the same way.
@@ -124,6 +124,8 @@ All four points are built, and the money words. **One check is open: `pnpm test:
   - `alert-counts.test.ts`: the journeys' seed had already set a Co-pilot cap for company 3, which the test inserts itself.
   - `attendance-review.test.ts`, 2 cases: the seed's "Salary sheet journeys holiday" in company 2 is on 06-10-2026, the day the test expects a late mark.
   - The branch changes no attendance, holiday or alert code, and all three passed at the early check. I removed no row to get a pass.
+- **`pnpm test:security` again, whole, by the seat's session on `4889b22b1` and a fresh database: passed**, 4 tasks successful: db 3,560 passed; domain 2,744 passed; web 750 passed, 3 skipped.
+  - Before it, the seat ran the three parts at once, each on an empty database of its own: db and domain passed; web had 748 passed, 2 failed (`orchestrator-scan.test.ts`, "hands on from the start", and `stock-audit-rehearsal.test.ts`, "holds the script's differences"). Both pass in the normal order. The likely cause, not traced, is that they lean on what the db and domain suites leave behind. The branch changes neither file.
 - Journeys, converting, click-to-dial, calling, phase6-reports and reports, `e2e:seed` first:
   - With pictures, before the placeholders: 76 passed, 21 failed (7 tests in each project): the new journey, and 6 pictures. Not run with pictures since.
   - On the final code with `--ignore-snapshots`: **97 passed**.
@@ -136,7 +138,7 @@ All four points are built, and the money words. **One check is open: `pnpm test:
 2. The bar holds one call, as on the calling screen: placing a call on another lead takes the place of an unsaved one there.
 
 **For the lead**
-- **Recreate the slot's database and run `pnpm test:security` once before any journey.**
+- Two web suites, `orchestrator-scan` and `stock-audit-rehearsal`, failed on a database the db and domain suites had not used first (see Checks): a follow-up for whoever wants to run the parts apart.
 - The calling screen, not this slice's to change, reads the lead again after a save and keeps a picked outcome in the way Converting did. It may need the same two guards.
 - `main` has moved since the branch was cut and is not merged in.
 
