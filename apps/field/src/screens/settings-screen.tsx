@@ -60,7 +60,8 @@ export function SettingsScreen() {
         onPress={() => {
           setPending(true);
           void (async () => {
-            const work = engine === undefined ? [] : await unsavedWork(engine);
+            // Work that cannot be read cannot be named, and never keeps the person signed in.
+            const work = engine === undefined ? [] : await unsavedWork(engine).catch(() => []);
             // Named already, and nothing more typed since: the person has chosen.
             if (work.every((name) => unsaved.includes(name))) {
               await session.signOut();
