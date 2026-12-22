@@ -117,6 +117,21 @@ test('an event appearing again restarts the settle time', async () => {
   assert.equal(c.now(), 5_000);
 });
 
+test('a stop asked for ends a wait that was given it, and only that one', async () => {
+  const wait = (extra) => {
+    const c = clock();
+    const stop = stopSignal();
+    const waiting = () => {
+      if (c.now() >= 3_000) stop.requested = true;
+      return Promise.resolve(c.now() >= 6_000 ? 0 : 7);
+    };
+    const run = { waiting, settleMs: 0, limitMs: 60_000, pollMs: 1_000, ...c, ...extra(stop) };
+    return waitForDelivery(run).then((answer) => [answer, c.now()]);
+  };
+  assert.deepEqual(await wait((stop) => ({ stop })), ['stopped', 3_000]);
+  assert.deepEqual(await wait(() => ({})), ['delivered', 6_000]);
+});
+
 test('the wait gives up at its limit, so Triage is switched on anyway', async () => {
   const c = clock();
   const answer = await waitForDelivery({

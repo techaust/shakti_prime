@@ -12,8 +12,9 @@
 // Options: --email-domain <domain> (example.com), --staging-ref <project ref> (a hosted
 // project only),
 // --callers <n> (100), --converters <n> (8), --sized-leads <n> (20), and for `volume`
-// --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long, on a
-// hosted project, the seed waits for the queue to deliver the volume's events before Triage is on again).
+// --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long the seed
+// waits for the volume's events to be delivered before Triage is on again: by the queue on a hosted
+// project, by the seed itself on this machine, so a k6 run does not start with them waiting).
 // LOAD_TEST_PASSWORD is the load accounts' password, which this command sets and signs in with;
 // it is never written down. Every write is a domain command, as the first Executive, a load
 // account or the platform, as the app itself would make it.
@@ -26,6 +27,7 @@ import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
 import { DemoTargetRefused, demoTarget } from '../../../apps/web/scripts/demo-data-target';
 import { checkTarget, PREVIEW_FILES_BUCKET, TargetRefused } from '../lib/target';
 import { actor, loadAuth } from './auth';
+import { drainLocalOutbox } from './drain';
 import { prepareCatalogue, prepareConverters } from './fixtures';
 import { prepareKeys, writeK6Input } from './keys';
 import { plannedAccounts, preparePeople } from './people';
@@ -186,9 +188,10 @@ try {
     const volumeDeps = { kind, log, save, stop };
     try {
       await withTriagePaused({
-        // Triage is off in the load companies while the volume is written, and on again after.
+        // Triage is off in the load companies while the volume is written, and on again after. On
+        // this machine it is off with nothing to write too, since the events that wait are delivered.
         pause: async () => {
-          if (leads + rows === 0) return;
+          if (leads + rows === 0 && kind === 'staging') return;
           const companies = [...new Set(state.accounts.map((a) => a.entityId))];
           await pauseTriage(triage, state, companies);
         },
@@ -207,7 +210,21 @@ try {
             );
           }
         },
-        resume: () => resumeTriage(triage, state, drainMinutes),
+        resume: async () => {
+          if (kind === 'local') {
+            try {
+              await drainLocalOutbox(
+                { operator: operator.principal, kind, log, stop },
+                drainMinutes,
+              );
+            } catch (error) {
+              // Triage is switched on again whatever happened to the events.
+              console.error('The events that wait could not all be delivered:', error);
+              exitCode = 1;
+            }
+          }
+          await resumeTriage(triage, state, drainMinutes);
+        },
         resumeFailed: () => {
           console.error(
             `Triage could not be switched on again in companies ${state.volume.triagePaused.join(', ')}: ` +

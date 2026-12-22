@@ -2,8 +2,8 @@
 // the writes run inside `withTriagePaused`, which switches Triage on again after an
 // error or a stop asked for with Ctrl-C (SIGINT) or SIGTERM as well as after success; and on
 // staging the switch waits for the queue (`waitForDelivery`), with a time limit after which Triage
-// is switched on anyway and the person is told. No import, so `node --test` checks it directly
-// (`guard.test.mjs`).
+// is switched on anyway and the person is told. On this machine the same wait drives the delivery
+// itself (`drain.ts`). No import, so `node --test` checks it directly (`guard.test.mjs`).
 
 /** A stop asked for with Ctrl-C or SIGTERM, raised between two writes. */
 export class StopRequested extends Error {
@@ -72,13 +72,17 @@ export interface DeliveryWait {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   log?: (waiting: number) => void;
+  /** Ends the wait at the next look once a stop is asked for; the wait goes on through it when left out. */
+  stop?: Pick<StopSignal, 'requested'>;
 }
 
 /**
  * Waits until no lead event is waiting for the queue and none has appeared for `settleMs`, or
- * until `limitMs` has passed. Answers which came first.
+ * until `limitMs` has passed or a stop is asked for. Answers which came first.
  */
-export async function waitForDelivery(wait: DeliveryWait): Promise<'delivered' | 'timed_out'> {
+export async function waitForDelivery(
+  wait: DeliveryWait,
+): Promise<'delivered' | 'timed_out' | 'stopped'> {
   const now = wait.now ?? Date.now;
   const sleep = wait.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const started = now();
@@ -93,6 +97,7 @@ export async function waitForDelivery(wait: DeliveryWait): Promise<'delivered' |
       quietSince = undefined;
       wait.log?.(waiting);
     }
+    if (wait.stop?.requested === true) return 'stopped';
     if (at - started >= wait.limitMs) return 'timed_out';
     await sleep(wait.pollMs);
   }
