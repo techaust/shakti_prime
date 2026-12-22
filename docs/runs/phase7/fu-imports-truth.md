@@ -65,7 +65,14 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
 
 **Tests.** New `import-counts.test.ts`: 7, a real file of each kind through every step on Postgres, held to a list of every kind. With the old rule put back, exactly 4 fail: vendors, opening stock, items and installed base. `import-vendors.test.ts`: 1 more. `procurement.test.ts`: 3 more. `findVendorsNamed` joined the reader parity and Phase 3 isolation lists; `import-reconciliation.test.ts` and its web twin gained the new field.
 
-**Checks.** SECURITY_RESULTS
+**The security suite is not green in one run. This lane needs a fresh database on its slot (54332).**
+- db: 3,554 of 3,554 passed, in both whole runs.
+- domain, first whole run: 2 failed of 2,753. One was mine, `findVendorsNamed` in the wrong list of `reader-parity.test.ts`; fixed. The other is `visits.test.ts`, "takes one of two picks of different places made at once". Second whole run: that one alone failed, 2,752 passed.
+- web: the whole runs stopped at domain, so it ran by itself later: 748 passed, 3 skipped, 2 failed (`sync.test.ts`, the pull never finished; `stock-audit-rehearsal.test.ts`, the time limit). Both files fail alone too, so web has had no clean run.
+- By then the repeated runs had aged the database: 557 hubs, and a transit bin for each pair of them, 1,084,184 bins. The third domain run failed 8, on time limits, a list past its 100 rows, and `visits` again. `tests/commands` on `main`'s `05b5fee86`, on the same database, failed 6 of the same sort; on this branch just after, 20, each in a file this slice does not touch.
+- Every import and vendor suite passed in every run since the first commit.
+
+**Checks**
 - `pnpm typecheck`: 12 of 12 tasks. ESLint on `packages/contracts`, `packages/domain` and `apps/web`: clean. `pnpm format:check`: clean.
 - Unit tests: contracts 377 passed; domain 4,252 passed; web 1,747 passed and 1 skipped (skipped before this slice).
 - `pnpm build`: passed. `js-budget`: 137 pages, all within budget. `pnpm db:docs`: run.
@@ -86,7 +93,7 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
 **For the lead**
 1. The check step gives no choice row by row, for customers or for vendors: the person adds every ready row or goes back to the file. I kept that rule. A choice per row would be a new command and a new part of the screen.
 2. Outside point 2 as worded, and not changed: after an undo, every row that was added counts as "Added, then taken back", also a changed item or a corrected PIN office, whose change stays, and a record kept because it is in use. The first two can be told from the stored rows; the kept ones cannot, as the undo records no such thing per row.
-3. VISITS_NOTE
+3. The `visits` test, "takes one of two picks of different places made at once", failed in all three whole domain runs of this branch. Whether this slice causes it is open: the runs so far were on an aged database and settle nothing. The whole suite on a fresh database is still to run.
 
 **Left for the next lane:** point 3's sentences in the check step and the form's warning, points 1, 4, 5 and 6, the journeys and baselines.
 
