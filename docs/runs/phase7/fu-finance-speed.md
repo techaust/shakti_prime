@@ -85,3 +85,55 @@ Load average 2.17 falling to 1.38 (before), 2.57 to 1.74 (after 1), 1.92 to 1.68
 **Skills loaded:** none; the brief names none.
 
 ## Review
+
+### 23-12-2026 (IST), first of two independent reviews, seat 3 (`slice-reviewer`, Opus 5.6 at high), at `113a9b6c5` (the early check)
+**No critical or high finding: nothing here blocks the merge.** `app.finance_readable_orders` answered exactly as `main`'s `app.order_finance_readable()` in every context compared, and showed nothing beyond the ids a caller may read. One medium finding (the comparison test misses the clause that keeps a shared dealer's companies apart) and three low ones. The branch `review/fu-finance-speed-2` was not opened.
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix | Status |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `packages/db/tests/security/finance-readable-orders.test.ts` 40-58 (`SHAPES`) and `writeOwn()` | **The suite passes with the view's `ae.entity_id = so.entity_id` taken out.** No customer of its fixture has a relationship in two companies. Two more kinds are missing: an order whose lead now belongs to another company, and an archived lead. The view itself is right; the test that holds it to the function is not complete. | A later edit drops that clause. A Lead Converter who holds a dealer in company 2 then reads the milestones, proformas, links and payments of the same dealer's orders in company 1, held there by someone else (ADR 0008), and all 29 tests stay green. | Add shapes: a dealer held by me in another company and by someone else here; a dealer held by me in another company only; a lead of another company; an archived lead; a lead that is gone. `ownReadable()` needs the same cases. | *Confirmed*: with the clause removed from the slot's view, 29 of 29 passed. My probe with a shared dealer showed 274 wrong answers for the same change. Open |
+| 2 | Low | `phase3-isolation.test.ts` 253-265, `phase4-sweep.test.ts` 289-296, `phase5-isolation.test.ts` 333-338 | The suites list views of `public` only, and the inventories of what passes row security list functions only. This is the first view with its owner's rights, and it is in `app`, where nothing lists views. DATABASE calls it "the only one"; no test holds that. | A later slice adds a view in `app` over `item_costs` or `payments` without `security_invoker` and grants it to `app_user`: no sweep names it. | One test: the views and materialised views of `app` are exactly `finance_readable_orders`. | *Confirmed* by reading the three queries. Open |
+| 3 | Low | `packages/domain/src/queries/finance/ageing.ts` 65-98 | The totals now come from the rows' own statement (a window over every customer, before the `limit`). No test has more than `AGEING_ROWS_MAX` customers, so none holds "the totals cover every row". | A later edit moves the sums after the `limit`; the totals of a company with over 1,000 customers owing are short, and no test fails. | A test with 1,001 customers owing, or the cap passed in for the test. | *Confirmed* missing; the code is right today (below). Open |
+| 4 | Low | `0414_fu_finance_speed_rls.sql` (the view's `exists` over `opportunities`) | When the planner chooses a set, it reads the leads of **every** company before the first row, so a short page costs more than before. The lead accepts the planner's choice; this is its price, for the record. | 100,000 leads and 30,000 orders, the first 20 milestones by id, function then view: company 1.6 to 8.6 ms, team 2.3 to 21.8 ms, own 4.5 to 17.1 ms. It grows with the number of leads. | None now: far inside 300 ms. Add one short page as a Sales Lead to the measures still to come. | *Confirmed* by measurement. For the record |
+
+**The data comparison** (a probe outside the repository, in a transaction rolled back; the function in the database is `0264`'s text, its only definition)
+
+| | `app_user` | `app_reader` |
+|---|---|---|
+| Contexts (grants × person × team × companies) | 9,504 | 9,504 |
+| Answers compared, order by order (172 orders) | 1,634,688 | 1,634,688 |
+| Contexts that read at least one order | 2,566 | 2,566 |
+| Rows of the four tables matched to the function | 620,680 | 620,680 |
+| **Differences, in the view or any of the four tables** | **0** | **0** |
+
+- **Principals:** the 19 seeded roles with their seeded grants (11 of people, 8 of agents and the platform), and 17 grant lists of my own: each scope alone and together, `finance.read:all` alone, no scope, an unknown scope, and near-misses in spelling, case and spaces.
+- **Contexts:** the owner, another holder, a stranger, no person; no team, four teams of three companies, an unknown team; every subset of the four companies, the empty list, no setting, an unknown company, a repeated one, a null in the list. Each role or list naming `finance.read` ran in all 504 of these; each of the others, which must read nothing, in 24.
+- **Orders:** a lead's and a dealer's with every mix of holder and team, a team of another company included; a lead moved to another company; a lead that is gone; archived leads won and lost; a dealer shared by two companies and held differently in each; a dealer of another company only; an order with neither; an order of a customer who is no dealer and has no lead; a dealer's order with a lead; an archived dealer; draft, cancelled, dispatched, invoiced and closed.
+- **Plans:** each third of the contexts ran with a forced generic plan, with index scans off, and with sequential scans off. One prepared plan used by five callers in turn answered for each caller.
+- **The comparison can fail:** five changes to the view (the dealer's company, the lead's company, a lead that is gone, live leads only, no person) each showed differences, over 288 contexts.
+
+**Whether a caller learns more through the view: no**
+- A deliberately leaky function in the condition, as a person reading their own orders, over the view, a join to it, its sort, and each of the four tables, with index scans on and off: it saw 21 ids, the 21 allowed, and none else. A division that fails on a hidden row never failed.
+- No context at all: 0 rows from the view and the four tables. A malformed person, company list or team gives the same error or the same rows as the function.
+- `count(*)` counts only readable ids. The view has one column; `ctid` and `xmin` do not exist on it.
+- `explain (analyze)` shows how many rows a filter removed, as it does for every table under row security. No request path runs a caller's SQL.
+- **Writes:** Postgres could update through this view (`is_updatable` is yes) and past row security, so the missing grants are the guard. Insert, update, delete, `for update` and an exclusive lock are each refused, and the slice's test holds the grants.
+
+**What reaches the view**
+- In the catalogue: the four policies and nothing else, no other view and no function. `app.order_finance_readable()` is still called by `payment_reminders_read` and `app.order_dispatch_payment_gate()`, as the report says.
+- **Grants:** select for `app_user`, `app_reader` and `app_backup`; `readonly_reporter`, `auth_service` and `webhook_receiver` may use the schema and hold nothing on the view; no role inherits the two request roles.
+- **The owner** is `postgres`, which has `BYPASSRLS` and is no superuser, as the definers rely on; a database restored under an owner without it would show nothing here rather than too much.
+- **The backup does not matter:** `app_backup` has `BYPASSRLS` and reads the base tables already, `pg_dump` copies a view's text and not its rows, and with no settings the view is empty. The policies' dependency on the view is recorded, so a dump writes the view first.
+
+**Also checked and sound**
+- **The four policies** keep their roles and their company condition. The only change to `0357`'s two functions is the one added line each; their pinned `search_path` and revoked execute stand. The schema snapshot equals 0413's, and the journal's times rise.
+- **The lock order:** the close takes the advisory lock before any order, and nothing it holds earlier is wanted by the match. The other callers of `app.incentive_lock_orders()` lock one order each, or the orders of the one event they move. With `0357`'s functions put back, both overlap tests failed: the first with `40P01`, the second because the match never waited for the close (its 5 s limit), so only the first shows the deadlock itself.
+- **Ageing:** `main`'s query and this one, 60 reads over 5 roles, 3 companies and each kind, 1,000 rows cut from more among them: identical. `job-costs.ts`: the added condition changes no row.
+- **One order's money** at 30,000 orders and 100,000 leads: 1.4 ms against 0.9 ms with the function, for the company, a team and one's own; every milestone of a company 20 to 31 ms against 378 to 449 ms.
+- **Suites on this slot:** `pnpm test:security` in full, green in one run: db 3,583, domain 2,744, web 750 passed and 3 skipped. The report's `visits.test.ts` failure did not come back.
+
+**What the review changed on the slot's database:** the probes' rows were rolled back. For finding 1 and the overlap tests I put the changed view, and `0357`'s two functions, in place for one test run each, then restored the slice's text; a hash of the definitions and grants was the same before and after, and the full suite ran after that.
+
+**Still to come, not counted as missing:** the "after" measures on a fresh database, and the builder's `done` report. The job-cost summary's margin is small (p95 up to 290 ms), so that fresh measure decides point 3.
+
+**Not run:** the journeys, since this session cannot sign in to them. I read the ageing journeys of `collections.spec.ts` and searched `job-costs.spec.ts`; they cover the two changed reads and no screen changed. Also not run: the two spikes, `pnpm build`, typecheck and lint, and `pg_dump` itself (the VM's client is 16, the server 17). `check-doc-links.py` finds only this run file unlinked, as reported.
