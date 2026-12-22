@@ -213,6 +213,27 @@ describe('code that reads the catalogue without a translator', () => {
     expect(read.filter((r) => notText(at(compiled, r.path.split('.'))))).toEqual([]);
   });
 
+  it('never fills in a sentence of the catalogue by hand', () => {
+    // `getMessages()` and the words handed on from it are a way in as well: a compiled sentence with
+    // a value in it has no `replace` (the design preview read three that way).
+    const text = new Map(
+      sources(join(app, 'src')).map((f) => [relative(app, f), readFileSync(f, 'utf8')]),
+    );
+    const files = (pattern: RegExp) => [...text].filter(([, s]) => pattern.test(s)).map(([f]) => f);
+    // The last-resort error page has its own copy of its sentences, apart from the catalogue.
+    expect(files(/\.replace(?:All)?\(\s*['"`/]\\?\{\w/)).toEqual(['src/app/global-error.tsx']);
+    // One hands groups to a provider; the other hands the preview its words.
+    expect(files(/\bgetMessages\(/).sort()).toEqual([
+      'src/app/(bos)/design/page.tsx',
+      'src/i18n/client-messages.tsx',
+    ]);
+    const filled = messages(en.design)
+      .filter(([key]) => typeof at(compiled, ['design', ...key.split('.')]) !== 'string')
+      .map(([key]) => key.slice(key.lastIndexOf('.') + 1));
+    expect(filled).toContain('dateReads');
+    expect(files(new RegExp(`\\bcopy\\.(?:\\w+\\.)*(?:${filled.join('|')})\\b`))).toEqual([]);
+  });
+
   it('never asks a translator for the pattern of a message', () => {
     // A compiled message has no pattern: `t.raw()` throws where `precompile` is on.
     const asking = sources(join(app, 'src')).filter((file) =>
