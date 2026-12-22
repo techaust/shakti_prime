@@ -5,9 +5,9 @@
 | Branch | `fix/fu-test-suites` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the security suites' own truth |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 5, Opus 5.6 at high, 22-12-2026 |
+| State | blocked: a real leak in the Tally connector's writers (Report) |
+| Next step | the lead's decision on the company rule, then the rest of the breaking proofs and points 3 to 6 |
 
 ## Brief
 Some suites pass for the wrong reason, and some fail for one. Read TESTING first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -42,5 +42,105 @@ Some suites pass for the wrong reason, and some fail for one. Read TESTING first
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 22-12-2026, seat 5 (lane 460), in the cloud: blocked at the early check
+
+Points 1 and 2 are built. Point 1 found a real leak, so the slice stops here. Nothing is fixed, and one case is left failing on purpose. Points 3 to 6 are not started.
+
+**Decision needed from the lead:** must `register`, `rotate`, `retire_key`, `revoke` and `release_publish` of the Tally connector be refused unless the request acts for every active company (ADR 0016's rule for shared rows), or may an Executive acting in one company use them, under a rule to be written in the documents?
+
+#### The leak
+An Executive whose request covers only company 2 can change, and switch off, the Tally connector that also serves company 1.
+
+Each call below was committed as `app_user`, as an Executive with `app.entity_ids` = company 2 alone. The rows were then read back as the owner role (`postgres`):
+
+| After | `key_hint` | `next_key_hint` | revoked | principal archived | mapped companies |
+|---|---|---|---|---|---|
+| before | mx01 | none | no | no | 1, 2, 3, 4 |
+| `app.tally_connector_rotate()` | mx01 | mx02 | no | no | 1, 2, 3, 4 |
+| `app.tally_connector_retire_key()` | mx02 | none | no | no | 1, 2, 3, 4 |
+| `app.tally_connector_revoke()` | mx02 | none | yes | yes | none |
+
+- **The write is the connector's own row**, not an audit row: that person's audit rows stayed at 5 throughout (the definers were called directly, without the command).
+- **Revoke deletes every mapping**, company 1's included. In company 2 alone the same person reads only company 2's mapping (`tally_connector_companies_read`), so they cannot see what they remove.
+- **For the other side:** the test connector is mapped to companies 1 to 4, so company 2 is one of its own companies.
+- **Not tested:** a connector mapped to company 1 only. By reading, it would be the same, since none of the three definers reads the mapping before it writes.
+- **Not tested:** the same calls through the commands or the screen. By reading, nothing there stops them (below).
+- **`app.tally_connector_register()` and `app.tally_release_publish()`** also write for that Executive. Neither changes a record of company 1: one makes a new connector, the other publishes a release for the whole group. They fail the case since `e3e2d6d1e`, where I removed my own exception for them because no document line supports it.
+
+**What checks the company today:** nothing, for these five.
+- `app.tally_require_admin()` checks two things: the request is a person's, and it holds `admin.integrations.write:all`.
+- `app.tally_connector_map()` and `_unmap()` call the same guard and then refuse a company outside the request (`42501`). The other definers have no such line.
+- The commands (`packages/domain/src/commands/tally/connectors.ts`, `releases.ts`) ask for the permission, `minScope: 'all'` and a person, and no company. The actions (`apps/web/src/actions/tally.ts`) pass the person's own companies, and the page uses `screenAccess()`. A search of these files finds no `request_covers_group`.
+
+**What the documents say:**
+- DATABASE §4.1 (`docs/05-database.md:146`) gives the guard as "a person with `admin.integrations.write:all`", limits map and unmap to "a company of the request", and says "revoking frees its companies". It does not say from which company a person may do it.
+- ADR 0016: a shared row "is written only by a request that acts for every active company", also for a person who holds the grant everywhere but narrowed the request. It does not name the connector tables.
+- `docs/07-security.md:404` and the phase 5 design §6.3 name the Executive and the permission, and no company rule.
+- I found no line that allows it from one company, so I treat it as a real leak.
+
+#### What was built
+- `packages/db/src/testing/sweep.ts`: an answer now says whether the call wrote a row (`wrote`), and `didNothing()` is "answered nothing and wrote nothing". A writer that returns nothing used to look like a silent refusal.
+- `packages/db/src/testing/index.ts`: exports `didNothing`. One line, outside the files owned.
+- `packages/db/tests/security/phase3-isolation.test.ts` and `phase5-isolation.test.ts`: both use the shared `callDefiner`. Only `42501`, or an answer of nothing with nothing written, is a refusal. Each definer has a control that must reach its answer.
+- `packages/db/tests/security/phase4-sweep.test.ts`: uses `didNothing`.
+- **Point 2**, in the Phase 5 file: `readonly_reporter` signs in for real, with an Executive's settings. It reads its company's row (the control), reads 0 rows of the 7 tables it may select although rows exist, and gets "permission denied" on every other Phase 5 table, the view and every Phase 5 definer. The role gets a sign-in with a password made at run time, and loses both afterwards.
+
+#### Cases that passed for the wrong reason
+**Phase 3**
+- Stopped at the record's state or the arguments, so no figure was ever looked at: `goods_receipt_post`, `warranty_claim_record_credit`, `warranty_claim_record_cost`, `stock_count_start`, `stock_count_record`, `dispatch_ready`, `stock_move`, `stock_return_receive`, `stock_return_send`.
+- Reached by nobody in the sweep: `import_vendors_undo`, `tally_vouchers_known`, `tally_refused_write`, `tally_guids_elsewhere`, `tally_tombstone`, `recon_voucher_state`, `tally_vouchers_write`, `tally_vouchers_reread`.
+- Silent for everyone, holders included: `stock_valuation_check_follows`, `dispatch_needs_eway`.
+- Took any error as the refusal: the read of `expected_qty`, and the vendor PDF case. The expected-quantity case skipped a holder who was refused.
+
+**Phase 5**
+- Counted as "reached" on an argument or state error: `record_order_milestones`, `record_order_milestone_failure`, `tally_tombstone`, `tally_connector_map`, `tally_connector_retire_key`, `tally_connector_alerted`, `tally_release_publish`, `tally_cursor_move`, `tally_guids_elsewhere`, `tally_snapshot_write`, `tally_update_report_write`, `recon_link`, `recon_undo`, `recon_order_state`, `recon_voucher_state`, `expense_reimburse_month`, `incentive_close_record`, `incentive_cancel`, `incentive_rule_publish`, `salary_sheet_issue`, `salary_sheet_attach_file`, `payment_reminder_queue`.
+- Silent for everyone: `stock_valuation_check_follows`, `hr_own_manager_name`, `attendance_leave_days`, `dealer_outstanding_from_tally`.
+- The company 2 case: `register`, `rotate` and `revoke` wrote and passed as "nothing"; `retire_key` and `release_publish` passed on an argument error. This hid the leak.
+- `readonly_reporter`: only the catalogue was read.
+
+Apart from the leak, no case that failed under the stricter rule was a leak: each got valid arguments or a named refusal.
+
+#### Counts
+| | Before | After |
+|---|---|---|
+| Phase 3 and Phase 5 files | 274 | 278 (144 and 134) |
+| Phase 4 sweep | 69 | 69 |
+| The three together | 343 passed | 346 passed, 1 failed |
+
+No case was dropped. Phase 5's "reaches past its guard" case became the stricter "answers its control".
+
+#### Checks
+On `7679a848a`:
+- `test:security`: db 3557 passed, 1 failed; domain 2742 passed; web 750 passed, 3 skipped (this slice changes no web file). The one failure is the company 2 case, then on `rotate`, `retire_key` and `revoke`.
+- `pnpm typecheck` 12 of 12; `pnpm format:check` clean.
+
+On `e3e2d6d1e`, which tightened that case (only the heartbeat is left out):
+- The three files: 346 passed, 1 failed (the same case, now on five definers). The full suites were not run again.
+- `@shakti/db` typecheck, ESLint on `packages/db` and `format:check` clean.
+
+`@shakti/db` unit tests: 208 passed, before the last edits to the security files. `check-doc-links.py` reports one thing: this run file is an orphan (no document links to it).
+
+#### Breaking proofs
+**Done**, each restored afterwards:
+- `app.tally_require_connector()` made to fail with `22023`: 73 cases fail now. On the suites as they were, 1 failed and 273 passed.
+- A policy on `payments` and a grant on `app.recon_waiting()` for `readonly_reporter`: the table case, the definer case and the two catalogue cases fail.
+- `expected_qty` granted to `app_user`: both of its cases fail.
+
+**Not done, for the next lane** (queued, then stopped before it started so this report could go out):
+- `app.tally_require_admin()` with its check removed, on the new and the old suite, which proves the `wrote` rule.
+- The definers behind the expected-quantity holder case (`app.stock_count_review()`) and the vendor PDF case made to fail with `22023`.
+- The voice session's pay-reader case was not broken either, and was not in that queue.
+
+#### Assumptions
+- `app.tally_heartbeat_write()` is the one writer left out of the company 2 case, on DATABASE §4.1 (`docs/05-database.md:144`): it "writes only the caller's own connector row and the companies mapped to it".
+- Six Phase 5 definers and `app.stock_return_receive()` are proved by a refusal named by code and message, because the fixture holds no record in the state they take: `expense_claim_cost_entries`, `incentive_cancel`, `recon_link`, `recon_order_state`, `recon_undo`, `record_order_milestones`. They show the guard was passed, not the answer.
+- A definer whose control answers nothing passes only if it refuses with `42501` when nobody is signed in.
+- The extra records are added in the two test files, not in the shared fixture, which this slice does not own.
+
+#### Also seen, not changed
+`packages/db/tests/security/targets.test.ts:466` uses `set role readonly_reporter`. The migrator is refused that (`permission denied to set role`, checked on this database), so its refusal probably comes from there and not from the function.
+
+Skills loaded: none (the brief names none).
 
 ## Review
