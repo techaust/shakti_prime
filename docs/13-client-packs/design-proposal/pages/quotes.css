@@ -42,7 +42,8 @@
 .quotes-lines .two,.quotes-find .two{display:block;color:var(--muted);font-size:13px;line-height:18px;font-weight:400}
 .quotes-lines .two.down{color:var(--danger)}
 .quotes-fit{display:inline-flex;align-items:center;gap:7px;margin-top:5px;font-size:13px;color:var(--muted);cursor:pointer}
-.quotes-fit input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.quotes-fit input{appearance:none;width:16px;height:16px;margin:0;border:1px solid var(--border-strong);border-radius:4px;background:var(--surface) center/12px no-repeat;cursor:pointer}
+.quotes-fit input:checked{border-color:var(--accent);background-color:var(--accent);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
 .quotes-qty{display:flex;height:36px;border:1px solid var(--border-strong);border-radius:var(--r-control);overflow:hidden}
 .quotes-qty button{width:34px;border:0;background:none;color:var(--muted);font-size:17px;cursor:pointer;flex:none}
 .quotes-qty button:hover{background:var(--surface-2)}
@@ -107,7 +108,7 @@
 .quotes-menu{top:auto;bottom:54px}
 .quotes-menu button{height:46px}
 /* prices: the farmer price beside the name, the other two below */
-.quotes-prices table.cards tr{grid-template-columns:1fr auto auto;gap:2px 14px}
+.quotes-prices table.cards tr{grid-template-columns:130px minmax(0,1fr) auto;gap:2px 14px}
 .quotes-prices td:first-child{grid-column:1/3}
 .quotes-prices td.quotes-first{order:1}
 .quotes-prices td.quotes-free{order:2;grid-column:1/-1;color:var(--muted)}

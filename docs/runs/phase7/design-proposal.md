@@ -58,3 +58,30 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - **Stop trigger:** a decision above that cannot work for your area. Push `report: design-<lane> blocked` with the reason and what you would do.
 
 ## Report
+
+### quotes (lane 477, seat 15, cloud, 22-12-2026)
+**Drawn**, in `pages/quotes.js` and `pages/quotes.css` only. In the Page list: Quotes; Quotes, when they cannot be read; Who a new quote is for; New quote; New dealer order; A quote not sent yet, sent and ran out; Prices and items; One item and its prices; A new price list before approval; Dealer credit; One dealer's credit. The other views of the lists (such as Quotes: Accepted, Kits and Price lists) open from their tabs. The menu's Quotes, Prices and items and Dealer credit lead to them. The flow can be clicked: make a quote, send it, record its acceptance; the searches of the lists and the builder's items, quantities and total work.
+
+**Beyond the lane's line:** New dealer order (the audit's findings on both builders) and One dealer's credit. **New in the product, marked in `why`:** New quote from the list with its step for choosing the lead (S33, S21), and prices typed down the list (S36). Not marked: the quote page's Call and Message buttons, and the running total, which replaces Work out the quote.
+
+**Checked:** 23 pages and six more looks as other roles (29 in all), each at 1360 px light, dark and Phone: axe 4.14.1 over WCAG 2.1 A and AA found nothing in the app area, no console error, nothing wider than the phone, targets 44 px on the phone except the way back, tabs and heading links, which are the kit's. A script checked 63 things in the three looks (search, add, short stock, remove, a missing quantity, leaving, send, accept, More, approve, the focus after each), axe included; all passed on the last run. The pictures of the main pages were looked at one by one, not every view in every look. The current web interface guidelines were not fetched (an outside site); the skill's rules were applied from knowledge. No application check applies and none was run.
+
+**Findings of [sales](../../14-reviews/2026-12-ux-audit/sales.md) answered:** S1, S7, S9, S11, S14 to S25, S26 (the file is named, its picture is an icon), S27 to S30, S33, S35 to S40, S56, S58; for Quotes, Prices and Dealer credit also S6, S31, S32, S50, S51, S52, S53.
+
+**Not answered:** S2 to S5, S8, S12, S13, S42 to S46, S49 (the lead's Orders and order pages); S10 (a person of one company is not offered Add item: drawn only as a role's buttons); S34 in part (the maker's column and an order by urgency are there, column choice and saved views are not); S41 and S54 (the item form is not drawn); S47, S48, S55 in part (one table style and rule, no history for a kit); S57 and S59 (toasts and loading, the lane `system`).
+
+**Wishes for the kit** (done meanwhile in the lane's own files):
+- More opens a menu: `more()` is a button that does nothing.
+- A dialog that can hold boxes, keeps the focus inside, goes on after yes, and comes up from the bottom on a phone.
+- `.chip` needs `flex:none; white-space:nowrap` on a phone: the filters' words break over two lines (seen on Orders too).
+- `table.cards` on a phone: the `.wide` cell after the right-hand cell, and the whole card opens the record; the name's link on Orders is 19 px high.
+- A page with `hide` leaves the Page box empty: a page needs the name of the list it belongs to.
+- A checkbox drawn from the tokens (S58), a quantity with minus and plus, a list of dated lines, a Load more row.
+- `.day` cannot be reached by keyboard on a phone (axe, on Home).
+
+**For the lead to decide:**
+- The product calls the price list Retail; Home in the drawing calls it Farmer, so these pages say Farmer. One word must win.
+- The record page of the lead has its main button in the band; rule 3 puts it in the header, so a quote has it in the header. The band holds it only for a decision (a held order, a list to approve).
+- "New dealer order" on Orders has no link yet; the page is `#order-new`. "Open the quote" on the order has none either; the quotes are `#quote`.
+- The top bar shows one company to a Lead Converter, while the drawn quotes and orders of Kavita are of several companies.
+- The tax shares behind the totals are invented and stay in the drawing's code; no rate is shown.
