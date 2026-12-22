@@ -227,6 +227,18 @@ export function draftProblem(draft: DraftClaim, submit: boolean): DraftProblem |
   return undefined;
 }
 
+/** A claim's lines as its command carries them. */
+export const claimLines = (lines: readonly DraftLine[]) =>
+  lines.map((l) => ({
+    id: l.id,
+    category: l.category,
+    spentOn: l.spentOn,
+    amount: moneyText(l.amount),
+    description: l.description.trim(),
+    receiptFileId: l.receiptFileId,
+    projectId: l.projectId,
+  }));
+
 /**
  * Saves the draft (`create` the first time, `update` after) and, to send it for approval, queues
  * `submit` behind it. The commands name the receipts kept on the phone, which they wait for.
@@ -238,15 +250,7 @@ export async function saveClaim(
 ): Promise<void> {
   const problem = draftProblem(draft, options.submit);
   if (problem !== undefined) throw new Error(`the draft is not ready: ${problem}`);
-  const lines = draft.lines.map((l) => ({
-    id: l.id,
-    category: l.category,
-    spentOn: l.spentOn,
-    amount: moneyText(l.amount),
-    description: l.description.trim(),
-    receiptFileId: l.receiptFileId,
-    projectId: l.projectId,
-  }));
+  const lines = claimLines(draft.lines);
   const photos = lines.flatMap((l) =>
     l.receiptFileId !== null && options.localPhotos.has(l.receiptFileId) ? [l.receiptFileId] : [],
   );

@@ -13,7 +13,7 @@ import {
 } from '@shakti/contracts';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING, type ApiResult } from '../auth/api';
-import { forgetDrafts } from '../capture/drafts';
+import { forgetDrafts, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
@@ -291,7 +291,13 @@ interface CommandBase<N extends string> {
  * nothing (the office refuses it, `site_edit_no_fields`). `enqueue` refuses one without them.
  */
 export type NewCommand<N extends string = string> = CommandBase<N> &
-  (N extends MergeCommandName ? { edited: readonly string[] } : { edited?: undefined });
+  (N extends MergeCommandName
+    ? {
+        edited: readonly string[];
+        /** When the person changed each field, on the phone's clock; one not named here: now. */
+        editedAt?: Readonly<Record<string, number>>;
+      }
+    : { edited?: undefined; editedAt?: undefined });
 
 export interface EngineOptions {
   /**
@@ -685,6 +691,7 @@ export function createSyncEngine(
     database,
     /** Whose work the store holds (`EngineOptions.owner`), or empty when no one was named. */
     owner,
+    now,
     officeTime,
     getStatus: (): SyncStatus => status,
     subscribe(listener: () => void): () => void {
@@ -704,12 +711,21 @@ export function createSyncEngine(
       }
       const id = uuidv7(now());
       const clientTime = await officeNow();
+      // Never after now: the phone's clock may have been put back since the person typed.
+      const changedAt = async (field: string) => {
+        const at = command.editedAt?.[field];
+        return at === undefined
+          ? clientTime
+          : new Date(await officeTime(Math.min(at, now()))).toISOString();
+      };
       const input =
         edited === undefined
           ? command.input
           : {
               ...command.input,
-              editedAt: Object.fromEntries(edited.map((field) => [field, clientTime])),
+              editedAt: Object.fromEntries(
+                await Promise.all(edited.map(async (f) => [f, await changedAt(f)] as const)),
+              ),
             };
       await database.write(async () => {
         const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
@@ -824,6 +840,7 @@ export function createSyncEngine(
       await refreshStatus();
       try {
         if (options.owner !== undefined) await claim();
+        await settleDrafts({ database, owner, now });
         const pulled = await pull();
         if ('kind' in pulled) {
           await refreshStatus({ offline: pulled.kind === 'offline' });
@@ -844,6 +861,7 @@ export function createSyncEngine(
           pulled.changes += after.changes;
         }
         await database.write(() => database.localStorage.set(LAST_SYNC_KEY, now()));
+        await sweepDrafts({ database, owner, now });
         running = false;
         await refreshStatus({ offline: false });
         return {

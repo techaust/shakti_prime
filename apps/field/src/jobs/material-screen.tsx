@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { deviceCapture, type Capture } from '../capture/device';
+import type { ArrivalDraft } from '../capture/draft-kinds';
 import { useDraft } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
 import { usePosition } from '../capture/position';
 import { Body, Button, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine } from '../sync/sync-context';
 import { keepFieldPhoto, recordArrival } from './job-actions';
-import { istDay, istTime, useJobRecords, waitingFor } from './job-records';
+import { arrivalState, istDay, istTime, useJobRecords } from './job-records';
 import { Card, JobLine, PositionLine } from './parts';
 
 /** A quantity as people read it: `2.000` → `2`, `1.500` → `1.5`. */
 const plain = (qty: string) => String(Number(qty));
 
-/** The photos taken of deliveries not recorded as arrived yet, by delivery: the local ids. */
-export type ArrivalDraft = Record<string, string>;
 const NOTHING_TAKEN: ArrivalDraft = {};
 
 interface MaterialProps {
@@ -100,14 +100,10 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
       <JobLine project={project} />
       <Button variant="secondary" label={t('jobs.back')} onPress={onBack} />
       <Body muted>{t('material.intro')}</Body>
+      <NotKept draft={draft} />
       {deliveries.length === 0 ? <Body>{t('material.none')}</Body> : null}
       {deliveries.map((d) => {
-        const arrival = waitingFor(
-          records,
-          'inventory.dispatch.arrive',
-          (w) => w.recordId === d.id,
-        )[0];
-        const waiting = arrival !== undefined;
+        const { arrival, canRecord } = arrivalState(records, project, d);
         const taken = draft.value[d.id];
         return (
           <Card key={d.id}>
@@ -144,13 +140,12 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
                   : `\n${t('material.serials', { serials: line.serialNos.join(', ') })}`}
               </Body>
             ))}
-            {waiting ? <Notice tone="info">{t('material.arrivalWaiting')}</Notice> : null}
+            {arrival !== undefined ? (
+              <Notice tone="info">{t('material.arrivalWaiting')}</Notice>
+            ) : null}
             {/* F5: where the arrival photo stands. */}
             {arrival?.photos[0] === undefined ? null : <PhotoState photoId={arrival.photos[0]} />}
-            {d.state !== 'in_transit' ||
-            waiting ||
-            project?.state !== 'active' ||
-            !draft.ready ? null : taken === undefined ? (
+            {project === undefined || !canRecord || !draft.ready ? null : taken === undefined ? (
               <Button
                 label={t('material.recordArrival')}
                 onPress={() => {

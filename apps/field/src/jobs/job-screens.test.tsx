@@ -407,6 +407,7 @@ describe('the Signature screen', () => {
       await fireEvent.press(screen.getByRole('button', { name: t('signature.accept') }));
       expect(await screen.findByText(t('signature.needsName'))).toBeTruthy();
       await fireEvent.changeText(screen.getByLabelText(t('signature.name')), 'Bhanwar Lal');
+      const kept = jest.spyOn(engine.database.localStorage, 'set');
       await fireEvent.press(screen.getByRole('button', { name: t('signature.accept') }));
       await waitFor(async () => {
         expect((await outbox(engine)).map((r) => r.name)).toEqual(['projects.handover.sign']);
@@ -415,6 +416,8 @@ describe('the Signature screen', () => {
       expect([...(written[0] ?? new Uint8Array(0)).subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
       const [row] = await outbox(engine);
       expect(row?.input).toMatchObject({ projectId: job.projectId, signerName: 'Bhanwar Lal' });
+      // The draft had the signature's id before it was recorded, so it is never taken for another.
+      expect(JSON.stringify(kept.mock.calls[0])).toContain(String(row?.input.signatureId));
       expect(
         await screen.findByText(
           t('signature.taken', { name: 'Bhanwar Lal', time: '2026-11-28 10:00' }),

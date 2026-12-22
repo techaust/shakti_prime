@@ -15,6 +15,7 @@ import {
 } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { useDraft } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
 import { useCaptureRecords } from '../capture/records';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
@@ -210,6 +211,7 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
           <Body muted>{t('expenses.companyKept')}</Body>
         ) : null}
         {problem === undefined ? null : <Notice>{t(PROBLEM_KEYS[problem])}</Notice>}
+        <NotKept draft={work} />
         {saved === 'draft' ? <Notice tone="info">{t('expenses.savedDraft')}</Notice> : null}
         {draft.lines.length === 0 ? <Body muted>{t('expenses.noLines')}</Body> : null}
         {draft.lines.map((line, index) => (

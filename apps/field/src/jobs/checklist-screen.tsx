@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { deviceCapture, type Capture } from '../capture/device';
+import type { ChecklistDraft } from '../capture/draft-kinds';
 import { useDraft } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
 import { usePosition } from '../capture/position';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
@@ -9,18 +11,13 @@ import { PhotoState } from '../uploads/photo-state';
 import { Choice } from '../screens/check-in-screen';
 import { useSyncEngine } from '../sync/sync-context';
 import { keepFieldPhoto, submitChecklist, type ChecklistAnswer } from './job-actions';
-import { checklistOf, stepsOf, useJobRecords, waitingFor } from './job-records';
+import { checklistOf, stepsOf, stepState, useJobRecords } from './job-records';
 import { Card, Heading, JobLine, PositionLine } from './parts';
 import { stepName } from './today-screen';
 
 /** The most photos one photo item takes (`QC_PHOTOS_PER_ITEM_MAX`). */
 const PHOTOS_PER_ITEM = 5;
 
-/** A checklist being filled: the choices and photos, and the numbers and words as typed. */
-interface ChecklistDraft {
-  answers: Record<string, ChecklistAnswer>;
-  typed: Record<string, string>;
-}
 const NOTHING_ANSWERED: ChecklistDraft = { answers: {}, typed: {} };
 
 interface ChecklistProps {
@@ -75,13 +72,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
       </Screen>
     );
   }
-  const inspections = records.inspections
-    .filter((i) => i.projectId === projectId && i.milestoneId === step.id)
-    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
-  const waiting =
-    waitingFor(records, 'projects.qc.submit', (w) => w.recordId === step.id).length > 0;
-  const live = inspections.some((i) => i.state !== 'rejected');
-  const canFill = project.state === 'active' && step.state === 'open' && !live && !waiting;
+  const { inspections, waiting, canFill } = stepState(records, project, step);
 
   if (camera !== undefined) {
     const key = camera;
@@ -271,6 +262,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
             );
           })}
           {problem ? <Notice>{t('checklist.incomplete')}</Notice> : null}
+          <NotKept draft={draft} />
           <Button label={t('checklist.submit')} onPress={send} />
         </>
       ) : inspections.length === 0 && !waiting ? (

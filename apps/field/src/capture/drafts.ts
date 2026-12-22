@@ -1,7 +1,10 @@
-import type { Database } from '@nozbe/watermelondb';
+import { Q, type Database } from '@nozbe/watermelondb';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import type { SyncEngine } from '../sync/engine';
+import type { OutboxModel } from '../sync/models';
 import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from '../sync/schema';
+import { leftUnsaved } from './draft-kinds';
 
 /**
  * What the person has typed and not saved yet, kept on the phone under the job it was typed for
@@ -14,13 +17,22 @@ import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from '../sync/schema';
  * Each person's drafts are kept apart, so nobody on a shared phone reads another's, and they leave
  * with the person's records when someone else signs in (`forgetDrafts`): unlike a command, a draft
  * is nothing the office waits for. Settings names them before a sign-out. A draft whose job has
- * left the person's work is dropped when the app next opens: its screen can no longer be opened.
+ * left the person's work stays 30 days, in case the job comes back, and is then dropped.
  */
 interface Kept {
   kind: string;
   projectId: string | null;
   value: unknown;
+  /** When the phone first saw that the job had left the person's work, in milliseconds. */
+  goneAt?: number;
 }
+
+/** How long a draft waits for a job that left the person's work. */
+export const GONE_JOB_MS = 30 * 24 * 60 * 60_000;
+/** How soon drafts the phone could not keep are tried again. */
+export const KEEP_RETRY_MS = 3_000;
+
+type Form = Pick<Kept, 'kind' | 'projectId'>;
 
 interface Drafts {
   /** False until what an earlier run of the app kept has been read. */
@@ -29,14 +41,20 @@ interface Drafts {
   /** Every draft kept, once what an earlier run of the app kept has been read. */
   all: () => Promise<readonly Kept[]>;
   /** Changes a draft from what it holds now; undefined takes it away. */
-  change: (of: Omit<Kept, 'value'>, update: (now: unknown) => unknown) => void;
+  change: (of: Form, update: (now: unknown) => unknown) => void;
+  /** Whether what is typed is in memory only: the phone refused the last write. */
+  unkept: () => boolean;
+  /** Looks for drafts of jobs that left the person's work, or came back to it. */
+  sweep: () => Promise<void>;
+  /** Stops trying again, as closing the app does. */
+  close: () => void;
   /** Takes every draft away and keeps none from here on. */
   forget: () => void;
   subscribe: (listener: () => void) => () => void;
 }
 
 const storageKey = (owner: string) => `drafts.${owner}`;
-const keyOf = ({ kind, projectId }: Omit<Kept, 'value'>) => `${kind}:${projectId ?? ''}`;
+const keyOf = ({ kind, projectId }: Form) => `${kind}:${projectId ?? ''}`;
 
 /** The jobs on the phone, or undefined while the store does not hold this person's yet. */
 function jobsOf(database: Database, owner: string): Promise<ReadonlySet<string> | undefined> {
@@ -48,16 +66,39 @@ function jobsOf(database: Database, owner: string): Promise<ReadonlySet<string> 
   });
 }
 
-function openDrafts(database: Database, owner: string): Drafts {
+/** The person's commands not sent yet, oldest first. */
+async function waitingOf(database: Database, owner: string) {
+  const rows = await database
+    .get<OutboxModel>(SYNC_TABLES.outbox)
+    .query(Q.where('owner', owner), Q.where('status', 'pending'), Q.sortBy('seq', Q.asc))
+    .fetch();
+  return rows.map((r) => ({ name: r.name, input: r.input }));
+}
+
+function openDrafts(database: Database, owner: string, now: () => number): Drafts {
   const drafts = new Map<string, Kept>();
   const listeners = new Set<() => void>();
   let ready = false;
   let writing = false;
   let changed = false;
   let forgotten = false;
+  let unkept = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let leaving: { remove: () => void } | undefined;
 
   const tell = () => {
     for (const listener of listeners) listener();
+  };
+
+  const stopRetry = () => {
+    clearTimeout(retry);
+    leaving?.remove();
+    retry = leaving = undefined;
+  };
+  const setUnkept = (value: boolean) => {
+    if (unkept === value) return;
+    unkept = value;
+    tell();
   };
 
   /** One write at a time, and a last one for what changed meanwhile (a signature being drawn). */
@@ -65,29 +106,54 @@ function openDrafts(database: Database, owner: string): Drafts {
     changed = true;
     if (writing) return;
     writing = true;
+    stopRetry();
     try {
       while (changed && !forgotten) {
         changed = false;
         await database.localStorage.set(storageKey(owner), Object.fromEntries(drafts));
       }
+      setUnkept(false);
     } catch {
-      // The phone's store refused (it is full): the draft stays for as long as the app is open.
+      // The phone's store refused (it is full): the draft stays for as long as the app is open,
+      // the screens say so, and it is tried again soon and as the person leaves the app.
+      setUnkept(true);
+      retry = setTimeout(() => void keep(), KEEP_RETRY_MS);
+      leaving = AppState.addEventListener('change', (next) => {
+        if (next !== 'active') void keep();
+      });
     } finally {
       writing = false;
     }
+  };
+
+  const sweep = async () => {
+    if (drafts.size === 0) return;
+    const jobs = await jobsOf(database, owner);
+    if (jobs === undefined) return;
+    let swept = false;
+    for (const [key, { goneAt, ...draft }] of drafts) {
+      if (draft.projectId === null || jobs.has(draft.projectId)) {
+        if (goneAt === undefined) continue;
+        drafts.set(key, draft);
+      } else if (goneAt === undefined) drafts.set(key, { ...draft, goneAt: now() });
+      else if (now() - goneAt >= GONE_JOB_MS) drafts.delete(key);
+      else continue;
+      swept = true;
+    }
+    if (swept) void keep();
   };
 
   const load = async () => {
     try {
       const kept = await database.localStorage.get<Record<string, Kept>>(storageKey(owner));
       if (kept !== undefined && !forgotten) {
-        const jobs = await jobsOf(database, owner);
+        const waiting = await waitingOf(database, owner);
         for (const [key, draft] of Object.entries(kept)) {
-          if (draft.projectId === null || jobs === undefined || jobs.has(draft.projectId)) {
-            drafts.set(key, draft);
-          }
+          const value = leftUnsaved(draft, waiting);
+          if (value !== undefined) drafts.set(key, { ...draft, value });
         }
-        if (drafts.size < Object.keys(kept).length) void keep();
+        if (JSON.stringify(Object.fromEntries(drafts)) !== JSON.stringify(kept)) void keep();
+        await sweep();
       }
     } catch {
       // Nothing that can be read was kept: the person starts from empty boxes.
@@ -113,8 +179,15 @@ function openDrafts(database: Database, owner: string): Drafts {
       tell();
       void keep();
     },
+    unkept: () => unkept,
+    async sweep() {
+      await loaded;
+      await sweep();
+    },
+    close: stopRetry,
     forget() {
       forgotten = true;
+      stopRetry();
       drafts.clear();
       tell();
     },
@@ -128,10 +201,12 @@ function openDrafts(database: Database, owner: string): Drafts {
 /** By store and person: a lock makes a new engine over the same store, and finds the same drafts. */
 const open = new WeakMap<Database, Map<string, Drafts>>();
 
-function draftsOf({ database, owner }: Pick<SyncEngine, 'database' | 'owner'>): Drafts {
+type Store = Pick<SyncEngine, 'database' | 'owner' | 'now'>;
+
+function draftsOf({ database, owner, now }: Store): Drafts {
   const people = open.get(database) ?? new Map<string, Drafts>();
   open.set(database, people);
-  const drafts = people.get(owner) ?? openDrafts(database, owner);
+  const drafts = people.get(owner) ?? openDrafts(database, owner, now);
   people.set(owner, drafts);
   return drafts;
 }
@@ -148,12 +223,26 @@ export async function forgetDrafts(database: Database, owner: string): Promise<v
 }
 
 /** What the person has typed and not saved, whatever screen is open. */
-export function keptDrafts(engine: Pick<SyncEngine, 'database' | 'owner'>) {
+export function keptDrafts(engine: Store) {
   return draftsOf(engine).all();
+}
+
+/**
+ * Reads the person's drafts against the commands not sent yet: the engine calls it before its
+ * first push, after which a draft can no longer be told from one whose command has gone.
+ */
+export async function settleDrafts(engine: Store): Promise<void> {
+  await draftsOf(engine).all();
+}
+
+/** Looks at whose jobs the drafts are of, after a sync brought the person's jobs. */
+export function sweepDrafts(engine: Store): Promise<void> {
+  return draftsOf(engine).sweep();
 }
 
 /** Forgets the drafts in memory, as closing the app does (tests open the app again). */
 export function closeDrafts(database: Database): void {
+  for (const drafts of open.get(database)?.values() ?? []) drafts.close();
   open.delete(database);
 }
 
@@ -161,6 +250,8 @@ export interface Draft<T> {
   value: T;
   /** False until the phone has read what it kept; nothing may be typed before. */
   ready: boolean;
+  /** Whether the phone could not keep it: it is lost if the app is closed now. */
+  unkept: boolean;
   /**
    * Changes this job's draft (undefined, or back to `empty`: nothing is left of it), also from
    * work that ends after the screen shows another job.
@@ -179,6 +270,7 @@ export function useDraft<T extends object>(
   const drafts = useMemo(() => draftsOf(engine), [engine]);
   const key = keyOf({ kind, projectId });
   const ready = useSyncExternalStore(drafts.subscribe, drafts.ready);
+  const unkept = useSyncExternalStore(drafts.subscribe, drafts.unkept);
   const kept = useSyncExternalStore(drafts.subscribe, () => drafts.read(key)) as T | undefined;
   const change = useCallback(
     (update: (now: T) => T | undefined) => {
@@ -192,5 +284,5 @@ export function useDraft<T extends object>(
   const clear = useCallback(() => {
     drafts.change({ kind, projectId }, () => undefined);
   }, [drafts, kind, projectId]);
-  return { value: kept ?? empty, ready, change, clear };
+  return { value: kept ?? empty, ready, unkept, change, clear };
 }

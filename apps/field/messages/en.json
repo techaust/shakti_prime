@@ -358,6 +358,7 @@
     "save": "Save answers",
     "saved": "Answers saved. They are sent to the office when you have signal.",
     "nothingChanged": "Change an answer before you save.",
+    "notSaved": "Not saved yet",
     "numberInvalid": "Type a number for {field}.",
     "photos": "Photos of the site",
     "noPhotos": "No photos yet.",
@@ -461,6 +462,9 @@
     "noHandover": "This job has no handover step, so a signature cannot be taken.",
     "taken": "Signed by {name} on {time}. It is sent to the office when you have signal.",
     "earlier": "Signatures waiting to be sent"
+  },
+  "drafts": {
+    "notKept": "The phone could not keep what you have typed or photographed here. It may be full: free some space, and leave the app open until this message goes."
   },
   "photos": {
     "noPosition": "No position: location was off or not found. The photo is kept with its time.",

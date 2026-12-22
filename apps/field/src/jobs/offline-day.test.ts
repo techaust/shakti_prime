@@ -227,6 +227,7 @@ describe("an engineer's day with no signal (FLD-01)", () => {
     await recordSignature(engine, files, {
       entityId: 2,
       projectId: j.projectId,
+      signatureId: engine.newRecordId(),
       handoverStepId: j.handoverStep,
       strokes: [
         [
@@ -626,6 +627,7 @@ describe('a signature the office refused', () => {
     await recordSignature(engine, files, {
       entityId: 2,
       projectId: j.projectId,
+      signatureId: engine.newRecordId(),
       handoverStepId: j.handoverStep,
       strokes: [
         [

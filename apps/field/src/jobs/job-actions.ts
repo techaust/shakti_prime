@@ -78,6 +78,8 @@ export function saveSurveyAnswers(
     surveyId: string;
     answers: Record<string, unknown>;
     edited: readonly string[];
+    /** When each was typed, on the phone's clock; one not named here: now. */
+    editedAt?: Readonly<Record<string, number>>;
   },
 ): Promise<string> {
   return engine.enqueue({
@@ -91,6 +93,7 @@ export function saveSurveyAnswers(
       answers: Object.fromEntries(args.edited.map((field) => [field, args.answers[field]])),
     },
     edited: args.edited,
+    ...(args.editedAt === undefined ? {} : { editedAt: args.editedAt }),
   });
 }
 
@@ -255,6 +258,8 @@ export async function recordSignature(
   args: {
     entityId: number;
     projectId: string;
+    /** The signature's id, made on the phone. */
+    signatureId: string;
     handoverStepId: string;
     strokes: readonly Stroke[];
     pad: { width: number; height: number };
@@ -263,14 +268,13 @@ export async function recordSignature(
     at: string;
     owner: string;
   },
-): Promise<string> {
+): Promise<void> {
   const png = encodeGreyPng(
     SIGNATURE_SIZE.width,
     SIGNATURE_SIZE.height,
     rasterize(args.strokes, SIGNATURE_SIZE, args.pad),
   );
-  const signatureId = engine.newRecordId();
-  const uri = await files.write(png, `signature-${signatureId}.png`);
+  const uri = await files.write(png, `signature-${args.signatureId}.png`);
   const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, png);
   const local = await keepFieldPhoto(engine, {
     purpose: 'signature',
@@ -287,7 +291,7 @@ export async function recordSignature(
     input: {
       entityId: args.entityId,
       projectId: args.projectId,
-      signatureId,
+      signatureId: args.signatureId,
       fileId: local,
       signerName: args.signerName.trim(),
     },
@@ -302,5 +306,4 @@ export async function recordSignature(
       row._setRaw('recorded_at', args.at);
     });
   });
-  return signatureId;
 }

@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type { TakenPhoto } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
+import { SURVEY_CHOICES, surveyAnswer, type SurveyDraft } from '../capture/draft-kinds';
 import { useDraft } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
 import { usePosition } from '../capture/position';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
@@ -29,23 +31,8 @@ export const SURVEY_FIELDS = {
   rooftop: ['monthlyUnitsKwh', 'roofAreaSqm', 'sanctionedLoadKw'],
 } as const;
 
-/** The fields answered by a choice, with their values. */
-const CHOICES: Readonly<Record<string, readonly string[]>> = {
-  pumpType: ['submersible', 'surface'],
-  drive: ['grid', 'solar'],
-  pipeMaterial: ['hdpe', 'gi'],
-};
-
 const label = (field: string) => t(`survey.fields.${field}` as MessageKey);
 
-/** A typed number as the survey keeps it, or undefined. */
-function numberOf(typed: string): number | undefined {
-  const value = Number(typed.trim().replace(',', '.'));
-  return typed.trim() === '' || !Number.isFinite(value) ? undefined : value;
-}
-
-/** The answers typed and not saved, by field. */
-type SurveyDraft = Record<string, string>;
 const NOTHING_TYPED: SurveyDraft = {};
 
 interface SurveyProps {
@@ -59,8 +46,10 @@ interface SurveyProps {
  * answered field by field and kept on the phone, the remarks, the photos of the site with where
  * and when each was taken (one may count as J3's site photo), and Submit once every field is
  * answered. Each save names only the fields the person changed, so two phones' answers merge at
- * the office field by field. All of it works offline. Each job has a form of its own (the router
- * keeps this screen for every job), and what is typed and not saved is kept for it.
+ * the office field by field, each by when it was typed: an answer someone else gave later stays,
+ * however late this one is saved. All of it works offline. Each job has a form of its own (the
+ * router keeps this screen for every job), and what is typed and not saved is kept for it, each
+ * box saying so.
  */
 export function SurveyScreen(props: SurveyProps) {
   return <JobSurvey key={props.projectId} {...props} />;
@@ -106,29 +95,25 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
   };
   const shown = (field: string): string => {
     const typedNow = closed ? undefined : typed[field];
-    if (typedNow !== undefined) return typedNow;
+    if (typedNow !== undefined) return typedNow.text;
     const answer = survey.answers[field];
     return typeof answer === 'string' || typeof answer === 'number' ? String(answer) : '';
   };
   const set = (field: string, value: string) => {
-    draft.change((now) => ({ ...now, [field]: value }));
+    draft.change((now) => ({ ...now, [field]: { text: value, at: engine.now() } }));
     setProblem(undefined);
   };
 
   /** What was typed as the survey keeps it, or undefined when a box says it is no number. */
   const typedAnswers = (): Record<string, unknown> | undefined => {
     const answers: Record<string, unknown> = {};
-    for (const [field, value] of Object.entries(typed)) {
-      if (field === 'remarks' || CHOICES[field] !== undefined) {
-        if (value.trim() !== '') answers[field] = value.trim();
-        continue;
-      }
-      const number = numberOf(value);
-      if (number === undefined) {
+    for (const [field, { text }] of Object.entries(typed)) {
+      const answer = surveyAnswer(field, text);
+      if (answer === undefined) {
         setProblem(t('survey.numberInvalid', { field: label(field) }));
         return undefined;
       }
-      answers[field] = number;
+      if (answer !== '') answers[field] = answer;
     }
     return answers;
   };
@@ -140,6 +125,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
       surveyId,
       answers,
       edited: Object.keys(answers),
+      editedAt: Object.fromEntries(Object.entries(saved).map(([field, { at }]) => [field, at])),
     });
     // What was typed again while it was being kept stays typed.
     draft.change((now) => {
@@ -214,11 +200,13 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
         <Body muted>{t('survey.intro')}</Body>
       )}
       {fields.map((field) => {
-        const choices = CHOICES[field];
+        const choices = SURVEY_CHOICES[field];
+        const unsaved = !closed && typed[field] !== undefined;
         if (choices !== undefined) {
           return (
             <View key={field} className="gap-2" accessibilityRole="radiogroup">
               <Body>{label(field)}</Body>
+              {unsaved ? <Body muted>{t('survey.notSaved')}</Body> : null}
               {choices.map((value) => (
                 <Choice
                   key={value}
@@ -236,6 +224,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
           <Field
             key={field}
             label={label(field)}
+            {...(unsaved ? { hint: t('survey.notSaved') } : {})}
             value={shown(field)}
             editable={!closed}
             {...(field === 'remarks' ? { multiline: true } : { keyboardType: 'decimal-pad' })}
@@ -246,6 +235,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
         );
       })}
       {problem === undefined ? null : <Notice>{problem}</Notice>}
+      <NotKept draft={draft} />
       {closed ? null : <Button label={t('survey.save')} onPress={save} />}
 
       <Heading>{t('survey.photos')}</Heading>

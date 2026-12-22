@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 import { deviceCapture, type Capture } from '../capture/device';
+import type { SignatureDraft } from '../capture/draft-kinds';
 import { useDraft } from '../capture/drafts';
+import { NotKept } from '../capture/not-kept';
 import { usePosition } from '../capture/position';
 import { Body, Button, Field, Notice, Screen } from '../components/ui';
 import { t } from '../i18n';
@@ -95,11 +97,6 @@ export function SignaturePad({
   );
 }
 
-/** A signature drawn and a name typed, before Accept. */
-interface SignatureDraft {
-  strokes: readonly Stroke[];
-  name: string;
-}
 const NOTHING_SIGNED: SignatureDraft = { strokes: [], name: '' };
 
 interface SignatureProps {
@@ -141,7 +138,7 @@ function JobSignature({
   const { change } = draft;
   const draw = useCallback(
     (drawn: Stroke[]) => {
-      change((now) => ({ ...now, strokes: drawn }));
+      change((now) => ({ strokes: drawn, name: now.name }));
     },
     [change],
   );
@@ -182,12 +179,17 @@ function JobSignature({
     setProblem(undefined);
     setSaving(true);
     const at = capture.now().toISOString();
+    // Known before the signature is recorded, so closing the app in between never leaves it on the
+    // pad to be accepted again.
+    const signatureId = draft.value.signatureId ?? engine.newRecordId();
+    change((now) => ({ ...now, signatureId }));
     void place
       .here()
       .then((position) =>
         recordSignature(engine, files, {
           entityId: project.entityId,
           projectId,
+          signatureId,
           handoverStepId: handover.id,
           strokes,
           pad,
@@ -224,11 +226,12 @@ function JobSignature({
         label={t('signature.name')}
         value={name}
         onChangeText={(typed) => {
-          change((now) => ({ ...now, name: typed }));
+          change((now) => ({ strokes: now.strokes, name: typed }));
         }}
         maxLength={120}
       />
       <PositionLine position={place.position} />
+      <NotKept draft={draft} />
       {problem === undefined ? null : <Notice>{t(`signature.${problem}`)}</Notice>}
       <Button label={t('signature.accept')} pending={saving} onPress={accept} />
       {taken.length === 0 ? null : (
