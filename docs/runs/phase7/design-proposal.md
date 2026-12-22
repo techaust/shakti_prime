@@ -363,10 +363,10 @@ Branch `design/rest`. Usage: Opus 5.6 at high, seat 19. The skill `web-design-gu
 - **Files:** a recording, correcting its words, adding a file, a file that cannot be added.
 
 **Checks**
-- Each of the 123 pages as every role that opens it, at 1360 px and on the phone, light and dark (1,412 looks): no console error, nothing wider than the screen, no target under 44 px on the phone, no more than one main button, no label over 24 characters, no link that leads nowhere or to a screen the role may not open. axe found one thing in that run, on two tabs of the leads import; mended, and those pages run again without a finding.
-- After the last edits, every page once more as its first role, in the four looks: @@FINAL@@
-- 61 steps through the pages by script, on the desktop and the phone, all pass: deciding a return, a replacement, correcting and undoing an import, setting a shift, confirming a month, a talk, adding a file, Escape and focus. All 431 pages of the drawing load without an error.
-- Looked at: all 46 listed pages in light and on the phone but `import-match-leads` (phone only), and about 24 of the 77 behind them. In dark about 25 pages; the rest in dark passed axe and were not looked at.
+- Each of the 123 pages as every role that opens it, at 1360 px and on the phone, light and dark (1,412 looks): no console error, nothing wider than the screen, no target under 44 px on the phone, no more than one main button, no label over 24 characters, no link that leads nowhere or to a screen the role may not open. axe found one thing in that run, on two tabs of the leads import; mended, and those pages run again as each role without a finding.
+- After the last edits, every page once more as its first role, in the four looks (492): no finding of any kind.
+- 61 behaviours by script, over the desktop and the phone, all pass: deciding a return, a replacement, correcting and undoing an import, setting a shift, confirming a month, a talk, adding a file, Escape and focus. All 431 pages of the drawing load without an error.
+- Looked at by eye: all 123 pages in light, in dark and on the phone, as the Executive; pages that differ only by the person or the order, on small contact sheets. The phone in dark was looked at for 12 of them. Other roles were checked by script only.
 - ESLint on `rest.js`: @@LINT@@
 
 **The audits' findings**
