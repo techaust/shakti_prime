@@ -25,7 +25,7 @@ function block(text: string, header: string): string {
   return body.join('\n');
 }
 
-const MERGE_RULE = block(AUTOMERGE, 'MERGE_RULE:');
+const MERGE_RULE = `${block(AUTOMERGE, 'CHECKS_PATH:')} ${block(AUTOMERGE, 'MERGE_RULE:')}`;
 const EVAL_PATHS = block(AUTOMERGE, 'EVAL_PATHS:');
 
 /** The `pull_request` paths of agent-evals.yml, in order. */
