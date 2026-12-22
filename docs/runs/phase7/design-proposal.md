@@ -58,3 +58,30 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - **Stop trigger:** a decision above that cannot work for your area. Push `report: design-<lane> blocked` with the reason and what you would do.
 
 ## Report
+
+### `homes`: 23-12-2026, drawn on a seat (lane 475, seat 3)
+**Drawn** in `pages/homes.js` and `pages/homes.css`: `HOME.G`, `.T`, `.L`, `.S`, `.I`, `.P`, `.F`, `.A` and `.H`, shown by Home for each role, and each a page of its own in the Page list (`homeg` to `homeh`). Two more pages: `homequiet` (little waits, no target set) and `homepartly` (one part failed, one loading).
+
+**The audit's findings these pages answer:** F1, F2, F3, F5, F6, F8, F11, F12, F13, F20, F24, F26, F30, F31, F32, F33 and F34; F4 in the drawing's words (each line names the records its button opens; the screens' filters belong to their lanes); F7 in part (no line sends a person to a screen they cannot open, and a missing target says who sets it; "no limit is set" is not drawn, since here a limit is set); F22 and F27 for Home.
+**Not answered here:** F9 (the Executive's page is the lead's), F10, F14, F15, F17 to F19, F21, F23, F25, F28 and F29 (reports and Targets, lane `insight`), F16 (the menu, the lead's), F35 (the company switcher, the shell).
+
+**What the drawing shows and no query answers yet:**
+- General Manager: this week beside last week (marked new).
+- Sales Team Lead: the hours of a team's callbacks (marked new; `listTeamQueues` gives counts only) and the names behind a late call.
+- Lead Converter, when little waits: how many sent quotes have no answer.
+- Store and Inventory Manager: the customer who collects today is a `collect` dispatch, but nothing records the day they come.
+- HR: who else in the team is away on the days asked for was not checked against `getLeaveScreen`.
+- **A dispatch has no planned hour** (the table keeps when it was packed, left and arrived), and a purchase order has a day only. These pages draw what left, what is packed since when, and "expected today" as a long bar; the pattern page Home gives the Executive "Kotputli" at 12 and "Dausa" at 16, which the product cannot know today.
+
+**Decisions the brief did not settle:** a role whose work has one clear start has its main action in the header (L, S, I, P, F, and T); G, A and H have it on the first row, as the Executive's page does. Accounts has no "Record a payment", because payments come from Tally. The Lead Converter's list shows an order waiting for a payment, not one held for credit: in the drawing's one day the only held order is another company's.
+
+**Wishes for the kit, and how each was done meanwhile:**
+- The phone frame never takes its 780 px height (`.stage.phone .app` sits in a container query on `.app` itself), so the bars stand at the page's end and a short page shows grey: a minimum height on `.homes-page`.
+- The day line: grey words on a done event are 4.24:1 (`--muted` used); the sun's line runs through the words (events drawn above it); an hour on a phone is too narrow for a name (996 px wide line) and a long event loses its words when scrolled (they stay in sight); it cannot take the keyboard's focus, and its spoken label does not say its items (both added).
+- `block` links are 22 px high on a phone (44 px), and a date breaks over two lines (`nowrap`).
+- Missing helpers, drawn as `.homes-` styles: a target's bar, bars with a value, a choice of period, a sort heading, a failed part and a loading part.
+- For the shell: two landmarks share the name "Main", and the drawing's `why` line stands outside a landmark (axe's best-practice rules, on every page).
+
+**Checks:** 11 pages, each at 1360 px light and dark and as a phone light and dark (44 pictures, looked at and mended): no console error, nothing past the phone's edge, no target under 44 px on a phone, one main button a page. axe over WCAG 2.0 to 2.2 A and AA: no violation in the 44; its best-practice rules name only the two shell points above. All 16 pages of the drawing opened from the Page list with no console error, Home opened as all 11 roles, and the links to the walk-in form and the order followed. The outside rules of the `web-design-guidelines` skill were not read (their page is outside the sites a slice may reach); `dataviz` was loaded for the bars.
+
+**For the lead:** `pnpm lint` reads this folder (docs are left out of Prettier only) and fails on it: 218 errors here, 104 of them in `app.js`, `icons.js`, `home.js`, `sales.js` and `settings.js`, nearly all `no-undef`, because the pages share their helpers as plain scripts. The 114 of `homes.js` are all `no-undef`. The branch needs the folder named in `eslint.config.mjs` before its pull request; that file is a checks file, so no lane touched it.

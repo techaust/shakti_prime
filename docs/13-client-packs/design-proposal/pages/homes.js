@@ -4,12 +4,14 @@
 const DAY = 'Wednesday 23-12-2026';
 const wrap = (...parts) => `<div class="homes-page">${parts.join('')}</div>`;
 const cols = (main, side) => `<div class="two-col"><div>${main.join('')}</div><aside>${side.join('')}</aside></div>`;
+/* A date, a number of a paper and a size never break over two lines. */
 /* One thing that waits: icon, what it is, the facts, the button's word, the screen it opens. o: late, p (the page's main action), label (the button said in full). */
-const w = (icon, title, text, word, to, o = {}) => [icon, title, text, word ? btn(word, { k: o.p ? 'p sm' : 'sm', to, label: o.label }) : '', o.late];
-/* The day line, with its hours said in words. */
+const whole = t => t.replace(/\d\d-\d\d-\d{4}|(?:Q|SO)-\d{4}|[\d.]+ (?:HP|kW|km)\b/g, '<span class="nowrap">$&</span>');
+const w = (icon, title, text, word, to, o = {}) => [icon, whole(title), whole(text), word ? btn(word, { k: o.p ? 'p sm' : 'sm', to, label: o.label }) : '', o.late];
+/* The day line, with its hours said in words. The words of a long bar stay in sight when a phone has scrolled past its start. */
 const clock = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 const said = lanes => 'Today, hour by hour. ' + lanes.map(([n, ev]) => `${n}: ${ev.map(([f, l, t, s]) => t + (l >= 9.5 ? ', all day' : `, ${clock(f)} to ${clock(f + l)}`) + (s === 'done' ? ', done' : s === 'late' ? ', late' : '')).join('; ') || 'nothing'}.`).join(' ');
-const line = lanes => `<div class="homes-day">${day(lanes).replace(/aria-label="[^"]*"/, `tabindex="0" aria-label="${said(lanes)}"`)}</div>`;
+const line = lanes => `<div class="homes-day">${day(lanes).replace(/aria-label="[^"]*"/, `tabindex="0" aria-label="${said(lanes)}"`).replace(/(<span class="ev [^>]*>)([^<]*)<\/span>/g, '$1<span class="homes-ev">$2</span></span>')}</div>`;
 /* A target: what is done of what was set. */
 const meters = l => `<div class="homes-meters">${l.map(([n, a, b, u = '']) => `<div><p><span>${n}</span><span class="num muted">${a} of ${b}${u}</span></p><div class="meter" role="img" aria-label="${n}: ${a} of ${b}${u}"><i style="width:${Math.min(100, a / b * 100)}%"></i></div></div>`).join('')}</div>`;
 /* Bars of one measure: name, value, and the value as it is written. */
@@ -19,7 +21,7 @@ const name = (t, two, to) => `${to ? `<a href="#${to}" class="strong homes-link"
 
 /* The day of the whole group, as the General Manager sees it. */
 HOME.G = () => wrap(head({ title: 'Today', sub: DAY + ', all four companies' }),
- line([['Visits', [[9.5, 1.5, 'Survey, Chomu', 'done'], [11, 2, 'Installation, Bagru'], [14, 1.5, 'Inspection, Sikar']]], ['Left', [[10, 1, '2 dispatches', 'done']]], ['To leave', [[10.2, 1.2, '3 are packed']]], ['Late', [[9, 2.5, '3 first calls', 'late']]]]),
+ line([['Visits', [[9.5, 1.5, 'Survey, Chomu', 'done'], [11, 2, 'Installation, Bagru'], [14, 1.5, 'Inspection, Sikar']]], ['Left', [[10, 1, '2 dispatches', 'done']]], ['To leave', [[10.2, 1.2, '3 are packed']]], ['Late', [[9, 2.4, '3 first calls', 'late']]]]),
  cols([
   block('Past its limit', todo([
    w('phone-call', '3 new leads have had no first call', 'The oldest came at 09:00. Rohit has 2 of them, Neha has 1.', 'Open', 'leads', { late: 1, p: 1, label: 'Open the 3 leads' }),
@@ -29,18 +31,18 @@ HOME.G = () => wrap(head({ title: 'Today', sub: DAY + ', all four companies' }),
    w('user-round', '2 leads have no owner', 'Both came from the website this morning, from Chaksu and Dudu.', 'Give out', 'leads', { label: 'Give out the 2 leads' }),
    w('shopping-cart', 'Shree Traders is held for credit', 'Order SO-1184 for ₹2,40,000, held for 2 days. An Executive decides.', 'Open', 'order', { label: 'Open order SO-1184' }),
    w('truck', 'Goods for Bagru have no e-way bill number', 'Packed at 10:10. Accounts or the Inventory Manager enters the number.', 'Open', 'dispatch', { label: 'Open the dispatch for Bagru' }),
-   w('calendar-days', '3 people asked for leave', 'The first of them starts on 28-12-2026.', 'Decide', 'leave', { label: 'Decide the 3 leave days asked for' })]), { note: '4' }),
-  block('This week beside last week', `<div class="figs">${fig('Orders confirmed', '14', '3 more than by last Wednesday', 'up')}${fig('First calls in time', '86 of 94', '5 more in time than last week', 'up')}${fig('Visits done', '11', '2 fewer than by last Wednesday', 'down')}${fig('Dispatches delivered', '9', '1 more than by last Wednesday', 'up')}</div>`, { note: 'Monday to now', to: ['Open reports', 'reports'] })],
+   w('calendar-days', '3 people asked for leave', 'The first of them starts on 28-12-2026.', 'Decide', 'leave', { label: 'Decide on leave for 3 people' })]), { note: '4' }),
+  block('This week so far', `<div class="figs">${fig('Orders confirmed', '14', '3 more than by last Wednesday', 'up')}${fig('First calls in time', '86 of 94', '5 more in time than last week', 'up')}${fig('Visits done', '11', '2 fewer than by last Wednesday', 'down')}${fig('Dispatches delivered', '9', '1 more than by last Wednesday', 'up')}</div>`, { to: ['Open reports', 'reports'] })],
  [block('Open leads', bars([['New', 38], ['Contacted', 64], ['Qualified', 41], ['Quoted', 29]]) + `<p class="muted homes-under">172 open leads in all.</p>`, { to: ['Open the board', 'leads'] }),
   block('People today', facts([['At work', '52 of 59'], ['Not in yet', '3'], ['On leave', '4']]), { to: ['See who', 'attendance'] })]));
 
 /* A team lead sees each caller's day, so a late call shows on the person who has it. */
 const sorted = 'Calls';
-HOME.T = () => wrap(head({ title: '4 late calls in your team', sub: DAY + ', five callers', acts: btn('Set targets', { i: 'target', to: 'targets' }) }),
+HOME.T = () => wrap(head({ title: '4 late calls in your team', sub: DAY + ', five callers', acts: btn('Set targets', { to: 'targets' }) + btn('Open Rohit’s queue', { k: 'p', i: 'phone-call', to: 'calling' }) }),
  line([['Rohit', [[9, 2.4, '2 first calls', 'late'], [13, .9, '2 callbacks']]], ['Neha', [[9.7, 1.7, '1 first call', 'late'], [14.5, .9, 'Callback']]], ['Priya', [[10, .8, 'Sunita D.', 'done'], [11, .8, 'Imran K.', 'late'], [12.5, .9, 'Ramesh C.'], [15, .9, '2 callbacks']]], ['Aman', [[9.5, 1.1, '3 callbacks', 'done'], [16, .9, 'Callback']]], ['Pooja', [[10.2, .9, 'Callback', 'done'], [12, .9, '2 callbacks']]]]),
  cols([
   block('Needs you', todo([
-   w('phone-call', 'Rohit has 2 late first calls', 'Mahendra S. of Renwal has waited since 09:00. Rohit has made 6 calls today.', 'Open queue', 'calling', { late: 1, p: 1, label: 'Open queue of Rohit' }),
+   w('phone-call', 'Rohit has 2 late first calls', 'Mahendra S. of Renwal has waited since 09:00. Rohit has made 6 calls today.', 'Open queue', 'calling', { late: 1, label: 'Open queue of Rohit' }),
    w('phone-call', 'Neha has 1 late first call', 'Kamla B. of Sambhar has waited since 09:40.', 'Open queue', 'calling', { late: 1, label: 'Open queue of Neha' }),
    w('phone-call', 'Priya has 1 late callback', 'Imran K. of Chomu asked for a call at 11:00.', 'Open queue', 'calling', { late: 1, label: 'Open queue of Priya' }),
    w('user-round', '2 leads have no owner', 'Both came from the website this morning, from Chaksu and Dudu.', 'Give out', 'leads', { label: 'Give out the 2 leads' }),
@@ -51,7 +53,7 @@ HOME.T = () => wrap(head({ title: '4 late calls in your team', sub: DAY + ', fiv
 
 /* The Lead Converter: Converting's own order of work, never the tele-caller's queue. */
 HOME.L = () => wrap(head({ title: '7 customers to move on', sub: DAY, acts: btn('Start with Lalita D.', { k: 'p', i: 'phone-call', to: 'converting' }) }),
- line([['Callbacks', [[10.5, .9, 'Lalita D.', 'late'], [12, 1.1, 'Om Prakash'], [15.5, 1.1, 'Bhanwar S.']]], ['Handed over', [[10.2, 1, '2 new leads']]], ['Quotes', [[9, 10, '2 quotes end today']]]]),
+ line([['Callbacks', [[10.5, .9, 'Lalita D.', 'late'], [12, 1.1, 'Om Prakash'], [15.5, 1.1, 'Bhanwar S.']]], ['New leads', [[10.2, 1.1, '2 handed over']]], ['Quotes', [[9, 10, '2 quotes end today']]]]),
  cols([
   block('Next up', todo([
    w('phone-call', 'Lalita D., Phagi', 'Callback was due at 10:30. Quote Q-2231 for a 7.5 HP pump, ₹3,42,000, sent on Monday.', 'Call', 'converting', { late: 1, label: 'Call Lalita D.' }),
@@ -116,7 +118,7 @@ HOME.P = () => wrap(head({ title: '3 visits today, 1 clash', sub: DAY, acts: btn
    [name('Survey, Dudu', 'Mangal Ram, 7.5 HP pump', 'schedule'), 'Suresh', '10:00 to 11:30'],
    [name('Installation, Phagi', 'Nathu Lal, 5 HP pump', 'schedule'), 'Mukesh', '10:30 to 14:00'],
    [name('Handover, Phulera', 'Sharda D., 5 HP pump', 'schedule'), 'Suresh', '15:00 to 16:00']]), { to: ['Open the schedule', 'schedule'] })],
- [block('Subsidy, by stage', bars([['Portal registration', 6], ['Feasibility', 4], ['Installation', 5], ['Net meter', 3], ['Waiting for the subsidy', 7]], 'homes-long') + '<p class="muted homes-under">25 applications are running.</p>', { to: ['Open', 'approvals'] }),
+ [block('Subsidy, by stage', bars([['Portal registration', 6], ['Feasibility', 4], ['Installation', 5], ['Net meter', 3], ['Waiting for the subsidy', 7]], 'homes-long') + '<p class="muted homes-under">25 applications are running.</p>', { to: ['All applications', 'approvals'] }),
   block('Your team', todo([
    w('calendar-check', '6 of 7 are at work', 'Vikram is on leave until 24-12-2026.', '', ''),
    w('wallet', 'Mukesh sent an expense claim', '₹1,180 for diesel and food.', 'Check', 'claims', { label: 'Check the claim of Mukesh' })]))]));
@@ -167,7 +169,7 @@ HOME.H = () => wrap(head({ title: '6 people wait for your answer', sub: DAY + ',
    w('calendar-days', 'Farida asked for 1 day of leave', '31-12-2026. Two others in Accounts are away that day.', 'Decide', 'leave', { label: 'Decide the leave of Farida' }),
    w('calendar-days', 'Lokesh asked for 5 days of leave', '04-01-2027 to 08-01-2027. He has 3 days left.', 'Decide', 'leave', { label: 'Decide the leave of Lokesh' }),
    w('calendar-check', '2 people ask to correct a day', 'Suresh did not check out on 21-12-2026. Meena was at a camp on 22-12-2026.', 'Open', 'attendance', { label: 'Open the 2 corrections' }),
-   w('map-pin', 'Mukesh checked in away from the office', '2.3 km from the Sikar office, today at 09:12.', 'Look', 'attendance', { label: 'Look at the check-in of Mukesh' })])),
+   w('map-pin', 'Mukesh checked in away from the office', '2.3 km from the Sikar office, today at 09:12.', 'Check', 'attendance', { label: 'Check where Mukesh checked in' })])),
   block('Not in yet', table([['Person'], ['Company', 'hidep'], ['Shift began', 'right']], [
    [name('Rakesh', 'Store, no leave asked for', 'attendance'), 'Shakti Motor Pumps', '09:00'],
    [name('Tara', 'Tele-caller, no leave asked for', 'attendance'), 'Agro Solar Hub', '09:30'],
@@ -178,7 +180,7 @@ HOME.H = () => wrap(head({ title: '6 people wait for your answer', sub: DAY + ',
    w('file-spreadsheet', 'Salary sheet', 'Made after incentives close.', '', '')]), { to: ['Salary sheets', 'salary'] })]));
 
 const WHY = {
- G: 'What is past its limit comes first, from sales, stock and projects in one list, so the page can no longer say that nothing waits above a figure that does. This week beside last week is new.',
+ G: 'What is past its limit comes first, from sales, stock and projects in one list, so the page can no longer say that nothing waits above a figure that does. The comparison with last week is new.',
  T: 'The page opens on the callers with late calls, not on a ranking, and each caller has a line of the day. The callbacks of a whole team, hour by hour, are new; the choice of period no longer looks like an action.',
  L: 'A Lead Converter gets a home of their own: the next customers in the order Converting works them, not a count of calls. An order held for credit takes its place in this list too.',
  S: 'The Store Manager’s home was only a copy of the menu. It now starts with the person at the counter, then the goods that go out and come in today.',
