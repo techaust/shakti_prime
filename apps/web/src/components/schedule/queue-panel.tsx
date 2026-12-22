@@ -11,8 +11,7 @@ import { useVisitStepName } from './use-visit-step-name';
 /**
  * The steps waiting for a visit (docs/03-roadmap-appendix/phase4.md §7.2): each project in
  * progress whose current step, or subsidy stage with work at the site, has no visit proposed or
- * booked, longest unchanged first. Book a
- * visit opens the visit form for that step.
+ * booked, longest unchanged first. Book a visit opens the visit form for that step.
  */
 export function QueuePanel({
   entityId,

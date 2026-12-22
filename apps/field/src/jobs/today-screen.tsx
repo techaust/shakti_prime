@@ -15,7 +15,7 @@ export function stepName(step: { key: string; title: string | null } | undefined
 }
 
 /** What a visit is for: its step's name, or the subsidy stage's for a PM Surya Ghar project. */
-export function visitName(
+function visitName(
   slot: Pick<SyncScheduleSlotRecord, 'subsidyStage'>,
   step: { key: string; title: string | null } | undefined,
 ): string {

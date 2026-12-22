@@ -172,7 +172,8 @@ export type SyncExpenseClaimRecord = z.infer<typeof SyncExpenseClaimRecord>;
 
 /**
  * F3: one of the person's own visits, booked (`confirmed`) or done: its engineer or crew, its
- * project's step (or, for a PM Surya Ghar project, the stage of its subsidy flow), its time and the travel before it. A proposed visit is not yet a booking.
+ * project's step (or, for a PM Surya Ghar project, the stage of its subsidy flow), its time and
+ * the travel before it. A proposed visit is not yet a booking.
  */
 export const SyncScheduleSlotRecord = z
   .object({
