@@ -5,12 +5,17 @@ name: Merge on green
 # the rule below says so, deletes its branch and runs CI again on main. It checks out no code and
 # runs nothing from the pull request; every value it reads reaches the shell through `env` or a
 # jq argument. GitHub runs this file from main only, so a change to it takes effect after it merges.
+# What it judges of a change it reads by commit, from the commit CI ran on, never from the pull
+# request's head at that moment; a head that moved during a look is left to the next one, and the
+# merge names the commit.
 #
 # A pull request merges only on the main it was tested with (docs/09-testing.md §6): when main
 # has moved since, its branch takes main by a merge commit and CI runs again on it. A commit made
 # with this workflow's token starts no `pull_request` run, so that run is started here by hand
 # (`workflow_dispatch` on the branch); a head left with no CI run at all is given one at the next
-# look. Each look judges every open pull request, so a look dropped by the concurrency group costs
+# look. A pull request whose CI run failed takes main in the same way once main has moved past the
+# commit that failed, in case main was the cause; when it fails on the main it holds, it is left
+# until main moves again. Each look judges every open pull request, so a look dropped by the concurrency group costs
 # nothing: the next CI completion, the schedule or a look by hand makes the same decisions.
 #
 # A pull request that changes a path the agents' live evals watch (`agent-evals.yml`'s
@@ -33,10 +38,10 @@ on:
   workflow_run:
     workflows: [CI, Agent evals]
     types: [completed]
-  # Twice a day, for a pull request labelled `checks-ok` after its run and anything a dropped look
-  # left; each look is one short job (GitHub's Actions minutes are limited per month).
+  # Every 30 minutes, for a pull request labelled `checks-ok` after its run and anything a dropped
+  # look left; each look is one short job (minutes are free while the repository is public).
   schedule:
-    - cron: '23 1,9 * * *'
+    - cron: '7,37 * * * *'
   # The owner looks at one pull request at once, for example right after adding `checks-ok`
   # (`gh workflow run automerge.yml -f pull_request=<number>`); with no number, every open one.
   workflow_dispatch:
@@ -93,11 +98,12 @@ jobs:
           or test("^apps/voice-agent/src/(command-sets|prompts|responders)\\.ts$")
           or test("^apps/voice-agent/scripts/eval-[^/]+\\.ts$")
           or test("^packages/voice/src/claude-stream\\.ts$");
-      # Judges one pull request against the commit CI passed on and answers `merge`, `update`
+      # Judges one pull request against the commit CI ran on and answers `merge`, `update`
       # (main moved: take it into the branch and test again) or `skip: <why>`.
-      # $pr: the pull request; $files: every path it adds, changes, removes or renames, from and to;
-      # $scripts: the package.json files whose `scripts` it changes; $tested: the commit CI passed
-      # on; $behind: the commits of main that commit does not hold.
+      # $pr: the pull request; $tested: the commit CI ran on; $ci: `passed` or `failed`; $behind:
+      # the commits of main that commit does not hold. Read from that commit and its merge base with
+      # main: $files: every path that differs (a renamed file both as it was and as it is); $whole:
+      # whether that list is complete; $scripts: the package.json files whose `scripts` differ.
       # Only the owner's pull requests and Dependabot's minor and patch bumps merge; a Dependabot
       # group is minor and patch by .github/dependabot.yml, a single bump needs the same major. A
       # pull request that changes the checks themselves waits for the owner's `checks-ok` label
@@ -128,11 +134,12 @@ jobs:
             and ($pr.title | test("bump the .+ group"; "i") | not)
             and ($pr | same_major | not) then
             "skip: a major version bump waits for the owner"
-          elif ($files | length) < $pr.changedFiles and (labelled("checks-ok") | not) then
+          elif ($whole | not) and (labelled("checks-ok") | not) then
             "skip: more files than GitHub lists, so the checks may be among them; waits for the owner's checks-ok label"
           elif ($checks | length) > 0 and (labelled("checks-ok") | not) then
             "skip: changes the checks (\($checks | join(", "))); waits for the owner's checks-ok label"
           elif $behind > 0 then "update"
+          elif $ci != "passed" then "skip: its latest CI run did not pass, with main as it is now"
           elif $evaled and $evals != "passed" then
             "skip: waits for the agents' live evals (its Agent evals run: \($evals))"
           else "merge"
@@ -390,20 +397,48 @@ jobs:
                  end'
           }
 
-          # The `scripts` of a package.json at a commit, or null where the file is not.
+          # Every path that differs between two commits, from their own trees, as MERGE_RULE's $files
+          # and $whole (false when GitHub cut a tree short).
+          changed_between() {
+            local commit tree trees=''
+            for commit in "$1" "$2"; do
+              tree=$(gh api "repos/${GH_REPO}/git/trees/${commit}?recursive=1" --jq \
+                '{truncated, paths: [.tree[] | select(.type != "tree")
+                  | {key: .path, value: "\(.mode) \(.sha)"}] | from_entries}') || return 1
+              trees+="${tree}"$'\n'
+            done
+            jq -cs '.[0].paths as $from | .[1].paths as $to
+              | {whole: all(.[]; .truncated == false),
+                 files: [$from + $to | keys[] | select($from[.] != $to[.]) | {filename: .}]}' <<< "$trees"
+          }
+
+          # The `scripts` of a package.json at a commit. Where the file is not there, or cannot be
+          # read, the answer names the commit, so it is never the same as another commit's.
           scripts_at() {
             gh api "repos/${GH_REPO}/contents/$1?ref=$2" --jq .content 2> /dev/null \
-              | base64 -d | jq -c '.scripts // {}' || echo null
+              | base64 -d 2> /dev/null | jq -c '.scripts // {}' 2> /dev/null || echo "none at $2"
           }
 
           # Starts CI on a branch; a commit made with this workflow's token starts none itself.
           start_ci() {
             if gh workflow run ci.yml --ref "$1"; then
-              say "Started CI on $1; its success brings the pull request back here."
+              say "Started CI on $1; its success brings a look here."
             else
               say "Could not start CI on $1; the next look starts it."
               status=1
             fi
+          }
+
+          # Whether a pull request is merged at a commit, asked again for a few seconds, since a merge
+          # that answered with an error can take a moment to show.
+          merged() {
+            local answer
+            for _ in $(seq 1 5); do
+              answer=$(gh pr view "$1" --json state,headRefOid --jq '"\(.state) \(.headRefOid)"') || answer=''
+              if [ "$answer" = "MERGED $2" ]; then return 0; fi
+              sleep 2
+            done
+            return 1
           }
 
           # G6: starts the agents' live evals on a branch, as start_ci starts CI.
@@ -447,55 +482,74 @@ jobs:
           }
 
           judge() {
-            local number=$1 tested=$2 pr files compared behind base path scripts decision branch head
-            local evaled evals unlabelled verdict
-            pr=$(gh pr view "$number" --json number,state,isDraft,baseRefName,isCrossRepository,labels,headRefOid,headRefName,author,title,changedFiles)
-            files=$(gh api --paginate "repos/${GH_REPO}/pulls/${number}/files?per_page=100" \
-              --jq '[.[] | {filename, previous_filename}]' | jq -s 'add // []')
+            local number=$1 tested=$2 ci=$3 pr changed files whole compared behind base path scripts
+            local decision branch head evaled evals unlabelled verdict
+            pr=$(gh pr view "$number" --json number,state,isDraft,baseRefName,isCrossRepository,labels,headRefOid,headRefName,author,title)
             compared=$(gh api "repos/${GH_REPO}/compare/${main}...${tested}" \
               --jq '{behind: .behind_by, base: .merge_base_commit.sha}')
             behind=$(jq -r .behind <<< "$compared")
             base=$(jq -r .base <<< "$compared")
+            changed=$(changed_between "$base" "$tested")
+            files=$(jq -c .files <<< "$changed")
+            whole=$(jq -c .whole <<< "$changed")
             scripts='[]'
             while IFS= read -r path; do
               [ -n "$path" ] || continue
               if [ "$(scripts_at "$path" "$base")" != "$(scripts_at "$path" "$tested")" ]; then
                 scripts=$(jq -c --arg p "$path" '. + [$p]' <<< "$scripts")
               fi
-            done < <(jq -r '[.[] | .filename, (.previous_filename // empty)]
-                            | map(select(test("(^|/)package\\.json$"))) | unique[]' <<< "$files")
-            evaled=$(jq -n --argjson files "$files" "$EVAL_PATHS")
+            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"))' <<< "$files")
+            # The list comes in as input, since a long one does not fit in an argument.
+            evaled=$(jq -n "input as \$files | $EVAL_PATHS" <<< "$files")
             evals=none
             if [ "$evaled" = true ]; then evals=$(run_state "$tested" agent-evals.yml); fi
             decide() {
-              jq -n -r --argjson pr "$1" --argjson files "$files" --argjson scripts "$scripts" \
-                --arg tested "$tested" --argjson behind "$behind" \
-                --argjson evaled "$evaled" --arg evals "$evals" "$CHECKS_PATH $MERGE_RULE"
+              jq -n -r --argjson pr "$1" --argjson scripts "$scripts" \
+                --argjson whole "$whole" --arg tested "$tested" --arg ci "$ci" --argjson behind "$behind" \
+                --argjson evaled "$evaled" --arg evals "$evals" \
+                "$CHECKS_PATH input as \$files | $MERGE_RULE" <<< "$files"
             }
             decision=$(decide "$pr")
             branch=$(jq -r .headRefName <<< "$pr")
             # Where the rule would answer otherwise without checks-ok, the label is what lets the
             # pull request through, so the approval must stand for the tested commit.
             unlabelled=$(decide "$(jq -c '.labels |= map(select(.name != "checks-ok"))' <<< "$pr")")
+            verdict=stands
             if [ "$decision" != "$unlabelled" ]; then
               verdict=$(approval "$number" "$branch" "$tested")
-              if [ "$verdict" != stands ]; then
-                say "Pull request ${number} on ${branch} at ${tested}: skip: ${verdict//[$'\r\n']/ }; checks-ok taken off for the owner to read it again."
-                if ! gh pr edit "$number" --remove-label checks-ok; then
-                  say "Pull request ${number}: checks-ok could not be taken off; it does not count."
-                  status=1
-                fi
-                return
+            fi
+            # Nothing is done for a head that moved while it was judged, a label's removal included.
+            head=$(gh pr view "$number" --json headRefOid --jq .headRefOid)
+            if [ "$head" != "$tested" ]; then
+              say "Pull request ${number} on ${branch} at ${tested}: skip: the branch moved to ${head} during this look"
+              return
+            fi
+            if [ "$verdict" != stands ]; then
+              say "Pull request ${number} on ${branch} at ${tested}: skip: ${verdict//[$'\r\n']/ }; checks-ok taken off for the owner to read it again."
+              if ! gh pr edit "$number" --remove-label checks-ok; then
+                say "Pull request ${number}: checks-ok could not be taken off; it does not count."
+                status=1
               fi
+              return
             fi
             say "Pull request ${number} on ${branch} at ${tested}: ${decision}"
             case "$decision" in
               merge)
-                gh pr merge "$number" --merge --match-head-commit "$tested"
-                gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${branch}"
+                # GitHub can merge and still answer with an error (#265), so an error is checked
+                # against the pull request itself before it counts as one.
+                if ! gh pr merge "$number" --merge --match-head-commit "$tested" \
+                  && ! merged "$number" "$tested"; then
+                  say "Pull request ${number}: GitHub did not merge it; if it holds the pull_request CI run of ${tested}, run that again first (slice-integration, section 8)."
+                  status=1
+                  return
+                fi
+                say "Merged pull request ${number}."
+                if ! gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${branch}"; then
+                  say "Could not delete ${branch}; delete it by hand."
+                  status=1
+                fi
                 # A merge made with this workflow's token starts no push run, so CI is started on main here.
-                gh workflow run ci.yml --ref main
-                say "Merged, deleted ${branch} and started CI on main."
+                start_ci main
                 main=$(main_sha)
                 ;;
               update)
@@ -504,7 +558,8 @@ jobs:
                 if ! gh api -X PUT "repos/${GH_REPO}/pulls/${number}/update-branch" \
                   -f expected_head_sha="$tested" > /dev/null; then
                   say "Pull request ${number}: main moved and could not be taken into ${branch}; take main into it by hand."
-                  status=1
+                  # A failed CI run has told its author already.
+                  if [ "$ci" = passed ]; then status=1; fi
                   return
                 fi
                 head=$tested
@@ -546,10 +601,10 @@ jobs:
             view=$(gh pr view "$number" --json headRefOid,headRefName,isCrossRepository,isDraft,state)
             head=$(jq -r .headRefOid <<< "$view")
             branch=$(jq -r .headRefName <<< "$view")
-            case "$(run_state "$head")" in
-              passed) judge "$number" "$head" ;;
+            ci=$(run_state "$head")
+            case "$ci" in
+              passed | failed) judge "$number" "$head" "$ci" ;;
               running) say "Pull request ${number} at ${head}: skip: its CI run has not finished" ;;
-              failed) say "Pull request ${number} at ${head}: skip: its latest CI run did not pass" ;;
               none)
                 # A head this workflow made (taking main in) whose CI did not start, or not yet.
                 if [ "$(jq -r '.state == "OPEN" and (.isCrossRepository or .isDraft | not)' <<< "$view")" = true ]; then

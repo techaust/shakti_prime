@@ -94,7 +94,6 @@ function decide(scene: {
     headRefName: 'feat/x',
     author: { login: 'techaust' },
     title: 'feat: x',
-    changedFiles: changed.length,
   };
   const evaled = touchesEvals(scene.files);
   return jq(MERGE_RULE, [
@@ -107,6 +106,12 @@ function decide(scene: {
     '--argjson',
     'scripts',
     '[]',
+    '--argjson',
+    'whole',
+    'true',
+    '--arg',
+    'ci',
+    'passed',
     '--arg',
     'tested',
     TESTED,
