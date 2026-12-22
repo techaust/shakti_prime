@@ -15,9 +15,9 @@ import {
 
 /**
  * An order's money is read with `finance.read` over the order, and `app.order_finance_readable()`
- * says whether a person holds it. The policies of the four tables below ask it of a set worked out
- * once per statement, never row by row (docs/04-architecture-appendix/finance.md), so this suite
- * holds them to the function: for every role in every company, as the order's owner, as a member of
+ * says whether a person holds it. The policies of the four tables below ask the same of a set the
+ * planner can see into, `app.finance_readable_orders`, never the function row by row
+ * (docs/04-architecture-appendix/finance.md), so this suite holds them to the function: for every role in every company, as the order's owner, as a member of
  * the owner's team, as someone else and with no team, each table shows exactly the rows whose
  * order the function allows, no more and no fewer, on both pools. It compares every row of the
  * tables, with orders of its own of every shape in every company, and says itself which of those
@@ -265,12 +265,79 @@ describe('the money of an order shows exactly where app.order_finance_readable()
   });
 });
 
+describe('app.finance_readable_orders, the set the policies ask', () => {
+  it('names the orders the function allows, and only their ids', async () => {
+    // Every order of the company acted in, whoever wrote it, and this suite's own of the others.
+    const orders = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from sales_orders where entity_id = 2 or id::text like ${`${ID}%`}`,
+    );
+    const ids = `{${orders.map((r) => r.id).join(',')}}`;
+    const problems: unknown[] = [];
+    for (const role of ROLES) {
+      for (const { as, who } of actors(role, 2)) {
+        const [row] = (await withRequestContext(who, {}, (ctx) =>
+          ctx.tx.execute(sql`
+            with allowed as (select o.id from unnest(${ids}::uuid[]) as o(id)
+                              where app.order_finance_readable(o.id))
+            select (select count(*)::int from allowed) as allowed,
+                   (select count(*)::int from app.finance_readable_orders) as named,
+                   (select count(*)::int from (table allowed intersect
+                                               table app.finance_readable_orders) b) as both`),
+        )) as unknown as { allowed: number; named: number; both: number }[];
+        if (row === undefined || row.allowed !== row.named || row.both !== row.named) {
+          problems.push({ role, as, ...row });
+        }
+      }
+    }
+    expect(problems).toEqual([]);
+    const columns = await asMigrator(
+      (m) => m<{ attname: string }[]>`
+        select attname from pg_attribute
+         where attrelid = 'app.finance_readable_orders'::regclass and attnum > 0`,
+    );
+    expect(columns.map((c) => c.attname)).toEqual(['id']);
+  });
+
+  it('is read by the two request roles alone, behind a security barrier', async () => {
+    const [view] = await asMigrator(
+      (m) => m<{ options: string[]; readers: string[] }[]>`
+        select c.reloptions as options,
+               (select array_agg(r.rolname::text order by r.rolname) from pg_roles r
+                 where not r.rolsuper and not pg_has_role(r.oid, c.relowner, 'MEMBER')
+                   -- The backup and the platform's own roles read every table there is.
+                   and not pg_has_role(r.oid, 'pg_read_all_data', 'MEMBER')
+                   and r.rolname <> 'pg_write_all_data'
+                   and has_table_privilege(r.oid, c.oid,
+                                           'select, insert, update, delete')) as readers
+          from pg_class c where c.oid = 'app.finance_readable_orders'::regclass`,
+    );
+    expect(view?.options).toEqual(['security_barrier=true']);
+    expect(view?.readers).toEqual(['app_reader', 'app_user']);
+  });
+
+  it('is what the four read policies ask, none of them the function row by row', async () => {
+    const policies = await asMigrator(
+      (m) => m<{ tablename: string; qual: string }[]>`
+        select tablename, qual from pg_policies
+         where schemaname = 'public' and cmd = 'SELECT' and tablename = any (${[...TABLES]})
+         order by tablename`,
+    );
+    expect(policies.map((p) => p.tablename)).toEqual([...TABLES].sort());
+    for (const { qual } of policies) {
+      expect(qual).toContain('finance_readable_orders');
+      expect(qual).not.toContain('order_finance_readable');
+    }
+  });
+});
+
 describe('it fails closed', () => {
+  const READABLE = sql`app.finance_readable_orders`;
   const counts = async (ctx: RequestContext): Promise<number[]> => {
     const out: number[] = [];
-    for (const table of TABLES) {
+    for (const table of [...TABLES.map((t) => sql.identifier(t)), READABLE]) {
       const [row] = (await ctx.tx.execute(
-        sql`select count(*)::int as n from ${sql.identifier(table)}`,
+        sql`select count(*)::int as n from ${table}`,
       )) as unknown as { n: number }[];
       out.push(row?.n ?? -1);
     }
@@ -278,11 +345,11 @@ describe('it fails closed', () => {
   };
 
   it('shows nothing with no context at all', async () => {
-    for (const table of TABLES) {
+    for (const table of [...TABLES.map((t) => sql.identifier(t)), READABLE]) {
       const [row] = await withoutContext<{ n: number }>(
-        sql`select count(*)::int as n from ${sql.identifier(table)}`,
+        sql`select count(*)::int as n from ${table}`,
       );
-      expect({ table, n: row?.n }).toEqual({ table, n: 0 });
+      expect(row?.n).toBe(0);
     }
   });
 
@@ -306,7 +373,7 @@ describe('it fails closed', () => {
         { reader },
       );
       expect(Math.min(...before)).toBeGreaterThanOrEqual(14 * ALL_ENTITY_IDS.length);
-      expect(after).toEqual([0, 0, 0, 0]);
+      expect(after).toEqual([0, 0, 0, 0, 0]);
     }
   });
 });

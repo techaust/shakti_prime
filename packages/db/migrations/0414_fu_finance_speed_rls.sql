@@ -1,10 +1,12 @@
--- The orders whose money a request reads, worked out once per statement, and one lock order between
--- a company's Tally match and its incentive close (docs/runs/phase7/fu-finance-speed.md).
+-- The orders whose money a request reads, as a set the planner can see into, and one lock order
+-- between a company's Tally match and its incentive close (docs/runs/phase7/fu-finance-speed.md).
 
 -- 1. The orders a request reads the money of: exactly those app.order_finance_readable() (FN1)
---    answers true for, as rows. The function took each row of a read by itself, about 26 µs a row,
---    behind a wall the planner cannot see past; this view lets it work the orders out once for a
---    whole statement (a hashed subplan), or look one order up by its key when a read wants one.
+--    answers true for, as rows. The function ran whole for each row of a read, about 26 µs a row,
+--    and the planner cannot see into it. This view asks the caller's settings once per statement,
+--    and the planner chooses, by the rows a read wants, between working the orders out once for the
+--    whole statement (a hashed subplan) and finding each by its key (about 3 µs a row), so a read of
+--    many rows is quick and a read of one order's money never works out every order.
 --    It runs with its owner's rights, past the row security of the tables it joins, because
 --    sales_orders is read with crm.lead.read and an order's money with finance.read alone; what it
 --    shows is limited to the caller by the settings it reads, as the function's answer is:
