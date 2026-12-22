@@ -310,7 +310,15 @@ export const ChallanPrintLineSchema = z
   })
   .strict();
 
-const PrintHub = z.object({ code: z.string(), name: z.string() }).strict();
+const PrintHub = z
+  .object({
+    code: z.string(),
+    name: z.string(),
+    /** Where the hub is, when its record says. */
+    address: z.string().nullable(),
+    pin: z.string().nullable(),
+  })
+  .strict();
 
 /** What the render worker prints on a delivery challan (`app.challan_for_print()`). */
 export const ChallanForPrintSchema = z

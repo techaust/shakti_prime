@@ -2913,6 +2913,13 @@
       "when": 1797973871381,
       "tag": "0415_fu_papers_labels_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 416,
+      "version": "7",
+      "when": 1797979736622,
+      "tag": "0416_fu_papers_challan_hubs",
+      "breakpoints": true
     }
   ]
 }

@@ -33,7 +33,7 @@ const delivery: ChallanForPrint = {
   vehicleNo: 'RJ14AB1234',
   driverName: 'Test driver',
   consignmentValue: '67200.00',
-  fromHub: { code: 'JPR', name: 'Jaipur hub' },
+  fromHub: { code: 'JPR', name: 'Jaipur hub', address: 'Plot 9, Sitapura', pin: '302022' },
   toHub: null,
   soNo: 'SS/SO/2026-27/0041',
   placeOfSupplyState: '08',
@@ -83,7 +83,37 @@ const delivery: ChallanForPrint = {
   ],
 };
 
+/** The page's words in reading order. */
+const words = (html: string) =>
+  html
+    .replace(/<style>[\s\S]*?<\/style>/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ');
+
 describe('the delivery challan', () => {
+  it('names the hub a delivery left from, with its address, and where it goes', () => {
+    const page = words(renderChallan(delivery, company, '2026-11-29').html);
+    expect(page).toContain('Sent from Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(page).toContain('Deliver to Test farm Bassi Jaipur, 303301');
+  });
+
+  it('names the hub of a collection as the place, and the customer as who collects', () => {
+    const page = words(
+      renderChallan({ ...delivery, kind: 'collect', site: null }, company, '2026-11-29').html,
+    );
+    expect(page).toContain('Collected at Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(page).toContain('Collected by Test farm');
+    expect(page).not.toContain('Deliver to');
+  });
+
+  it('calls only a transfer a stock transfer, whatever value it holds', () => {
+    const page = words(
+      renderChallan({ ...delivery, consignmentValue: null }, company, '2026-11-29').html,
+    );
+    expect(page).not.toContain('Stock moved between');
+    expect(page).not.toContain('Total value with GST');
+  });
+
   it('prints each line with its value, a kit once with its value and its parts without one', () => {
     const { html } = renderChallan(delivery, company, '2026-11-29');
     expect(html).toContain('Delivery challan');
@@ -113,12 +143,13 @@ describe('the delivery challan', () => {
       site: null,
       placeOfSupplyState: null,
       consignmentValue: null,
-      toHub: { code: 'KTA', name: 'Kota factory' },
+      toHub: { code: 'KTA', name: 'Kota factory', address: 'Road No. 5, Kota', pin: null },
       lines: delivery.lines.map((l) => ({ ...l, value: null, kit: false, components: [] })),
     };
     const { html } = renderChallan(transfer, company, '2026-11-29');
     expect(html).toContain('Delivery challan for stock transfer');
-    expect(html).toContain('Kota factory');
+    expect(words(html)).toContain('Sent from Jaipur hub Plot 9, Sitapura, 302022 JPR');
+    expect(words(html)).toContain('Sent to Kota factory Road No. 5, Kota KTA');
     expect(html).toContain('Not a sale');
     expect(html).not.toContain('Value with GST');
     expect(html).not.toMatch(/₹/);

@@ -4435,6 +4435,7 @@
       "transferTo": "Sent to",
       "gstin": "GSTIN",
       "placeOfSupply": "Place of supply",
+      "collectedBy": "Collected by",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",
