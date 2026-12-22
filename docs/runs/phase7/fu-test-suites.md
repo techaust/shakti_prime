@@ -143,4 +143,12 @@ On `e3e2d6d1e`, which tightened that case (only the heartbeat is left out):
 
 Skills loaded: none (the brief names none).
 
+### 23-12-2026, the lead's answer: the leak is real, and this slice closes it
+
+- **The rule is ADR 0016's.** A connector and a release serve the whole group, so `register`, `rotate`, `retire_key`, `revoke` and `release_publish` need a request that acts for every active company: `app.request_covers_group()`, beside `app.tally_require_admin()`'s check, refused with `42501`. `map` and `unmap` keep their rule, a company of the request.
+- **The slice is Tier A from here,** with two reviews, and owns one migration that redefines those five definers from `main`'s latest bodies, the commands behind them (a plain refusal with its own reason and sentence in the catalogue: the person chooses All companies, or asks somebody who has them all), and ADR 0016's and DATABASE §4.1's lines. It does not touch `tally-connectors-screen.tsx`, which fu-settings-safety owns and will offer these actions only under All companies.
+- **Look for the same gap elsewhere:** every definer and command that writes a row with no company, or a row many companies use, under a permission of scope `all` alone. List them with what each checks. A second leak of the kind is fixed here when it is the same one line; anything else is reported.
+- **Finish the breaking proofs** you queued, repair `targets.test.ts:466` so that its refusal comes from the function, then go on to points 3 to 6.
+- Nothing is deployed, so nobody was exposed; the report stays as it is.
+
 ## Review
