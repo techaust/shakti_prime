@@ -2801,7 +2801,7 @@
       "subsidyQcSignoff": "Quality check signed off",
       "subsidyNetMeterInstall": "Net meter installed",
       "subsidyCredit": "Subsidy received",
-      "subsidyCancel": "Subsidy steps cancelled",
+      "subsidyCancel": "Project cancelled, with its subsidy",
       "subsidyGateSubmit": "Sent for subsidy approval",
       "subsidyGateResubmit": "Sent again for subsidy approval",
       "subsidyGateApprove": "Subsidy approval recorded",
@@ -12317,7 +12317,7 @@
       "notOpen": "This project's subsidy steps have not started yet.",
       "notOpenAsk": "A project manager starts them.",
       "completed": "The subsidy reached the customer on {date}. The project is complete.",
-      "cancelled": "The subsidy steps were cancelled because: {reason}",
+      "cancelled": "The project was cancelled because: {reason}",
       "documentsTitle": "Documents this stage needs",
       "documentsNone": "This stage needs no documents.",
       "filed": "Filed",
@@ -12355,14 +12355,14 @@
       "installationDone": "Installation done",
       "signOffQc": "Sign off quality check",
       "subsidyReceived": "Subsidy received",
-      "cancelSteps": "Cancel subsidy steps",
+      "cancelSteps": "Cancel project",
       "sent": "Sent for approval.",
       "approved": "Approval recorded. The project moved on.",
       "returned": "Return recorded.",
       "moved": "The project moved on to its next stage.",
       "saved": "Details saved.",
       "credited": "Subsidy recorded. The project is complete.",
-      "cancelled": "Subsidy steps cancelled."
+      "cancelled": "Project cancelled."
     },
     "details": {
       "title": "Portal and electricity details",
@@ -12406,9 +12406,9 @@
       "creditedOn": "Received on",
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
-      "cancelTitle": "Cancel the subsidy steps of {projectNo}",
-      "cancelIntro": "The project is cancelled with them, and can't be opened again.",
-      "cancelSubmit": "Cancel subsidy steps",
+      "cancelTitle": "Cancel {projectNo}",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again.",
+      "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },
     "queue": {
