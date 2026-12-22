@@ -2,11 +2,11 @@
 
 Which Claude model and effort level each task runs on, how many agents run at once, the budget gate the lead session checks before starting any agent, and how usage is measured. The owner approved this plan on 29-10-2026 ([DECISIONS](../11-decisions.md)).
 
-**At a glance.** Opus 5.5 at high effort runs every task: the lead session, every agent and every check. No other model or effort is used. The number of agents at once follows the machine's resources: two on the PC with at most one driving a browser, and as many as the cloud VM's free memory and processors allow on a cloud day (§3). Before any agent, the lead reads the 5-hour window against the gate (§5); after the session, `tools/integration/agent-usage.py` shows what each run cost and whether it ran at its setting (§7).
+**At a glance.** Opus 5.6 at high effort runs every task: the lead session, every agent and every check. No other model or effort is used. The number of agents at once follows the machine's resources: two on the PC with at most one driving a browser, and as many as the cloud VM's free memory and processors allow on a cloud day (§3). Before any agent, the lead reads the 5-hour window against the gate (§5); after the session, `tools/integration/agent-usage.py` shows what each run cost and whether it ran at its setting (§7).
 
 ## 1. Principles
 - The plan is the claude.ai Team plan with a Premium seat: a 5-hour window shared by every model, and a weekly limit (imposed by Claude on Team Premium seats; the owner, 27-11-2026), each account with its own reset. Extra usage stays off; only the owner switches it on.
-- One model and one effort do all the work: Opus 5.5 (`claude-opus-5-5`) at high, pinned in every agent file. Sonnet 5.5, Haiku 5.5 and Fable 5.1 are not used, and neither are the low, medium, xhigh and max efforts. The pin stays on Opus 5.5 for the whole project; only when Anthropic retires it does its successor in the Opus family take its place, at high, and the lead tells the owner.
+- One model and one effort do all the work: Opus 5.6 (`claude-opus-5-6`) at high, pinned in every agent file with `effort: high` beside it, since Opus 5.6's own default is medium. Sonnet, Haiku and Fable are not used, and neither are the low, medium, xhigh and max efforts. The owner moved the pin from Opus 5.5 to Opus 5.6 on 22-12-2026; it stays on Opus 5.6, and only when Anthropic retires it does its successor in the Opus family take its place, at high, and the lead tells the owner.
 - Rework and test re-runs cost more than any setting (§7), so the brief carries the review's checklist and builders test their own screens before they report.
 - A session runs entirely on the PC or entirely in a cloud session, as the owner chooses that day; the model, the effort and the gate are the same in both places, and only the number of agents at once differs (§3).
 
@@ -22,10 +22,10 @@ The lead sets the tier when it writes the brief, and the run file's header recor
 ## 3. Who runs what
 
 ### The lead session
-The owner sets Opus 5.5 at high in the app for every lead conversation, on the PC or in the cloud: starting and ending the day, briefs, starting agents, early checks, fix diffs, integration, pull requests, merging, documents, phase design and unexplained failures. A change of effort in the middle of a conversation reads its whole context again, so the effort is set before the conversation starts.
+The owner sets Opus 5.6 at high in the app for every lead conversation, on the PC or in the cloud: starting and ending the day, briefs, starting agents, early checks, fix diffs, integration, pull requests, merging, documents, phase design and unexplained failures. A change of effort in the middle of a conversation reads its whole context again, so the effort is set before the conversation starts.
 
 ### Agents per slice
-Every agent runs on Opus 5.5 at high, the setting its file holds; the lead passes the same model and effort when it starts one.
+Every agent runs on Opus 5.6 at high, the setting its file holds; the lead passes the same model and effort when it starts one.
 
 | Work | Tier A | Tier B | Tier C |
 |---|---|---|---|
@@ -45,9 +45,9 @@ They skip `CLAUDE.md` (`omitClaudeMd`) and never touch migrations, row-level sec
 
 | Agent | Model and effort | Job |
 |---|---|---|
-| `Explore` | Opus 5.5, high | Finds where code lives and answers "where is X"; it takes the place of the built-in Explore agent |
-| `test-runner` | Opus 5.5, high | Runs one suite or check through the heavy-command lock for the lead and reports only the failures |
-| `doc-clerk` | Opus 5.5, high | Drafts CHANGELOG lines, the status page's tables and document-link fixes; the lead checks the draft before it is committed |
+| `Explore` | Opus 5.6, high | Finds where code lives and answers "where is X"; it takes the place of the built-in Explore agent |
+| `test-runner` | Opus 5.6, high | Runs one suite or check through the heavy-command lock for the lead and reports only the failures |
+| `doc-clerk` | Opus 5.6, high | Drafts CHANGELOG lines, the status page's tables and document-link fixes; the lead checks the draft before it is committed |
 
 A subagent cannot start another subagent, so builders read their own logs (§6) and only the lead uses the helper agents.
 
@@ -65,7 +65,7 @@ On a cloud day the lead runs `bash tools/integration/cloud-capacity.sh --agents 
 The PC runs every check of `integrate.sh` but only the slice's own journeys (`E2E_SPECS`), and makes the Linux screenshots of the slice's own screens (`e2e:snap -- --grep`); CI runs every journey and compares every screenshot on the pull request. A screen whose picture shows figures other journeys make gets no screenshot until it has seeded figures of its own ([slice-integration §10](slice-integration.md#10-lessons)).
 
 ### Where the settings take effect
-- The Agent tool takes a model and an effort for each agent it starts; the effort needs Claude Code 2.1.292 or later. The desktop app's Agent tool offers it; before a lead session starts from a terminal, `claude --version` shows whether that command does. Where the Agent tool offers no effort, each agent runs at its file's setting, Opus 5.5 at high.
+- The Agent tool takes a model and an effort for each agent it starts; the effort needs Claude Code 2.1.292 or later. The desktop app's Agent tool offers it; before a lead session starts from a terminal, `claude --version` shows whether that command does. Where the Agent tool offers no effort, each agent runs at its file's setting, Opus 5.6 at high.
 - `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` override every agent's setting, so neither is set in any settings file or environment of this project.
 
 ## 4. Getting it right the first time
@@ -117,5 +117,5 @@ What the reviews found: S2 and K1, built on Opus 5.5 and finished or fixed on So
 ### How it is measured
 1. Each agent run records its model and effort and the 5-hour bar at its start and end in the run file's Usage line (`build Opus high, 5h 10→48`), and on a cloud day the VM's available memory and load at its start (`mem 6.1 GB, load 2.4/4`).
 2. `python3 tools/integration/agent-usage.py` (from the repository root, after `. tools/integration/lib.sh`) reads the session's own transcripts and prints, for the lead and each agent it started, the model and effort of every request and its tokens, counted per request. Agents that ran at the same time are told apart: `--since` and `--until` take the time the bar was read, and `--week-delta <points>` shares out what the 5-hour bar moved by within one window, weighted by each row's cost at the API's list prices. The end of each session runs it ([end-session](../../.claude/skills/end-session/SKILL.md)); a cloud session keeps its transcripts in the VM, and where the script finds none there, the bars in the Usage lines are the record.
-3. A run on anything but Opus 5.5 at high is recorded in its run file and told to the owner, and the next run goes back to it.
+3. A run on anything but Opus 5.6 at high is recorded in its run file and told to the owner, and the next run goes back to it.
 4. What a run costs is a record: it decides how many slices the gate lets a window hold, never a model or an effort.
