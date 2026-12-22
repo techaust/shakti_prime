@@ -5,9 +5,9 @@
 | Branch | `fix/fu-merge-guard` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what decides that a change to the checks may merge |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 5 (lane 452), Opus 5.6 at high |
+| State | early check: points 1 to 3 built |
+| Next step | the lead reads the diff and gives a lane with the note continue (points 4 to 7) |
 
 ## Brief
 **The guard is dead.** `checks-ok-lapse.yml` takes the owner's `checks-ok` label off when a later push changes the checks. It runs on `pull_request_target`, which GitHub refuses by default on public repositories: every run since 03-12-2026 ends in `startup_failure` (its page says so: "GitHub restricts `pull_request_target` on public repositories by default"). `automerge.yml` trusts the label alone, so a commit pushed after the owner's approval can merge a change to the checks that the owner never read. Merge this slice before every other follow-up that changes the checks. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -43,5 +43,67 @@
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 22-12-2026, seat 5 (lane 452): early check, points 1 to 3
+Built in the cloud VM of seat 5. Points 4 to 7 are not started; the schedule and the trigger lines of `automerge.yml` are as they were. Skills loaded: none (the brief names none).
+
+**What was built**
+- `.github/workflows/automerge.yml`:
+  - `CHECKS_PATH`: the list of checks paths, unchanged, now written once for the merge rule and the judging.
+  - `APPROVED_COMMIT` (new, jq): finds the commit the owner approved.
+  - `OWN_CHECKS` and `PUSH_JUDGE`: the lapse workflow's code moved over. Its only changes: it prints `stands` or why not in place of editing the label, `checks_path` comes from `CHECKS_PATH`, and it runs in a shell of its own (`bash -c`), so its error trap works whatever calls it.
+  - `approval()` in the step reads the two records and calls both. `judge()` asks the merge rule twice, with the label and without it; where the answers differ the label is what lets the pull request through, and the approval must stand before anything follows (merge, taking `main` in, starting the live evals). Otherwise the label comes off, the summary says why, and the look goes on to the next pull request.
+  - The job's permissions are unchanged (`contents`, `pull-requests`, `actions`: write); a test holds them.
+- `.github/workflows/checks-ok-lapse.yml` is deleted.
+- Documents: `AGENTS.md` §3 and §8, `CLAUDE.md`, TESTING §6, slice-integration §8, and two lines the change made untrue, SECURITY's and DEPLOY §1 step 4 e's "counts the label by its presence". INCIDENTS names neither the workflow nor the label, so nothing changed there.
+
+**The records used (point 2).** Both are GitHub's own; no commit date is read.
+1. `GET /repos/{repo}/issues/{number}/events`: the `labeled` and `unlabeled` events of `checks-ok` and the base changes, with `created_at` and `id`. Permission: `pull_requests=read` or `issues=read`.
+2. `GET /repos/{repo}/activity?ref=refs/heads/{branch}`: every push to the branch with the time GitHub received it, its kind, and the head before and after it; the workflow's own catch-up pushes are in it. Permission: `contents=read`.
+
+The permissions are what GitHub's `X-Accepted-GitHub-Permissions` header answered. A workflow run's creation time is not used: a push can have no run.
+
+| Case | What happens |
+|---|---|
+| Nothing pushed since the label | Approved, nothing to compare |
+| Pushes since the label | Judged as one push from the approved commit to the tested one, by today's rule |
+| No record of the label, or its newest record is its taking off | Not approved |
+| Taken off and added again | Counts from the last time it was added |
+| Label before the head's own record: no push recorded before the label, or the newest record is not the tested head | Not approved |
+| A push within the 60 seconds before the label, or in its second | Not approved: the owner may have read the head before it |
+| Two pushes close together, one each side of the label | Not approved (the case above) |
+| Force push, branch deleted or made again, or an unknown kind of record, since the label or in the minute before it | Not approved, even when forced back to the commit the owner read |
+| Force push more than a minute before the label | No doubt: the owner read what it left |
+| The pull request given another base since the label (`base_ref_changed`, `automatic_base_change_succeeded`) | Not approved: the owner read another comparison (added by me) |
+| The records do not follow from one another back to the approved commit | Not approved |
+| A record, a comparison or a file cannot be read | Not approved |
+
+**Tests**
+- `apps/web/src/merge-workflows.test.ts`: 36 cases, all on the definitions read from the workflow file. The lapse workflow's 12 judging cases kept, with the same scenes and reasons; 8 new on the approved commit; 10 new on the whole step with a stand-in `gh`; 3 new on the workflows (`pull_request_target` nowhere under `.github`, the permissions, no `${{` in the scripts); and the 3 on the checks list, one of them changed from "both copies equal" to "one copy".
+- `apps/web/src/merge-evals-gate.test.ts`: 8 cases, `CHECKS_PATH` put before the rule.
+- Nine faults put into the workflow one at a time (each doubt rule and both gates in the step) each failed at least one case.
+
+**Checked against GitHub, reading only** (`gh api` GET; no workflow was started and nothing was changed)
+- `approval()` was run on twelve merged pull requests at their merged heads, the branch's deletion record left out: it found the approved commit for each and every approval stands. Eight of them (#405, #422, #397, #417, #348, #390, #335, #329) were judged against `main` as it was before their merge. #405 was labelled 17:44, pushed 18:03 and merged; that push changed two worker files only, so it stands rightly. #433, #426, #414 and #419 were compared with today's `main`, which already holds them, so they show only that the records are read.
+- Three pushes where the old workflow took the label off lapse here too: #350 (`pnpm-workspace.yaml`), #335 and #329 (`js-budget.json`). The fourth, #315, stands: it only took `main` in, and the old workflow still ran its first, blunter rule that day (today's dates from 30-11-2026).
+
+**Checks**
+- `pnpm typecheck`: 12 successful, 12 total. `eslint --max-warnings 0 apps/web/src`: clean. `pnpm format:check`: clean.
+- `pnpm --filter web test`: test files 229 passed (229), tests 1768 passed | 1 skipped (1769).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page within its budget (137 pages).
+- `check-doc-links.py`: one orphan, this run file, which the runs' index does not link yet (the lead's document).
+- Not run: `pnpm test:security` and the journeys (no schema, command, query or screen touched). `EXPLAIN` does not apply. actionlint is not in the VM; the file parses as YAML.
+
+**Not verified:** the workflow has not run on GitHub; it takes effect once merged. This pull request changes the checks, so the present workflow on `main` merges it on the label alone: **push nothing after the owner's label on this one.**
+
+**Limits to know**
+- GitHub records when the label was added, not which page the owner had open. A push more than a minute before the label, onto a page opened before it, counts as read. slice-integration now says to open the pull request afresh. Closing this needs the approval to name its commit, for example an owner's review comment, which GitHub stores with its commit: an owner decision, not built.
+- A pull request of 300 changed files or more loses the label on any push after it, the workflow's own taking `main` in included (GitHub's comparison stops at 300). The old workflow never saw the catch-up pushes. Trusting them by their author was refused: any workflow in the repository pushes under that same name.
+- A passing failure at GitHub while a record is read takes the label off, as the brief asks, so the owner now and then adds it again.
+- Seen, not touched: the list of changed files is read for the pull request's current head, not for the tested commit. Two force pushes timed inside one look could hide a checks file from the rule, with no label at all. A fix would compare by commit; the lead may want it in the next lane.
+
+**Assumptions**
+- The minute before the label is my number: of the seven pull requests whose records I read in full, the shortest wait between a push and the owner's label was 81 seconds (#426).
+- The approval is judged before `main` is taken in and before the live evals start too, not only before a merge, so a lapsed label is seen a CI run earlier.
 
 ## Review
