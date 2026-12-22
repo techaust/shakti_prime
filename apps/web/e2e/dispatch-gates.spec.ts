@@ -155,6 +155,14 @@ test.describe('a dispatch waiting for a payment', () => {
     await expect(checks(page).getByText(waits)).toBeVisible();
     await expect(checks(page).getByText(/₹|4,000/)).toHaveCount(0);
     await expectNoAxeViolations(page);
+
+    // Taken back, so no other journey's list holds it; it then waits for nothing.
+    await (await hydrated(page.getByRole('button', { name: 'Cancel dispatch' }))).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Why', { exact: true }).fill('Waits for the balance');
+    await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(checks(page)).toHaveCount(0);
   });
 });
 
