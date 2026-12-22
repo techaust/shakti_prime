@@ -5,9 +5,9 @@
 | Branch | `fix/fu-papers` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what customers, vendors and the electricity company read |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early-check build on seat 17, Opus 5.6 at high |
+| State | early check: points 1 and 3 built but for their dialogs |
+| Next step | the lead reads the early check, then a `continue` lane |
 
 ## Brief
 The look of the papers is the design proposal's; this slice repairs what they say, cut off or leave out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-print-mail:docs/14-reviews/2026-12-ux-audit/print-mail.md`. **Needs:** nothing unmerged.
@@ -50,5 +50,52 @@ The look of the papers is the design proposal's; this slice repairs what they sa
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 17 (cloud): early check
+Points 1 and 3: schema, two migrations, contracts, commands, the render worker's read, and the papers and labels they print, with tests. Skill loaded: `add-command`. No screen is changed: the Edit dialog has no new fields yet and a dispatch has no Print labels button.
+
+**Point 1, a company's phone, email and website.**
+- `entities.phone` (E.164), `email`, `website` (as printed, without `https://`), each null until recorded, with check constraints (0414) and the column grants to `app_user`, `app_reader` and `readonly_reporter` (0415).
+- `org.entity.update` takes, clears and audits them; `org.entity.updated` names them. `EntityDto` and the Activity log carry them.
+- `companyBlock()` prints each one only when recorded, so the quote, proforma, challan, purchase order, handover kit, electricity company pack and proof page all do. The proof page's list has a line for each.
+- No value is made up or seeded. A company's edit makes no paper again: `org.entity.updated` has no subscriber.
+
+**Point 3, package labels.**
+- `inventory.label.print` and `inventory.label.reprint` take `package` ids: `inventory.stock.move` for the company, as for the other labels; only that company's packages; never those of a cancelled dispatch. A reprint is audited on each package.
+- `app.labels_for_print()` answers packages (0415; its serial and bin branches are unchanged). A label prints the hub it leaves from, the challan number, package n of m, and who and where it goes to. A transfer names the receiving hub and its address; a collection names no place.
+- `DispatchSheetDto.packages` carries each package's `id`, for the button to come.
+- The privacy register lists `label_sheet` as kept with its dispatch, since a package's label names the customer.
+
+**Tests added:** 14 cases: `update-entity.test.ts` in the domain (3: denied and wrong company, bad values, recorded and cleared) and in contracts (3); `dispatch.test.ts` (4: package labels of a delivery, a transfer and a collection, refusals, reprint); `label-render.test.ts` (1, through the worker); `templates.test.ts` (2); `labels.test.ts` (1); `job.test.ts` (1, which replaces the package half of an old refusal). Five existing tests asserted that package labels are refused or lacked the new fields, and now say what is true.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck`; `pnpm format:check`; `pnpm copy-lint` | pass |
+| ESLint on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web` | pass |
+| Unit tests, every workspace, uncached | 12 tasks pass (web 1751, domain 4252, contracts 380, db 208) |
+| `pnpm test:security` | db 3554 pass; domain 2748 pass and 1 failed; web did not start |
+| After the fix: the failing file with `privacy.test.ts`; the web suite | 37 pass; web 751 pass, 3 skipped |
+| `pnpm build`; `js-budget` | pass, 137 pages within budget |
+| `check-doc-links.py` | one line: this run file is an orphan until a page links it, as it was before the build |
+
+The one failure was the privacy register asking for a `label_sheet` row in its fixture (`packages/db/src/testing/privacy-subjects.ts`), now added. The whole domain suite was not run again after that one-line fixture change.
+
+**`EXPLAIN (ANALYZE)`** of the package read, 500 labels of one dispatch (a sheet's limit), as the table owner: 47.9 ms, by `dispatches_id_entity_unique`, `delivery_challans_dispatch_unique`, `warehouses_pkey` and `dispatch_packages_no_unique`. `dispatch_packages` is scanned whole here because those 500 rows are nearly all it holds.
+
+**Baselines that will change:** `print-label-package` (its heading) and `print-proof` (three more lines). The print fixture's company has no phone, email or website, so no other PDF picture moves. No journey was run and no baseline made: that is for the screens' lane.
+
+**Assumptions**
+1. The label prints the challan's number under "Challan number". Its fixture showed a challan number under "Dispatch number", while screens use that name for the short number (12).
+2. A phone is a ten-digit Indian mobile or office line, or a number with another country's code, as everywhere in the BOS. A toll-free 1800 number is refused.
+3. The Activity log shows only the last four characters of a company's phone and email, as its masking does for every such field.
+
+**For the lead**
+1. **Label sheets are never deleted.** A package label sheet keeps a customer's name and place for as long as the file exists. For a dispatch that left, the law keeps the customer anyway. For one that never left, an erasure blanks the customer but leaves this sheet, and already leaves the challan's PDF. Deleting label sheets some days after printing would close it for them; it needs a sweep, and is not built.
+2. **Scanning a package's label answers "unknown".** The Phase 3 design (§7.4, Scan back) says it opens the package. The brief does not ask for it, so it is not built.
+3. **Point 4, F15 is answered:** a delivery cannot print "stock transfer". A challan exists from `ready` on, and `dispatches_value_check` requires a value from then for every kind but a transfer. Only the template's fallback allows it, and point 4 will tighten that.
+
+**Not started:** the dialogs of points 1 and 3 with their journeys, and points 2 and 4 to 10.
 
 ## Review
