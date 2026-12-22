@@ -305,7 +305,7 @@ const heldVouchers = (snapshotId: string) => sql`
  * has undone, which the platform then undoes. Served by the GUID and `payments_voucher_idx`
  * indexes, under the viewer's own policies (`finance.read` over each order).
  */
-export const heldPaymentsQuery = (snapshotId: string) => sql`
+const heldPaymentsQuery = (snapshotId: string) => sql`
   select count(distinct p.tally_voucher_id)::int as payments
     from tally_snapshots s
     join tally_vouchers v
