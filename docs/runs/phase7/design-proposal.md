@@ -367,7 +367,7 @@ Branch `design/rest`. Usage: Opus 5.6 at high, seat 19. The skill `web-design-gu
 - After the last edits, every page once more as its first role, in the four looks (492): no finding of any kind.
 - 61 behaviours by script, over the desktop and the phone, all pass: deciding a return, a replacement, correcting and undoing an import, setting a shift, confirming a month, a talk, adding a file, Escape and focus. All 431 pages of the drawing load without an error.
 - Looked at by eye: all 123 pages in light, in dark and on the phone, as the Executive; pages that differ only by the person or the order, on small contact sheets. The phone in dark was looked at for 12 of them. Other roles were checked by script only.
-- ESLint on `rest.js`: @@LINT@@
+- ESLint on the final `rest.js`, through the lock: 275 findings, every one `no-undef` for the names of the kit (known, with the lead). It exits 1 for them. Nothing else.
 
 **The audits' findings**
 - **Answered:** inventory 2, 24, 27, and what `stock` left of 37 and 39; procurement P1, P25 to P30, P32, P45; finance-hr 12, 13 to 15, 17, 18, 31 and 39 for Staff and Incentives, 21 and 22 of its page list; public-knowledge F8, F21, F22, F38, F39, F43, F44.
