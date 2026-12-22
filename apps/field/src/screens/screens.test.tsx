@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
-import { Linking } from 'react-native';
+import { BackHandler, Keyboard, Linking } from 'react-native';
 import type { Api } from '../auth/api';
 import type { Biometrics } from '../auth/session';
 import { createSession } from '../auth/session';
@@ -80,6 +80,22 @@ describe('the sign-in screen', () => {
     expect(await screen.findByText(t('errors.invalid_credentials'))).toBeTruthy();
   });
 
+  it('says how long a lock lasts, in whole minutes', async () => {
+    const locked = {
+      ok: false,
+      reason: 'account_locked',
+      status: 401,
+      retryAfterMs: 29 * 60_000 - 1,
+    };
+    const api = fakeApi({ signIn: jest.fn(() => Promise.resolve(locked)) });
+    const { wrap } = withSession(api);
+    await render(wrap(<SignInScreen />));
+    await fireEvent.press(screen.getByRole('button', { name: t('signIn.submit') }));
+    expect(
+      await screen.findByText('Too many tries. Wait 29 minutes before you try again.'),
+    ).toBeTruthy();
+  });
+
   it('says why the phone was signed out', async () => {
     const { wrap } = withSession(fakeApi());
     await render(wrap(<SignInScreen notice="errors.device_revoked" />));
@@ -127,6 +143,91 @@ describe('the authenticator code asked again (SR1-M1)', () => {
       expect(session.getState()).toMatchObject({ status: 'ready', offline: false });
     });
     expect(api.secondFactor.mock.calls.at(-1)?.[2]).toBe('492039');
+  });
+
+  const dueApi = (overrides: Parameters<typeof fakeApi>[0] = {}) =>
+    fakeApi({ refresh: jest.fn(() => no('second_factor_due')), ...overrides });
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('keeps Continue off until the box holds six digits', async () => {
+    const api = dueApi();
+    const { wrap } = await codeDuePhone(api);
+    await render(wrap(<CodeAgainScreen />));
+    for (const typed of ['', '12345', '12a456']) {
+      await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), typed);
+      expect(button(t('codeAgain.submit'))).toBeDisabled();
+      await fireEvent.press(button(t('codeAgain.submit')));
+    }
+    expect(api.secondFactor).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '492039');
+    expect(button(t('codeAgain.submit'))).toBeEnabled();
+  });
+
+  it('says how long the code is locked for, and never names an email or a password', async () => {
+    const api = dueApi({
+      secondFactor: jest.fn(() =>
+        Promise.resolve({
+          ok: false,
+          reason: 'account_locked',
+          status: 401,
+          retryAfterMs: 3_540_500,
+        }),
+      ),
+    });
+    const { wrap } = await codeDuePhone(api);
+    await render(wrap(<CodeAgainScreen />));
+    await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '000000');
+    await fireEvent.press(button(t('codeAgain.submit')));
+    expect(
+      await screen.findByText('Too many tries. Wait 60 minutes before you try again.'),
+    ).toBeTruthy();
+
+    api.secondFactor.mockImplementation(() => no('validation_failed'));
+    await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '000001');
+    await fireEvent.press(button(t('codeAgain.submit')));
+    expect(await screen.findByText(t('codeAgain.sixDigits'))).toBeTruthy();
+    expect(screen.queryByText(t('errors.validation_failed'))).toBeNull();
+  });
+
+  it('lets one button run at a time', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    const api = dueApi({
+      secondFactor: jest.fn(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    });
+    const { session, wrap } = await codeDuePhone(api);
+    await render(wrap(<CodeAgainScreen />));
+    await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '000000');
+    await fireEvent.press(button(t('codeAgain.submit')));
+    expect(button(t('settings.signOut'))).toBeDisabled();
+    answer({ ok: false, reason: 'totp_invalid' });
+    expect(await screen.findByText(t('errors.totp_invalid'))).toBeTruthy();
+
+    // And while the phone signs out, the code cannot be sent.
+    api.refresh.mockImplementation(() => new Promise(() => undefined));
+    await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '492039');
+    await fireEvent.press(button(t('settings.signOut')));
+    expect(button(t('codeAgain.submit'))).toBeDisabled();
+    expect(session.getState()).toEqual({ status: 'codeDue' });
+  });
+
+  it('closes the keyboard and takes Android’s Back, so neither reaches the app beneath', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss');
+    const exit = jest.spyOn(BackHandler, 'exitApp');
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    const { wrap } = await codeDuePhone(dueApi());
+    const view = await render(wrap(<CodeAgainScreen />));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    const [event, pressed] = listen.mock.calls.at(-1) as [string, () => boolean];
+    expect(event).toBe('hardwareBackPress');
+    expect(pressed()).toBe(true);
+    expect(exit).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    for (const spy of [dismiss, exit, listen]) spy.mockRestore();
   });
 
   it('signs the phone out from the code screen', async () => {

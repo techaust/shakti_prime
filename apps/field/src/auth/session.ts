@@ -5,7 +5,7 @@ import {
   type MobileTokenResponse,
 } from '@shakti/contracts';
 import { appVersion, phoneDetails, type PhoneDetails } from '../config';
-import type { MessageKey } from '../i18n';
+import type { MessageKey, MessageValues } from '../i18n';
 import { errorKey } from '../i18n';
 import type { Api, ApiResult } from './api';
 import { tokenStore, type KeptMinimum, type StoredPerson } from './token-store';
@@ -77,10 +77,30 @@ export function endsSession(reason: string): boolean {
 /** Answers that do not say whether the code was accepted: none came, or the office failed on it. */
 const MAYBE_ACCEPTED = new Set(['offline', 'unexpected', 'internal']);
 
-export type SignInOutcome = { ok: true } | { ok: false; error: MessageKey; needsCode: boolean };
+/** What a refusal says on the screen: a sentence of the catalogue, with its values. */
+export interface RefusalWords {
+  error: MessageKey;
+  values?: MessageValues;
+}
+
+/** The sentences that name the wait, in whole minutes, when the office gave one. */
+const WAIT_SENTENCES: Readonly<Record<string, MessageKey>> = {
+  account_locked: 'errors.account_locked_wait',
+  rate_limited: 'errors.rate_limited_wait',
+};
+
+/** A refusal in the catalogue's words, with the wait the office gave rounded up to a minute. */
+export function refusalWords(refusal: { reason: string; retryAfterMs?: number }): RefusalWords {
+  const wait = WAIT_SENTENCES[refusal.reason];
+  return wait === undefined || refusal.retryAfterMs === undefined
+    ? { error: errorKey(refusal.reason) }
+    : { error: wait, values: { minutes: Math.ceil(refusal.retryAfterMs / 60_000) } };
+}
+
+export type SignInOutcome = { ok: true } | ({ ok: false; needsCode: boolean } & RefusalWords);
 
 /** The code given again: accepted, or why not, in the sign-in screen's words. */
-export type CodeOutcome = { ok: true } | { ok: false; error: MessageKey };
+export type CodeOutcome = { ok: true } | ({ ok: false } & RefusalWords);
 
 export interface Biometrics {
   available(): Promise<boolean>;
@@ -375,7 +395,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
         }
         return {
           ok: false,
-          error: errorKey(answer.reason),
+          ...refusalWords(answer),
           needsCode: answer.reason === 'totp_required' || answer.reason === 'totp_invalid',
         };
       }
@@ -416,7 +436,10 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
         return { ok: true };
       }
       await refused(answer.reason);
-      return { ok: false, error: errorKey(answer.reason) };
+      // The sign-in screen's sentence for this names the email and password, which are not here.
+      return answer.reason === 'validation_failed'
+        ? { ok: false, error: 'codeAgain.sixDigits' }
+        : { ok: false, ...refusalWords(answer) };
     },
 
     async choosePin(pin: string): Promise<void> {
