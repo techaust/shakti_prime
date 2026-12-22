@@ -180,6 +180,29 @@ describe('the first load of every signed-in page', () => {
   });
 });
 
+describe('the contract values a page downloads (contract-values.ts)', () => {
+  const list = 'apps/web/src/screens/contract-values.ts';
+  const areas = readdirSync(join(src, 'screens', 'contract-values-by-area'));
+  const areasOf = (page: string) =>
+    [...firstLoad([join(bos, page, 'page.tsx')])]
+      .filter((file) => file.includes('/contract-values-by-area/'))
+      .map((file) => file.slice(file.lastIndexOf('/') + 1, -'.ts'.length))
+      .sort();
+
+  it('are those of its own areas, since the list only passes them on', () => {
+    expect(areas.length).toBeGreaterThan(30);
+    // A value written in the list itself would send every area to every page that reads one.
+    expect(pagesLoading(list)).toEqual([]);
+    expect(read(join(root, list)).barrel?.size).toBeGreaterThan(200);
+    expect(areasOf('hr/attendance')).toEqual(['attendance']);
+    expect(areasOf('admin/privacy')).toEqual(['privacy']);
+    expect(areasOf('leads')).toEqual(['lead-settings', 'lists']);
+    const most = Math.max(...PAGES.map((file) => areasOf(relative(bos, dirname(file))).length));
+    expect(most).toBeGreaterThan(1);
+    expect(most).toBeLessThan(10);
+  });
+});
+
 describe('a menu opened on a press', () => {
   it('is not in the first load of a grid, whose Columns button opens one', () => {
     const grid = firstLoad([join(root, 'packages', 'ui', 'src', 'data-grid.tsx')]);
