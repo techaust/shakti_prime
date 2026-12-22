@@ -58,3 +58,26 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - **Stop trigger:** a decision above that cannot work for your area. Push `report: design-<lane> blocked` with the reason and what you would do.
 
 ## Report
+
+### field (23-12-2026, seat 18, a cloud session)
+**Drawn:** `pages/field.js` and `pages/field.css`, 12 pages in the Page list and 26 more that the buttons open. On a desktop a page shows two or three phones side by side (the screen, then the same screen a moment later or on another job); in Phone only the first shows. The pages: Today, a job, the survey, a checklist, material, the signature, Check in, Claims, no signal, changes to check, Settings, opening the app. Material, Settings and opening the app are beyond the lane's list: the bar and the job link to them, and the audit names a fault in each.
+
+**Checks, on every field page:** 190 looks (light, dark, Phone in light and dark, and a 360 px phone) with axe, console errors, anything past the phone's edge, targets under 44 px and cut labels: 0 findings. Every link between the pages opens a page, every hidden page is reached, all 10 questions open and close, and all 43 pages of the drawing open with no console error. The pictures of the 12 pages were looked at.
+
+**Findings of the audit answered:** F2, F4 (the way back is the job), F5, F6, F8 to F22 (F7 as "Found just now", F13 as "you can still check in"), F23 (a question before visit done, submit, remove, clear and sign out; taking back a survey photo is not drawn), F24 to F29, and F3's screen. F1 is a fault of the program that slice `fu-field-jobs` mends; the drawing shows each task starting clean. S1 to S20 belong to the lane `system`.
+
+**New, and marked so in `why`:** the drawing of the borewell beside its three depths; a checklist sent back that keeps the right answers; what is left over at the site; accepting without a drawn signature; whether the person is in, and the day's check-ins; the list of what the phone keeps, by name. Two more need data the phone does not hold now: who changed a value at the office and when (changes to check), and who marked a step done.
+
+**For the owner:** may a customer accept with a tick and a name in place of a signature? The checklist's items and limits are invented; the real ones are the workshop's.
+
+**Decided here:** Today carries the day line down the screen, with the sun, since it is the Home of the app; it is the only other place besides Check in's list. The bar reads Today, Check in, Claims, To check, Settings, and leaves the screen while the customer signs and while the camera is open. Answers save as they are typed, so Save answers and Save for later are gone.
+
+**Wishes for the kit, and what was done meanwhile:**
+- In Phone the height of 780 px never applies, because `.app` is the container its own rule asks about, so the bar sits at the end of a long page. The field pages set their own height.
+- `.b` as a link takes the colour round it, so it is grey inside `.empty`. Set again for the field pages.
+- Icons missing: no signal, fingerprint. Drawn in `field.js` from Lucide.
+- `head` has More without a place to go; a More that opens a sheet was made here (`moreTo`, `sheet`).
+- A choice with its mark, a number with its unit, an answer with its own error, a photo tile and a row that opens something are made here as `pick`, `num`, `photos` and `lines`; the other lanes will need the first three.
+- Home has one axe finding in light and dark (`landmark-unique`, the side menu) and one in Phone (`scrollable-region-focusable`, the day line).
+
+**Not done:** the rules of the skill `web-design-guidelines` were not fetched, because they are on a site a builder may not reach; WCAG 2.2 AA and the design system were used.
