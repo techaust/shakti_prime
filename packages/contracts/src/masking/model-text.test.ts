@@ -348,12 +348,26 @@ describe('maskForModel: long text', () => {
       'Mob 98765 43210 rekha@ok-sbi 05-10-2026 ₹4,77,400 H.No 1 ',
     ],
     ['digits only', '7'],
-  ])('masks 50,000 characters of %s well under a second', (_, unit) => {
-    const text = unit.repeat(Math.ceil(50_000 / unit.length)).slice(0, 50_000);
-    const started = performance.now();
-    const masked = maskForModel(text);
-    expect(performance.now() - started).toBeLessThan(500);
-    expect(masked.endsWith('[truncated]')).toBe(true);
+  ])('takes no more than ten times as long over ten times the text, of %s', (_, unit) => {
+    // A slow pattern costs the square of the length or worse. The text is cut at
+    // MODEL_TEXT_LIMIT, four times the short one, so such a pattern takes sixteen times as long
+    // and a sound one about four. Both times are read on the same machine at the same moment, the
+    // best of several, so a loaded one changes neither the measure nor the answer.
+    const textOf = (length: number) =>
+      unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
+    const [short, long] = [textOf(5_000), textOf(50_000)];
+    const timeOf = (text: string) => {
+      const started = performance.now();
+      maskForModel(text);
+      return performance.now() - started;
+    };
+    let [shortest, longest] = [Infinity, Infinity];
+    for (let i = 0; i < 7; i += 1) {
+      shortest = Math.min(shortest, timeOf(short));
+      longest = Math.min(longest, timeOf(long));
+    }
+    expect(longest / shortest).toBeLessThan(10);
+    expect(maskForModel(long).endsWith('[truncated]')).toBe(true);
   });
 
   it('cuts a long text before a number, never through it', () => {

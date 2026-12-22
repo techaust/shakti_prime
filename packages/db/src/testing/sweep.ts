@@ -335,6 +335,9 @@ export const DEFAULT_ARGUMENT_NAMES: SweepArgumentNames = [
   [/user|person|subject/, 'person'],
 ];
 
+/** Today in India, the day the definers and guards count by: the server's own day is UTC's. */
+export const INDIA_TODAY = sql`(now() at time zone 'Asia/Kolkata')::date`;
+
 /** An argument naming one of `records`, by the parameter's name and type. */
 export function argumentFor(
   param: SweepParam,
@@ -363,7 +366,7 @@ export function argumentFor(
     case 'text[]':
       return sql`'{}'::text[]`;
     case 'date':
-      return sql`current_date`;
+      return INDIA_TODAY;
     case 'timestamp with time zone':
       return sql`now()`;
     case 'jsonb':

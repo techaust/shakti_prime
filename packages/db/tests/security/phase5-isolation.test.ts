@@ -73,6 +73,7 @@ import {
   type SweepParam,
   type SweepPool,
   type SweepRule,
+  INDIA_TODAY,
 } from '../../src/testing/index';
 
 const MIGRATIONS = fileURLToPath(new URL('../../migrations/', import.meta.url));
@@ -1141,7 +1142,7 @@ function argumentFor(fn: string, param: SweepParam): SQL {
     case 'date':
       if (n === 'p_month') return sql`'2090-01-01'::date`;
       if (n === 'p_month_end') return sql`'2098-01-31'::date`;
-      return sql`current_date`;
+      return INDIA_TODAY;
     case 'timestamp with time zone':
       return sql`now()`;
     case 'jsonb':
