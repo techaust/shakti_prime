@@ -223,6 +223,24 @@ export const RemoveUnavailabilityInput = z
   .strict();
 export type RemoveUnavailabilityInput = z.input<typeof RemoveUnavailabilityInput>;
 
+/**
+ * `projects.unavailability.record_leave` (the platform, on `hr.leave.approved`): the approved
+ * leave whose days become the person's time away.
+ */
+export const RecordLeaveUnavailabilityInput = z
+  .object({ entityId: EntityIdSchema, leaveRequestId: IdSchema })
+  .strict();
+export type RecordLeaveUnavailabilityInput = z.input<typeof RecordLeaveUnavailabilityInput>;
+
+/**
+ * How many stretches of time away this call wrote (one for each 90 days of the leave): none when
+ * they were written before, or the leave belongs on no schedule.
+ */
+export const RecordLeaveUnavailabilityDto = z
+  .object({ recorded: z.number().int().min(0) })
+  .strict();
+export type RecordLeaveUnavailabilityDto = z.infer<typeof RecordLeaveUnavailabilityDto>;
+
 export const UnavailabilityDto = z
   .object({
     id: IdSchema,

@@ -2761,6 +2761,7 @@
       "slotDone": "Visit done",
       "crewSave": "Crew saved",
       "unavailabilityRecord": "Time away recorded",
+      "unavailabilityRecordLeave": "Time away recorded for approved leave",
       "unavailabilityRemove": "Time away removed",
       "tallyBatchIngest": "Records received from Tally",
       "tallySnapshotRecord": "Daily Tally check received",
@@ -6118,6 +6119,7 @@
       "hr_attendance_read": "See the attendance of their team or company",
       "hr_incentive_read": "See incentive statements",
       "hr_incentives_process": "Work out incentives when a month closes and release them when confirmed",
+      "projects_unavailability_process": "Show approved leave as time away on the visit schedule",
       "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
       "help_feedback_read": "Read the feedback people send from the help panel",
       "agents_briefing_write": "Write the morning briefing"

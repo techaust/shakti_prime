@@ -439,6 +439,7 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+import { recordLeaveUnavailability } from '../commands/projects/leave-unavailability';
 // AG2 the Project Orchestrator.
 import { alertLateStep, dismissLateStep } from '../commands/projects/sla-alerts';
 // HP1 in-app help and feedback.
@@ -912,6 +913,7 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  [recordLeaveUnavailability.name]: recordLeaveUnavailability,
   // HP1 in-app help and feedback.
   [submitFeedback.name]: submitFeedback,
   [requestGuide.name]: requestGuide,

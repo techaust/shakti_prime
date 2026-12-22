@@ -344,13 +344,13 @@ const eventCatalogue = {
       })
       .strict(),
   },
-  // HR1 people and leave: the seam where J5's unavailability takes approved leave
-  // (docs/03-roadmap-appendix/phase5.md §14).
+  // HR1 people and leave: approved leave becomes the person's time away on J5's schedule
+  // (docs/03-roadmap-appendix/phase5.md §6.4).
   'hr.leave.approved': {
     meaning:
       "A person's leave was approved: the request, the person on the staff and the first and last day, both included.",
     emittedBy: ['hr.leave.approve'],
-    subscribed: false,
+    subscribed: true,
     payload: z
       .object({
         leaveRequestId: IdSchema,

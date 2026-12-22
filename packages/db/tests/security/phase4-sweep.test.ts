@@ -769,6 +769,10 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // A sheet that is not there is refused as its check refuses, so the call names company 1's.
     args: () => ({ 0: sql`${ids.sheet}::uuid` }),
   },
+  'app.record_leave_unavailability(smallint,uuid)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+  },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',
     args: () => ({ 1: sql`now()`, 2: sql`now() + interval '1 day'` }),

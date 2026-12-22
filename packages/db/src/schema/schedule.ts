@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { actorsRequired, archivable, timestamps } from './columns';
 import { entities } from './entities';
+import { leaveRequests } from './hr';
 import { principals } from './principals';
 import { projectMilestones, projects } from './projects';
 
@@ -169,7 +170,8 @@ export const scheduleSlots = pgTable(
 /**
  * A person away from a start to an end in one company (docs/03-roadmap-appendix/phase4.md §2,
  * "Unavailability before leave exists"): leave, training or other. Recorded by the company's
- * schedulers; Phase 5's approved leave writes into it. The board's conflict check reads it.
+ * schedulers, and written by the platform for a person's approved leave (`leave_request_id`). The
+ * board's conflict check reads it.
  */
 export const unavailability = pgTable(
   'unavailability',
@@ -185,10 +187,23 @@ export const unavailability = pgTable(
     endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
     kind: text('kind').notNull(),
     note: text('note'),
+    /** The approved leave the platform wrote it for; null for time away a scheduler recorded. */
+    leaveRequestId: uuid('leave_request_id'),
     ...timestamps,
     ...actorsRequired,
   },
   (t) => [
+    // The leave's own company, so no leave of another company reaches this schedule.
+    foreignKey({
+      name: 'unavailability_leave_request_fk',
+      columns: [t.leaveRequestId, t.entityId],
+      foreignColumns: [leaveRequests.id, leaveRequests.entityId],
+    }),
+    // One leave's days are written once, however often its event is delivered; also the probe for
+    // a leave's rows.
+    uniqueIndex('unavailability_leave_starts_unique')
+      .on(t.leaveRequestId, t.startsAt)
+      .where(sql`${t.leaveRequestId} is not null`),
     // A person's time away around a time: the conflict check's probe.
     index('unavailability_person_starts_idx').on(t.personId, t.startsAt),
     // The board's week and the Unavailability list of one company.
@@ -197,6 +212,10 @@ export const unavailability = pgTable(
     check(
       'unavailability_time_check',
       sql`${t.endsAt} > ${t.startsAt} and ${t.endsAt} - ${t.startsAt} <= interval '90 days'`,
+    ),
+    check(
+      'unavailability_leave_check',
+      sql`${t.leaveRequestId} is null or ${t.kind} = 'leave'`,
     ),
   ],
 );

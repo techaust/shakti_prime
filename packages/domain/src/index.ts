@@ -1506,6 +1506,7 @@ export {
   recordUnavailability,
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
+export { recordLeaveUnavailability } from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
   suggestSlots,
