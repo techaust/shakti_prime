@@ -5,9 +5,9 @@
 | Branch | `fix/fu-dev-scripts` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tools and one document |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 10, Opus 5.6 at high, 23-12-2026 |
-| State | built, not reviewed |
-| Next step | the review |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 10, Opus 5.6 at high, 23-12-2026; fix round on seat 10, lane 497, Opus 5.6 at high |
+| State | reviewed; the fix round is done (R1 to R7) |
+| Next step | the prep |
 
 ## Brief
 Small faults in the scripts the push itself uses, and one page for the client. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -102,6 +102,56 @@ In a cloud VM, in the lane's worktree, with its Postgres on 54332. Every point i
 - STATUS's rows on `integrate.sh`, the drill's address case, the progress page, the column rename and LT1's drain can go; LT1's row keeps `createQuote` and the CI job.
 - `slice-integration.md` §5 step 3 could say that the renumbering may run again after `main` moves; the runbook is not this slice's.
 - The progress page says the system is not online and the assistants, WhatsApp, calling and Tally are not connected to real accounts, as STATUS does. Read it before it goes to the group.
+
+### 22-12-2026 (the VM's clock), seat 10, lane 497: fixes
+In a cloud VM, in the lane's worktree, with its Postgres on 54332. Every finding is fixed, R1 to R7, with the lead's three additions.
+
+| # | What changed | Its proof |
+|---|---|---|
+| R1 | `renumber-migrations.mjs` tells a slice's migration from `main`'s by name and SQL. When `main` took the number and name, the slice's moves after it and the script says so. A migration of `main`'s that the slice's commit edited stops it (told apart by the merge base) | 3 new tests: the clash, with a second run; a conflict edited by hand, which stops; a committed edit, which stops. All fail on the script as reviewed |
+| R2 | SIGHUP is a stop like the others, and **the handler alone was not enough**, as below | real signals and closed terminals, below; 2 new tests |
+| R3 | the five sentences as the review words them, and "with names removed" on the past invoices | read against `role-permissions.ts` (`knowledge.ask`, `voice.use`) and client-actions rows 2 and 3 |
+| R4 | the drain runs only when the pause finished; otherwise the seed says that the events stay | Triage's switch refused for company 3 by a trigger, since dropped: 332 events waited before and after, Triage on in all four; 1 new test |
+| R5 | a stop with events still waiting ends the seed with 130, and the message says how many new leads Triage may take | below; 1 new test |
+| R6 | an uncommitted edit of one of `main`'s migrations is named and stops the script | 1 new test, which fails on the script as reviewed |
+| R7 | the watchdog saves its start time beside its id and compares both | `watchdog-test.sh`: another folder's watchdog and an unrelated `watchdog.sh` are left running, the id saved with another start time or with none |
+| The runbook | `slice-integration.md` §5 step 3 (the script may run again) and §10's first lesson (it stops on an edited moved migration) | |
+
+**R2 was worse than the review saw.** With only the SIGHUP handler, closing a real terminal still left Triage off in all four companies, while writing and while delivering: the next line written to the closed terminal failed (`write EIO`) and ended the process. The seed now takes that failure as the same stop. A closing terminal can also send several signals, and any second one used to end the run at once, so now only a second Ctrl-C does.
+
+**Sent to real runs on 54332** (Triage was off in the four companies at each signal, and read again from the database after)
+
+| Event | After it |
+|---|---|
+| SIGHUP while it writes | Triage on in all four after 0.2 s; 332 new leads wait, and it says so |
+| The terminal closed while it writes | on in all four after 0.4 s |
+| The terminal closed while it delivers | on in all four after 8.8 s (the batch in hand) |
+| SIGHUP twice, then SIGTERM, while it delivers | on in all four after 8.4 s; 3,076 new leads wait, and it says so |
+| Ctrl-C while it delivers | on in all four after 8.8 s; 4,354 new leads wait, and it says so |
+| SIGHUP to the seed itself, without pnpm | rc 130, and Triage switched on again |
+| `--drain-minutes 0` | rc 0, Triage on, the same warning |
+| `volume --leads 0 --import-rows 0` after them | 4,962 events delivered in 65 s, none waits |
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `node --test` on `tools/integration` and `tools/load` | 59 passed (20 and 39; 8 new) |
+| `watchdog-test.sh` | every check passed |
+| The renumbering, twice, on a scratch clone with this repository's 414 migrations and a clash on 0414 | both files right each time, then "nothing to migrate"; 10 s a run (14 before, since `main`'s files are now taken in one git call). An edit of 0100 then stopped it with nothing changed |
+| `pnpm typecheck`; `tsc -p tools/load`; eslint on `tools/integration` and `tools/load` | passed (the first from Turbo's cache: nothing under `apps` or `packages` changed) |
+| `pnpm format:check`; `pnpm copy-lint` | passed |
+| `check-doc-links.py` | its one known line: this run file is linked from no index, which is the lead's to add |
+
+**Not run:** the scripts on Windows; `pnpm test:security`, the build, the journeys and the whole-repository lint (nothing under `apps` or `packages` changed); a second Ctrl-C on a real run, which its unit test covers.
+
+**Assumptions**
+- A drain that reaches `--drain-minutes` still ends with 0, as a hosted one does; only a stop gives 130. Run through pnpm, 130 shows as 1, which is pnpm's own code; `load-test.md` says so.
+- A stop asked for while the volume is written now delivers nothing. Before, it ran one batch of up to 10 seconds first.
+- Any failed write to the output counts as a closed terminal, so `volume | head` also stops the run, with Triage on again.
+- The kept risk: a kill or a power cut still leaves Triage off until the next `volume`, and so can a window closed on Windows, which ends the process after about ten seconds. `load-test.md` §3 says so.
+
+**The database on 54332** was empty when I started (its container was new at 21:54). I migrated and seeded it, with the journeys' people and the load accounts, and it now holds about 14,000 made-up leads, so it needs `fresh-db.sh` before any journey.
 
 ## Review
 
