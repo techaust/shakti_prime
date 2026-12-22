@@ -349,25 +349,26 @@ describe('maskForModel: long text', () => {
     ],
     ['digits only', '7'],
   ])('takes no more than ten times as long over ten times the text, of %s', (_, unit) => {
-    // A slow pattern costs the square of the length or worse. The text is cut at
-    // MODEL_TEXT_LIMIT, four times the short one, so such a pattern takes sixteen times as long
-    // and a sound one about four. Both times are read on the same machine at the same moment, the
-    // best of several, so a loaded one changes neither the measure nor the answer.
+    // A slow pattern costs the square of the length or worse, so sixteen times as long for the
+    // four times the text that MODEL_TEXT_LIMIT lets through; a sound one takes about four. The
+    // text at the limit is read uncut: a longer run of digits alone is cut back to its start, so
+    // no pattern sees it. The times are the best of several, read in turn on the same machine, so
+    // a loaded one changes neither the measure nor the answer.
     const textOf = (length: number) =>
       unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
-    const [short, long] = [textOf(5_000), textOf(50_000)];
-    const timeOf = (text: string) => {
-      const started = performance.now();
-      maskForModel(text);
-      return performance.now() - started;
-    };
-    let [shortest, longest] = [Infinity, Infinity];
-    for (let i = 0; i < 7; i += 1) {
-      shortest = Math.min(shortest, timeOf(short));
-      longest = Math.min(longest, timeOf(long));
+    const texts = [5_000, MODEL_TEXT_LIMIT, 50_000].map(textOf);
+    const best = texts.map(() => Infinity);
+    for (let round = 0; round < 7; round += 1) {
+      for (const [i, text] of texts.entries()) {
+        const started = performance.now();
+        maskForModel(text);
+        best[i] = Math.min(best[i] ?? Infinity, performance.now() - started);
+      }
     }
-    expect(longest / shortest).toBeLessThan(10);
-    expect(maskForModel(long).endsWith('[truncated]')).toBe(true);
+    const [short = 0, atLimit = Infinity, long = Infinity] = best;
+    expect(atLimit / short).toBeLessThan(10);
+    expect(long / short).toBeLessThan(10);
+    expect(maskForModel(textOf(50_000)).endsWith('[truncated]')).toBe(true);
   });
 
   it('cuts a long text before a number, never through it', () => {
