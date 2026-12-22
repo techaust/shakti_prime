@@ -3,9 +3,12 @@ import type {
   SalarySheetContentDto,
   SalarySheetLineDto,
 } from '@shakti/contracts';
-import ExcelJS from 'exceljs';
+import ExcelJS, { type PaperSize } from 'exceljs';
 import { WORKSHOP_DEFAULTS } from '../workshop-defaults';
 import { salarySheetTotals } from './salary-sheet';
+
+/** The workbook format's number for A4 (exceljs types it as an enum that exists only in its types). */
+const A4 = 9 as unknown as PaperSize.A4;
 
 // HR4 (docs/03-roadmap-appendix/phase5.md §9.1 point 7): the workbook of one version of a
 // company's sheet, built from the version's frozen lines and the claims it takes, so a version's
@@ -162,7 +165,7 @@ function readable(
   sheet.views = [{ state: 'frozen', xSplit: 1, ySplit: heading.number }];
   sheet.pageSetup = {
     ...sheet.pageSetup,
-    paperSize: 9, // A4
+    paperSize: A4,
     orientation: 'landscape',
     fitToPage: true,
     fitToWidth: 1,

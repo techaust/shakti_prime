@@ -1,6 +1,6 @@
 'use server';
 
-import { PaperGapsDto, PaperGapsInput } from '@shakti/contracts';
+import { PaperGapsInput, type PaperGapsDto } from '@shakti/contracts';
 import {
   companyPaperGaps,
   executeQuery,

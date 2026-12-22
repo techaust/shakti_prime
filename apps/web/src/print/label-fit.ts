@@ -75,8 +75,11 @@ const step = (
   nameLines: number | null,
 ): LabelStep => ({ name, rest, captions, nameLines });
 
-/** From the design's sizes down; the last (under 4 pt on the small stock) holds a serial of 100 of the widest letters. */
-const SMALLER = [0.85, 0.77, 0.69, 0.62, 0.58] as const;
+/**
+ * From the design's sizes down. Each list below ends in its own last step (under 4 pt on the small
+ * stock), which holds a serial of 100 of the widest letters.
+ */
+const SMALLER = [0.85, 0.77, 0.69, 0.62] as const;
 
 /** A name in words beside codes that identify the record: shortened before the type gets small. */
 const NAMED: readonly LabelStep[] = [
@@ -88,21 +91,22 @@ const NAMED: readonly LabelStep[] = [
   step(0.92, 0.92, 'beside', 1),
   ...SMALLER.map((k) => step(k, k, 'beside', 1)),
 ];
+const NAMED_LAST = step(0.58, 0.58, 'beside', 1);
 
 /** A name that matters as much as the codes: whole until the smallest type. */
 const WHOLE: readonly LabelStep[] = [
   step(1, 1, 'above', null),
   step(1, 1, 'beside', null),
-  ...[0.92, ...SMALLER].map((k) => step(k, k, 'beside', null)),
-  step(0.58, 0.58, 'beside', 2),
+  ...[0.92, ...SMALLER, 0.58].map((k) => step(k, k, 'beside', null)),
 ];
+const WHOLE_LAST = step(0.58, 0.58, 'beside', 2);
 
 /** A name that is a code. */
 const CODED: readonly LabelStep[] = [
   ...[1, 0.85, 0.77, 0.69, 0.6, 0.5].map((k) => step(k, 1, 'above', null)),
   step(0.5, 1, 'beside', null),
-  step(0.42, 0.77, 'beside', null),
 ];
+const CODED_LAST = step(0.42, 0.77, 'beside', null);
 
 const MM_PER_POINT = 25.4 / 72;
 
@@ -170,8 +174,11 @@ export function heightAtMost(words: LabelWords, size: LabelSize, s: LabelStep): 
 
 /** The first step, from the design's own sizes down, whose words fit the stock. */
 export function labelStep(words: LabelWords, size: LabelSize): LabelStep {
-  const steps = words.nameIsCode ? CODED : words.nameWhole ? WHOLE : NAMED;
-  const last = steps[steps.length - 1] as LabelStep;
+  const [steps, last] = words.nameIsCode
+    ? [CODED, CODED_LAST]
+    : words.nameWhole
+      ? [WHOLE, WHOLE_LAST]
+      : [NAMED, NAMED_LAST];
   return steps.find((s) => heightAtMost(words, size, s) <= LABEL_BOX[size].height) ?? last;
 }
 

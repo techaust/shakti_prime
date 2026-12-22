@@ -1630,7 +1630,9 @@ describe('the delivery challan’s print', () => {
     );
     // The hub the goods leave from, with its address as recorded.
     const [hub] = await asMigrator(
-      (m) => m`select h.name, h.address, h.pin_code as pin
+      (m) => m<
+        { name: string; address: string | null; pin: string | null }[]
+      >`select h.name, h.address, h.pin_code as pin
                  from dispatches d join warehouses h on h.id = d.from_warehouse_id
                 where d.id = ${made.dispatchId}`,
     );

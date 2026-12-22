@@ -226,14 +226,15 @@ describe('a label holds the longest words the contracts allow (INV-07)', () => {
   for (const widest of [false, true]) {
     for (const kind of ['serial', 'bin', 'package'] as const) {
       it(`fits the longest ${kind} label${widest ? ', in the widest letters' : ''}`, async () => {
-        const labels: LabelPrint[] = longestLabels(widest)[kind];
+        const [label] = longestLabels(widest)[kind] as LabelPrint[];
+        if (label === undefined) throw new Error('no label');
         const size = WORKSHOP_DEFAULTS.labels.sizeByKind[kind];
-        const words = labelText(labels[0] as LabelPrint);
+        const words = labelText(label);
         expect(heightAtMost(words, size, labelStep(words, size))).toBeLessThanOrEqual(
           LABEL_BOX[size].height,
         );
         // Whole on the page: the codes, whatever tags let them break between lines.
-        const page = (await renderLabelsHtml(labels, size)).replaceAll('<wbr />', '');
+        const page = (await renderLabelsHtml([label], size)).replaceAll('<wbr />', '');
         for (const { value } of words.fields) expect(page).toContain(value);
         expect(page).toContain(words.name);
       });

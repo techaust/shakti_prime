@@ -190,7 +190,7 @@ export async function renderLabelsHtml(
 ): Promise<string> {
   const codes = await Promise.all(labels.map((l) => qrSvg(l.qrPayload, QUIET_ZONE)));
   const texts = labels.map(labelText);
-  const steps = texts.map((text) => labelStep(text, size));
+  const set = texts.map((text) => ({ text, step: labelStep(text, size) }));
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -200,17 +200,22 @@ export async function renderLabelsHtml(
           content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
         />
         <style>
-          ${trusted(baseCss(options))}${trusted(labelCss(steps, size))}
+          ${trusted(baseCss(options))}${trusted(
+            labelCss(
+              set.map((s) => s.step),
+              size,
+            ),
+          )}
         </style>
       </head>
       <body>
-        ${texts.map((text, i) => {
-          const step = steps[i] as LabelStep;
-          return html`<div class="label ${labels[i]?.kind ?? ''} ${stepClass(step)}">
-            <div class="qr">${trusted(codes[i] ?? '')}</div>
-            <div class="text">${labelHtml(text, size, step)}</div>
-          </div>`;
-        })}
+        ${set.map(
+          ({ text, step }, i) =>
+            html`<div class="label ${labels[i]?.kind ?? ''} ${stepClass(step)}">
+              <div class="qr">${trusted(codes[i] ?? '')}</div>
+              <div class="text">${labelHtml(text, size, step)}</div>
+            </div>`,
+        )}
       </body>
     </html>`.value;
 }
