@@ -211,4 +211,58 @@ Shared registration points take one line or one block each, kept together under 
 
 ## Report
 
+### 22-12-2026, PC (worktree `D:/shakti-wt/sr1-sessions-lockout`, Postgres 54333)
+
+Built points 1 to 7 on `feat/sr1-sessions-lockout` over `main` f503ad01, as the lead's start message asked (points 1 to 6, the "lead to confirm" points as the brief states them); the brief's Tier A early check was not taken as a stop, since the message asked for the whole build. Skills loaded: none of the repository's (no table or command is added; the screen is the field app's, which follows the sign-in screen's own pattern). Before the first check `node_modules` held Better Auth 1.7.28 against the lockfile's 1.7.30: `pnpm install --offline --frozen-lockfile` through the lock brought it in line, with no change to `pnpm-lock.yaml`.
+
+**What was built**
+- **Point 1, 12-hour website sessions:** `SESSION_ABSOLUTE_SECONDS` = 12 h (`packages/contracts/src/auth/enums.ts`), read by `refuseRevokedSession` (`create-auth.ts`), `loadSession` (`session-principal.ts`, extend and quiet) and `listOwnSignIns` as before; the admin sessions list (`listUserSessions`, `packages/domain/src/queries/admin/list-users.ts`) now shows a sign-in older than 12 hours as ended (`expiresAt` = start + 12 h, reason `absolute_expiry`) though no request has ended it yet; the label `absolute_expiry` reads "Signed in for 12 hours".
+- **Point 2, the phone's code again:** `SECOND_FACTOR_AGAIN_SECONDS`; column `mobile_devices.second_factor_at` (migration `sr1_second_factor_at`, one `ALTER TABLE … ADD COLUMN`, no grant: `app_user` and `app_reader` hold column grants only, so the new column is `auth_service`'s alone); the token route records it when the sign-in took a code; the refresh answers `unauthorized` `second_factor_due` without rotating (a new `rotate()` outcome `codeDue` that writes nothing); new route `POST /api/v1/auth/mobile/second-factor` (`mobileSecondFactorRoute` in `mobile-routes.ts`, route file `app/api/v1/auth/mobile/second-factor/route.ts`, contract `MobileSecondFactorRequest`, endpoint `auth.mobile.second_factor`, caps `secondFactorPerAddress` 120 and `secondFactorPerDevice` 10 per 15 minutes, audit `auth.mobile.second_factor` with `method` only).
+- **Point 3, the field app:** `api.secondFactor()`; session state `{ status: 'codeDue' }` with `giveCode()` (`apps/field/src/auth/session.ts`); `CodeAgainScreen` (`apps/field/src/screens/code-again-screen.tsx`) with the sign-in screen's code field, hint and errors and a Sign out button; its place in `apps/field/app/_layout.tsx` (`OpenApp`); copy `codeAgain.*`.
+- **Point 4, the reused code:** `refuseReusedCode` (`create-auth.ts`) refuses as `INVALID_CODE` as before, writes `auth.two_factor.verify` `denied` `CODE_REUSED` in the before hook (Better Auth runs no after hook for a before hook's throw, so the row is written once), and mails `mail.authenticatorCodeReused` through `notifyAccountChange()` only when the first use verified (a `totp-ok` mark set by the after hook beside the use count, for the same 120 seconds), at most once an hour (`totp-reused-mail:<user>`).
+- **Point 5, the account-wide cap:** `SIGN_IN_ACCOUNT_CAP = { max: 50, windowSeconds: 3600 }` in `lockout.ts`; the hour's count and its start are two keys beside the pair lock's; `check()` refuses with the pair lock's error, `retryAfterSeconds` the longer of the two waits and `scope` `account` or `pair`; a success leaves the hourly count; `clear()` deletes it; the audit detail is `account_capped`.
+- **Point 6, 415s:** `refuseNonJson()` on `/files/presign` and `/files/{id}/complete`, `/ask`, `/voice/session`, `/voice/token`, `/voice/command`, `/voice/recording` and `/complete`, `/realtime/token`, the three `/connector/tally/*` posts (in `verified()`, for every method but GET, after the unknown-connector check and before the body is read), `/admin/integrations/replay` (in place of its own type check) and F4's `/attendance/check-in` and `/expenses`; the list test `apps/web/src/json-routes.test.ts`. Every caller was checked again: the field app's `call()`, the voice agent's `BosClient`, the Tally connector's client (a body always goes with its type), the Ask and voice screens and the Realtime channel all send `application/json`.
+- **Point 7, documents:** SECURITY §2 (the cap, 12-hour sessions, the phone's code, the reused-code mail), API §1 (the routes that answer 415) and §3.1 (the refresh's reason and the new route's row), DATABASE §6 (`second_factor_at`), `asvs-l2.md` rows 2.2.1, 2.8.5, 3.3.2, 13.1.5 and 13.2.5 met with their evidence and the summary's "Fixed since" line; `docs/data/` regenerated.
+
+**Tests added** (all passing)
+- `packages/domain/src/auth/lockout.test.ts`: 6 cases for the cap (15 in the file).
+- `apps/web/tests/auth.test.ts`: 7 (12 hours: a minute before, a minute past on an auth route and the extend and quiet reads with `absolute_expiry` recorded once, a new sign-in asking for the code; the cap: 50 failures from 50 addresses then the right password refused before any check with `Retry-After` within the hour, the owner's mail at every tenth, `account_capped`, open after the hour; no reset by a success after 49, lifted by `clearSignInLock`; the reused code: refused, audited once per reuse, one mail an hour after a verified first use with no code in it; a wrong code twice audited, not mailed).
+- `apps/web/tests/mobile-auth.test.ts`: 7 (`second_factor_due` for null and for a 12-hour-old code, the same token refreshing after the code, 12 more hours; no-app person never asked for 29 days and refused by the route; five wrong codes lock with an hour's wait; a used code and a used backup code refused, the reused code audited and mailed; rotated-away, other phone's and signed-out tokens answered as the refresh does with no code checked; the cap on the field token route; the 415) and the no-token check extended to hashes and every code sent.
+- `apps/web/tests/phase4-sweep.test.ts`: the new route in the route table and 1 refusal case.
+- 415 cases: `tests/files.test.ts` 1, `tests/attendance-expenses.test.ts` 1, `tests/tally-connector.test.ts` 1 (three routes), `tests/ask-route.test.ts` 1, `tests/voice-recording.test.ts` 1 (two routes), `tests/integration-health.test.ts` (its text/plain case now expects 415), `src/voice/handlers.test.ts` 2, `src/voice/command.test.ts` 1, `src/realtime/handlers.test.ts` 1; `src/json-routes.test.ts` 2.
+- `apps/web/src/auth/mail-copy.test.ts` 1; `packages/db/tests/security/mobile-devices.test.ts` 1 (the column's grants); `packages/domain/tests/queries/admin-lists.test.ts` 1.
+- `apps/field`: `session.test.ts` 4, `api.test.ts` 1, `screens.test.tsx` 2.
+
+**Checks run** (all through `tools/integration/heavy.sh`, typechecks with the 4.6 GB heap)
+- Typecheck: `@shakti/contracts`, `@shakti/db`, `@shakti/domain`, `web`, `@shakti/field`: clean.
+- Unit: contracts 32 files, 378 passed; domain 163 files, 4259 passed; web 230 files, 1732 passed, 19 skipped, 4 timed out at 5 s in `release-workflows.test.ts` and `mask-pdf-pages.test.ts` (files this slice does not touch), which passed when run alone (3 files, 55 passed, 1 skipped, with `json-routes.test.ts`); field `src/auth` and `screens.test.tsx` 4 suites, 49 passed.
+- Suites on Postgres 54333 after `pnpm db:migrate` and `db:seed`: the nine web suites this slice touched, 193 cases (5 failures on the first run were the tests' own, fixed; `mobile-auth` and `phase4-sweep` again, 54 passed); `admin-lists` 7 passed; db `mobile-devices` 10 passed.
+- `pnpm copy-lint`: clean. `prettier --check .`: clean. `eslint apps/field`: clean.
+- SECURITY_SUITE_LINE
+- LINT_LINE
+- **`EXPLAIN (ANALYZE)`** of the refresh's read of the phone's row (as `auth_service`, 89 rows, 49 live): the planner seq-scans so small a table (0.04 ms, 4 buffers); with `enable_seqscan = off` it is `Index Scan using mobile_devices_live_device_idx` (Index Cond `device_id`, Filter `revoked_at IS NULL`, 2 buffers) nested with `users_pkey`, under `LockRows`, 0.47 ms. The new column adds no index and no filter.
+
+**Not verified**
+- No journey, build or `js-budget` ran: the brief adds no journey, and the sign-ins, public and profile journeys were not run here.
+- The field app's code screen ran only under Jest, not on a phone or emulator.
+- The mails went to the in-memory mailer only.
+
+**Decisions the brief left open**
+- **The way the phone's code is checked:** a server-only endpoint of a small Better Auth plugin (`shakti-field-app-second-factor`, `openFieldAppSecondFactor`), callable only inside `codeAgainFromFieldApp()` (two AsyncLocalStorage markers), opens the pending step as a sign-in does (the verification value, its attempts key and the signed `two_factor` cookie); `verifyTOTP` or `verifyBackupCode` then run with Better Auth's lock and one-use rule, and the website session it makes is deleted. The code-again completes no sign-in: no last sign-in recorded and the pair lock not reset.
+- **The refresh's check** is a `rotate()` outcome (`codeDue`) that writes nothing; the new route reads the token with a new `presented()`, sharing `rotate()`'s classification, so a rotated-away or crossed token ends its family there as the refresh does. A token in its 120-second retry window is accepted by the new route.
+- **A person with no app** on the new route: `validation_failed` (400), audited as failed, refused before Better Auth is called.
+- **The phone's `account_locked` wait** after five wrong codes is read from `user_two_factor.locked_until`, since Better Auth's refusal names none.
+- **The admin sessions list** works out the 12-hour end at read time; nothing is written.
+- **The field app:** the code screen lies over the open app (the tabs stay mounted beneath it, hidden from the screen reader), so the person is back where they were; a code asked at the unlock shows the screen alone; a code screen left five minutes in the background locks like the app, and a refusal heard while locked waits for the unlock. No backup code on the phone, since its sign-in screen offers none.
+- **F4's `/attendance/check-in` and `/expenses`** got `refuseNonJson()` with the others, since part two left them as a follow-up and the list test would otherwise exempt them.
+- **When the pair lock and the cap both hold,** the wait given is the longer, and the audit says `account_capped` only when the cap set it.
+
+**Lines that are the lead's:** ADR 0003's "7-day absolute", the workshop pack's A2.5, and the `docs/runs/phase7/readme.md` index.
+
+**Release note (12-hour sessions):** on the first deploy with this slice, every website session started more than 12 hours earlier ends at its next request (recorded `absolute_expiry`), and its person signs in again with the password and, with an app, the code. Every field app phone of a person with an authenticator app is asked for the code at its next refresh, since no phone has `second_factor_at` yet; a person without an app is not asked.
+
+**Follow-ups, not built**
+- Signing out from the phone's code screen clears the phone, but its row at the office stays live until its 30 days end or an Executive signs it out, since the phone holds no live access token to call `/auth/mobile/revoke` with; the revoke route could accept the refresh token.
+- The migration's number is the lead's to set at the merge.
+
 ## Review
