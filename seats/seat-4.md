@@ -1,15 +1,7 @@
 seat: 4
 max_agents: 2
-updated: 22-12-2026 21:19 UTC
+updated: 22-12-2026 21:37 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 485
-role: build
-branch: design/system
-run_file: docs/runs/phase7/design-proposal.md
-wait_for: none
-done_when: report: design-system done
-note: Tier C, a drawing: no early check, no database, no app code. Draw the lane system of the brief, on this branch only; the slug in the commit subjects is design-system. Run it beside your other lane.
 
 lane: 487
 role: build
