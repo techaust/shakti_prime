@@ -132,10 +132,12 @@ export async function snap(
     }
     // Fonts are loaded before the picture, so a late font swap never shows as a difference.
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const changing = shownIn(options.element, [
+    const changing = [
       ...DYNAMIC.map((selector) => page.locator(selector)),
       ...(options.mask ?? []),
-    ]);
+    ];
+    // Every changing value on the page, those around an element too: a phone's page widens with a
+    // long value on it, and a dialog over it with the page.
     await markFixedWidths(changing);
     // An element taller than the screen is pictured by scrolling, which draws the fixed top bar
     // across it and leaves the masks where its values were before the scroll (the phone's Co-pilot
@@ -160,7 +162,7 @@ export async function snap(
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
-        mask: [...shownIn(options.element, alwaysMasked(page)), ...changing],
+        mask: shownIn(options.element, [...alwaysMasked(page), ...changing]),
         stylePath: SNAP_CSS,
       });
     } finally {
