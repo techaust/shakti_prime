@@ -1,0 +1,223 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
+import { beforeAll, describe, expect, it } from 'vitest';
+import en from '../../messages/en.json';
+import nextConfig from '../../next.config';
+
+// The build compiles the message catalogue (`next.config.ts`), and the browser and the server format
+// the result with next-intl's small formatter instead of the full one. The setting is next-intl's
+// experiment, so these tests take the loader and the formatter from the configuration the build
+// really gets, and compare every message with what the full formatter makes of it. The other unit
+// tests read the catalogue as it is written and use the full formatter.
+
+type Values = Record<string, unknown>;
+type FormatMessage = (
+  key: string,
+  message: unknown,
+  values: Values | undefined,
+  o: object,
+) => unknown;
+type Catalogue = string | { [key: string]: Catalogue };
+
+const app = join(import.meta.dirname, '..', '..');
+const fromApp = createRequire(join(app, 'package.json'));
+const fromNextIntl = createRequire(fromApp.resolve('next-intl'));
+
+const load = async <T>(path: string) =>
+  ((await import(pathToFileURL(path).href)) as { default: T }).default;
+
+let compiled: Record<string, unknown>;
+let full: FormatMessage;
+let small: FormatMessage;
+
+/** The rule of the build that turns `messages/en.json` into its compiled form. */
+function catalogueRule() {
+  const rules = nextConfig.turbopack?.rules?.['*.json'];
+  const [rule] = Array.isArray(rules) ? rules : [rules];
+  if (typeof rule !== 'object' || !('loaders' in rule)) return undefined;
+  const [loader] = rule.loaders;
+  return typeof loader === 'object' ? { ...loader, condition: rule.condition } : undefined;
+}
+
+beforeAll(async () => {
+  const rule = catalogueRule();
+  const alias = nextConfig.turbopack?.resolveAlias?.['use-intl/format-message'];
+  if (rule === undefined || typeof alias !== 'string') {
+    throw new Error('next-intl no longer sets up the compiled catalogue (see next.config.ts)');
+  }
+  full = await load(fromNextIntl.resolve('use-intl/format-message'));
+  small = await load(join(app, alias));
+  const loader = await load<(this: object, source: string) => void>(fromApp.resolve(rule.loader));
+  const file = join(app, 'messages', 'en.json');
+  const code = await new Promise<string>((done, fail) => {
+    loader.call(
+      {
+        getOptions: () => rule.options,
+        async: () => (error: Error | null, result: string) => {
+          if (error === null) done(result);
+          else fail(error);
+        },
+        rootContext: app,
+        resourcePath: file,
+      },
+      readFileSync(file, 'utf8'),
+    );
+  });
+  // `export default JSON.parse("…");`
+  const text = /^export default JSON\.parse\((".*")\);$/s.exec(code)?.[1] ?? 'null';
+  compiled = JSON.parse(JSON.parse(text) as string) as Record<string, unknown>;
+});
+
+/** Every message of the catalogue with its key. */
+function messages(group: Catalogue, prefix = ''): [string, string][] {
+  return typeof group === 'string'
+    ? [[prefix, group]]
+    : Object.entries(group).flatMap(([k, v]) => messages(v, prefix === '' ? k : `${prefix}.${k}`));
+}
+const MESSAGES = messages(en);
+
+const at = (root: unknown, path: readonly string[]): unknown =>
+  path.reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], root);
+
+/** Values to fill a message with: text a pattern could trip over, several counts, every choice. */
+function valueSets(message: string): (Values | undefined)[] {
+  const found = (pattern: RegExp) => [...message.matchAll(pattern)].map((m) => m[1] ?? '');
+  const names = found(/\{\s*(\w+)\s*[,}]/g);
+  const counts = new Set(found(/\{\s*(\w+)\s*,\s*(?:number|plural|selectordinal)/g));
+  const moments = new Set(found(/\{\s*(\w+)\s*,\s*(?:date|time)/g));
+  const tags = Object.fromEntries(
+    found(/<(\w+)>/g).map((tag) => [tag, (chunks: unknown) => ({ tag, chunks })]),
+  );
+  const sets: Values[] = [0, 1, 2, 11, 1_234_567.5].map((count) => ({
+    ...Object.fromEntries(
+      names.map((name) => [
+        name,
+        counts.has(name)
+          ? count
+          : moments.has(name)
+            ? new Date('2026-12-22T19:30:00Z')
+            : "Ravi's <b>pump</b> {x} #",
+      ]),
+    ),
+    ...tags,
+  }));
+  for (const choice of message.matchAll(/\{\s*(\w+)\s*,\s*select\s*,/g)) {
+    for (const option of message.slice(choice.index).matchAll(/(\w+)\s*\{/g)) {
+      sets.push({ ...sets[1], [choice[1] ?? '']: option[1] });
+    }
+  }
+  return names.length === 0 && Object.keys(tags).length === 0 ? [undefined, {}] : sets;
+}
+
+const options = () => ({
+  cache: { message: {}, dateTime: {}, number: {}, pluralRules: {} },
+  locale: 'en',
+  timeZone: 'Asia/Kolkata',
+  formatters: {
+    getNumberFormat: (...a: ConstructorParameters<typeof Intl.NumberFormat>) =>
+      new Intl.NumberFormat(...a),
+    getDateTimeFormat: (...a: ConstructorParameters<typeof Intl.DateTimeFormat>) =>
+      new Intl.DateTimeFormat(...a),
+    getPluralRules: (...a: ConstructorParameters<typeof Intl.PluralRules>) =>
+      new Intl.PluralRules(...a),
+  },
+});
+
+describe('the catalogue compiled in the build', () => {
+  it('is read by the loader wherever messages/en.json is imported', () => {
+    const rule = catalogueRule();
+    expect(rule?.loader).toBe('next-intl/extractor/catalogLoader');
+    expect(rule?.options).toMatchObject({ messages: { precompile: true } });
+    expect(JSON.stringify(rule?.condition)).toContain('messages');
+  });
+
+  it('holds every message, and only those', () => {
+    const missing = MESSAGES.filter(([key]) => at(compiled, key.split('.')) === undefined);
+    expect(missing).toEqual([]);
+    expect(Object.keys(compiled).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('gives a person the same words as the full formatter, for every message', () => {
+    const differences: unknown[] = [];
+    let compared = 0;
+    for (const [key, message] of MESSAGES) {
+      for (const values of valueSets(message)) {
+        const before = JSON.stringify(full(key, message, values, options()));
+        const after = JSON.stringify(small(key, at(compiled, key.split('.')), values, options()));
+        compared += 1;
+        if (before !== after) differences.push({ key, before, after });
+      }
+    }
+    expect(differences).toEqual([]);
+    expect(compared).toBeGreaterThan(MESSAGES.length);
+  });
+});
+
+/** The app's own source files, tests left out. */
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sources(path);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+/**
+ * The messages a file reads straight from the catalogue (`en.errors[code]`), as the group or
+ * message each expression names. The catalogue handed whole to a translator is not a reading.
+ */
+function readByHand(file: string): string[][] {
+  const text = readFileSync(file, 'utf8');
+  if (!text.includes('messages/en.json')) return [];
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const name = source.statements
+    .filter((s) => ts.isImportDeclaration(s))
+    .find(
+      (s) =>
+        ts.isStringLiteral(s.moduleSpecifier) &&
+        s.moduleSpecifier.text.endsWith('messages/en.json') &&
+        s.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword,
+    )?.importClause?.name?.text;
+  if (name === undefined) return [];
+  const paths: string[][] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isIdentifier(node) && node.text === name && ts.isPropertyAccessExpression(node.parent)) {
+      const path: string[] = [];
+      let up: ts.Node = node.parent;
+      while (ts.isPropertyAccessExpression(up) && at(en, [...path, up.name.text]) !== undefined) {
+        path.push(up.name.text);
+        if (typeof at(en, path) === 'string') break;
+        up = up.parent;
+      }
+      paths.push(path);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return paths;
+}
+
+describe('code that reads the catalogue without a translator', () => {
+  it('reads only sentences with no value in them, which stay plain text when compiled', () => {
+    const read = sources(join(app, 'src')).flatMap((file) =>
+      readByHand(file).map((path) => ({ file: relative(app, file), path: path.join('.') })),
+    );
+    expect(read.map((r) => basename(r.file))).toContain('api-failure.ts');
+    const notText = (node: unknown): boolean =>
+      typeof node === 'object' && node !== null && !Array.isArray(node)
+        ? Object.values(node).some(notText)
+        : typeof node !== 'string';
+    expect(read.filter((r) => notText(at(compiled, r.path.split('.'))))).toEqual([]);
+  });
+
+  it('never asks a translator for the pattern of a message', () => {
+    // A compiled message has no pattern: `t.raw()` throws where `precompile` is on.
+    const asking = sources(join(app, 'src')).filter((file) =>
+      /\b(?!String)\w+\.raw\(/.test(readFileSync(file, 'utf8')),
+    );
+    expect(asking.map((file) => relative(app, file))).toEqual([]);
+  });
+});
