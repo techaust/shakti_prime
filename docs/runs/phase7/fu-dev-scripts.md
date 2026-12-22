@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tools and one document |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 10, Opus 5.6 at high, 23-12-2026; fix round on seat 10, lane 497, Opus 5.6 at high |
-| State | reviewed; the fix round is done (R1 to R7) |
-| Next step | the prep |
+| State | built, reviewed and fixed; in the merge queue |
+| Next step | none |
 
 ## Brief
 Small faults in the scripts the push itself uses, and one page for the client. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
