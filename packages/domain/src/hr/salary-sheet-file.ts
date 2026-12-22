@@ -113,6 +113,65 @@ const FORMATS: Readonly<Partial<Record<SalarySheetColumn, string>>> = {
   reimbursedAmount: RUPEES,
 };
 
+/** Column widths in characters: words and money wider, a count of days as narrow as its heading. */
+const NARROW = 11;
+const WIDTHS: Readonly<Partial<Record<SalarySheetColumn, number>>> = {
+  name: 24,
+  office: 16,
+  shift: 14,
+  incentiveAmount: 14,
+  reimbursedAmount: 15,
+};
+const CLAIM_WIDTH = 18;
+const HEADING_LINE_POINTS = 15;
+
+/** The most lines a heading takes in a column `width` characters wide, broken between words. */
+function headingLines(heading: string, width: number): number {
+  let lines = 1;
+  let used = 0;
+  for (const word of heading.split(' ')) {
+    if (used > 0 && used + 1 + word.length > width - 1) {
+      lines += 1;
+      used = word.length;
+    } else {
+      used += (used === 0 ? 0 : 1) + word.length;
+    }
+  }
+  return lines;
+}
+
+/**
+ * A sheet that reads and prints without rework: its headings wrapped, in a row that stays on the
+ * screen and on every printed page with the first column (the name), landscape on A4, as wide as
+ * one page.
+ */
+function readable(
+  sheet: ExcelJS.Worksheet,
+  heading: ExcelJS.Row,
+  headings: readonly string[],
+  widths: readonly number[],
+): void {
+  widths.forEach((width, i) => {
+    sheet.getColumn(i + 1).width = width;
+  });
+  heading.font = { bold: true };
+  heading.alignment = { wrapText: true, vertical: 'top' };
+  heading.height =
+    HEADING_LINE_POINTS *
+    Math.max(...headings.map((text, i) => headingLines(text, widths[i] ?? NARROW)));
+  sheet.views = [{ state: 'frozen', xSplit: 1, ySplit: heading.number }];
+  sheet.pageSetup = {
+    ...sheet.pageSetup,
+    paperSize: 9, // A4
+    orientation: 'landscape',
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    printTitlesRow: `${String(heading.number)}:${String(heading.number)}`,
+    printTitlesColumn: 'A:A',
+  };
+}
+
 function lineRow(
   line: SalarySheetLineDto,
   text: SalarySheetWorkbookText,
@@ -198,11 +257,8 @@ export async function salarySheetWorkbook(
     addValues(people, [text.replaces(content.sheet.version - 1), content.sheet.reason]);
   }
   addValues(people, []);
-  const heading = addValues(
-    people,
-    SALARY_SHEET_COLUMNS.map((c) => text.columns[c]),
-  );
-  heading.font = { bold: true };
+  const headings = SALARY_SHEET_COLUMNS.map((c) => text.columns[c]);
+  const heading = addValues(people, headings);
   const formats = SALARY_SHEET_COLUMNS.map((c) => FORMATS[c]);
   for (const line of content.lines) {
     const row = lineRow(line, text);
@@ -236,16 +292,16 @@ export async function salarySheetWorkbook(
     formats,
   );
   totalRow.font = { bold: true };
-  people.columns.forEach((column) => {
-    column.width = 16;
-  });
+  readable(
+    people,
+    heading,
+    headings,
+    SALARY_SHEET_COLUMNS.map((c) => WIDTHS[c] ?? NARROW),
+  );
 
   const claims = book.addWorksheet(text.claimsSheetName);
-  const claimHeading = addValues(
-    claims,
-    SALARY_SHEET_CLAIM_COLUMNS.map((c) => text.claimColumns[c]),
-  );
-  claimHeading.font = { bold: true };
+  const claimHeadings = SALARY_SHEET_CLAIM_COLUMNS.map((c) => text.claimColumns[c]);
+  const claimHeading = addValues(claims, claimHeadings);
   const claimFormats = [undefined, DATE, DATE, undefined, RUPEES];
   for (const claim of content.claims) {
     const row = claimRow(claim, text);
@@ -255,9 +311,12 @@ export async function salarySheetWorkbook(
       claimFormats,
     );
   }
-  claims.columns.forEach((column) => {
-    column.width = 18;
-  });
+  readable(
+    claims,
+    claimHeading,
+    claimHeadings,
+    SALARY_SHEET_CLAIM_COLUMNS.map(() => CLAIM_WIDTH),
+  );
 
   return new Uint8Array(await book.xlsx.writeBuffer());
 }

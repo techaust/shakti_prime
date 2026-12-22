@@ -131,6 +131,42 @@ async function readBack(bytes: Uint8Array) {
 }
 
 describe('salarySheetWorkbook', () => {
+  it('reads and prints without rework: headings wrapped and frozen, landscape, one page wide', async () => {
+    const long = {
+      ...TEXT,
+      columns: { ...TEXT.columns, dayOffWorkedDays: 'Days worked on a day off' },
+    };
+    const book = await readBack(await salarySheetWorkbook(CONTENT, long));
+    for (const [name, first] of [
+      ['People', 'col name'],
+      ['Claims', 'claim name'],
+    ] as const) {
+      const sheet = sheetOf(book, name);
+      let at = 0;
+      sheet.eachRow((row, n) => {
+        if (row.getCell(1).value === first) at = n;
+      });
+      expect(at).toBeGreaterThan(0);
+      const heading = sheet.getRow(at);
+      expect(heading.getCell(1).alignment).toMatchObject({ wrapText: true });
+      // The headings and the names stay on the screen, and on each printed page.
+      expect(sheet.views).toEqual([
+        expect.objectContaining({ state: 'frozen', xSplit: 1, ySplit: at }),
+      ]);
+      expect(sheet.pageSetup).toMatchObject({
+        orientation: 'landscape',
+        paperSize: 9,
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        printTitlesRow: `${String(at)}:${String(at)}`,
+        printTitlesColumn: 'A:A',
+      });
+      // Tall enough for its longest heading: "Days worked on a day off" takes three lines.
+      expect(heading.height).toBe(name === 'People' ? 45 : 15);
+    }
+  });
+
   it('writes the header, one row per line in order, then the totals', async () => {
     const book = await readBack(await salarySheetWorkbook(CONTENT, TEXT));
     const people = sheetOf(book, 'People');
