@@ -400,8 +400,11 @@ describe('the session', () => {
       clock.pass(ACCESS_MS);
       expect(await s.accessToken()).toBeUndefined();
       expect(s.getState()).toEqual({ status: 'codeDue' });
-      // Another call asks again: the same screen, nothing ended.
-      expect(await s.withBearer(() => ok(me()))).toBeUndefined();
+      // Another call hears why it has no token: the same screen, nothing ended.
+      expect(await s.withBearer(() => ok(me()))).toEqual({
+        ok: false,
+        reason: 'second_factor_due',
+      });
       expect(s.getState()).toEqual({ status: 'codeDue' });
 
       // Five minutes away locks the code screen too; a call made while locked leaves it locked.

@@ -86,6 +86,10 @@ export interface Biometrics {
 
 type Store = typeof tokenStore;
 
+/** The bearer for a call, or why the phone has none: the reason its refresh was answered with. */
+type Bearer = { ok: true; data: string } | Refusal;
+type Refusal = Extract<ApiResult<never>, { ok: false }>;
+
 export interface SessionOptions {
   /** The phone's clock, in milliseconds. */
   now?: () => number;
@@ -99,7 +103,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   let state: SessionState = { status: 'loading' };
   /** The access token in memory only, with the time on this phone's clock it stops being used. */
   let access: { token: string; useUntil: number } | undefined;
-  let refreshing: Promise<string | undefined> | undefined;
+  let refreshing: Promise<Bearer> | undefined;
   let backgroundSince: number | undefined;
   /** True while the PIN or fingerprint is opening the app, which is when a due code is asked. */
   let opening = false;
@@ -167,19 +171,19 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   }
 
   /** A new access token from the refresh token; one refresh at a time, however many ask. */
-  function refresh(): Promise<string | undefined> {
+  function refresh(): Promise<Bearer> {
     refreshing ??= (async () => {
       try {
         const token = await store.refreshToken();
-        if (token === null) return undefined;
+        if (token === null) return { ok: false, reason: 'unauthorized' };
         const answer = await api.refresh(token, await store.deviceId());
         if (!answer.ok) {
           await refused(answer.reason);
-          return undefined;
+          return answer;
         }
         await store.saveRefreshToken(answer.data.refreshToken);
         keepAccess(answer.data);
-        return answer.data.accessToken;
+        return { ok: true, data: answer.data.accessToken };
       } finally {
         refreshing = undefined;
       }
@@ -188,32 +192,33 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   }
 
   /** The access token while it has more than a minute left, else a new one. */
-  function currentToken(): Promise<string | undefined> {
+  function currentToken(): Promise<Bearer> {
     return access !== undefined && now() < access.useUntil
-      ? Promise.resolve(access.token)
+      ? Promise.resolve({ ok: true, data: access.token })
       : refresh();
   }
 
   /**
    * A bearer call with a token that has time left. A refusal with no reason (the token ended
    * sooner than this phone's clock said) is answered by one refresh and one more try before
-   * anything else; only a second refusal signs the phone out.
+   * anything else; only a second refusal signs the phone out. A call that never went, because the
+   * phone has no token for it, answers why (`offline`, `second_factor_due`, `rate_limited` and the
+   * rest), so only a reason that ends the sign-in ever signs the phone out.
    */
   async function withBearer<T>(
     send: (token: string) => Promise<ApiResult<T>>,
-  ): Promise<ApiResult<T> | undefined> {
-    const token = await currentToken();
-    if (token === undefined) return undefined;
-    const answer = await send(token);
+  ): Promise<ApiResult<T>> {
+    const bearer = await currentToken();
+    if (!bearer.ok) return bearer;
+    const answer = await send(bearer.data);
     if (answer.ok || answer.reason !== 'unauthorized') return answer;
     access = undefined;
     const fresh = await refresh();
-    return fresh === undefined ? undefined : send(fresh);
+    return fresh.ok ? send(fresh.data) : fresh;
   }
 
   async function readMe(): Promise<MeResponse | 'offline' | 'refused'> {
     const answer = await withBearer((token) => api.me(token));
-    if (answer === undefined) return state.status === 'locked' ? 'offline' : 'refused';
     if (answer.ok) return answer.data;
     if (await refused(answer.reason)) return 'refused';
     return 'offline';
@@ -377,7 +382,10 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     },
 
     /** The access token for a call: the one in memory while it has time left, else a new one. */
-    accessToken: currentToken,
+    accessToken: async (): Promise<string | undefined> => {
+      const bearer = await currentToken();
+      return bearer.ok ? bearer.data : undefined;
+    },
 
     /** A bearer call made elsewhere (the sync engine), with the same refresh and one retry. */
     withBearer,
