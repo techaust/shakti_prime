@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Branch | `feat/sr1-sessions-lockout` on GitHub, from `main` `31e56c06` (H3 #343 merged; last migration 0304) |
-| Runs on | a seat (seats protocol v2.1); the lead integrates in the cloud (owner, 01-12-2026, the push of 01-12 to 07-12-2026) |
+| Branch | `feat/sr1-sessions-lockout` on GitHub, from `main` `31e56c06`, with `main` `f503ad01` taken in (SR1 part two #348 merged; last migration 0413) |
+| Runs on | the PC, worktree `D:/shakti-wt/sr1-sessions-lockout`, Postgres on 54333, the app on 3013 (a PC day, 22-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the sign-in lock, how long a website session and a phone's sign-in last, the second factor on the phone, and a column only the auth module writes |
-| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC |
-| State | briefed (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
-| Next step | the build lane opens once SR1 part two has merged and the cap allows; the builder takes main in by a merge commit first |
+| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC; build Opus 5.5 high, 5h 5→ |
+| State | building (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
+| Next step | the builder builds points 1 to 6 and writes its report; `main` is already taken in |
 
 ## Brief
 Build the owner's decisions of 01-12-2026 on two findings of SR1 part one, with two follow-ups of SR1 part two:
