@@ -7,7 +7,7 @@ import {
   SESSION_IDLE_SECONDS,
 } from '@shakti/contracts';
 import { authDb, authSchema } from '@shakti/db/auth';
-import { createSignInGuard, type Logger } from '@shakti/domain';
+import { createSignInGuard, type InvitationFacts, type Logger } from '@shakti/domain';
 import { logger as appLogger } from '../log';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -22,7 +22,12 @@ import { generateBackupCodes } from './backup-codes';
 import { ADDRESS_OPTIONS, clientAddress } from './client-address';
 import type { AuthDeps } from './deps';
 import { withoutPersonFields } from './library-log';
-import { accountChangeMail, mailTranslator, type AccountChange } from './mail-copy';
+import {
+  accountChangeMail,
+  passwordLinkMail,
+  signInAttemptsMail,
+  type AccountChange,
+} from './mail-copy';
 import { authDeviceStore } from './mobile-devices';
 import { addressKey, countRequest, type CapRule } from './request-cap';
 import {
@@ -344,12 +349,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
     if (!notify) return;
     const user = await userByEmail(email);
     if (user === undefined || !ACTIVE_STATUSES.has(user.status)) return;
-    const t = mailTranslator();
-    await deps.mailer.send({
-      to: user.email,
-      subject: t('signInAttempts.subject'),
-      text: t('signInAttempts.body', { name: user.name }),
-    });
+    await deps.mailer.send(signInAttemptsMail(user, deps.now()));
   }
 
   /** A sign-in is complete once the second factor is done, where there is one (AUDIT M5). */
@@ -541,13 +541,12 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
             .set({ expiresAt: new Date(Date.now() + INVITE_LINK_SECONDS * 1000) })
             .where(eq(v.identifier, identifier));
         }
-        const t = mailTranslator();
         const kind = invited ? 'setPassword' : 'resetPassword';
-        const message = {
-          to: user.email,
-          subject: t(`${kind}.subject`),
-          text: t(`${kind}.body`, { name: user.name, url }),
-        };
+        const message = passwordLinkMail(
+          { user, url, site: new URL(url).origin },
+          invited ? 'invited' : 'reset',
+          sentInvitation.getStore(),
+        );
         if (resetInBackground.getStore() !== undefined) {
           // "Forgot your password?": the person already has their answer (see
           // requestResetInBackground). A failure is logged, never shown; nobody reads the
@@ -836,6 +835,14 @@ const fieldAppSignIn = new AsyncLocalStorage<true>();
 /** Runs a Better Auth sign-in, and its second factor, for the field app (see `fieldAppSignIn`). */
 export function signInFromFieldApp<T>(work: () => Promise<T>): Promise<T> {
   return fieldAppSignIn.run(true, work);
+}
+
+/** Who invited the person and to which companies, for the mail of an invitation being sent. */
+const sentInvitation = new AsyncLocalStorage<InvitationFacts>();
+
+/** Asks for an invited person's set-password link, its mail naming the inviter and the companies. */
+export function withInvitation<T>(facts: InvitationFacts, work: () => Promise<T>): Promise<T> {
+  return sentInvitation.run(facts, work);
 }
 
 /** Marks a reset request whose caller is answered once its checks pass (see below). */

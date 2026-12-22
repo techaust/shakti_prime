@@ -1500,7 +1500,11 @@
   "mail": {
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
-      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If you didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you didn't expect this email, you can ignore it.\n\nShakti Prime"
+    },
+    "invitation": {
+      "subject": "{inviter} invited you to Shakti Prime",
+      "body": "Hello {name},\n\n{inviter} has invited you to Shakti Prime, the system used for the daily work of {companies}. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you don't know {inviter} or didn't expect this email, you can ignore it.\n\nShakti Prime"
     },
     "resetPassword": {
       "subject": "Choose a new Shakti Prime password",
@@ -1508,7 +1512,7 @@
     },
     "signInAttempts": {
       "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times. If it was you, there is nothing to do. If it wasn't, tell your manager today and change your password from the home screen.\n\nShakti Prime"
+      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: open \"Your account\" at the top right of any screen and choose \"Change password\".\n\nShakti Prime"
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
@@ -4431,11 +4435,11 @@
       "dispatch": "Dispatch number",
       "to": "Deliver to",
       "collect": "Collected at",
+      "collectedBy": "Collected by",
       "from": "Sent from",
       "transferTo": "Sent to",
       "gstin": "GSTIN",
       "placeOfSupply": "Place of supply",
-      "collectedBy": "Collected by",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",

@@ -571,6 +571,8 @@ export type {
   StoredObject,
 } from './ports/file-store';
 export { loadUserDto } from './queries/admin/user-dto';
+export { invitationFacts } from './queries/admin/invitation';
+export type { InvitationFacts } from './queries/admin/invitation';
 export {
   groupUserGrants,
   intersectGrants,
