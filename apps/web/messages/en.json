@@ -5835,6 +5835,7 @@
       "saved": "{name} is saved."
     },
     "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first.",
+    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them.",
     "quantities": {
       "nos": "{count, plural, one {# piece} other {# pieces}}",
       "set": "{count, plural, one {# set} other {# sets}}",
@@ -6615,6 +6616,9 @@
     "noPhone": "No phone recorded",
     "noVillage": "No village recorded",
     "withCompanies": "With {companies}",
+    "added": "Added on {when}",
+    "addedBy": "Added on {when} by {name}",
+    "holds": "{leads, plural, =0 {No leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}",
     "lead": "{pipeline}, {stage}",
     "owner": "Looked after by {name}",
     "noOwner": "Not handed to anyone yet",
@@ -12592,6 +12596,19 @@
     },
     "gates": {
       "title": "Checks before it leaves",
+      "orderTitle": "What the next dispatch waits for",
+      "ewayLabel": "E-way bill",
+      "eway": {
+        "eway_bill_required": "Waits for the e-way bill number",
+        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
+        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
+        "eway_bill_expired": "Waits: the e-way bill has lapsed"
+      },
+      "paymentLabel": "Payment",
+      "payment": {
+        "waiting": "Waits for a payment due before dispatch",
+        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
+      },
       "loanLabel": "Customer's loan",
       "loan": {
         "waiting": "Waits for the customer's loan",

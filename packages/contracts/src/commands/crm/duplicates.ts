@@ -162,6 +162,11 @@ export const DuplicateSideDto = z
       .nullable(),
     village: z.string().nullable(),
     entityIds: z.array(EntityIdSchema),
+    /** When the customer was added and by whom, null when no person did (an import, a web form). */
+    addedAt: z.iso.datetime(),
+    addedByName: z.string().nullable(),
+    /** The customer's leads, quotes and orders the reader may see, to tell two of one name apart. */
+    holds: z.object({ leads: Count, quotes: Count, orders: Count }).strict(),
     opportunityId: IdSchema.nullable(),
     pipelineName: z.string().nullable(),
     stageName: z.string().nullable(),

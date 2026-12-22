@@ -112,6 +112,11 @@ export const DispatchGatesDto = z
     dispatchId: IdSchema,
     salesOrderId: IdSchema.nullable(),
     /**
+     * Whether the reader may open the dispatch's order: a warehouse dispatches every order of its
+     * company, and an order made from a quote is read with its lead.
+     */
+    orderReadable: z.boolean(),
+    /**
      * The e-way bill of a dispatch marked ready, `hold` null when it lets the dispatch go; null
      * before (the value is not known yet) and once it has left or is cancelled.
      */

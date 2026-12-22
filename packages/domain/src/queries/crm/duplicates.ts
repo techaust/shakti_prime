@@ -11,7 +11,7 @@ import {
   type DuplicateSideDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -90,13 +90,25 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
   const ph = schema.contactPhones;
   const cs = schema.customerSites;
   const ae = schema.accountEntities;
-  const [accounts, phones, villages, relationships] =
+  const q = schema.quotes;
+  const so = schema.salesOrders;
+  const by = schema.principals;
+  const [accounts, phones, villages, relationships, leadCounts, quoteCounts, orderCounts] =
     accountIds.length === 0
-      ? [[], [], [], []]
+      ? [[], [], [], [], [], [], []]
       : await Promise.all([
           ctx.tx
-            .select({ id: a.id, name: a.name, type: a.type })
+            .select({
+              id: a.id,
+              name: a.name,
+              type: a.type,
+              addedAt: a.createdAt,
+              addedByName: sql<
+                string | null
+              >`case when ${by.kind} = 'user' then ${by.displayName} end`,
+            })
             .from(a)
+            .leftJoin(by, eq(by.id, a.createdBy))
             .where(inArray(a.id, accountIds)),
           ctx.tx
             .select({ accountId: ac.accountId, e164: ph.e164 })
@@ -115,10 +127,28 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
             .from(ae)
             .where(inArray(ae.accountId, accountIds))
             .orderBy(asc(ae.entityId)),
+          // What each customer holds: its leads, quotes and orders the caller may read.
+          ctx.tx
+            .select({ accountId: o.accountId, n: count() })
+            .from(o)
+            .where(and(inArray(o.accountId, accountIds), isNull(o.archivedAt)))
+            .groupBy(o.accountId),
+          ctx.tx
+            .select({ accountId: q.accountId, n: count() })
+            .from(q)
+            .where(inArray(q.accountId, accountIds))
+            .groupBy(q.accountId),
+          ctx.tx
+            .select({ accountId: so.accountId, n: count() })
+            .from(so)
+            .where(inArray(so.accountId, accountIds))
+            .groupBy(so.accountId),
         ]);
   const accountById = new Map(accounts.map((x) => [x.id, x]));
   const phoneOf = new Map(phones.map((x) => [x.accountId, x.e164]));
   const villageOf = new Map(villages.map((x) => [x.accountId, x.village]));
+  const countOf = (counts: readonly { accountId: string; n: number }[], accountId: string) =>
+    counts.find((x) => x.accountId === accountId)?.n ?? 0;
 
   const side = (accountId: string, leadId: string | null): DuplicateSideDto | undefined => {
     const account = accountById.get(accountId);
@@ -132,6 +162,13 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
       phoneLast4: phone === undefined ? null : phone.slice(-4),
       village: villageOf.get(accountId) ?? null,
       entityIds: relationships.filter((r) => r.accountId === accountId).map((r) => r.entityId),
+      addedAt: account.addedAt.toISOString(),
+      addedByName: account.addedByName,
+      holds: {
+        leads: countOf(leadCounts, accountId),
+        quotes: countOf(quoteCounts, accountId),
+        orders: countOf(orderCounts, accountId),
+      },
       opportunityId: lead?.id ?? null,
       pipelineName: lead?.pipelineName ?? null,
       stageName: lead?.stageName ?? null,

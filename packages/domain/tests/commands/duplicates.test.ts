@@ -1171,6 +1171,82 @@ describe('crm.duplicate.scan, the nightly search', () => {
   });
 });
 
+describe('two customers of one name', () => {
+  it('are told apart by when and by whom each was added, and what each holds for the reader', async () => {
+    const name = `Shanti ${RUN}`;
+    const known = await importedCustomer({
+      name,
+      phone: phone(),
+      village: `Bagru ${RUN}`,
+      owner: callerA,
+      team: teamA,
+      lead: {},
+    });
+    const bare = await importedCustomer({ name, owner: callerA, team: teamA });
+    const quote = newId();
+    const pairId = newId();
+    const [first, second] = known.accountId < bare.accountId ? [known, bare] : [bare, known];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // The bare one came with an import, on an earlier day.
+        await tx`update accounts set created_at = '2026-10-03T06:00:00Z',
+                        created_by = (select id from principals where kind = 'system' limit 1)
+                  where id = ${bare.accountId}`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                   price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state,
+                   accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
+                   created_by)
+          values (${quote}, 1, ${`DUP/${RUN}/Q`}, '2098-99', ${known.leadId}, ${known.accountId},
+                  (select id from price_tiers limit 1), (select id from price_lists limit 1), 'none',
+                  '08', 'intra', now() + interval '15 days', 'accepted', 'whatsapp_reply', 0, 0, 0,
+                  0, 0, 0, 0, ${callerA.id})`;
+        await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id,
+                   account_id, account_type, tier_id, place_of_supply_state, supply_kind, subtotal,
+                   cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          values (${newId()}, 1, ${`DUP/${RUN}/O`}, '2098-99', ${quote}, ${known.leadId},
+                  ${known.accountId}, 'farm', (select id from price_tiers limit 1), '08', 'intra',
+                  0, 0, 0, 0, 0, 0, 0, ${callerA.id})`;
+        await tx`insert into duplicate_candidates (id, entity_id, kind, account_id, other_account_id,
+                   reason, signals_json, confidence, created_by)
+          values (${pairId}, 1, 'customer', ${first.accountId}, ${second.accountId}, 'name_village',
+                  '["same_name"]'::jsonb, 60, ${callerA.id})`;
+      }),
+    );
+    const cardFor = async (who: Principal) => {
+      const { candidates } = await asPrincipal(who, (context) =>
+        listAccountDuplicates(context, { entityId: 1, accountId: known.accountId }),
+      );
+      const card = candidates.find((c) => c.id === pairId);
+      return [card?.first, card?.second].sort((a) => (a?.accountId === known.accountId ? -1 : 1));
+    };
+    const [mine, other] = await cardFor(leadA);
+    const [adder] = await asMigrator(
+      (m) => m<{ name: string }[]>`
+        select display_name as name from principals where id = ${callerA.id}`,
+    );
+    expect(mine).toMatchObject({
+      accountName: name,
+      village: `Bagru ${RUN}`,
+      addedByName: adder?.name,
+      holds: { leads: 1, quotes: 1, orders: 1 },
+    });
+    expect(other).toMatchObject({
+      accountName: name,
+      phoneLast4: null,
+      addedAt: '2026-10-03T06:00:00.000Z',
+      addedByName: null,
+      holds: { leads: 0, quotes: 0, orders: 0 },
+    });
+
+    // What a reader may not see is not counted: the lead, and its quote and order, change hands.
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${leadB.id}, team_id = ${teamB}
+                where id = ${known.leadId}`,
+    );
+    expect((await cardFor(callerA))[0]?.holds).toEqual({ leads: 0, quotes: 0, orders: 0 });
+  });
+});
+
 describe('a write about a known customer and a merge of it never cross', () => {
   /**
    * Holds the customer as a merge does (`for update`) and archives it once `write` is waiting on

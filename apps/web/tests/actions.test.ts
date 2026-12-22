@@ -93,6 +93,7 @@ const {
   winOpportunity,
 } = await import('../src/actions/crm');
 const { listEntities, updateEntity } = await import('../src/actions/org');
+const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
 const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
@@ -626,6 +627,40 @@ describe('command and query actions answer a result, never a thrown error (revie
       boards.push(...ok(board).items.map((l) => l.id));
     }
     expect(boards).toEqual(made);
+  });
+
+  it('says who may change the catalogue: the caller now, under All companies, or an Executive', async () => {
+    const all = (
+      await asMigrator(
+        (m) => m<{ id: number }[]>`select id from entities where archived_at is null order by id`,
+      )
+    ).map((e) => e.id);
+    const answer = async (
+      roleKey: 'inventory_manager' | 'accounts',
+      held: number[],
+      viewed: number[],
+    ) => {
+      request.principal = await createTestPrincipal(roleKey, viewed);
+      request.session = {
+        access: {
+          entities: held.map((entityId) => ({
+            entityId,
+            entityName: String(entityId),
+            roleKey,
+            teamId: null,
+            grants: grantsForRole(roleKey),
+          })),
+        },
+      };
+      return ok(await readCatalogueWrite());
+    };
+    await expect(answer('inventory_manager', all, all)).resolves.toBe('now');
+    await expect(answer('inventory_manager', all, [1])).resolves.toBe('all_companies');
+    // A person of one company, or of some, has no choice that would help.
+    await expect(answer('inventory_manager', [1], [1])).resolves.toBe('executive');
+    await expect(answer('inventory_manager', [1, 2], [1, 2])).resolves.toBe('executive');
+    await expect(answer('accounts', all, [1])).resolves.toBe('none');
+    request.session = undefined;
   });
 
   it('save the contrast on the caller profile once per key and drop the cached principal', async () => {

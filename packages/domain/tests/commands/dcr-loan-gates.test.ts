@@ -525,6 +525,50 @@ describe('every reason a dispatch waits is named before Send off', () => {
     expect(await orderGates(orderId)).toMatchObject({ payment: null, loan: null });
   });
 
+  it('with a way to the order only for a reader of it: an order of a quote is read with its lead', async () => {
+    const item = await module({ isDcr: false, tracked: false });
+    await gainQty(item, '1');
+    const orderId = await confirmedOrder([{ itemId: item, qty: '1', total: '500.00' }]);
+    const { dispatchId } = await run(manager, createDispatch, {
+      entityId: E,
+      kind: 'delivery',
+      salesOrderId: orderId,
+      hubId: s.hub,
+    });
+    expect((await sheet(dispatchId)).orderReadable).toBe(true);
+
+    const [lead, quote] = [newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id,
+                   owner_id, team_id, created_by)
+          select ${lead}, ae.entity_id, ae.account_id, ${f.site}, st.pipeline_id, st.id, ae.owner_id,
+                 ae.team_id, ${lc.id}
+            from account_entities ae
+            join lateral (select id, pipeline_id from pipeline_stages
+                           where kind = 'open' order by position, id limit 1) st on true
+           where ae.account_id = ${f.account} and ae.entity_id = ${E}`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id,
+                   tier_id, price_list_id, scheme, place_of_supply_state, supply_kind, valid_until,
+                   subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          values (${quote}, ${E}, ${`J8${f.tag}/Q/1`}, '2098-99', ${lead}, ${f.account}, ${f.site},
+                  ${f.tierId}, (select id from price_lists limit 1), 'none', '08', 'intra',
+                  now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${lc.id})`;
+        await tx`update sales_orders set quote_id = ${quote}, opportunity_id = ${lead}
+                  where id = ${orderId}`;
+      }),
+    );
+    // The warehouse still learns what the dispatch waits for, and is offered no order to open.
+    expect(await sheet(dispatchId)).toMatchObject({
+      salesOrderId: orderId,
+      orderReadable: false,
+      payment: 'clear',
+    });
+    await expect(orderGates(orderId)).rejects.toMatchObject({ code: 'not_found' });
+    expect((await sheet(dispatchId, pm)).orderReadable).toBe(true);
+    expect((await sheet(dispatchId, exec)).orderReadable).toBe(true);
+  });
+
   it('only to those who may know: each role, and another company', async () => {
     const item = await module({ isDcr: false, tracked: false });
     await gainQty(item, '1');

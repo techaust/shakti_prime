@@ -575,6 +575,7 @@ export {
   groupUserGrants,
   intersectGrants,
   parseUserAccess,
+  principalForAll,
   principalForEntity,
   resolvePrincipalFromGrants,
 } from './auth/resolve-principal';

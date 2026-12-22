@@ -176,6 +176,7 @@ interface GatedDispatch {
   kind: string;
   state: string;
   salesOrderId: string | null;
+  orderReadable: boolean;
   vehicleNo: string | null;
   ewayRequired: boolean | null;
   ewayBillNo: string | null;
@@ -189,7 +190,8 @@ interface GatedDispatch {
  * refuse the dispatch at Send off, so nobody picks the goods to learn it then. The e-way bill once
  * the dispatch is ready (its value is known from then) and the payment due before dispatch, both
  * only until it leaves; the order's loan gate answer and the loan's state; and whether the panels
- * are checked, with each problem. Each is null for a reader who may not have it, and the order's
+ * are checked, with each problem; and whether the caller may open the order, as row security
+ * answers it. Each is null for a reader who may not have it, and the order's
  * three for a transfer. On both pools.
  */
 export async function readDispatchGates(
@@ -201,6 +203,7 @@ export async function readDispatchGates(
   requireCompany(ctx, input.entityId);
   const [row] = (await ctx.tx.execute(sql`
     select d.id, d.kind, d.state, d.sales_order_id as "salesOrderId", d.vehicle_no as "vehicleNo",
+           exists (select 1 from sales_orders so where so.id = d.sales_order_id) as "orderReadable",
            app.dispatch_needs_eway(d.id) as "ewayRequired",
            b.ewb_no as "ewayBillNo", b.valid_from as "ewayValidFrom",
            b.valid_until as "ewayValidUntil", b.vehicle_no as "ewayVehicleNo"
@@ -227,6 +230,7 @@ export async function readDispatchGates(
   return DispatchGatesDto.parse({
     dispatchId: row.id,
     salesOrderId: row.salesOrderId,
+    orderReadable: row.orderReadable,
     eway: row.state === 'ready' && readsEway(grants) ? { hold: ewayHoldOf(row, now) } : null,
     payment: orderId === null || !waiting ? null : await paymentAnswer(ctx, orderId),
     loan: orderId === null ? null : await loanAnswer(ctx, orderId),
