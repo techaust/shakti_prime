@@ -35,13 +35,13 @@ Migrations on `main`: through 0413. Counts (21-12-2026, on the PC on SR1 part tw
 - **`currentPhase`** in `.claude/tooling.json` is 7, since the owner closed the gates of Phases 3 to 6 (20-12-2026).
 
 ### In progress
-Nothing is being built tonight. The order of what is left, as the owner set it on 20-12-2026:
+**The push from 23-12-2026** ([DECISIONS](11-decisions.md)): the lead on the PC and 20 seats in the cloud, until everything planned is done. Its slices, the order of the merges, the follow-ups sorted and the questions for the owner are in [the push plan](runs/phase7/push-plan.md). The order of the steps is the owner's of 20-12-2026:
 
 | Step | Work | Branch | Run file | State | Next step |
 |---|---|---|---|---|---|
-| 1 | SR1 sessions and lockout | `feat/sr1-sessions-lockout` | sr1-sessions-lockout (phase 7) | built 22-12-2026 on the PC (points 1 to 7; migration `sr1_second_factor_at`, numbered at prep); not reviewed | two reviews (Tier A), then prep on a fresh database: the journeys, the build, `js-budget`, the Linux baselines, the migration's number, the lead's lines (ADR 0003's absolute limit, the workshop pack's A2.5, the phase 7 index) |
-| 2 | The open follow-ups | none yet | none yet | waiting | sort the table below into what the code can do now, what needs production, and what waits on the owner or the client; build the first as slices. Agent-file changes (prompts, `agent-defaults.ts`, `provider.ts`, `models.ts`, eval sets) collect on one held branch until the key exists |
-| 3 | UI/UX design | none yet | none yet | waiting | an audit of every page (light, dark, phone); the menu regrouped by area with a short list per role; one action layout and one pattern each for lists, forms, detail pages and settings; the dashboard rebuilt per role; the 10/10 checklist; the owner approves before any build |
+| 1 | SR1 sessions and lockout | `feat/sr1-sessions-lockout` | sr1-sessions-lockout (phase 7) | built 22-12-2026 on the PC (points 1 to 7; migration `sr1_second_factor_at`, numbered at prep); two reviews at once on seats 1 and 6 | two reviews (Tier A), then prep on a fresh database: the journeys, the build, `js-budget`, the Linux baselines, the migration's number, the lead's lines (ADR 0003's absolute limit, the workshop pack's A2.5, the phase 7 index) |
+| 2 | The open follow-ups | `fix/fu-*` | `fu-*` (phase 7), on their branches | ten slices briefed 23-12-2026; an eleventh, the phone's sign-out, after SR1 | build on the seats, then review by another seat, one fix round, prep |
+| 3 | Visuals: the design | `docs/audit-*` | [ux-audit](runs/phase7/ux-audit.md) | the audit of every page is with twelve seats | the design proposal from the audit; the owner approves it before any build |
 | 4 | UI/UX build | none yet | none yet | waiting | the menu and shared layouts, the dashboard, then each area as a slice that merges only when it passes the 10/10 checklist |
 | 5 | CL1 The client's answers | none yet | none yet ([phase7 §3](03-roadmap-appendix/phase7.md#3-slices)) | waiting | built whenever the answers arrive, in whichever step is running; the polish does not wait for it |
 | 6 | Production only | none yet | none yet | waiting | preview taken out of `migrate.yml`, `load-test.yml`, DEPLOY and the design; DEPLOY's first step recreates the GitHub environment `production` with its reviewer and its `main`-only rule |
@@ -130,7 +130,6 @@ Two of the six exit-gate items are met (the security suite and the tooling); the
 | The production copy and its restore drill never ran before production was deleted: the new deployment's backup is watched on its first copy, and the drill of DATABASE §10 run once, before the client's data moves in | 7 / the new deployment |
 | A production build with `SENTRY_AUTH_TOKEN` (source maps) is checked once against the JavaScript budget (DEPLOY §1 step 11); production has no token yet | 1 / any slice |
 | A retired proof page whose bytes fail to delete stays rejected and is never served, but its bytes stay in the private bucket until removed by hand (G1) | 1 / any slice |
-| The build gate (`vercel-ignore.ts`) reads the repository with an anonymous `git ls-remote`, which fails once the repository is private: if the new stack keeps Vercel, it needs a read-only token then (G1) | 7 / the new deployment |
 | CI's minutes: about 500 a day while slices merge; trim the journeys or the Lighthouse run if a budget is set | 1 / any slice |
 | The proof page's render measured on production and recorded in `docs/04-architecture-appendix/print.md` (the owner's upload check passed on both sites) | 1 / any slice |
 | Account 360's final measure on a quiet machine and on the hosted stack ([design §6.5](03-roadmap-appendix/phase1.md#65-c2-customer-timeline)) | 1 / the next integration |
@@ -157,24 +156,20 @@ Two of the six exit-gate items are met (the security suite and the tooling); the
 | `lead-anonymise-complete.test.ts` failed once in its set-up in the full domain security suite under load (H1's integration, 24-11-2026: `triaged.runs.pipeline.actionId` null) and passed alone at once | 3 / any slice |
 | Whether the audit redactor masks real barcodes: it masks a ten-digit run starting 6 to 9 inside any value, and an EAN-13 barcode of an Indian maker starts 890; check `privacy/number-shapes.ts` for 13-digit runs before stock is scanned (H2) | 3 / H2 |
 | On an aged local database the outbox backlog starves `outbox-route.test.ts` and `handover.test.ts` (the publisher claims older rows first); a fresh database passes (X1's report) | 3 / tooling |
-| The field app's key pair (`MOBILE_JWT_*`) required in `productionConfigProblems()` before F5's rollout | 4 / F5 |
 | J5: write `unavailability` rows on `hr.leave.approved` (HR1's hook) | 4 / J5 |
-| TC2's cap per connector is counted before the request's signature is checked (SR1) | 5 / TC2 |
 | The shared definer prober counts any error as a refusal, so a definer failing on the sweep's arguments passes; it should expect 42501 or the definer's own refusal (G3 finding 3, G4 finding 6, G5 L4) | tooling / any slice |
 | G5's measures missed on a developer machine: ageing at 30,000 orders p95 about 426 to 501 ms, and the Executive's job-cost summary 356 ms, against NFR-01's 300 ms; both call `app.order_finance_readable()` per row (FN1, FN3, TC3); a set-based check, then measured again ([finance](04-architecture-appendix/finance.md)) | 5 / any slice |
 | The `readonly_reporter` cases of the Phase 5 sweep pass without reading a row (G5's review): give the role a row it may read, so a refusal is a refusal | 5 / any slice |
 | The Chief of Staff's filter folds accents but has no confusables map (look-alike letters from other scripts) (#394's review) | 6 / any slice |
 | G6 finding 11: the review sheet's PM Surya Ghar step names differ from the subsidy screen's | 6 / any slice |
-| `checks-ok-lapse.yml` ends in `startup_failure` on some events; read its run log and fix (a checks change, `checks-ok`) | tooling / any slice |
+| **`checks-ok-lapse.yml` has not run since 03-12-2026:** GitHub refuses `pull_request_target` on public repositories by default, so a push after the owner's `checks-ok` no longer takes the label off, and the merge workflow trusts the label. `fix/fu-merge-guard` moves the judging into the merge workflow. Until it merges, the lead pushes nothing but `main` to a labelled pull request, and otherwise takes the label off itself and asks again | 7 / fu-merge-guard |
 | SR1 review item 9 (415 on the remaining JSON routes) and the mail on a reused authenticator code: built on `feat/sr1-sessions-lockout`, not reviewed | 7 / SR1 sessions and lockout |
 | DP1 review R3 and R4 | 7 / after DP1 |
 | Signing out from the field app's code screen leaves the phone's record live until its 30 days end, since the phone holds no live access token then: let `/auth/mobile/revoke` accept the refresh token | 7 / after SR1 sessions and lockout |
-| `@sentry/react-native` for the field app is in the design but not in the approved package list; it waits for the owner's yes | 4 / field app |
 | An element picture shows the masks of the page behind it: `snap()` masks every `time` on the page, placed by the page's scroll, so F1's phones picture shows masks over its panel and H2's extend dialog needed a scroll to the top first; masking only inside `options.element` is the lasting fix, and it remakes several pictures | tooling / any slice |
 | Who records customer loans in the client's team: Accounts holds no `crm.account.write` ([phase4 §12](03-roadmap-appendix/phase4.md#12-questions-for-the-client-final-phase), question 6) | 4 / final phase |
 | J3 review L5: a customer document that passed its checks but was never filed has no owner, no screen and no retention; list or sweep unfiled uploads, decided with the retention period (DATABASE §7) | 4 / J3 |
 | J3 review L6: `tesseract.js`'s worker script and WebAssembly may not be traced into a Vercel function; check the file-check route's traced files and smoke-test a preview before hosted OCR goes on | 4 / J3 |
-| `app.file_is_sensitive()` has no company filter | 4 / J3 |
 | The J1 home cards' sentences have no full stops | 4 / any slice |
 | The tax on a purchase from a vendor not registered for GST (U2's review), for the CA's golden set | 3 / with the CA |
 | HR1 review finding 7: no screen asks for leave for a person with no sign-in, and approved leave cannot be cancelled (an "Ask for leave for this person" action and a decision on cancelling) | 5 / HR-2 |
@@ -184,7 +179,6 @@ Two of the six exit-gate items are met (the security suite and the tooling); the
 | `procurement.spec.ts:33`'s axe check flaked once in DP1's prep (label-content-name-mismatch on a vendor link of the compare table) | 3 / any slice |
 | `hr.spec.ts:221` flaked once in a prep and passed on retry | 5 / any slice |
 | `outbox-replay.test.ts:103` failed twice then passed in J6's prep, on a branch without #327's settle per file; watch it after the re-takes | 1 / any slice |
-| `expo-file-system` in `apps/field`, so a photo survives the camera's cache until it uploads (the owner's yes, 01-12-2026) | 4 / after F4 |
 | SR1-M1 (12-hour sessions; the field app's authenticator every 12 hours) and SR1-M3 (50 failed sign-ins an hour per account), decided 01-12-2026: built on `feat/sr1-sessions-lockout`, not reviewed | 7 / SR1 sessions and lockout |
 | The legal adviser's answer on DP1's periods | 7 / after DP1 |
 | HP1: each Get your guide renders and stores a new file; reuse an unchanged guide | 7 / after HP1 |
