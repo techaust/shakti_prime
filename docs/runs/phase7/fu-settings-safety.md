@@ -5,9 +5,9 @@
 | Branch | `fix/fu-settings-safety` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): settings of a company, keys and connectors |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 13 (lane 469), Opus 5.6 at high |
+| State | early check: points 1 and 2 built with their tests |
+| Next step | the lead reads the early check, reruns the security suite on a fresh database, and answers with a lane for points 3 to 10 |
 
 ## Brief
 Settings that save something other than what the person sees, and strong actions on one press. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`. **Needs:** nothing unmerged.
@@ -50,5 +50,73 @@ Settings that save something other than what the person sees, and strong actions
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 13 (lane 469, cloud)
+
+Points 1 and 2 with their tests. Points 3 to 10 are not started. No migration, table, policy or permission changed, and no list or search is new, so there is no `EXPLAIN`. The recipe in the `add-command` skill was read; no other skill was loaded.
+
+**The points against the code as it was.** Both were real. The new journeys ran first on a build of `main`'s code and all ten failed; nine failed on the defect itself (the Lead sources one failed on the new sentence):
+- Add offered *Electricity bill* for Survey, which lists it already;
+- the last company's rows stayed under the new name in Document requirements (5 rows), Call outcomes (8), Lead score and Lenders.
+
+**Point 1, built.**
+- `documents.requirement.set` takes `mode`, `add` or `change` (required). An Add of a requirement the step already has, in use or turned off, is refused with `conflict` / `document_requirement_taken` and writes nothing. A change of one the step does not have is refused with `not_found` / `document_requirement_missing` (new sentence).
+- The sentence of `document_requirement_taken` was reworded: it said someone added the requirement "just now", which is untrue for an ordinary Add.
+- Add offers only the documents the chosen step does not list (`requirementsToAdd()`), and says so when the step lists them all.
+
+**Point 2, built.** `useScopedList()` holds one company's list at a time. Choosing another company clears it at once, a failed read clears it and says why, and an answer for a company left meanwhile is dropped. A save is shown only in the company it was saved for. `ListWait` stands in its place: the grey loading block, or the failure, "The list is not shown because it did not load." and Try again. Add and Save are off meanwhile. It is used by Call outcomes, Lead score, Document requirements and Lenders.
+
+**Other editors built the same way** (point 2 asks for them):
+
+| Screen | What was wrong | Done |
+|---|---|---|
+| Payment terms | Read in the code: Change terms pressed while the next company loads keeps the first company's payments in the form, and Publish would store them in the second | fixed |
+| Lead sources | Read in the code: a save or an answer that arrives late could show one company's forms under another; the last failure stayed while the next company loaded | fixed |
+| Project steps, Quality checklists | An open editor stayed, with Publish on, under the new company's name while its page loaded | fixed |
+| Document requirements, the trial card | Its box shows the company its state belongs to, so the two never differ; it has no loading sign | left as it is |
+| Move all leads (Team members, Lead converters) | A late answer could offer another company's people; the server refuses them (`assignee_not_eligible`) | left as it is, see *For the lead* |
+| Privacy, Incidents, the agent reports, Agents, Team members | Opened afresh for each company, or drop a late answer already | sound |
+
+**Files outside "Files owned", and why:**
+- `apps/web/src/components/finance/payment-terms-screen.tsx`: point 2's "any other editor". No brief on GitHub's `fix/*` branches names it.
+- `apps/web/src/components/loans/lender-dialog.tsx`: hands the saved lender to the owned Lenders screen, which shows it without a second read.
+- `apps/web/src/components/screens/scoped-list.ts`, `use-scoped-list.ts` and `list-wait.tsx`: new, shared by the screens above.
+- `apps/web/src/components/screens/use-command.ts`: exports `leaveIfSignedOut`, nothing else.
+- `apps/web/src/screens/document-values.ts`: `requirementsToAdd()`.
+- `packages/contracts/src/documents/index.ts`: the command's `mode`. `packages/domain/tests/security/command-inputs.ts`: the same in the agent refusal sweep.
+- `apps/web/messages/en.json`, `docs/05-database.md` (§6.6) and `docs/03-roadmap-appendix/phase4.md` (§6.3, Built).
+
+**Tests added:** 4 on real Postgres in `documents.test.ts` (an Add over one in use and over one turned off, a double press acts once, a change of a missing one, wrong company and wrong role); 7 unit tests (`scoped-list.test.ts` 5, `document-values.test.ts` 2); 10 journeys in `settings-safety.spec.ts`, each in three projects.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 tasks; `web` again after the last change, clean |
+| `eslint --max-warnings 0`, the folders touched | clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| Unit tests | contracts 377, domain 4,252, web 1,754 passed and 1 skipped |
+| `pnpm build`, `js-budget` | pass, no limit raised; Document requirements 218.4 of 219 kB, Payment terms 207.8 of 208 |
+| Journeys of the screens touched (8 specs, 3 projects, no retries) | 125 passed, 5 skipped; **pictures not compared** |
+| **Security suite** | **not green on this database: 4 failures, below** |
+| `check-doc-links.py` | 1 problem: this run file is linked from no document, as the brief left it |
+
+**The security suite needs a fresh database.** I ran it after the journeys had seeded this one, which was my mistake in the order. db 3,553 passed and 1 failed; domain 2,743 passed and 3 failed; web 750 passed and 3 skipped. The db failure stopped `pnpm test:security`, so domain and web ran in a second command.
+- `alert-counts.test.ts`: its row collides with the agent setting the journeys' seed makes (that row's id is the seed's own).
+- `attendance-review.test.ts`, 2 cases: 06-10-2026 is a holiday the salary sheet journeys made.
+- `search-phone-plan.test.ts`: the index was not used. It fails alone as well. I suspect the extra rows of the journeys and have **not** proved it.
+
+None of the three files reads what this slice changed, but only a run on a fresh database shows it.
+
+**For the lead:**
+- **A race already on `main`:** in Team members, pressing a row's Actions right after *Move all leads* closes can lose the menu. A probe lost it in 13 of 50 tries on `main`'s form, and in 50 of 50 with the browser slowed three times (desktop only, never on a phone). I had moved that form to `useScopedList()`; it lost 25 of 50 and failed `handover.spec.ts:179`, so I put the form back. That journey can still fail in CI by this race.
+- `handover.spec.ts:65` failed on the phone project in both runs here (the notice "A lead was given to you" was not listed within the minute). It passed on both desktop projects in the first of them. I did not find the cause or try it on `main`'s code.
+- The pictures need the Playwright image, which a lane agent may not start. The screens at rest were not meant to change; `e2e:snap` has to confirm it.
+
+**Assumptions:**
+- `mode` is required rather than optional, so a caller cannot write over a requirement by leaving it out.
+- A saved requirement or lender is shown from the command's own answer, not from a second read, so a row never shows its old values after "saved".
+- Try again was added beside the failure, with a button the screens already use: choosing the same company again in the box does nothing.
+- Until point 7 is built, choosing another company still drops unsaved outcomes and score rules without asking, as before.
 
 ## Review
