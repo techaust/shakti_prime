@@ -1,5 +1,5 @@
 /* Styles only the insight pages need. Every selector starts with .insight- */
-.insight-ph{display:none}
+.insight-ph.insight-ph,.insight-only.insight-only,.insight-pick.insight-pick{display:none}
 /* the library: a group's name at the left, its reports beside it */
 .insight-grp{display:grid;grid-template-columns:150px minmax(0,1fr);gap:24px;padding:18px 0 8px;border-top:1px solid var(--border)}
 .insight-grp:last-child{border-bottom:1px solid var(--border)}
@@ -21,6 +21,10 @@
 .insight-fun{position:relative;height:18px;flex:none}
 .insight-fun i{position:absolute;left:0;top:0;height:100%;min-width:4px;border-radius:0 4px 4px 0;box-shadow:2px 0 0 var(--surface)}
 .insight-l1{background:color-mix(in srgb,var(--c1) 38%,var(--surface))}.insight-l2{background:color-mix(in srgb,var(--c1) 66%,var(--surface))}.insight-l3{background:var(--c1)}.insight-l4{background:color-mix(in srgb,var(--c1) 58%,var(--text))}
+/* a chip keeps its words on one line; a card's figure stands beside its name */
+.insight-chips .chip{flex:none;white-space:nowrap}.insight-nowrap{white-space:nowrap}
+/* a row opens as a whole: its name's link covers it */
+.insight-tap tr{position:relative}.insight-tap td:first-child a::after{content:"";position:absolute;inset:0}
 .insight-sum td{font-weight:600;border-bottom:0}
 .insight-step{position:relative;height:18px;flex:none}
 .insight-step u{position:absolute;left:0;top:8px;height:2px;background:var(--border-strong)}
@@ -28,6 +32,8 @@
 .insight-step i{position:absolute;left:0;top:3px;height:12px;border-radius:0 4px 4px 0;background:var(--c1)}
 .insight-dates{display:flex;gap:12px;margin:0 0 4px;flex-wrap:wrap}.insight-dates .f{width:180px}
 .insight-err{color:var(--danger);font-size:13px;margin:0 0 20px;display:flex;gap:6px;align-items:center}
+/* the dots are drawn once for a wide page and once for a phone, so the words keep their size */
+.insight-dots{max-width:720px}
 /* targets: one grid of people by measure */
 .insight-tg td{padding:12px 16px 12px 0;vertical-align:top}.insight-tg th{padding-left:0}
 .insight-tg tbody tr:hover td{background:none}
@@ -52,6 +58,11 @@
 .insight-pane .ph{margin-bottom:20px}
 .insight-h2{font:600 19px/26px Inter,system-ui,sans-serif;letter-spacing:-.01em}
 .insight-h3{font:500 13px/20px Inter,system-ui,sans-serif;color:var(--muted);margin:22px 0 8px}
+/* what sits under More, opened in place */
+.insight-menu{position:relative}.insight-menu summary{list-style:none;width:46px;padding:0}.insight-menu summary::-webkit-details-marker{display:none}
+.insight-menu div{position:absolute;right:0;top:42px;z-index:8;display:grid;min-width:190px;padding:5px;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);box-shadow:var(--shadow-2)}
+.insight-menu div .b{border:0;justify-content:flex-start;padding:0 10px}
+.insight-pane .facts div{justify-content:flex-start}.insight-pane .facts dt{width:180px;flex:none}.insight-pane .facts dd{text-align:left}
 .insight-lnk{color:var(--accent-text);font-weight:500}.insight-lnk:hover{text-decoration:underline}
 .insight-area{display:block;width:100%;border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);padding:12px 14px;line-height:22px;resize:vertical}
 .insight-note{color:var(--subtle);font-size:12px;line-height:16px;margin-top:6px}
@@ -84,22 +95,27 @@
 .insight-pg{display:flex;align-items:center;gap:6px;justify-content:center;max-width:760px;margin-top:12px;color:var(--muted);font-size:13px}
 .insight-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @container app (max-width:760px){
-.insight-ph{display:block}.insight-dk{display:none}
+.insight-ph.insight-ph{display:block}.insight-only.insight-only,.insight-pick.insight-pick{display:inline-flex}.insight-dk.insight-dk{display:none}
 .insight-grp{grid-template-columns:minmax(0,1fr);gap:0;padding:14px 0 4px}.insight-grp h2{padding:0 0 2px;font-size:13px;font-weight:500;color:var(--muted)}
 .insight-rep{grid-template-columns:minmax(0,1fr) 16px;padding:10px 0;margin:0;min-height:44px}.insight-rep .insight-when{display:none}
 .insight-nums{grid-template-columns:1fr 1fr;gap:18px 16px}
-.insight-line{grid-template-columns:minmax(0,1fr);gap:3px}
+.insight-dates{flex-wrap:nowrap}.insight-dates .f{width:50%}
+.insight-line{grid-template-columns:minmax(0,1fr);gap:3px}.insight-step{max-width:64%}
 .insight-tg,.insight-tg tbody{display:block}.insight-tg thead{display:none}.insight-tg tr{display:block;padding:14px 0;border-bottom:1px solid var(--border)}.insight-tg td{display:block;border:0;padding:0}
-.insight-tg td:first-child{margin-bottom:8px}.insight-set{max-width:none;grid-template-columns:104px minmax(0,1fr) 84px;padding:5px 0}.insight-set .insight-prog{grid-column:2;grid-row:1}.insight-set input{grid-column:3;grid-row:1;width:84px;height:44px}.insight-set small{grid-column:2/-1}
+.insight-tg td:first-child{margin-bottom:8px}.insight-set{max-width:none;grid-template-columns:122px minmax(0,1fr) 84px;padding:5px 0}.insight-set .insight-prog{grid-column:2;grid-row:1}.insight-set input{grid-column:3;grid-row:1;width:84px;height:44px}.insight-set small{grid-column:2/-1}
 .insight-split{display:block;border-top:0;margin-top:0}.insight-list{border:0;padding:0}.insight-lh{padding:0;min-height:44px}.insight-item{padding:12px 0;border-radius:0;border-bottom:1px solid var(--border)}.insight-item[aria-current]{background:none}.insight-item p{font-size:14px;line-height:20px}
 .insight-lh{margin-top:8px}
 .insight-pane{padding:0;max-width:none}
 .insight-atlist .insight-pane{display:none}.insight-atitem .insight-list{display:none}
 .insight-top.insight-atitem{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.insight-menu summary.b{width:46px;height:46px}.insight-menu div .b{height:44px;width:auto;font-size:15px;padding:0 10px}.ph .insight-menu div{top:auto;bottom:52px}
+.insight-pane .facts dt{width:auto;flex:1}.insight-pane .facts dd{text-align:right}
 .insight-back{display:inline-flex;min-height:36px;margin:-8px 0 2px -4px}
 .insight-area{font-size:16px}
-.insight-toast{position:absolute;top:60px;bottom:auto;left:12px;right:12px;justify-content:space-between}
-.insight-ask{grid-template-columns:minmax(0,1fr)}.insight-ask aside{display:none}.insight-hd h1{font-size:22px;line-height:28px}.insight-hd .b{width:44px;padding:0;font-size:0;gap:0}
+.insight-lnk{display:inline-block;padding:11px 0;margin:-11px 0}
+.insight-toast{position:absolute;bottom:136px;left:12px;right:12px;justify-content:space-between}
+.insight-ask{grid-template-columns:minmax(0,1fr)}.insight-ask aside{display:none}.insight-hd{flex-wrap:wrap;margin-bottom:18px}.insight-hd h1{font-size:22px;line-height:28px}.insight-hd>div:first-child{flex:1 0 100%;margin-bottom:6px}.insight-hd .b{font-size:13px;padding:0 11px}.insight-hd .insight-menu summary.b{width:44px;height:44px;padding:0}.insight-hd .insight-menu{margin-left:auto}
+.insight-cards tr{grid-auto-flow:dense}.insight-cards td.right{grid-column:2}
 .insight-comp{position:absolute;left:0;right:0;bottom:60px;margin:0;border-radius:0;border-width:1px 0 0;border-color:var(--border);padding:9px 12px 9px 16px;z-index:5}.insight-comp input{height:44px;font-size:16px}
 .insight-src a{min-height:44px}.insight-old a{padding:12px 0;margin:0;border-radius:0;border-bottom:1px solid var(--border)}.insight-old a[aria-current]{background:none}
 .insight-find{margin-bottom:12px}
