@@ -4,6 +4,7 @@ import {
   boardColumns,
   boardDays,
   bookVisitHref,
+  dayInWords,
   dayPoints,
   isDay,
   istInstant,
@@ -47,6 +48,11 @@ describe('the board days and columns', () => {
     ]);
     expect(boardDays('2026-12-03', 'day')).toEqual(['2026-12-03']);
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('says a day in words, with its date', () => {
+    expect(dayInWords('2098-06-02')).toBe('Monday, 2 June 2098');
+    expect(dayInWords('2027-01-01')).toBe('Friday, 1 January 2027');
   });
 
   it('shows the hours 08:00 to 19:00 for a day', () => {

@@ -72,6 +72,22 @@ export function isDay(value: string | undefined): value is string {
   return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
 }
 
+const DAY_IN_WORDS = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** A day in words with its date, "Monday, 2 June 2098", put together here so every browser reads alike. */
+export function dayInWords(day: string): string {
+  const parts = DAY_IN_WORDS.formatToParts(new Date(`${day}T00:00:00Z`));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('weekday')}, ${part('day')} ${part('month')} ${part('year')}`;
+}
+
 /** The day `count` days after `day`. */
 export function addDays(day: string, count: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY_MS).toISOString().slice(0, 10);

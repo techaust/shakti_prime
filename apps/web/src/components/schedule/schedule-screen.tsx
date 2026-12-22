@@ -21,6 +21,7 @@ import { checkScheduleVisit, moveSlot } from '../../actions/schedule';
 import {
   addDays,
   boardColumns,
+  dayInWords,
   dayPoints,
   sameMove,
   scheduleHref,
@@ -269,6 +270,9 @@ export function ScheduleScreen({
               ]}
             />
           </div>
+          {state.range === 'day' ? (
+            <p className="font-medium">{dayInWords(board.firstDay)}</p>
+          ) : null}
           <p className="text-text-muted text-sm">{t('boardHelp')}</p>
           {board.truncated ? (
             <p role="status" className="text-warning text-sm">
