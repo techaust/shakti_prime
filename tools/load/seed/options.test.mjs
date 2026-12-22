@@ -68,4 +68,8 @@ test('the drain is for this machine only, and never hands an event to QStash', (
   // A stop reaches the end of the run, and every signal of the list has the handler.
   assert.match(calls, /if \(answer === 'stopped'\) exitCode = 130;/);
   assert.match(calls, /for \(const signal of STOP_SIGNALS\) process\.on\(signal, onSignal\);/);
+  assert.match(
+    calls,
+    /for \(const output of \[process\.stdout, process\.stderr\]\) \{\s*output\.on\('error', \(\) => \{\s*onSignal\('SIGHUP'\);/,
+  );
 });

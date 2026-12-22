@@ -185,6 +185,14 @@ try {
       process.exit(130);
     };
     for (const signal of STOP_SIGNALS) process.on(signal, onSignal);
+    // A closed terminal also fails the next line written to it, which with no listener would end the
+    // process there and then, with Triage off. It is taken as the signal, which may come later or not
+    // at all; the lines after it go nowhere.
+    for (const output of [process.stdout, process.stderr]) {
+      output.on('error', () => {
+        onSignal('SIGHUP');
+      });
+    }
     const volumeDeps = { kind, log, save, stop };
     try {
       await withTriagePaused({
