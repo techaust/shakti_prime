@@ -1,5 +1,5 @@
 /* Styles only the quotes pages need. Every selector starts with .quotes- */
-.quotes-ph{display:none}
+.quotes-ph,.quotes-list .two.quotes-ph,.quotes-items .two.quotes-ph{display:none}
 .quotes-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .quotes-total{font-size:18px}
 .quotes-big{font:600 26px/32px Inter,system-ui,sans-serif;letter-spacing:-.022em}
@@ -66,7 +66,7 @@
 .quotes-tax summary{display:inline-flex;align-items:center;gap:6px;color:var(--accent-text);font-weight:500;cursor:pointer;list-style:none;min-height:36px}
 .quotes-tax summary::-webkit-details-marker{display:none}
 .quotes-tax[open] summary .i{transform:rotate(90deg)}
-.quotes-log li{display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+.quotes-log li{display:grid;grid-template-columns:152px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
 /* a price list and prices */
 .quotes-cell{width:170px}
 .quotes-cell .inp{width:150px}
@@ -93,6 +93,10 @@
 .quotes-list .two.quotes-ph,.quotes-items .two.quotes-ph{display:block}
 /* the whole card opens the record */
 .quotes-list tr{position:relative}
+.quotes-list td.wide{order:2}
+.quotes-row .chip{flex:none;white-space:nowrap}
+.quotes-scheme{flex-wrap:wrap}
+.quotes-scheme .chip{white-space:nowrap}
 .quotes-list td:first-child a::after{content:"";position:absolute;inset:0}
 .quotes-list tbody tr[hidden]{display:none}
 .quotes-list .quotes-act button{position:relative;margin-top:8px;width:100%}
