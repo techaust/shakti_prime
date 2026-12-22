@@ -10581,7 +10581,8 @@
         "no_check_out": "No check-out",
         "regularised": "Corrected",
         "outside_geofence": "Away from the office",
-        "worked_on_day_off": "Worked on a day off"
+        "worked_on_day_off": "Worked on a day off",
+        "no_place": "No place was sent"
       },
       "requestState": {
         "requested": "Waiting for a decision",

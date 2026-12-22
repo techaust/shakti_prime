@@ -136,9 +136,10 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     await expect(his).toContainText('No place was sent');
     await expect(his).not.toContainText('metre');
     await expect(lead.getByRole('button', { name: /photo/ })).toHaveCount(0);
-    await expect(
-      rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`),
-    ).toBeVisible();
+    // And so says his day, where nobody knows that he was away.
+    const hisDay = rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`);
+    await expect(hisDay).toContainText('No place was sent');
+    await expect(hisDay).not.toContainText('Away from the office');
     if (!retry) {
       await expect(request).toContainText(word);
       await expect(hers).toContainText('850 metres');

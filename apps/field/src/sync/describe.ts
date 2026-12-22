@@ -90,6 +90,12 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   expense_project_missing: 'conflicts.refused.expense_project_missing',
 };
 
+/** A change refused to a claim the office has: the claim is still in My expenses, to open again. */
+const CLAIM_CHANGE_REFUSALS: Readonly<Record<string, MessageKey>> = {
+  expense_receipt_missing: 'conflicts.refused.expense_change_receipt_missing',
+  expense_project_missing: 'conflicts.refused.expense_change_project_missing',
+};
+
 const STATES: Readonly<Record<string, MessageKey>> = {
   open: 'conflicts.states.open',
   done: 'conflicts.states.done',
@@ -222,7 +228,11 @@ export function describeConflict(item: {
     ? 'conflicts.reasons.step_already_done'
     : item.status === 'conflict'
       ? (REASONS[item.reason ?? ''] ?? 'conflicts.refused.other')
-      : (REFUSALS[item.reason ?? ''] ?? 'conflicts.refused.other');
+      : ((item.name === 'finance.expense.claim.update'
+          ? CLAIM_CHANGE_REFUSALS[item.reason ?? '']
+          : undefined) ??
+        REFUSALS[item.reason ?? ''] ??
+        'conflicts.refused.other');
   const rows: ConflictView['rows'] = [];
   const server = item.server;
   if (item.status === 'conflict' && item.name === 'projects.milestone.complete' && !alreadyDone) {

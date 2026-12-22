@@ -184,6 +184,14 @@ describe('readMyAttendanceMonth', () => {
       status: 'waiting_review',
       marks: ['outside_geofence'],
     });
+    // The engineer's phone sent no place: the day says that, not that they were away.
+    const unplaced = await read(report.principal, (ctx) =>
+      readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
+    );
+    expect(unplaced.days.find((d) => d.date === '2026-10-08')).toMatchObject({
+      status: 'waiting_review',
+      marks: ['no_place'],
+    });
     expect(day('2026-10-11')?.status).toBe('weekly_off');
     expect(month.totals).toMatchObject({ late: 1, waitingReview: 1 });
     expect(month.totals?.present).toBeGreaterThanOrEqual(2);

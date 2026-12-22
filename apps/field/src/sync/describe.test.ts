@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { describeConflict } from './describe';
 
 // What the Conflicts screen shows of a site edit the office kept fields of (ADR 0012): the kept
@@ -88,15 +89,25 @@ describe('a check-in or a claim the office refused', () => {
         why: 'conflicts.refused.attendance_visit_missing',
       });
     }
-    for (const [name, title] of [
-      ['finance.expense.claim.create', 'saveClaim'],
-      ['finance.expense.claim.update', 'saveClaim'],
-      ['finance.expense.claim.submit', 'sendClaim'],
+    for (const [name, title, why] of [
+      ['finance.expense.claim.create', 'saveClaim', 'expense_receipt_missing'],
+      ['finance.expense.claim.update', 'saveClaim', 'expense_change_receipt_missing'],
+      ['finance.expense.claim.submit', 'sendClaim', 'expense_receipt_missing'],
     ] as const) {
       expect(refused(name, {}, 'expense_receipt_missing')).toMatchObject({
         title: `conflicts.commands.${title}`,
-        why: 'conflicts.refused.expense_receipt_missing',
+        why: `conflicts.refused.${why}`,
       });
+    }
+  });
+
+  it('asks only for what the person can still do with the claim', () => {
+    const says = (command: string, reason: string) =>
+      t(refused(`finance.expense.claim.${command}`, {}, reason).why);
+    for (const reason of ['expense_receipt_missing', 'expense_project_missing']) {
+      // A new claim is gone once it is refused; one the office has is there to open again.
+      expect(says('create', reason)).toContain('Make the claim again');
+      expect(says('update', reason)).toContain('Open the claim in My expenses');
     }
   });
 });

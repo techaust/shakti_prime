@@ -154,8 +154,10 @@
       "own_employee_missing": "You are not on this company's staff list yet, so this was not recorded. Ask HR to add you.",
       "attendance_visit_missing": "This site was not one of your visits, so the check-in was not recorded. Ask your manager to add you to the job.",
       "attendance_selfie_missing": "Your photo for this check-in could not be used, so it was not recorded. Take the photo again and check in.",
-      "expense_receipt_missing": "A receipt photo could not be used, so the claim was not saved. Add the photo again.",
-      "expense_project_missing": "One of the jobs is not one you can claim against, so the claim was not saved. Choose another job, or claim it as office spending."
+      "expense_receipt_missing": "A receipt photo could not be used, so the claim was not saved. Make the claim again with a new photo.",
+      "expense_project_missing": "One of the jobs is not one you can claim against, so the claim was not saved. Make the claim again with another job, or as office spending.",
+      "expense_change_receipt_missing": "A receipt photo could not be used, so your change to this claim was not saved. Open the claim in My expenses and make the change again with a new photo.",
+      "expense_change_project_missing": "One of the jobs is not one you can claim against, so your change to this claim was not saved. Open the claim in My expenses and make the change again with another job, or as office spending."
     },
     "commands": {
       "completeStep": "Step marked done",

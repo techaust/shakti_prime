@@ -50,6 +50,7 @@ export const ATTENDANCE_DAY_MARKS = [
   'regularised',
   'outside_geofence',
   'worked_on_day_off',
+  'no_place',
 ] as const;
 export const AttendanceDayMarkSchema = z.enum(ATTENDANCE_DAY_MARKS);
 export type AttendanceDayMark = z.infer<typeof AttendanceDayMarkSchema>;
