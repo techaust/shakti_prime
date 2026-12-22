@@ -2,12 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { JOURNEY_SERVER_ENV } from '../setup/server-env';
+import { JOURNEY_PARTS, partTestMatch, specFiles } from './parts';
 
-// What ci.yml repeats of the journeys and of the load harness, held to their sources: the time
-// limits that must keep their order, the settings the journeys' server starts with, and the files
-// whose change runs the load harness.
+// What ci.yml repeats of the journeys, the security suite and the load harness, held to their
+// sources: the time limits that must keep their order, the settings the journeys' server starts
+// with, the parts the journeys and the suite are split into, and the files whose change runs the
+// load harness.
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const read = (path: string): string => readFileSync(join(root, path), 'utf8');
@@ -63,6 +65,93 @@ describe('the journeys’ server in CI', () => {
       if (name !== undefined && value !== undefined) given[name] = value;
     }
     expect(given).toMatchObject(JOURNEY_SERVER_ENV);
+  });
+});
+
+describe('the journeys’ parts in CI', () => {
+  const folder = join(root, 'apps/web/e2e');
+  const every = specFiles(folder).map((file) => `${folder}/${file}`.replaceAll('\\', '/'));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  /** The files each project with journeys runs, as playwright.config.ts answers for a part. */
+  async function projects(part: string): Promise<Map<string, unknown>> {
+    vi.resetModules();
+    vi.stubEnv('E2E_PART', part);
+    vi.spyOn(process, 'loadEnvFile').mockImplementation(() => undefined);
+    const { default: config } = await import('../../playwright.config');
+    const journeys = (config.projects ?? []).filter((project) => project.name !== 'setup');
+    return new Map(journeys.map((project) => [project.name ?? '', project.testMatch]));
+  }
+
+  it('together are every spec, and none is in two', () => {
+    const parts = JOURNEY_PARTS.map((part) => partTestMatch(folder, part) ?? []);
+    for (const files of parts) expect(files.length).toBeGreaterThan(20);
+    // Sorted alike, so a file in two parts, or in none, is a difference.
+    expect(parts.flat().sort()).toEqual([...every].sort());
+    expect(new Set(parts.flat()).size).toBe(every.length);
+  });
+
+  it('are what every project runs, and each project runs every part', async () => {
+    const e2e = job('e2e');
+    const listed = (name: string): string[] =>
+      (new RegExp(`^ {8}${name}: \\[(.+)\\]$`, 'm').exec(e2e)?.[1] ?? '').split(', ');
+    expect(listed('part')).toEqual([...JOURNEY_PARTS]);
+    // Nothing is taken out of the matrix, and the step hands its part and project to the runner.
+    expect(e2e).not.toMatch(/^ {8}(?:exclude|include):/m);
+    const run = step(e2e, 'Journeys, axe');
+    expect(run).toContain('E2E_PART: ${{ matrix.part }}');
+    expect(run).toContain('playwright test --project=${{ matrix.project }}\n');
+    for (const part of JOURNEY_PARTS) {
+      const given = await projects(part);
+      expect([...given.keys()]).toEqual(listed('project'));
+      for (const files of given.values()) expect(files).toEqual(partTestMatch(folder, part));
+    }
+  });
+
+  it('are left out where no part is named, and a wrong name stops the run', async () => {
+    for (const files of (await projects('')).values()) expect(files).toBeUndefined();
+    await expect(projects('3')).rejects.toThrow('E2E_PART is "3"');
+  });
+});
+
+describe('the security suite’s parts in CI', () => {
+  const parts = job('security-part');
+  const judge = job('security');
+
+  it('are every workspace that has a security suite, once each', () => {
+    const workspaces = ['apps', 'packages']
+      .flatMap((folder) =>
+        readdirSync(join(root, folder)).map((name) => `${folder}/${name}/package.json`),
+      )
+      .filter((path) => existsSync(join(root, path)))
+      .map((path) => JSON.parse(read(path)) as { name: string; scripts?: Record<string, string> })
+      .filter((manifest) => manifest.scripts?.['test:security'] !== undefined)
+      .map((manifest) => manifest.name);
+    const run = [...parts.matchAll(/^ {12}workspace: '?([^'\n]+)'?$/gm)].map((m) => m[1]);
+    expect(run).toHaveLength(3);
+    expect([...run].sort()).toEqual([...workspaces].sort());
+    expect(parts).toContain('run: pnpm test:security --filter=${{ matrix.workspace }}');
+    expect(parts).toContain('run: pnpm db:verify');
+    expect(parts).not.toContain('continue-on-error');
+  });
+
+  it('are judged by the check the ruleset names, which passes only when all succeeded', () => {
+    expect(judge).toContain('\n    name: Security suite (real Postgres)\n');
+    expect(CI.match(/name: Security suite \(real Postgres\)$/gm)).toHaveLength(1);
+    expect(judge).toContain('\n    needs: [changes, security-part]\n');
+    // Run whatever became of the parts; only documents alone, which have no parts, leave it out.
+    expect(judge).toContain("\n    if: always() && needs.changes.outputs.code != 'false'\n");
+    expect(judge).toContain('PARTS: ${{ needs.security-part.result }}');
+    const script = (judge.split('        run: |\n')[1] ?? '').replaceAll(/^ {10}/gm, '');
+    const exit = (result: string): number | null =>
+      spawnSync('bash', ['-e', '-c', script], { env: { ...process.env, PARTS: result } }).status;
+    expect(exit('success')).toBe(0);
+    for (const result of ['failure', 'cancelled', 'skipped', '']) expect(exit(result)).toBe(1);
   });
 });
 
