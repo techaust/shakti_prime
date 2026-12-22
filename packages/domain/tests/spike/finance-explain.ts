@@ -2,29 +2,31 @@
 // docs/04-architecture-appendix/finance.md):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/finance-explain.ts`.
 // Fills the local database with a year of company 1's orders at the group's scale: 10,000 made-up
-// customers and dealers (accounts named `FEX/`), 30,000 confirmed orders on them with two payment
-// milestones each, a quarter of the orders due or part paid over the last 120 days; and 5,000
-// vouchers waiting in the review queue beside 60,000 linked ones. First it times FN6's pure
-// roll-up over 1,000 generated jobs; then it prints `EXPLAIN (ANALYZE, BUFFERS)` of every
-// statement of the ageing view (`readAgeing`) as Accounts of company 1 and as the Executive, on
-// app_user and on app_reader, and of the review queue's first page (`listReconQueue`) as Accounts
-// on both pools, with each read's times over 20 runs (p50, p95, longest) against NFR-01's 300 ms,
+// customers and dealers (accounts named `FEX/`), 30,000 confirmed orders on them, a dealer's with
+// no lead and every other one from its own lead (`seedOrders()`), with two payment milestones each,
+// a quarter of the orders due or part paid over the last 120 days; and 5,000 vouchers waiting in the
+// review queue beside 60,000 linked ones. First it times FN6's pure roll-up over 1,000 generated
+// jobs; then it prints `EXPLAIN (ANALYZE, BUFFERS)` of every statement of the ageing view
+// (`readAgeing`) as Accounts of company 1 and as the Executive, on app_user and on app_reader, and
+// on app_reader as a Sales Lead (their team's) and a Lead Converter (their own), of one order's
+// milestones as Accounts (a set worked out for a statement must not slow the read of one order),
+// and of the review queue's first page (`listReconQueue`) as Accounts on both pools, with each
+// read's times over 20 runs (p50, p95, longest) against NFR-01's 300 ms,
 // and last the plan of the Phase 5 alert's count (`app.finance_alert_counts()`). Removes what it
 // made at the end. Local database only (prepareDatabase refuses any other host). Not part of CI.
 import type { Principal } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
-import { withRequestContext } from '@shakti/db';
 import {
   asMigrator,
   closeDb,
   createTestPrincipal,
   prepareDatabase,
   principalFor,
-  tierId,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { rollupJobCost, rollupJobCosts, type GroupedJob } from '../../src/finance/job-cost';
 import { readAgeing } from '../../src/queries/finance/ageing';
 import { listReconQueue } from '../../src/queries/finance/reconciliation';
+import { removeLeads, RUNS, seedOrders, seedOwners, timed } from './finance-volume';
 import { explainQuery } from './job-costs-explain';
 
 const ACCOUNTS = 10_000;
@@ -32,7 +34,6 @@ const DEALERS = 2_000;
 const ORDERS = 30_000;
 const WAITING = 5_000;
 const LINKED = 60_000;
-const RUNS = 20;
 const MARK = 'FEX/';
 
 async function remove(): Promise<void> {
@@ -42,6 +43,7 @@ async function remove(): Promise<void> {
       const orders = tx`select id from sales_orders where so_no like ${`${MARK}%`}`;
       await tx`delete from payment_milestones where sales_order_id in (${orders})`;
       await tx`delete from sales_orders where so_no like ${`${MARK}%`}`;
+      await removeLeads(tx, MARK);
       await tx`delete from tally_vouchers where voucher_no like ${`${MARK}%`}`;
       await tx`delete from tally_connectors where name like ${`${MARK}%`}`;
       await tx`delete from principals where display_name like ${`${MARK}%`} and kind = 'system'`;
@@ -52,7 +54,7 @@ async function remove(): Promise<void> {
   );
 }
 
-async function seed(by: string): Promise<void> {
+async function seed(by: string, owners: readonly Principal[]): Promise<void> {
   await remove();
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -62,26 +64,17 @@ async function seed(by: string): Promise<void> {
         select app.uuid_v7(), case when g <= ${DEALERS} then 'dealer' else 'farm' end,
                ${MARK} || g, ${by}
           from generate_series(1, ${ACCOUNTS}::int) g`;
-      await tx`
-        insert into account_entities (id, account_id, entity_id, owner_id, created_by)
-        select app.uuid_v7(), a.id, 1, ${by}, ${by} from accounts a where a.name like ${`${MARK}%`}`;
       // Each order on one of the accounts in turn, confirmed over the last year.
-      await tx`
-        with a as (
-          select id, type, row_number() over (order by id) as n
-            from accounts where name like ${`${MARK}%`}
-        )
-        insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
-                                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
-                                  igst, tax_total, round_off, grand_total, confirmed_at,
-                                  confirmed_by, created_by, created_at)
-        select app.uuid_v7(), 1, ${MARK} || g, '2026-27', a.id, a.type,
-               case when a.type = 'dealer' then ${tierId('dealer')}::uuid else ${tierId('retail')}::uuid end,
-               '08', 'intra', 'confirmed', 10000, 0, 0, 0, 0, 0, 10000,
-               now() - make_interval(mins => (g * 17)::int), ${by}, ${by},
-               now() - make_interval(mins => (g * 17)::int)
-          from generate_series(1, ${ORDERS}::int) g
-          join a on a.n = 1 + (g % ${ACCOUNTS})`;
+      await seedOrders(tx, {
+        entityId: 1,
+        accounts: MARK,
+        prefix: MARK,
+        orders: ORDERS,
+        beforeDays: 0,
+        everyMinutes: 17,
+        owners,
+        by,
+      });
       // Two milestones an order: the advance paid; the balance due or part paid on a quarter of
       // them, falling due over the last 120 days, and not yet due on the rest.
       await tx`
@@ -128,30 +121,9 @@ async function seed(by: string): Promise<void> {
                ${`${MARK}L/`} || g, (now() - make_interval(days => (g % 365)::int))::date,
                'Party ' || (g % 900), 1180, false, false, '{}'::jsonb, 'linked', now(), now(), now()
           from generate_series(1, ${LINKED}::int) g`;
-      await tx`analyze accounts, account_entities, sales_orders, payment_milestones, tally_vouchers`;
+      await tx`analyze accounts, account_entities, opportunities, quotes, sales_orders,
+                       payment_milestones, tally_vouchers`;
     }),
-  );
-}
-
-/** Each read's times over `RUNS` runs, in milliseconds: p50, p95 and the longest. */
-async function timed(
-  label: string,
-  who: Principal,
-  reader: boolean,
-  query: (ctx: RequestContext) => Promise<unknown>,
-): Promise<void> {
-  const times: number[] = [];
-  for (let i = 0; i < RUNS; i += 1) {
-    const started = performance.now();
-    await withRequestContext(who, {}, (ctx) => query(ctx), { reader });
-    times.push(performance.now() - started);
-  }
-  times.sort((a, b) => a - b);
-  const at = (p: number) => times[Math.min(times.length - 1, Math.ceil(p * times.length) - 1)] ?? 0;
-  process.stdout.write(
-    `\n=== ${label} (${reader ? 'app_reader' : 'app_user'}): ${String(RUNS)} runs, ` +
-      `p50 ${at(0.5).toFixed(1)} ms, p95 ${at(0.95).toFixed(1)} ms, ` +
-      `longest ${(times.at(-1) ?? 0).toFixed(1)} ms ===\n`,
   );
 }
 
@@ -205,7 +177,11 @@ async function main(): Promise<void> {
   const exec = principalFor('executive', [1], {
     id: (await createTestPrincipal('executive', [1])).id,
   });
-  await seed(accountsRow.id);
+  const owners = await seedOwners(1, 4);
+  await seed(accountsRow.id, owners);
+  const [caller] = owners;
+  if (caller === undefined) throw new Error('no owners');
+  const lead = principalFor('sales_team_lead', [1], { teamId: caller.teamId });
   const [counts] = await asMigrator(
     (m) => m<{ orders: number; milestones: number; open: number; waiting: number }[]>`
       select (select count(*)::int from sales_orders where entity_id = 1) as orders,
@@ -215,11 +191,21 @@ async function main(): Promise<void> {
              (select count(*)::int from tally_vouchers
                where entity_id = 1 and state in ('unlinked', 'tombstoned')) as waiting`,
   );
+  const [one] = await asMigrator(
+    (m) => m<{ id: string }[]>`select id from sales_orders where so_no = ${`${MARK}77`}`,
+  );
+  const oneOrder = one?.id ?? '';
   process.stdout.write(`\nrows of company 1: ${JSON.stringify(counts)}\n`);
   for (const reader of [false, true]) {
     for (const [name, who] of [
       ['Accounts', accounts],
       ['the Executive', exec],
+      ...(reader
+        ? ([
+            ['a Sales Lead', lead],
+            ['a Lead Converter', caller],
+          ] as const)
+        : []),
     ] as const) {
       await explainQuery(`the ageing view as ${name}`, who, reader, (ctx) =>
         readAgeing(ctx, { entityId: 1 }),
@@ -228,6 +214,11 @@ async function main(): Promise<void> {
         readAgeing(ctx, { entityId: 1 }),
       );
     }
+    const orderMilestones = (ctx: Parameters<typeof readAgeing>[0]) =>
+      ctx.tx.execute(sql`select id, state from payment_milestones
+                          where sales_order_id = ${oneOrder} order by seq`);
+    await explainQuery("one order's milestones as Accounts", accounts, reader, orderMilestones);
+    await timed("one order's milestones as Accounts", accounts, reader, orderMilestones);
     await explainQuery('the review queue, first page, as Accounts', accounts, reader, (ctx) =>
       listReconQueue(ctx, { entityId: 1 }),
     );
