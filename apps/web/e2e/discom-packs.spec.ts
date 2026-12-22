@@ -68,6 +68,13 @@ test.describe('as the Project Manager, the feasibility approval’s packs', () =
     const gate = feasibility(page);
     await expect(gate.getByText('No pack has been prepared for this approval yet.')).toBeVisible();
 
+    // What the pack lacks is said before it is made, by the screen each detail is recorded on; it can
+    // be prepared all the same.
+    const lacks = gate.getByRole('note');
+    await expect(lacks).toContainText('This pack will print without these details');
+    await expect(lacks).toContainText("On the customer's page: Address");
+    await expect(lacks).toContainText('On the order: Solar panels, Inverter and Mounting structure.');
+
     // Prepared by hand before the gate is sent.
     await (await hydrated(gate.getByRole('button', { name: 'Prepare the pack' }))).click();
     await expect(page.getByText('The pack is being prepared.')).toBeVisible();
