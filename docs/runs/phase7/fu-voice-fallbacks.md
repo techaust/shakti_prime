@@ -5,9 +5,9 @@
 | Branch | `fix/fu-voice-fallbacks` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 15, Opus 5.6 at high (lanes 455 and 502) |
+| State | early check: points 3 and 4 without their screens |
+| Next step | the lead reads the diff, then a lane with the note "continue" |
 
 ## Brief
 When live voice, speech or transcription fails, the screen blames the network or says nothing. Read the V1, V2, VC1 and A2 run files and INCIDENTS §17 and §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -40,5 +40,52 @@ When live voice, speech or transcription fails, the screen blames the network or
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 22-12-2026, seat 15: early check (lanes 455 and 502)
+Built: the schema, migrations, commands, queries and worker of points 3 and 4, with their tests. Nothing on a screen yet except labels in the Activity log.
+
+**The points against the code as it was:** neither was built already. No switch stopped voice (only the per-person caps), voice cost was only on `voice_sessions`, and a skipped or failed transcription left no trace on the call.
+
+**Point 3, voice spend and the stop switch**
+- `voice.stop.set` (`packages/domain/src/commands/voice/stop.ts`; `admin.flags.write`, for people only, in a request for every company) sets the group's `feature_flags` row `voice.stopped`, and is audited once as itself.
+- `app.voice_session_open()` reads the switch in each start's own transaction, before it writes or ends anything, and answers `stopped`; `voice.session.start` refuses with `voice_stopped`. A running talk is untouched. If the switch cannot be read, the statement fails and nothing starts.
+- `app.voice_spend()` gives sums only, to the holders of either agent control. `readVoiceSpend` feeds `readAgentSpend` (`aiSpend.voice` in Integration health's data) and `loadAgentSettings` (`voice`, with `stopped`).
+
+**Point 4, a failed transcription**
+- `provider_calls` has `transcript_failure`, `transcript_failed_at` and `transcript_requested_at`. The failure is one of eight codes, never the vendor's words.
+- `calls.transcript.record_failure` (the platform's) is written by the summary worker (`summarise-call.ts`); attaching a transcript clears it.
+- `calls.transcript.retry` (`crm.lead.read` over the call's lead, for people only) clears the failure and emits `calls.transcript.requested`, which the same worker handles under the same switch, coverage and caps. It is refused when the recording itself is the cause (`too_long`, `not_wav`, `recording_gone`).
+- `callTranscriptStates` reads the state for a page of calls. It is not wired to the timeline yet.
+- `CALL_TRANSCRIBE` is unchanged: off by default.
+
+**Migrations:** `0414_fu_voice_fallbacks` (generated) and `0415_fu_voice_fallbacks_rls` (custom). The second redefines `app.voice_session_open()` and `app.attach_call_transcript()`; check both against `main`'s latest when renumbering.
+
+**Tests added:** `voice-stop-spend.test.ts` and `transcript-failures.test.ts` (7) in db; `voice-stop.test.ts` in domain, a block in `copilot-runs.test.ts` (failures and the retry), entries in the reader-parity, refusal, grants, enum, Phase 4 sweep and privacy lists; one case in web's `voice/handlers.test.ts`, and lines in the copilot worker and Integration health tests.
+
+**Checks**
+CHECKS_PENDING
+
+**Plans** (`EXPLAIN (ANALYZE, BUFFERS)`, local, the definer's query as its owner)
+- Voice spend, with 8,000 sessions added in a transaction rolled back: index scan on `voice_sessions_started_idx`, 660 rows of the month, 0.63 ms.
+- The switch: sequential scan of `feature_flags` (9 rows), 0.02 ms.
+- Transcript states, 200 calls of a 214-row table: sequential scan, 0.75 ms. This shows nothing about a large table; the read is by primary key and I have not measured it at size.
+
+**Assumptions**
+- The switch reuses `feature_flags` instead of a new table. Never set means not stopped. The generic `admin.flag.set` can set the same key, under the same permission; the field app's `/me` lists the flag with the others.
+- Only Executives hold `admin.flags.write`, so a General Manager sees the switch and cannot set it.
+- Voice spend stands beside the agents' totals, not in them. A talk across several companies is left out when the viewer is narrowed to one.
+- With the speech switch or the Co-pilot off, an ordinary call records no failure; a person's try-again always records what stopped it.
+- An error that the queue delivers again shows as failed until a delivery succeeds.
+
+**Uncertain**
+- Nothing claims the call while a transcription runs, so an automatic redelivery and a person's try-again at the same moment could each pay for one; only one transcript is kept. The try-again itself works once per failure.
+- A database error while the worker first reads a call could mark a call outside the coverage as failed (`service_unavailable`). I did not test this.
+- `calls.transcript.requested` needs its QStash URL group (`evt-calls.transcript.requested`) once hosting exists; the publisher makes it on first use.
+
+**Left for the lead:** `check-doc-links.py` names this run file as linked from nowhere (`docs/runs/phase7/readme.md` on the branch predates `main`'s line for the push). I did not change that file.
+
+**Skills loaded:** `add-command`.
+
+**Not started:** points 1 and 2; the screens and server actions of 3 and 4; the journeys; INCIDENTS §17 and §18. Point 2 may meet a stop trigger, because the voice agent's sentences live in files this slice may not touch.
 
 ## Review
