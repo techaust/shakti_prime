@@ -29,9 +29,9 @@ import {
   closeDb,
   definerShapes,
   definersNaming,
+  didNothing,
   entityMatrixFixture,
   forbiddenFields,
-  isNothing,
   observeTables,
   ownProject,
   principalFor,
@@ -835,13 +835,13 @@ function controlPrincipal(by: string): Principal {
 }
 
 /**
- * A call that is no answer: refused for a missing permission or company (`REFUSED`), or for a
+ * A call that is no answer and wrote nothing: refused for a missing permission or company (`REFUSED`), or for a
  * reason its rule names; any other error is a problem, since the definer's check may not have been
  * reached.
  */
 const refusedOrNothing = (rule: DefinerRule, outcome: SweepOutcome): boolean =>
   outcome.kind === 'answered'
-    ? isNothing(outcome.answer)
+    ? didNothing(outcome)
     : outcome.code === REFUSED || rule.refusals?.[outcome.code] !== undefined;
 
 describe('every definer naming a Phase 4 table refuses or answers nothing to whoever may not read', () => {

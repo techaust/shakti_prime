@@ -1193,35 +1193,43 @@ const call = (
  * The definers whose record the fixture does not hold in the state they take: the refusal past the
  * guard that shows a principal their rule names was let through, by its SQLSTATE and message.
  */
-const PAST_GUARD: Readonly<Record<string, { code: string; message: RegExp }>> = {
-  'app.expense_claim_cost_entries(uuid)': {
-    code: '42501',
-    message: /only an approved claim of the company is costed/,
-  },
-  'app.incentive_cancel(jsonb)': {
-    code: '23514',
-    message: /only a partner's accrual a credit note settled/,
-  },
-  'app.recon_link(jsonb)': { code: '23514', message: /the order is not open/ },
-  'app.recon_order_state(uuid,text,text)': {
-    code: '23514',
-    message: /the order does not move that way/,
-  },
-  'app.recon_undo(jsonb)': { code: '23514', message: /every payment of the link is undone, once/ },
-  'app.record_order_milestones(uuid,uuid,jsonb)': {
-    code: '23514',
-    message: /milestones are planned for a confirmed order/,
-  },
+const PAST_GUARD: Readonly<Record<string, readonly { code: string; message: RegExp }[]>> = {
+  'app.expense_claim_cost_entries(uuid)': [
+    {
+      code: '42501',
+      message: /only an approved claim of the company is costed/,
+    },
+  ],
+  'app.incentive_cancel(jsonb)': [
+    {
+      code: '23514',
+      message: /only a partner's accrual a credit note settled/,
+    },
+  ],
+  'app.recon_link(jsonb)': [
+    { code: '23514', message: /the order is not open/ },
+    // The platform, which links by a match and never by hand.
+    { code: '40001', message: /a person links a voucher waiting in the review queue/ },
+  ],
+  'app.recon_order_state(uuid,text,text)': [
+    {
+      code: '23514',
+      message: /the order does not move that way/,
+    },
+  ],
+  'app.recon_undo(jsonb)': [
+    { code: '23514', message: /every payment of the link is undone, once/ },
+  ],
+  'app.record_order_milestones(uuid,uuid,jsonb)': [
+    {
+      code: '23514',
+      message: /milestones are planned for a confirmed order/,
+    },
+  ],
 };
-const isPastGuard = (fn: string, outcome: SweepOutcome): boolean => {
-  const past = PAST_GUARD[fn];
-  return (
-    past !== undefined &&
-    outcome.kind === 'error' &&
-    outcome.code === past.code &&
-    past.message.test(outcome.message)
-  );
-};
+const isPastGuard = (fn: string, outcome: SweepOutcome): boolean =>
+  outcome.kind === 'error' &&
+  (PAST_GUARD[fn] ?? []).some((p) => outcome.code === p.code && p.message.test(outcome.message));
 
 /**
  * Refused for the grant or the company (`42501`), or answered nothing and wrote nothing. Any other
