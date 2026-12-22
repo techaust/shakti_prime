@@ -23,6 +23,7 @@ while :; do
     while read -r sha subject; do
       if [ "$subject" = "$done_when" ] && [ "$(git log --format=%s "$sha..$ref" | grep -cxF -- "$subject")" = 0 ]; then
         say "done $lane" "DONE seat $seat lane $lane $branch $sha $subject"
+        say "$branch $sha" "" >/dev/null # a lane that goes on keeps its old report quiet
       else
         case "$subject" in report:*) say "$branch $sha" "REPORT $branch $sha $subject" ;; esac
       fi
