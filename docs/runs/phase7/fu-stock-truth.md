@@ -5,9 +5,9 @@
 | Branch | `fix/fu-stock-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock changes, dispatch gates, purchase approval |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC |
+| State | early check reported (points 1, 2 and 3) |
+| Next step | the lead reads the early check, then a new lane builds points 4 to 10 |
 
 ## Brief
 Actions that change stock or commit money too easily, and lists that lose their oldest rows. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-inventory:docs/14-reviews/2026-12-ux-audit/inventory.md`, `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -50,5 +50,81 @@ Actions that change stock or commit money too easily, and lists that lose their 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026 (22-12-2026 UTC), seat 8: early check, points 1, 2 and 3
+
+Built in the worktree `fix/fu-stock-truth` on a seat's VM. No migration, no new permission; the gate, the ledger and the definers are untouched. Skills loaded: `vercel-react-best-practices`, `web-design-guidelines` (its rules are fetched from a site outside the registries, so they were not read; the journeys' accessibility checks stand in for them).
+
+**Two checks are not clean on this database, and need one run each on a fresh one** (see Checks): the web security suite has one failure, `sync.test.ts`, and the journeys have not run in one pass on a fresh seed.
+
+**1. The oldest dispatch and return can be reached.**
+- `listDispatches()`: to pick, ready and in transit read oldest first; delivered today stays newest first. `listReturns()`: open reads oldest first; done and cancelled stay newest first. The keyset cursor is unchanged, on `(created_at, id)` to the microsecond.
+- Both answers carry `waiting`: how many the section holds, on the first page of a section that is work to do, null otherwise.
+- `components/dispatch/dispatch-list.tsx` and `components/returns/return-list.tsx` show that number and Load more. The first page's table still comes from the server; the client's table is loaded with the first Load more, which keeps both pages inside their 200 kB.
+
+**2. Send off and Mark ready are offered only when they can be done.**
+- `packages/domain/src/stock/departure-holds.ts` runs the dispatch machine's own `depart` guard again and again, settling one refusal at a time, so the sheet's list is the gate's own answer and no second copy of the rule.
+- `readDispatchHolds()` gives a holder of `inventory.dispatch.write` the facts the command reads, and any other reader only the holds they may know (the payment needs `finance.read`). It answers reasons only: no amount, lender or reference.
+- `components/dispatch/dispatch-waits.tsx` names each thing missing and who records it. Send off is not shown until nothing is missing; Mark ready is not shown until something is picked, and the sheet says to pick first.
+
+**3. Post count asks first; a count not started can be cancelled.**
+- Post count opens a dialog with the number of lines that change stock, Keep checking and Post count.
+- The counts list offers Cancel count on a count not yet started, to the holder of `inventory.stock.adjust`; the dialog is the review's own, moved to `cancel-count-dialog.tsx`. The command already allowed it.
+
+**Tests added:** `departure-holds.test.ts` 5; `dispatch-holds.test.ts` 5; `dispatch-return-lists.test.ts` 7; `screens/dispatch.test.ts` 3; `dispatch-list.test.tsx` 5; `return-list.test.tsx` 2; `stock-counts.test.ts` 1 more; two journeys (a count cancelled from the list; the oldest return reached). `reader-parity` and the Phase 3 isolation sweep cover the new query.
+
+**Tests changed because the behaviour changed:** `phase3-cursors.test.ts` (oldest first); `commands/dispatch.test.ts` and `commands/returns.test.ts` (the newest row is now on the last page); `dispatch.spec.ts` and `dispatch-gates.spec.ts` (they pressed Send off to read the refusal in the dialog; they now expect the named hold and no Send off, and the command's refusals stay tested in the domain suites); `stock-counts.spec.ts` (the dialog, and a double press posting once).
+
+**Failing before the fix:** with the old queries put back, 6 of the 11 cases in `dispatch-return-lists` and `phase3-cursors` fail. Points 2 and 3 were not run against the old screens: their tests name a query, components and dialogs that did not exist.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 tasks |
+| `pnpm lint` (whole repository) | clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| `pnpm test` | all packages pass: domain 4,257, web 1,758 (1 skipped), contracts 377, db 208 |
+| `pnpm build`, `js-budget` | pass; `/inventory/dispatch` and `/inventory/returns` 199.2 of 200 kB, `/inventory/counts` 246.7 of 247, no limit changed |
+| `db:docs`, `machines:docs` | nothing to change |
+| `test:security`, db | 3,554 of 3,554 |
+| `test:security`, domain | 2,752 of 2,754, then the failing file 12 of 12 (below) |
+| `test:security`, web | **749 passed, 1 failed**, 3 skipped (below) |
+| Journeys, screenshots not compared | every case of the four specs passed in the three projects but one, in several runs (below) |
+| `check-doc-links.py` | 1: this run file is linked from no document, as before this slice |
+
+- **The security suite ran after the journeys' seed, on a database it shares with them, and three of its files met the seed's rows.**
+  - db `alert-counts`: the seed's AI Copilot setting of company 3. I deleted that row and the db suite passed whole.
+  - domain `attendance-review`: the seed's company holiday on 06-10-2026. I deleted the seed's three holidays and reran that file alone, not the domain suite.
+  - web `sync` "pages a round": it gives up after 99 pages of 3, and company 2 now has 335 records to send, 317 of them reference data. **It still fails here**; I changed nothing in it. I expect it to pass on a fresh database, but have not seen it do so.
+- **The journeys were not one run on a fresh seed.** The first run compared screenshots with the host's fonts and stopped at them, which used up the orders. I then cancelled those runs' dispatches with the cancel command, deleted the cancelled ones of `dispatch.spec` from this local database, and ran `dispatch` and `dispatch-gates` (49 passed), `returns` without its first case, and `stock-counts` with `inventory-home` after a new seed (46 passed). The first case of `returns.spec` ("records a customer return") reached its screenshot in the first run and has not been seen to its end: its serials were used up by then. The first run also found the new Cancel count button named by other words than it shows, which I fixed.
+- **Load more on the dispatch list** has no journey of its own, since 51 dispatches waiting in company 1 would disturb the others. I checked it with a throwaway one (120 rows, light and phone: every row once, a double press adding one page, the keyboard staying on the button), then removed the rows and the file.
+- **Linux baselines to remake:** `dispatch-list`, `dispatch-gates-loan` and `dispatch-gates-panels`.
+
+**`EXPLAIN (ANALYZE)`** under row security, as an Inventory Manager (`dispatch-explain.ts`, 3,000 to pick; `returns-explain.ts`, 15,000 returns in the company, 750 open, now seeded with a long closed history):
+
+| Read | Time | Index |
+|---|---|---|
+| To pick, first page | 18.3 ms | `dispatches_entity_state_idx` |
+| To pick, the count | 2.7 ms | the same |
+| To pick, next page | 13.9 ms | the same, on the cursor |
+| Open returns, first page | 5.7 ms | `stock_returns_entity_kind_state_idx` |
+| Open returns, the count | 0.5 ms | the same, index only |
+| Open returns, next page | 4.4 ms | the same |
+
+The open returns first read every return of the company (9.9 ms); naming both kinds in the query lets it use the index, with no migration.
+
+**Assumptions**
+- Send off is left out while something is missing, not shown as a lesser button: the brief's headline says "offered only when it can be done".
+- If the holds cannot be read, Send off stays, since its command checks the gate.
+- The vehicle is judged by the one on the latest e-way bill, as the gate does; a different vehicle typed at Send off is still refused there.
+- A count is cancelled from the list, not from the counting screen, which has 0.5 kB left; the brief allows either.
+- "This cannot be undone" stands in the Post dialog because movements are append-only.
+- A payment is recorded by Accounts and waived by an Executive, as the present refusal says; a loan by whoever looks after the customer (`crm.account.write`).
+
+**For the lead**
+- The comment in `dispatch-gates.tsx` ("Send off stays offered") is now untrue; that file is `fu-sales-truth`'s, so it is unchanged.
+- The sheet now says a loan or panel hold twice, in "What it waits for" and in "Checks before it leaves" below it. Joining them needs that file or a new layout.
+- `tools/copy-lint/copy-lint.config.json` has two more button names, `keepChecking` and `cancelCount`.
 
 ## Review
