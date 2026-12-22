@@ -232,14 +232,15 @@ Built points 1 to 7 on `feat/sr1-sessions-lockout` over `main` f503ad01, as the 
 - 415 cases: `tests/files.test.ts` 1, `tests/attendance-expenses.test.ts` 1, `tests/tally-connector.test.ts` 1 (three routes), `tests/ask-route.test.ts` 1, `tests/voice-recording.test.ts` 1 (two routes), `tests/integration-health.test.ts` (its text/plain case now expects 415), `src/voice/handlers.test.ts` 2, `src/voice/command.test.ts` 1, `src/realtime/handlers.test.ts` 1; `src/json-routes.test.ts` 2.
 - `apps/web/src/auth/mail-copy.test.ts` 1; `packages/db/tests/security/mobile-devices.test.ts` 1 (the column's grants); `packages/domain/tests/queries/admin-lists.test.ts` 1.
 - `apps/field`: `session.test.ts` 4, `api.test.ts` 1, `screens.test.tsx` 2.
+- `apps/web/tests/realtime-token.test.ts`: its helper sends the browser's JSON body (no case changed).
 
 **Checks run** (all through `tools/integration/heavy.sh`, typechecks with the 4.6 GB heap)
 - Typecheck: `@shakti/contracts`, `@shakti/db`, `@shakti/domain`, `web`, `@shakti/field`: clean.
 - Unit: contracts 32 files, 378 passed; domain 163 files, 4259 passed; web 230 files, 1732 passed, 19 skipped, 4 timed out at 5 s in `release-workflows.test.ts` and `mask-pdf-pages.test.ts` (files this slice does not touch), which passed when run alone (3 files, 55 passed, 1 skipped, with `json-routes.test.ts`); field `src/auth` and `screens.test.tsx` 4 suites, 49 passed.
 - Suites on Postgres 54333 after `pnpm db:migrate` and `db:seed`: the nine web suites this slice touched, 193 cases (5 failures on the first run were the tests' own, fixed; `mobile-auth` and `phase4-sweep` again, 54 passed); `admin-lists` 7 passed; db `mobile-devices` 10 passed.
 - `pnpm copy-lint`: clean. `prettier --check .`: clean. `eslint apps/field`: clean.
-- SECURITY_SUITE_LINE
-- LINT_LINE
+- `pnpm test:security` on 54333 (it migrates and seeds first): db 110 files, 3555 passed; domain 180 files, 2742 passed and 1 timed out at 20 s (`tests/queries/inventory.test.ts`, `listHubs`, which lists every hub with its bins and timed out alone too: the slot's database has aged through many runs, and the slice touches nothing of inventory; a fresh database is the lead's to judge). Turbo stops at a failed workspace, so the web suite ran on its own (`pnpm --filter web test:security`): 70 files, 767 passed, 3 skipped, 3 failed in `tests/realtime-token.test.ts`, whose helper posted with no body and no type and so met the new 415. The helper now sends what the browser's channel sends (`content-type: application/json`, body `{}`, `browserChannelHost`), and the file passed alone (6 passed).
+- Whole-repository `pnpm lint` (final check, through the lock): exit 0; `eslint` of `apps/web/tests/realtime-token.test.ts` after its fix: clean.
 - **`EXPLAIN (ANALYZE)`** of the refresh's read of the phone's row (as `auth_service`, 89 rows, 49 live): the planner seq-scans so small a table (0.04 ms, 4 buffers); with `enable_seqscan = off` it is `Index Scan using mobile_devices_live_device_idx` (Index Cond `device_id`, Filter `revoked_at IS NULL`, 2 buffers) nested with `users_pkey`, under `LockRows`, 0.47 ms. The new column adds no index and no filter.
 
 **Not verified**
