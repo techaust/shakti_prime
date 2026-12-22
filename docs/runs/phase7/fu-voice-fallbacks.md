@@ -60,12 +60,15 @@ Built: the schema, migrations, commands, queries and worker of points 3 and 4, w
 
 **Migrations:** `0414_fu_voice_fallbacks` (generated) and `0415_fu_voice_fallbacks_rls` (custom). The second redefines `app.voice_session_open()` and `app.attach_call_transcript()`; check both against `main`'s latest when renumbering.
 
-**Tests added:** `voice-stop-spend.test.ts` and `transcript-failures.test.ts` (7) in db; `voice-stop.test.ts` in domain, a block in `copilot-runs.test.ts` (failures and the retry), entries (one with its reason, `voice.stop.set` in the reviewed list of `refusal-coverage.test.ts`: the switch names no company) in the reader-parity, refusal, grants, enum, Phase 4 sweep and privacy lists; one case in web's `voice/handlers.test.ts`, and lines in the copilot worker and Integration health tests.
+**Tests added:** `voice-stop-spend.test.ts` (4) and `transcript-failures.test.ts` (7) in db; `voice-stop.test.ts` (4) in domain, a block of 8 in `copilot-runs.test.ts` (failures and the retry), entries (one with its reason, `voice.stop.set` in the reviewed list of `refusal-coverage.test.ts`: the switch names no company) in the reader-parity, refusal, grants, enum, Phase 4 sweep and privacy lists; one case in web's `voice/handlers.test.ts`, and lines in the copilot worker and Integration health tests.
 
 **Checks**
-- Unit tests: contracts 377 passed; web 1,748 passed, 1 skipped. Domain and db each failed one test first (`refusal-coverage.test.ts`: no wrong-company case it could find for the new commands; `data-docs.test.ts`: a stale dictionary). I added the cases and regenerated the dictionary; the reruns are pending.
-- `pnpm test:security` on a fresh database: db 3,565 passed (`fail-closed.test.ts` among them); domain and web are running.
-- `typecheck`, lint: final runs pending.
+- `pnpm test:security` in full on a fresh database: db 3,565, domain 2,754, web 750 passed and 3 skipped (in `phase4-identity.test.ts` and `customer-documents.test.ts`, which this slice does not touch).
+- Unit tests: contracts 377, domain 4,252, db 208, web 1,748 passed and 1 skipped.
+- `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`: passed on the final code. `pnpm db:docs` and `machines:docs` are current.
+- `pnpm build` and `pnpm --filter web js-budget` passed (137 pages within budget) before the last code edit outside tests, one more reason in `API_ERROR_REASONS`; I did not run them again after it.
+- `check-doc-links.py`: one finding, below. No journey was run: no screen changed.
+- Failures on the way, each fixed: the new columns, check and definer were missing from the enum, privacy and Phase 4 sweep lists; the API document named a reason the contracts did not; `refusal-coverage.test.ts` found no wrong-company case for the new commands; the data dictionary was stale. `fail-closed.test.ts` failed only on a used database, where test runs had left agent principals; it passes on a fresh one.
 
 **Plans** (`EXPLAIN (ANALYZE, BUFFERS)`, local, the definer's query as its owner)
 - Voice spend, with 8,000 sessions added in a transaction rolled back: index scan on `voice_sessions_started_idx`, 660 rows of the month, 0.63 ms.
