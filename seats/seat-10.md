@@ -1,12 +1,4 @@
 seat: 10
 max_agents: 2
-updated: 22-12-2026 22:12 UTC
-note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 497
-role: fix
-branch: fix/fu-dev-scripts
-run_file: docs/runs/phase7/fu-dev-scripts.md
-wait_for: none
-done_when: report: fu-dev-scripts fixes
-note: Fix R1 to R7, all of them, each with its test, and R3's five sentences as the review words them; add with names removed to the past invoices on the same page. Also yours, by the lead's word: slice-integration.md §5 step 3 says the renumbering may run again after main moves, and §10's first lesson says the script stops on an edited moved migration. Run it beside your other lane.
+updated: 22-12-2026 22:34 UTC
+note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane. Your first lane is being written; keep waiting.
