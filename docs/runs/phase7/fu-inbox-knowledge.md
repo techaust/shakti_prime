@@ -5,9 +5,9 @@
 | Branch | `fix/fu-inbox-knowledge` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who decides an agent's suggestion, and reading a knowledge file |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 16, Opus 5.6 at high |
+| State | early check reported: points 1 and 2 built |
+| Next step | the lead reads the early check, then a lane for points 3 to 7 |
 
 ## Brief
 The inbox offers work a role may not do, and a knowledge file cannot be read. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-public-knowledge:docs/14-reviews/2026-12-ux-audit/public-knowledge.md`, `git show origin/docs/audit-field-system:docs/14-reviews/2026-12-ux-audit/field-system.md`. **Needs:** nothing unmerged.
@@ -47,5 +47,69 @@ The inbox offers work a role may not do, and a knowledge file cannot be read. Th
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 22-12-2026 (VM clock), seat 16, cloud
+
+Points 1 and 2 are built with their tests. Points 3 to 7 are not started. No migration, no change to any role's permissions, no new package. Skill loaded: `add-command`.
+
+**Not green in one run, please read.** No single full run of `pnpm test:security` passed, and the journeys run failed. My reading of each failure is below; a run on a fresh database is still needed to confirm it.
+
+**Point 1, the inbox holds only what the person may decide**
+- `packages/domain/src/queries/agents/inbox-rights.ts` (new): `decidable()` asks what the approval's guard asks, the permission and scope of the action type's command (`requirements` of `AGENT_ACTION_TYPES`). When the person holds it only at own or team scope, the lead, chat or project must also be in their reach.
+- The list, the top bar's count and the chat's draft line use it. `agents.inbox.reject` and `.dismiss` refuse anything else (`forbidden`). Approving is unchanged.
+- A suggestion that no active person of the company could decide is shown to and counted for an Executive.
+
+**Point 2, a knowledge file can be opened**
+- `knowledge.file.view` (new, people only, `packages/domain/src/commands/knowledge/view-file.ts`) checks company and sensitivity by row security and puts every opening on the Activity log. The action `openKnowledgeFile` then signs the address through `signedAddress()` in `apps/web/src/files/uploads.ts`, which `openFile` now shares.
+- The file's page has a button: a PDF or photo opens in a new tab, a Word file or workbook downloads. The recording's download is now audited too.
+- `openFile` refuses a vault upload, so its address cannot pass the Activity log. The exception is a recording's player, which stays unaudited as before.
+
+**Tests added**
+- `inbox-rights.test.ts` 15 (with the three source files put back as they were, 11 of them failed), `knowledge.test.ts` 6 more, `apps/web/tests/knowledge-files.test.ts` 5, `knowledge-file-screen.test.tsx` 5, and a download step in `knowledge.spec.ts`. Point 2's tests were not run against the old code: the command, the action and the button did not exist there.
+- Existing tests changed: in `agent-inbox.test.ts` the lead is now created by the caller, not the GM, because a caller cannot do a task on a lead that is not theirs; `command-inputs.ts` has an input for the new command.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | passed; `@shakti/domain` again after the last edits |
+| ESLint, zero warnings | clean on `packages/contracts`, `packages/db`, `packages/domain`, `apps/web/src`, `apps/web/tests`, `apps/web/e2e`, folder by folder (a first run over all of them at once ran out of memory and is not counted) |
+| `pnpm format:check` | passed; later edits checked file by file |
+| `pnpm test` | 12 of 12 tasks passed (domain 4,252, web 1,752 and 1 skipped) |
+| `pnpm copy-lint`, `pnpm build`, `js-budget` | passed; `/knowledge/files/[knowledgeFileId]` 202.9 of 204 kB, `/inbox` 210.2 of 211 |
+| `pnpm db:docs`, `machines:docs` | nothing changed against `main` |
+| `check-doc-links.py` | `bad 1`: this run file is linked from no document; that link is the lead's |
+| Security, db | 3,554 passed before the journeys; 1 failed of 3,554 after them |
+| Security, domain | before the journeys 2,753 passed and 10 failed, all in `agent-refusals.test.ts`, which wanted an input for the new command; added, and that file with `knowledge.test.ts` then passed (141). After the journeys 2,755 passed and 8 failed |
+| Security, this slice's four domain files on the final code | 165 passed (`inbox-rights`, `agent-inbox`, `knowledge`, `agent-refusals`), after the journeys |
+| Security, web | 755 passed, 3 skipped (after the journeys) |
+| Journeys, 9 spec names (the filter also took `project-handover`) | 92 passed, 48 failed (16 in each of the three projects), 2 skipped, 9 did not run |
+
+- **The failures after the journeys:** db `alert-counts` meets an `agent_configs` row that already exists. The 8 in domain are `attendance-review` (2, a holiday the journeys seeded), `inventory-home` (1) and `reader-parity` (5, over its 20 seconds). The same 8 fail with `main`'s inbox queries on this database, so they are not this slice's.
+- **The 48 journey failures:** 42 are screenshot comparisons, made here on the VM and not in the Playwright image the baselines come from. Most differ by 1 or 2 % of the picture; `admin-agents` and the Co-pilot report differ in height. I did not look at the pictures or run `main` beside them, so I cannot say none is a real change. The other 6 are `handover.spec.ts:127` and `triage.spec.ts:28`, in each project. In triage the lead went to a person an earlier suite made. In handover the notice did not reach the journey's team lead; the open items of that company sit with suites' people, which fits the same cause. **Handover goes through the Agent Inbox, so run it first on a fresh database.**
+- The three orchestrator journeys that follow the failed screenshot did not run, nor did the Executive's stopped-agent journey in the dark and phone projects.
+
+**`EXPLAIN (ANALYZE)`**, `packages/domain/tests/spike/inbox-explain.ts` (new): 30,000 suggestions, 6,000 open, under row security, in milliseconds.
+
+| Reader | Count | First page |
+|---|---|---|
+| General Manager | 0.9 | 2.1 |
+| Executive | 12.4 | 2.4 |
+| Project Manager | 1.3 | 3.0 |
+| Accounts | 3.0 | 3.2 |
+| Lead Converter | 3.5 | 3.6 |
+| Executive without `crm.lead.write` | 9.3 | 2.6 |
+
+**Questions for the lead**
+1. **A whole-group file opens only in a request that holds the company its upload is stored under.** Someone who works only in another company sees the file listed, presses the button and is told it could not be found. I first widened the policy `files_knowledge_read` in a migration; `role-entity-matrix.test.ts` failed, since a company then read another company's `files` row. The fixture says the upload "stays company 1's", so I took the migration back out and left the test alone. Should such a file open in every company, and if so by a narrow definer? The migration was applied to this slot's database: I put the old policy back and deleted its row from `drizzle.__drizzle_migrations` by hand. A fresh database clears any doubt.
+2. **An archived recording still plays** for anyone who could read it, by its page, while other archived files open only for holders of `knowledge.vault.write`. This was so before; should it follow the same rule?
+
+**Assumptions**
+- Reach is part of the right: a suggestion on a lead that is not the caller's leaves their inbox and stays with the GM and the Executive.
+- An Executive's own late-step alert that nobody else could decide is shown and counted, though AG2's rule still stops them deciding it.
+- "Executive" is the role key `executive`; one whose `agents.inbox.act` was narrowed sees only what row security allows.
+- Every opening is audited, not only of management files. A Word file or workbook opens as uploaded, unmasked (SECURITY §5).
+- The button is an existing part, placed in "About this file". It is hidden for an upload its checks refused, and for an archived file unless the person may add files.
+- Files changed outside the owned list, because the shared signing lives there: `actions/files.ts`, `actions/knowledge.ts`, `files/uploads.ts`, `components/files/use-open-file.ts`, `screens/audit.ts`, `queries/agents/concierge.ts`, `commands/agents/inbox.ts`.
 
 ## Review
