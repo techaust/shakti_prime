@@ -2,10 +2,13 @@ import type { ConvertingBoardDto, ConvertingLeadDto, NextActionDto } from '@shak
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { KeysHelp } from './keys-help';
 import { NextActions, StageBoard } from './lead-board';
+import { afterSave } from './use-call-logging';
+
+vi.mock('../../actions/calling', () => ({ dialNumber: vi.fn(), logCall: vi.fn() }));
 
 function render(node: ReactNode): string {
   return renderToStaticMarkup(
@@ -164,5 +167,33 @@ describe('KeysHelp', () => {
     for (const sentence of Object.values(en.converting.keys.what)) {
       expect(open).toContain(sentence);
     }
+  });
+});
+
+describe('afterSave (a call placed from the screen, once its outcome is saved)', () => {
+  const call = {
+    opportunityId: ID,
+    providerCallId: '01990000-0000-7000-8000-00000000c006',
+    startedAt: NOW,
+    durationSeconds: 3,
+    ended: true,
+  };
+
+  it('is done with the saved call and mounts the call bar afresh', () => {
+    expect(afterSave({ dialled: call, saves: 1 }, call.providerCallId)).toEqual({
+      dialled: undefined,
+      saves: 2,
+    });
+  });
+
+  it('leaves a call placed on another lead while the save was on its way, bar and all', () => {
+    const other = {
+      ...call,
+      opportunityId: '01990000-0000-7000-8000-00000000c007',
+      providerCallId: '01990000-0000-7000-8000-00000000c008',
+      ended: false,
+    };
+    const placed = { dialled: other, saves: 1 };
+    expect(afterSave(placed, call.providerCallId)).toBe(placed);
   });
 });

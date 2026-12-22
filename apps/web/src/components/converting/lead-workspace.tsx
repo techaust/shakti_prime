@@ -104,7 +104,10 @@ function Summary({ lead, facts }: { lead: CallLeadDto; facts: ConvertingLeadDto 
   );
 }
 
-/** The calls panel: the number to dial, the outcomes and the lead's recent activity. */
+/**
+ * The calls panel: the number to dial, the outcomes and the lead's recent activity. The call bar
+ * is not in it: the panel is built afresh for each lead and tab, and a call must outlive both.
+ */
 function CallsPanel({
   lead,
   calling,
@@ -125,7 +128,6 @@ function CallsPanel({
         onShow={calling.showNumber}
       />
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
-      <CallBar key={calling.barKey} lead={lead} onCall={calling.onDialled} />
       <Outcomes
         lead={lead}
         pending={save.pending}
@@ -182,9 +184,9 @@ function OrderPanel({ facts }: { facts: ConvertingLeadDto | undefined }) {
 }
 
 /**
- * The open lead: its name and where it stands, then the parts the converter works in (calls,
- * sizing, quote and a held order) as tabs that move with the arrow keys. The sizing panel and the
- * quote builder are the ones the lead's other screens use.
+ * The open lead: its name, where it stands and the call placed from the screen, then the parts the
+ * converter works in (calls, sizing, quote and a held order) as tabs that move with the arrow keys.
+ * The sizing panel and the quote builder are the ones the lead's other screens use.
  */
 export function LeadWorkspace({
   lead,
@@ -287,6 +289,9 @@ export function LeadWorkspace({
           </Button>
         </div>
         <Summary lead={lead} facts={facts} />
+        {/* With the lead, not in a tab, as on the Cold Caller workspace: it stays mounted through a
+            change of tab and of lead, and shows a call only on the lead it was placed on. */}
+        <CallBar key={calling.barKey} lead={lead} onCall={calling.onDialled} />
       </section>
       <WhatsAppChats key={lead.accountId} entityId={lead.entityId} accountId={lead.accountId} />
 

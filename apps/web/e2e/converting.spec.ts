@@ -233,8 +233,9 @@ test.describe('converting as a Sales Team Lead', () => {
   });
 });
 
-// T3 re-check 12 on this workspace (the review of p2-fixes, L1): a save on one lead keeps another
-// lead's dialled call. Company 1's Lead Converter, whose company has calling numbers, on two leads
+// A call placed from the screen stays with its own lead through a change of tab and of lead, while it
+// runs and once it has ended, and a save on one lead keeps another lead's call (T3 re-check 12, the
+// review of p2-fixes, L1). Company 1's Lead Converter, whose company has calling numbers, on two leads
 // she adds (the simulated provider places the call; nothing rings).
 test.describe('converting: a dialled call as a Lead Converter of company 1', () => {
   test.use(signedInAs('converter'));
@@ -271,12 +272,12 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await expect(page.getByRole('heading', { name: lead, level: 2 })).toBeFocused();
   }
 
-  test('keeps a lead’s dialled call when another lead’s call is saved (T3 re-check 12)', async ({
+  test('keeps a call with its lead, live and ended, through other tabs and leads, and saves it there', async ({
     page,
     context,
     browser,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     await setClocks(context, callingHours('inside'));
     // Her own phone for calls (the same number each run).
     await page.goto('/settings/profile');
@@ -297,9 +298,37 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
     await openLead(page, dialledLead);
     const bar = page.getByRole('region', { name: 'Call from the screen' });
-    await bar.getByRole('button', { name: /^Call/ }).click();
+    const callButton = bar.getByRole('button', { name: /^Call/ });
+    const status = bar.getByRole('status');
+    const live = /Placing the call|Ringing|On the line/;
+    const tab = async (name: string) => {
+      await page.getByRole('tab', { name, exact: true }).click();
+      await expect(page.getByRole('tab', { name, exact: true, selected: true })).toBeVisible();
+    };
+    await callButton.click();
+    await expect(status).toContainText(live);
+    // The page's timers stop, so the bar does not read the call again: it stays live for as long as
+    // the next steps take, however slow the machine.
+    await context.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await expect(status).toContainText(live);
+    await tab('Sizing');
+    await expect(status).toContainText(live);
+    await tab('Quote');
+    await expect(status).toContainText(live);
+    await openLead(page, other);
+    await expect(callButton).toBeEnabled();
+    await expect(status).toHaveCount(0);
+    await openLead(page, dialledLead);
+    await expect(status).toContainText(live);
+    await expect(callButton).toBeDisabled();
+    await context.clock.resume();
+
+    // The bar reads the call again and sees it end; the ended call outlives another tab too.
     const ended = bar.getByText('The call has ended. Choose its outcome to save it.');
     await expect(ended).toBeVisible({ timeout: 30_000 });
+    await tab('Sizing');
+    await expect(ended).toBeVisible();
+    await expectNoAxeViolations(page);
 
     // Another lead, its call dialled by hand and saved, before this one is saved.
     await openLead(page, other);
@@ -314,18 +343,26 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
     ).toBeVisible();
 
-    // Back on the dialled lead: this workspace builds the calls panel afresh for each lead, so the
-    // bar starts empty, but the call the screen placed is still the one its log saves.
+    const otherCustomer = await page
+      .getByRole('link', { name: 'Open customer' })
+      .getAttribute('href');
+
+    // Back on the dialled lead, its call still waits for its outcome, and saves as itself.
     await openLead(page, dialledLead);
+    await expect(ended).toBeVisible();
+    const activity = page.getByRole('region', { name: 'Recent activity' });
+    await expect(activity).toBeVisible();
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(0);
     await page.keyboard.press('3');
-    await expect(
-      page.getByRole('region', { name: 'Recent activity' }).getByText('Outcome: Not reachable'),
-    ).toBeVisible();
+    await expect(activity.getByText('Outcome: Not reachable')).toHaveCount(1);
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
+    // The bar starts afresh: the saved call is not shown, nor sent with the next outcome.
+    await expect(ended).toHaveCount(0);
+    await expect(status).toHaveCount(0);
     const customer = await page.getByRole('link', { name: 'Open customer' }).getAttribute('href');
 
-    // The log names the placed call: an Executive finds its recording on the customer's page (the
-    // simulated provider records every call); a log saved without it would have none.
+    // The log names the placed call: an Executive finds its recording on the dialled lead's customer
+    // (the simulated provider records every call) and none on the other's.
     const executive = await browser.newContext({
       storageState: signedInAs('executive').storageState,
     });
@@ -333,6 +370,9 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       const own = await executive.newPage();
       await own.goto(customer ?? '/customers');
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(1);
+      await own.goto(otherCustomer ?? '/customers');
+      await expect(own.getByText('Outcome: Not reachable')).toHaveCount(1);
+      await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
     } finally {
       await executive.close();
     }

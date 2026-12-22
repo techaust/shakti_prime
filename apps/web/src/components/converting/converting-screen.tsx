@@ -110,7 +110,10 @@ export function ConvertingScreen({
     if (lead !== null) {
       leadQuery.load(
         () => loadCallLead({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
-        setLead,
+        // Another lead opened meanwhile stays open: the next outcome must not land on this one.
+        (loaded) => {
+          setLead((open) => (open?.opportunityId === loaded.opportunityId ? loaded : open));
+        },
       );
     }
   }, [refreshBoard, leadQuery, lead]);

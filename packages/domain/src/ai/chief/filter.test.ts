@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { BUSY, QUIET, facts } from '../../../tests/fixtures/chief-sets';
 import { AGENT_DEFAULTS } from '../agent-defaults';
-import { factFigures, filterChiefNarrative, offerableName, plainWordsOf } from './filter';
+import {
+  factFigures,
+  filterChiefNarrative,
+  moneyProblem,
+  offerableName,
+  plainWordsOf,
+} from './filter';
 
 // The Chief of Staff's output filter (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 6): each
 // refusal the brief lists, deterministic, and the display names it lets the model read.
@@ -91,6 +97,44 @@ describe('plainWordsOf', () => {
       'hours',
       'left',
     ]);
+  });
+});
+
+describe('moneyProblem', () => {
+  it('reads a word of cost or money through look-alike letters of any alphabet', () => {
+    for (const [text, problem] of [
+      // Latin small capitals and phonetic letters.
+      ['p\u0280ice', 'cost_in_answer'],
+      ['marg\u0131n', 'cost_in_answer'],
+      ['c\u1d0fst', 'cost_in_answer'],
+      ['r\u0251te', 'cost_in_answer'],
+      ['p\u0280ofit', 'cost_in_answer'],
+      ['disco\u1d1cnt', 'cost_in_answer'],
+      ['\u0280upees', 'amount_in_answer'],
+      ['l\u1d00kh', 'amount_in_answer'],
+      ['4\u1d0b held', 'amount_in_answer'],
+      // Cyrillic and Greek.
+      ['\u0440ri\u0441e', 'cost_in_answer'],
+      ['m\u0430rgin', 'cost_in_answer'],
+      ['\u03c1rice', 'cost_in_answer'],
+      ['c\u03bfst', 'cost_in_answer'],
+      ['rup\u0435\u0435s', 'amount_in_answer'],
+      // An accent, or a character nobody sees.
+      ['pr\u00edce', 'cost_in_answer'],
+      ['co\u200bst', 'cost_in_answer'],
+    ] as const) {
+      expect({ text, problem: moneyProblem(text) }).toEqual({ text, problem });
+    }
+  });
+
+  it('finds nothing in counts, ages and ordinary Hindi names', () => {
+    expect(moneyProblem('4 leads have no owner; the oldest has waited 6 hours.')).toBeUndefined();
+    for (const name of HINDI_NAMES) {
+      expect({ name, problem: moneyProblem(`${name} has 3 quotes.`) }).toEqual({
+        name,
+        problem: undefined,
+      });
+    }
   });
 });
 
@@ -393,6 +437,17 @@ describe('filterChiefNarrative', () => {
       'Please \u1d04\u1d00\u029f\u029f the customers behind the 3 quotes.', // all small capitals
     ]) {
       expect({ text, reason: reason(text) }).toEqual({ text, reason: 'text_has_instruction' });
+    }
+  });
+
+  it('refuses price, margin, cost and rupees written with a look-alike letter', () => {
+    for (const [text, refused] of [
+      ['3 quotes lapse within 18 hours at an old p\u0280ice.', 'cost_in_answer'],
+      ['3 quotes lapse within 18 hours with a thin marg\u0131n.', 'cost_in_answer'],
+      ['3 quotes lapse within 18 hours below \u1d04ost.', 'cost_in_answer'],
+      ['2 orders are held for 4 \u0280upees.', 'amount_in_answer'],
+    ] as const) {
+      expect({ text, reason: reason(text) }).toEqual({ text, reason: refused });
     }
   });
 
