@@ -21,7 +21,7 @@ import type { CommandFailure } from './use-command';
 const read = vi.hoisted(() => ({ failure: undefined as CommandFailure | undefined }));
 
 vi.mock('./use-command', async (original) => ({
-  ...(await original<typeof import('./use-command')>()),
+  ...(await original<object>()),
   useQuery: () => ({ load: vi.fn(), pending: false, failure: read.failure }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));

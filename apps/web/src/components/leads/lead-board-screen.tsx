@@ -107,6 +107,8 @@ export function LeadBoardScreen({
   const [dragging, setDragging] = useState<string | undefined>();
   const [over, setOver] = useState<string | undefined>();
   const [showDropFailure, setShowDropFailure] = useState(false);
+  // A lead dropped on Won before anything was sold: why, and how many times, so it is read again.
+  const [unsold, setUnsold] = useState(0);
   const move = useCommand(moveOpportunityStage);
   const more = useQuery<BoardStagePageDto>();
   const [loadingStage, setLoadingStage] = useState<string | undefined>();
@@ -160,6 +162,7 @@ export function LeadBoardScreen({
 
   function open(kind: DialogKind, lead: BoardLeadDto) {
     setShowDropFailure(false);
+    setUnsold(0);
     setDialog({ kind, lead });
   }
 
@@ -178,6 +181,12 @@ export function LeadBoardScreen({
       return;
     }
     if (decision === 'none') return;
+    if (decision === 'unsold') {
+      setShowDropFailure(false);
+      setUnsold((times) => times + 1);
+      return;
+    }
+    setUnsold(0);
     setShowDropFailure(true);
     move.run({ entityId: lead.entityId, opportunityId: lead.id, stageId: stage.id }, (result) => {
       changed(result);
@@ -284,6 +293,9 @@ export function LeadBoardScreen({
       </div>
 
       {showDropFailure ? <FailureMessage failure={move.failure} /> : null}
+      {unsold === 0 ? null : (
+        <FailureMessage failure={{ error: 'win_needs_order', attempt: unsold }} />
+      )}
       <FailureMessage failure={more.failure} />
       <p role="status" className="sr-only">
         {move.pending ? t('moving') : ''}
@@ -545,7 +557,7 @@ function CardMenu({
 }) {
   const t = useTranslations('leads.board');
   const qualification = useTranslations('qualification');
-  const actions = cardActions(lead.state, can);
+  const actions = cardActions(lead, can);
   const item = (kind: DialogKind, text: string) => (
     <DropdownMenuItem
       onSelect={() => {
