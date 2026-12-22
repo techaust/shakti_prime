@@ -423,6 +423,7 @@ export {
   listDocumentQueue,
   readDocumentSettings,
   readProjectDocumentAsks,
+  waitingDocumentCounts,
 } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';

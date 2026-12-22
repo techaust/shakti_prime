@@ -49,7 +49,18 @@ test.describe('as the Project Manager, a drafted project', () => {
 
     // The steps are done in order: only the next one offers Mark done.
     await expect(page.getByRole('button', { name: 'Mark done' })).toHaveCount(1);
+    // It asks first, for a step marked done is not opened again: Cancel leaves it as it was.
     await (await hydrated(page.getByRole('button', { name: 'Mark done' }))).click();
+    const survey = page.getByRole('dialog', { name: 'Mark Site survey as done' });
+    await expect(survey).toContainText("It can't be opened again.");
+    await expectNoAxeViolations(page);
+    await survey.getByRole('button', { name: 'Cancel' }).click();
+    await expect(survey).toBeHidden();
+    await expect(
+      steps.getByRole('listitem').filter({ hasText: 'Site survey' }).getByText('Next step'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Mark done' }).click();
+    await survey.getByRole('button', { name: 'Mark done' }).click();
     await expect(page.getByText('Step marked done.')).toBeVisible();
     await expect(
       steps
@@ -58,6 +69,10 @@ test.describe('as the Project Manager, a drafted project', () => {
         .getByText('Done', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Mark done' }).click();
+    await page
+      .getByRole('dialog', { name: 'Mark Material dispatched as done' })
+      .getByRole('button', { name: 'Mark done' })
+      .click();
     await expect(
       steps
         .getByRole('listitem')
@@ -72,6 +87,8 @@ test.describe('as the Project Manager, a drafted project', () => {
     await hold.getByRole('button', { name: 'Put on hold' }).click();
     await expect(hold.getByText('Write the reason.')).toBeVisible();
     await hold.getByLabel('Reason').fill('Waiting for the borewell to be cleaned');
+    // Once a reason is typed, nothing says one is missing.
+    await expect(hold.getByText('Write the reason.')).toBeHidden();
     await snap(page, 'project-hold-dialog', { element: hold });
     await expectNoAxeViolations(page);
     await hold.getByRole('button', { name: 'Put on hold' }).click();
