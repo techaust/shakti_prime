@@ -178,7 +178,7 @@ describe('labels', () => {
   it('prints one label per entry with its own QR code', async () => {
     const labels = spikeLabels(3);
     const page = await renderLabelsHtml(labels, '50x25');
-    expect(page.match(/<div class="label serial">/g)).toHaveLength(3);
+    expect(page.match(/<div class="label serial [^"]+">/g)).toHaveLength(3);
     expect(page).toContain('@page{size:50mm 25mm;margin:0;}');
     for (const label of labels) {
       expect(page).toContain(label.serialNo);
@@ -523,7 +523,7 @@ describe('the pack for the electricity company (J10)', () => {
     ]) {
       expect({ fact, printed: page.includes(escapeHtml(fact)) }).toEqual({ fact, printed: true });
     }
-    expect(page).toContain(words.nothingMissing);
+    expect(page).not.toContain(words.missing);
     expect(options.footerTemplate).toContain(data.company.brandName);
     expect(options.footerTemplate).toContain(data.pack.projectNo);
   });

@@ -151,7 +151,7 @@ describe('the label kinds', () => {
 
   it('a bin label names the bin and its hub', async () => {
     const page = await renderLabelsHtml(spikeBinLabels(1), '50x25');
-    expect(page).toContain('<div class="label bin">');
+    expect(page).toContain('<div class="label bin ');
     for (const text of ['Jaipur godown', 'JPR', 'R04-S01', en.print.label.hub]) {
       expect(page).toContain(text);
     }

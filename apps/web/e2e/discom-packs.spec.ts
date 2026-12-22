@@ -73,7 +73,9 @@ test.describe('as the Project Manager, the feasibility approval’s packs', () =
     const lacks = gate.getByRole('note');
     await expect(lacks).toContainText('This pack will print without these details');
     await expect(lacks).toContainText("On the customer's page: Address");
-    await expect(lacks).toContainText('On the order: Solar panels, Inverter and Mounting structure.');
+    await expect(lacks).toContainText(
+      'On the order: Solar panels, Inverter and Mounting structure.',
+    );
 
     // Prepared by hand before the gate is sent.
     await (await hydrated(gate.getByRole('button', { name: 'Prepare the pack' }))).click();
