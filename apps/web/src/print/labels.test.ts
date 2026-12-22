@@ -4,8 +4,14 @@ import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { labelPrintsOf } from './documents';
-import { spikeBinLabels, spikeLabels, spikePackageLabels } from './fixtures/spike-documents';
-import { renderLabelsHtml, type LabelPrint } from './label-template';
+import {
+  longestLabels,
+  spikeBinLabels,
+  spikeLabels,
+  spikePackageLabels,
+} from './fixtures/spike-documents';
+import { breakable, heightAtMost, LABEL_BOX, labelStep, linesAtMost } from './label-fit';
+import { labelText, renderLabelsHtml, type LabelPrint } from './label-template';
 import { QUIET_ZONE, qrMatrix } from './qr';
 
 /**
@@ -180,5 +186,63 @@ describe('the label kinds', () => {
     const page = await renderLabelsHtml([{ ...label, itemName: '<img src=x>' }], '50x25');
     expect(page).not.toContain('<img src=x>');
     expect(page).toContain('&lt;img src=x&gt;');
+  });
+});
+
+describe('a label holds the longest words the contracts allow (INV-07)', () => {
+  const base = { nameIsCode: false, nameWhole: false } as const;
+
+  it('keeps the design’s sizes for an ordinary label', () => {
+    expect(
+      labelStep(
+        {
+          ...base,
+          name: 'Pump controller, 7.5 HP',
+          fields: [
+            { caption: 'Item code', value: 'ASH-PC-075' },
+            { caption: 'Serial number', value: 'ASH26C000001' },
+          ],
+        },
+        '50x25',
+      ),
+    ).toEqual({ name: 1, rest: 1, captions: 'above', nameLines: null });
+  });
+
+  it('shortens the item’s name before it sets an item code and serial of a real length small', () => {
+    const step = labelStep(
+      {
+        ...base,
+        name: 'Submersible pump set, 7.5 HP three phase, 100 metre head',
+        fields: [
+          { caption: 'Item code', value: 'SMP-SUB-075-3PH-100M' },
+          { caption: 'Serial number', value: 'SMP26C-0001A-000123-045' },
+        ],
+      },
+      '50x25',
+    );
+    expect(step.rest).toBeGreaterThanOrEqual(0.92);
+  });
+
+  for (const widest of [false, true]) {
+    for (const kind of ['serial', 'bin', 'package'] as const) {
+      it(`fits the longest ${kind} label${widest ? ', in the widest letters' : ''}`, async () => {
+        const labels: LabelPrint[] = longestLabels(widest)[kind];
+        const size = WORKSHOP_DEFAULTS.labels.sizeByKind[kind];
+        const words = labelText(labels[0] as LabelPrint);
+        expect(heightAtMost(words, size, labelStep(words, size))).toBeLessThanOrEqual(
+          LABEL_BOX[size].height,
+        );
+        // Whole on the page: the codes, whatever tags let them break between lines.
+        const page = (await renderLabelsHtml(labels, size)).replaceAll('<wbr />', '');
+        for (const { value } of words.fields) expect(page).toContain(value);
+        expect(page).toContain(words.name);
+      });
+    }
+  }
+
+  it('counts a long piece’s lines letter by letter, and breaks after a hyphen first', () => {
+    expect(breakable('RACK-12-SHELF-04-B')).toEqual(['RACK-', '12-', 'SHELF-', '04-', 'B']);
+    expect(linesAtMost('A'.repeat(20), 25, 13)).toBeGreaterThan(linesAtMost('A'.repeat(20), 25, 7));
+    expect(linesAtMost('', 25, 7)).toBe(1);
   });
 });

@@ -322,6 +322,45 @@ export function spikePackageLabels(count: number): PackageLabelPrint[] {
 }
 
 /**
+ * One label of each kind with the longest words the contracts allow (INV-07): an item name of 120
+ * characters, an item code of 40, a serial of 100, a bin code of 41, a hub's code of 20 and its
+ * name of 80. `widest` writes the codes in the widest letter of the type.
+ */
+export function longestLabels(widest: boolean): {
+  serial: SerialLabelPrint[];
+  bin: BinLabelPrint[];
+  package: PackageLabelPrint[];
+} {
+  const code = (length: number, pattern: string) =>
+    (widest ? 'W' : pattern).repeat(length).slice(0, length - 1) + '9';
+  const words = (length: number) =>
+    'Pump controller with remote monitoring and a dry run guard '.repeat(6).slice(0, length - 1) +
+    's';
+  const hubName = words(80);
+  return {
+    serial: spikeLabels(1).map((label) => ({
+      ...label,
+      companyName: 'Shakti Motor Pumps',
+      itemName: words(120),
+      sku: code(40, 'SMP-SUB-075-3PH-100M/'),
+      serialNo: code(100, 'SMP26C-0001A-'),
+    })),
+    bin: spikeBinLabels(1).map((label) => ({
+      ...label,
+      hubName,
+      hubCode: code(20, 'JPR-02-'),
+      binCode: code(41, 'RACK-12-SHELF-04-'),
+    })),
+    package: spikePackageLabels(1).map((label) => ({
+      ...label,
+      hubName,
+      toName: words(120),
+      place: `${words(300)}, 302013`,
+    })),
+  };
+}
+
+/**
  * A PM Surya Ghar handover kit (J11) with `serials` warranty cards (every fifth item with no
  * warranty months, so "Not recorded yet"), three items without serials, its maintenance contract,
  * and the commissioning report drawn from `photo` (the net meter certificate left unfiled).

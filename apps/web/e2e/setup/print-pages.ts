@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { PrintImage } from '../../src/print/company';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import {
+  longestLabels,
   spikeBinLabels,
   spikeCompany,
   spikeHandoverKit,
@@ -87,6 +88,16 @@ export async function writePrintPages(): Promise<void> {
   };
   mkdirSync(PRINT_PAGES_DIR, { recursive: true });
   for (const name of PRINT_PAGES) writeFileSync(join(PRINT_PAGES_DIR, `${name}.html`), pages[name]);
+  // INV-07: the longest words each kind of label can hold, measured rather than pictured.
+  for (const widest of [false, true]) {
+    const longest = longestLabels(widest);
+    for (const kind of ['serial', 'bin', 'package'] as const) {
+      writeFileSync(
+        join(PRINT_PAGES_DIR, `label-${kind}-${widest ? 'widest' : 'longest'}.html`),
+        await renderLabelsHtml(longest[kind], WORKSHOP_DEFAULTS.labels.sizeByKind[kind]),
+      );
+    }
+  }
   // HP1: the role guides.
   for (const guide of GUIDES) {
     writeFileSync(join(PRINT_PAGES_DIR, `guide-${guide}.html`), guidePage(guide));

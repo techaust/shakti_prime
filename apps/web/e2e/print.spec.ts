@@ -107,6 +107,29 @@ test.describe('the print templates (ADR 0009), light only', () => {
       await show(tab, printPage(`label-${kind}`), LABELS[size]);
       await snap(tab, `print-label-${kind}`);
     });
+
+    // The longest words the contracts allow, and the same in the widest letters.
+    for (const words of ['longest', 'widest'] as const) {
+      test(`the ${kind} label with the ${words} codes, nothing cut (INV-07)`, async ({
+        page: tab,
+      }) => {
+        await show(tab, printPage(`label-${kind}-${words}`), LABELS[size]);
+        const cut = await tab.locator('.label').evaluate((label) => {
+          const paper = label.getBoundingClientRect();
+          return [...label.querySelectorAll('.over, .name, .field, .field b')]
+            .filter((part) => {
+              const box = part.getBoundingClientRect();
+              const outside =
+                box.top < paper.top || box.bottom > paper.bottom || box.right > paper.right;
+              // A serial's item name may end in "…": its item code and serial stand under it.
+              const shortened = part.scrollHeight > part.clientHeight + 1 && part.matches('.name');
+              return outside || (shortened && !label.matches('.serial'));
+            })
+            .map((part) => part.textContent.trim());
+        });
+        expect(cut).toEqual([]);
+      });
+    }
   }
 });
 
