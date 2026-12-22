@@ -43,7 +43,7 @@
 .stock-pin{justify-content:flex-end}.stock-pin>div{display:flex;gap:8px}
 @container app (max-width:760px){
 /* in the band, who moves it on stands on a line of its own */
-.stock-who{flex:0 0 100%;padding-left:32px}.stock-phone{display:inline}.stock-row{display:block}
+.stock-who{flex:0 0 100%;padding-left:32px}.stock-a{display:inline-flex;align-items:center;min-height:44px;margin:-11px 0}.stock-phone{display:inline}.stock-row{display:block}
 /* a figure or a button stands at the right of the row's first line */
 .stock-t td.right:not(.wide){grid-column:2;grid-row:1}.stock-figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 /* the whole row opens the record; its button stays above */

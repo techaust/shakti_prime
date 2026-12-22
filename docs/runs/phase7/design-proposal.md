@@ -58,3 +58,44 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - **Stop trigger:** a decision above that cannot work for your area. Push `report: design-<lane> blocked` with the reason and what you would do.
 
 ## Report
+
+### stock (lane 478, seat 19, in the cloud, 22-12-2026 UTC)
+**Drawn** in `pages/stock.js` and `pages/stock.css`: 24 pages in the Page list under "3", and 44 more behind their tabs, rows and buttons (each view of a list, each dispatch and order a row names, each order's own form and receiving page). Stock and one item; Dispatch and one dispatch at its five steps; picking on a phone and its end; Stock counts, counting, its end and the review; Purchase orders, one order at four points, the new order form, receiving in two states; Vendors and one vendor. The same dispatch goes from picked to delivered by pressing its buttons, and purchase order PO-0421 from approval to sent.
+
+**Checked** with a throwaway script, outside the repository:
+- 68 pages at 1360 px light, 1360 px dark and Phone: 204 of 204 with no axe finding (WCAG 2.0 to 2.2, A and AA), no console error, one main heading, nothing past the edge.
+- Every page of the lane for every role that opens it, on a desktop and a phone: no dead link, no link to a page the role may not open, no button label over 24 characters, no page wider than the phone, and no supplier rate or cost for the General Manager, the Project Manager or the Store Manager. Every other page of the drawing was drawn once for the Executive in both widths: no console error, no overflow.
+- 11 pages with questions: each question opens, closes with Escape and gives the focus back, to the More button when it came from there; axe over the first question of each, light and dark. The menu behind More likewise on two pages.
+- I looked at the 24 listed pages in all three looks. Of the 44 behind them I looked at about half, mostly in one or two looks; the script covered the rest.
+
+**Findings answered.** Inventory: 1 and 3 (for Dispatch), 4 to 9, 12 to 15, 21, 25, 26, 28, 30 and 34; 10, 11, 16 and 17 with the kit's menu and header; 18 to 20, 22, 37 and 39 in part. Procurement: P2 to P11, P13 to P15, P17, P19 to P21, P24, P34 to P40 and P42; P16 and P18 in part.
+
+**Not answered, and why:**
+- Not in this lane's list, so their menu entries still say "not drawn": Returns and leftovers (inventory 2, 24, 27), Warranty claims, the serial's page (38), Hubs and bins (23, in Settings), the stock reports and the valuation (29, in Reports), Imports (P1, P25 to P32, P45). **No lane of the brief lists Returns and leftovers, Warranty claims or Imports.**
+- 31, 32, P33 and P43 (loading and empty states): the `system` lane's. P23 (the keyboard's place after Remove) is behaviour a drawing cannot show.
+- 22: Adjust stock says what the bin holds, but its serial numbers and camera are not drawn. 37 and 39 end with Returns and leftovers. P16 and P18: a vendor with no items, and taking an item off a vendor, are not drawn.
+- 20: the order on a dispatch links to Orders, since only one order is drawn; serial numbers stay text.
+- P41, and three actions of the stock card: releasing or moving a hold, reversing a movement, and the list the vendor search opens are not drawn.
+- P12: the reorder draft says what it lacks and who approves it; no "send for approval" is drawn, since the product has none.
+- P22: the small tick box is gone from the order form with "Use the vendor's quote", which became the quoted rate under the box.
+- 35, 36, 40 and 41: words and shell. The pages use "vendor" and "hub" throughout.
+
+**Decisions the brief left open, for the lead:**
+- Stock opens on Running low for the Executive, the General Manager and the Inventory Manager, and on All items for the three who look things up. Purchase orders opens on Needs attention for those who write orders, and on Due in for the others.
+- The Compare quotes screen becomes a part of the item's page, with an Order button on each vendor. **Comparing across a whole category goes with it; the owner may want to keep that.**
+- The Goods received list becomes the Received view, and a receipt is read on its order.
+- The count's sheet is printed only once the count is posted (25: it signs, it does not count on).
+- Marked new in `why`: finding any dispatch by the search, and the vendor's own page. The band about a quote that has ended reads what the vendor sheet knows today.
+- The quote and stock figures agree with the lead's pages (SO-1184, SO-1168, PO-0421); nothing shows a planned time of departure, because the product records none.
+
+**Wishes for the kit,** and what was done meanwhile:
+- `more()` opens nothing: a menu of its own, `.stock-more`.
+- A box inside a question, and a page to go to after "yes": `box()` and `data-stock-go`. A long question has no scroll on a low screen.
+- `.next` on a phone squeezes a short text at its right: `.stock-who` puts it on its own line. The words "band with who moves it on" deserve a helper.
+- `table.cards` puts the last cell on a row of its own when a `wide` cell stands before it, and only the name can be pressed: `.stock-t` puts it at the right of the first line and makes the whole row press.
+- `.chip` breaks over two lines on a phone: its words are wrapped in `nowrap`. Dates and paper numbers break at their hyphens: joined in the lane's own code.
+- The class `now` of the day line is global, so no other part can use the name.
+- Not mended, the kit's own: the way back is 22 px high on a phone and a tab 43 px, a section's link 22 px; the Page box is empty on a page marked `hide`; choosing a role that may not open the page still draws it.
+- A bar of steps (`.stock-steps`), a bin tile and a pinned foot for a form on a phone may serve `projects` and `field`.
+
+**Not done:** the live web interface guidelines of the skill `web-design-guidelines` were not fetched (a builder reaches no such site); the design system and WCAG were used. No screen reader and no real phone.
