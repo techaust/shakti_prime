@@ -5,7 +5,6 @@ import {
   IdSchema,
   INBOX_COUNT_LIMIT,
   InboxItemDto,
-  ORCHESTRATOR_ACTION_TYPES,
   ListInboxInput,
   type InboxCountDto,
   type InboxPageDto,
@@ -22,6 +21,7 @@ import {
 } from '../../ai/action-types';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { decidable } from './inbox-rights';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -50,25 +50,13 @@ export function inboxScope(ctx: Ctx): SQL | undefined {
     : mine;
 }
 
-/**
- * AG2: the alert of a late step is never for the owner it is about (the run file's point 8), so
- * an alert suggestion about a project the caller runs is left out of their inbox.
- */
-export function notOwnAlert(ctx: Ctx): SQL {
-  const i = schema.inboxItems;
-  return sql`not (${i.subjectType} = 'project' and exists (
-    select 1 from agent_actions oa join projects op on op.id::text = oa.input_json ->> 'projectId'
-     where oa.id = ${i.agentActionId} and oa.action_type = ${ORCHESTRATOR_ACTION_TYPES.sla}
-       and op.owner_id = ${ctx.principal.id}::uuid))`;
-}
-
 const InboxCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
 /**
  * The caller's open inbox items in the request's companies, newest first, keyset on
  * `(created_at, id)`: their own, their team's at team scope, the company's at company scope
- * (`inbox_items_read`). A suggestion shows its agent, its action type, what it does that a person
+ * (`inbox_items_read`), and of them only what the caller may decide (`decidable()`). A suggestion shows its agent, its action type, what it does that a person
  * cannot change (who the work is for, its kind) and the fields a person may change under Needs
  * approval; and the customer's name when the caller reads the lead.
  */
@@ -109,7 +97,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         eq(i.state, 'open'),
         inArray(i.entityId, [...ctx.entityIds]),
         inboxScope(ctx),
-        notOwnAlert(ctx),
+        decidable(ctx),
         input.subjectId === undefined ? undefined : eq(i.subjectId, input.subjectId),
         input.agent === undefined ? undefined : eq(a.agent, input.agent),
         after === undefined
@@ -237,19 +225,21 @@ async function peopleNames(ctx: Ctx, ids: readonly string[]): Promise<Map<string
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
-/** How many open items the caller has, counted up to `INBOX_COUNT_LIMIT`, for the top bar. */
+/** How many open items the caller may decide (`decidable()`), counted up to `INBOX_COUNT_LIMIT`, for the top bar. */
 export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
   checkInbox(ctx);
   const i = schema.inboxItems;
+  const a = schema.agentActions;
   const open = ctx.tx
     .select({ one: sql`1` })
     .from(i)
+    .leftJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(
       and(
         eq(i.state, 'open'),
         inArray(i.entityId, [...ctx.entityIds]),
         inboxScope(ctx),
-        notOwnAlert(ctx),
+        decidable(ctx),
       ),
     )
     .limit(INBOX_COUNT_LIMIT)
