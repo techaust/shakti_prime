@@ -5,9 +5,9 @@
 | Branch | `feat/sr1-sessions-lockout` on GitHub, from `main` `31e56c06`, with `main` `f503ad01` taken in (SR1 part two #348 merged; last migration 0413) |
 | Runs on | the PC, worktree `D:/shakti-wt/sr1-sessions-lockout`, Postgres on 54333, the app on 3013 (a PC day, 22-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the sign-in lock, how long a website session and a phone's sign-in last, the second factor on the phone, and a column only the auth module writes |
-| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC; build Opus 5.5 high, 5h 5→ |
-| State | building (the lead read it 01-12-2026: every point marked lead to confirm is confirmed) |
-| Next step | the builder builds points 1 to 6 and writes its report; `main` is already taken in |
+| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC; build Opus 5.5 high, 5h 5→2 (the window reset at 19:10 IST), 22-12-2026 10:57 to 14:16 UTC |
+| State | built (report below); not reviewed |
+| Next step | review by a different session (Tier A: two reviews), then prep on a fresh database (the journeys, the build, `js-budget`, the Linux baselines, `listHubs` on a fresh database), the migration's number after `main`'s last, and the lead's lines: ADR 0003's absolute limit, the workshop pack's A2.5, the phase 7 index |
 
 ## Brief
 Build the owner's decisions of 01-12-2026 on two findings of SR1 part one, with two follow-ups of SR1 part two:
