@@ -1209,7 +1209,7 @@ describe("a company's match and its close at the same moment (00:30 IST)", () =>
     }
     const [matched, closed] = await Promise.allSettled([matching, closing]);
     expect({ match: outcome(matched), close: outcome(closed) }).toMatchObject({
-      match: { linked: expect.any(Number) },
+      match: { linked: expect.any(Number) as number },
       close: { closed: true },
     });
     // The close read the orders after the match had paid them, so it released both parts.
@@ -1232,7 +1232,7 @@ describe("a company's match and its close at the same moment (00:30 IST)", () =>
     }
     const [matched, closed] = await Promise.allSettled([matching, closing]);
     expect({ match: outcome(matched), close: outcome(closed) }).toMatchObject({
-      match: { linked: expect.any(Number) },
+      match: { linked: expect.any(Number) as number },
       close: { closed: true },
     });
     // The close read them unpaid; the match paid them after it, and its events release the parts.

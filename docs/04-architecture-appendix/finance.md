@@ -63,31 +63,31 @@ The alert's count, `app.finance_alert_counts()` (`finance.recon.queue_old`, read
 
 ## Measured again (fu-finance-speed)
 
-**Runs of 23-12-2026 (IST)**, in a cloud VM (4 processors, 15 GB) shared with one other agent, which ran nothing heavy meanwhile (the heavy-command lock was held), against the local Docker Postgres. The commands are G5's: `finance-explain.ts` and `job-costs-explain.ts` in `packages/domain/tests/spike`. Two things about the data differ from G5's, so compare "before" with "after" here, not with the tables above: four orders in five now come from a lead and one in five is a dealer's, and the job-cost spike holds 30,000 orders (4,000 jobs and 26,000 older orders, 120,000 cost entries, 60,000 vouchers). Each read is timed over 20 runs after a warm-up, without `EXPLAIN`.
+**Runs of 23-12-2026 (IST)**, in a cloud VM (4 processors, 15 GB), with the heavy-command lock held so that no other agent ran a heavy command, against the local Docker Postgres. The commands are G5's: `finance-explain.ts` and `job-costs-explain.ts` in `packages/domain/tests/spike`. Two things about the data differ from G5's, so compare "before" with "after" here, not with the tables above: four orders in five now come from a lead and one in five is a dealer's, and the job-cost spike holds 30,000 orders (4,000 jobs and 26,000 older orders, 120,000 cost entries, 60,000 vouchers). Each read is timed over 20 runs after a warm-up, without `EXPLAIN`.
 
 - **Before:** the code of `main` at 59924ec2a, on a fresh database (only migrated and seeded); load average 2.17 at the start, 1.38 at the end.
-- **After:** the same volume with this slice's migration and queries; load average 2.57 at the start, 1.74 at the end. **Not a fresh database:** the "before" run, two trial runs and the slice's suites had used it (136 orders of the suites remained), and it was vacuumed and analysed first.
+- **After, twice:** the same volume with this slice's migration and queries. Reading 1 at load average 2.57 falling to 1.74; reading 2, an hour later and after the whole security suite, at 1.92 falling to 1.68. **Neither on a fresh database:** the "before" run, two trial runs and the suites had used it (136 orders of the suites remained at reading 1, 656 at reading 2).
 
-| Read | Pool | Before p50 ms | Before p95 ms | After p50 ms | After p95 ms | 300 ms at p95 |
-|---|---|---|---|---|---|---|
-| Ageing, as Accounts | `app_user` | 541.6 | 699.8 | 79.1 | 89.3 | met |
-| Ageing, as Accounts | `app_reader` | 540.7 | 655.6 | 80.9 | 93.5 | met |
-| Ageing, as the Executive | `app_user` | 587.1 | 773.1 | 77.0 | 86.0 | met |
-| Ageing, as the Executive | `app_reader` | 590.1 | 727.2 | 84.8 | 106.7 | met |
-| Ageing, as a Sales Lead (their team's) | `app_reader` | 564.2 | 685.6 | 60.5 | 80.1 | met |
-| Ageing, as a Lead Converter (their own) | `app_reader` | 476.5 | 578.5 | 42.4 | 48.5 | met |
-| The Executive's job-cost summary, four companies | `app_user` | 468.8 | 557.6 | 238.5 | 257.1 | met |
-| The Executive's job-cost summary, four companies | `app_reader` | 445.0 | 575.4 | 228.3 | 249.5 | met |
-| One order's milestones | `app_user` | 2.5 | 4.1 | 3.1 | 3.7 | met |
-| One order's milestones | `app_reader` | 3.7 | 5.0 | 3.1 | 3.7 | met |
-| The review queue, first page | `app_user` | 33.2 | 50.9 | 31.7 | 36.7 | met |
-| The review queue, first page | `app_reader` | 43.4 | 64.3 | 28.8 | 32.2 | met |
+| Read | Pool | Before p50 ms | Before p95 ms | After 1 p50 ms | After 1 p95 ms | After 2 p50 ms | After 2 p95 ms | 300 ms at p95 |
+|---|---|---|---|---|---|---|---|---|
+| Ageing, as Accounts | `app_user` | 541.6 | 699.8 | 79.1 | 89.3 | 69.1 | 88.1 | met |
+| Ageing, as Accounts | `app_reader` | 540.7 | 655.6 | 80.9 | 93.5 | 67.3 | 72.9 | met |
+| Ageing, as the Executive | `app_user` | 587.1 | 773.1 | 77.0 | 86.0 | 64.8 | 69.5 | met |
+| Ageing, as the Executive | `app_reader` | 590.1 | 727.2 | 84.8 | 106.7 | 68.7 | 75.8 | met |
+| Ageing, as a Sales Lead (their team's) | `app_reader` | 564.2 | 685.6 | 60.5 | 80.1 | 47.2 | 61.4 | met |
+| Ageing, as a Lead Converter (their own) | `app_reader` | 476.5 | 578.5 | 42.4 | 48.5 | 35.8 | 42.6 | met |
+| The Executive's job-cost summary, four companies | `app_user` | 468.8 | 557.6 | 238.5 | 257.1 | 259.6 | 278.2 | met |
+| The Executive's job-cost summary, four companies | `app_reader` | 445.0 | 575.4 | 228.3 | 249.5 | 246.2 | 290.0 | met |
+| One order's milestones | `app_user` | 2.5 | 4.1 | 3.1 | 3.7 | 3.0 | 16.6 | met |
+| One order's milestones | `app_reader` | 3.7 | 5.0 | 3.1 | 3.7 | 2.9 | 6.6 | met |
+| The review queue, first page | `app_user` | 33.2 | 50.9 | 31.7 | 36.7 | 28.2 | 33.7 | met |
+| The review queue, first page | `app_reader` | 43.4 | 64.3 | 28.8 | 32.2 | 31.5 | 38.5 | met |
 
 - **The policies** of `payment_milestones`, `proformas`, `reconciliation_links` and `payments` ask `app.finance_readable_orders` ([DATABASE §4.1](../05-database.md)) with a plain `exists`. The caller's settings are read once per statement (init plans). The orders are then either worked out once for the statement (a hashed subplan) or found by their key, whichever the planner estimates is cheaper. **At this volume it finds each by its key:** 7,500 payments at about 3 µs each in place of about 26 µs, so the order itself is still looked up per row, without a function call. The hashed form was measured on the way: about 47 ms to work out 30,000 orders, then nothing per row.
 - **Ageing** is one statement in place of two (`EXPLAIN (ANALYZE)`: 92.7 ms as the Executive on `app_reader`, against 314.9 + 247.6 ms). The open payments take 35 ms of it, their orders under `sales_orders`' own policy 30 ms, the grouping and the totals 20 ms, and the 1,001 names 3 ms.
-- **The job-cost summary** has the smaller margin, about 45 ms. Its two statements take 111.3 + 63.8 ms on `app_reader`. What is left is the jobs' cost entries (4,000 loops, about 90 ms), the revenue vouchers (a scan of `tally_vouchers`, 16 ms, and the links, 21 ms) and the roll-up in the application. `readRevenueVouchers` also says `r.reverses_id is not null` in its anti-join, which changes no row and stops the planner working out every readable order a second time.
+- **The job-cost summary is met with little to spare:** p95 250 to 290 ms over the four readings, the longest single read 298 ms, so a slower machine may miss it. Its two statements take 111.3 + 63.8 ms on `app_reader`. What is left is the jobs' cost entries (4,000 loops, about 90 ms), the revenue vouchers (a scan of `tally_vouchers`, 16 ms, and the links, 21 ms) and the roll-up in the application. `readRevenueVouchers` also says `r.reverses_id is not null` in its anti-join, which changes no row and stops the planner working out every readable order a second time.
 
 ## Still to measure
 - The same reads on preview, with the hosted pooler and Mumbai's latency, on the owner's go-ahead.
 - The ingest from the office computer to production, in the final phase, once the connector runs there (TC4's outage run).
-- The reads after fu-finance-speed on a fresh database: its "after" was taken on the database its "before" and its suites had used.
+- The reads after fu-finance-speed on a fresh database: its "after" readings were taken on the database its "before" and its suites had used, and the job-cost summary's margin is small.
