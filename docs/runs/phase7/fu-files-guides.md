@@ -5,9 +5,9 @@
 | Branch | `fix/fu-files-guides` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): files with personal data, workers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lane 457), Opus 5.6 at high |
-| State | early check reported (point 1) |
-| Next step | the lead's early check, then a lane with the note continue for points 2 to 5 |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lanes 457 and 490), Opus 5.6 at high |
+| State | done, all five points; not reviewed |
+| Next step | review, then integration with the picture comparisons in the Linux image |
 
 ## Brief
 Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and DP1 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -78,5 +78,53 @@ Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and
 **Points 2 to 5, looked at and not started:**
 - Point 2 is still open: in this build the trace files name part of `tesseract.js` and nothing of `tesseract.js-core`.
 - Point 3 is still open (`request-guide.ts` makes a new id each time), and so are point 4 (`privacy.test.ts:54` and `:56`) and point 5 (no barcode case in `redact.test.ts`).
+
+### 22-12-2026, seat 20 (lane 490): done, points 2 to 5
+
+**Point 2: the masking route is packed with the OCR worker's files.**
+- `apps/web/next.config.ts` names, for `/api/v1/workers/outbox/[type]` (the route that masks), tesseract.js's `src`, `bmp-js`, `wasm-feature-detect` and the six WebAssembly builds of `tesseract.js-core` the worker may choose (12 files, about 19 MB).
+- **The test is `apps/web/e2e/ocr-trace.spec.ts`**, in the journeys because they are where CI has a real build. It reads the route's own trace, copies only the traced packages to a folder outside the repository and starts the OCR worker there. It then leaves out, in turn, four of the worker's files and all the WebAssembly, and each start must fail. It also names each of the six builds, since one machine loads only one. On its first run it found a file my first list had missed (`src/constants/imageType`).
+- **Where CI runs it:** the *End-to-end* job, project desktop light, on pull requests. No workflow is changed. It skips itself in the other two projects (one build, one trace) and on Windows (pnpm's links there are absolute).
+- **Limit:** it proves the files are packed and the engine loads, not that masking runs on Amplify. DEPLOY §2 now asks for that smoke test on production's first deploy.
+- **Still open, not this slice's:** the English OCR model (`OCR_LANG_PATH`) is not packed, a follow-up STATUS already lists. Hosted masking cannot work until it is.
+
+**Point 3: an unchanged guide is printed once.**
+- **The edition** (`apps/web/src/print/guide-edition.ts`) is the SHA-256 of the page as it goes to Chromium with its print options, so it covers the Markdown, template, styles, colours and embedded fonts. The server works it out; a browser cannot send it.
+- **The file's id** (`packages/domain/src/help/guide-file.ts`) is made from the company, the guide and the edition. `help.guide.request` hands back the ready file and emits nothing, or asks for the print.
+- **Two people at once** get the same id, and `files.document.record` now inserts with `on conflict do nothing`, so two jobs record one row. Both are proved: two command transactions held open together, and two render jobs run together.
+- **An older edition is retired** by `files.document.retire` as the proof pages are, for the same guide and company only (`documentVersion`, now kept in `scan_result`), and the sweep of point 1 takes its bytes.
+- The print fonts and guides are now traced for every route, since asking for a guide hashes them.
+- The two Activity log labels of retired files now say "proof page or guide".
+
+**Point 4:** the two `alter table` lines are out of `privacy.test.ts`; the file passes twice in a row on one database.
+
+**Point 5:** the redactor already kept such barcodes, so only the test is new: two barcodes starting 890, one holding a mobile number's ten digits, kept as fields and in text, with phone numbers in the same record masked. A barcode given as a number, not text, is still hidden, as an existing test expects.
+
+**Tests added (12), others extended:**
+- `help-feedback.test.ts` +4: an unchanged guide handed back; two people at once; earlier editions retired alone and a returning one printed afresh; a wrong or missing version refused.
+- `guide-file.test.ts` +2, `guide-edition.test.ts` +3 (words; template, styles, colours, fonts), `redact.test.ts` +1.
+- `pdf-render.test.ts` +1: two jobs at once, the earlier edition retired, a late job of it, the sweep.
+- `ocr-trace.spec.ts` +1. The guide journey in `help.spec.ts` now asks twice and compares the two PDFs. `unmasked-fields.test.ts` and `command-inputs.ts` have the new input field.
+
+**Checks:**
+- `pnpm test:security`: db 3,555 passed, domain 2,751 passed, web 755 passed and 3 skipped (none this slice's).
+- Unit tests: contracts 377, db 208, domain 4,256, web 1,750 passed and 1 skipped.
+- `pnpm typecheck` 12 of 12; ESLint clean on `packages/contracts`, `packages/db`, `packages/domain` and `apps/web`; `pnpm format:check` and `pnpm copy-lint` clean; `db:docs` and `machines:docs` run and committed.
+- `pnpm build` passed; `js-budget`: 137 pages within budget.
+- After those runs only a comment in `retire-rendered.ts` was re-wrapped; the domain's lint and typecheck were run again.
+- `check-doc-links.py`: one finding, this run file, which no document links yet (STATUS is the lead's).
+- **Journeys, `help.spec.ts` and `ocr-trace.spec.ts`, three projects: 33 passed, 6 skipped, 4 FAILED**, every failure a picture comparison: the help panel in each project, and the tele-caller guide in print. I judge these to be this VM's text drawing, not the slice: 1 to 3 % of pixels, only glyph edges in the guide's difference picture (the one I opened), and in `print.spec.ts` templates this slice does not touch (labels, among others) fail the same way here. CI compares in the Playwright image, which I may not run. Run again with `--ignore-snapshots`, so that the steps after each picture ran too: 37 passed, 6 skipped. No baseline was changed. **The comparison in the Linux image is still to be done.**
+
+**EXPLAIN (ANALYZE)**, as the table owner in a transaction rolled back, with 200,000 more files: the guide's lookup by its 50 ids 0.18 ms on `files_pkey`; the retire select 0.07 ms on `files_entity_purpose_created_idx`.
+
+**Assumptions:**
+1. An edition can be printed 50 times for a company (`GUIDE_PRINTS`): once, and again each time a release is taken back. After that the request fails as an internal error.
+2. Asking again while a guide is printing asks for the print again, under the same id. That also covers a print that failed.
+3. A late job of an earlier edition retires nothing.
+4. Guides stored before this change carry no `documentVersion`, so nothing retires them. No hosted environment exists, so only local databases hold any.
+
+**Known gap, left as it is:** a job prints the guide of the release that runs it. If a guide is asked for just before a release, printed just after it, and that release is then taken back, the old edition's file holds the newer words until the guide next changes.
+
+**Skills loaded:** none; the brief names none.
 
 ## Review

@@ -13,15 +13,15 @@ import { fireUpload, scanResultOf } from './shared';
 
 /**
  * `files.document.retire` (the render worker, `files.process`; P4 review L10): once a company's new
- * proof page, or a new edition of a role's guide, is recorded (`keepFileId`), its earlier ready ones
- * are refused as replaced (`file_replaced`), oldest first, at most `RETIRE_RENDERED_LIMIT` a call.
- * Each proof page prints the company's bank account in full, so an earlier one would keep a replaced
- * account readable; an earlier edition of a guide is out of date, and no other role's guide
- * (`documentVersion`) or company's is touched. The
- * records stay for the trail; the answer names each one's key so the worker deletes its bytes, and
- * a call that runs again finds nothing left to retire. The kept file must be the company's ready
- * file of that purpose, and a late delivery of an older proof never retires a newer one; a guide's
- * ids carry no time, so its caller retires only for the edition the app prints now.
+ * proof page, or a new edition of a role's guide, is recorded (`keepFileId`), its earlier ready
+ * ones are refused as replaced (`file_replaced`), oldest first, at most `RETIRE_RENDERED_LIMIT` a
+ * call. Each proof page prints the company's bank account in full, so an earlier one would keep a
+ * replaced account readable; an earlier edition of a guide is out of date, and no other role's
+ * guide (`documentVersion`) or company's is touched. The records stay for the trail; the answer
+ * names each one's key so the worker deletes its bytes, and a call that runs again finds nothing
+ * left to retire. The kept file must be the company's ready file of that purpose, and a late
+ * delivery of an older proof never retires a newer one; a guide's ids carry no time, so its caller
+ * retires only for the edition the app prints now.
  */
 export const retireRenderedFiles = defineCommand({
   name: 'files.document.retire',
