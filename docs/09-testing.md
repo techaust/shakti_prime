@@ -186,7 +186,7 @@ The end-to-end job's steps, each with its own time limit and output as it happen
 
 The app's log, the report and the screenshot differences are kept when a job fails.
 
-Each page's budget in [`apps/web/js-budget.json`](../apps/web/js-budget.json) is its measured size plus 5 %, rounded up, with its reason and the date it was measured written beside it; a page with no budget fails the check, so a new page is measured before it merges. What the framework and the shared app shell add to a page is in each route's reason. The file's `documents` section budgets the gzip weight of a first visit's HTML for `/sign-in` and `/leads`, where the message catalogue rides in the server's payload, which no JavaScript size sees; the journeys check them against the served build (`public.spec.ts`, `leads.spec.ts`).
+Each page's budget in [`apps/web/js-budget.json`](../apps/web/js-budget.json) is its measured size plus 5 %, rounded up, with its reason and the date it was measured written beside it; a page with no budget fails the check, so a new page is measured before it merges. What the framework and the shared app shell add to a page is in each route's reason. `apps/web/src/first-load.test.ts` follows the imports of every signed-in page and names the one that brings back a part kept out of the first load (the menu table, the open menus, the Activity log's tables, another area's contract values). The file's `documents` section budgets the gzip weight of a first visit's HTML for `/sign-in` and `/leads`, where the message catalogue rides in the server's payload, which no JavaScript size sees; the journeys check them against the served build (`public.spec.ts`, `leads.spec.ts`).
 
 `.github/workflows/audit.yml` repeats the dependency audit weekly.
 
