@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The lead's watcher: one line for every new `report:` commit on a lane's branch, every merge on
+# The lead's watcher: one line for every new `report:` commit and finished lane (its `done_when`) on a lane's branch, every merge on
 # `main`, and every started lane with no push for an hour. Run it under a monitor from the ops/seats
 # worktree and arm it again at each expiry: what it has already said is kept in the git folder, so
 # nothing is lost or repeated between two runs. `--once` looks once and ends.
@@ -17,17 +17,22 @@ while :; do
   fi
   while read -r sha subject; do say "$sha" "MAIN $subject"; done \
     < <(git log --first-parent --since='1 day ago' --format='%h %s' origin/main)
-  while read -r seat lane branch; do
+  while IFS=$'\t' read -r seat lane branch done_when; do
     ref="origin/$branch"
     git rev-parse -q --verify "$ref" >/dev/null || continue
     while read -r sha subject; do
-      case "$subject" in report:*) say "$branch $sha" "REPORT $branch $sha $subject" ;; esac
+      if [ "$subject" = "$done_when" ] && [ "$(git log --format=%s "$sha..$ref" | grep -cxF -- "$subject")" = 0 ]; then
+        say "done $lane" "DONE seat $seat lane $lane $branch $sha $subject"
+      else
+        case "$subject" in report:*) say "$branch $sha" "REPORT $branch $sha $subject" ;; esac
+      fi
     done < <(git log --format='%h %s' "origin/main..$ref")
     read -r at sha last < <(git log -1 --format='%ct %h %s' "$ref")
-    [ $(($(date +%s) - at)) -gt 3600 ] && [[ "$last" != report:* ]] &&
+    [ $(($(date +%s) - at)) -gt 3600 ] && ! git log --format=%s "origin/main..$ref" | grep -qxF -- "$done_when" &&
+      [[ "$last" != report:* ]] &&
       git log --format=%s "origin/main..$ref" | grep -q "^start: lane $lane " &&
       say "silent $lane $sha" "SILENT seat $seat lane $lane $branch: no push for an hour, last \"$last\""
-  done < <(awk '/^lane:/{l=$2} /^branch:/{f=FILENAME; gsub(/[^0-9]/,"",f); print f, l, $2}' seats/seat-*.md | tr -d '\r')
+  done < <(awk '{gsub(/\r/,"")} /^lane:/{l=$2} /^branch:/{b=$2} /^done_when:/{f=FILENAME; gsub(/[^0-9]/,"",f); sub(/^done_when: */,""); print f, l, b, $0}' OFS='\t' seats/seat-*.md)
   [ "${1:-}" = --once ] && break
   sleep 60
 done
