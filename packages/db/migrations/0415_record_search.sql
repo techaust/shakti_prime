@@ -19,7 +19,9 @@
 --    app.lead_search_ids() does it, in narrow passes first: a pass that finds the customers wanted
 --    ends the search, and since a customer ranks by its best matched text, a wider pass could only
 --    add customers that rank below them. A caller who reads only their own has few, so their own
---    customers are gathered first and all their texts tested in one pass.
+--    customers are gathered first and all their texts tested in one pass; the page cost is that of
+--    cached data, so a few hundred customers are read by their keys, never by reading every
+--    customer.
 create function app.customer_search_ranked(
   p_text text,
   p_similarity real,
@@ -29,6 +31,7 @@ create function app.customer_search_ranked(
 language plpgsql security definer
 set search_path = ''
 set plan_cache_mode = force_custom_plan
+set random_page_cost = 1.1
 rows 20
 as $$
 declare
@@ -218,6 +221,7 @@ returns setof uuid
 language plpgsql security definer
 set search_path = ''
 set plan_cache_mode = force_custom_plan
+set random_page_cost = 1.1
 rows 20
 as $$
 declare
