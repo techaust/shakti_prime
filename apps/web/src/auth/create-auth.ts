@@ -526,14 +526,19 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
       session: {
         create: {
           // A user suspended between the password and the second factor gets no session (AUDIT L21).
-          before: async (session) => {
+          before: async (session, ctx) => {
             const u = authSchema.users;
             const [row] = await authDb()
               .select({ status: u.status })
               .from(u)
               .where(eq(u.id, session.userId))
               .limit(1);
-            return row !== undefined && ACTIVE_STATUSES.has(row.status) ? undefined : false;
+            if (row === undefined || !ACTIVE_STATUSES.has(row.status)) return false;
+            // A changed password replaces the session; the new one keeps the old one's start, so
+            // its 12 hours still run from the last sign-in with a code (SR1-M1).
+            if (ctx?.path !== CHANGE_PASSWORD_PATH) return undefined;
+            const replaced = ctx.context.session?.session;
+            return replaced === undefined ? false : { data: { createdAt: replaced.createdAt } };
           },
         },
       },

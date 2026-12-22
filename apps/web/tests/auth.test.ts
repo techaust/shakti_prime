@@ -1581,6 +1581,35 @@ describe('a website session ends 12 hours after its sign-in (SR1-M1, ASVS 3.3.2)
     }
   });
 
+  it('a changed password keeps the first sign-in’s 12 hours', async () => {
+    const ip = '10.0.12.4';
+    const user = await inviteAndSetPassword([{ entityId: 3, roleKey: 'project_manager' }]);
+    const old = await sessionAged(user.email, 12 * HOUR - 60_000, ip);
+    const changed = await auth.api.changePassword({
+      body: {
+        currentPassword: GOOD_PASSWORD,
+        newPassword: `${GOOD_PASSWORD} again`,
+        revokeOtherSessions: true,
+      },
+      headers: clientHeaders({ cookie: old.cookie, ip }),
+      returnHeaders: true,
+    });
+    const headers = clientHeaders({ cookie: cookieHeader(changed.headers), ip });
+    const live = await resolveSessionPrincipal(headers, undefined, deps);
+    const sessionId = live?.session.sessionId ?? '';
+    expect(sessionId).not.toBe('');
+    expect(sessionId).not.toBe(old.sessionId);
+
+    clock = new Date(clock.getTime() + 2 * 60_000);
+    try {
+      expect(await resolveSessionPrincipal(headers, undefined, deps)).toBeUndefined();
+      expect(await ended(sessionId)).toMatchObject({ revoked_reason: 'absolute_expiry' });
+      await expect(auth.api.getSession({ headers })).rejects.toMatchObject({ statusCode: 401 });
+    } finally {
+      clock = new Date(clock.getTime() - 2 * 60_000);
+    }
+  });
+
   it('lets the same browser sign in again at once, asking a person with an app for a code', async () => {
     const ip = '10.0.12.3';
     const { user, secret } = await enrolledExecutive(2);
