@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /**
  * Every `/api/v1` route that takes a body either refuses a body that does not say it is JSON
  * (`refuseNonJson()`, a 415, SR1-L9 and part two's review item 9, ASVS 13.1.5 and 13.2.5) or is
  * listed below as exempt with its reason. A new route fails this test until it is listed: a JSON
- * route with the suite file that holds its 415 case and the handler that suite calls.
+ * route with the suite file that holds its 415 case, and the handler that case itself calls.
  */
 
 const API = join(import.meta.dirname, 'app/api/v1');
@@ -123,6 +124,43 @@ function takesBody(source: string): boolean {
   return /export (?:async )?(?:function|const) (?:POST|PUT|PATCH)\b/.test(source);
 }
 
+/**
+ * Whether one test case of the suite both sends the handler a request and expects a 415, its title
+ * and comments left out. The case may name the handler itself or a function of the suite that
+ * calls it (`refresh()`), and the 415 itself or a constant of the suite that holds it.
+ */
+function hasCaseOf415(suite: string, handler: string): boolean {
+  const file = ts.createSourceFile('suite.ts', suite, ts.ScriptTarget.Latest, true);
+  const printer = ts.createPrinter({ removeComments: true });
+  const print = (node: ts.Node) => printer.printNode(ts.EmitHint.Unspecified, node, file);
+  const senders = [handler];
+  const refusals = ['415'];
+  const cases: string[] = [];
+  const holds = (code: string, names: readonly string[]) =>
+    new RegExp(`\\b(?:${names.join('|')})\\b`).test(code);
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isFunctionDeclaration(node) &&
+      node.name &&
+      node.body &&
+      holds(print(node.body), [handler])
+    )
+      senders.push(node.name.text);
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const { initializer } = node;
+      const code = print(initializer);
+      if (ts.isArrowFunction(initializer) && holds(code, [handler])) senders.push(node.name.text);
+      if (ts.isObjectLiteralExpression(initializer) && holds(code, ['415']))
+        refusals.push(node.name.text);
+    }
+    if (ts.isCallExpression(node) && /^it\b/.test(node.expression.getText()) && node.arguments[1])
+      cases.push(print(node.arguments[1]));
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return cases.some((code) => holds(code, senders) && holds(code, refusals));
+}
+
 describe('every JSON route answers 415 to another content type (ASVS 13.1.5, 13.2.5)', () => {
   const routes = routeFiles().filter((path) => takesBody(readFileSync(join(API, path), 'utf8')));
   const exemptFolder = (path: string) =>
@@ -142,20 +180,31 @@ describe('every JSON route answers 415 to another content type (ASVS 13.1.5, 13.
     expect(routes.filter(exemptFolder).length).toBeGreaterThan(10);
   });
 
+  it('takes a 415 only from a case that sends the handler a request', () => {
+    const suite = `
+      const NOT_JSON = { status: 415 };
+      const post = () => two(new Request('http://localhost'));
+      it('answers 415 to text', async () => { expect(await one()).toEqual(NOT_JSON); });
+      it('is refused', async () => { expect((await post()).status).toBe(415); });
+      it('answers 415 from three()', async () => {
+        // three() answers 415
+        expect((await three()).status).toBe(200);
+      });`;
+    expect(['one', 'two', 'three', 'four'].filter((h) => hasCaseOf415(suite, h))).toEqual([
+      'one',
+      'two',
+    ]);
+  });
+
   it('hands each JSON route to its handler, whose suite holds a 415 case for it', () => {
     for (const [path, route] of Object.entries(JSON_ROUTES)) {
       const source = readFileSync(join(API, path), 'utf8');
       expect({ path, names: source.includes(`${route.handler}(`) }).toEqual({ path, names: true });
       const suite = readFileSync(join(WEB, route.suite), 'utf8');
-      expect({ path, suite: route.suite, calls: suite.includes(route.handler) }).toEqual({
+      expect({ path, suite: route.suite, sent: hasCaseOf415(suite, route.handler) }).toEqual({
         path,
         suite: route.suite,
-        calls: true,
-      });
-      expect({ path, suite: route.suite, answers415: /\b415\b/.test(suite) }).toEqual({
-        path,
-        suite: route.suite,
-        answers415: true,
+        sent: true,
       });
     }
   });
