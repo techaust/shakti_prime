@@ -572,7 +572,7 @@ describe('the pull of the F3 collections', () => {
     const results = await pushed(engineer, [
       command('projects.slot.done', booked.id, { entityId: E, slotId: booked.id }),
     ]);
-    expect(results).toMatchObject([{ outcome: 'applied' }]);
+    expect(results).toMatchObject([{ status: 'applied' }]);
   });
 });
 

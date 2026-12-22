@@ -2,8 +2,9 @@
 // × 7 days × 6 visits): `pnpm --filter @shakti/domain exec tsx tests/spike/schedule-explain.ts`.
 // Fills the local database with 30 made-up Field Engineers of company 1, 400 made-up projects of
 // company 1 (numbers under `SCX/`) with five steps and a site each, and 26 weeks of visits: each
-// engineer six one-hour visits a day, every day (32,760 visits), plus 5,000 visits of company 2
-// and some time away; then prints `EXPLAIN (ANALYZE, BUFFERS)` under the policies, as a Project
+// engineer six one-hour visits a day, every day (32,760 visits), plus 5,000 visits of company 2,
+// 400 made-up PM Surya Ghar projects of company 1 across the flow's stages, half with a visit for
+// their stage, and some time away; then prints `EXPLAIN (ANALYZE, BUFFERS)` under the policies, as a Project
 // Manager, of the board's visits for the week of 02-03-2099 and for one day, of the steps waiting
 // for a visit, and of the busy times the conflict check reads (`app.schedule_busy()`'s body, as
 // its owner runs it), and times the whole board read. Removes what it made at the end. Local
@@ -115,6 +116,39 @@ async function seed(manager: string, engineers: readonly string[]): Promise<void
                'proposed', ${manager}, ${manager}
           from generate_series(1, 5000) g
           join proj on proj.n = g % ${PROJECTS}`;
+      // Company 1: PM Surya Ghar projects, one stage after another; every second one that is at a
+      // stage with work at the site has its visit.
+      await tx`
+        insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+                                  tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        select app.uuid_v7(), 1, ${PREFIX} || 'SG/SO/' || lpad(g::text, 6, '0'), '2098-99',
+               ${account}, 'farm', ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
+               now(), ${manager}, ${manager}
+          from generate_series(1, ${PROJECTS}::int) g`;
+      await tx`
+        insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                              scheme, flow, state, created_by)
+        select app.uuid_v7(), 1, replace(so.so_no, 'SO/', 'PRJ/'), '2098-99', so.id, so.account_id,
+               'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', 'active', ${manager}
+          from sales_orders so where so.so_no like ${`${PREFIX}SG/%`}`;
+      await tx`
+        insert into subsidy_applications (id, entity_id, project_id, state, state_changed_at, created_by)
+        select app.uuid_v7(), 1, p.id,
+               (array['survey', 'load_enhancement', 'portal_registration', 'feasibility', 'agreement',
+                      'material', 'installation', 'qc', 'net_metering', 'dbt_tracking'])[1 + p.n % 10],
+               now() - make_interval(mins => p.n::int), ${manager}
+          from (select id, row_number() over (order by project_no) as n from projects
+                 where project_no like ${`${PREFIX}SG/%`}) p`;
+      await tx`
+        insert into schedule_slots (id, entity_id, project_id, subsidy_stage, engineer_id, starts_at, ends_at,
+                                    state, proposed_by, created_by)
+        select app.uuid_v7(), 1, a.project_id, a.state, ${manager}::uuid,
+               '2099-12-01T05:00:00Z', '2099-12-01T06:00:00Z', 'proposed', ${manager}, ${manager}
+          from (select *, row_number() over (order by project_id) as n from subsidy_applications
+                 where state in ('survey', 'installation', 'qc', 'net_metering')
+                   and project_id in (select id from projects where project_no like ${`${PREFIX}SG/%`})) a
+         where a.n % 2 = 0`;
       await tx`
         insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, note, created_by)
         select app.uuid_v7(), 1, e, ${FIRST_MONDAY}::date + (n * 5) * interval '1 day',
@@ -123,7 +157,13 @@ async function seed(manager: string, engineers: readonly string[]): Promise<void
     }),
   );
   await asMigrator(async (m) => {
-    for (const table of ['schedule_slots', 'unavailability', 'projects', 'project_milestones']) {
+    for (const table of [
+      'schedule_slots',
+      'unavailability',
+      'projects',
+      'project_milestones',
+      'subsidy_applications',
+    ]) {
       await m.unsafe(`analyze ${table}`);
     }
   });
@@ -135,6 +175,7 @@ async function remove(): Promise<void> {
       await tx`set local session_replication_role = replica`;
       const projects = tx`select id from projects where project_no like ${`${PREFIX}%`}`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
+      await tx`delete from subsidy_applications where project_id in (${projects})`;
       await tx`delete from unavailability where note = ${PREFIX}`;
       await tx`delete from project_milestones where project_id in (${projects})`;
       await tx`delete from projects where project_no like ${`${PREFIX}%`}`;

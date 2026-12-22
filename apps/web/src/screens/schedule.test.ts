@@ -241,6 +241,7 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       entityId: 2,
       projectId: 'project-9',
       milestoneId: 'step-9',
+      subsidyStage: null,
       label: 'PRJ/0009',
     };
     const plan = targetPlan(propose, '2026-12-01');
@@ -253,8 +254,13 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       entityId: 2,
       projectId: 'project-9',
       milestoneId: 'step-9',
+      subsidyStage: null,
       ...visit,
       overrideReason: 'reason',
     });
+    // A PM Surya Ghar project's visit names its stage and no step.
+    expect(
+      saveInputOf({ ...propose, milestoneId: null, subsidyStage: 'installation' }, visit, null),
+    ).toMatchObject({ milestoneId: null, subsidyStage: 'installation' });
   });
 });

@@ -22,6 +22,7 @@ import {
   testTag,
   tierId,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -957,12 +958,42 @@ describe('visits to a PM Surya Ghar project, which has stages in place of steps'
       (m) => m<{ after: Record<string, unknown> }[]>`
         select after_json as after from audit_logs
          where aggregate_type = 'schedule_slot' and aggregate_id = ${booked.id}
-           and action = 'projects.slot.propose'`,
+           and command = 'projects.slot.propose'`,
     );
     expect(audits).toMatchObject([{ after: { projectId, subsidyStage: 'survey' } }]);
   });
 
-  it('never books a person twice: a clash with a step visit or another stage visit needs a reason', async () => {
+  it('its booking reaches the workers any visit does: the same event, the engineer told, the customer reminded', async () => {
+    const projectId = await drafted(await makeOrder());
+    const surveyor = await newEngineer();
+    // Tomorrow at 10:00 in India, the day the reminder run reads.
+    const tomorrow = new Date(Date.now() + 5.5 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+    const startsAt = new Date(`${tomorrow}T10:00:00+05:30`).toISOString();
+    const booked = await run<ScheduleSlotDto>(manager, bookVisit, {
+      ...visit(projectId, surveyor.id, 'survey'),
+      startsAt,
+      endsAt: new Date(`${tomorrow}T11:00:00+05:30`).toISOString(),
+    });
+    const events = await asOutboxPublisher(
+      (p) => p<{ type: string; payload: unknown }[]>`
+        select type, payload_json as payload from outbox_events where aggregate_id = ${booked.id}`,
+    );
+    expect(events).toEqual([
+      { type: 'projects.visit.booked', payload: { v: 1, projectId, startsAt } },
+    ]);
+    const { told, reminded } = await asPrincipal(workers(), async ({ tx }) => ({
+      told: (await tx.execute(
+        sql`select user_id::text as id, state from app.notice_visit_people(${E}::smallint, ${booked.id}::uuid)`,
+      )) as unknown as { id: string; state: string }[],
+      reminded: (await tx.execute(
+        sql`select slot_id::text as id from app.visit_reminders_due(${E}::smallint, null, null, 200)`,
+      )) as unknown as { id: string }[],
+    }));
+    expect(told.map((x) => ({ ...x }))).toEqual([{ id: surveyor.id, state: 'confirmed' }]);
+    expect(reminded.map((r) => r.id)).toContain(booked.id);
+  });
+
+  it('never books a person twice: a clash with their visit to another project needs a reason', async () => {
     const first = await drafted(await makeOrder());
     const second = await drafted(await makeOrder());
     const busy = await newEngineer();
