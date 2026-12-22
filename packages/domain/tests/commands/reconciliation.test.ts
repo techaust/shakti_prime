@@ -44,7 +44,12 @@ import {
   listReconQueue,
 } from '../../src/queries/finance/reconciliation';
 import { listDealerCredit } from '../../src/queries/sales/dealer-credit';
-import { ingestTallyBatch, recordTallySnapshot } from '../../src/commands/tally/ingest';
+import {
+  confirmTallySnapshot,
+  ingestTallyBatch,
+  recordTallySnapshot,
+} from '../../src/commands/tally/ingest';
+import { listHeldTallyVouchers } from '../../src/queries/tally/connector';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { newConnectorKey } from '../../src/tally/connector-key';
 
@@ -964,5 +969,55 @@ describe('two at once (the review of 29-11-2026)', () => {
     const results = await Promise.allSettled([link(), link()]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await paymentsOf(131)).toEqual({ count: 1, sum: '3000.00' });
+  });
+});
+
+describe('a held Tally check says how many payments confirming it undoes', () => {
+  const held = async () => {
+    const [row] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from tally_snapshots where tally_company = ${COMPANY} and state = 'held'`,
+    );
+    return row?.id ?? '';
+  };
+  const read = (snapshotId: string) =>
+    asPrincipal(accounts, (ctx) => listHeldTallyVouchers(ctx, { snapshotId, limit: 50 }));
+
+  it('counts each receipt that pays an order once, and matches what is then undone', async () => {
+    const o = await order();
+    const twice = await order();
+    const sales = Array.from({ length: 21 }, (_, i) => 200 + i);
+    await send(
+      ...sales.map((n) => voucher(n, 'sales', '100.00')),
+      // One receipt across both of its order's payments, two on another order, one on no order.
+      voucher(230, 'receipt', '10000.00', { buyerOrderNo: o.soNo }),
+      voucher(231, 'receipt', '1000.00', { buyerOrderNo: twice.soNo }),
+      voucher(232, 'receipt', '2000.00', { buyerOrderNo: twice.soNo }),
+      voucher(233, 'receipt', '50.00', { buyerOrderNo: 'NOT AN ORDER' }),
+    );
+    await reconcile();
+    expect(await paymentsOf(230)).toEqual({ count: 2, sum: '10000.00' });
+
+    await snapshotWithout(...sales, 230, 231, 232, 233);
+    const snapshotId = await held();
+    expect(await read(snapshotId)).toMatchObject({ total: 25, paymentsUndone: 3 });
+
+    // Accounts take one off its order meanwhile: it is no longer a payment to undo.
+    const voucherId = (await voucherState(232))?.id ?? '';
+    await executeCommand(accounts, { entityIds: [E] }, unlinkVoucher, { entityId: E, voucherId });
+    expect(await read(snapshotId)).toMatchObject({ total: 25, paymentsUndone: 2 });
+
+    // Somebody of another company reads neither the check nor its count.
+    await expect(
+      asPrincipal(accountsOther, (ctx) => listHeldTallyVouchers(ctx, { snapshotId, limit: 50 })),
+    ).rejects.toMatchObject({ code: 'not_found' });
+
+    const done = await executeCommand(accounts, { entityIds: [E] }, confirmTallySnapshot, {
+      entityId: E,
+      snapshotId,
+    });
+    expect(done.tombstoned).toBe(25);
+    expect(await reconcile()).toMatchObject({ undone: 2, reversed: 25 });
+    expect(await milestones(o)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
   });
 });

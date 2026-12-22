@@ -993,6 +993,7 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   'app.expense_draft_is_mine(uuid,smallint)': { slice: 'F4', kind: 'helper', pools: APP },
   'app.expense_line_refs_ok(smallint,uuid,uuid)': { slice: 'F4', kind: 'helper', pools: APP },
   'app.expense_claims_guard()': { slice: 'F4', kind: 'trigger', public: TRIGGER_ONLY },
+  'app.expense_receipts_release()': { slice: 'FN5', kind: 'trigger' },
   'app.attendance_selfies_due(text,timestamp with time zone,integer)': {
     slice: 'F4',
     kind: 'definer',
@@ -1658,7 +1659,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   HeldTallyVoucherPageDto: {
     slice: 'TC2',
-    fields: words('guid items nextCursor partyName total type voucherDate voucherNo'),
+    fields: words(
+      'guid items nextCursor partyName paymentsUndone total type voucherDate voucherNo',
+    ),
   },
   ReconQueuePageDto: {
     slice: 'TC3',

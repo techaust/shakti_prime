@@ -199,11 +199,14 @@ export type HeldTallyVoucherDto = z.infer<typeof HeldTallyVoucherDto>;
 
 /**
  * A page of them, newest first, with how many the viewer can see in all; a purchase or debit note
- * shows only to those who read supplier rates (`procurement.rate.read`).
+ * shows only to those who read supplier rates (`procurement.rate.read`). `paymentsUndone` is how
+ * many of the check's receipts and credit notes pay an order now: confirming it takes those
+ * payments back from their orders.
  */
 export const HeldTallyVoucherPageDto = z
   .object({
     total: z.number().int().min(0),
+    paymentsUndone: z.number().int().min(0),
     items: z.array(HeldTallyVoucherDto),
     nextCursor: z.string().nullable(),
   })
