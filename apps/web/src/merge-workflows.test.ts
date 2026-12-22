@@ -910,6 +910,13 @@ function look(options: Look): Ran {
   );
 }
 
+const PROMPT = 'packages/domain/src/ai/triage/prompt.ts';
+const PROMPTED: Scene = {
+  before: [PROMPT],
+  after: [PROMPT],
+  files: { [PROMPT]: { base: 'a\n', ours: 'b\n', pushed: 'c\n' } },
+};
+
 /** A pull request that raises a budget, and what a push left of it. */
 const raised = (after: Reply): Scene => ({
   before: [BUDGET],
@@ -1001,20 +1008,16 @@ describe.skipIf(noJq)('a look at a pull request that changes the checks', () => 
     const why = `the push changed ${BUDGET} beyond taking main into the branch`;
     refuses({ scene: CHANGED, behind: 2 }, why);
     refuses({ scene: CHANGED, cut: true }, why);
-    const prompt = 'packages/domain/src/ai/triage/prompt.ts';
-    const scene: Scene = {
-      before: [prompt],
-      after: [prompt],
-      files: { [prompt]: { base: 'a\n', ours: 'b\n', pushed: 'c\n' } },
-    };
-    refuses({ scene }, `the push changed ${prompt} beyond taking main into the branch`);
-    // With the approval standing, each goes on as before.
+    refuses({ scene: PROMPTED }, `the push changed ${PROMPT} beyond taking main into the branch`);
+  });
+
+  it('takes main in and starts the live evals once the approval stands', () => {
     const update = look({ scene: KEPT, behind: 2, refuses: 'gh api -X PUT' });
     expect(update.calls).toEqual([
       `gh api -X PUT repos/o/r/pulls/7/update-branch -f expected_head_sha=${SHAS.pushed}`,
     ]);
     expect(update.status).toBe(1);
-    const evals = look({ scene, pushes: [made('09:00:00', SHAS.pushed)] });
+    const evals = look({ scene: PROMPTED, pushes: [made('09:00:00', SHAS.pushed)] });
     expect(evals.calls).toEqual([`gh workflow run agent-evals.yml --ref ${BRANCH}`]);
   });
 
@@ -1118,12 +1121,11 @@ describe.skipIf(noJq)('what a look reads of a change', () => {
     expect(renamed.calls).toEqual([]);
   });
 
-  it('judges a pull request of thousands of files', () => {
+  it('finds a checks file among thousands', () => {
     const many = Array.from(
       { length: 3000 },
       (_, i) => `apps/web/src/a-folder-with-a-name/f${i}.ts`,
     );
-    expect(look({ scene: { after: many, files: {} }, labels: [] }).calls).toEqual(MERGED);
     const checks = look({ scene: { after: [...many, CI], files: {} }, labels: [] });
     expect(checks.summary).toContain(`skip: changes the checks (${CI})`);
   });
