@@ -5,9 +5,9 @@
 | Branch | `fix/fu-page-weight` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every signed-in page's first load |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, Opus 5.6 at high |
-| State | early check done, nothing built yet |
-| Next step | the lead's answers to the three questions in the early check, then the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, and built by seat 4, lane 487, Opus 5.6 at high |
+| State | A to H built, committed and pushed; the security suite and three journeys wait for a fresh database |
+| Next step | the lead re-creates the slot's database; then `pnpm test:security` and the desktop-light journeys on it, the Linux screenshots, and the review |
 
 ## Brief
 Every page sits within about 1 kB of its limit in `apps/web/js-budget.json`, so the visual build has no room. Find what every signed-in page loads and does not need at first, and take it out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`, `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`, `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`. **Needs:** nothing unmerged.
@@ -111,5 +111,68 @@ All 937 error sentences travel in the HTML of every signed-in page: 26 of the 31
 - The prototype was built with the type check off and was not linted or run through the journeys; it only gives sizes. No test was written yet.
 - `python3 tools/integration/check-doc-links.py`: one finding, this run file is linked from no document. It was there before this report; the link belongs in the lead's documents.
 - Skills: none loaded; the brief names none.
+
+### Blocked, 22-12-2026, seat 4, lane 487 (cloud VM)
+**All the building is done.** Every signed-in page is lighter: 188 kB on average, from 228; the median page loses 42 kB. Every limit in `js-budget.json` goes down.
+
+**What stops "done":** two required checks need a fresh database, which I may not create.
+1. **`pnpm test:security` does not start.** The `@shakti/db` fixtures add company 1's quote number series, and my journey runs had already made it (`document_sequences_series_unique`), so no db or domain suite ran.
+2. **Three of the 420 desktop-light journeys that ran stay red** on this database; the reasons are under Checks.
+
+**Question for the lead:** re-create the slot's database and start me again for these two runs, or run them yourself at the integration? I expect no code change from either.
+
+#### The three pages, before and after, in kB gzip
+Same method as the early check (a build with source maps, taken out again).
+
+| Page | Next.js and React | Words (next-intl) | Class merging | Menu table | Icons | Menus and dialogs (Radix) | Grid | `contract-values` | `audit.ts` | The rest | **Total** | `js-budget` | Limit |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Home, before | 153.1 | 13.0 | 9.3 | 3.0 | 6.5 | 1.3 | 0 | 0 | 0 | 14.6 | **200.9** | 200.2 | 201 |
+| Home, after | 152.7 | 3.5 | 5.3 | 0 | 1.1 | 1.3 | 0 | 0 | 0 | 12.6 | **176.7** | 176.1 | 185 |
+| Leads, before | 153.5 | 13.0 | 9.3 | 3.0 | 7.0 | 34.6 | 2.9 | 4.9 | 13.0 | 20.2 | **261.5** | 260.6 | 262 |
+| Leads, after | 153.1 | 3.5 | 5.3 | 0 | 1.4 | 1.3 | 3.0 | 0.4 | 0 | 17.1 | **185.2** | 184.5 | 194 |
+| Price lists, before | 153.7 | 13.0 | 9.3 | 3.0 | 7.0 | 34.6 | 2.9 | 4.9 | 13.0 | 23.2 | **264.6** | 263.7 | 264 |
+| Price lists, after | 153.2 | 3.5 | 5.3 | 0 | 1.5 | 15.8 | 2.8 | 0.2 | 0 | 20.7 | **203.1** | 202.4 | 213 |
+
+The columns are grouped slightly differently from the early check's table (its shared runtime is under "Next.js and React" here); the totals compare. The smallest saving on a working page is 22.4 kB (Your profile); `/design`, the kit's preview, saves 14.7.
+
+#### What was built
+| | Commit | What | The test that fails on the old code |
+|---|---|---|---|
+| A | `2b8644637` | The menu table leaves the Help button and the bell (`screens/help.ts`, `screens/bell.ts`) | `src/first-load.test.ts`, a walk over the static imports of every signed-in page |
+| B | `7b240ebf7`, `96535c494` | The catalogue compiled in the build (`next.config.ts`, which says how to turn it off) | `src/i18n/precompile.test.ts`: every message both ways, and no sentence with a value read by hand |
+| C | `8df27dbe2` | `cn()` with a table of the class kinds in use (`packages/ui/src/cn-classes.ts`) | `cn-classes.test.ts`: every class in the source known, every pair merged as the full table does |
+| D | `fbb081122` | The grid's Columns menu fetched on first use (`packages/ui/src/deferred-menu.tsx`) | `first-load.test.ts` |
+| E | `11bade325` | `oneOf`, `wordsOf` and `istToday` out of `audit.ts` (11 screens) | `first-load.test.ts` |
+| G | `49e432b01` | `components/theme-sync.tsx` apart from the theme switches | `first-load.test.ts` |
+| H | `e11030d12`, `2ebde26ab` | The Views menu, its dialogs (`views-dialogs.tsx`) and the row menus of Team members, Dealer credit, Hubs and the board fetched on first use | `first-load.test.ts`; `e2e/deferred-menus.spec.ts` |
+| F | `7de41fbef` | `contract-values.ts` only passes values on from 36 files in `contract-values-by-area/`; each value's text is unchanged (compared line by line) | `first-load.test.ts` |
+| Limits | `c43d12565` | Each is today's size plus 5 %, rounded up; the average goes from 226 to 195 kB, the least cut is 3 kB (`/design`). The `documents` limits are as they were | `pnpm --filter web js-budget` |
+| Documents | `0284d3bb1` | `AGENTS.md` §3, `docs/08-design-system.md` §10, `docs/09-testing.md` §6, one line each | |
+
+**When a menu or dialog cannot be fetched** the button stays usable, a toast says "This did not open. Check your connection and try again.", and the next press tries again. Five journeys hold this with the download blocked, with the keyboard, the focus and axe; they pass on desktop light and on the phone.
+
+New tests: `first-load.test.ts` 8, `precompile.test.ts` 6, `cn-classes.test.ts` 7, `deferred-menus.spec.ts` 5. No file of `components/shell` changed.
+
+**A mistake of mine, found by the journeys and fixed (`96535c494`):** after B, `/design` showed the error screen, because the preview filled three sentences by hand and a compiled sentence is not text. My test had not covered words handed on from `getMessages()`; it does now. No other place in `apps/web/src` does this.
+
+#### Checks
+- `pnpm format:check`, `pnpm copy-lint`, `pnpm lint` (whole repository), `pnpm typecheck` (12 of 12, nothing from the cache), `pnpm build`: passed. `js-budget`: "Every page is within its budget (137 pages)".
+- Unit tests: `web` 1,761 passed, 1 skipped; `@shakti/ui` 115 passed.
+- `pnpm test:security`: **not run**, as above. In its place the `web` security suite alone: 748 passed, 3 skipped, 2 failed, both in `tally-connector.test.ts`, which expects no published connector release; the journeys publish one and releases are append-only. The suites of the server code I touched (notifications, voice recording) pass. The db and domain suites have not run on this branch; nothing under `packages/db` or `packages/domain` changed.
+- **Journeys, the whole desktop-light set:** 416 passed, 2 skipped, 4 failed. It ran before the `/design` fix; afterwards `admin.spec` and `deferred-menus.spec` were run again (28 passed). The three still red are red on the old code here too:
+  - `leads.spec.ts:66` (WEB-1): the page's HTML weighed 58.6 kB, over 55. The list holds the leads of every earlier run. Taking those out of an earlier copy of the page (57.5 kB, 45 leads) left 49.3 kB with one run's 16 leads. B adds 0.13 kB. CI measured 54.0 kB on 17-12-2026, so watch this one: it is the limit with the least room.
+  - `purchase-orders.spec.ts:75` and `:97`: an earlier run had already sent and received the seeded order.
+- **Pictures are not verified against the committed baselines.** This VM draws text differently from the Playwright image, and I may not run Docker, so the lead's `e2e:snap` is still needed. Instead I saved my build's desktop-light pictures and ran the old code against them here. All pictures of the 315 old-code journeys that passed match. Eight differ, and I looked at each: different data (a used link, steps already done, more rows), no difference in look. Another 51 old-code journeys stopped on used-up data (I had not seeded again before that run), so any pictures in them were not compared. Desktop dark and phone were not compared.
+- Lighthouse: **not run**; it is a GitHub action and is not installed here. CI runs it.
+- `check-doc-links.py`: one finding, this run file is linked from no document, as at the early check.
+- No list or search query changed, so there is no `EXPLAIN`. Skills: none loaded; the brief names none.
+
+#### Decisions and things to know
+- **One new sentence**, `common.openFailed`. The early check expected an existing one, but none said what happened and what to do.
+- **Merging F:** `fix/fu-messaging-controls` and `fix/fu-voice-fallbacks` also change `contract-values.ts` and will conflict. Take this branch's file, then put their lines in `contract-values-by-area/files.ts` and `calls.ts`, and the new value's name in the list. `first-load.test.ts` fails if a value is left in the list file.
+- **A new class of a kind `cn()` does not know** fails `cn-classes.test.ts`, which names the class; the fix is a line in `cn-classes.ts`.
+- **In the first second or two of a page** the toast's own code may not have loaded. If the connection drops then, the button still works on the next press but no sentence shows. The toast already worked this way.
+- The shell's `deferred-menus.tsx` does the same job as the new `DeferredMenu`; the two could become one after fu-shell-search merges.
+- `js-budget.json` changes, so the pull request waits for the owner's `checks-ok`.
 
 ## Review
