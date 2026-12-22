@@ -14,8 +14,8 @@ import { RETURNS_IDS, RETURNS_JOURNEY } from './support/users';
 // of company 1 records a customer return from a delivered dispatch, receives it into quarantine,
 // passes one serial to storage and writes the other off; logs leftovers from the dispatch; a later
 // dispatch suggests them, takes them and leaves; goods go back to the supplier from a receipt; an
-// order wholly returned is cancelled by the General Manager; and a Store Manager sees returns and
-// leftover stock with no value. The steps run in order, each project on its own fixtures.
+// order wholly returned is cancelled by the General Manager; and a Store Manager reaches the
+// oldest return and sees returns and leftover stock with no value. The steps run in order, each project on its own fixtures.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -185,6 +185,21 @@ test.describe('returns and leftover stock', () => {
 
   test.describe('as the Store Manager of company 1', () => {
     test.use(signedInAs('storeManager'));
+
+    test('reaches the oldest return, a page at a time', async ({ page }) => {
+      await page.goto('/inventory/returns?company=1&view=cancelled');
+      const oldest = page.locator(`a[href="/inventory/returns/${RETURNS_IDS.historyReturn(0)}"]`);
+      const more = page.getByRole('button', { name: 'Load more' });
+      await expect(more).toBeVisible();
+      await expect(oldest).toHaveCount(0);
+      await (await hydrated(more)).click();
+      await expect(oldest).toBeVisible();
+      await expect(more).toHaveCount(0);
+      await expect(page.getByRole('table', { name: 'Cancelled' }).locator('tbody tr')).toHaveCount(
+        RETURNS_JOURNEY.historyReturns,
+      );
+      await expectNoAxeViolations(page);
+    });
 
     test('sees returns and leftover stock with no value', async ({ page }) => {
       await page.goto('/inventory/returns?company=1&view=done');

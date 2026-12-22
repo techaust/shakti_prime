@@ -49,6 +49,40 @@ test.describe('a stock count', () => {
   test.describe('as the Inventory Manager', () => {
     test.use(signedInAs('inventoryManager'));
 
+    test('is cancelled from the list before anyone counts it', async ({ page }) => {
+      const { hub, cable } = journey();
+      await page.goto('/inventory/counts');
+      await (await hydrated(page.getByRole('button', { name: 'Start a count' }))).click();
+      const start = page.getByRole('dialog', { name: 'Start a stock count' });
+      await start.getByLabel('Hub', { exact: true }).selectOption({ label: hub.name });
+      await start.getByRole('button', { name: 'Start count' }).click();
+      await expect(
+        page.getByRole('heading', { name: `Count ${hub.name}`, level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByText(cable.name).first()).toBeVisible();
+
+      await page.goto('/inventory/counts?state=open');
+      const list = dataGrid(page, 'Stock counts, newest first');
+      const row = rowOf(list, hub.name).first();
+      const cancel = row.getByRole('button', { name: `Cancel the count of ${hub.name}` });
+      await (await hydrated(cancel)).click();
+      const dialog = page.getByRole('dialog', { name: 'Cancel this count' });
+      await expectNoAxeViolations(page);
+      // Thinking again keeps the count, and the keyboard goes back to its button.
+      await dialog.getByRole('button', { name: 'Keep count' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(cancel).toBeFocused();
+      await cancel.click();
+      await dialog.getByLabel('Reason').fill('Started for the wrong godown');
+      await dialog.getByRole('button', { name: 'Cancel count' }).click();
+      await expect(page.getByText('Count cancelled.')).toBeVisible();
+      await expect(row).toContainText('Cancelled');
+      await expect(cancel).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Start a count' })).toBeFocused();
+      await page.reload();
+      await expect(rowOf(list, hub.name)).toHaveCount(0);
+    });
+
     test('is started for a hub', async ({ page }) => {
       const { hub, cable } = journey();
       // The cable's stock card, to open again as the counter.
@@ -225,6 +259,19 @@ test.describe('a stock count', () => {
       await post.getByLabel(`Why ${serials[2]} is missing (optional)`).fill('Not on the rack');
       await expectNoAxeViolations(page);
       await post.getByRole('button', { name: 'Post count' }).click();
+      // It asks first: the cable in both bins and the missing serial change stock.
+      const confirm = page.getByRole('dialog', { name: 'Post this count now' });
+      await expect(confirm).toContainText('3 lines change stock. This cannot be undone.');
+      await expectNoAxeViolations(page);
+      await confirm.getByRole('button', { name: 'Keep checking' }).click();
+      await expect(confirm).toBeHidden();
+      await expect(post.getByLabel('Note for the records')).toHaveValue(
+        'Month-end count of the journey godown',
+      );
+      await expect(page.getByText('Count posted.', { exact: false })).toHaveCount(0);
+      await post.getByRole('button', { name: 'Post count' }).click();
+      // A double press posts once.
+      await confirm.getByRole('button', { name: 'Post count' }).dblclick();
       await expect(
         page.getByText('Count posted. The stock now matches what was counted.'),
       ).toBeVisible();
