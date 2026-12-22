@@ -196,6 +196,6 @@ The order of each list is a guess from the role's work; the evidence for each ta
 - **Errors:** the failed read was forced on Orders only. Price lists, Catalogue and Dealer credit were not forced to fail.
 - **The new, approve and withdraw dialogs of a draft price list** were taken for the draft in light only; the new-list dialog in all three modes.
 - **Roles:** each role's screens were opened in light on a desktop. The seeded caller, team lead, store manager and field engineer have no quotes or orders of their own, so their lists were empty.
-- **A real screen reader, a real phone and Lighthouse** were not used; the keyboard was driven by script, in the builders and on Price lists.
+- **A real screen reader, a real phone and Lighthouse** were not used; the keyboard was driven by script on the order builder and on Price lists only. For the quote builder, S16 and S17 rest on its matching code.
 - **Real volumes.** The seed has 45 items, 15 dealers and at most three kits, so the cost of the missing searches is judged, not measured.
 - **Next door:** the phone's top bar draws the search icon over the company switcher's arrow on every screen here (area `shell`); the quote panel of Converting belongs to `leads`, and the dispatch, loan and payment dialogs opened from the order page to `inventory` and `finance-hr`.
