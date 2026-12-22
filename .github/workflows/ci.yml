@@ -233,12 +233,24 @@ jobs:
       # Moderate and above; reviewed exceptions are listed with their reason in pnpm-workspace.yaml.
       - run: pnpm audit --audit-level=moderate
 
-  security:
-    name: Security suite (real Postgres)
+  # The security suite in three parts at once, one for each workspace that has one, each on a
+  # database of its own that the part migrates and seeds itself. `security` below judges them.
+  security-part:
+    name: Security suite, ${{ matrix.part }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: db
+            workspace: '@shakti/db'
+          - part: domain
+            workspace: '@shakti/domain'
+          - part: web
+            workspace: web
     services:
       postgres:
         image: supabase/postgres:17.6.1.177@sha256:8b1dc570b774b7a21ff15542ff783e285fd68c86fbf3e703a6a15e02f340bf60
@@ -278,18 +290,20 @@ jobs:
       # The English OCR model the real masking tests read (audit OPS-5), so a bump of tesseract.js
       # or PDFium that stops the masking from finding digits fails here: taken once from the npm
       # registry (npm checks the package's integrity) and kept in the Actions cache, keyed by the
-      # installed tesseract.js and the model package's version.
+      # installed tesseract.js and the model package's version. Only web's tests read it.
       - name: Which OCR engine is installed
+        if: matrix.part == 'web'
         id: ocr
         run: echo "version=$(node -p "require('./apps/web/node_modules/tesseract.js/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: OCR model from the cache
+        if: matrix.part == 'web'
         id: ocr-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/ocr-model
           key: ocr-eng-best-int-1.0.0-tesseract.js-${{ steps.ocr.outputs.version }}
       - name: OCR model from the npm registry
-        if: steps.ocr-cache.outputs.cache-hit != 'true'
+        if: matrix.part == 'web' && steps.ocr-cache.outputs.cache-hit != 'true'
         working-directory: ${{ runner.temp }}
         run: |
           npm pack @tesseract.js-data/eng@1.0.0
@@ -297,32 +311,55 @@ jobs:
           tar -xzf tesseract.js-data-eng-1.0.0.tgz -C ocr-model --strip-components=2 package/4.0.0_best_int/eng.traineddata.gz
       # The model's own bytes, checked whether they came from the cache or the registry.
       - name: OCR model is the one pinned
+        if: matrix.part == 'web'
         working-directory: ${{ runner.temp }}/ocr-model
         run: echo "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91  eng.traineddata.gz" | sha256sum -c -
-      - run: pnpm test:security
+      - run: pnpm test:security --filter=${{ matrix.workspace }}
         env:
           OCR_LANG_PATH: ${{ runner.temp }}/ocr-model
-      # Every migration on disk is applied as it is (AUDIT M22).
-      - run: pnpm db:verify
+      # Every migration on disk is applied as it is (AUDIT M22); once is enough.
+      - if: matrix.part == 'db'
+        run: pnpm db:verify
+
+  # The check the ruleset on main asks for, by this exact name. It passes only when every part
+  # above succeeded: `needs.<job>.result` of a matrix is `success` for nothing less, so a part that
+  # failed, was cancelled or was skipped fails it. It runs whatever happened before it, since a
+  # skipped check counts as passed on GitHub; the one run that skips it is a pull request of
+  # documents only, which has no parts, as every job that needs code does.
+  security:
+    name: Security suite (real Postgres)
+    needs: [changes, security-part]
+    if: always() && needs.changes.outputs.code != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part succeeded
+        env:
+          PARTS: ${{ needs.security-part.result }}
+        run: |
+          echo "The security suite's parts: ${PARTS:-no result}"
+          test "$PARTS" = success
 
   e2e:
-    name: End-to-end (${{ matrix.project }})
+    name: End-to-end (${{ matrix.project }}, part ${{ matrix.part }})
     needs: changes
     # Pull requests and their branches; the run on main after a merge repeats the tree its pull
     # request passed, since that pull request merges only on the main it was tested with.
     if: github.ref != 'refs/heads/main' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # The runs take 18 to 25 minutes, so the limits leave room above them: 30 for Playwright's own
+    # A part takes about 14 minutes, so the limits leave room above it: 30 for Playwright's own
     # (playwright.config.ts `globalTimeout`), 31 for its step and 35 for the job, in that order, so
     # a run that cannot finish stops with its report. They move together (e2e/support/ci-journeys.test.ts).
     timeout-minutes: 35
-    # One job per project, each with its own database; the sign-in setup runs in each. The image
-    # is the one the screenshot baselines are made in (pnpm --filter web e2e:snap), so fonts and
+    # Two jobs per project, each with half of the spec files (e2e/support/parts.ts) and its own
+    # database, seed and sign-ins, so no journey may lean on a file of the other half. The image is
+    # the one the screenshot baselines are made in (pnpm --filter web e2e:snap), so fonts and
     # anti-aliasing match, and its browsers match @playwright/test.
     strategy:
       fail-fast: false
       matrix:
         project: [desktop-light, desktop-dark, phone]
+        part: [1, 2]
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf
       options: --ipc=host
@@ -405,8 +442,10 @@ jobs:
           BOS_ENVIRONMENT=local AI_TRANSPORT=fake nohup pnpm exec next start -p 3000 > next.log 2>&1 &
           node e2e/setup/wait-for-app.mjs http://localhost:3000/api/v1/health 90 next.log
         timeout-minutes: 3
-      - name: Journeys, axe and screenshots (${{ matrix.project }})
+      - name: Journeys, axe and screenshots (${{ matrix.project }}, part ${{ matrix.part }})
         working-directory: apps/web
+        env:
+          E2E_PART: ${{ matrix.part }}
         run: pnpm exec playwright test --project=${{ matrix.project }}
         timeout-minutes: 31
       - name: The app's log
@@ -417,7 +456,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-report-${{ matrix.project }}
+          name: e2e-report-${{ matrix.project }}-${{ matrix.part }}
           path: |
             apps/web/e2e/playwright-report
             apps/web/e2e/test-results

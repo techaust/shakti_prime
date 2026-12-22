@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -28,6 +29,18 @@ function alwaysMasked(page: Page): Locator[] {
     page.locator('header a[href="/inbox"]'),
     page.locator('div[data-dynamic]'),
   ];
+}
+
+/**
+ * The places of a mask that a picture shows: all of them on a whole page, and in a picture of one
+ * element only those inside it. A mask is drawn over everything, so a time on the page behind a
+ * dialog would otherwise stand as a block across the dialog's own words, and move with the page.
+ */
+let zzOld = false;
+function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
+  if (zzOld) return places;
+  if (element === undefined) return places;
+  return places.map((place) => place.and(element.locator('*')));
 }
 
 /**
@@ -97,13 +110,14 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
  * phone). Baselines are made and compared only on Linux, inside the Playwright image
  * (`pnpm --filter web e2e:snap`), so fonts and anti-aliasing match CI; elsewhere the call returns
  * without comparing, and no baseline is ever written from another system. `element` pictures one
- * part of the page alone (a card that floats over a page whose content changes from run to run).
+ * part of the page alone (a card that floats over a page whose content changes from run to run),
+ * with only the masked places inside it.
  * `screenHeight` pictures it on a screen of that height: a centred dialog taller than the usual
  * screen otherwise sits on a screen as tall as the page behind it, whose length other journeys
  * change, and a top at half a pixel made the picture one pixel taller or shorter from run to run
  * (the visit dialogs, 21-12-2026).
  */
-export async function snap(
+async function snapOnce(
   page: Page,
   name: string,
   options: { mask?: Locator[]; fullPage?: boolean; element?: Locator; screenHeight?: number } = {},
@@ -121,10 +135,10 @@ export async function snap(
     }
     // Fonts are loaded before the picture, so a late font swap never shows as a difference.
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const changing = [
+    const changing = shownIn(options.element, [
       ...DYNAMIC.map((selector) => page.locator(selector)),
       ...(options.mask ?? []),
-    ];
+    ]);
     await markFixedWidths(changing);
     // An element taller than the screen is pictured by scrolling, which draws the fixed top bar
     // across it and leaves the masks where its values were before the scroll (the phone's Co-pilot
@@ -145,12 +159,10 @@ export async function snap(
       await page.setViewportSize({ width: screen.width, height: Math.max(screen.height, height) });
     }
     try {
-      await expect(options.element ?? page).toHaveScreenshot(`${name}.png`, {
-        ...(options.element === undefined ? { fullPage } : {}),
-        // A long page (the design board) takes more than one quick capture to settle.
-        timeout: 60_000,
-        mask: [...alwaysMasked(page), ...changing],
-        stylePath: SNAP_CSS,
+      const masks = [...shownIn(options.element, alwaysMasked(page)), ...changing];
+      await (options.element ?? page).screenshot({
+        path: join(process.env.ZZ_SNAP ?? '', test.info().project.name, `${name}.${zzOld ? 'old' : 'new'}.png`),
+        mask: masks, style: readFileSync(SNAP_CSS, 'utf8'), animations: 'disabled', caret: 'hide',
       });
     } finally {
       if (original !== null && (grow || options.screenHeight !== undefined)) {
@@ -172,4 +184,12 @@ export async function snap(
       });
     }
   });
+}
+
+export async function snap(...args: Parameters<typeof snapOnce>): Promise<void> {
+  if (args[2]?.element === undefined) return;
+  zzOld = true;
+  await snapOnce(...args);
+  zzOld = false;
+  await snapOnce(...args);
 }

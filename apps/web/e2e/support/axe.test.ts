@@ -184,11 +184,12 @@ describe('the notices while axe measures', () => {
     }
     vi.stubGlobal('CSSStyleSheet', Sheet);
     const own = new Sheet();
-    const page: { adoptedStyleSheets: Sheet[] } = { adoptedStyleSheets: [own] };
+    const page: { adoptedStyleSheets: unknown[] } = { adoptedStyleSheets: [own] };
     vi.stubGlobal('document', page);
 
     const sheet = withoutNoticeFades();
-    expect(page.adoptedStyleSheets).toEqual([own, sheet]);
+    expect(page.adoptedStyleSheets).toHaveLength(2);
+    expect(page.adoptedStyleSheets[1]).toBe(sheet);
     expect(rules).toEqual(['[data-sonner-toast] { transition: none !important; }']);
 
     withNoticeFades(sheet);
