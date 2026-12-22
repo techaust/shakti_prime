@@ -64,7 +64,7 @@ The screens share one set of components, read in plain words and hold up in dark
 | F11 | Knowledge, Playbook, Inbox, Talk | Pictures; `knowledge-screen.tsx:144`, `playbook-screen.tsx:287-301` | The page's main action is in a new place each time: Add a file halfway down beside the word Files, New rule at the end of the filter row, a decision inside each inbox card, End talk beside a heading; none is in the page header. |
 | F12 | Knowledge | Live, as Executive | Search and Add a file are both the solid main button, so neither reads as the thing to do first. |
 | F13 | Knowledge | `knowledge.png`; `components/knowledge/knowledge-screen.tsx:380`; `screens/ask.ts:60` | A result says "From Solar pump care" as plain text, and a file cited in Ask opens the Knowledge list, so in both places the person must look for the file by eye. |
-| F14 | Knowledge | Live; `components/knowledge/knowledge-screen.tsx:154-262` | The file list has no search by name, filter or sort, so with more than a page of files a person presses Show more until the title turns up. |
+| F14 | Knowledge | Live; `components/knowledge/knowledge-screen.tsx:154-262` | The file list has no search by name, filter or sort, so with more than a page of files a person presses Load more until the title turns up. |
 | F15 | Knowledge | Live; `packages/domain/src/queries/knowledge/vault.ts:115-131` | A search for nonsense words answered "3 passages found": the closest passages are shown however far they are, so a person cannot tell a match from a miss. (Seen with the journeys' stand-in for the search model; the code sets no limit either way.) |
 | F16 | Inbox | Live: 48 cards, 13,240 px tall in light and 26,072 px on a phone | One list, newest first, with no count on the page, no filter by kind or company, no grouping and no way to decide several alike cards together, so the urgent one is found by scrolling. |
 | F17 | Inbox | `orchestrator-visit-card.png`, `sizing-suggestion-card.png`, `voice-command-cards.png` | What to do next changes shape per card: Approve, Edit and Reject buttons on one; a text link plus a Dismiss button on another, where the only button is the one that throws the work away. |
@@ -133,7 +133,7 @@ The screens share one set of components, read in plain words and hold up in dark
 | Knowledge | Open a file (its title) | On the file | Link | All staff roles, for files they may read |
 | Knowledge | Add a file | Beside the heading Files | Main | Executive, General Manager |
 | Knowledge | Read again; Archive | On every file, bottom left | Secondary | Executive, General Manager |
-| Knowledge | Show more | Under the list | Secondary | All staff roles |
+| Knowledge | Load more | Under the list | Secondary | All staff roles |
 | Knowledge file | Back to Knowledge | Header, right | Secondary | All staff roles |
 | Knowledge recording | Play, or open if it cannot play; Save transcript | Left column; under the transcript | Player, secondary; main | Play: readers. Save: Executive, General Manager |
 | Playbook | Draft from a file; New rule | End of the filter row | Secondary; main | Executive, General Manager |
