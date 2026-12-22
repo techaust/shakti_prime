@@ -25,7 +25,9 @@ check() { # check <description> <command...>
 }
 alive() { kill -0 "$1" 2>/dev/null; }
 gone() { ! alive "$1"; }
-saved() { [ "$(cat "$PIDFILE" 2>/dev/null)" = "$1" ]; }
+# start_of <pid>: field 22 of its stat line, counted here from the end of the line's name.
+start_of() { sed 's/.*) //' "/proc/$1/stat" | cut -d' ' -f20; }
+saved() { [ "$(cat "$PIDFILE" 2>/dev/null)" = "$1 $(start_of "$1" 2>/dev/null)" ]; }
 # start <log>: a watchdog in the background, waited for until it has saved its id; its id in $dog.
 start() {
   bash "$WATCHDOG" >"$1" 2>&1 &
@@ -55,6 +57,32 @@ kill "$second"
 wait "$second" 2>/dev/null
 check 'a stopped watchdog removes its saved id' test ! -e "$PIDFILE"
 
+# A saved id that now belongs to another process whose command line is a watchdog's: the watchdog of
+# another folder, and an unrelated script of the same name. Each is left running, the id saved with
+# another start time or with none.
+mkdir -p "$WORK/elsewhere" "$WORK/script"
+WT_ROOT="$WORK/elsewhere" bash "$WATCHDOG" >"$WORK/elsewhere.log" 2>&1 &
+elsewhere=$!
+started+=("$elsewhere")
+printf 'sleep 300\n:\n' >"$WORK/script/watchdog.sh"
+bash "$WORK/script/watchdog.sh" &
+namesake=$!
+started+=("$namesake")
+for _ in $(seq 1 100); do [ -s "$WORK/elsewhere/.watchdog.pid" ] && break; sleep 0.1; done
+for pid in "$elsewhere" "$namesake"; do
+  for since in " $(($(start_of "$pid") - 1))" ''; do
+    echo "$pid$since" >"$PIDFILE"
+    start "$WORK/reused.log"
+    check "a watchdog.sh that did not start at the saved time ('$since') is left running" alive "$pid"
+    check 'and the watchdog says so' grep -q "process $pid, .* is left alone" "$WORK/reused.log"
+    check 'and the watchdog runs' alive "$dog"
+    kill "$dog"
+    wait "$dog" 2>/dev/null
+  done
+done
+kill "$elsewhere"
+wait "$elsewhere" 2>/dev/null
+
 # A saved id that now belongs to another program: each of these is left running.
 sleep 300 &
 other=$!
@@ -68,7 +96,7 @@ bash "$WORK/reader.sh" tools/integration/watchdog.sh &
 reader=$!
 started+=("$reader")
 for pid in "$other" "$shell" "$reader"; do
-  echo "$pid" >"$PIDFILE"
+  echo "$pid $(start_of "$pid")" >"$PIDFILE"
   start "$WORK/other.log"
   check "another program's process is left running ($(tr '\0' ' ' <"/proc/$pid/cmdline" | cut -c1-40))" alive "$pid"
   check 'and the watchdog says so' grep -q "process $pid, .* is left alone" "$WORK/other.log"
@@ -81,7 +109,7 @@ done
 sleep 0 &
 dead=$!
 wait "$dead"
-for text in "$dead" '' 'not a number' '-1'; do
+for text in "$dead" "$dead 12345" '' 'not a number' '-1'; do
   printf '%s\n' "$text" >"$PIDFILE"
   start "$WORK/dead.log"
   check "a saved id of '$text' is passed over" saved "$dog"
@@ -90,7 +118,7 @@ for text in "$dead" '' 'not a number' '-1'; do
   wait "$dog" 2>/dev/null
 done
 
-for pid in "$other" "$shell" "$reader"; do pkill -P "$pid" sleep; done
+for pid in "$shell" "$reader" "$namesake"; do pkill -P "$pid" sleep; done
 if ((fail)); then
   echo 'watchdog-test: failed'
   exit 1

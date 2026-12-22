@@ -13,6 +13,9 @@ let firstRun;
 /** `main` as the first run took it. */
 let mainAtFirst;
 const CUSTOM_SQL = 'alter table "slice_items" enable row level security;\n';
+/** Two migrations of one number and name begin alike and end differently. */
+const SHARED_SQL = 'select 1;\n';
+const MAIN_SQL = 'select 2;\n';
 
 /** `main` into the slice as the runbook does, up to the renumbering; its conflicts stay. */
 function takeMain() {
@@ -135,6 +138,7 @@ for (const [what, file, why] of [
     /its SQL is not that of 0002_slice/,
   ],
   ['an old number of main’s with other SQL', '0004_main_one.sql', /not that of 0001_main_one on /],
+  ['an edit of one of main’s own migrations', '0001_main_one.sql', /own migration, edited here/],
 ]) {
   test(`${what} stops the script before it changes anything`, () => {
     repo.write(`${MIGRATIONS}/${file}`, 'select 42;\n');
@@ -148,6 +152,69 @@ for (const [what, file, why] of [
     assert.equal(repo.read(`${MIGRATIONS}/${file}`), 'select 42;\n');
   });
 }
+
+/**
+ * A slice from `mainAtFirst` with a migration of the number and name `main` then takes too, with
+ * other SQL; `main` is a branch of its own here, so the other tests keep theirs. Leaves the slice
+ * in the middle of the merge.
+ */
+function clash(id) {
+  repo.git('checkout', '--quiet', '-b', `clash-slice-${id}`, mainAtFirst);
+  repo.generate('--custom', '--name', 'tag_label');
+  repo.write(`${MIGRATIONS}/0002_tag_label.sql`, `${SHARED_SQL}${CUSTOM_SQL}`);
+  const slice = repo.commit('slice: tag_label');
+  repo.git('checkout', '--quiet', '-b', `clash-main-${id}`, mainAtFirst);
+  repo.generate('--custom', '--name', 'tag_label');
+  repo.write(`${MIGRATIONS}/0002_tag_label.sql`, `${SHARED_SQL}${MAIN_SQL}`);
+  repo.commit('main: tag_label');
+  repo.git('checkout', '--quiet', `clash-slice-${id}`);
+  spawnSync('git', ['merge', '--no-commit', '--no-ff', `clash-main-${id}`], { cwd: repo.root });
+  return { slice, main: `clash-main-${id}` };
+}
+
+test('a slice’s migration main took the number and name of is moved, not lost', () => {
+  const { slice, main } = clash('both');
+  assert.match(repo.read(`${MIGRATIONS}/0002_tag_label.sql`), /^<<<<<<< /m);
+  const check = (run) => {
+    assert.equal(run.status, 0, run.out);
+    assert.match(run.out, /0002_tag_label: .* has another migration of this name/);
+    assert.match(run.out, /^0002_tag_label -> 0003_tag_label$/m);
+    assert.deepEqual(repo.sqlFiles(), [
+      '0000_init.sql',
+      '0001_main_one.sql',
+      '0002_tag_label.sql',
+      '0003_tag_label.sql',
+    ]);
+    assert.equal(repo.read(`${MIGRATIONS}/0002_tag_label.sql`), `${SHARED_SQL}${MAIN_SQL}`);
+    assert.equal(repo.read(`${MIGRATIONS}/0003_tag_label.sql`), `${SHARED_SQL}${CUSTOM_SQL}`);
+    assertChained();
+  };
+  check(repo.script('renumber-migrations.mjs', main, slice));
+  // Again from the same commit, the first run's own files in the folder.
+  check(repo.script('renumber-migrations.mjs', main, slice));
+});
+
+test('a conflict of the two that was edited by hand stops the script', () => {
+  const { slice, main } = clash('edited');
+  const file = `${MIGRATIONS}/0002_tag_label.sql`;
+  const edited = repo.read(file).replace('select 2;', 'select 3;');
+  repo.write(file, edited);
+  const run = repo.script('renumber-migrations.mjs', main, slice);
+  assert.equal(run.status, 1, run.out);
+  assert.match(run.out, /0002_tag_label\.sql: .* own migration, edited here/);
+  assert.equal(repo.read(file), edited);
+});
+
+test('a slice that committed an edit of one of main’s migrations is stopped', () => {
+  repo.git('checkout', '--quiet', '-b', 'edits-main', firstRun);
+  repo.write(`${MIGRATIONS}/0001_main_one.sql`, 'select 42;\n');
+  const slice = repo.commit('slice: an edit of main_one');
+  const run = repo.script('renumber-migrations.mjs', mainAtFirst, slice);
+  assert.equal(run.status, 1, run.out);
+  assert.match(run.out, /0001_main_one\.sql: \w+ has this migration, and \w+ edited it/);
+  assert.equal(run.out.split('0001_main_one.sql').length, 2, 'named once');
+  assert.equal(repo.read(`${MIGRATIONS}/0001_main_one.sql`), 'select 42;\n');
+});
 
 test('a slice that renames a column is moved with no question asked', () => {
   repo.git('checkout', '--quiet', '-b', 'renames');
