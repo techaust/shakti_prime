@@ -149,7 +149,7 @@ import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
 import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-board-leads';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
-import { countLeads, listLeads } from '../../src/queries/crm/list-leads';
+import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
 import { listLeadSources, listPipelines } from '../../src/queries/crm/list-pipelines';
 import {
   listCodedReferralPartners,
@@ -560,6 +560,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadConvertingBoard: (ctx) => loadConvertingBoard(ctx, {}, new Date(NOW)),
   listLeadAssignees: (ctx) => listLeadAssignees(ctx, { entityId: 1 }),
   listLeads: (ctx) => listLeads(ctx, { limit: 20 }),
+  // Its own read per company is `listLeads`'; here both are the caller's one context.
+  listLeadsAcross: (ctx) => listLeadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countLeads: (ctx) => countLeads(ctx),
   listPipelines: (ctx) => listPipelines(ctx),
   listLeadSources: (ctx) => listLeadSources(ctx),

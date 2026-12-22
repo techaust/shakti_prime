@@ -597,6 +597,37 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(options.sources.length).toBeGreaterThan(0);
   });
 
+  it('list a team lead’s teams from All companies, as the board of each company does', async () => {
+    const team1 = await createTestTeam(1, 'list path team 1');
+    const team2 = await createTestTeam(2, 'list path team 2');
+    const made: string[] = [];
+    for (const [entityId, teamId] of [
+      [1, team1],
+      [2, team2],
+    ] as const) {
+      request.principal = await createTestPrincipal('tele_caller_cc', [entityId], { teamId });
+      made.push(ok(await createLead(lead(entityId))).id);
+    }
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: [
+        { entityId: 1, teamId: team1 },
+        { entityId: 2, teamId: team2 },
+      ],
+    });
+    const listed = ok(await listLeads({ limit: 50 })).items.map((l) => l.id);
+    expect(listed).toEqual([...made].reverse());
+    const boards: string[] = [];
+    for (const entityId of [1, 2]) {
+      const board = await listBoardLeads({
+        entityId,
+        pipelineKey: 'farmer_pumps',
+        states: ['open'],
+      });
+      boards.push(...ok(board).items.map((l) => l.id));
+    }
+    expect(boards).toEqual(made);
+  });
+
   it('save the contrast on the caller profile once per key and drop the cached principal', async () => {
     await expect(saveContrast({ contrast: 'high' })).resolves.toEqual({
       ok: false,

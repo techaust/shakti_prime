@@ -1,12 +1,20 @@
-import { hasGrant, LeadListItemDto, type LeadSort, type ScoreChanger } from '@shakti/contracts';
+import {
+  hasGrant,
+  LeadListItemDto,
+  type LeadSort,
+  type Principal,
+  type ScoreChanger,
+} from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import {
   afterCursor,
   keysetOrder,
+  mergeParts,
   nextCursor,
   orderTerms,
   sortText,
+  type RowPlace,
   type SortKeys,
 } from '../keyset-sort';
 import { callOptOutSql } from '../calls/consent';
@@ -64,12 +72,84 @@ export async function listLeads(
   ctx: LeadContext,
   options: ListLeadsOptions = {},
 ): Promise<LeadPage> {
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
-  const o = schema.opportunities;
-  const order = keysetOrder(LEAD_SORT_KEYS, o.id, options.sort, {
+  return leadPage(options, [await readLeads(ctx, options)]);
+}
+
+/**
+ * Runs a read in the caller's request context, narrowed to `entityIds` when they are given:
+ * `executeQuery()` or `withRequestContext()` with the caller's principal bound.
+ */
+export type LeadRead = <T>(
+  scope: { entityIds?: readonly number[] },
+  fn: (ctx: LeadContext) => Promise<T>,
+) => Promise<T>;
+
+/**
+ * The leads list of a whole request (`/leads`). A team belongs to one company, so a request for
+ * several companies carries none, and a team reader would see only their own leads under "All
+ * companies" (AUDIT M24). Their list is therefore read once per company, each read narrowed to it as
+ * the board's is, so row security applies the team they lead there and the list shows exactly what
+ * the boards of their companies show. Everyone else's list stays one read.
+ */
+export async function listLeadsAcross(
+  principal: Principal,
+  read: LeadRead,
+  options: ListLeadsOptions = {},
+): Promise<LeadPage> {
+  const apart = readsTeamsApart(principal);
+  if (!apart) return read({}, (ctx) => listLeads(ctx, options));
+  const parts = await Promise.all(
+    principal.entityIds.map((id) => read({ entityIds: [id] }, (ctx) => readLeads(ctx, options))),
+  );
+  return leadPage(options, parts);
+}
+
+/** A team reader of leads with a team in one or more of the several companies they act for. */
+function readsTeamsApart(principal: Principal): boolean {
+  return (
+    principal.entityIds.length > 1 &&
+    principal.teamId === undefined &&
+    (principal.entityTeams ?? []).length > 0 &&
+    hasGrant(principal.permissions, 'crm.lead.read', 'team') &&
+    !hasGrant(principal.permissions, 'crm.lead.read', 'entity')
+  );
+}
+
+/** One lead read for the list, and its place in the order; no item when its customer is hidden. */
+interface ListedLead {
+  place: RowPlace;
+  item: LeadListItemDto | undefined;
+}
+
+interface ListedLeads {
+  rows: ListedLead[];
+  more: boolean;
+}
+
+const pageLimit = (options: ListLeadsOptions) => Math.min(Math.max(options.limit ?? 50, 1), 200);
+const leadOrder = (options: ListLeadsOptions) =>
+  keysetOrder(LEAD_SORT_KEYS, schema.opportunities.id, options.sort, {
     column: 'updated',
     direction: 'desc',
   });
+
+/** The page made of one read, or of one read per company. */
+function leadPage(options: ListLeadsOptions, parts: readonly ListedLeads[]): LeadPage {
+  const order = leadOrder(options);
+  const { rows, more } = mergeParts(order, parts, pageLimit(options));
+  return {
+    // A lead's customer is always readable to whoever reads the lead (AUDIT M25); one that is
+    // not is left out rather than shown half-empty.
+    items: rows.flatMap((r) => (r.item === undefined ? [] : [r.item])),
+    nextCursor: nextCursor(order, more, rows.at(-1)?.place),
+  };
+}
+
+/** One request context's page of leads after the cursor, in order. */
+async function readLeads(ctx: LeadContext, options: ListLeadsOptions): Promise<ListedLeads> {
+  const limit = pageLimit(options);
+  const o = schema.opportunities;
+  const order = leadOrder(options);
 
   const rows = await ctx.tx
     .select({ opportunity: o, sortValue: sortText(order) })
@@ -96,29 +176,23 @@ export async function listLeads(
       r.opportunity.scoreChangedBy === null ? [] : [r.opportunity.scoreChangedBy],
     ),
   );
-  const last = page.at(-1);
+  const itemOf = (lead: (typeof page)[number]['opportunity']) => {
+    const customer = customers.get(lead.accountId);
+    if (customer === undefined) return undefined;
+    const by = lead.scoreChangedBy;
+    return LeadListItemDto.parse({
+      ...toLeadDto(lead, customer.account, customer.contact, customer.phone),
+      scoreChangedBy: by === null ? null : (changers.get(by) ?? null),
+      phoneIsDnd: customer.phoneIsDnd,
+      callConsentWithdrawn: customer.callConsentWithdrawn,
+    });
+  };
   return {
-    // A lead's customer is always readable to whoever reads the lead (AUDIT M25); one that is
-    // not is left out rather than shown half-empty.
-    items: page.flatMap((r) => {
-      const customer = customers.get(r.opportunity.accountId);
-      if (customer === undefined) return [];
-      const lead = toLeadDto(r.opportunity, customer.account, customer.contact, customer.phone);
-      const by = r.opportunity.scoreChangedBy;
-      return [
-        LeadListItemDto.parse({
-          ...lead,
-          scoreChangedBy: by === null ? null : (changers.get(by) ?? null),
-          phoneIsDnd: customer.phoneIsDnd,
-          callConsentWithdrawn: customer.callConsentWithdrawn,
-        }),
-      ];
-    }),
-    nextCursor: nextCursor(
-      order,
-      rows.length > limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.opportunity.id },
-    ),
+    rows: page.map((r) => ({
+      place: { value: r.sortValue, id: r.opportunity.id },
+      item: itemOf(r.opportunity),
+    })),
+    more: rows.length > limit,
   };
 }
 
