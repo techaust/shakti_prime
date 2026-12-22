@@ -661,6 +661,8 @@ const PAIRS: Record<string, readonly string[]> = {
   schedule_slots_done_check: ['done'],
   schedule_slots_cancel_reason_check: ['cancelled'],
   unavailability_kind_check: UnavailabilityKindSchema.options,
+  // Time away that names an approved leave is of kind leave.
+  unavailability_leave_check: ['leave'],
   // HR3: a rule's role, metric, mode and release, released on payment only for orders and kW; the
   // ledger's kinds, states, outcomes and metrics, and the kinds that carry an event, a reason and a
   // sequence, and an earned accrual's order (the kind and outcome it is read by, then the metrics).
