@@ -392,40 +392,56 @@ describe('files.document.record_deleted (the files sweep)', () => {
     ]);
   });
 
-  it('never lists a file refused for another reason', async () => {
-    const { earlier, bucket } = await replaced();
+  /** A file written as the table owner: another company's, or one the checks refused. */
+  async function fileOf(values: {
+    entityId: number;
+    bucket: string;
+    key: string;
+    status: string;
+    scan: Record<string, string> | null;
+  }): Promise<string> {
+    const id = newId();
     await asMigrator(
-      (m) =>
-        m`update files set scan_result = '{"rejectReason":"file_infected"}' where id = ${earlier}`,
+      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                  sha256, status, scan_result, created_by)
+               values (${id}, ${values.entityId}, 'letterhead', ${values.bucket}, ${values.key},
+                       'Letterhead.pdf', 'application/pdf', 10, ${SHA}, ${values.status},
+                       ${values.scan === null ? null : m.json(values.scan)}, ${executive.id})`,
     );
+    return id;
+  }
+
+  it('never lists or records a file refused for another reason', async () => {
+    const bucket = `retired-${newId()}`;
+    const infected = await fileOf({
+      entityId: 1,
+      bucket,
+      key: uploadKey(1, 'letterhead', newId(), 'application/pdf'),
+      status: 'rejected',
+      scan: { rejectReason: 'file_infected' },
+    });
     expect(await due(worker, bucket)).toEqual([]);
-    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier]))).toEqual({ deleted: 0 });
+    expect(await run(worker, recordRetiredFilesDeleted, gone([infected]))).toEqual({ deleted: 0 });
   });
 
   it('never lists a file whose key a live file of any company uses', async () => {
-    const { earlier, newer, bucket } = await replaced();
-    const key = uploadKey(1, 'print_proof', earlier, 'application/pdf');
-    const sharing = newId();
-    // The same key recorded in another bucket, by a file of another company the worker's request
-    // cannot see.
-    await asMigrator(
-      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
-                                  sha256, status, created_by)
-               values (${sharing}, 2, 'letterhead', ${`${bucket}-2`}, ${key}, 'Shared.pdf',
-                       'application/pdf', 10, ${SHA}, 'ready', ${executive.id})`,
-    );
-    expect(await due(worker, bucket)).toEqual([]);
-
-    // The key named as the upload a live file's checked copy was made from.
-    await asMigrator(
-      (m) => m`update files set key = ${`2/letterhead/${sharing}.pdf`},
-                                scan_result = ${m.json({ originalKey: key })} where id = ${sharing}`,
-    );
-    expect(await due(worker, bucket)).toEqual([]);
-
-    // Once that file is no longer live, the retired one is due.
-    await asMigrator((m) => m`update files set deleted_at = now() where id = ${sharing}`);
-    expect(await due(worker, bucket)).toEqual([earlier]);
-    expect(newer).not.toBe(earlier);
+    const key = (id: string) => uploadKey(1, 'print_proof', id, 'application/pdf');
+    // Each sharing file belongs to a company the worker's request cannot see: one is stored under
+    // the same key in another bucket, one names it as the upload its checked copy was made from.
+    for (const share of [
+      (bucket: string, shared: string) => ({ bucket: `${bucket}-2`, key: shared, scan: null }),
+      (bucket: string, shared: string) => ({
+        bucket,
+        key: uploadKey(2, 'letterhead', newId(), 'application/pdf'),
+        scan: { originalKey: shared },
+      }),
+    ]) {
+      const { earlier, bucket } = await replaced();
+      const live = await fileOf({ entityId: 2, status: 'ready', ...share(bucket, key(earlier)) });
+      expect(await due(worker, bucket)).toEqual([]);
+      // Once that file is no longer live, the retired one is due.
+      await asMigrator((m) => m`update files set deleted_at = now() where id = ${live}`);
+      expect(await due(worker, bucket)).toEqual([earlier]);
+    }
   });
 });
