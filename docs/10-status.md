@@ -97,7 +97,7 @@ Two of the six exit-gate items are met (the security suite and the tooling); the
 - **On the rebuilt PC:** tick "Start Docker Desktop when you sign in" in Docker Desktop, which did not start after the restart. The AWS sign-in saved on the PC no longer works, since its user is deleted.
 - **Dependabot's grouped update** #425 (16 production packages) is open: the lead takes it after #348 if its CI is green.
 - **Old branches on GitHub:** `feat/a3-concierge` (merged in #265; the merge workflow stopped before deleting it), and 16 branches of September and October (10 merged; 6 not merged: the documents branches agent-facing-docs, models-plan-12-10, models-plan-opus-sonnet-haiku, product-and-client and tooling-team-plan, and the feature branch p2-files-storage), and the 36 scratch branches `prep/*` and `early/*` of the integration preps (35 wholly in `main`; `prep/tc4-connector-updates` holds an early prep of TC4, which merged in #390) stay until the owner deletes them; the lead never deletes a remote branch.
-- **The lead on Opus 5.5 at high:** set in the app for every lead conversation, on the PC and in the cloud (`/model claude-opus-5-5` and `/effort high` where a cloud session has no picker).
+- **The lead on Opus 5.6 at high:** set in the app for every lead conversation, on the PC and in the cloud (`/model claude-opus-5-6` and `/effort high` where a cloud session has no picker).
 - **Confirm the Triage agent's named defaults** in `AGENT_DEFAULTS.triage` when convenient.
 - **Confirm with Shakti** that the code being public while development continues is acceptable.
 
