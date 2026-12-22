@@ -348,7 +348,10 @@ import {
   listProjectMilestoneSends,
 } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
-import { readDispatchGates } from '../../src/queries/inventory/dispatch-gates';
+import {
+  readDispatchGates,
+  readOrderDispatchGates,
+} from '../../src/queries/inventory/dispatch-gates';
 import { listSavedViews } from '../../src/queries/profile/saved-views';
 import { listOwnSignIns } from '../../src/queries/profile/sign-ins';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
@@ -721,6 +724,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readPurchaseOrderReport(ctx, { entityId: 1, view: 'overdue' }, new Date(NOW)),
   searchSerials: (ctx) => searchSerials(ctx, { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
+  readOrderDispatchGates: (ctx) => readOrderDispatchGates(ctx, { entityId: 1, orderId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),
   // R2: the returns list and sheet, a return's dispatch or receipt, leftover stock and the
