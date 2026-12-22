@@ -112,6 +112,7 @@
 .public-letter dl{display:grid;gap:12px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:18px 0;margin-top:4px}.public-letter dt{font-weight:600}.public-letter dd{color:var(--muted);overflow-wrap:anywhere;text-wrap:pretty}.public-letter dd strong{color:var(--text)}
 @container app (max-width:1000px){.public-labels section{grid-template-columns:minmax(0,1fr);gap:18px}.public-notice{grid-template-columns:200px minmax(0,1fr);gap:36px}.public-hero{gap:32px}.public-hero h1{font-size:46px;line-height:49px}.public-parts{grid-template-columns:1fr 1fr}}
 @container app (max-width:760px){
+.public-page{height:100%;min-height:min(780px,100vh - 48px);overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
 .public-hand{display:block!important}.b.public-hand{display:flex!important;width:100%}.public-looks.public-hand{display:flex!important}.public-desk{display:none!important}
 .public-wide{width:calc(100% - 32px)}.public-looks{padding:6px 12px;gap:2px 4px}.public-looks button{height:44px;padding:0 8px}
 .public-top .public-wide{min-height:60px}.public-logo{min-height:44px}
