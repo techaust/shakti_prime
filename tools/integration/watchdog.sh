@@ -2,8 +2,57 @@
 # watchdog.sh: every 5 minutes, one line per slice worktree idle for 20 minutes (no commit, no
 # file change, no running node process and no shell waiting for the heavy-command lock). Run it
 # under a monitor. Slugs listed one per line in $WT_ROOT/.done are skipped.
+#
+# One watchdog per worktree folder: it writes its process id to $WT_ROOT/.watchdog.pid, and a new
+# one first stops the one named there. A process id outlives its process and is given to another
+# one later, so the process is stopped only when its own command line is `bash .../watchdog.sh`.
 . "$(dirname "$0")/lib.sh"
 ROOT="$(wt_root)"
+PIDFILE="$ROOT/.watchdog.pid"
+# How long a new watchdog waits for the earlier one to end: the time one look over the worktrees
+# may still take, since bash acts on the signal once the command in hand has finished.
+STOP_WAIT_SECONDS=30
+
+# is_watchdog <pid>: the process runs, and it is bash running a script named watchdog.sh. An editor
+# or a grep that names the file is not, nor is a shell given it inside a `-c` command. Read from
+# /proc, which Linux and Git Bash both have; where it cannot be read the answer is no.
+is_watchdog() {
+  local args=() shell
+  [ -r "/proc/$1/cmdline" ] || return 1
+  mapfile -d '' -t args 2>/dev/null <"/proc/$1/cmdline"
+  shell="${args[0]:-}"
+  shell="${shell##*[\\/]}"
+  [ "${shell%.exe}" = bash ] && [[ "${args[1]:-}" =~ (^|[\\/])watchdog\.sh$ ]]
+}
+
+stop_earlier_watchdog() {
+  local old waited=0
+  old=$(cat "$PIDFILE" 2>/dev/null)
+  [[ $old =~ ^[0-9]+$ ]] && [ "$old" != "$$" ] || return 0
+  if ! is_watchdog "$old"; then
+    kill -0 "$old" 2>/dev/null &&
+      echo "watchdog: process $old, saved by an earlier watchdog, is another program now; it is left alone"
+    return 0
+  fi
+  kill "$old" 2>/dev/null
+  while is_watchdog "$old" && [ "$waited" -lt "$STOP_WAIT_SECONDS" ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if is_watchdog "$old"; then
+    echo "watchdog: asked the earlier watchdog (process $old) to stop; it ends after the look it is making"
+  else
+    echo "watchdog: stopped the earlier watchdog (process $old)"
+  fi
+}
+
+# At the end: the pause's own `sleep` is stopped, so nothing keeps the monitor's output open, and
+# the saved id is removed unless a newer watchdog has already written its own there.
+PAUSE=
+finish() {
+  [ -n "$PAUSE" ] && kill "$PAUSE" 2>/dev/null
+  [ "$(cat "$PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$PIDFILE"
+}
 
 node_procs() {
   if command -v powershell.exe >/dev/null 2>&1; then
@@ -12,6 +61,12 @@ node_procs() {
     ps -eo args 2>/dev/null | grep -E '(^|/)node |heavy\.sh'
   fi
 }
+
+stop_earlier_watchdog
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+echo "$$" >"$PIDFILE"
 
 while true; do
   now=$(date +%s)
@@ -27,5 +82,9 @@ while true; do
       echo "IDLE $slug: no commit for $(((now - last_commit) / 60)) min, no file change in 20 min, no running process"
     fi
   done
-  sleep 300
+  # In the background, so a signal ends the pause at once.
+  sleep 300 &
+  PAUSE=$!
+  wait "$PAUSE"
+  PAUSE=
 done
