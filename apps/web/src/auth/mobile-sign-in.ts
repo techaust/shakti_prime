@@ -15,7 +15,8 @@ import {
  * instance (docs/03-roadmap-appendix/phase4.md §6.4): the same password check, sign-in lock,
  * per-address cap, authenticator check, one-use codes and audit rows as the website's sign-in. Only
  * the bot check is left out (`signInFromFieldApp`). Better Auth makes a website session on the way;
- * it is deleted at once, since the phone holds its own tokens and no cookie ever reaches it.
+ * `signInFromFieldApp` deletes it however the check ends, since the phone holds its own tokens and
+ * no cookie ever reaches it.
  */
 
 /** Why the credentials were refused, as `MOBILE_AUTH_REASONS` names it. */
@@ -79,12 +80,6 @@ export function authHeadersFrom(incoming: Headers): Headers {
   return out;
 }
 
-async function dropSession(token: unknown): Promise<void> {
-  if (typeof token !== 'string' || token === '') return;
-  const s = authSchema.sessions;
-  await authDb().delete(s).where(eq(s.token, token));
-}
-
 /** Checks the credentials of a field app sign-in; answers the person or why they were refused. */
 export async function verifyMobileCredentials(
   auth: Auth,
@@ -106,11 +101,9 @@ export async function verifyMobileCredentials(
     }
     const answer = first.response as {
       twoFactorRedirect?: unknown;
-      token?: unknown;
       user?: { id?: unknown };
     };
     if (answer.twoFactorRedirect !== true) {
-      await dropSession(answer.token);
       const userId = answer.user?.id;
       if (typeof userId !== 'string') throw new Error('the sign-in named no person');
       return { kind: 'ok', userId, secondFactor: false };
@@ -125,7 +118,8 @@ export async function verifyMobileCredentials(
 /**
  * The code (or backup code) against a pending second factor whose cookie `opened` set, through
  * the two-factor plugin: its lock after five wrong codes, the module's one-use rule and the audit
- * row `auth.two_factor.verify`. The website session the plugin makes is deleted at once.
+ * row `auth.two_factor.verify`. Run inside `signInFromFieldApp`, which deletes the website session
+ * the plugin makes.
  */
 async function checkCode(
   auth: Auth,
@@ -135,7 +129,7 @@ async function checkCode(
 ): Promise<CredentialOutcome> {
   const pending = new Headers(headers);
   pending.set('cookie', cookieHeader(opened));
-  let second: { token?: unknown; user?: { id?: unknown } };
+  let second: { user?: { id?: unknown } };
   try {
     second =
       code.totpCode !== undefined
@@ -147,7 +141,6 @@ async function checkCode(
   } catch (error) {
     return refusalOf(error, 'code');
   }
-  await dropSession(second.token);
   const userId = second.user?.id;
   if (typeof userId !== 'string') throw new Error('the second factor named no person');
   return { kind: 'ok', userId, secondFactor: true };

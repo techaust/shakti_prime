@@ -1242,6 +1242,88 @@ describe('the authenticator code again on the phone, every 12 hours (SR1-M1)', (
     }
   });
 
+  describe('when the shared store fails on the way', () => {
+    const sessionsOf = async (userId: string) => {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from sessions where user_id = ${userId}`,
+      );
+      return row?.n ?? 0;
+    };
+    /** The same app on a store that refuses one kind of write, naming the command as Upstash does. */
+    function failingOn(refuses: (command: 'set' | 'del', key: string) => boolean) {
+      const guarded = (command: 'set' | 'del', key: string, run: () => Promise<void>) =>
+        refuses(command, key)
+          ? Promise.reject(new Error(`store down, command was: ["${command}","${key}"]`))
+          : run();
+      const broken = {
+        ...keyValue,
+        set: (key: string, value: string, ttl: number) =>
+          guarded('set', key, () => keyValue.set(key, value, ttl)),
+        del: (key: string) => guarded('del', key, () => keyValue.del(key)),
+      };
+      return createAuth(
+        {
+          keyValue: broken,
+          mailer,
+          fetch: fetchStub,
+          now: () => clock,
+          turnstileSecretKey: 'secret',
+          logger: authLogger,
+        },
+        { nextCookies: false, baseURL: ISSUER, secret: TEST_AUTH_SECRET },
+      );
+    }
+
+    it('accepts a right code whose mark could not be written, and logs no code', async () => {
+      const { user, phone, tokens, secret } = await executiveOnPhone();
+      await codeDue(user.id, phone.deviceId);
+      const sessions = await sessionsOf(user.id);
+      const code = totpCode(secret, new Date(Date.now() + 30_000));
+      codesSent.push(code);
+      const given = await pair(
+        await mobileSecondFactorRoute(
+          post('/auth/mobile/second-factor', {
+            refreshToken: tokens.refreshToken,
+            deviceId: phone.deviceId,
+            appVersion: APP,
+            totpCode: code,
+          }),
+          deps({
+            auth: failingOn((command, key) => command === 'set' && key.includes('totp-ok:')),
+          }),
+        ),
+      );
+      expect(given.userId).toBe(user.id);
+      expect(await sessionsOf(user.id)).toBe(sessions);
+      const line = authLogger.entries.find((e) => e.event === 'auth.code_mark_failed');
+      expect(line?.fields).toEqual({ userId: user.id, failure: 'Error' });
+      expect(JSON.stringify(authLogger.entries)).not.toContain(code);
+    });
+
+    it('leaves no website session behind a check that ends in an error', async () => {
+      // With no app: the session is made by the password, and the lock's reset then fails.
+      const engineer = await person([{ entityId: 1, roleKey: 'field_engineer' }]);
+      const broken = deps({ auth: failingOn((command) => command === 'del') });
+      const body = { email: engineer.email, password: PASSWORD, device: device() };
+      const refused = await mobileTokenRoute(post('/auth/mobile/token', body), broken);
+      expect(refused.status).toBe(500);
+      expect(await sessionsOf(engineer.id)).toBe(0);
+
+      // With an app: the session is made by the code.
+      const { user, secret } = await enrolledExecutive();
+      const sessions = await sessionsOf(user.id);
+      const totp = totpCode(secret, new Date(Date.now() + 30_000));
+      codesSent.push(totp);
+      const alsoRefused = await mobileTokenRoute(
+        post('/auth/mobile/token', { ...body, email: user.email, totpCode: totp }),
+        broken,
+      );
+      expect(alsoRefused.status).toBe(500);
+      expect(await sessionsOf(user.id)).toBe(sessions);
+    });
+  });
+
   it('answers a token that is not the phone’s own as the refresh does, checking no code', async () => {
     const { user, phone, tokens, secret } = await executiveOnPhone();
     const before = await codeRowsSoFar(user.id);

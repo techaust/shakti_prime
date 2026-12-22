@@ -20,7 +20,7 @@ import {
 import { generateRandomString } from 'better-auth/crypto';
 import { nextCookies } from 'better-auth/next-js';
 import { haveIBeenPwned, twoFactor } from 'better-auth/plugins';
-import { and, eq, isNull, like, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNull, like, ne } from 'drizzle-orm';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { recordAuthEvent, type AuthEvent } from './audit-events';
@@ -169,6 +169,12 @@ const REUSED_CODE_MAIL_SECONDS = 60 * 60;
 /** How long a pending second factor lasts: the two-factor plugin's own default for its cookie. */
 const SECOND_FACTOR_STEP_SECONDS = 10 * 60;
 
+/**
+ * An error of the shared store by its name alone: its message holds the command it was sent, and
+ * so the key, which names a code or an email.
+ */
+const nameOf = (error: unknown): string => (error instanceof Error ? error.name : 'unknown');
+
 const sha256 = (value: string) => createHash('sha256').update(value).digest('base64url');
 
 /**
@@ -311,6 +317,18 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
   const usedCodeKey = (userId: string, code: string) => `totp-used:${userId}:${code}`;
   /** Marks a code that verified, beside its use count and for as long (ASVS 2.8.5). */
   const verifiedCodeKey = (userId: string, code: string) => `totp-ok:${userId}:${code}`;
+
+  /**
+   * Marks an accepted code, so its reuse is mailed. Only the mail depends on the mark, and the code
+   * is spent by now, so a mark the store does not take is logged and never fails the sign-in.
+   */
+  async function markCodeVerified(userId: string, code: string): Promise<void> {
+    try {
+      await deps.keyValue.set(verifiedCodeKey(userId, code), '1', USED_CODE_SECONDS);
+    } catch (error) {
+      log.log('error', 'auth.code_mark_failed', { userId, failure: nameOf(error) });
+    }
+  }
 
   /**
    * A code is spent by its first use, right or wrong, for as long as it could verify (AUDIT M5).
@@ -534,6 +552,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
               .where(eq(u.id, session.userId))
               .limit(1);
             if (row === undefined || !ACTIVE_STATUSES.has(row.status)) return false;
+            fieldAppSignIn.getStore()?.sessions.push(session.token);
             // A changed password replaces the session; the new one keeps the old one's start, so
             // its 12 hours still run from the last sign-in with a code (SR1-M1).
             if (ctx?.path !== CHANGE_PASSWORD_PATH) return undefined;
@@ -683,7 +702,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         if (ctx.headers === undefined) return;
         // The field app's sign-in has no browser to run the bot check in; its route caps every
         // address and account itself, and the lock below still applies (`signInFromFieldApp`).
-        const fieldApp = ctx.path === SIGN_IN_PATH && fieldAppSignIn.getStore() === true;
+        const fieldApp = ctx.path === SIGN_IN_PATH && fieldAppSignIn.getStore() !== undefined;
         const verdict = fieldApp
           ? 'human'
           : await verifyTurnstile(ctx.headers.get(TURNSTILE_HEADER), {
@@ -848,9 +867,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         }
         if (ctx.path === VERIFY_TOTP_PATH && !failed && actorId !== undefined) {
           const used = (ctx.body as { code?: unknown } | undefined)?.code;
-          if (typeof used === 'string') {
-            await deps.keyValue.set(verifiedCodeKey(actorId, used), '1', USED_CODE_SECONDS);
-          }
+          if (typeof used === 'string') await markCodeVerified(actorId, used);
         }
         if (!failed) {
           if (ctx.path === CHANGE_PASSWORD_PATH)
@@ -907,7 +924,7 @@ async function withSignInPlace<T>(signIn: () => Promise<T>, log: Logger): Promis
     return await signInAttempt.run(attempt, signIn);
   } finally {
     await attempt.place?.giveBack().catch((error: unknown) => {
-      log.log('error', 'auth.sign_in_place_kept', { error });
+      log.log('error', 'auth.sign_in_place_kept', { failure: nameOf(error) });
     });
   }
 }
@@ -918,13 +935,26 @@ export type Auth = ReturnType<typeof createAuth>;
  * Marks a sign-in made by the field app's token route (`/api/v1/auth/mobile/token`), which only our
  * own server code can set: the bot check is skipped for it, since a phone app has no page to run
  * it in, and everything else (the lock, the inactive check, the per-address cap, the second factor
- * and the audit rows) runs as for the website.
+ * and the audit rows) runs as for the website. `sessions` holds the tokens of the website sessions
+ * Better Auth makes on the way (the session create hook adds them).
  */
-const fieldAppSignIn = new AsyncLocalStorage<true>();
+const fieldAppSignIn = new AsyncLocalStorage<{ sessions: string[] }>();
 
-/** Runs a Better Auth sign-in, and its second factor, for the field app (see `fieldAppSignIn`). */
-export function signInFromFieldApp<T>(work: () => Promise<T>): Promise<T> {
-  return fieldAppSignIn.run(true, work);
+/**
+ * Runs a Better Auth sign-in, and its second factor, for the field app (see `fieldAppSignIn`). The
+ * website sessions made inside it are deleted however it ends, an error included: the phone holds
+ * its own tokens and no cookie ever reaches it.
+ */
+export async function signInFromFieldApp<T>(work: () => Promise<T>): Promise<T> {
+  const made: { sessions: string[] } = { sessions: [] };
+  try {
+    return await fieldAppSignIn.run(made, work);
+  } finally {
+    if (made.sessions.length > 0) {
+      const s = authSchema.sessions;
+      await authDb().delete(s).where(inArray(s.token, made.sessions));
+    }
+  }
 }
 
 /** The person whose second factor the field app asks for again; only our server code sets it. */
@@ -945,7 +975,7 @@ const fieldAppSecondFactorPlugin = {
   endpoints: {
     openFieldAppSecondFactor: createAuthEndpoint.serverOnly({ method: 'POST' }, async (ctx) => {
       const userId = fieldAppSecondFactorFor.getStore();
-      if (userId === undefined || fieldAppSignIn.getStore() !== true) {
+      if (userId === undefined || fieldAppSignIn.getStore() === undefined) {
         throw new APIError('FORBIDDEN', { message: 'not a field app call' });
       }
       const user = await ctx.context.internalAdapter.findUserById(userId);
@@ -982,7 +1012,7 @@ const fieldAppSecondFactorPlugin = {
  * given (the sign-in lock and the last sign-in time are left as they are).
  */
 export function codeAgainFromFieldApp<T>(userId: string, work: () => Promise<T>): Promise<T> {
-  return fieldAppSignIn.run(true, () => fieldAppSecondFactorFor.run(userId, work));
+  return signInFromFieldApp(() => fieldAppSecondFactorFor.run(userId, work));
 }
 
 /**
