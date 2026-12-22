@@ -8,7 +8,8 @@
 // roll-up over 1,000 generated jobs; then it prints `EXPLAIN (ANALYZE, BUFFERS)` of every
 // statement of the ageing view (`readAgeing`) as Accounts of company 1 and as the Executive, on
 // app_user and on app_reader, and of the review queue's first page (`listReconQueue`) as Accounts
-// on both pools, with each read's times over 20 runs (p50, p95, longest) against NFR-01's 300 ms,
+// on both pools, and of a held Tally check of 7,000 records, 3,500 of them receipts that pay an
+// order (`listHeldTallyVouchers`, first page), with each read's times over 20 runs (p50, p95, longest) against NFR-01's 300 ms,
 // and last the plan of the Phase 5 alert's count (`app.finance_alert_counts()`). Removes what it
 // made at the end. Local database only (prepareDatabase refuses any other host). Not part of CI.
 import type { Principal } from '@shakti/contracts';
@@ -25,6 +26,7 @@ import {
 import { rollupJobCost, rollupJobCosts, type GroupedJob } from '../../src/finance/job-cost';
 import { readAgeing } from '../../src/queries/finance/ageing';
 import { listReconQueue } from '../../src/queries/finance/reconciliation';
+import { listHeldTallyVouchers } from '../../src/queries/tally/connector';
 import { explainQuery } from './job-costs-explain';
 
 const ACCOUNTS = 10_000;
@@ -32,6 +34,7 @@ const DEALERS = 2_000;
 const ORDERS = 30_000;
 const WAITING = 5_000;
 const LINKED = 60_000;
+const HELD = 7_000;
 const RUNS = 20;
 const MARK = 'FEX/';
 
@@ -40,6 +43,9 @@ async function remove(): Promise<void> {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const orders = tx`select id from sales_orders where so_no like ${`${MARK}%`}`;
+      await tx`delete from payments where sales_order_id in (${orders})`;
+      await tx`delete from reconciliation_links where sales_order_id in (${orders})`;
+      await tx`delete from tally_snapshots where tally_company like ${`${MARK}%`}`;
       await tx`delete from payment_milestones where sales_order_id in (${orders})`;
       await tx`delete from sales_orders where so_no like ${`${MARK}%`}`;
       await tx`delete from tally_vouchers where voucher_no like ${`${MARK}%`}`;
@@ -128,7 +134,36 @@ async function seed(by: string): Promise<void> {
                ${`${MARK}L/`} || g, (now() - make_interval(days => (g % 365)::int))::date,
                'Party ' || (g % 900), 1180, false, false, '{}'::jsonb, 'linked', now(), now(), now()
           from generate_series(1, ${LINKED}::int) g`;
-      await tx`analyze accounts, account_entities, sales_orders, payment_milestones, tally_vouchers`;
+      // Each linked receipt pays the advance of one order, and a check that would mark the first of
+      // the linked records removed waits for Accounts.
+      await tx`
+        insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+                                          sales_order_id, ref_type, ref_id, method, applied,
+                                          created_by)
+        select app.uuid_v7(), 1, v.id, v.alter_id, so.id, 'sales_order', so.id, 'buyer_order_no',
+               1180, ${by}
+          from tally_vouchers v
+          join sales_orders so
+            on so.so_no = ${MARK} || (substr(v.voucher_no, ${`${MARK}L/`.length + 1}::int)::int / 2)
+         where v.voucher_no like ${`${MARK}L/%`} and v.type = 'receipt'`;
+      await tx`
+        insert into payments (id, entity_id, account_id, sales_order_id, payment_milestone_id,
+                              tally_voucher_id, reconciliation_link_id, source, amount, paid_on,
+                              created_by)
+        select app.uuid_v7(), 1, so.account_id, so.id, pm.id, l.tally_voucher_id, l.id,
+               'tally_receipt', 1180, now()::date, ${by}
+          from reconciliation_links l
+          join sales_orders so on so.id = l.sales_order_id and so.so_no like ${`${MARK}%`}
+          join payment_milestones pm on pm.sales_order_id = so.id and pm.seq = 1`;
+      await tx`
+        insert into tally_snapshots (id, entity_id, tally_company, connector_id, as_of, from_date,
+                                     guid_count, live, tombstoned, missing, reappeared, state,
+                                     held_guids, compared_at, created_at)
+        select app.uuid_v7(), 1, ${`${MARK} Tally`}, ${connector}, now() + interval '1 minute',
+               '2026-04-01', ${WAITING + LINKED - HELD}, ${WAITING + LINKED}, 0, 0, 0, 'held',
+               array(select ${`${MARK}L/`} || g from generate_series(1, ${HELD}::int) g), now(), now()`;
+      await tx`analyze accounts, account_entities, sales_orders, payment_milestones, tally_vouchers,
+                       reconciliation_links, payments, tally_snapshots`;
     }),
   );
 }
@@ -216,7 +251,18 @@ async function main(): Promise<void> {
                where entity_id = 1 and state in ('unlinked', 'tombstoned')) as waiting`,
   );
   process.stdout.write(`\nrows of company 1: ${JSON.stringify(counts)}\n`);
+  const [check] = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select id from tally_snapshots where tally_company = ${`${MARK} Tally`} and state = 'held'`,
+  );
+  const held = { snapshotId: check?.id ?? '', limit: 50 };
   for (const reader of [false, true]) {
+    await explainQuery('a held Tally check, first page, as Accounts', accounts, reader, (ctx) =>
+      listHeldTallyVouchers(ctx, held),
+    );
+    await timed('a held Tally check, first page, as Accounts', accounts, reader, (ctx) =>
+      listHeldTallyVouchers(ctx, held),
+    );
     for (const [name, who] of [
       ['Accounts', accounts],
       ['the Executive', exec],

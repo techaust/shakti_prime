@@ -3,8 +3,7 @@
 import type {
   ExpenseCategory,
   ExpenseClaimDto,
-  ExpenseClaimProgressDto,
-  ExpenseClaimState,
+  ExpenseLineDto,
   MyExpensesDto,
 } from '@shakti/contracts';
 import {
@@ -13,18 +12,19 @@ import {
   DateInput,
   EmptyState,
   Field,
+  firstFocusable,
   Input,
   Select,
   StatusBadge,
   toast,
   Uploader,
+  useFocusTargets,
   type DataGridColumn,
-  type StatusTone,
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   createExpenseClaim,
   getMyExpenses,
@@ -39,20 +39,13 @@ import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
+import { ClaimProgress, STATE_TONE } from './claim-text';
+import { ClaimView } from './claim-view';
 
 export interface ExpenseCompany {
   id: number;
   name: string;
 }
-
-const STATE_TONE: Readonly<Record<ExpenseClaimState, StatusTone>> = {
-  draft: 'neutral',
-  submitted: 'warning',
-  manager_approved: 'info',
-  approved: 'success',
-  rejected: 'danger',
-  reimbursed: 'success',
-};
 
 interface EditLine {
   id: string;
@@ -86,11 +79,25 @@ const newLine = (): EditLine => ({
   receiptFileId: null,
 });
 
+/** A saved spend as the form holds it, under `id`: its own, or a new one for a copy. */
+const editLine = (line: ExpenseLineDto, id: string): EditLine => ({
+  id,
+  category: line.category,
+  spentOn: line.spentOn,
+  amount: line.amount,
+  description: line.description,
+  projectId: line.projectId,
+  receiptFileId: line.receiptFileId,
+});
+
 /**
  * My expenses (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07): an office person's own
  * claims with each one's status; a claim started, changed while it is a draft (each spend with its
  * category, day, amount, job or office spending and its receipt), and sent for approval, which
- * the office refuses until every spend has its receipt. Approval is Phase 5's.
+ * the office refuses until every spend has its receipt. A claim already sent opens to be read, and
+ * one turned down can be copied into a new claim with its receipts, which it no longer holds
+ * (`app.expense_receipts_release()`); the copy is a claim like any other, saved by the same
+ * commands. Each view takes the keyboard's place as it opens and gives it back to what opened it.
  */
 export function MyExpensesScreen({
   initial,
@@ -104,28 +111,48 @@ export function MyExpensesScreen({
   const t = useTranslations('expenses');
   const [screen, setScreen] = useState(initial);
   const [editing, setEditing] = useState<Editing | undefined>();
+  const [reading, setReading] = useState<string | undefined>();
   const { load, failure } = useQuery<MyExpensesDto>();
   const several = screen.companies.length > 1;
   const companyName = (id: number) => companies.find((c) => c.id === id)?.name ?? '';
+
+  // What opened the claim on the screen: a claim's Open button, or New claim.
+  const openButtons = useFocusTargets<string>();
+  const newButton = useRef<HTMLButtonElement>(null);
+  const openedFrom = useRef<string | undefined>(undefined);
+  const claimOpen = editing !== undefined || reading !== undefined;
+  useEffect(() => {
+    if (claimOpen || openedFrom.current === undefined) return;
+    firstFocusable([openButtons.get(openedFrom.current), newButton.current])?.focus();
+    openedFrom.current = undefined;
+  }, [claimOpen, openButtons]);
 
   function reload() {
     load(getMyExpenses, setScreen);
   }
 
   function open(claim: ExpenseClaimDto) {
+    openedFrom.current = claim.id;
+    if (claim.state !== 'draft') {
+      setReading(claim.id);
+      return;
+    }
     setEditing({
       id: claim.id,
       entityId: claim.entityId,
       known: true,
-      lines: claim.lines.map((l) => ({
-        id: l.id,
-        category: l.category,
-        spentOn: l.spentOn,
-        amount: l.amount,
-        description: l.description,
-        projectId: l.projectId,
-        receiptFileId: l.receiptFileId,
-      })),
+      lines: claim.lines.map((l) => editLine(l, l.id)),
+    });
+  }
+
+  /** A new claim, not saved yet, with the spends and receipts of one turned down. */
+  function copy(claim: ExpenseClaimDto) {
+    setReading(undefined);
+    setEditing({
+      id: clientId(),
+      entityId: claim.entityId,
+      known: false,
+      lines: claim.lines.map((l) => editLine(l, clientId())),
     });
   }
 
@@ -135,7 +162,7 @@ export function MyExpensesScreen({
       id: 'started',
       header: t('columns.started'),
       primary: true,
-      cell: (c) => formatDate(c.createdAt.slice(0, 10)),
+      cell: (c) => formatDate(c.createdAt),
     },
     ...(several
       ? [
@@ -168,27 +195,58 @@ export function MyExpensesScreen({
       id: 'actions',
       header: <span className="sr-only">{t('columns.actions')}</span>,
       align: 'end',
-      cell: (c) =>
-        c.state === 'draft' ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={t('openLabel', { day: formatDate(c.createdAt.slice(0, 10)) })}
-            onClick={() => {
-              open(c);
-            }}
-          >
-            {t('open')}
-          </Button>
-        ) : null,
+      cell: (c) => (
+        <Button
+          ref={openButtons.ref(c.id)}
+          variant="ghost"
+          size="sm"
+          aria-label={t('openLabel', { day: formatDate(c.createdAt) })}
+          onClick={() => {
+            open(c);
+          }}
+        >
+          {t('open')}
+        </Button>
+      ),
     },
   ];
 
   const company = screen.companies[0];
+  const read = reading === undefined ? undefined : screen.claims.find((c) => c.id === reading);
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <FailureMessage failure={failure} />
-      {editing === undefined ? (
+      {editing !== undefined ? (
+        <ClaimEditor
+          key={editing.id}
+          editing={editing}
+          screen={screen}
+          companies={companies}
+          receiptLimit={receiptLimit}
+          onSaved={(next) => {
+            setEditing(next);
+            reload();
+          }}
+          onClose={() => {
+            setEditing(undefined);
+            reload();
+          }}
+        />
+      ) : read !== undefined ? (
+        <ClaimView
+          key={read.id}
+          claim={read}
+          progress={progressOf.get(read.id)}
+          company={several ? companyName(read.entityId) : undefined}
+          jobs={screen.claimedProjects}
+          onCopy={() => {
+            copy(read);
+          }}
+          onClose={() => {
+            setReading(undefined);
+          }}
+        />
+      ) : (
         <section className="flex flex-col gap-3" aria-labelledby="expenses-mine">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="expenses-mine" className="text-lg font-semibold">
@@ -196,7 +254,9 @@ export function MyExpensesScreen({
             </h2>
             {company === undefined ? null : (
               <Button
+                ref={newButton}
                 onClick={() => {
+                  openedFrom.current = 'new';
                   setEditing({
                     id: clientId(),
                     entityId: company,
@@ -218,53 +278,8 @@ export function MyExpensesScreen({
             empty={<EmptyState message={t('noClaims')} />}
           />
         </section>
-      ) : (
-        <ClaimEditor
-          key={editing.id}
-          editing={editing}
-          screen={screen}
-          companies={companies}
-          receiptLimit={receiptLimit}
-          onSaved={(next) => {
-            setEditing(next);
-            reload();
-          }}
-          onClose={() => {
-            setEditing(undefined);
-            reload();
-          }}
-        />
       )}
     </div>
-  );
-}
-
-/** FN5: a claim's steps past its draft, each with its day, and a rejection with its reason. */
-function ClaimProgress({ progress }: { progress: ExpenseClaimProgressDto | undefined }) {
-  const t = useTranslations('expenses.progress');
-  if (progress === undefined) return null;
-  const steps = [
-    progress.managerApprovedAt === null
-      ? null
-      : t('managerApproved', { date: formatDate(progress.managerApprovedAt) }),
-    progress.approvedAt === null ? null : t('approved', { date: formatDate(progress.approvedAt) }),
-    progress.rejectedAt === null
-      ? null
-      : t('rejected', {
-          date: formatDate(progress.rejectedAt),
-          reason: progress.rejectionReason ?? '',
-        }),
-    progress.reimbursedAt === null
-      ? null
-      : t('reimbursed', { date: formatDate(progress.reimbursedAt) }),
-  ].filter((step): step is string => step !== null);
-  if (steps.length === 0) return null;
-  return (
-    <ul className="flex flex-col text-sm">
-      {steps.map((step) => (
-        <li key={step}>{step}</li>
-      ))}
-    </ul>
   );
 }
 
@@ -294,6 +309,20 @@ function ClaimEditor({
   const submit = useCommand(submitExpenseClaim);
   const pending = create.pending || update.pending || submit.pending;
   const projects = screen.projects.filter((p) => p.entityId === draft.entityId);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  /** Whether the spend's receipt is the one it opened with, or was saved with the claim. */
+  const receiptOnFile = (line: EditLine) =>
+    line.receiptFileId !== null &&
+    (draft.known ||
+      editing.lines.some((l) => l.id === line.id && l.receiptFileId === line.receiptFileId));
+
+  function jobName(id: string): string {
+    const job = screen.claimedProjects.find((p) => p.id === id);
+    return job === undefined ? t('aJob') : t('job', { number: job.projectNo });
+  }
 
   const types = new Intl.ListFormat('en-IN', { type: 'disjunction' }).format(
     receiptLimit.contentTypes.flatMap((type) => {
@@ -335,13 +364,13 @@ function ClaimEditor({
     const input = checked();
     if (input === undefined) return;
     const saved = (claim: ExpenseClaimDto) => {
-      const next: Editing = { ...draft, known: true };
+      // Saved, so the next save changes the claim: sent again as new it would answer as it stands.
+      setDraft((d) => ({ ...d, known: true }));
       if (!andSubmit) {
         toast.success(t('savedDraft'));
-        onSaved(next);
+        onSaved({ ...draft, known: true });
         return;
       }
-      setDraft(next);
       submit.run({ id: claim.id, entityId: claim.entityId }, () => {
         toast.success(t('sent'));
         onSaved(undefined);
@@ -390,7 +419,12 @@ function ClaimEditor({
 
   return (
     <section className="flex max-w-3xl flex-col gap-6" aria-labelledby="expenses-claim">
-      <h2 id="expenses-claim" className="text-lg font-semibold">
+      <h2
+        id="expenses-claim"
+        ref={heading}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
         {draft.known ? t('draftTitle') : t('newTitle')}
       </h2>
       {screen.companies.length > 1 && !draft.known ? (
@@ -478,6 +512,11 @@ function ClaimEditor({
                       {t('job', { number: p.projectNo })}
                     </option>
                   ))}
+                  {/* A job no longer open to new spends still shows on the spend that names it. */}
+                  {line.projectId === null ||
+                  projects.some((p) => p.id === line.projectId) ? null : (
+                    <option value={line.projectId}>{jobName(line.projectId)}</option>
+                  )}
                 </Select>
               </Field>
             </div>
@@ -494,7 +533,7 @@ function ClaimEditor({
                 }}
               />
             </Field>
-            {line.receiptFileId !== null && draft.known ? (
+            {receiptOnFile(line) ? (
               <p className="text-text-muted text-sm">{t('receiptOnFile')}</p>
             ) : null}
             <Uploader
