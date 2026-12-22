@@ -131,7 +131,8 @@ describe('every JSON route answers 415 to another content type (ASVS 13.1.5, 13.
   it('names every route that takes a body: a JSON route or an exempt one', () => {
     expect(routes.length).toBeGreaterThan(30);
     const unlisted = routes.filter(
-      (path) => JSON_ROUTES[path] === undefined && EXEMPT[path] === undefined && !exemptFolder(path),
+      (path) =>
+        JSON_ROUTES[path] === undefined && EXEMPT[path] === undefined && !exemptFolder(path),
     );
     expect(unlisted).toEqual([]);
     const gone = [...Object.keys(JSON_ROUTES), ...Object.keys(EXEMPT)].filter(

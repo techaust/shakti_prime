@@ -224,7 +224,8 @@ describe('the account-wide cap of 50 failures an hour (SR1-M3)', () => {
 
   it('is lifted at once by an administrator, with the pair locks', async () => {
     const { guard } = guarded();
-    for (let i = 0; i < 50; i += 1) await guard.recordFailure(email, i < 5 ? '10.2.0.1' : address(i));
+    for (let i = 0; i < 50; i += 1)
+      await guard.recordFailure(email, i < 5 ? '10.2.0.1' : address(i));
     await expect(guard.check(email, '10.2.0.1')).rejects.toMatchObject({ code: 'rate_limited' });
     await guard.clear(email);
     await expect(guard.check(email, '10.2.0.1')).resolves.toBeUndefined();

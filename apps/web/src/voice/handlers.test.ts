@@ -215,7 +215,10 @@ describe('POST /api/v1/voice/session', () => {
     const { deps, started } = sessionDeps(await env());
     for (const type of ['text/plain', 'application/x-www-form-urlencoded']) {
       const response = await startVoiceSessionRoute(
-        startRequest({ mode: 'ask', consentRecording: false }, { origin: ISSUER, 'content-type': type }),
+        startRequest(
+          { mode: 'ask', consentRecording: false },
+          { origin: ISSUER, 'content-type': type },
+        ),
         deps,
       );
       expect(response.status).toBe(415);
@@ -419,7 +422,9 @@ describe('POST /api/v1/voice/token', () => {
     });
     const response = await refreshVoiceTokenRoute(refresh('a.b.c', '{}', 'text/plain'), deps);
     expect(response.status).toBe(415);
-    expect(await envelope(response)).toMatchObject({ details: { reason: 'content_type_not_json' } });
+    expect(await envelope(response)).toMatchObject({
+      details: { reason: 'content_type_not_json' },
+    });
     expect(refreshed).toBe(0);
   });
 

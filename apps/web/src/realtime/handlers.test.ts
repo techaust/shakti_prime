@@ -156,7 +156,11 @@ describe('POST /api/v1/realtime/token', () => {
     const vars = await env();
     const call = (body: string) =>
       issueRealtimeToken(
-        new Request(TOKEN_URL, { method: 'POST', headers: { origin: ISSUER, 'content-type': 'application/json' }, body }),
+        new Request(TOKEN_URL, {
+          method: 'POST',
+          headers: { origin: ISSUER, 'content-type': 'application/json' },
+          body,
+        }),
         { principal: () => Promise.resolve(person), issue, keyValue: memoryKeyValue(), env: vars },
       );
     expect((await call('{}')).status).toBe(200);
@@ -219,7 +223,11 @@ describe('POST /api/v1/realtime/token', () => {
     const before = issued.length;
     for (const headers of [{}, { 'content-type': 'text/plain' }]) {
       const response = await issueRealtimeToken(
-        new Request(TOKEN_URL, { method: 'POST', headers: { origin: ISSUER, ...headers }, body: '{}' }),
+        new Request(TOKEN_URL, {
+          method: 'POST',
+          headers: { origin: ISSUER, ...headers },
+          body: '{}',
+        }),
         { principal: () => Promise.resolve(person), issue, keyValue: memoryKeyValue(), env: vars },
       );
       expect(response.status).toBe(415);
@@ -343,7 +351,11 @@ describe('POST /api/v1/realtime/token', () => {
       env: await env(),
     });
     await issueRealtimeToken(
-      new Request(TOKEN_URL, { method: 'POST', headers: { origin: ISSUER, 'content-type': 'application/json' }, body: '[]' }),
+      new Request(TOKEN_URL, {
+        method: 'POST',
+        headers: { origin: ISSUER, 'content-type': 'application/json' },
+        body: '[]',
+      }),
       {
         principal: () => Promise.resolve(person),
         issue,

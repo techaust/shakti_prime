@@ -133,7 +133,9 @@ describe('POST /api/v1/ask', () => {
   it('answers 415 to a body that does not say it is JSON, before any model call (ASVS 13.1.5)', async () => {
     const d = deps(gm);
     for (const type of ['text/plain', 'application/x-www-form-urlencoded']) {
-      const refused = await failure(await askRoute(ask({ question: 'Leads?' }, { 'content-type': type }), d));
+      const refused = await failure(
+        await askRoute(ask({ question: 'Leads?' }, { 'content-type': type }), d),
+      );
       expect(refused).toMatchObject({
         status: 415,
         body: { error: { details: { reason: 'content_type_not_json' } } },
