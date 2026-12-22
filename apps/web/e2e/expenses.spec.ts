@@ -68,7 +68,7 @@ test.describe('My expenses', () => {
     const spends = dataGrid(page, 'Spends on this claim');
     await expect(spends.getByText('Diesel for the office generator')).toBeVisible();
     await expect(
-      spends.getByRole('button', { name: /^Open the receipt for Diesel for the office generator/ }),
+      spends.getByRole('button', { name: /^Open receipt for Diesel for the office generator/ }),
     ).toBeVisible();
     await expect(page.getByLabel('Amount in rupees')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Copy to a new claim' })).toHaveCount(0);

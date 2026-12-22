@@ -11707,7 +11707,7 @@
     "confirmCheck": "Confirm",
     "confirmLabel": "Confirm the check of {company}",
     "seeRecords": "See records",
-    "seeRecordsLabel": "See the records the check of {company} would mark removed",
+    "seeRecordsLabel": "See records the check of {company} would mark removed",
     "voucherType": {
       "sales": "Sale",
       "receipt": "Receipt",
@@ -12700,7 +12700,7 @@
     },
     "aJob": "A job",
     "openReceipt": "Open receipt",
-    "openReceiptLabel": "Open the receipt for {spend} on {day}",
+    "openReceiptLabel": "Open receipt for {spend} on {day}",
     "copyClaim": "Copy to a new claim",
     "sentClaim": {
       "title": "Claim started on {day}",

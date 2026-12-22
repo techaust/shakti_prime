@@ -119,7 +119,7 @@ describe('My expenses', () => {
     expect(html).toContain('Job PRJ/0001');
     // A job the person no longer reads is still said to be one.
     expect(html).toContain('A job');
-    expect(html).toContain('aria-label="Open the receipt for Lunch at the site on 20-12-2026"');
+    expect(html).toContain('aria-label="Open receipt for Lunch at the site on 20-12-2026"');
     expect(html).not.toMatch(/<(input|select|textarea)\b/);
   });
 

@@ -121,7 +121,7 @@ test.describe('a held Tally check as an Executive', () => {
     await (
       await hydrated(
         row.getByRole('button', {
-          name: `See the records the check of ${company} would mark removed`,
+          name: `See records the check of ${company} would mark removed`,
         }),
       )
     ).click();
