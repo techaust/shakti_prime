@@ -14,7 +14,7 @@
 - [Phase 1 run](phase1-run.md) — 29-10: all 23 merged; #207-#209 (Opus-high plan, cloud capacity, Node 24 hook), docs #210; cloud env remade in Team org; production waits on owner steps + first release
 - [PC or cloud per session](feedback-no-docker-pc.md) — owner picks per session: wholly PC (≤2 agents, 1 browser, heavy.sh lock) or wholly cloud (by free resources, ≤5); never mixed
 - [Secrets via scripts](feedback-secrets-scripts.md) — owner secret steps as hidden-prompt PowerShell scripts with full paths; never hand-built lines; rotate anything pasted
-- [Models and usage](feedback-models-usage.md) — 29-10: Opus 5.5 high for every task, no other model; gate 95 % of 5h bar; PC 2 agents (1 browser), cloud by free resources up to 5
+- [Models and usage](feedback-models-usage.md) — 29-10, Opus 5.6 from 22-12: Opus 5.6 high for every task, no other model; gate 95 % of 5h bar; PC 2 agents (1 browser), cloud by free resources up to 5
 - [Docs layout](reference-docs-layout.md) — numbered lowercase docs/ (07-10, #125/#126); old branches need hand moves at merge
 - [G1 accounts progress](g1-accounts-progress.md) — 15-10: bare shaktiprime.com on Cloudflare, SES verified (prod access pending), Vercel Pro + production project (builds off), Turnstile made; part 1 fully done (SES prod access granted 17-10, #184)
 - [Client checklist artifact](reference-client-checklist.md) — Team org page KEwK86wN7yKbbWPmACVn44 since 26-10; old PaR6v9… in earlier org, unreachable

@@ -2,7 +2,7 @@
 name: slice-builder
 description: Builds one slice of a Shakti Prime BOS phase from its run file (docs/runs/phase<N>/<slug>.md), in its own worktree with its own Postgres, on the PC or in the lead's cloud session, and ends with a report in the run file. Give it the run file's path and, on the PC, the worktree path. It never opens pull requests, merges, installs or touches a hosted service.
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill, ToolSearch, mcp__plugin_context7_context7
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 ---
 

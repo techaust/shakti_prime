@@ -1,6 +1,6 @@
 ---
 name: feedback-models-usage
-description: "Models plan (owner, 29-10-2026): Opus 5.5 at high for EVERY task, no other model/effort; gate 95 % of the 5h bar; PC 2 agents (1 browser), cloud by free resources up to 5 (2 browser)"
+description: "Models plan (owner, 29-10-2026; Opus 5.6 from 22-12-2026): Opus 5.6 at high for EVERY task, no other model/effort; gate 95 % of the 5h bar; PC 2 agents (1 browser), cloud by free resources up to 5 (2 browser)"
 metadata:
   node_type: memory
   type: feedback
@@ -8,7 +8,7 @@ metadata:
   modified: 2026-10-29T16:01:15.947Z
 ---
 
-On 29-10-2026 the owner replaced the 12-10 "final" tiered plan (Opus/Sonnet/Haiku at medium/high/xhigh by tier): every task — lead session, slice-builder, slice-reviewer, early/fix checks, Explore, test-runner, doc-clerk — runs on Opus 5.5 (`claude-opus-5-5`) at high effort. No Sonnet, Haiku, Fable, and no low/medium/xhigh/max. Tiers stay but only decide checks (early check on A/B, re-check after a critical/high finding). Helpers kept on Opus high with omitClaudeMd; built-in Plan/general-purpose still unused.
+On 29-10-2026 the owner replaced the 12-10 "final" tiered plan (Opus/Sonnet/Haiku at medium/high/xhigh by tier): every task — lead session, slice-builder, slice-reviewer, early/fix checks, Explore, test-runner, doc-clerk — runs on Opus 5.5 (`claude-opus-5-5`) at high effort. On 22-12-2026 the owner moved every task to Opus 5.6 (`claude-opus-5-6`) at high; the agent files pin it with `effort: high` (Opus 5.6 defaults to medium). No Sonnet, Haiku, Fable, and no low/medium/xhigh/max. Tiers stay but only decide checks (early check on A/B, re-check after a critical/high finding). Helpers kept on Opus high with omitClaudeMd; built-in Plan/general-purpose still unused.
 
 **Why:** the owner wants one setting everywhere; usage is paced by the gate only.
 
