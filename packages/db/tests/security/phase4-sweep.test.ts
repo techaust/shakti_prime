@@ -538,6 +538,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     people: true,
     control: { by: 'system:workers', refused: { code: '23514', message: /DISCOM pack not found/ } },
   },
+  // What a pack or a kit would lack, named to the people who could open it.
+  'app.discom_pack_preview(uuid)': { of: 'J10', people: true },
   'app.dispatch_arrive(uuid,uuid)': {
     of: 'F3',
     control: {
@@ -642,6 +644,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /not visible to the printer/ },
     },
   },
+  'app.handover_kit_gaps(uuid)': { of: 'J11', people: true },
   'app.job_dispatches(uuid[])': { of: 'F3' },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
