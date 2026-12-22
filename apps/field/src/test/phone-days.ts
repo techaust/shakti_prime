@@ -1,7 +1,13 @@
 import { TOKEN_LIFETIMES, type MeResponse, type MobileTokenResponse } from '@shakti/contracts';
 import * as SecureStore from 'expo-secure-store';
 import type { Api, ApiResult } from '../auth/api';
-import { CODE_DUE, createSession, LOCK_AFTER_BACKGROUND_MS, PIN_TRIES } from '../auth/session';
+import {
+  CODE_DUE,
+  createSession,
+  LOCK_AFTER_BACKGROUND_MS,
+  PIN_TRIES,
+  type SessionState,
+} from '../auth/session';
 import { tokenStore } from '../auth/token-store';
 import { me, no, tokenPair } from './fake-api';
 
@@ -282,6 +288,12 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   /** The buttons whose call still runs; a screen that comes up again starts with none. */
   const busy = new Set<'signIn' | 'unlock' | 'fingerprint' | 'code' | 'signOut'>();
 
+  /** The screen a state shows: the unlock screen starts again once a PIN has been chosen. */
+  const screenOf = (state: SessionState) =>
+    state.status === 'locked' ? `locked ${String(state.hasPin)}` : state.status;
+  let screen = screenOf(session.getState());
+  let screens = 0;
+
   let before = status();
   session.subscribe(() => {
     const after = status();
@@ -300,9 +312,12 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       if (provenAt < closedAt) broken('opened with no PIN or fingerprint since it closed');
       if (left.has(holds ?? 0)) broken('open again after Sign out ended');
     }
-    // Another screen: its buttons wait for nothing.
-    if (after !== before)
-      for (const button of [...busy]) if (button !== 'signIn') busy.delete(button);
+    // Another screen comes up: its buttons wait for nothing.
+    if (screenOf(session.getState()) !== screen) {
+      screen = screenOf(session.getState());
+      screens += 1;
+      busy.clear();
+    }
     before = after;
   });
 
@@ -323,11 +338,10 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     button: 'signIn' | 'unlock' | 'fingerprint' | 'code' | 'signOut',
     work: () => Promise<unknown>,
   ) => {
-    const screen = closedAt;
-    const at = status();
+    const pressedOn = screens;
     busy.add(button);
     track(work(), () => {
-      if (button === 'signIn' || (closedAt === screen && status() === at)) busy.delete(button);
+      if (screens === pressedOn) busy.delete(button);
     });
   };
 
@@ -337,7 +351,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     const unlocking = state.status === 'locked' && !away && !busy.has('unlock');
     const onCode = state.status === 'codeDue' && !away && !busy.has('code') && !busy.has('signOut');
     const start = (work: () => void) => {
-      note(`${action}`);
+      note(action);
       taps += 1;
       work();
       return true;
@@ -416,7 +430,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
           track(session.cameToForeground());
         });
       case 'officeEnds':
-        return random() < 0.3 && start(() => office.endPhone());
+        return random() < 0.3 && start(office.endPhone);
       case 'signal':
         return start(() => {
           signal = !signal;

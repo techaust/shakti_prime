@@ -11,9 +11,23 @@ import { playPhone } from '../test/phone-days';
  */
 const SHORT = '1-2000';
 
+/**
+ * Seeds that failed on the session as it was before each defect was fixed, played every time. Each
+ * order has its own case in `session.test.ts`: a change to how the days are played moves the seeds.
+ */
+const FAILED_BEFORE: readonly [seed: number, order: string][] = [
+  [2574, 'a code due heard after a lock opened the code screen with no PIN'],
+  [5545, 'a Sign out still waiting for the office ended the next sign-in'],
+  [6562, 'an access token that ran out on its way signed the phone out'],
+  [8514, 'coming back as the sign-in ended showed the unlock screen'],
+];
+
 /** The range to play, first and last seed. */
 function seeds(): { first: number; last: number } {
-  const [first = NaN, last = NaN] = (process.env.SESSION_SEEDS ?? SHORT).split('-').map(Number);
+  const asked: unknown = process.env.SESSION_SEEDS;
+  const [first = NaN, last = NaN] = (typeof asked === 'string' ? asked : SHORT)
+    .split('-')
+    .map(Number);
   if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first) {
     throw new Error('SESSION_SEEDS is a range of seeds, as 2001-40000');
   }
@@ -40,6 +54,10 @@ function* range(first: number, last: number) {
 }
 
 describe('the session under random days', () => {
+  it('keeps its promises on the seeds that found a defect', async () => {
+    expect(await failuresOf(FAILED_BEFORE.map(([seed]) => seed))).toEqual([]);
+  });
+
   it('keeps its promises on every seed', async () => {
     const { first, last } = seeds();
     expect(await failuresOf(range(first, last))).toEqual([]);
