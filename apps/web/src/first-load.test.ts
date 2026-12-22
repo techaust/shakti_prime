@@ -136,6 +136,12 @@ function pages(dir = bos): string[] {
   });
 }
 const PAGES = pages();
+const pageName = (file: string) => `/${relative(bos, dirname(file)).replaceAll('\\', '/')}`;
+/** The pages whose own files bring `module` with the first load. */
+const pagesLoading = (module: string) =>
+  PAGES.filter((file) => firstLoad([file]).has(module))
+    .map(pageName)
+    .sort();
 
 describe('the import walk itself', () => {
   it('finds the shell, follows the kit by name and stops at a part loaded later', () => {
@@ -157,6 +163,13 @@ describe('the first load of every signed-in page', () => {
     const bell = firstLoad([join(src, 'components', 'notifications', 'notification-bell.tsx')]);
     expect(bell).toContain('apps/web/src/screens/bell.ts');
     expect(bell).not.toContain('apps/web/src/nav.ts');
+  });
+
+  it("holds the Activity log's tables only where changes and events are named", () => {
+    expect(pagesLoading('apps/web/src/screens/audit.ts')).toEqual([
+      '/admin/activity',
+      '/admin/integrations',
+    ]);
   });
 });
 
