@@ -95,7 +95,9 @@ function conflictSides(sql) {
 function holdsNothingNew(file) {
   const sql = text(fs.readFileSync(`${dir}/${file}`, 'utf8'));
   // Its git object id first, which asks git nothing: the base has hundreds of files.
-  const id = createHash('sha1').update(`blob ${Buffer.byteLength(sql)}\0${sql}`).digest('hex');
+  const id = createHash('sha1')
+    .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+    .digest('hex');
   if (id === baseFiles.get(file)) return true;
   const known = [text(show(baseRef, `${dir}/${file}`))];
   if (sql === known[0]) return true;

@@ -60,5 +60,12 @@ test('the drain is for this machine only, and never hands an event to QStash', (
   assert.equal(drain.split('publishOutbox({').length - 1, 1);
   assert.match(drain, /publishOutbox\(\{\s*publisher: inProcessEventPublisher\(/);
   const calls = readFileSync(join(here, 'load-data.ts'), 'utf8');
-  assert.match(calls, /if \(kind === 'local'\) \{\s*try \{\s*await drainLocalOutbox\(/);
+  assert.equal(calls.split('drainLocalOutbox(').length - 1, 1);
+  assert.match(
+    calls,
+    /if \(kind === 'local' && !paused\) \{[^{}]*\} else if \(kind === 'local'\) \{\s*try \{\s*const answer = await drainLocalOutbox\(/,
+  );
+  // A stop reaches the end of the run, and every signal of the list has the handler.
+  assert.match(calls, /if \(answer === 'stopped'\) exitCode = 130;/);
+  assert.match(calls, /for \(const signal of STOP_SIGNALS\) process\.on\(signal, onSignal\);/);
 });

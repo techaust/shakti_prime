@@ -35,19 +35,19 @@ Prepared 04-10-2026 · last updated 23-12-2026. For: the owners of the Shakti gr
 
 **Assistants**
 - Assistants sort new leads, answer customers on WhatsApp, help callers, prepare quotes, watch projects, and write a short morning summary for Executives and the General Manager. Each one starts by suggesting only: a person decides.
-- Staff can ask questions about the business and the company's approved documents, by typing or by speaking. Executives and the General Manager can also give a spoken instruction, which waits for their own yes before anything happens.
+- Managers can ask questions about the business and the company's approved documents by typing; Executives and the General Manager can also ask by speaking. They can also give a spoken instruction, which waits for their own yes before anything happens.
 
 **Safety and help**
 - Each person sees only the companies and the work their role allows, and every change is recorded with who made it and when.
 - A customer can ask for a copy of their details, or for their details to be removed, and the system keeps track until it is done.
-- Every screen has its own help page, and each role has a guide.
+- Every screen has its own help page, and there is a guide for almost every role.
 
-WhatsApp, calling, Tally and the assistants are built but not yet connected to the group's real accounts.
+WhatsApp, calling, Tally, the Facebook and Google forms and the assistants are built but not yet connected to the group's real accounts.
 
 ## What is being done now
 1. **The finish of every screen.** Each page is being checked in light, in dark and on a phone. From that the development team writes one proposal for the look of the whole system, and nothing is changed before the owner approves it. The menu and the shared layout come first, then the home page of each role, then every other screen, area by area.
 2. **The small corrections** noted while the system was being built.
-3. **Safer sign-in.** A person will have to sign in again after a set time, and repeated wrong passwords will lock an account for a while. This is built and being checked.
+3. **Safer sign-in.** A person will have to sign in again after a set time, and the limit on wrong passwords becomes stricter. This is built and being checked.
 
 ## What comes next
 In this order, each step once the one before it is done:
@@ -58,13 +58,13 @@ In this order, each step once the one before it is done:
 5. The Executives sign off, and the system goes into daily use.
 
 ## What the group needs to do
-The live system waits for these. Until an answer comes, the system uses a setting the development team chose, so the building goes on.
+The live system waits for these. The building goes on until then. Where it can, the system uses a setting the development team chose; prices and GST rates have none, so quotes wait for them.
 
 | What we need | From whom |
 |---|---|
 | Answers to our 13 open questions about calling, quote numbers, commission, products, tax and targets | Owner, sales head, Accounts, the CA, the engineering head |
 | The price list for each type of customer, the kit prices, and the HSN codes and GST rates still missing | Owner, Accounts |
-| Five to ten past invoices, and the CA's word on rounding and on the 70:30 split for solar | Accounts, the CA |
+| Five to ten past invoices, with names removed, and the CA's word on rounding and on the 70:30 split for solar | Accounts, the CA |
 | The engineering values for pumps and rooftops, and the solar pump chart | The engineering head |
 | Each company's letterhead, logo (with one for dark backgrounds), bank account and UPI ID | Accounts |
 | Each dealer's credit limit and credit days | Accounts |

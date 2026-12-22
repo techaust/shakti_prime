@@ -32,7 +32,7 @@ import { prepareCatalogue, prepareConverters } from './fixtures';
 import { prepareKeys, writeK6Input } from './keys';
 import { plannedAccounts, preparePeople } from './people';
 import { readState, writeState } from './state';
-import { StopRequested, stopSignal, withTriagePaused } from './guard';
+import { STOP_SIGNALS, StopRequested, stopSignal, withTriagePaused } from './guard';
 import { pauseTriage, resumeTriage } from './triage';
 import { importVolume, ingestVolume } from './volume';
 
@@ -165,17 +165,18 @@ try {
     const rows = count('import-rows', 150_000);
     const drainMinutes = count('drain-minutes', 120);
     const triage = { operator: operator.principal, kind, log, save };
-    // Ctrl-C or SIGTERM stops the writes after the one in hand; Triage is then switched on again
-    // as after any other end. A second Ctrl-C stops at once, with the state saved and what to run.
+    // Ctrl-C, SIGTERM or a closed terminal (SIGHUP) stops the writes after the one in hand; Triage is
+    // then switched on again as after any other end. A second Ctrl-C stops at once, with the state
+    // saved and what to run.
     const stop = stopSignal();
     const onSignal = (signal: NodeJS.Signals) => {
-      if (!stop.requested) {
-        stop.requested = true;
+      const answer = stop.signalled(signal);
+      if (answer === 'stopping') {
         log(
           `${signal}: stopping after the write in hand; Triage is switched on again before the end`,
         );
-        return;
       }
+      if (answer !== 'at_once') return;
       save();
       console.error(
         `Stopped at once. Triage may still be off in companies ${state.volume.triagePaused.join(', ') || 'none'}: ` +
@@ -183,8 +184,7 @@ try {
       );
       process.exit(130);
     };
-    process.on('SIGINT', onSignal);
-    process.on('SIGTERM', onSignal);
+    for (const signal of STOP_SIGNALS) process.on(signal, onSignal);
     const volumeDeps = { kind, log, save, stop };
     try {
       await withTriagePaused({
@@ -210,13 +210,18 @@ try {
             );
           }
         },
-        resume: async () => {
-          if (kind === 'local') {
+        resume: async (paused) => {
+          if (kind === 'local' && !paused) {
+            log(
+              'Triage could not be switched off in every company, so the events that wait stay in the outbox',
+            );
+          } else if (kind === 'local') {
             try {
-              await drainLocalOutbox(
+              const answer = await drainLocalOutbox(
                 { operator: operator.principal, kind, log, stop },
                 drainMinutes,
               );
+              if (answer === 'stopped') exitCode = 130;
             } catch (error) {
               // Triage is switched on again whatever happened to the events.
               console.error('The events that wait could not all be delivered:', error);
