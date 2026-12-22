@@ -2,6 +2,7 @@ import { newId, type Principal, type WhatsAppWebhook } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import {
   asMigrator,
+  asOutboxPublisher,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -27,10 +28,15 @@ import {
   type KeyValue,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import sharp from 'sharp';
 import { ProviderError } from '../src/integrations/http';
+import { MediaTooLarge } from '../src/integrations/whatsapp/media';
 import type { WhatsAppClient } from '../src/integrations/whatsapp/client';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
+import { handleFileUploaded } from '../src/workers/files/handle-file-uploaded';
+import { mp4, oggOpus } from '../src/workers/files/recording-samples';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
+import type { DocumentMasker } from '../src/workers/ocr/mask-document';
 import {
   whatsappHandler,
   type WhatsAppHandlerDeps,
@@ -454,6 +460,148 @@ describe('the meta_whatsapp handler', () => {
                                  where purpose = 'whatsapp_media' and key like ${`%${fileId ?? ''}%`}`,
     );
     expect(files?.n).toBe(1);
+  });
+
+  /** A voice note, a video or a sticker sent by a new customer, kept and then checked. */
+  async function sentFile(
+    type: 'audio' | 'video' | 'sticker',
+    mimeType: string,
+    bytes: Uint8Array,
+    caption?: string,
+  ) {
+    const customer = await whatsappCustomer(1);
+    const store = memoryFileStore();
+    const downloads: string[] = [];
+    const message = {
+      from: customer.waId,
+      id: `wamid.${newId()}`,
+      timestamp: seconds(),
+      type,
+      [type]: { id: `media-${type}`, mime_type: mimeType, ...(caption && { caption }) },
+    };
+    const handle = whatsappHandler(
+      deps({
+        store,
+        downloadMedia: (mediaId) => {
+          downloads.push(mediaId);
+          return Promise.resolve({ bytes, contentType: mimeType.split(';')[0] ?? '' });
+        },
+      }),
+    );
+    await handle(delivery(one.phoneNumberId, { messages: [message] }), context());
+    await handle(delivery(one.phoneNumberId, { messages: [message] }), context());
+    expect(downloads).toEqual([`media-${type}`]);
+    const [thread] = await threadsOf(customer.waId);
+    const [sent] = (await messagesOf(thread?.id ?? '')).filter((m) => m.direction === 'inbound');
+    const fileId = sent?.file_id ?? '';
+    const [body] = await asMigrator(
+      (m) => m<{ body: string | null }[]>`
+        select body_masked as body from whatsapp_messages where file_id = ${fileId}`,
+    );
+    const outcome = await handleFileUploaded(
+      {
+        id: newId(),
+        sequence: '1',
+        type: 'files.file.uploaded',
+        entityId: 1,
+        aggregateType: 'file',
+        aggregateId: fileId,
+        payload: { purpose: 'whatsapp_media', v: 1 },
+      },
+      {
+        store,
+        principal: systemWorkersPrincipal(1),
+        hosted: false,
+        // What a photo's masking answers when it finds no number: the picture it was given, a JPEG.
+        masker: () =>
+          Promise.resolve({
+            mask: async (photo: Buffer) => ({
+              status: 'clean' as const,
+              image: await sharp(photo).jpeg().toBuffer(),
+              rects: 0,
+            }),
+            close: () => Promise.resolve(),
+          } as unknown as DocumentMasker),
+      },
+    );
+    const [file] = await asMigrator(
+      (m) => m<{ status: string; content_type: string; key: string; reason: string | null }[]>`
+        select status, content_type, key, scan_result ->> 'rejectReason' as reason
+          from files where id = ${fileId}`,
+    );
+    const events = await asOutboxPublisher(
+      (p) => p<{ type: string }[]>`select type from outbox_events where aggregate_id = ${fileId}`,
+    );
+    return { store, outcome, file, caption: body?.body, events: events.map((e) => e.type) };
+  }
+
+  it('keeps a voice note and a video with their chat once checked, and offers neither as a document', async () => {
+    const voice = await sentFile('audio', 'audio/ogg; codecs=opus', oggOpus());
+    expect(voice.outcome).toEqual({ status: 'ready' });
+    expect(voice.file).toMatchObject({ status: 'ready', content_type: 'audio/ogg' });
+    expect(voice.file?.key).toMatch(/^1\/whatsapp_media\/[0-9a-f-]+\.ogg$/);
+    // No `messaging.media.checked`, the one event that may show a file to a model (J7).
+    expect(voice.events).toEqual(['files.file.uploaded']);
+
+    const video = await sentFile('video', 'video/mp4', mp4(), 'Pump noise');
+    expect(video.file).toMatchObject({ status: 'ready', content_type: 'video/mp4' });
+    expect(video.caption).toBe('Pump noise');
+    expect(video.events).toEqual(['files.file.uploaded']);
+    // The copy without the place it was filmed at replaces the original, which is deleted.
+    expect([...video.store.objects.keys()]).toEqual([video.file?.key]);
+    expect(video.file?.key).toMatch(/-checked\.mp4$/);
+  });
+
+  it('keeps a sticker as a photo is kept, and never offers it as a document', async () => {
+    const webp = new Uint8Array(
+      await sharp({ create: { width: 64, height: 64, channels: 4, background: '#00000000' } })
+        .webp()
+        .toBuffer(),
+    );
+    const sticker = await sentFile('sticker', 'image/webp', webp);
+    expect(sticker.file).toMatchObject({ status: 'ready', content_type: 'image/jpeg' });
+    expect(sticker.events).toEqual(['files.file.uploaded']);
+  });
+
+  it('refuses a file whose bytes are not the type it was sent as, and deletes them', async () => {
+    const page = new TextEncoder().encode('<!doctype html><script>alert(1)</script>');
+    for (const [type, mimeType, bytes] of [
+      ['audio', 'audio/ogg', page],
+      ['audio', 'audio/mpeg', mp4()],
+      ['video', 'video/mp4', oggOpus()],
+      ['sticker', 'image/webp', PNG],
+    ] as const) {
+      const sent = await sentFile(type, mimeType, bytes);
+      expect(sent.outcome).toEqual({ status: 'rejected' });
+      expect(sent.file).toMatchObject({ status: 'rejected', reason: 'file_unreadable' });
+      expect(sent.store.objects.size).toBe(0);
+    }
+  });
+
+  it('goes on without a file that is too large or of another type, and finishes the message', async () => {
+    const waId = `91${testPhone()}`;
+    const store = memoryFileStore();
+    const video = (mime: string) => ({
+      from: waId,
+      id: `wamid.${newId()}`,
+      timestamp: seconds(),
+      type: 'video',
+      video: { id: 'media-large', mime_type: mime },
+    });
+    const d = deps({
+      store,
+      downloadMedia: () => Promise.reject(new MediaTooLarge('video/mp4')),
+    });
+    await whatsappHandler(d)(
+      delivery(one.phoneNumberId, { messages: [video('video/mp4'), video('video/quicktime')] }),
+      context(),
+    );
+    const [thread] = await threadsOf(waId);
+    const inbound = (await messagesOf(thread?.id ?? '')).filter((m) => m.direction === 'inbound');
+    expect(inbound.map((m) => m.file_id)).toEqual([null, null]);
+    expect(store.objects.size).toBe(0);
+    // The steps after the file still ran: the number went to the intake.
+    expect(d.calls.length).toBeGreaterThan(0);
   });
 
   it('sends no STOP confirmation on a retry after the customer opted back in', async () => {
