@@ -1536,7 +1536,7 @@
     },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
-      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{company}"
+      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{signature}"
     }
   },
   "roles": {
@@ -4390,6 +4390,7 @@
         "rate": "Rate",
         "amount": "Amount"
       },
+      "note": "Note",
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
       "cancelled": "Cancelled",
@@ -9023,7 +9024,7 @@
       "byHand": "by hand",
       "cancelReason": "Why it was cancelled",
       "closeReason": "Why it was closed",
-      "notes": "Notes",
+      "notes": "Note to the vendor",
       "overdue": "Overdue",
       "linesCaption": "Lines of the order",
       "item": "Item",
@@ -9087,7 +9088,8 @@
       "hub": "Deliver to",
       "expected": "Expected on",
       "expectedHelper": "The order shows as overdue a week after this date.",
-      "notes": "Notes",
+      "notes": "Note to the vendor",
+      "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it.",
       "lines": "Lines",
       "vendorFirst": "Choose the vendor first: its items are listed here.",
       "noItems": "This vendor supplies no items yet. Add the items it supplies on the vendor’s page.",

@@ -95,6 +95,7 @@ function data(order: PurchaseOrderPrintData['order']): PurchaseOrderPrintData {
       gstin: null,
     },
     vendor: { name: 'Mewar Cables', gstin: null, addressLines: ['Udaipur'] },
+    hub: { addressLines: ['Plot 9, Sitapura', '302022'] },
   };
 }
 
@@ -115,6 +116,21 @@ describe('the purchase order PDF', () => {
     expect(html).toContain('1,234.5678');
     expect(html).not.toContain('1234.5678');
     expect(html).not.toContain('class="cancelled"');
+  });
+
+  it('tells the vendor where the hub is, and prints the order’s note as text', () => {
+    const order = rated('sent', '2026-11-03T06:00:00.000Z');
+    const { html } = renderPurchaseOrder(data(order), company, '2026-11-27');
+    expect(html).toMatch(/Jaipur hub<\/strong><\/p>\s*<p>Plot 9, Sitapura<\/p>\s*<p>302022<\/p>/);
+    expect(html).not.toContain('class="note"');
+    const noted = renderPurchaseOrder(
+      data({ ...order, notes: 'Deliver before noon.\nCall <the gate> first.' }),
+      company,
+      '2026-11-27',
+    ).html;
+    expect(noted).toContain(
+      '<strong>Note</strong>: Deliver before noon.\nCall &lt;the gate&gt; first.',
+    );
   });
 
   it('marks a cancelled order across the page, and keeps its version as approved unmarked', () => {
