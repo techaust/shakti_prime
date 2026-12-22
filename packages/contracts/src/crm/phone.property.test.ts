@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { E164_REGEX, normaliseIndianPhone } from './phone';
 
@@ -14,8 +14,8 @@ const national = fc
 const spacing = fc.constantFrom('', ' ', '-', ' - ');
 
 describe('normaliseIndianPhone properties', () => {
-  it('every written form of one Indian number is stored the same way', () => {
-    fc.assert(
+  it('every written form of one Indian number is stored the same way', async () => {
+    await fc.assert(
       fc.property(national, spacing, (digits, gap) => {
         const split = `${digits.slice(0, 5)}${gap}${digits.slice(5)}`;
         const forms = [
@@ -32,8 +32,8 @@ describe('normaliseIndianPhone properties', () => {
     );
   });
 
-  it('never answers anything but E.164 or null', () => {
-    fc.assert(
+  it('never answers anything but E.164 or null', async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 24 }), (raw) => {
         const out = normaliseIndianPhone(raw);
         expect(out === null || E164_REGEX.test(out)).toBe(true);
