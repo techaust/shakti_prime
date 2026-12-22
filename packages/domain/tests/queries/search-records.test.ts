@@ -194,6 +194,24 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await removeEntityMatrixFixture();
+  // The orders and what hangs on them go, so no other suite's lists and counts meet them.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`delete from project_assignments where project_id in
+        (select id from projects where created_by = ${owner})`;
+      for (const table of [
+        'delivery_challans',
+        'dispatches',
+        'projects',
+        'sales_orders',
+        'purchase_orders',
+        'vendors',
+        'warehouses',
+      ]) {
+        await tx`delete from ${tx(table)} where created_by = ${owner}`;
+      }
+    }),
+  );
   await closeDb();
 });
 
