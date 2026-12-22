@@ -347,3 +347,48 @@ All lists and counts come from one invented set of 20 projects. An engineer and 
 - **For the lead, before the pull request:** ESLint fails on the drawing's scripts, the kit's own included (`no-undef`, and `no-unused-vars` in `app.js`), because no rule set covers browser scripts under `docs/`. The folder needs an entry in `eslint.config.mjs`, which is not mine to change and needs `checks-ok`.
 
 **Not done:** the skill `web-design-guidelines` reads its rules from an outside site, which a builder may not reach, so I worked from the design system. The picture script ran outside the heavy-command lock: a few static pages in one headless browser, while another lane's suite held it.
+
+### rest (lane 492, seat 19, in the cloud, 22-12-2026 UTC)
+Branch `design/rest`. Usage: Opus 5.6 at high, seat 19. The skill `web-design-guidelines` was loaded; its rules are on an outside site a builder may not reach, so the design system and WCAG were used.
+
+**The money lane:** `design/money` (commit 40ed83944, read only) drew neither Staff nor Incentives of the menu, so both are here. It did draw a person's own incentives in My work, which I left out; my statement of Arjun Singh has the same figures.
+
+**Drawn**, in `pages/rest.js` and `pages/rest.css`: 46 pages in the Page list, and 77 behind them that a press opens.
+- **Returns and leftovers:** the list, one return decided item by item, going back to a vendor, recording a return, the leftovers, logging them.
+- **Warranty claims:** the list by who has the next move, one claim at each step, turned down, starting one.
+- **Imports:** the list, the seven kinds, the file for each kind, matching, the rows to correct, those that may be there already, done.
+- **Staff:** something missing, everyone, left; a person; adding and changing.
+- **Incentives:** the month, a month to confirm, referral partners, one statement of each.
+- **Talk to Shakti:** before, during, on a weak line, what it wants to do, the rules, after.
+- **Files:** a recording, correcting its words, adding a file, a file that cannot be added.
+
+**Checks**
+- Each of the 123 pages as every role that opens it, at 1360 px and on the phone, light and dark (1,412 looks): no console error, nothing wider than the screen, no target under 44 px on the phone, no more than one main button, no label over 24 characters, no link that leads nowhere or to a screen the role may not open. axe found one thing in that run, on two tabs of the leads import; mended, and those pages run again without a finding.
+- After the last edits, every page once more as its first role, in the four looks: @@FINAL@@
+- 61 steps through the pages by script, on the desktop and the phone, all pass: deciding a return, a replacement, correcting and undoing an import, setting a shift, confirming a month, a talk, adding a file, Escape and focus. All 431 pages of the drawing load without an error.
+- Looked at: all 46 listed pages in light and on the phone but `import-match-leads` (phone only), and about 24 of the 77 behind them. In dark about 25 pages; the rest in dark passed axe and were not looked at.
+- ESLint on `rest.js`: @@LINT@@
+
+**The audits' findings**
+- **Answered:** inventory 2, 24, 27, and what `stock` left of 37 and 39; procurement P1, P25 to P30, P32, P45; finance-hr 12, 13 to 15, 17, 18, 31 and 39 for Staff and Incentives, 21 and 22 of its page list; public-knowledge F8, F21, F22, F38, F39, F43, F44.
+- **In part:** F9 (Talk leaves the menu and names its three uses; Ask and the Playbook are other lanes'). finance-hr 28 (Staff has a search and filters, no sorting).
+- **Not drawn:** P31 (who may bring in vendors and stock is the owner's; the Inventory Manager still cannot). finance-hr 33 and 42 (offices and incentive rules are settings). 41 (a failed search is `system`'s).
+
+**New, and marked so in `why`:** a dispatch that can use a leftover; a ready-made file for each kind; correcting or downloading rows; asking about a vendor of the same name; throwing away an import; a person's month on their page; playing a recording from a line.
+
+**Decided here, for the owner to see**
+- An import asks for a company only where the kind belongs to one; vendors, items and PIN codes are for all four.
+- Staff opens on what is missing for HR and the Executive, on the list for a General Manager and a Team Lead.
+- What is not decided on in an import is left out, never added.
+- A commission settled by a credit note is cancelled by a person, with a reason; it is not cancelled by itself.
+- A phone number shows its last four digits only.
+
+**For other lanes and the kit**
+- **Nothing leads to Imports yet:** the settings pages have no entry for it, and More on the leads, customers, vendors, items and stock does not open it (Items opens a dialog of its own). The pages are `imports` and `import-new`.
+- **On a phone nothing opens Talk to Shakti:** the microphone of the top bar is not shown there, and it has no menu entry. It needs a place in the phone's Menu.
+- In Files, my script leads "Add a file" and the row "A good first call" to my pages; `insight` could link them itself.
+- Links to `attendance-month` and to one leave open Attendance and Leave until `design/money` is in; they then lead to its pages by themselves.
+- No play icon in the kit: drawn in my file. A menu, a date field, a select and choice cards are my own, as in `stock`.
+- `no-undef` on every lane's script is with the lead.
+
+**Not done:** no screen reader and no real phone. The picture scripts ran outside the lock, one browser at a time.

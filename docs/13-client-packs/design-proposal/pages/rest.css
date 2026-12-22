@@ -100,7 +100,7 @@
 .rest-t td.rest-late{grid-column:1/-1;text-align:left;margin-top:8px}.rest-t .rest-late .b{width:100%}
 .rest-t td.rest-from{font-size:14px;color:var(--muted)}.rest-t .rest-from .two{display:inline;margin-left:6px}
 .rest-a,.rest-t .rest-a{display:inline-flex;align-items:center;min-height:44px;margin:-11px 0}
-.rest-more{flex:0 0 46px}.rest-more>summary{width:46px}.rest-more>div{min-width:250px}.ph .rest-more>div{top:auto;bottom:calc(100% + 16px)}
+.rest-more{flex:0 0 46px}.rest-more>summary{width:46px}.rest-more>div{min-width:250px}.rest-page .ph .rest-more>div{top:auto;bottom:calc(100% + 16px)}
 .rest-t .rest-more[open]{z-index:9}.rest-row>summary.b{width:44px;height:44px}
 .rest-page .crumb{min-height:44px;margin:-12px 0 -4px -4px}.rest-page .tabs a{padding:11px 0}
 .rest-steps{gap:4px;margin-bottom:20px}.rest-steps b{font-size:12px;line-height:15px;padding-right:6px}.rest-steps li:not(.cur) span{display:none}
