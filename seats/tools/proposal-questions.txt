@@ -1,0 +1,3 @@
+- May a customer accept a handover with a tick and their name when they cannot draw a signature? (design-field)
+- The Inventory Manager can open only dealers' orders today, not those made from a quote. Should they open every order (no prices they may not see)? (fu-sales-truth)
+- A printed package label sheet names the customer. After how many days is the file deleted (it can be made again)? Advice: 30. (fu-papers)

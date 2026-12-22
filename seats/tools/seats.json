@@ -1,0 +1,249 @@
+{
+ "1": [
+  {
+   "lane": 491,
+   "role": "build",
+   "branch": "fix/fu-sales-assistants",
+   "run_file": "docs/runs/phase7/fu-sales-assistants.md",
+   "done_when": "report: fu-sales-assistants done",
+   "note": "continue. The early check is accepted, with your four assumptions. Take the money words too: moneyProblem() reads the same folded text, so a look-alike letter in price, margin, cost or rupees is caught, with refused cases for each and the ten ordinary names still passing; no word or threshold changes. Then points 3 and 4. On point 4, prove with a journey or a component test that a live call and a call that has just ended both stay with their own lead through a change of tab and of lead, and that an outcome saved after the change goes to the call's own lead. fu-messaging-controls changes components/calls and fu-sales-truth components/leads: keep out of both. Do not remake the three reports-library pictures; the prep does."
+  },
+  {
+   "lane": 493,
+   "role": "review",
+   "branch": "review/sr1-verify-1",
+   "run_file": "docs/runs/phase7/sr1-sessions-lockout.md",
+   "done_when": "review: sr1-verify-1 done",
+   "note": "Tier A: check the fixes of your own findings, R1 to R8, on this review branch (seat 6 checks its own; do not read it). The fixes are the commits after the lead's triage. For each finding: run your reproduction again, then try to break the fix. Most of your time on packages/domain/src/auth/lockout.ts and withSignInPlace: a place that is never given back, a place given back twice, a success and a failure of one pair crossing, clear() during a burst, the hour's end between two calls, the store failing at each step (a sign-in must fail closed and leave no lock for long), and the mail at every tenth failure. The lead accepts setIfAbsent and delIfValue for the pair and the hour from its first try; say so if you find a reason against. Verdict: ready to merge or not, with only new or still open findings."
+  }
+ ],
+ "6": [
+  {
+   "lane": 486,
+   "role": "build",
+   "branch": "fix/fu-ci-journeys",
+   "run_file": "docs/runs/phase7/fu-ci-journeys.md",
+   "done_when": "report: fu-ci-journeys done",
+   "note": "continue. The early check is accepted; the four pinned actions were checked against GitHub. Go on to points 5 to 7 on a fresh database. Then one more point, 8, because about 22 slices merge one after another and each waits 22 to 26 minutes for the journeys and the security suite: split both in CI so that each part takes about half, with every test still run once in every pull request. (a) The journeys: two parts per project by whole spec files, each part with its own database, seed and sign-in, balanced by the measured time of each file; a test in ci-journeys.test.ts proves that the parts together are every spec, none twice. A picture that depended on a file of the other part is a fault of the journey: make it hold only its own rows, never remake it to fit. (b) The security suite: its db, domain and web parts as jobs of their own, with a last job that keeps the exact name Security suite (real Postgres), since the ruleset asks for that name: it runs always and passes only when every part succeeded, so a part that is skipped, cancelled or failed fails it. No more than 20 jobs at once is GitHub's limit for this account: count them and say the number for one pull request. The merge workflow reads the whole run's result, so a part that fails still stops the merge; prove it from automerge.yml's own lines. If (a) needs more than six journeys mended, build (b) alone and report the list. Tier B, but it changes how the checks run: two reviews follow."
+  },
+  {
+   "lane": 494,
+   "role": "review",
+   "branch": "review/sr1-verify-2",
+   "run_file": "docs/runs/phase7/sr1-sessions-lockout.md",
+   "done_when": "review: sr1-verify-2 done",
+   "note": "Tier A: check the fixes of your own findings, 1 to 12, on this review branch (seat 1 checks its own; do not read it). The fixes are the commits after the lead's triage. For each finding: run your reproduction again, then try to break the fix: every order of a refresh, a code, a lock, a sign-out and a new sign-in in apps/field/src/auth/session.ts; a rotate() that could turn for ever; a phone signed out at the office during each; sync, uploader and alerts for each reason; no website session left on any path; nothing of a code in a log line. Verdict: ready to merge or not, with only new or still open findings."
+  }
+ ],
+ "2": [
+  {
+   "lane": 470,
+   "role": "build",
+   "branch": "fix/fu-shell-search",
+   "run_file": "docs/runs/phase7/fu-shell-search.md",
+   "done_when": "report: fu-shell-search early check",
+   "note": "Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them."
+  }
+ ],
+ "3": [
+  {
+   "lane": 500,
+   "role": "review",
+   "branch": "fix/fu-finance-speed",
+   "run_file": "docs/runs/phase7/fu-finance-speed.md",
+   "done_when": "review: fu-finance-speed done",
+   "note": "Tier A, the first of two independent reviews (seat 17 makes the other on a branch of its own; do not read it). Your part is the view app.finance_readable_orders, which runs with its owner's rights: it is the whole check for four tables. Hold it to app.order_finance_readable() as main has it, line by line and by data: every role, company, team and actor of the fixture, a person in two companies, a lead moved to another team or company, an order with neither a lead nor a dealer, a customer shared by two companies (ADR 0008), an archived or replaced record, no context, an empty list of companies. Can a caller learn anything through it beyond the ids it may read (a leaky function in a condition, an error, a count, a plan)? Does any other view, definer or grant reach it? Does pg_dump's or app_backup's reading matter? The lead accepts that the planner chooses between a set and a key."
+  }
+ ],
+ "4": [
+  {
+   "lane": 487,
+   "role": "build",
+   "branch": "fix/fu-page-weight",
+   "run_file": "docs/runs/phase7/fu-page-weight.md",
+   "done_when": "report: fu-page-weight done",
+   "note": "continue. The early check is accepted. Build A, B, C, D, E and G, each its own commit with the test you named, then H, then F last. Your questions: (1) F last, yes; append-only lists other slices add to must still merge line by line, so keep each value's text as it is when you move it. (2) The new limits are the measured size plus 5 %, as TESTING says, and no limit may end above today's. (3) The error sentences are a slice of their own, later: leave them. On B: the setting is accepted though its author marks it experimental, with your comparison of every message kept as a test, so an update that changes or drops it fails loudly; say in next.config.ts how to turn it off. On D and H: when the menu's code cannot be fetched, the button must stay usable and say so; test it with the download blocked. Measure Home, Leads and Price lists again at the end with the same method and put the table in the report. Run the whole journey set for one project, since D and H touch 55 pages."
+  }
+ ],
+ "7": [
+  {
+   "lane": 499,
+   "role": "build",
+   "branch": "fix/fu-sales-truth",
+   "run_file": "docs/runs/phase7/fu-sales-truth.md",
+   "done_when": "report: fu-sales-truth done",
+   "note": "continue. The early check is accepted, and reading once per company in place of a wider policy is the right way. Your questions: (1) yes, Quotes and Orders take the same way, with the same tests of who sees what; Duplicates too if it is the same few lines, else report it; the Ctrl K search is fu-shell-search's, which is told. (2) yes, hide the link where the order cannot be opened, and say on the dispatch sheet what the payment waits for; whether the Inventory Manager should open every order is the owner's question and is being asked. Then the other eight points. One look only: no new layout, no new component."
+  }
+ ],
+ "8": [
+  {
+   "lane": 465,
+   "role": "build",
+   "branch": "fix/fu-stock-truth",
+   "run_file": "docs/runs/phase7/fu-stock-truth.md",
+   "done_when": "report: fu-stock-truth early check",
+   "note": "Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them."
+  }
+ ],
+ "9": [
+  {
+   "lane": 466,
+   "role": "build",
+   "branch": "fix/fu-imports-truth",
+   "run_file": "docs/runs/phase7/fu-imports-truth.md",
+   "done_when": "report: fu-imports-truth early check",
+   "note": "Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them."
+  },
+  {
+   "lane": 504,
+   "role": "review",
+   "branch": "fix/fu-field-jobs",
+   "run_file": "docs/runs/phase7/fu-field-jobs.md",
+   "done_when": "review: fu-field-jobs done",
+   "note": "Tier B, one review. Most of your time on what a field engineer could lose or save under the wrong job: src/capture/drafts.ts (two people on one phone, a full store, a crash between saving and clearing, a draft of a job that comes back), survey-ids.ts parting shared ids (sent twice, an office that already took one, photos and answers going with the right survey, an old app's unsent work), claims and their receipts, and the time and place of a photo. Then the server half: a check-in with no place (contract, command, constraint, Team attendance, the wrong company, an older app). Say whether sign-out by any path wipes the drafts. It merges after SR1, which changes apps/field/src/auth and sync-context.tsx: try the merge with feat/sr1-sessions-lockout in a scratch clone and run the field app's suites on the result."
+  }
+ ],
+ "11": [
+  {
+   "lane": 508,
+   "role": "build",
+   "branch": "fix/fu-projects-truth",
+   "run_file": "docs/runs/phase7/fu-projects-truth.md",
+   "done_when": "report: fu-projects-truth done",
+   "note": "continue. The early check is accepted: a visit names a step or a stage, and your four assumptions hold, the change in candidates.ts too. A second visit for a stage already visited can be booked from the project's page (point 2), not from the queue. The WhatsApp assistant offering times for these projects stays out; name it in the report. Go on to points 2 to 7, each its own commit, and to the journeys, with one for a PM Surya Ghar visit from the queue to done. fu-hr-leave also changes app.unavailability_guard and the schedule's contracts and merges before you."
+  }
+ ],
+ "12": [
+  {
+   "lane": 468,
+   "role": "build",
+   "branch": "fix/fu-money-confirm",
+   "run_file": "docs/runs/phase7/fu-money-confirm.md",
+   "done_when": "report: fu-money-confirm early check",
+   "note": "Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them."
+  },
+  {
+   "lane": 506,
+   "role": "review",
+   "branch": "review/fu-merge-guard-2",
+   "run_file": "docs/runs/phase7/fu-merge-guard.md",
+   "done_when": "review: fu-merge-guard done",
+   "note": "Tier A, the second of two independent reviews, on a review branch (seat 10 makes the other; do not read it). Your part: does the workflow still do its daily work, and does it end? An ordinary pull request merging on green; main moved; a red run caused by main tried once and not for ever; a merge that answers with an error after it merged; the held run; a Dependabot bump; a pull request on an eval path; the live-evals start; GitHub's rate limits and a schedule every 30 minutes; the permissions, line by line against what each call needs; a failure in one pull request not stopping the look at the others; the documents saying what it does now. Run the real definitions with a stand-in gh, and never start a workflow."
+  }
+ ],
+ "13": [
+  {
+   "lane": 469,
+   "role": "build",
+   "branch": "fix/fu-settings-safety",
+   "run_file": "docs/runs/phase7/fu-settings-safety.md",
+   "done_when": "report: fu-settings-safety early check",
+   "note": "Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them."
+  }
+ ],
+ "16": [
+  {
+   "lane": 471,
+   "role": "build",
+   "branch": "fix/fu-inbox-knowledge",
+   "run_file": "docs/runs/phase7/fu-inbox-knowledge.md",
+   "done_when": "report: fu-inbox-knowledge early check",
+   "note": "Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them."
+  }
+ ],
+ "17": [
+  {
+   "lane": 501,
+   "role": "review",
+   "branch": "review/fu-finance-speed-2",
+   "run_file": "docs/runs/phase7/fu-finance-speed.md",
+   "done_when": "review: fu-finance-speed done",
+   "note": "Tier A, the second of two independent reviews, on a review branch (seat 3 makes the other; do not read it). Your part is everything but the view's own conditions: the four policies against main's latest text; ageing.ts as one statement and job-costs.ts's anti-join giving the same rows and totals as before, on data with reversals, cancelled orders, empty companies and a month's edge; the two incentive functions against main's latest with one line added; the lock test really overlapping, and no new wait that could hold up a payment entered by a person during the close; the figures of finance.md run again on your slot."
+  },
+  {
+   "lane": 503,
+   "role": "build",
+   "branch": "fix/fu-papers",
+   "run_file": "docs/runs/phase7/fu-papers.md",
+   "done_when": "report: fu-papers done",
+   "note": "continue. The early check is accepted with its three assumptions. For your three notes: (1) how long a label sheet is kept is the owner's question and is being asked; build no sweep. (2) scanning a package's label is not in this slice; name it in the report. (3) agreed: tighten the template's fallback. Go on to the two dialogs with their journeys, then points 2 and 4 to 10, each its own commit. fu-files-guides changes print/documents.ts and the guide's rendering at the same time and merges first: keep your changes in those files small. Run the whole test:security again, web included."
+  }
+ ],
+ "18": [],
+ "5": [
+  {
+   "lane": 498,
+   "role": "build",
+   "branch": "fix/fu-test-suites",
+   "run_file": "docs/runs/phase7/fu-test-suites.md",
+   "done_when": "report: fu-test-suites done",
+   "note": "continue. The leak is real and this slice closes it: read the lead's answer at the end of the Report section. Commit the fix and its tests first, then the breaking proofs, then points 3 to 6."
+  }
+ ],
+ "10": [
+  {
+   "lane": 505,
+   "role": "review",
+   "branch": "fix/fu-merge-guard",
+   "run_file": "docs/runs/phase7/fu-merge-guard.md",
+   "done_when": "review: fu-merge-guard done",
+   "note": "Tier A, the first of two independent reviews (seat 12 makes the other on a branch of its own; do not read it). Your part: can a change to the checks reach main without the owner having read it? Attack it as somebody who can push to a branch and open a pull request, but cannot label: the order of pushes and the label to the second, two looks at once, a rename in and out of a checks path, a branch with a strange name, a commit with a chosen date, a base changed and changed back, a pull request of 300 files, a head that moves between any two calls, a merge commit that is not main's. Run the real definitions from the workflow file with a stand-in gh, as the tests do, and never start a workflow."
+  }
+ ],
+ "14": [
+  {
+   "lane": 454,
+   "role": "build",
+   "branch": "fix/fu-messaging-controls",
+   "run_file": "docs/runs/phase7/fu-messaging-controls.md",
+   "done_when": "report: fu-messaging-controls early check",
+   "note": "Stop at the early check; the lead answers with a new lane."
+  },
+  {
+   "lane": 495,
+   "role": "prep",
+   "branch": "feat/sr1-sessions-lockout",
+   "run_file": "docs/runs/phase7/sr1-sessions-lockout.md",
+   "done_when": "report: sr1-sessions-lockout prepped",
+   "note": "Runs while both reviewers check the fixes on branches of their own; if they find something, a fix lane follows on this branch after yours. main has moved: pnpm 12.10.1, documents and the audit's pictures. The migration stays 0414 unless main has one by then. Better Auth is 1.7.31 on main and was 1.7.30 here: run auth, mobile-auth and phase4-sweep first after the merge. listHubs' query is timed on a fresh database, as the run file asks. Never open the pull request."
+  }
+ ],
+ "15": [
+  {
+   "lane": 502,
+   "role": "build",
+   "branch": "fix/fu-voice-fallbacks",
+   "run_file": "docs/runs/phase7/fu-voice-fallbacks.md",
+   "done_when": "report: fu-voice-fallbacks early check",
+   "note": "This is lane 455 again: the lead took it back only because nothing was pushed for an hour, and your wip commit holds everything. Go on from the branch as pushed to the early check. Push at least every 20 minutes, with a wip commit when nothing is finished: a long suite is no reason to hold back work that is written."
+  }
+ ],
+ "19": [
+  {
+   "lane": 492,
+   "role": "build",
+   "branch": "design/rest",
+   "run_file": "docs/runs/phase7/design-proposal.md",
+   "done_when": "report: design-rest done",
+   "note": "Tier C, a drawing: no early check, no database, no app code. Draw the lane rest of the brief, on this branch only; the slug in the commit subjects is design-rest. Ten lanes are already in this branch: open their pages first and match them, workspaces, stock and insight above all, and use the same invented people, orders and figures. If the money lane turns out to have drawn Staff or Incentives (design/money), leave those out."
+  },
+  {
+   "lane": 496,
+   "role": "build",
+   "branch": "fix/fu-hr-leave",
+   "run_file": "docs/runs/phase7/fu-hr-leave.md",
+   "done_when": "report: fu-hr-leave done",
+   "note": "continue. The early check is accepted with its five assumptions. Go on to point 1 on the person's page, by the permission the command already checks, with a journey: HR asks for leave for a person with no sign-in, their manager decides it. One thing to check and say in the report: a person who works in two companies and takes leave in one: does the other company's board know, and what does the design say? If the design leaves it open, change nothing and name it for the owner. Keep holidays-screen, offices-screen and people-screen as they are (fu-money-confirm changes them)."
+  }
+ ],
+ "20": [
+  {
+   "lane": 490,
+   "role": "build",
+   "branch": "fix/fu-files-guides",
+   "run_file": "docs/runs/phase7/fu-files-guides.md",
+   "done_when": "report: fu-files-guides done",
+   "note": "continue. The early check is accepted, the hour's wait included. Go on to points 2 to 5. On point 2, the test reads the trace files of a real build, so it belongs where the build has run (say where CI runs it, and change no workflow: ci.yml is fu-ci-journeys'; if it can run nowhere else, stop on that point only). On point 3, the hash covers the Markdown, the template, its styles and fonts, and two people asking at the same moment get one file, proved with two transactions; an older guide is retired as the proof pages are, so the new sweep takes its bytes."
+  }
+ ]
+}
