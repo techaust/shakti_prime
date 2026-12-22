@@ -194,3 +194,18 @@ Evidence marked *ran* comes from throwaway tests written outside the repository 
 **Only read:** the journey `attendance.spec.ts` and its seed (what it asserts can fail and matches the screen), the screens' layout in code, the documents.
 
 **Not checked:** no journey was run, since this session cannot sign in to them; no screenshot was looked at, as the slice changes no baseline; the whole security suite, typecheck, eslint, build and the JavaScript budget rest on the builder's report; no phone or emulator, so the camera's height, the phone's own Back and the real permission questions are still to be seen on one.
+
+### 23-12-2026, the lead's triage of the review: one fix round
+
+| Finding | Ruling |
+|---|---|
+| 1 (high) | **Fix.** The photo is kept the moment the shutter closes, under its own job, and the place is added to it when it comes, or stays empty. Cancel before the shutter leaves nothing; after it, the photo is there to be removed, and nothing is recorded as arrived without the person's own press. |
+| 2 | **Fix.** A draft carries the time each field was typed, and that time goes to the office. An unsaved box says so. |
+| 3 | **Fix.** When the phone cannot tell who has the shared id, the kept survey gets a new id of its own; nothing behind it waits for ever. |
+| 4 | **Fix the sentences now.** Opening a refused claim again is a follow-up. |
+| 5 | **Fix,** with the notice while the last write is not kept. |
+| 6, 8, 9 | **Fix.** |
+| 7 | **Keep it for 30 days,** then drop it. |
+| 10 | **A mark of its own:** No place was sent, in My attendance and the person's day, as Team attendance has it. |
+
+What a sign-out leaves on the phone is the slice `fu-phone-signout`'s, briefed once SR1 merges.
