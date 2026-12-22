@@ -5,9 +5,9 @@
 | Branch | `fix/fu-sales-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
+| State | early check: points 2 and 5 built below the screens |
+| Next step | the lead reads the early check, then the lane goes on with the screens and the other points |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -50,5 +50,47 @@ Lists that hide rows without saying so, and buttons that offer the wrong next st
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 22-12-2026 (UTC), seat 7: early check, points 2 and 5
+Built on the seat's VM, on the slot's own Postgres (54331). **No migration, no policy, no permission and no definer changed.** No screen changed either, so nothing on a screen is fixed yet but the leads list, which uses the new read already.
+
+**Point 2, the team lead's leads under All companies.**
+- Cause: a team belongs to one company, so a request for several companies carries none (`context.ts`, AUDIT M24), and both `scopeFilter()` and `opportunities_read` then leave only the person's own leads. The board narrows its request to one company, so it had the team.
+- Fix: `listLeadsAcross()` (`packages/domain/src/queries/crm/list-leads.ts`) reads the list once per company, each read narrowed as the board's is, and merges the pages (`mergeParts()` in `keyset-sort.ts`). It applies only to a person with team scope, no company scope, several companies and a team in at least one; everyone else keeps the one read. The action `listLeads` uses it, so `/leads`, its sort and Load more follow.
+- Why not the policy: a wider `opportunities_read` would also have widened every table read through a lead (quotes, orders, calls, chats, tasks) and several definers. This way nobody can read a row they could not already read by choosing the company.
+
+**Point 5, every reason a dispatch waits.**
+- `readDispatchGates()` now also answers `payment` (`open`, `clear`) and `eway` (the machine's own reason, once the dispatch is ready), beside the loan and the panels. The new `readOrderDispatchGates()` answers the payment and the loan for an order before a dispatch is made. Both have their server action (`actions/dispatch-gates.ts`); `readOrderDispatchGates` has no caller until the order page's part is built.
+- The payment comes from `app.order_dispatch_payment_gate()`, which already answered a holder of `inventory.dispatch.write`. No answer holds an amount.
+- `ewayBillHold()` is taken out of the dispatch machine's guard, so the sheet and Send off share one rule.
+
+**Tests added (13):** 5 in `list-leads-scope.test.ts` (list equals boards; paging and both sorts; a team only in its own company, and a stranger's team; seven other roles; one read stays as it was), 1 in `apps/web/tests/actions.test.ts`, 4 in `keyset-sort.test.ts`, 3 in `dcr-loan-gates.test.ts` (payment on order and sheet with no amount, on both pools; each e-way reason against Send off's refusal; roles and another company), and the two new reads in the `reader-parity` and `phase3-isolation` sweeps. The existing transfer test also checks a transfer's answer.
+- Seen failing before the fix: the action test, run against the old `actions/crm.ts` (`expected [] to deeply equal [ …(2) ]`). Point 5's tests were not run against the old code: the answers they read did not exist there.
+
+**Checks run**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` | db 110 files, 3,554 passed; domain 180 files, 2,750 passed; web 70 files, 751 passed and 3 skipped (none by this slice) |
+| Unit tests | contracts 377, domain 4,256, web 1,747 passed (1 skipped, not by this slice) |
+| Typecheck: contracts, domain, web | passed |
+| `eslint --max-warnings 0` | passed on `packages/contracts`, `packages/domain/src/queries`, `commands/inventory`, `state-machines`, `src/index.ts`, the changed tests and `apps/web/src/actions`; one run over all of `packages/domain` ran out of memory, so the folders ran one at a time |
+| `pnpm format:check`; `machines:docs` | passed; no file changed |
+| `check-doc-links.py` | one finding, from the brief's commit: no page links to this run file |
+| Build, JS budget, journeys, copy-lint | not run: no screen or word changed; they belong to `done` |
+
+**Plans** (`EXPLAIN (ANALYZE)` as `app_user`, a team reader, 40,000 leads in two companies and 13 teams, one company's read of 51 rows): by last change, `opportunities_keyset_idx` backwards, 0.39 ms; by score, `opportunities_entity_score_idx` backwards, 0.70 ms. The SQL was written by hand to match the query. The two reads of point 5 fetch one row by its id, so no plan was taken.
+
+**Assumptions**
+- A person who is a Sales Team Lead in one company and holds a narrower role in another still sees only their own leads under All companies, on the list and the board alike: All companies gives the narrowest scope (decision of 27-09-2026).
+- The order's part names the payment and the loan only. The panels and the e-way bill depend on what is picked and its value, so each dispatch names its own.
+- The Store Manager reads a dispatch but neither dispatches nor reads payments, so the sheet tells them nothing about a payment.
+
+**For the lead**
+1. **The same gap elsewhere (read in code, not tested).** Under All companies a Sales Team Lead's Quotes and Orders are read through the lead in one request for every company (`actions/quotes.ts:130`, `actions/orders.ts:151`), and Duplicates and the Ctrl K search also run un-narrowed, so their team's rows are probably missing there too. The checklist allows only point 2's widening, so I left them. Should this slice take Quotes and Orders the same way?
+2. **The warehouse cannot open most orders (read in the policy, not tried).** `sales_orders_read` reads an order made from a quote through its lead, and the Inventory Manager holds no `crm.lead.read`, so they open dealers' orders only. For the rest they learn of the payment on the dispatch sheet, before picking, and not on the order. The sheet's link "Open the order's loan" is offered to them on such an order and should then end at not found. I will hide the link in the screens lane unless told otherwise.
+3. **The other eight points still stand in the code** (`orders-screen.tsx`, `quotes-screen.tsx`, `screens/orders.ts`, `order-screen.tsx`, `messages-screen.tsx`, `customers-screen.tsx`, `cardActions()` were read; points 6, 7 and 9 only through the audit). Points 3, 8 and 9 will each need a new field or filter in a query; whether point 9's counts need a definer is not yet known.
+
+Skills loaded: none; the brief names none, and no command or table was added.
 
 ## Review
