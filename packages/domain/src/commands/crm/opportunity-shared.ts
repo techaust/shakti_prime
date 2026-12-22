@@ -27,7 +27,7 @@ import {
 export type OpportunityRow = typeof schema.opportunities.$inferSelect;
 
 /** The request must be narrowed to the lead's company, as `crm.lead.create` is. */
-export function requireEntity(ctx: CommandContext, entityId: number): void {
+export function requireEntity(ctx: Pick<CommandContext, 'entityIds'>, entityId: number): void {
   if (!ctx.entityIds.includes(entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
   }

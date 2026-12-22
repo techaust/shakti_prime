@@ -68,6 +68,7 @@ import * as financeValuation from '../../src/queries/finance/stock-valuation';
 import * as availability from '../../src/queries/inventory/availability';
 import * as counts from '../../src/queries/inventory/counts';
 import * as dispatchGates from '../../src/queries/inventory/dispatch-gates';
+import * as dispatchHolds from '../../src/queries/inventory/dispatch-holds';
 import * as dispatchPrint from '../../src/queries/inventory/dispatch-print';
 import * as dispatch from '../../src/queries/inventory/dispatch';
 import * as home from '../../src/queries/inventory/home';
@@ -165,6 +166,7 @@ const ids = {
   heldOrder: '',
   mailedPo: '',
   lapsing: '',
+  held: '',
 };
 
 /** The answers of the flows' commands, by the person who ran each. */
@@ -526,6 +528,14 @@ beforeAll(async () => {
     linkedRef: 'DC-G3/0001',
   });
   await act(manager, departDispatch, { entityId: E, dispatchId: ids.lapsing });
+  // A transfer ready to leave with no value recorded, so its gate waits for an e-way bill.
+  ids.held = newId();
+  await asMigrator(
+    (m) => m`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id,
+                                     to_warehouse_id, state, created_by)
+      values (${ids.held}, ${E}, ${800_000_000 + Math.floor(Math.random() * 99_999_999)},
+              'transfer', ${s.hub}, ${s.otherHub}, 'ready', ${manager.id})`,
+  );
   await removeCheck();
   await act(await createTestPrincipal('accounts', [E]), recordStockValuation, {
     entityId: E,
@@ -701,6 +711,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readDispatchGates: (ctx) =>
     dispatchGates.readDispatchGates(ctx, { entityId: E, dispatchId: ids.transfer }),
+  readDispatchHolds: (ctx) =>
+    dispatchHolds.readDispatchHolds(ctx, { entityId: E, dispatchId: ids.held }),
   loadChallanForPrint: (ctx) => dispatchPrint.loadChallanForPrint(ctx, ids.challan),
   readJobDispatches: (ctx) => jobDispatches.readJobDispatches(ctx.tx, [ids.project]),
   readArrivalRecord: (ctx) => readArrivalRecord(ctx, { entityId: E, dispatchId: ids.transfer }),
@@ -793,6 +805,7 @@ const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   availability,
   counts,
   dispatchGates,
+  dispatchHolds,
   dispatchPrint,
   dispatch,
   home,

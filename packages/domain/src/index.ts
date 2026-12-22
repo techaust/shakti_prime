@@ -342,6 +342,7 @@ export {
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
 export { readDispatchGates } from './queries/inventory/dispatch-gates';
+export { readDispatchHolds } from './queries/inventory/dispatch-holds';
 export {
   previewLineAvailability,
   readLineAvailability,
