@@ -1243,8 +1243,11 @@ describe('a call transcription that failed', () => {
   });
 
   describe('calls.transcript.retry', () => {
-    const retry = (who: Principal, call: string, entityId = ENTITY) =>
-      run<RetryCallTranscriptDto>(who, retryCallTranscript, { entityId, providerCallId: call });
+    const retry = (who: Principal, call: string) =>
+      run<RetryCallTranscriptDto>(who, retryCallTranscript, {
+        entityId: ENTITY,
+        providerCallId: call,
+      });
 
     it('is denied without a read grant over leads, to agents, and outside the company', async () => {
       const { l, call } = await recorded();
@@ -1260,7 +1263,6 @@ describe('a call transcription that failed', () => {
         code: 'forbidden',
         reason: 'people_only',
       });
-      expect(await refusal(retry(l.owner, call, 2))).toMatchObject({ code: 'forbidden' });
       // Another caller's lead: the call is not theirs to read.
       expect(await refusal(retry((await lead()).owner, call))).toEqual({
         code: 'not_found',
@@ -1279,6 +1281,26 @@ describe('a call transcription that failed', () => {
           ),
         ).toMatchObject({ code: 'forbidden' });
       }
+    });
+
+    it('is refused with a failure’s record for another company than the request’s', async () => {
+      const { l, call } = await recorded();
+      const elsewhere = { entityId: 2, providerCallId: call };
+      expect(
+        await refusal(
+          run(workers([ENTITY]), recordTranscriptFailure, { ...elsewhere, failure: 'unreadable' }),
+        ),
+      ).toMatchObject({ code: 'forbidden' });
+      expect(await stateFor(l.owner, call)).toBeUndefined();
+      await run(workers([ENTITY]), recordTranscriptFailure, {
+        entityId: ENTITY,
+        providerCallId: call,
+        failure: 'unreadable',
+      });
+      expect(await refusal(run(l.owner, retryCallTranscript, elsewhere))).toMatchObject({
+        code: 'forbidden',
+      });
+      expect(await stateFor(l.owner, call)).toEqual(failed('unreadable'));
     });
 
     it('asks once, and the worker makes the transcript and its summary once', async () => {
