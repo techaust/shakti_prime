@@ -58,3 +58,47 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - **Stop trigger:** a decision above that cannot work for your area. Push `report: design-<lane> blocked` with the reason and what you would do.
 
 ## Report
+
+### setup (22-12-2026, a seat's cloud session, worktree `setup`)
+**Drawn:** 27 pages in `pages/setup.js` and `pages/setup.css`, 26 of them in the Page list as "3: Settings: …" (the form for a new connector version opens from Tally's More only).
+
+| Part | Pages |
+|---|---|
+| The way in | `set-all`, one list of settings per role, which a phone needs |
+| Sales | `set-pipelines`, `set-pipeline-edit`, `set-results`, `set-results-failed` (a list that did not load) |
+| Messages | `set-templates`, `set-template` |
+| Projects | `set-steps`, `set-steps-edit`, `set-checklists`, `set-checklist-edit`, `set-papers`, `set-paper-add` |
+| Team | `set-team`, `set-person`, `set-roles`, `set-role` |
+| Is everything working | `set-working`, `set-working-fine` |
+| Tally | `set-tally`, `set-tally-key`, `set-tally-version` |
+| Assistants | `set-assistants`, `set-assistant`, `set-report`, `set-runs`, `set-run` |
+
+**The audit's findings answered** ([settings](../../14-reviews/2026-12-ux-audit/settings.md)): S1 (a step's and an item's name has its own line), S2, S3 (a failed list leaves nothing old and no Save), S5 (one place for the buttons; see the choices), S6 with `set-all`, S7 (stopping the assistants, an office computer or a Tally company asks first), S8, S9, S11, S14, S15, S16, S17, S18 and S19 (one report page for every assistant).
+
+**Answered in part:** S12 (every setting shows which company it is about, by tabs, or by a box where the page already has tabs; that it follows the company chosen at the top is not shown, as the drawing's switcher is still), S21 (people and assistant runs as short cards; not the Activity log), S22 (business lines, role names and the lock button; not the verbs of the screens not drawn), S25 (a failed read is drawn; not the loading picture or the empty lists), S7 (not Disconnect a lead form, a website key or a calling number).
+
+**Not answered:** S4 and S20 are the lead's Companies page. S10 (a tax rate for one company's Accounts), S13 (notification settings), S23 (your profile) and S24 (a privacy incident) are screens the brief does not give this lane; Prices and tax, Payment terms, Lenders, Lead sources, Who takes leads, Hubs and bins, HR's four, Privacy cases and Activity log open a page that says they are not drawn. S26 is the shell's.
+
+**New, not in the product today:** a page per person in place of the row's menu, the view "Needs you" in Team, the line that sets each role apart, the open leads beside each stage, a checklist's and a step's papers on the step's own line, the share by week on an assistant's record, and the one sentence on why an assistant did something (it is written today only as a note, for some kinds of work).
+
+**Choices the brief did not settle:**
+- The assistants are named by their work: Lead sorting, WhatsApp replies, Call notes, Draft quotes, Project follow-up, Morning briefing. How far each may go is Practises, Suggests, Asks first, On its own (today Shadow, Suggest, Needs approval, Automatic). The `insight` lane should use the same names.
+- A long page that is changed keeps Cancel and Save in its header, which stays in sight; a short form keeps them under its last box, as in `leadform`.
+- A page whose only action is More shows it beside the title on a phone, not as an almost empty bar.
+- Stop all assistants is under More, by rule 3. The owner may want it one press nearer, as it is the emergency stop.
+- A General Manager sees an assistant without its boxes and without "What it did", as the permissions are today. Whether a Project Manager may read steps, checklists and papers is still the owner's question from the audit.
+
+**Wishes for the kit** (each done meanwhile in `setup.css` or `setup.js`):
+- `settings.js` links every line of its list to itself: `href="#${SETUP_TO[x]||'settings'}"` opens this lane's pages (`setup.js` sets `SETUP_TO`). Until then, from the menu, they are reached through the Page list only. Its page also opens for G, A and H, who may not open Companies; `set-all` lists what each may.
+- `.set nav{display:none}` on a phone also hides the views (`nav.tabs`) inside a settings page; it should name the list only.
+- `more()` opens nothing: a menu that closes on Escape and gives the focus back.
+- `.inp` shows no focus ring, since its `input` has `outline:0`.
+- In dark, `var(--shadow)` is `none`, which makes the whole `box-shadow` of `.nav[aria-current]` void, so the chosen line has no edge.
+- On a phone: a `todo` row's button squeezes its words (it goes under them), `next` does the same with words in place of a button, `.chip` wraps, a block's heading and link wrap word by word, `.tabs a` is 43 px high, and the chosen view can be out of sight to the right.
+- `.f.err small` colours the helper red as well as the error.
+- A switch, a select, a tick list, rows that move and a line chart with a goal line, with a size of its own for a phone (a scaled chart has 5 px letters there, Home's too).
+- Axe on the lead's pages: two unnamed `aside` landmarks on Home and the order, and the phone's day line cannot take the keyboard's focus.
+
+**Checked:** Playwright's Chromium over all 27 pages at 1360 px light, 1360 px dark and Phone: axe (WCAG 2.2 A and AA and best practice) 0 findings, nothing wider than the phone, nothing under 44 px on a phone except links within a line, at most one main button a page, 0 console errors; the pages of G, A and H the same way. All 43 pages of the drawing: 0 console errors. By keyboard, on the four long pages, no stop is covered by a bar. More, the questions, moving a row, finding a permission and the copy button work, and every link leads to a page. Each picture was looked at.
+
+**Not done:** the skill `web-design-guidelines` was loaded, but its rules come from a public site that an agent may not reach, so the design system and WCAG 2.2 were used. No screen reader, no zoom, no real phone, and no phone in dark. No repository check (lint, typecheck, tests) was run, as no code of the app changed.
