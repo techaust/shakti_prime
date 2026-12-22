@@ -425,6 +425,8 @@ const PAIRS: Record<string, readonly string[]> = {
   provider_calls_series_check: PROVIDER_CALL_SERIES,
   provider_calls_purpose_check: CALL_PURPOSES,
   provider_calls_status_check: PROVIDER_CALL_STATUSES,
+  // Only a completed call has a failed or repeated transcription.
+  provider_calls_transcript_failed_check: ['completed', 'completed'],
   provider_calls_transcript_failure_check: CALL_TRANSCRIPT_FAILURES,
   // An outbound call is a person's dial, on one of the lines a person dials out on.
   provider_calls_outbound_check: ['outbound', ...DIALLED_SERIES],
