@@ -7,7 +7,7 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
-import { holdReads, stopReads } from './support/reads';
+import { screenReads } from './support/reads';
 
 // Settings save what the person sees (docs/runs/phase7/fu-settings-safety.md, the audit of
 // 23-12-2026): Add never replaces a requirement, and a company's list that is still being read, or
@@ -48,11 +48,12 @@ test.describe('Settings › Document requirements, for the Executive', () => {
   });
 
   test('a company whose list does not load shows nothing of the one before', async ({ page }) => {
+    const reads = await screenReads(page);
     await page.goto('/settings/document-requirements');
     const edits = page.getByRole('button', { name: /^Edit / });
     await expect(edits.first()).toBeVisible();
     const company = await hydrated(page.locator('#requirements-company'));
-    const letThrough = await stopReads(page);
+    reads.stop();
     await company.selectOption({ label: 'Shakti Motor Pumps' });
     await expect(edits).toHaveCount(0);
     await expect(notLoaded(page)).toBeVisible();
@@ -60,7 +61,7 @@ test.describe('Settings › Document requirements, for the Executive', () => {
     await expect(page.getByRole('button', { name: 'Add a requirement' })).toBeDisabled();
     await expectNoAxeViolations(page);
 
-    await letThrough();
+    reads.pass();
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(edits.first()).toBeVisible();
     await expect(notLoaded(page)).toHaveCount(0);
@@ -68,20 +69,20 @@ test.describe('Settings › Document requirements, for the Executive', () => {
   });
 
   test('an answer for a company left meanwhile is dropped', async ({ page }) => {
+    const reads = await screenReads(page);
     await page.goto('/settings/document-requirements');
     const edits = page.getByRole('button', { name: /^Edit / });
     await expect(edits.first()).toBeVisible();
     const company = await hydrated(page.locator('#requirements-company'));
-    const answer = await holdReads(page);
+    const answer = reads.hold();
     await company.selectOption({ label: 'Shakti Motor Pumps' });
     await expect(edits).toHaveCount(0);
     await expect(loading(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a requirement' })).toBeDisabled();
     // The third company is chosen while the second one's list is on its way, and its own read fails.
     await company.selectOption({ label: 'Agro Solar Hub' });
-    await page.unroute('**/*');
-    await stopReads(page);
-    await answer();
+    reads.stop();
+    answer();
     await expect(notLoaded(page)).toBeVisible();
     await expect(edits).toHaveCount(0);
   });
@@ -91,12 +92,13 @@ test.describe('Settings › Pipelines, for the Executive', () => {
   test.use(signedInAs('executive'));
 
   test('call outcomes of a company that do not load cannot be saved over it', async ({ page }) => {
+    const reads = await screenReads(page);
     await page.goto('/settings/pipelines');
     const outcomes = page.getByRole('region', { name: 'Call outcomes' });
     const names = outcomes.getByLabel('Call outcome', { exact: true });
     await expect(names.first()).toBeVisible();
     const company = await hydrated(outcomes.getByLabel('Company', { exact: true }));
-    const letThrough = await stopReads(page);
+    reads.stop();
     await company.selectOption({ label: 'Shakti Motor Pumps' });
     await expect(names).toHaveCount(0);
     await expect(outcomes.getByText(NOT_LOADED)).toBeVisible();
@@ -105,27 +107,27 @@ test.describe('Settings › Pipelines, for the Executive', () => {
     await expect(outcomes.getByRole('button', { name: 'Add outcome' })).toBeDisabled();
     await expectNoAxeViolations(page);
 
-    await letThrough();
+    reads.pass();
     await outcomes.getByRole('button', { name: 'Try again' }).click();
     await expect(outcomes.getByText(NOT_LOADED)).toHaveCount(0);
     await expect(outcomes.getByRole('button', { name: 'Save outcomes' })).toBeEnabled();
   });
 
   test('score rules of a company that do not load cannot be saved over it', async ({ page }) => {
+    const reads = await screenReads(page);
     await page.goto('/settings/pipelines');
     const scores = page.getByRole('region', { name: 'Lead score' });
     await (await hydrated(scores.getByRole('button', { name: 'Add rule' }))).click();
     const points = scores.getByLabel('Points');
     await expect(points).toHaveCount(1);
-    const answer = await holdReads(page);
+    const answer = reads.hold();
     await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'RCREF' });
     await expect(points).toHaveCount(0);
     await expect(scores.getByRole('status').filter({ hasText: LOADING })).toBeVisible();
     await expect(scores.getByRole('button', { name: 'Save rules' })).toBeDisabled();
-    await page.unroute('**/*');
-    await stopReads(page);
+    reads.stop();
     await scores.getByLabel('Company', { exact: true }).selectOption({ label: 'Agro Solar Hub' });
-    await answer();
+    answer();
     await expect(scores.getByText(NOT_LOADED)).toBeVisible();
     await expect(points).toHaveCount(0);
     await expect(scores.getByText(/There are no rules here/)).toHaveCount(0);
@@ -139,6 +141,7 @@ test.describe('the other settings kept for each company, for the Executive', () 
 
   test('Lenders: a list that does not load shows none of the lenders before', async ({ page }) => {
     const name = `Safety lender ${projectName()} ${String(Date.now()).slice(-6)}`;
+    const reads = await screenReads(page);
     await page.goto('/settings/lenders');
     await (await hydrated(page.getByRole('button', { name: 'Add lender' }))).click();
     const add = page.getByRole('dialog', { name: 'Add a lender' });
@@ -148,18 +151,18 @@ test.describe('the other settings kept for each company, for the Executive', () 
     await expect(row).toBeVisible();
 
     const company = page.getByLabel('Company', { exact: true });
-    const answer = await holdReads(page);
+    const answer = reads.hold();
     await company.selectOption({ label: 'Shakti Motor Pumps' });
     await expect(row).toHaveCount(0);
     await expect(loading(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add lender' })).toBeDisabled();
-    await answer();
+    answer();
     await expect(loading(page)).toHaveCount(0);
-    await page.unroute('**/*');
+    reads.pass();
 
     await company.selectOption({ label: 'Shakti Supreme' });
     await expect(row).toBeVisible();
-    const letThrough = await stopReads(page);
+    reads.stop();
     await company.selectOption({ label: 'RCREF' });
     await expect(row).toHaveCount(0);
     await expect(notLoaded(page)).toBeVisible();
@@ -168,7 +171,7 @@ test.describe('the other settings kept for each company, for the Executive', () 
     await expectNoAxeViolations(page);
 
     // The lender is left switched off, so no later journey is offered it.
-    await letThrough();
+    reads.pass();
     await company.selectOption({ label: 'Shakti Supreme' });
     await row.getByRole('button', { name: `Switch off ${name}` }).click();
     await expect(row.getByText('Switched off')).toBeVisible();
@@ -177,40 +180,41 @@ test.describe('the other settings kept for each company, for the Executive', () 
   test('Payment terms: nothing can be changed until the company chosen is shown', async ({
     page,
   }) => {
+    const reads = await screenReads(page);
     await page.goto('/settings/payment-terms');
     const company = await hydrated(page.getByLabel('Company', { exact: true }));
     const change = page.getByRole('button', { name: 'Change terms' });
     await expect(change).toBeVisible();
-    const answer = await holdReads(page);
+    const answer = reads.hold();
     await company.selectOption({ label: 'Shakti Motor Pumps' });
     await expect(change).toHaveCount(0);
     await expect(company).toHaveValue('2');
     await expect(loading(page)).toBeVisible();
-    await answer();
+    answer();
     await expect(change).toBeVisible();
-    await page.unroute('**/*');
-    await stopReads(page);
+    reads.stop();
     await company.selectOption({ label: 'RCREF' });
     await expect(notLoaded(page)).toBeVisible();
     await expect(change).toHaveCount(0);
   });
 
   test('Lead sources: a list that does not load is asked for again', async ({ page }) => {
+    const reads = await screenReads(page);
     await page.goto('/settings/lead-sources');
     const company = await hydrated(page.getByLabel('Company', { exact: true }));
     const forms = page.getByRole('heading', { name: 'Forms and websites' });
     await expect(forms).toBeVisible();
-    const letThrough = await stopReads(page);
+    reads.stop();
     await company.selectOption({ label: 'Shakti Motor Pumps' });
     await expect(notLoaded(page)).toBeVisible();
     await expect(forms).toHaveCount(0);
     // Another company is being read again, so the sentence of the last one goes.
-    await letThrough();
-    const answer = await holdReads(page);
+    reads.pass();
+    const answer = reads.hold();
     await company.selectOption({ label: 'Agro Solar Hub' });
     await expect(loading(page)).toBeVisible();
     await expect(notLoaded(page)).toHaveCount(0);
-    await answer();
+    answer();
     await expect(forms).toBeVisible();
   });
 
@@ -229,16 +233,17 @@ test.describe('the other settings kept for each company, for the Executive', () 
     },
   ]) {
     test(`${title}: an open editor goes as soon as another company is chosen`, async ({ page }) => {
+      const reads = await screenReads(page);
       await page.goto(path);
       await (await hydrated(page.getByRole('button', { name: edit }).first())).click();
       await expect(page.getByRole('button', { name: publish })).toBeVisible();
-      const answer = await holdReads(page);
+      const answer = reads.hold();
       await page
         .getByLabel('Company', { exact: true })
         .selectOption({ label: 'Shakti Motor Pumps' });
       await expect(page.getByRole('button', { name: publish })).toHaveCount(0);
       await expect(loading(page)).toBeVisible();
-      await answer();
+      answer();
       await expect(page.getByRole('button', { name: edit }).first()).toBeVisible();
       await expect(page).toHaveURL(/company=2/);
       await expect(page.getByRole('button', { name: publish })).toHaveCount(0);
