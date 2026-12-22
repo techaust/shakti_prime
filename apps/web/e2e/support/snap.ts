@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
@@ -36,9 +35,7 @@ function alwaysMasked(page: Page): Locator[] {
  * element only those inside it. A mask is drawn over everything, so a time on the page behind a
  * dialog would otherwise stand as a block across the dialog's own words, and move with the page.
  */
-let zzOld = false;
 function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
-  if (zzOld) return places;
   if (element === undefined) return places;
   return places.map((place) => place.and(element.locator('*')));
 }
@@ -117,7 +114,7 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
  * change, and a top at half a pixel made the picture one pixel taller or shorter from run to run
  * (the visit dialogs, 21-12-2026).
  */
-async function snapOnce(
+export async function snap(
   page: Page,
   name: string,
   options: { mask?: Locator[]; fullPage?: boolean; element?: Locator; screenHeight?: number } = {},
@@ -159,10 +156,12 @@ async function snapOnce(
       await page.setViewportSize({ width: screen.width, height: Math.max(screen.height, height) });
     }
     try {
-      const masks = [...shownIn(options.element, alwaysMasked(page)), ...changing];
-      await (options.element ?? page).screenshot({
-        path: join(process.env.ZZ_SNAP ?? '', test.info().project.name, `${name}.${zzOld ? 'old' : 'new'}.png`),
-        mask: masks, style: readFileSync(SNAP_CSS, 'utf8'), animations: 'disabled', caret: 'hide',
+      await expect(options.element ?? page).toHaveScreenshot(`${name}.png`, {
+        ...(options.element === undefined ? { fullPage } : {}),
+        // A long page (the design board) takes more than one quick capture to settle.
+        timeout: 60_000,
+        mask: [...shownIn(options.element, alwaysMasked(page)), ...changing],
+        stylePath: SNAP_CSS,
       });
     } finally {
       if (original !== null && (grow || options.screenHeight !== undefined)) {
@@ -184,12 +183,4 @@ async function snapOnce(
       });
     }
   });
-}
-
-export async function snap(...args: Parameters<typeof snapOnce>): Promise<void> {
-  if (args[2]?.element === undefined) return;
-  zzOld = true;
-  await snapOnce(...args);
-  zzOld = false;
-  await snapOnce(...args);
 }
