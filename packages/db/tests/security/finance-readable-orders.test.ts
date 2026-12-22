@@ -299,21 +299,28 @@ describe('app.finance_readable_orders, the set the policies ask', () => {
     expect(columns.map((c) => c.attname)).toEqual(['id']);
   });
 
-  it('is read by the two request roles alone, behind a security barrier', async () => {
+  it('is read by the two request roles and the backup alone, written by none', async () => {
+    const holders = (privileges: string) =>
+      asMigrator(
+        (m) => m<{ rolname: string }[]>`
+          select r.rolname from pg_roles r, pg_class c
+           where c.oid = 'app.finance_readable_orders'::regclass
+             and not r.rolsuper and not pg_has_role(r.oid, c.relowner, 'MEMBER')
+             -- The platform's own roles that read or write every table there is.
+             and not pg_has_role(r.oid, 'pg_read_all_data', 'MEMBER')
+             and not pg_has_role(r.oid, 'pg_write_all_data', 'MEMBER')
+             and has_table_privilege(r.oid, c.oid, ${privileges})
+           order by r.rolname`,
+      ).then((rows) => rows.map((r) => r.rolname));
+    // The backup's login reads every table by its default privileges (docs/05-database.md §3).
+    expect(await holders('select')).toEqual(['app_backup', 'app_reader', 'app_user']);
+    expect(await holders('insert, update, delete, truncate')).toEqual([]);
     const [view] = await asMigrator(
-      (m) => m<{ options: string[]; readers: string[] }[]>`
-        select c.reloptions as options,
-               (select array_agg(r.rolname::text order by r.rolname) from pg_roles r
-                 where not r.rolsuper and not pg_has_role(r.oid, c.relowner, 'MEMBER')
-                   -- The backup and the platform's own roles read every table there is.
-                   and not pg_has_role(r.oid, 'pg_read_all_data', 'MEMBER')
-                   and r.rolname <> 'pg_write_all_data'
-                   and has_table_privilege(r.oid, c.oid,
-                                           'select, insert, update, delete')) as readers
-          from pg_class c where c.oid = 'app.finance_readable_orders'::regclass`,
+      (m) => m<{ options: string[] }[]>`
+        select reloptions as options from pg_class
+         where oid = 'app.finance_readable_orders'::regclass`,
     );
     expect(view?.options).toEqual(['security_barrier=true']);
-    expect(view?.readers).toEqual(['app_reader', 'app_user']);
   });
 
   it('is what the four read policies ask, none of them the function row by row', async () => {
