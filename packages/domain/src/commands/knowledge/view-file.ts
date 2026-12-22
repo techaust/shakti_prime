@@ -63,7 +63,7 @@ export const viewKnowledgeFile = defineCommand({
       .from(f)
       .where(and(eq(f.id, row.fileId), eq(f.purpose, 'knowledge')))
       .limit(1);
-    if (file === undefined || file.deletedAt !== null) {
+    if (file?.deletedAt !== null) {
       throw new DomainError('not_found', `the upload of vault file ${row.id} is gone`, {
         reason: 'file_missing',
       });
