@@ -74,6 +74,17 @@ auditConfig:
     # braces, and no app code calls glob or passes outside input to one. Remove this entry when
     # every path reaches glob 14.0.6.
     - GHSA-c6wh-w8c3-cv3g
+    # plist (GHSA-rwwr-mcmf-whxp, uncontrolled recursion in its binary property-list parser,
+    # patched only in 5.0.1) reaches us only through expo > @expo/config-plugins > xcode >
+    # simple-plist, which asks for plist 3.x; it edits the iOS project's own files at build time,
+    # the field app is built only for Android, and no app code parses a property list from
+    # outside. Remove this entry when simple-plist or xcode moves to plist 5.
+    - GHSA-rwwr-mcmf-whxp
+    # parse5 (GHSA-wp8c-jm64-5g84, a denial of service through an incorrect low-surrogate pair,
+    # >=7.0.0 <8.1.1) reaches us only through jsdom 26, the tests' browser environment under
+    # vitest, which asks for parse5 7.x; it parses the tests' own markup, never a page or input
+    # from outside, and nothing that ships uses it. Remove this entry when jsdom moves to parse5 8.
+    - GHSA-wp8c-jm64-5g84
 
 overrides:
   # exceljs pins uuid 8, below the fix for GHSA-w5hq-g745-h8pq; 11.x keeps the CommonJS build
