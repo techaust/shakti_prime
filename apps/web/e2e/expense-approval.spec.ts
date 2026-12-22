@@ -18,7 +18,8 @@ import {
 // sent for approval: one with a job line over the seed's test limit and an office line, and one
 // Accounts reject; and her manager, the team lead, a claim of his own. In order: the manager sees
 // her claim waiting with its line over the limit and approves it, and finds no Approve on his own;
-// Accounts approve it and reject the other with a reason, which Neha reads on My expenses;
+// Accounts approve it and reject the other with a reason, which Neha reads on My expenses, where
+// she opens the claim and copies it to a new one with its receipt, once;
 // Accounts pay last month (desktop-light alone, the month made payable again by every seed) and
 // download a paid month's file; a Field Engineer has no Expense claims and is shown the
 // not-found screen. Each project's claims carry totals of their own.
@@ -143,6 +144,49 @@ test.describe('the person', () => {
     await expect(row.getByText(`: ${J.rejectReason}`, { exact: false })).toBeVisible();
     await expect(row.getByText('Turned down', { exact: true }).first()).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+
+  test('opens it, copies it to a new claim with its receipt, and cannot copy it twice', async ({
+    page,
+  }) => {
+    const total = J.reject(projectName()).total;
+    await page.goto('/expenses');
+    const grid = dataGrid(page, 'Your expense claims, newest first');
+    const row = rowOf(grid, shownRupees(total)).filter({ hasText: 'Turned down' }).first();
+    const open = async () => {
+      await (await hydrated(row.getByRole('button', { name: /^Open the claim/ }))).click();
+      await expect(page.getByRole('heading', { name: /^Claim started on / })).toBeVisible();
+    };
+    await open();
+    await expect(page.getByText(`: ${J.rejectReason}`, { exact: false })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'expense-claim-turned-down', {
+      // The days are the seed's, which moves with the clock.
+      mask: [page.getByText(/\d{2}-\d{2}-\d{4}/)],
+    });
+
+    await page.getByRole('button', { name: 'Copy to a new claim' }).click();
+    await expect(page.getByRole('heading', { name: 'New expense claim' })).toBeFocused();
+    await expect(page.getByLabel('Amount in rupees')).toHaveValue(total);
+    await expect(
+      page.getByText('A receipt is already saved for this spend. Upload another to replace it.'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByLabel('What you bought or paid for').fill('Petrol for the site visit');
+    await page.getByRole('button', { name: 'Save for later' }).click();
+    await expect(page.getByText('Claim saved. You can finish it later.')).toBeVisible();
+    await page.getByRole('button', { name: 'Back to your claims' }).click();
+    await expect(
+      rowOf(grid, shownRupees(total)).filter({ hasText: 'Not sent yet' }).first(),
+    ).toBeVisible();
+
+    // The receipt is on the new claim now, so a second copy is refused in plain words.
+    await open();
+    await page.getByRole('button', { name: 'Copy to a new claim' }).click();
+    await page.getByRole('button', { name: 'Save for later' }).click();
+    await expect(
+      page.getByText('This receipt is already on another line. Add the receipt for this spend.'),
+    ).toBeVisible();
   });
 });
 
