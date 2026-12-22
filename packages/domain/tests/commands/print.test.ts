@@ -388,7 +388,11 @@ describe('files.document.record_deleted (the files sweep)', () => {
          where command = 'files.document.record_deleted' and aggregate_id in ${m([earlier, newer])}`,
     );
     expect(audited).toEqual([
-      { id: earlier, before: { deletedAt: null }, after: { deletedAt: expect.any(String) } },
+      {
+        id: earlier,
+        before: { deletedAt: null },
+        after: { deletedAt: expect.any(String) as string },
+      },
     ]);
   });
 
