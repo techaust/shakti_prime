@@ -2,6 +2,8 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
+  rowOf,
   signedInAs,
   snap,
   test,
@@ -49,6 +51,39 @@ test.describe('as an Executive', () => {
     await expect(dataGrid(page, 'Companies')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'companies');
+  });
+
+  test('a company’s phone, email and website, recorded and taken off again', async ({ page }) => {
+    await page.goto('/settings/companies');
+    const row = rowOf(dataGrid(page, 'Companies'), 'RCREF');
+    const edit = await hydrated(row.getByRole('button', { name: 'Edit', exact: true }));
+    const dialog = page.getByRole('dialog', { name: 'Edit RCREF' });
+    const contact = dialog.getByRole('group', { name: 'How to reach the company' });
+    const save = async (phone: string, email: string, website: string) => {
+      await contact.getByLabel('Phone').fill(phone);
+      await contact.getByLabel('Email').fill(email);
+      await contact.getByLabel('Website').fill(website);
+      await dialog.getByRole('button', { name: 'Save' }).click();
+    };
+
+    await edit.click();
+    await expect(contact.getByLabel('Phone')).toHaveValue('');
+    await expectNoAxeViolations(page);
+    await save('12345', 'office@shaktiprime.com', 'https://shaktiprime.com/');
+    await expect(contact.getByText('Please check')).toBeVisible();
+    await expect(contact.getByLabel('Phone')).toBeFocused();
+    await save('0141-2345678', 'office@shaktiprime.com', 'https://shaktiprime.com/');
+    await expect(dialog).toBeHidden();
+
+    // As it is kept, and as the papers print it.
+    await edit.click();
+    await expect(contact.getByLabel('Phone')).toHaveValue('+91 14123 45678');
+    await expect(contact.getByLabel('Website')).toHaveValue('shaktiprime.com');
+    // Nothing invented stays behind for another journey's papers.
+    await save('', '', '');
+    await expect(dialog).toBeHidden();
+    await edit.click();
+    await expect(contact.getByLabel('Phone')).toHaveValue('');
   });
 
   test('the design preview', async ({ page }) => {

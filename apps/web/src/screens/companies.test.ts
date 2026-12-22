@@ -53,6 +53,16 @@ describe('the company edit form', () => {
     expect(UpdateEntityInput.safeParse({ entityId: 1, ...changes }).success).toBe(true);
   });
 
+  it('sends how to reach the company, and nothing for the same number spaced as shown', () => {
+    const known = { ...company, phone: '+919812345678', email: 'office@shaktisupreme.in' };
+    const shown = { ...typedFrom(known), phone: '+91 98123 45678' };
+    expect(companyChanges(known, shown)).toEqual({});
+    expect(companyChanges(known, { ...shown, phone: '', website: 'shaktisupreme.in' })).toEqual({
+      phone: null,
+      website: 'shaktisupreme.in',
+    });
+  });
+
   it('keeps a required field as typed, so an empty one is refused under that field', () => {
     const changes = companyChanges(company, { ...typedFrom(company), stateCode: '' });
     expect(changes).toEqual({ stateCode: '' });
