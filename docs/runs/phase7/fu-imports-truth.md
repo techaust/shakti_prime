@@ -5,9 +5,9 @@
 | Branch | `fix/fu-imports-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, Opus 5.6 at high |
+| State | early check: points 2 and 3 below the screens, for the lead's reading |
+| Next step | the lead's answer, then a build lane for points 1, 4, 5, 6 and point 3's screens |
 
 ## Brief
 Seven kinds of file go through screens written for three, and the counts of four are wrong. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -46,5 +46,48 @@ Seven kinds of file go through screens written for three, and the counts of four
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026 (IST), seat 9
+Points 2 and 3 below the screens: contracts, preview command, queries, the web action and their tests. No migration, no schema change, no words and no screen yet.
+
+**Each point against the code first.** None is fixed already. 1: `en.json` has no `vendors` or `opening_stock` case in `imports.map.intro`, `check.commit`, `done.*` and `rollbackDialog.*`. 2: only leads, customers and PIN offices counted as new. 3: `previewVendors` compared GSTINs only. 4: the only download holds counts. 5: the counts panel shows from the check step on. 6: `OutcomePanel` links three kinds.
+
+**Point 2, the counts.**
+- `getImportReconciliation` counts a row as new by the record it names, from `MADE_NEW` in `queries/imports/import-queries.ts`: one entry per created type, so a type added later does not compile until someone says which it is. Counted from the stored rows, so imports already done read right too.
+- Read in the code and confirmed by a real import of each kind: an import never adds a row to an open lead, so every leads row that is added is a new lead; opening stock and installed base rows are always new; items, vendors, PIN offices and customers can be either.
+
+**Point 3, a vendor's namesakes.**
+- The rule is the customers' own: `matchKey` (case, spaces and punctuation set aside), the active records only, five at most, suggested and never acted on. The row stays ready, and the person adds it or goes back to the file.
+- `previewVendors` puts beside a row with no GSTIN the vendors of its name (`dedupe.vendors`) and the first other row of the file that will be added under it (`dedupe.sameNameRowNo`), whether that row has a GSTIN or not. A row with a GSTIN is matched as before and gets no suggestion.
+- `listImportRows` answers those vendors by id with their name, town and GSTIN, which tell two of one name apart. Row security decides: a person who may import but reads no vendor gets the id and no name.
+- So that a match is not missed on row 200, or behind the rows that need correcting (the view the check step opens on), `listImportRows` takes `suggested: true` and the reconciliation carries `suggested`, the number of ready rows that may already be on the list, for every kind.
+- `findVendorsNamed` (domain query and web action) answers the same for the Add a vendor form; the form does not call it yet.
+
+**Tests.** New `import-counts.test.ts`: 7, a real file of each kind through every step on Postgres, held to a list of every kind. With the old rule put back, exactly 4 fail: vendors, opening stock, items and installed base. `import-vendors.test.ts`: 1 more. `procurement.test.ts`: 3 more. `findVendorsNamed` joined the reader parity and Phase 3 isolation lists; `import-reconciliation.test.ts` and its web twin gained the new field.
+
+**Checks.** SECURITY_RESULTS
+- `pnpm typecheck`: 12 of 12 tasks. ESLint on `packages/contracts`, `packages/domain` and `apps/web`: clean. `pnpm format:check`: clean.
+- Unit tests: contracts 377 passed; domain 4,252 passed; web 1,747 passed and 1 skipped (skipped before this slice).
+- `pnpm build`: passed. `js-budget`: 137 pages, all within budget. `pnpm db:docs`: run.
+- `check-doc-links.py`: one finding, this run file as an orphan; no other document links to it yet.
+- Not run: journeys and `copy-lint`, since no screen and no copy changed.
+
+**EXPLAIN (ANALYZE)**, as `app_user` under the policies, with 2,000 more vendors and a job of 50,000 rows made for it and removed after:
+- `activeVendorsNamed`, 1,000 names: hash join on one read of `vendors`, 5.9 ms; one name, 3.6 ms. The table is read whole, so there is no stored key and no migration; a file of 50,000 names would read it 50 times.
+- `getImportReconciliation`, 50,000 rows: 71.5 ms (56 ms was recorded in Phase 1, on another machine).
+- `listImportRows` with `suggested`: `import_rows_job_state_idx`, 3.0 ms for the first page and 0.5 ms for the last. A file with few matches reads its ready rows to the end.
+
+**Assumptions**
+- The vendor list is the group's, with no company on it, so "one of the company" is read as the group's list and no other company's vendor exists to name.
+- A vendor that an earlier undo archived and this file brings back counts as new, as its own undo treats it.
+- An archived vendor's name is not suggested, as an archived customer's is not.
+- A row with a GSTIN whose name is on the list without one is not suggested, since the brief keeps rows with a GSTIN as today.
+
+**For the lead**
+1. The check step gives no choice row by row, for customers or for vendors: the person adds every ready row or goes back to the file. I kept that rule. A choice per row would be a new command and a new part of the screen.
+2. Outside point 2 as worded, and not changed: after an undo, every row that was added counts as "Added, then taken back", also a changed item or a corrected PIN office, whose change stays, and a record kept because it is in use. The first two can be told from the stored rows; the kept ones cannot, as the undo records no such thing per row.
+3. VISITS_NOTE
+
+**Left for the next lane:** point 3's sentences in the check step and the form's warning, points 1, 4, 5 and 6, the journeys and baselines.
 
 ## Review
