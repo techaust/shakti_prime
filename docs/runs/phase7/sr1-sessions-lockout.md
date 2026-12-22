@@ -5,9 +5,9 @@
 | Branch | `feat/sr1-sessions-lockout` on GitHub, from `main` `31e56c06`, with `main` `f503ad01` taken in (SR1 part two #348 merged; last migration 0413) |
 | Runs on | the PC, worktree `D:/shakti-wt/sr1-sessions-lockout`, Postgres on 54333, the app on 3013 (a PC day, 22-12-2026) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the sign-in lock, how long a website session and a phone's sign-in last, the second factor on the phone, and a column only the auth module writes |
-| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC; build Opus 5.5 high, 5h 5→2 (the window reset at 19:10 IST), 22-12-2026 10:57 to 14:16 UTC |
-| State | reviewed twice on 23-12-2026: two high findings, triaged below; the fix round is next |
-| Next step | review by a different session (Tier A: two reviews), then prep on a fresh database (the journeys, the build, `js-budget`, the Linux baselines, `listHubs` on a fresh database), the migration's number after `main`'s last, and the lead's lines: ADR 0003's absolute limit, the workshop pack's A2.5, the phase 7 index |
+| Usage | brief drafted on a seat (brief lane), Opus 5.5 at high, 01-12-2026 14:40 UTC; build Opus 5.5 high, 5h 5→2 (the window reset at 19:10 IST), 22-12-2026 10:57 to 14:16 UTC; fix round Opus 5.6 high on seat 3, 22-12-2026 (VM clock) 21:00 to 21:50 UTC |
+| State | the fix round of the triage's points A to J is done (seat 3, lane 462); K is accepted and L is another slice's |
+| Next step | both reviewers read the fixes again, then prep takes `main` in (Better Auth 1.7.31: run `auth.test.ts` and `mobile-auth.test.ts` again) on a fresh database (the journeys, the build, `js-budget`, the Linux baselines, `listHubs` on a fresh database), the migration's number after `main`'s last, and the lead's line: the phase 7 index |
 
 ## Brief
 Build the owner's decisions of 01-12-2026 on two findings of SR1 part one, with two follow-ups of SR1 part two:
@@ -265,6 +265,51 @@ Built points 1 to 7 on `feat/sr1-sessions-lockout` over `main` f503ad01, as the 
 **Follow-ups, not built**
 - Signing out from the phone's code screen clears the phone, but its row at the office stays live until its 30 days end or an Executive signs it out, since the phone holds no live access token to call `/auth/mobile/revoke` with; the revoke route could accept the refresh token.
 - The migration's number is the lead's to set at the merge.
+
+### 22-12-2026 by the VM's clock, seat 3, lane 462 (cloud, slot Postgres 54331): the fix round
+
+Points A to J of the triage are built, each with its test; K is accepted and L is left to `fu-phone-signout`. `main` was not taken in. Skills loaded: none (no table, command or website screen changed). No migration, grant or query changed.
+
+**What was changed, point by point**
+- **A (R1, 10), `packages/domain/src/auth/lockout.ts`, `create-auth.ts`:** `check` and `recordFailure` are gone; `take()` gives a try its place before the password check, and the place ends as `failed()` or `giveBack()`.
+  - *The pair* has numbered places: one to five are free, and the place after `n` failures opens once the wait for `n` has passed since the latest failure. `setIfAbsent` hands a place to one try, `delIfValue` lets only its holder give it back, and a place whose process stopped frees itself after 60 seconds.
+  - *The hour* is `incr` on the account's count, refused and given back (`incrBy` -1) past 50; it is touched only by a try the pair let through.
+  - *After the end:* each hour and each day of a pair has a name of its own (`setIfAbsent`, a new id), and its counts are kept under it with an end, so a place given back late changes a count nobody reads again: no extra try at all, and no count with no end.
+  - *Giving back:* `auth.api.signInEmail` is wrapped once (`withSignInPlace`), so a right password, a refusal for another reason and an error of ours, which reaches no after hook, all give the place back. Only Better Auth's own wrong-password code counts as a failure.
+- **B (R2, 9):** the session create hook gives the session made by a password change the old one's `createdAt`, in the same insert, so there is no moment with a fresh start; the 12 hours are checked from it as before.
+- **C (1, 2), `apps/field/src/auth/session.ts`, `sync-context.tsx`, `push/alerts.ts`:** `withBearer()` always answers a result, the refresh's own reason when there was no token; the sync loop, the uploader and the alerts pass it on. `SyncProvider` syncs at once when the code screen gives way to the open app.
+- **D (3, 8):** a refresh's and a code's answer act only while the phone holds the token they were sent with and the same sign-in; an app locked or signed out meanwhile stays closed (the pair is kept when only locked). An app still opening after five minutes away locks again. A due code is acted on by the refresh that heard it, never when the loop passes the reason on later.
+- **E (4, R3):** a `retried` call on `/auth/mobile/second-factor` answers that rotation's pair, checks no code, and writes no row and no mail; in the app a refresh that succeeds while the code is asked for opens it, and a lost answer tries the refresh first.
+- **F (5):** the mark of an accepted code fails quietly (`auth.code_mark_failed`, with the person's id and the error's name only, since the store's error message holds its key and so the code); `signInFromFieldApp()` deletes every website session made inside it in a `finally`, the token route's password-only sign-in included.
+- **G (6, 7, 12):** Continue is off until the box holds six digits; each button is off while the other runs; a lock or a cap says its wait in whole minutes, on the sign-in screen too; the screen closes the keyboard and takes Android's Back, which leaves the app as on the unlock screen; `validation_failed` has a sentence of its own there.
+- **H (R8, 11), `json-routes.test.ts`:** the suite is parsed, and one case must both send the handler a request (itself or through a function of the suite) and expect the 415; titles and comments do not count.
+- **I (R5):** SECURITY §2, `backend-weeks-3-5.md` §2.2 (and the same "7 d" in its §2.1 table), ADR 0003 and the workshop pack's A2.5; ASVS rows 2.2.1 and 3.3.2 follow.
+- **J (R6):** API §3.1, on the refresh, and the new route's lost answer beside it.
+
+**Tests added or changed**
+- `lockout.test.ts` 21 (was 15): the bursts with every store call interleaved (five of 40 and one after each wait; 50 of 150; one address takes five of the hour), a refused try leaving nothing, a place given back whole, after its hour, and never ended. The cases that called `check` and `recordFailure` now go through `take()`, with their waits, scopes and mails as before.
+- `auth.test.ts` 51 (was 46): both of R1's reproductions, an error of ours and a right password awaiting its code counting nothing, an unknown email answering as a real one on the first failure and after 50, and a changed password refused past the first sign-in's 12 hours.
+- `mobile-auth.test.ts` 43 (was 40): the lost answer, the mark that cannot be written, and no session left by a check that ends in an error.
+- `key-value.test.ts` 23 (one new case on both stores, the Upstash client included); `json-routes.test.ts` 3 (was 2); `actions.test.ts` follows the new calls.
+- The field app 177 (was 158): `session-sync.test.tsx` 6, the real session, engine, `SyncProvider` and uploader together for `second_factor_due`, `offline`, `rate_limited`, a 500 and an ended sign-in (all 6 fail on the code before point C); `session.test.ts` 8 for D and E; `screens.test.tsx` 5 for G.
+
+**Checks run** (all through the lock, on this slot)
+- `auth` 51 passed, `mobile-auth` 43, `phase4-sweep` 14; with `actions`, `auth-actions`, `realtime-token` and `field-push`, 7 files, 180 passed.
+- Domain `src/auth` 2 files, 30 passed; `admin-lock-clear` and `admin-lists` 2 files, 10 passed; db `mobile-devices` 10 passed.
+- The field app: 26 suites, 177 passed. The web unit tests: 230 files, 1757 passed, 1 skipped.
+- Typecheck of domain, db, web and field: clean. `eslint` of `apps/web/src`, `apps/web/tests`, `apps/field` and the domain files touched: clean. `pnpm format:check`, `pnpm copy-lint` and the document links: clean. `pnpm build` and `js-budget`: passed, 137 pages within budget.
+
+**Not verified**
+- The whole `pnpm test:security` and the whole-repository lint were not run; no journey ran (no sign-in is possible here).
+- The code screen, its Back button and its keyboard ran under Jest only, never on a phone.
+- The sign-in places ran on the in-memory store and on the Upstash client against its in-process stand-in, never on Upstash itself.
+
+**Decisions the triage left open**
+- **`setIfAbsent` and `delIfValue` for the pair, beside `incr` and `incrBy` for the hour.** The triage named `incr` and `incrBy`. Both are single atomic steps the port already had, and nothing was added to it. Counting alone would leave a stopped process's place taken for a day. For the lead and both reviewers to confirm.
+- **The hour runs from its first try, not its first failure.** Its name must exist before the password is checked. It differs only when the first try of an hour succeeds; the hour then ends sooner, never later. The documents say "first try".
+- **While five tries of a burst are still being checked**, others are told a minute, the wait those five would start.
+- **Six digits only on the code screen:** its box takes no backup code, as on the sign-in screen, so the backup code's form named in point G has no box to apply to.
+- **One commit holds point D and E's app half** (`session.ts` shares them), and one holds I and J; every other point is its own commit.
 
 ## Review
 
