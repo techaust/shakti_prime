@@ -83,7 +83,9 @@ describe('the load harness in CI', () => {
 
   it('runs for every file of the app its seed imports', () => {
     const seed = filesUnder('tools/load/seed').filter((path) => /(?<!\.test)\.ts$/.test(path));
-    const domain = filesUnder('packages/domain/src').filter((path) => /(?<!\.test)\.ts$/.test(path));
+    const domain = filesUnder('packages/domain/src').filter((path) =>
+      /(?<!\.test)\.ts$/.test(path),
+    );
     const needed = new Set<string>();
     for (const file of seed) {
       for (const [, names = '', from = ''] of read(file).matchAll(
@@ -94,7 +96,10 @@ describe('the load harness in CI', () => {
           // The package's index names everything: the file that declares each name is what counts.
           for (const name of names.split(',').map((n) => n.trim().replace(/^type /, ''))) {
             if (name === '') continue;
-            const declares = new RegExp(`^export (?:async )?(?:const|function|class) ${name}\\b`, 'm');
+            const declares = new RegExp(
+              `^export (?:async )?(?:const|function|class) ${name}\\b`,
+              'm',
+            );
             const source = domain.find((candidate) => declares.test(read(candidate)));
             expect(source, name).toBeDefined();
             needed.add(source ?? '');

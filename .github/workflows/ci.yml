@@ -497,13 +497,15 @@ jobs:
     if: needs.changes.outputs.load == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # The journeys' image: the seed and the quotes the scenario saves draw their PDFs in Chromium.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf
+      options: --ipc=host
     services:
       postgres:
         image: supabase/postgres:17.6.1.177@sha256:8b1dc570b774b7a21ff15542ff783e285fd68c86fbf3e703a6a15e02f340bf60
         env:
           POSTGRES_PASSWORD: postgres_ci
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -545,16 +547,22 @@ jobs:
       - name: Build
         run: pnpm exec turbo run build --filter=web --log-order=stream --output-logs=full
         timeout-minutes: 8
+      - name: Reach the database as localhost
+        working-directory: apps/web
+        run: nohup node e2e/setup/forward.mjs 5432 postgres > /dev/null 2>&1 &
+        timeout-minutes: 1
       # The journeys' seed, for its Executive with an authenticator app, whom the load seed acts as.
       - name: Migrate and seed
         run: pnpm --filter web e2e:seed
         timeout-minutes: 5
-      # A caller for each company, one converter, a few enquiries each and a short list.
+      # A caller for each company, one converter, a few enquiries each and a short list; the callers'
+      # clock is moved inside the calling hours, or a run at night in India could log no call.
       - name: The smallest load data
         run: |
           pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts prepare --callers 4 --converters 1 --sized-leads 1
           pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts volume --leads 40 --import-rows 20
           pnpm --filter web exec tsx ../../tools/load/seed/load-data.ts accounts
+          node tools/load/inside-calling-hours.mjs tools/load/.out/k6-input-local.json
         timeout-minutes: 3
       - name: Start the app
         working-directory: apps/web
@@ -569,7 +577,6 @@ jobs:
       - name: Every scenario, once and briefly
         env:
           LOAD_BASE_URL: http://localhost:3000
-          LOAD_ACCOUNTS_FILE: ${{ github.workspace }}/tools/load/.out/k6-input-local.json
           LOAD_SCENARIO: all
           LOAD_DURATION: '0.5'
           LOAD_THINK_SECONDS: '1'
@@ -578,6 +585,8 @@ jobs:
           LOAD_RUNNER: a GitHub-hosted runner checking the harness, not the app's speed
         run: |
           mkdir -p "$LOAD_RESULTS_DIR"
+          # The checkout's folder as the container sees it, which `github.workspace` does not name.
+          export LOAD_ACCOUNTS_FILE="$PWD/tools/load/.out/k6-input-local.json"
           k6 run --quiet tools/load/run.js || [ $? -eq 99 ]
           node tools/load/check-harness.mjs "$LOAD_RESULTS_DIR"
         timeout-minutes: 5

@@ -23,10 +23,7 @@ const record = (checks) => ({ root_group: { checks, groups: [] }, metrics: {} })
 test('a run whose every check passed works, its checks a list or by name', () => {
   const checks = EXPECTED_CHECKS.map(passed);
   assert.deepEqual(harnessProblems(record(checks)), []);
-  assert.deepEqual(
-    harnessProblems(record(Object.fromEntries(checks.map((c) => [c.name, c])))),
-    [],
-  );
+  assert.deepEqual(harnessProblems(record(Object.fromEntries(checks.map((c) => [c.name, c])))), []);
 });
 
 test('slow answers do not stop it: a missed threshold is no problem of the harness', () => {
