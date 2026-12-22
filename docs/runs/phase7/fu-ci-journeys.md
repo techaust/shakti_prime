@@ -96,7 +96,8 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
   - all three projects: `help-panel`, `quote-send-dialog`, `reconciliation-find-order`, `schedule-visit-clash`, `subsidy-return-dialog`, `visit-book-from-free-times`;
   - both desktops: `copilot-panel`, `labels-reprint-dialog`, `project-hold-dialog`; desktop-dark: `schedule-time-away`;
   - phone: `order-loan-paid-out`, `project-start-dialog`, `reservations-extend-dialog`, `schedule-time-away`, `stock-adjust-dialog`, `stock-move-dialog`, `stock-reverse-dialog`.
-  - `labels-reprint-dialog` and the desktops' `quote-send-dialog` change by 200 pixels or fewer, under the limit of 300, so they pass unmade and need deleting first.
+  - **Delete these four first:** `labels-reprint-dialog` and `quote-send-dialog`, in desktop-light and desktop-dark. They change by 200 pixels or fewer, under the limit of 300, so they would pass and stay as they are.
+  - With point 6's six below, the prep remakes **38 pictures**.
 
 **Point 6: the two flakes.** Neither was the brief's first guess about the two-second limit.
 | Journey | Cause | Made to fail | Fix | After |
@@ -114,6 +115,10 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 **Point 8 (a): the journeys in two parts**
 - `e2e/support/parts.ts` cuts the spec files once, in their alphabetical order, before `loans.spec.ts`. By the medians of eight green CI runs of 22-12-2026 each part holds half of every project within half a percent. A new spec falls in one part by its name, so no slice in flight has a list to add to or conflict over.
 - Part 1 is the first half of today's order, so only part 2's pictures can miss a row another file made.
+- **Part 2 alone on a fresh database, desktop-light, no retry: 225 passed** (19 sign-ins, 206 journeys). **No journey needed mending for the split.**
+  - I saved its 145 pictures and compared each with its committed baseline, blurred so that this machine's letter edges do not count. None changed size. The only differences beyond letter edges are the mask blocks point 5 takes off.
+  - The comparison does see one changed digit: planted in the Executive home, it left 31 strong pixels where the picture as taken left none.
+  - Desktop-dark and phone were not run this way: they open the same rows in another theme and layout, and the prep runs them.
 - `playwright test --list`: 194 and 206 tests make the 400, none in both, on desktop-light and phone.
 - **Time:** a job's journeys took 11 to 17 minutes and its set-up about 5, so a part should take about 11 to 14 where a job took 15 to 25.
 
