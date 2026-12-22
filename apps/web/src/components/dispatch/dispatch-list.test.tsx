@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import type { DispatchView } from '../../screens/dispatch';
 import { DispatchList } from './dispatch-list';
+import { DispatchTable } from './dispatch-table';
 import { DispatchWaits } from './dispatch-waits';
 
 vi.mock('../../actions/dispatch', () => ({ listDispatches: vi.fn() }));
@@ -40,14 +42,16 @@ const page = (over: Partial<DispatchListDto> = {}): DispatchListDto => ({
   ...over,
 });
 
+const list = (initial: DispatchListDto, view: DispatchView) => (
+  <DispatchList initial={initial} entityId={1} view={view}>
+    <DispatchTable rows={initial.items} caption={view} empty={en.dispatch.empty[view]} />
+  </DispatchList>
+);
+
 describe('DispatchList', () => {
   it('says how many wait and offers the next page while there is one', () => {
     const html = render(
-      <DispatchList
-        initial={page({ waiting: 72, next: { createdAt: AT, id: row.id } })}
-        entityId={1}
-        view="to_pick"
-      />,
+      list(page({ waiting: 72, next: { createdAt: AT, id: row.id } }), 'to_pick'),
     );
     expect(html).toContain('72 dispatches wait to be picked, the oldest first.');
     expect(html).toContain(en.common.loadMore);
@@ -55,19 +59,15 @@ describe('DispatchList', () => {
   });
 
   it('offers no next page after the last one, and counts one as one', () => {
-    const html = render(<DispatchList initial={page()} entityId={1} view="ready" />);
+    const html = render(list(page(), 'ready'));
     expect(html).toContain('1 dispatch waits to leave.');
     expect(html).not.toContain(en.common.loadMore);
   });
 
   it('counts nothing for the day’s deliveries or an empty section', () => {
-    const delivered = render(
-      <DispatchList initial={page({ waiting: null })} entityId={1} view="delivered_today" />,
-    );
+    const delivered = render(list(page({ waiting: null }), 'delivered_today'));
     expect(delivered).not.toMatch(/wait|on the road/);
-    const none = render(
-      <DispatchList initial={page({ items: [], waiting: 0 })} entityId={1} view="to_pick" />,
-    );
+    const none = render(list(page({ items: [], waiting: 0 }), 'to_pick'));
     expect(none).toContain(en.dispatch.empty.to_pick);
     expect(none).not.toContain('oldest');
   });

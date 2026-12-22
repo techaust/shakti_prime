@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import type { ReturnView } from '../../screens/returns';
 import { ReturnList } from './return-list';
+import { ReturnTable } from './return-table';
 
 vi.mock('../../actions/returns', () => ({ listReturns: vi.fn() }));
 
@@ -36,21 +38,21 @@ const page = (over: Partial<ReturnListDto> = {}): ReturnListDto => ({
   ...over,
 });
 
+const list = (initial: ReturnListDto, view: ReturnView) => (
+  <ReturnList initial={initial} entityId={1} view={view}>
+    <ReturnTable rows={initial.items} caption={view} empty={en.returns.empty[view]} />
+  </ReturnList>
+);
+
 describe('ReturnList', () => {
   it('says how many are open and offers the next page while there is one', () => {
-    const html = render(
-      <ReturnList
-        initial={page({ waiting: 63, next: { createdAt: AT, id: row.id } })}
-        entityId={1}
-        view="open"
-      />,
-    );
+    const html = render(list(page({ waiting: 63, next: { createdAt: AT, id: row.id } }), 'open'));
     expect(html).toContain('63 returns are open, the oldest first.');
     expect(html).toContain(en.common.loadMore);
   });
 
   it('counts nothing that is done, and offers no page after the last', () => {
-    const html = render(<ReturnList initial={page()} entityId={1} view="done" />);
+    const html = render(list(page(), 'done'));
     expect(html).not.toMatch(/oldest|is open/);
     expect(html).not.toContain(en.common.loadMore);
   });

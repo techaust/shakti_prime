@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { listReturns } from '../../../../actions/returns';
 import { ReturnList } from '../../../../components/returns/return-list';
+import { ReturnTable } from '../../../../components/returns/return-table';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
@@ -115,7 +116,13 @@ export default async function ReturnsPage({
           entityId={entityId}
           view={view}
           kind={kind === 'all' ? undefined : kind}
-        />
+        >
+          <ReturnTable
+            rows={page.data.items}
+            caption={t(`views.${view}`)}
+            empty={t(`empty.${view}`)}
+          />
+        </ReturnList>
       ) : (
         <FailureMessage failure={firstFailure(page)} />
       )}

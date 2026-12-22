@@ -105,7 +105,13 @@ export default async function DispatchesPage({
           initial={page.data}
           entityId={entityId}
           view={view}
-        />
+        >
+          <DispatchTable
+            rows={page.data.items}
+            caption={t(`views.${view}`)}
+            empty={t(`empty.${view}`)}
+          />
+        </DispatchList>
       ) : (
         <FailureMessage failure={firstFailure(page)} />
       )}
