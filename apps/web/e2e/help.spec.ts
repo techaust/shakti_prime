@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -89,19 +89,30 @@ test.describe('the help panel', () => {
     // The guide's file is printed by the render worker (in the app when no queue is set up), then
     // opened at its signed address; the address is fetched here, since a browser without a PDF
     // viewer saves a PDF rather than showing it.
-    await panel.getByRole('button', { name: 'Get your guide' }).click();
-    await expect(panel.getByText('Your guide is ready.')).toBeVisible({ timeout: 45_000 });
-    const signed = page
-      .context()
-      .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
-    const opened = page.waitForEvent('popup');
-    await panel.getByRole('button', { name: 'Open guide' }).click();
-    const tab = await opened;
-    const pdf = await page.request.get((await signed).url());
+    const openGuide = async (from: Locator) => {
+      await from.getByRole('button', { name: 'Get your guide' }).click();
+      await expect(from.getByText('Your guide is ready.')).toBeVisible({ timeout: 45_000 });
+      const signed = page
+        .context()
+        .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
+      const opened = page.waitForEvent('popup');
+      await from.getByRole('button', { name: 'Open guide' }).click();
+      const tab = await opened;
+      const address = (await signed).url();
+      await tab.close();
+      return address;
+    };
+    const address = await openGuide(panel);
+    const pdf = await page.request.get(address);
     expect(pdf.status()).toBe(200);
     expect(pdf.headers()['content-type']).toBe('application/pdf');
     expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    await tab.close();
+
+    // Asked for again, the unchanged guide is the same stored file.
+    await page.goto('/home');
+    const again = await openGuide(await openHelp(page, 'Home'));
+    const samePdf = await page.request.get(again);
+    expect(await samePdf.body()).toEqual(await pdf.body());
   });
 });
 
