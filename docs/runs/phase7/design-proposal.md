@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Branch | one per lane, `design/<lane>`, from `docs/design-proposal`; the lead gathers them there |
+| Branch | one per lane, `design/<lane>`, from the proposal's branch; the lead gathers them there |
 | Runs on | the seats (seats protocol v2.2); eleven lanes at once |
 | Tier | C: a clickable drawing and documents; no application code |
 | Usage | the direction, the kit and the pattern pages by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
