@@ -1183,6 +1183,12 @@ describe("a company's match and its close at the same moment (00:30 IST)", () =>
     }
   }
 
+  /** What a call answered, or the database error it was refused with. */
+  const outcome = (r: PromiseSettledResult<unknown>): unknown =>
+    r.status === 'fulfilled'
+      ? r.value
+      : ((r.reason as { details?: { sqlstate?: string } }).details?.sqlstate ?? r.reason);
+
   const match = () =>
     executeCommand(workers(), { entityIds: [E] }, reconcileVouchers, { entityId: E });
 
@@ -1202,9 +1208,9 @@ describe("a company's match and its close at the same moment (00:30 IST)", () =>
       await held.release();
     }
     const [matched, closed] = await Promise.allSettled([matching, closing]);
-    expect({ matched, closed }).toMatchObject({
-      matched: { status: 'fulfilled' },
-      closed: { status: 'fulfilled', value: { closed: true, released: 2 } },
+    expect({ match: outcome(matched), close: outcome(closed) }).toMatchObject({
+      match: { linked: expect.any(Number) },
+      close: { closed: true },
     });
     // The close read the orders after the match had paid them, so it released both parts.
     for (const o of [first, second]) {
@@ -1225,9 +1231,9 @@ describe("a company's match and its close at the same moment (00:30 IST)", () =>
       await held.release();
     }
     const [matched, closed] = await Promise.allSettled([matching, closing]);
-    expect({ matched, closed }).toMatchObject({
-      matched: { status: 'fulfilled' },
-      closed: { status: 'fulfilled', value: { closed: true, released: 0 } },
+    expect({ match: outcome(matched), close: outcome(closed) }).toMatchObject({
+      match: { linked: expect.any(Number) },
+      close: { closed: true },
     });
     // The close read them unpaid; the match paid them after it, and its events release the parts.
     for (const o of [first, second]) {

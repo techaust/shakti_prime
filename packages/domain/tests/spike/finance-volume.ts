@@ -102,11 +102,11 @@ export async function seedOrders(
       from volume_orders v`;
 }
 
-/** Removes the leads and quotes of the orders numbered `prefix%`; the caller removes the orders. */
-export async function removeLeads(tx: Tx, prefix: string): Promise<void> {
+/** Removes the leads and quotes of the orders whose prefixes start `mark`; the caller removes the orders. */
+export async function removeLeads(tx: Tx, mark: string): Promise<void> {
   await tx`delete from opportunities where id in (
-             select opportunity_id from quotes where quote_no like ${`${prefix}Q/%`})`;
-  await tx`delete from quotes where quote_no like ${`${prefix}Q/%`}`;
+             select opportunity_id from quotes where quote_no like ${`${mark}%`})`;
+  await tx`delete from quotes where quote_no like ${`${mark}%`}`;
 }
 
 /** Each read's times over `RUNS` runs, in milliseconds: p50, p95 and the longest. */
