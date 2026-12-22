@@ -40,7 +40,10 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   }
   await choose('Same as device');
   await expectNoAxeViolations(page);
-  await snap(page, 'profile');
+  // "Where you are signed in" lists this run's own sign-in: its times are `time` elements, which
+  // snap() masks, and its network address changes from run to run.
+  const signIns = page.getByRole('region', { name: 'Where you are signed in' });
+  await snap(page, 'profile', { mask: [signIns.getByText(/^Network address /)] });
 
   await choose('Dark');
   await expect(html).toHaveAttribute('data-theme', /dark/);

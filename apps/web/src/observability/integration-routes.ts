@@ -15,6 +15,7 @@ import { readTextWithin } from '../request-body';
 import { incomingRequestId } from '../request-id';
 import { nudgeOutbox } from '../workers/outbox';
 import { assertIntegrationHealth, readIntegrationHealth } from './integration-health';
+import { apiJson } from '../api-failure';
 
 /** A replay names one event id: well under a kilobyte. */
 const REPLAY_BODY_MAX_BYTES = 1024;
@@ -26,7 +27,7 @@ export interface IntegrationRouteDeps {
 }
 
 function answer(body: unknown, requestId: string, status = 200): Response {
-  return Response.json(body, {
+  return apiJson(body, {
     status,
     headers: { 'cache-control': 'no-store', 'x-request-id': requestId },
   });

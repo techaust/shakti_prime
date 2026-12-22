@@ -172,6 +172,8 @@ export const AUTH_EVENT_FIELDS: Readonly<Record<AuthAuditEvent, readonly string[
   'auth.password.change': ['revokeOtherSessions'],
   'auth.two_factor.enable': [],
   'auth.backup_codes.regenerate': [],
+  // SR1 hardening: nothing but the outcome; the password is never a field.
+  'auth.password.verify': [],
   // F1: the app's version, never a token or its hash; the row's device column names the phone.
   'auth.mobile.sign_in': ['appVersion'],
   'auth.mobile.sign_out': [],

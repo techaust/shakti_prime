@@ -23,10 +23,11 @@ const Check = z.enum(['ok', 'down']);
 
 /**
  * The dependency checks behind `GET /api/v1/health/ready`: the application, reader (when the
- * queries have their own pool) and auth database connections, the shared key-value store (a set and get round trip), the deployment
- * configuration, and the outbox (down when an event has waited longer than the publisher should
- * ever take). They are logged with the request id, never answered: the route is public, and
- * which dependency is down is for the operators, not for whoever asks.
+ * queries have their own pool) and auth database connections, the shared key-value store (a set
+ * and get round trip), the deployment configuration, the outbox (down when an event has waited
+ * longer than the publisher should ever take), and the Realtime channel policies (down while the
+ * spike-only send policy exists). They are logged with the request id, never answered: the route
+ * is public, and which dependency is down is for the operators, not for whoever asks.
  */
 export const ReadyChecks = z
   .object({
@@ -36,6 +37,8 @@ export const ReadyChecks = z
     key_value: Check,
     config: Check,
     outbox: Check,
+    /** Down while the Realtime spike's send policy exists (SR1-L12). */
+    realtime_policies: Check,
   })
   .strict();
 export type ReadyChecks = z.infer<typeof ReadyChecks>;
