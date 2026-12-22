@@ -374,11 +374,11 @@ export function createSyncEngine(
   /** The office's clock less the phone's, from an answer's `serverTime`. */
   const offsetFrom = (serverTime: string): number => Date.parse(serverTime) - now();
 
-  /** The phone's clock read as the office's, by the offset the last answer showed. */
-  async function officeNow(): Promise<string> {
-    const offset = (await database.localStorage.get<number>(CLOCK_OFFSET_KEY)) ?? 0;
-    return new Date(now() + offset).toISOString();
+  /** A time on the phone's clock read as the office's, by the offset the last answer showed. */
+  async function officeTime(at: number): Promise<number> {
+    return at + ((await database.localStorage.get<number>(CLOCK_OFFSET_KEY)) ?? 0);
   }
+  const officeNow = async (): Promise<string> => new Date(await officeTime(now())).toISOString();
 
   /** Writes one page's changes, and the cursor after them when the round keeps it page by page. */
   async function applyPage(
@@ -685,6 +685,7 @@ export function createSyncEngine(
     database,
     /** Whose work the store holds (`EngineOptions.owner`), or empty when no one was named. */
     owner,
+    officeTime,
     getStatus: (): SyncStatus => status,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);

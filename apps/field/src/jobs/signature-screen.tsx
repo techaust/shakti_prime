@@ -148,7 +148,7 @@ function JobSignature({
   const [pad, setPad] = useState({ width: 0, height: PAD_HEIGHT });
   const [problem, setProblem] = useState<'needsInk' | 'needsName' | undefined>(undefined);
   const [saving, setSaving] = useState(false);
-  const place = usePosition(capture, shown);
+  const place = usePosition(engine, capture, shown);
   const taken = records.signatures.filter((s) => s.projectId === projectId);
 
   if (project === undefined || handover === undefined) {

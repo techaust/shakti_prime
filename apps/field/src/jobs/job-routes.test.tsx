@@ -474,13 +474,15 @@ describe("a photo of a job, taken with the app's own camera", () => {
     const opened = await twoJobs();
     opened.office.setOnline(false);
     const real = (jest.requireActual('../capture/device') as typeof device).deviceCapture;
-    const waiting = new Set<(place: typeof HERE | undefined) => void>();
+    const waiting = new Set<(fix: device.Fix | undefined) => void>();
     Object.assign(mockPhone.capture, { Camera: real.Camera });
     mockPhone.capture.position = () => new Promise((resolve) => waiting.add(resolve));
     mockPicture = () => Promise.resolve(PICTURE);
     const found = (place: typeof HERE | undefined) =>
       act(() => {
-        for (const resolve of waiting) resolve(place);
+        for (const resolve of waiting) {
+          resolve(place && { position: place, at: where.now.getTime() });
+        }
         waiting.clear();
       });
     return { ...opened, found };

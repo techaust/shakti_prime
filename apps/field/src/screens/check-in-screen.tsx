@@ -59,7 +59,7 @@ export function CheckInScreen({
   const records = useCaptureRecords(engine);
   const [where, setWhere] = useState<string>('office');
   const [entityId, setEntityId] = useState<number | undefined>(undefined);
-  const { position, locate, here } = usePosition(capture, shown);
+  const { position, locate, here } = usePosition(engine, capture, shown);
   const [photo, setPhoto] = useState<TakenPhoto | undefined>(undefined);
   const [camera, setCamera] = useState(false);
   const [saving, setSaving] = useState(false);

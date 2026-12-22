@@ -21,10 +21,16 @@ export interface CameraProps {
   onCancel: () => void;
 }
 
+/** A position as the phone read it, and when that reading was made, in milliseconds. */
+export interface Fix {
+  position: Position;
+  at: number;
+}
+
 export interface Capture {
   Camera: ComponentType<CameraProps>;
-  /** The phone's position now, or undefined when the person has not allowed it or it failed. */
-  position: () => Promise<Position | undefined>;
+  /** The phone's position, or undefined when the person has not allowed it or it failed. */
+  position: () => Promise<Fix | undefined>;
   now: () => Date;
 }
 
@@ -83,7 +89,7 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
 /** The longest the phone looks for its place; indoors it may never find one. */
 const POSITION_WAIT_MS = 15_000;
 
-async function devicePosition(): Promise<Position | undefined> {
+async function devicePosition(): Promise<Fix | undefined> {
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return undefined;
@@ -98,9 +104,12 @@ async function devicePosition(): Promise<Position | undefined> {
     });
     if (fix === undefined) return undefined;
     return {
-      lat: fix.coords.latitude,
-      lng: fix.coords.longitude,
-      accuracyM: Math.round(fix.coords.accuracy ?? 10_000),
+      position: {
+        lat: fix.coords.latitude,
+        lng: fix.coords.longitude,
+        accuracyM: Math.round(fix.coords.accuracy ?? 10_000),
+      },
+      at: fix.timestamp,
     };
   } catch {
     return undefined;

@@ -78,7 +78,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
   const [problem, setProblem] = useState<string | undefined>(undefined);
   const [camera, setCamera] = useState(false);
   const [sitePhoto, setSitePhoto] = useState(false);
-  const place = usePosition(capture);
+  const place = usePosition(engine, capture);
   const [newId] = useState(() => engine.newRecordId());
   const surveyId = survey.id ?? newId;
   const fields = [...SURVEY_FIELDS[survey.kind], 'remarks'];

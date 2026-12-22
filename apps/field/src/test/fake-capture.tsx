@@ -4,7 +4,7 @@ import type { Capture, CameraProps } from '../capture/device';
 
 /** A stand-in for the phone's camera, position and clock, for the capture screens' tests. */
 export function fakeCapture(
-  options: { position?: Position | undefined; now?: Date } = {},
+  options: { position?: Position | undefined; fixAt?: Date; now?: Date } = {},
 ): Capture & {
   taken: number;
 } {
@@ -32,7 +32,12 @@ export function fakeCapture(
         </Pressable>
       );
     },
-    position: () => Promise.resolve(options.position),
+    position: (): ReturnType<Capture['position']> =>
+      Promise.resolve(
+        options.position === undefined
+          ? undefined
+          : { position: options.position, at: (options.fixAt ?? capture.now()).getTime() },
+      ),
     now: () => options.now ?? new Date('2026-11-28T04:30:00.000Z'),
   };
   return capture;

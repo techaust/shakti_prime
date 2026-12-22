@@ -43,7 +43,7 @@ function JobMaterial({ projectId, onBack, capture = deviceCapture }: MaterialPro
   const [camera, setCamera] = useState<string | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const draft = useDraft(engine, 'arrival', projectId, NOTHING_TAKEN);
-  const place = usePosition(capture);
+  const place = usePosition(engine, capture);
   const project = records.projects.find((p) => p.id === projectId);
   const deliveries = records.material
     .filter((m) => m.projectId === projectId)

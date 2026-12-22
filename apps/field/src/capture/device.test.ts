@@ -16,10 +16,16 @@ describe('the position on the phone', () => {
     jest.useRealTimers();
   });
 
-  it('is the fix the phone found', async () => {
+  it('is the fix the phone found, with the time it was made', async () => {
     allowed.mockResolvedValue({ granted: true });
-    fix.mockResolvedValue({ coords: { latitude: 26.45, longitude: 74.64, accuracy: 11.6 } });
-    expect(await deviceCapture.position()).toEqual({ lat: 26.45, lng: 74.64, accuracyM: 12 });
+    fix.mockResolvedValue({
+      coords: { latitude: 26.45, longitude: 74.64, accuracy: 11.6 },
+      timestamp: 1_796_000_000_000,
+    });
+    expect(await deviceCapture.position()).toEqual({
+      position: { lat: 26.45, lng: 74.64, accuracyM: 12 },
+      at: 1_796_000_000_000,
+    });
   });
 
   it('is none when location is not allowed', async () => {

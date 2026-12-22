@@ -53,7 +53,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
   const draft = useDraft(engine, `checklist:${stepKey}`, projectId, NOTHING_ANSWERED);
   const { answers, typed } = draft.value;
   const [camera, setCamera] = useState<string | undefined>(undefined);
-  const place = usePosition(capture);
+  const place = usePosition(engine, capture);
   const [problem, setProblem] = useState(false);
   const [sent, setSent] = useState(false);
 
