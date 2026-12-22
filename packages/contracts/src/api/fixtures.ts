@@ -1039,6 +1039,7 @@ export const API_FIXTURES: Record<
             stoppedByCap: false,
           },
         ],
+        voice: { today: '64.00', monthToDate: '1310.00', talksToday: 3, talksMonthToDate: 58 },
       },
     },
   },

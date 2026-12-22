@@ -148,6 +148,8 @@ export * from './api/me';
 export * from './api/realtime';
 export * from './api/voice';
 export * from './commands/voice/sessions';
+export * from './commands/voice/stop';
+export * from './voice-spend';
 // VC1 Voice Command mode
 export * from './commands/voice/commands';
 export * from './api/sync';

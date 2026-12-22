@@ -5,17 +5,21 @@ import {
   isRomanScript,
   newId,
   type AttachCallTranscriptDto,
+  type CallTranscriptFailure,
   type Principal,
 } from '@shakti/contracts';
-import { sql } from 'drizzle-orm';
+import { schema } from '@shakti/db';
+import { and, eq, sql } from 'drizzle-orm';
 import { executeCommand, executeQuery } from '../../command/execute';
 import { attachCallTranscript, reserveCallTranscript } from '../../commands/calls/call-transcript';
 import { deleteCallRecording } from '../../commands/calls/provider-calls';
+import { recordTranscriptFailure } from '../../commands/calls/transcript-failure';
 import type { RecordingTranscriber } from '../../knowledge/index-file';
 import { KnowledgeExtractError } from '../../knowledge/extract';
 import { maskWholeText } from '../../knowledge/passages';
 import { sha256Hex, type FileStore } from '../../ports/file-store';
 import { AGENT_DEFAULTS, type CopilotCoverage } from '../agent-defaults';
+import { agentPrincipal } from '../runtime';
 import {
   copilotMayRun,
   copilotOutOfTime,
@@ -87,6 +91,11 @@ export interface SummariseJob {
   eventId: string;
   entityId: number;
   providerCallId: string;
+  /**
+   * A person asked for the call's failed transcript again (`calls.transcript.requested`): whatever
+   * stops it now is recorded for them to see, a switch turned off included.
+   */
+  retry?: boolean;
 }
 
 /** The company's coverage setting (`AGENT_DEFAULTS.copilot.transcribe`). */
@@ -193,18 +202,121 @@ async function storedBytes(store: FileStore, key: string, sha256: string): Promi
   return bytes;
 }
 
+/** Whether the call already has its summary, read as the Co-pilot. */
+async function summaryRecorded(job: SummariseJob): Promise<boolean> {
+  return executeQuery(
+    agentPrincipal('agent:copilot', job.entityId),
+    { entityIds: [job.entityId] },
+    async ({ tx }) => {
+      const n = schema.copilotNotes;
+      const [row] = await tx
+        .select({ id: n.id })
+        .from(n)
+        .where(and(eq(n.providerCallId, job.providerCallId), eq(n.kind, 'call_summary')))
+        .limit(1);
+      return row !== undefined;
+    },
+    { name: 'agents.copilot.call_summary_recorded' },
+  );
+}
+
+/**
+ * Why a delivery left the call without a transcript, for the call to show; undefined when there is
+ * nothing to say: the call was never one to transcribe, or the switches are off and no person asked.
+ */
+export function transcriptFailureOf(
+  result: SummariseResult,
+  job: Pick<SummariseJob, 'retry'>,
+  speechOn: boolean,
+): CallTranscriptFailure | undefined {
+  const asked = job.retry === true;
+  if (result.outcome === 'stopped') {
+    if (speechOn && result.runs.qualification?.outcome === 'cap_reached') return 'day_limit';
+    return asked ? 'switched_off' : undefined;
+  }
+  if (result.outcome !== 'skipped') return undefined;
+  switch (result.why) {
+    case 'not_wav':
+    case 'too_long':
+    case 'unreadable':
+    case 'timed_out':
+      return speechOn || asked ? result.why : undefined;
+    case 'no_speech_service':
+    case 'not_covered':
+      return asked ? 'switched_off' : undefined;
+    case 'not_recorded':
+      return asked ? 'recording_gone' : undefined;
+    case 'not_a_dial':
+    case 'anonymised':
+      return undefined;
+  }
+}
+
+/** What an error that ends a delivery says of the transcript; undefined for a wait, not a failure. */
+function thrownFailure(error: unknown): CallTranscriptFailure | undefined {
+  const cause = error instanceof DomainError ? error.details?.reason : undefined;
+  if (cause === 'call_recording_pending') return undefined;
+  return cause === 'copilot_out_of_time' ? 'timed_out' : 'service_unavailable';
+}
+
+/**
+ * Records why the call has no transcript (`calls.transcript.record_failure`), which changes nothing
+ * once it has one. A failure here is logged and never changes how the delivery ends: a recording
+ * already paid for is not sent again for it.
+ */
+async function noteFailure(
+  job: SummariseJob,
+  deps: SummariseDeps,
+  failure: CallTranscriptFailure | undefined,
+): Promise<void> {
+  if (failure === undefined) return;
+  const { entityId, providerCallId } = job;
+  try {
+    await executeCommand(
+      deps.platform,
+      { entityIds: [entityId] },
+      recordTranscriptFailure,
+      { entityId, providerCallId, failure },
+      { hosted: deps.hosted },
+    );
+  } catch (error) {
+    deps.logger?.log('warn', 'agent.copilot_transcript_failure_not_recorded', {
+      entityId,
+      providerCallId,
+      error,
+    });
+  }
+}
+
+/**
+ * Summarises one ended dial (`summarise`) and records on the call why its recording has no
+ * transcript when that failed, so the call says so and a person may ask again. An error that has
+ * the event delivered again is recorded too, and cleared by the delivery that attaches one.
+ */
+export async function summariseCall(
+  job: SummariseJob,
+  deps: SummariseDeps,
+): Promise<SummariseResult> {
+  const speechOn = deps.transcriber !== undefined;
+  try {
+    const result = await summarise(job, deps);
+    await noteFailure(job, deps, transcriptFailureOf(result, job, speechOn));
+    return result;
+  } catch (error) {
+    if (speechOn || job.retry === true) await noteFailure(job, deps, thrownFailure(error));
+    throw error;
+  }
+}
+
 /**
  * Summarises one ended dial for the Co-pilot. A call outside the coverage, unanswered, unrecorded
  * or of an anonymised lead is skipped and nothing is recorded. With the Co-pilot switched off,
  * without a spending limit or with too little of the day's spend left for the run, one stopped run
  * is recorded and the recording is not downloaded or sent anywhere. The transcription is bounded
  * by what is left of the delivery's time (`deps.timeLeft`). A transcript a delivery already made is
- * read back, never paid for twice.
+ * read back, never paid for twice, and a call asked for again that has its summary runs nothing.
  */
-export async function summariseCall(
-  job: SummariseJob,
-  deps: SummariseDeps,
-): Promise<SummariseResult> {
+async function summarise(job: SummariseJob, deps: SummariseDeps): Promise<SummariseResult> {
   const call = await readCallFacts(job, deps.platform);
   if (call === undefined || call.opportunityId === null || call.direction !== 'outbound') {
     return { outcome: 'skipped', why: 'not_a_dial' };
@@ -246,6 +358,10 @@ export async function summariseCall(
   if (!(await copilotSpendFits(deps.provider, 'call_summary', job.entityId, config, speechPaise))) {
     const stopped = await recordCopilotStop(base, deps, true);
     return { outcome: 'stopped', runs: { qualification: stopped }, transcribed: false };
+  }
+  // A retry of the first event got there before the person's: nothing to ask the model for.
+  if (job.retry === true && call.transcript !== null && (await summaryRecorded(job))) {
+    return { outcome: 'recent', runs: {}, transcribed: false };
   }
   const timeLeft = deps.timeLeft ?? (() => Number.POSITIVE_INFINITY);
 

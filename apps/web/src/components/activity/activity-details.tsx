@@ -52,6 +52,7 @@ import {
   INGEST_OUTCOMES,
   INGEST_SOURCE_PROVIDERS,
   CALL_PURPOSE_VALUES,
+  CALL_TRANSCRIPT_FAILURE_VALUES,
   PROVIDER_CALL_STATUS_VALUES,
   COPILOT_NOTE_KIND_VALUES,
   TEMPLATE_OCCASION_VALUES,
@@ -623,6 +624,10 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'callStatus':
         return oneOf(PROVIDER_CALL_STATUS_VALUES, value)
           ? t(`values.callStatus.${value}`)
+          : wordsOf(value);
+      case 'transcriptFailure':
+        return oneOf(CALL_TRANSCRIPT_FAILURE_VALUES, value)
+          ? t(`values.transcriptFailure.${value}`)
           : wordsOf(value);
       case 'copilotNoteKind':
         return oneOf(COPILOT_NOTE_KIND_VALUES, value)
