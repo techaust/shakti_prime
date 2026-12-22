@@ -257,12 +257,12 @@ describe('the company block', () => {
     expect(phoneOnly).not.toContain(website);
   });
 
-  it('is printed by every paper that carries the company', () => {
+  it('is printed by every paper that carries the company', async () => {
     const company = { ...spikeCompany(), phone: '+91 98123 45678', website: 'agrosolarhub.in' };
     const papers = {
-      quote: renderQuote({ ...spikeQuote(), company }).html,
+      quote: (await renderQuote({ ...spikeQuote(), company })).html,
       proforma: renderProforma({ ...spikeProforma(), company }).html,
-      kit: renderHandoverKit({ ...spikeHandoverKit(), company }).html,
+      kit: renderHandoverKit(spikeHandoverKit(1), company, '2026-10-04').html,
       pack: renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
       proof: renderLetterheadProof({ company, printedOn: '2026-10-04' }).html,
     };

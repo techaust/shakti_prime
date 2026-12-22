@@ -13,7 +13,7 @@ const company: CompanyPrint = {
   brandName: 'Shakti Supreme',
   addressLines: ['Plot 4, Industrial Area', 'Jaipur 302013'],
   gstin: '08AAACS1234A1Z5',
-  phone: null,
+  phone: '+91 98123 45678',
   email: null,
   website: null,
   logo: null,
@@ -90,6 +90,7 @@ describe('the delivery challan', () => {
     expect(html).toContain('SS/DC/2026-27/0003');
     expect(html).toContain('SS/SO/2026-27/0041');
     expect(html).toContain('RJ14AB1234');
+    expect(html).toContain('Phone: +91 98123 45678');
     expect(html).toContain('281234567890');
     expect(html).toContain('Serial numbers: SP-0001');
     expect(html).toContain('20,000.00');

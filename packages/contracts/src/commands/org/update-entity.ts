@@ -31,6 +31,7 @@ const AddressLineSchema = z.string().trim().min(2).max(120);
  */
 export const CompanyWebsiteSchema = z
   .string()
+  .max(300)
   .trim()
   .transform((typed) => {
     const [site = '', ...page] = typed

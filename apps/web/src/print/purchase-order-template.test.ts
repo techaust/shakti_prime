@@ -16,8 +16,8 @@ const company: CompanyPrint = {
   brandName: 'Shakti Supreme',
   addressLines: ['Plot 4, Industrial Area', 'Jaipur 302013'],
   gstin: '08AAACS1234A1Z5',
-  phone: null,
-  email: null,
+  phone: '+91 98123 45678',
+  email: 'purchase@shaktisupreme.in',
   website: null,
   logo: PIXEL,
   letterhead: PIXEL,
@@ -107,6 +107,8 @@ describe('the purchase order PDF', () => {
     );
     expect(html).toContain('class="letterhead-strip"');
     expect(html).toContain('class="logo"');
+    expect(html).toContain('Phone: +91 98123 45678');
+    expect(html).toContain('Email: purchase@shaktisupreme.in');
     expect(html).toContain('03-11-2026');
     expect(html).not.toContain('01-11-2026');
     // ₹1,234.5678 on the sheet: the same figure, grouped, in the rate column.
