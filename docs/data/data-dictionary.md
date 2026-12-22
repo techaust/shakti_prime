@@ -5342,7 +5342,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 - `attendance_events_accuracy_check`: `"attendance_events"."accuracy_m" between 0 and 10000`
 - `attendance_events_distance_check`: `"attendance_events"."distance_m" is null or "attendance_events"."distance_m" >= 0`
-- `attendance_events_geo_check`: `num_nonnulls("attendance_events"."lat", "attendance_events"."lng", "attendance_events"."accuracy_m") in (0, 3) and ("attendance_events"."lat" is not null or ("attendance_events"."distance_m" is null and "attendance_events"."attendance_site_id" is null))`
+- `attendance_events_geo_check`: `("attendance_events"."lat" is not null and "attendance_events"."lng" is not null and "attendance_events"."accuracy_m" is not null) or ("attendance_events"."lat" is null and "attendance_events"."lng" is null and "attendance_events"."accuracy_m" is null and "attendance_events"."distance_m" is null and "attendance_events"."attendance_site_id" is null)`
 - `attendance_events_lat_check`: `"attendance_events"."lat" between -90 and 90`
 - `attendance_events_lng_check`: `"attendance_events"."lng" between -180 and 180`
 - `attendance_events_place_check`: `case when "attendance_events"."type" in ('site_in', 'site_out') then "attendance_events"."project_id" is not null and "attendance_events"."customer_site_id" is not null and "attendance_events"."attendance_site_id" is null else "attendance_events"."project_id" is null and "attendance_events"."customer_site_id" is null end`

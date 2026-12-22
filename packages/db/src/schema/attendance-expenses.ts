@@ -142,8 +142,9 @@ export const attendanceEvents = pgTable(
     // the event is not within the geofence and is for review.
     check(
       'attendance_events_geo_check',
-      sql`num_nonnulls(${t.lat}, ${t.lng}, ${t.accuracyM}) in (0, 3)
-          and (${t.lat} is not null or (${t.distanceM} is null and ${t.attendanceSiteId} is null))`,
+      sql`(${t.lat} is not null and ${t.lng} is not null and ${t.accuracyM} is not null)
+          or (${t.lat} is null and ${t.lng} is null and ${t.accuracyM} is null
+              and ${t.distanceM} is null and ${t.attendanceSiteId} is null)`,
     ),
     check('attendance_events_distance_check', sql`${t.distanceM} is null or ${t.distanceM} >= 0`),
     // A site check-in names the visit: its project and the project's site; an office one neither.
