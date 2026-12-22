@@ -24,7 +24,7 @@ import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
 import { archiveVendor, createVendor } from '../../src/commands/procurement/vendors';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { listImportRows } from '../../src/queries/imports/import-queries';
+import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
 
 afterAll(async () => {
   // This file's items leave the catalogue when it ends (see procurement.test.ts).
@@ -184,6 +184,84 @@ describe('the vendors import kind', () => {
     expect(after).toEqual([
       { gstin: known, name: `Import known ${tag}`, lead: 3, active: true, people: 0 },
     ]);
+  });
+
+  it('puts a vendor with no GSTIN beside the vendors and the row of its name, for the person to decide (P45)', async () => {
+    const listed = `Twin Traders ${tag}`;
+    const onList = await run(executive, createVendor, {
+      name: listed,
+      gstin: fresh(),
+      address: { city: 'Jaipur' },
+    });
+    const gone = await run(executive, createVendor, { name: `Twin gone ${tag}` });
+    await run(executive, archiveVendor, { vendorId: gone.id });
+    const csv = [
+      'Supplier,GSTIN,City',
+      // 1: a vendor of the list, its name typed another way.
+      `TWIN-TRADERS ${tag}.,,Kota`,
+      // 2 and 3: twice in the file, the second with a GSTIN, which tells it apart as before.
+      `Twin file ${tag},,Ajmer`,
+      `twin file ${tag},${fresh()},Ajmer`,
+      // 4: an archived vendor's name, and 5: a name nobody has.
+      `Twin gone ${tag},,Pali`,
+      `Twin none ${tag},,Pali`,
+      // 6: a name of the list with a GSTIN of its own is matched by that alone.
+      `Twin traders ${tag},${fresh()},Kota`,
+      // 7: needs correcting, so no row is put beside it.
+      `Twin none ${tag},08ABC,Pali`,
+    ].join('\n');
+    const job = await startedJob(executive, csv);
+    const ref = { entityId: 1, jobId: job.id };
+    await run(executive, mapImportJob, {
+      ...ref,
+      mapping: { columns: { vendorName: 'Supplier', gstin: 'GSTIN', city: 'City' } },
+    });
+    const previewed = await run(executive, previewImportJob, ref);
+    // Nothing is left out: the person decides.
+    expect(previewed).toMatchObject({ validRows: 6, invalidRows: 1, skippedRows: 0 });
+    const all = await asPrincipal(executive, (ctx) => listImportRows(ctx, { ...ref, limit: 50 }));
+    const beside = { inFileRowNo: null, existing: [] };
+    expect(all.rows.map((r) => r.dedupe)).toEqual([
+      { ...beside, vendors: [onList.id], sameNameRowNo: 6 },
+      { ...beside, sameNameRowNo: 3 },
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    // What tells the two apart: the town and the GSTIN of the one already there.
+    expect(all.vendors).toEqual({
+      [onList.id]: { id: onList.id, name: listed, gstin: onList.gstin, city: 'Jaipur' },
+    });
+
+    // Only those rows, however long the file, and how many they are.
+    const asked = await asPrincipal(executive, (ctx) =>
+      listImportRows(ctx, { ...ref, suggested: true, limit: 1 }),
+    );
+    expect(asked).toMatchObject({ rows: [{ rowNo: 1 }], nextAfter: 1 });
+    const rest = await asPrincipal(executive, (ctx) =>
+      listImportRows(ctx, { ...ref, suggested: true, limit: 50, after: 1 }),
+    );
+    expect(rest.rows.map((r) => r.rowNo)).toEqual([2]);
+    const counts = () => asPrincipal(executive, (ctx) => getImportReconciliation(ctx, ref));
+    expect(await counts()).toMatchObject({ waiting: 6, suggested: 2, refused: 1 });
+
+    // Someone who may import but reads no vendor sees that there is one, never which.
+    const blind = {
+      ...executive,
+      permissions: executive.permissions.filter(
+        (g) => g.key !== 'inventory.stock.read' && g.key !== 'procurement.po.write',
+      ),
+    };
+    const unseen = await asPrincipal(blind, (ctx) => listImportRows(ctx, { ...ref, limit: 1 }));
+    expect(unseen.rows[0]?.dedupe?.vendors).toEqual([onList.id]);
+    expect(unseen.vendors).toEqual({});
+
+    // The person adds them all the same: each is a vendor of its own, and nothing waits any more.
+    let current = await run(executive, commitImportJob, ref);
+    while (current.state === 'committing') current = await run(executive, commitImportBatch, ref);
+    expect(await counts()).toMatchObject({ created: 6, attached: 0, suggested: 0 });
   });
 
   it('archives on rollback a vendor something refers to, and a re-import brings it back (review M4)', async () => {

@@ -101,6 +101,7 @@ import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-i
 import { listVoiceCommands } from '../../src/queries/voice/commands';
 // U1 vendors and supplier quotes.
 import {
+  findVendorsNamed,
   getVendor,
   listVendors,
   readQuoteComparison,
@@ -537,6 +538,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getKit: (ctx) => getKit(ctx, { kitId: newId() }),
   // U1: the vendor list, and a vendor sheet asked for a vendor that does not exist.
   listVendors: (ctx) => listVendors(ctx, { limit: 20, includeArchived: true }),
+  findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
   getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
   // VC1: the person's open spoken proposals.
   listVoiceCommands: (ctx) => listVoiceCommands(ctx, {}),

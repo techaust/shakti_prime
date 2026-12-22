@@ -79,10 +79,10 @@ export default async function ImportJobPage({ params }: { params: Promise<Params
     canMap ? listImportTemplates({ entityId, kind: job.kind }) : notNeeded([]),
     canMap
       ? listImportRows({ entityId, jobId, limit: 1 })
-      : notNeeded({ rows: [], nextAfter: null, customers: {} }),
+      : notNeeded({ rows: [], nextAfter: null, customers: {}, vendors: {} }),
     canMap ? leadFormOptions() : notNeeded({ pipelines: [], sources: [] }),
     job.state === 'uploaded' || job.state === 'mapped'
-      ? notNeeded({ rows: [], nextAfter: null, customers: {} })
+      ? notNeeded({ rows: [], nextAfter: null, customers: {}, vendors: {} })
       : listImportRows({ entityId, jobId, limit: 50, ...(state === undefined ? {} : { state }) }),
     unchecked ? notNeeded(undefined) : getImportReconciliation({ entityId, jobId }),
   ]);

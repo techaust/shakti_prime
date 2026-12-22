@@ -16,6 +16,7 @@ const JOB: ImportReconciliationDto = {
   refused: 2,
   waiting: 0,
   undone: 0,
+  suggested: 0,
   refusedByReason: [
     { reason: 'required', rows: 1 },
     { reason: 'phone_invalid', rows: 1 },
