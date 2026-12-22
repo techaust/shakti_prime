@@ -626,6 +626,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   // The Caller Co-pilot's brief on demand: a person asks for it, never an agent (A2).
   'agents.brief.request': { entityId: 1, opportunityId: newId() },
+  // A person's retry of a call's failed transcript, never an agent's.
+  'calls.transcript.retry': { entityId: 1, providerCallId: newId() },
   // The WhatsApp template the Co-pilot proposes: only the person approving it queues it (A2).
   'messaging.template.request': {
     entityId: 1,
@@ -1266,8 +1268,6 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     providerCallId: newId(),
     failure: 'unreadable',
   },
-  // A person's retry of a failed transcript, never an agent's.
-  'calls.transcript.retry': { entityId: 1, providerCallId: newId() },
   'calls.transcript.reserve': {
     entityId: 1,
     providerCallId: newId(),

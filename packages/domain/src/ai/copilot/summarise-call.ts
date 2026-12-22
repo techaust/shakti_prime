@@ -76,7 +76,12 @@ export type SummarySkip =
   | 'timed_out';
 
 export type SummariseResult =
-  { outcome: 'skipped'; why: SummarySkip } | (CopilotRunResult & { transcribed: boolean });
+  | { outcome: 'skipped'; why: SummarySkip }
+  | (CopilotRunResult & {
+      transcribed: boolean;
+      /** Stopped because the day's spending limit has no room, not by a switch or a missing limit. */
+      dayLimit?: true;
+    });
 
 export interface SummariseDeps extends CopilotDeps {
   /** `system:workers` of the event's company, which holds `calls.process`. */
@@ -231,7 +236,7 @@ export function transcriptFailureOf(
 ): CallTranscriptFailure | undefined {
   const asked = job.retry === true;
   if (result.outcome === 'stopped') {
-    if (speechOn && result.runs.qualification?.outcome === 'cap_reached') return 'day_limit';
+    if (speechOn && result.dayLimit === true) return 'day_limit';
     return asked ? 'switched_off' : undefined;
   }
   if (result.outcome !== 'skipped') return undefined;
@@ -357,7 +362,12 @@ async function summarise(job: SummariseJob, deps: SummariseDeps): Promise<Summar
       : 0;
   if (!(await copilotSpendFits(deps.provider, 'call_summary', job.entityId, config, speechPaise))) {
     const stopped = await recordCopilotStop(base, deps, true);
-    return { outcome: 'stopped', runs: { qualification: stopped }, transcribed: false };
+    return {
+      outcome: 'stopped',
+      runs: { qualification: stopped },
+      transcribed: false,
+      dayLimit: true,
+    };
   }
   // A retry of the first event got there before the person's: nothing to ask the model for.
   if (job.retry === true && call.transcript !== null && (await summaryRecorded(job))) {
@@ -430,7 +440,12 @@ async function summarise(job: SummariseJob, deps: SummariseDeps): Promise<Summar
         error.details?.reason === 'agent_spend_cap_reached'
       ) {
         const stopped = await recordCopilotStop(base, deps, true);
-        return { outcome: 'stopped', runs: { qualification: stopped }, transcribed: false };
+        return {
+          outcome: 'stopped',
+          runs: { qualification: stopped },
+          transcribed: false,
+          dayLimit: true,
+        };
       }
       throw error;
     }

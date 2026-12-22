@@ -118,6 +118,9 @@ describe('GET /api/v1/admin/integrations (docs/06-api.md §3.7)', () => {
     // The agents' spend, from their runs; the suites' own runs may be in it.
     expect(body.aiSpend.today).toMatch(/^\d+\.\d{2}$/);
     expect(body.aiSpend.monthToDate).toMatch(/^\d+\.\d{2}$/);
+    // And Talk to Shakti's, beside it.
+    expect(body.aiSpend.voice.today).toMatch(/^\d+\.\d{2}$/);
+    expect(body.aiSpend.voice.monthToDate).toMatch(/^\d+\.\d{2}$/);
   });
 
   it('pages the dead letters by the cursor it answers', async () => {

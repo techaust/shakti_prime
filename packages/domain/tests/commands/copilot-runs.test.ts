@@ -1,15 +1,18 @@
 import {
   callTranscriptKey,
+  DomainError,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type AttachCallTranscriptDto,
   type InboundWhatsAppRecorded,
   type Principal,
   type RequestCopilotBriefDto,
+  type RetryCallTranscriptDto,
   type SweepUploadsDto,
 } from '@shakti/contracts';
 import {
   asMigrator,
+  asOutboxPublisher,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -40,8 +43,11 @@ import {
   reserveCallTranscript,
 } from '../../src/commands/calls/call-transcript';
 import { deleteCallRecording } from '../../src/commands/calls/provider-calls';
+import { recordTranscriptFailure } from '../../src/commands/calls/transcript-failure';
+import { retryCallTranscript } from '../../src/commands/calls/transcript-retry';
 import { sweepUploads } from '../../src/commands/files/sweep-uploads';
 import { dueCallRecordings } from '../../src/queries/calls/provider-calls';
+import { callTranscriptStates } from '../../src/queries/calls/transcript-states';
 import { recordInboundWhatsApp } from '../../src/commands/messaging/platform';
 import { KnowledgeExtractError } from '../../src/knowledge/extract';
 import type { RecordingTranscriber } from '../../src/knowledge/index-file';
@@ -1095,6 +1101,257 @@ describe('the summary of a recorded call', () => {
     expect(speech.calls).toBe(0);
     expect(transport.requests).toHaveLength(0);
     await drop(cap);
+  });
+});
+
+describe('a call transcription that failed', () => {
+  const HEARD = 'Namaste ji, 5 HP pump chahiye. Kal subah call kariye.';
+  const answer = () =>
+    JSON.stringify({
+      note: 'Wants a 5 HP pump. Call back tomorrow morning.',
+      facts: {},
+      outcome: outcomeCode,
+      followUp: null,
+      template: null,
+    });
+  const deps = (
+    store: ReturnType<typeof memoryFileStore>,
+    speech: RecordingTranscriber | undefined,
+    provider: ReturnType<typeof model>['provider'],
+    logger = memoryLogger(),
+  ): SummariseDeps => ({
+    provider,
+    keyValue: memoryKeyValue(),
+    logger,
+    platform: workers([ENTITY]),
+    store,
+    transcriber: speech,
+    hosted: false,
+  });
+  const failing = (error: Error): RecordingTranscriber => ({
+    ...transcriber(''),
+    transcribe: () => Promise.reject(error),
+  });
+  const down = () => failing(new DomainError('integration_unavailable', 'vendor said: 503 oops'));
+
+  /** What the lead's owner reads of the call on their timeline. */
+  const stateFor = async (who: Principal, call: string) =>
+    (await asPrincipal(who, (ctx) => callTranscriptStates(ctx, [call]))).get(call);
+  const failed = (failure: string, canRetry = true) => ({
+    state: 'failed',
+    entityId: ENTITY,
+    failure,
+    canRetry,
+  });
+  async function recorded(contentType?: string) {
+    const l = await lead({ converter: true });
+    const call = await dial(l);
+    const store = memoryFileStore();
+    await recording(store, call, contentType);
+    return { l, call, store };
+  }
+  const summarise = (call: string, d: SummariseDeps, retry = false, eventId = newId()) =>
+    summariseCall({ eventId, entityId: ENTITY, providerCallId: call, retry }, d);
+
+  it('says the service was down, in no words of the vendor, until a later delivery succeeds', async () => {
+    const { l, call, store } = await recorded();
+    const cap = await setting({ cap: 50_000 });
+    const { provider } = model(answer());
+    const logger = memoryLogger();
+    expect(await stateFor(l.owner, call)).toBeUndefined();
+    const eventId = newId();
+    // The error still ends the delivery, so the event is delivered again.
+    expect(
+      await refusal(summarise(call, deps(store, down(), provider, logger), false, eventId)),
+    ).toMatchObject({ code: 'integration_unavailable' });
+    expect(await stateFor(l.owner, call)).toEqual(failed('service_unavailable'));
+    expect(await stateFor((await lead()).owner, call)).toBeUndefined();
+    const rows = await asMigrator(
+      (m) => m<{ command: string; after_json: unknown }[]>`
+        select command, after_json from audit_logs where aggregate_id = ${call}`,
+    );
+    expect([...rows]).toEqual([
+      {
+        command: 'calls.transcript.record_failure',
+        after_json: { transcriptFailure: 'service_unavailable' },
+      },
+    ]);
+    expect(JSON.stringify([...rows, ...logger.entries])).not.toContain('oops');
+
+    await summarise(call, deps(store, transcriber(HEARD), provider), false, eventId);
+    expect(await stateFor(l.owner, call)).toBeUndefined();
+    expect(await notesOf(l.opportunityId)).toHaveLength(1);
+    await drop(cap);
+  });
+
+  it('names each way a recording gives no transcript, and whether trying again can help', async () => {
+    const cap = await setting({ cap: 50_000 });
+    const { provider } = model(answer());
+    const unreadable = new KnowledgeExtractError('knowledge_unreadable', 'no words');
+    const late = new KnowledgeExtractError('knowledge_timed_out', 'late');
+    const long = { ...transcriber(HEARD), durationMs: () => 24 * 3_600_000 };
+    for (const [speech, contentType, state] of [
+      [failing(unreadable), undefined, failed('unreadable')],
+      [transcriber('नमस्ते जी'), undefined, failed('unreadable')],
+      [failing(late), undefined, failed('timed_out')],
+      [long, undefined, failed('too_long', false)],
+      [transcriber(HEARD), 'audio/mpeg', failed('not_wav', false)],
+    ] as const) {
+      const { l, call, store } = await recorded(contentType);
+      expect(await summarise(call, deps(store, speech, provider))).toMatchObject({
+        outcome: 'skipped',
+      });
+      expect(await stateFor(l.owner, call)).toEqual(state);
+    }
+    // Too little of the delivery's time left: it is delivered again, and says so meanwhile.
+    const short = await recorded();
+    expect(
+      await refusal(
+        summarise(short.call, {
+          ...deps(short.store, transcriber(HEARD), provider),
+          timeLeft: () => 0,
+        }),
+      ),
+    ).toMatchObject({ reason: 'copilot_out_of_time' });
+    expect(await stateFor(short.l.owner, short.call)).toEqual(failed('timed_out'));
+    await drop(cap);
+
+    // The day's limit has no room for it.
+    const little = await setting({ cap: 1 });
+    const full = await recorded();
+    await summarise(full.call, deps(full.store, transcriber(HEARD), provider));
+    expect(await stateFor(full.l.owner, full.call)).toEqual(failed('day_limit'));
+    await drop(little);
+  });
+
+  it('says nothing of a call no one meant to transcribe, or whose recording is still to come', async () => {
+    const { provider } = model(answer());
+    const speech = transcriber(HEARD);
+    // The Co-pilot is switched off here: no setting gives it a limit.
+    const off = await recorded();
+    await summarise(off.call, deps(off.store, speech, provider));
+    expect(await stateFor(off.l.owner, off.call)).toBeUndefined();
+    const cap = await setting({ cap: 50_000 });
+    // Call transcription is off by default, whatever the recording's format.
+    const mp3 = await recorded('audio/mpeg');
+    await summarise(mp3.call, deps(mp3.store, undefined, provider));
+    expect(await stateFor(mp3.l.owner, mp3.call)).toBeUndefined();
+    const fresh = await dial(off.l, 0);
+    await refusal(summarise(fresh, deps(off.store, speech, provider)));
+    expect(await stateFor(off.l.owner, fresh)).toBeUndefined();
+    await drop(cap);
+  });
+
+  describe('calls.transcript.retry', () => {
+    const retry = (who: Principal, call: string, entityId = ENTITY) =>
+      run<RetryCallTranscriptDto>(who, retryCallTranscript, { entityId, providerCallId: call });
+
+    it('is denied without a read grant over leads, to agents, and outside the company', async () => {
+      const { l, call } = await recorded();
+      await run(workers([ENTITY]), recordTranscriptFailure, {
+        entityId: ENTITY,
+        providerCallId: call,
+        failure: 'service_unavailable',
+      });
+      expect(await refusal(retry({ ...l.owner, permissions: [] }, call))).toMatchObject({
+        code: 'forbidden',
+      });
+      expect(await refusal(retry(copilot(), call))).toEqual({
+        code: 'forbidden',
+        reason: 'people_only',
+      });
+      expect(await refusal(retry(l.owner, call, 2))).toMatchObject({ code: 'forbidden' });
+      // Another caller's lead: the call is not theirs to read.
+      expect(await refusal(retry((await lead()).owner, call))).toEqual({
+        code: 'not_found',
+        reason: 'provider_call_missing',
+      });
+      expect(await stateFor(l.owner, call)).toEqual(failed('service_unavailable'));
+      // And the platform alone records a failure.
+      for (const who of [l.owner, exec, copilot()]) {
+        expect(
+          await refusal(
+            run(who, recordTranscriptFailure, {
+              entityId: ENTITY,
+              providerCallId: call,
+              failure: 'unreadable',
+            }),
+          ),
+        ).toMatchObject({ code: 'forbidden' });
+      }
+    });
+
+    it('asks once, and the worker makes the transcript and its summary once', async () => {
+      const { l, call, store } = await recorded();
+      const cap = await setting({ cap: 50_000 });
+      const { provider, transport } = model(answer());
+      await refusal(summarise(call, deps(store, down(), provider)));
+      expect(await retry(l.owner, call)).toMatchObject({ providerCallId: call });
+      expect(await stateFor(l.owner, call)).toEqual({ state: 'requested', entityId: ENTITY });
+      expect(await refusal(retry(l.owner, call))).toEqual({
+        code: 'conflict',
+        reason: 'call_transcript_not_failed',
+      });
+      const events = await asOutboxPublisher(
+        (m) => m<{ type: string; payload_json: unknown }[]>`
+          select type, payload_json from outbox_events where aggregate_id = ${call}`,
+      );
+      expect([...events]).toEqual([
+        { type: 'calls.transcript.requested', payload_json: { requestedById: l.owner.id, v: 1 } },
+      ]);
+
+      const speech = transcriber(HEARD);
+      const again = await summarise(call, deps(store, speech, provider), true);
+      expect(again).toMatchObject({ outcome: 'ran', transcribed: true });
+      expect(await stateFor(l.owner, call)).toBeUndefined();
+      // The first event's own retry comes after it, and a person's after that: nothing twice.
+      expect(await summarise(call, deps(store, speech, provider), true)).toMatchObject({
+        outcome: 'recent',
+      });
+      expect(speech.calls).toBe(1);
+      expect(transport.requests).toHaveLength(1);
+      expect(await notesOf(l.opportunityId)).toHaveLength(1);
+      await drop(cap);
+    });
+
+    it('says why when it cannot be tried now, a switch turned off included', async () => {
+      const { l, call, store } = await recorded();
+      const cap = await setting({ cap: 50_000 });
+      const { provider } = model(answer());
+      await refusal(summarise(call, deps(store, down(), provider)));
+      await retry(l.owner, call);
+      await summarise(call, deps(store, undefined, provider), true);
+      expect(await stateFor(l.owner, call)).toEqual(failed('switched_off'));
+      await drop(cap);
+      await retry(l.owner, call);
+      await summarise(call, deps(store, transcriber(HEARD), provider), true);
+      expect(await stateFor(l.owner, call)).toEqual(failed('switched_off'));
+    });
+
+    it('refuses what the recording itself causes, and a recording no longer kept', async () => {
+      const failWith = (call: string, failure: string) =>
+        run(workers([ENTITY]), recordTranscriptFailure, {
+          entityId: ENTITY,
+          providerCallId: call,
+          failure,
+        });
+      const long = await recorded();
+      await failWith(long.call, 'too_long');
+      expect(await refusal(retry(long.l.owner, long.call))).toEqual({
+        code: 'conflict',
+        reason: 'call_transcript_final',
+      });
+      const gone = await recorded();
+      await failWith(gone.call, 'timed_out');
+      await asMigrator(
+        (m) => m`update files set deleted_at = now()
+                  where id = (select recording_file_id from provider_calls where id = ${gone.call})`,
+      );
+      expect(await refusal(retry(gone.l.owner, gone.call))).toEqual({
+        code: 'conflict',
+        reason: 'call_recording_gone',
+      });
+    });
   });
 });
 

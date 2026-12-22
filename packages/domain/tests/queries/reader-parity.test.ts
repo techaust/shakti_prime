@@ -48,6 +48,8 @@ import {
   loadSizingShadowReport,
 } from '../../src/queries/agents/shadow-pack';
 import { readAgentSpend } from '../../src/queries/agents/spend';
+import { readVoiceSpend } from '../../src/queries/voice/spend';
+import { readVoiceStopped } from '../../src/queries/voice/stop';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';
 import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
@@ -659,6 +661,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadOrchestratorSample: (ctx) =>
     loadOrchestratorSample(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30' }),
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
+  readVoiceSpend: (ctx) => readVoiceSpend(ctx, new Date(NOW)),
+  readVoiceStopped: (ctx) => readVoiceStopped(ctx),
   readTriageFacts: (ctx) =>
     readTriageFacts(
       ctx.tx,
