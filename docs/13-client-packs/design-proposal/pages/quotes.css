@@ -1,1 +1,147 @@
 /* Styles only the quotes pages need. Every selector starts with .quotes- */
+.quotes-ph,.quotes-list .two.quotes-ph,.quotes-items .two.quotes-ph{display:none}
+.quotes-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.quotes-total{font-size:18px}
+.quotes-big{font:600 26px/32px Inter,system-ui,sans-serif;letter-spacing:-.022em}
+.quotes-rule{border-top:1px solid var(--border);margin-top:14px;padding-top:14px}
+.quotes-note{font-size:13px;margin-top:16px}
+.quotes-hint{font-size:13px}
+.quotes-pair{display:flex;gap:8px;margin-top:10px}
+.quotes-who{text-align:right;font-size:13px}
+.quotes-link{border:0;background:none;padding:0;color:var(--accent-text);font-weight:500;cursor:pointer;text-decoration:underline}
+.quotes-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0}
+.quotes-list [hidden],.quotes-list[hidden]{display:none}
+.quotes-list td.right{white-space:nowrap}
+/* the menu under More */
+.quotes-more{position:relative}
+.quotes-menu{position:absolute;right:0;top:42px;z-index:12;min-width:230px;padding:5px;border:1px solid var(--border);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--shadow-2);text-align:left}
+.quotes-menu[hidden]{display:none}
+.quotes-menu button{display:block;width:100%;height:36px;padding:0 10px;border:0;border-radius:var(--r-control);background:none;text-align:left;cursor:pointer;white-space:nowrap}
+.quotes-menu button:hover,.quotes-menu button:focus-visible{background:var(--surface-2)}
+/* a dialog with boxes in it */
+.quotes-dlg{max-height:calc(100vh - 40px);overflow:auto}
+.quotes-dlg>p{margin-bottom:16px}
+.quotes-body{display:grid;gap:16px;margin-bottom:20px}
+.quotes-body .quotes-hint{margin:-6px 0 0;color:var(--subtle)}
+.quotes-pick{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}
+.quotes-pick legend{font-weight:500;padding:0;margin-bottom:8px}
+.quotes-pick label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-control);cursor:pointer}
+.quotes-pick label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.quotes-pick input{accent-color:var(--accent);width:16px;height:16px;margin:2px 0 0;flex:none}
+.quotes-pick b{font-weight:500;display:block}
+.quotes-file{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:var(--r-control)}
+.quotes-file>div{flex:1;min-width:0}
+.quotes-file b{display:block;font-weight:500;overflow-wrap:anywhere}
+.quotes-page{width:48px;height:60px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);color:var(--muted);display:grid;place-items:center;flex:none}
+/* the builder */
+.quotes-sum{display:none}
+.quotes-heads,.quotes-lines li{display:grid;grid-template-columns:minmax(0,1fr) 124px 84px 96px 36px;gap:0 14px;align-items:center}
+.quotes-heads{font:500 12px/16px Inter,system-ui,sans-serif;color:var(--subtle);padding:8px 0;border-bottom:1px solid var(--border)}
+.quotes-lines li{padding:12px 0;border-bottom:1px solid var(--border)}
+.quotes-lines li.quotes-nolines{display:block;padding:20px 0}
+.quotes-lines .two,.quotes-find .two{display:block;color:var(--muted);font-size:13px;line-height:18px;font-weight:400}
+.quotes-lines .two.down{color:var(--danger)}
+.quotes-fit{display:inline-flex;align-items:center;gap:7px;margin-top:5px;font-size:13px;color:var(--muted);cursor:pointer}
+.quotes-fit input{appearance:none;width:16px;height:16px;margin:0;border:1px solid var(--border-strong);border-radius:4px;background:var(--surface) center/12px no-repeat;cursor:pointer}
+.quotes-fit input:checked{border-color:var(--accent);background-color:var(--accent);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.quotes-qty{display:flex;height:36px;border:1px solid var(--border-strong);border-radius:var(--r-control);overflow:hidden}
+.quotes-qty button{width:34px;border:0;background:none;color:var(--muted);font-size:17px;cursor:pointer;flex:none}
+.quotes-qty button:hover{background:var(--surface-2)}
+.quotes-qty input{width:100%;min-width:0;border:0;background:none;text-align:center;font-variant-numeric:tabular-nums}
+.quotes-qty :focus-visible{outline-offset:-2px}
+.quotes-bad .quotes-qty{border-color:var(--danger)}
+.quotes-err{grid-column:2/-1;font-size:13px;margin-top:4px}
+.quotes-rate,.quotes-amt{text-align:right}
+.quotes-find{position:relative;margin-top:14px;max-width:520px}
+.quotes-find .inp:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.quotes-find ul{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:11;padding:5px;border:1px solid var(--border);border-radius:var(--r-panel);background:var(--surface);box-shadow:var(--shadow-2)}
+.quotes-find ul[hidden]{display:none}
+.quotes-find li{display:flex;justify-content:space-between;gap:16px;padding:8px 10px;border-radius:var(--r-control);cursor:pointer}
+.quotes-find li>span:last-child:not(:first-child){text-align:right}
+.quotes-find li b{font-weight:500}
+.quotes-find li[aria-selected=true],.quotes-find li[data-quotes-add]:hover{background:var(--accent-soft)}
+.quotes-scheme{margin:0}
+/* one quote */
+.quotes-sums{max-width:280px;margin:16px 0 0 auto}
+.quotes-tax{margin-top:14px}
+.quotes-tax summary{display:inline-flex;align-items:center;gap:6px;color:var(--accent-text);font-weight:500;cursor:pointer;list-style:none;min-height:36px}
+.quotes-tax summary::-webkit-details-marker{display:none}
+.quotes-tax[open] summary .i{transform:rotate(90deg)}
+.quotes-log li{display:grid;grid-template-columns:152px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+/* a price list and prices */
+.quotes-cell{width:170px}
+.quotes-cell .inp{width:150px}
+.quotes-cell .inp:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.quotes-cell input{text-align:right;font-variant-numeric:tabular-nums}
+.quotes-act{text-align:right}
+/* how a limit is used */
+.quotes-bar{position:relative;display:flex;gap:2px;height:14px;margin:12px 0}
+.quotes-bar i{background:var(--c1);border-radius:4px}
+.quotes-bar i.held{background:var(--c2)}
+.quotes-bar b{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--text)}
+.quotes-key3{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:16px}
+.quotes-key3 li{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.quotes-key3 span{color:var(--text);font-weight:500}
+.quotes-key3 i{width:10px;height:10px;border-radius:3px;background:var(--c1)}
+.quotes-key3 i.held{background:var(--c2)}
+.quotes-key3 i.cap{width:2px;height:14px;border-radius:0;background:var(--text)}
+@container app (max-width:760px){
+/* a dialog comes up from the bottom, in reach of the thumb */
+.quotes-in{position:absolute;place-items:end stretch;padding:0}
+.quotes-in .quotes-dlg{width:100%;max-height:calc(100% - 40px);border-radius:16px 16px 0 0}
+.quotes-in .acts .b{flex:1;height:46px}
+.quotes-ph{display:inline}
+.quotes-list .two.quotes-ph,.quotes-items .two.quotes-ph{display:block}
+/* the whole card opens the record */
+.quotes-list tr{position:relative}
+.quotes-list td.wide{order:2}
+.quotes-row .chip{flex:none;white-space:nowrap}
+.quotes-scheme{flex-wrap:wrap}
+.quotes-scheme .chip{white-space:nowrap}
+.quotes-list td:first-child a::after{content:"";position:absolute;inset:0}
+.quotes-list tbody tr[hidden]{display:none}
+.quotes-list .quotes-act button{position:relative;margin-top:8px;width:100%}
+.quotes-list .quotes-act:empty{display:none}
+.quotes-foot{flex-direction:column;align-items:stretch;text-align:center}
+.quotes-more{flex:0 0 46px}
+.quotes-more .b.more{width:46px}
+.quotes-menu{top:auto;bottom:54px}
+.quotes-menu button{height:46px}
+/* prices: the farmer price beside the name, the other two below */
+.quotes-prices table.cards tr{grid-template-columns:130px minmax(0,1fr) auto;gap:2px 14px}
+.quotes-prices td:first-child{grid-column:1/3}
+.quotes-prices td.quotes-first{order:1}
+.quotes-prices td.quotes-free{order:2;grid-column:1/-1;color:var(--muted)}
+.quotes-prices td.quotes-free .two{display:inline;font-size:inherit}
+.quotes-prices td.quotes-other{order:3;color:var(--muted);font-size:13px;text-align:left}
+/* the total comes before the items */
+.quotes-key{order:-1}
+/* the builder: the total rides with the button, in reach of the thumb */
+.quotes-build{padding-bottom:44px}
+.quotes-build .ph .acts{flex-wrap:wrap}
+.quotes-build .ph .acts .b:not(.p){flex:0 0 96px}
+.quotes-sum{display:flex;justify-content:space-between;align-items:baseline;flex:1 0 100%;margin:0}
+.quotes-sum b{font-size:18px;font-weight:600;color:var(--text)}
+.quotes-heads{display:none}
+.quotes-lines li{grid-template-columns:140px minmax(0,1fr) 44px;gap:10px 12px}
+.quotes-name{grid-column:1/3;grid-row:1}
+.quotes-rm{grid-column:3;grid-row:1;align-self:start;margin:-10px -10px 0 0}
+.quotes-qty{grid-column:1;grid-row:2;height:46px}
+.quotes-top .acts .b:not(.more){padding:0 8px}
+.quotes-top .acts .b .i{display:none}
+.quotes-top .acts .b.more .i{display:block}
+.quotes-qty button{width:44px}
+.quotes-rate{display:none}
+.quotes-amt{grid-column:2/4;grid-row:2}
+.quotes-err{grid-column:1/-1;grid-row:3;margin:-4px 0 0}
+.quotes-fit{min-height:44px;margin:0}
+.quotes-fit input{width:20px;height:20px}
+.quotes-tax summary{min-height:44px}
+.quotes-log li{grid-template-columns:minmax(0,1fr);gap:0}
+.quotes-cell{width:auto}
+.quotes-cell .inp{width:132px}
+.quotes-list .quotes-chg{text-align:left;color:var(--muted)}
+.quotes-key3{display:grid;gap:8px}
+.quotes-key3 span{margin-left:auto}
+.quotes-pair .b{flex:1}
+}
