@@ -180,7 +180,7 @@ How it was run: the step and the definitions as they stand in `automerge.yml` at
 - **GitHub's limits:** a look reads 1 + 4 REST calls a plain pull request (61 for fifteen; 46 today), 29 with twelve `package.json` files, 85 when those are labelled and pushed to since. With the five open now it stays far under the 1,000 an hour I know for a workflow's token (from memory, not checked).
 - **Permissions, line by line:** `contents: write` for the merge, the branch's deletion, taking `main` in, and reading trees, files, comparisons and the pushes (`activity` answers `contents=read`); `pull-requests: write` for the merge, the label and the label's events (`issues=read` or `pull_requests=read`); `actions: write` for the two starts and reading runs. Nothing is missing or spare. The old lapse workflow took #350's label off with `pull-requests: write` alone, so that call works without `issues`.
 - **Looks by hand:** a merged number, a fork, an unknown number and a text that is not a number do nothing.
-- **Checks:** the two test files, 59 passed. `check-doc-links.py`: this run file is the one orphan, as reported.
+- **Checks:** the two test files, 59 passed. ESLint on both and Prettier on them and the workflow: clean. `check-doc-links.py`: this run file is the one orphan, as reported.
 
 **Not run or not known**
 - No workflow was started, so the first real look is the first proof on GitHub. Whether the token may re-run a held run (point 7) stays open: I found no record that settles it either.
