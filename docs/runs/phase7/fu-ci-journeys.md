@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the checks every slice merges on |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 6, Opus 5.6 at high |
-| State | points 1 to 8 built; part 2 of the journeys still to run on a fresh database |
-| Next step | the lead recreates the slot's database, the builder runs part 2 on it and reports done |
+| State | done: points 1 to 8 built and checked; no journey needed mending for the split |
+| Next step | two reviews, then the prep remakes 38 pictures in the Linux image |
 
 ## Brief
 The journeys are the push's slowest check and fail a run on one flake. Read [TESTING §5 and §6](../../09-testing.md#5-end-to-end-and-later-layers) and [slice-integration §10](../../runbooks/slice-integration.md#10-lessons) first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -85,7 +85,7 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 
 **For the next lane:** slot 54332's database holds the load accounts and leads (callers marked present in all four companies, who would take other journeys' leads), so it needs a fresh database before any picture or full run.
 
-### 22-12-2026, seat 6: points 5 to 8 built, a fresh database needed
+### 22-12-2026, seat 6: done (points 5 to 8)
 
 **Point 8, the lead's addition (lane 486), in its words:** "8, because about 22 slices merge one after another and each waits 22 to 26 minutes for the journeys and the security suite: split both in CI so that each part takes about half, with every test still run once in every pull request. (a) The journeys: two parts per project by whole spec files, each part with its own database, seed and sign-in, balanced by the measured time of each file; a test in ci-journeys.test.ts proves that the parts together are every spec, none twice. A picture that depended on a file of the other part is a fault of the journey: make it hold only its own rows, never remake it to fit. (b) The security suite: its db, domain and web parts as jobs of their own, with a last job that keeps the exact name Security suite (real Postgres), since the ruleset asks for that name: it runs always and passes only when every part succeeded, so a part that is skipped, cancelled or failed fails it. No more than 20 jobs at once is GitHub's limit for this account: count them and say the number for one pull request. The merge workflow reads the whole run's result, so a part that fails still stops the merge; prove it from automerge.yml's own lines. If (a) needs more than six journeys mended, build (b) alone and report the list. Tier B, but it changes how the checks run: two reviews follow."
 
@@ -123,6 +123,10 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 - **Time:** a job's journeys took 11 to 17 minutes and its set-up about 5, so a part should take about 11 to 14 where a job took 15 to 25.
 
 **Point 8 (b): the security suite in three parts**
+- **Each part alone, as its job runs it** (`pnpm test:security --filter=<workspace>`), on an empty database of its own (db is the first to run on CI's fresh database today):
+  - domain: 180 files, 2,742 tests passed, CI's own count;
+  - web, first run: 749 passed, 1 failed, 3 skipped (the identity tests that need the OCR model, which CI has). **The failure was real:** `orchestrator-scan.test.ts` expects a scan to stop in company 1 and leaned on projects the domain suite left there. It now makes its own; no assertion changed.
+  - web, mended: 70 files, 750 passed, 3 skipped. This second run was on the same database, after I deleted that file's rows, so company 1 again had no project. The mended web part has not run on an empty database.
 - `security-part` runs db, domain and web on a database each. In CI they took 4, 9 to 12 and 5 to 6 minutes of tests, so the longest should end in about 10 to 13 where the suite took 16 to 27. `db:verify` runs once, after db.
 - `Security suite (real Postgres)` is the last job, `if: always() && needs.changes.outputs.code != 'false'`, and its one step is `test "$PARTS" = success` on `needs.security-part.result`. The test runs that step: `success` passes; `failure`, `cancelled`, `skipped` and nothing fail.
 - **One case differs from "it runs always":** a pull request of documents only has no parts. There the job is skipped, which GitHub counts as passed, exactly as today; run always, it would fail and no documents pull request could merge.
@@ -136,21 +140,22 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 **Checks**
 | Check | Result |
 |---|---|
-| `web` typecheck; `eslint --max-warnings 0` on `apps/web/e2e` and `playwright.config.ts`; `pnpm format:check` | clean |
-| `vitest run e2e/support src/ci-images.test.ts src/merge-workflows.test.ts` | 60 passed |
+| `pnpm typecheck`; `pnpm lint`; `pnpm format:check` | 12 of 12 tasks; clean; clean |
+| `web` unit tests | 1,759 passed, 1 skipped |
+| Part 2 of the journeys, desktop-light, fresh database | 225 passed |
+| Security suite, domain and web parts | above |
 | The 41 specs with element pictures, three projects, no retry | 470 passed, 1 failed, 2 not run. The one: `tally.spec.ts` could not see its connector, since my repeats had made 64 and the page lists 50 |
 | The same again on the same database | 461 passed, 12 failed: four journeys that find their own first run's notice, history or message beside the second's. Not a fault on a fresh database |
-| `test:security --filter`, dry run | each part runs its own suite alone |
 
 **Not verified**
-- **Part 2 alone on a fresh database**, and so whether any journey must be mended for the split. This is the reason for the stop.
-- The domain and the web suite each alone on a fresh database: until now both ran after db's. Each prepares the database itself, and the first CI run shows it.
-- The jobs themselves, gitleaks (`docker`), and the full journey set per project with pictures (the prep's, in the Linux image).
+- Part 1 of the journeys alone: its files run first today, before any of part 2's, so I ran only part 2.
+- The CI jobs themselves, gitleaks (`docker`), and the full journey set per project with pictures (the prep's, in the Linux image). `js-budget` was not run: no page changed.
 
 **A slip, mended:** commit `7a2388a08` took in a temporary `snap.ts` that compared no picture, from a check still running in the background as I edited; `1c76c30f0`, straight after, put the real one back.
 
 **Assumptions**
 - `turbo.json` gains `E2E_PART` for `test:e2e`: outside the files the brief names, but the repository's rule for a variable a task reads.
+- `apps/web/tests/orchestrator-scan.test.ts` is outside the brief's files too; the split needs it. Run twice on one database, its last test still finds the first run's project before its own, as on `main`; left alone.
 - The time limits of point 1 stay at 30, 31 and 35 minutes for the halves.
 - "Quotes accepted this month" on the same home page still turns to 0 when a month ends between the seed and the picture; the brief names the day alone.
 
