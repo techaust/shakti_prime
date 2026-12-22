@@ -1,12 +1,12 @@
 seat: 7
 max_agents: 2
-updated: 22-12-2026 20:25 UTC
+updated: 22-12-2026 21:06 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 443
-role: audit
-branch: docs/audit-sales
-run_file: docs/runs/phase7/ux-audit.md
+lane: 464
+role: build
+branch: fix/fu-sales-truth
+run_file: docs/runs/phase7/fu-sales-truth.md
 wait_for: none
-done_when: audit: sales done
-note: Your area is sales, as the brief's table of areas says. Write docs/14-reviews/2026-12-ux-audit/sales.md.
+done_when: report: fu-sales-truth early check
+note: Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them.

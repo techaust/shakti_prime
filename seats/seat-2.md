@@ -1,12 +1,12 @@
 seat: 2
 max_agents: 2
-updated: 22-12-2026 20:25 UTC
+updated: 22-12-2026 21:06 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 440
-role: audit
-branch: docs/audit-shell
-run_file: docs/runs/phase7/ux-audit.md
+lane: 470
+role: build
+branch: fix/fu-shell-search
+run_file: docs/runs/phase7/fu-shell-search.md
 wait_for: none
-done_when: audit: shell done
-note: Your area is shell, as the brief's table of areas says. Write docs/14-reviews/2026-12-ux-audit/shell.md.
+done_when: report: fu-shell-search early check
+note: Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them.
