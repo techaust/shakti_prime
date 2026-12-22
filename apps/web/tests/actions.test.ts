@@ -93,6 +93,8 @@ const {
   winOpportunity,
 } = await import('../src/actions/crm');
 const { listEntities, updateEntity } = await import('../src/actions/org');
+const { listOrders } = await import('../src/actions/orders');
+const { listQuotes } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
@@ -627,6 +629,48 @@ describe('command and query actions answer a result, never a thrown error (revie
       boards.push(...ok(board).items.map((l) => l.id));
     }
     expect(boards).toEqual(made);
+  });
+
+  it('list a team lead’s teams’ quotes and orders from All companies too', async () => {
+    const teams = [
+      { entityId: 1, teamId: await createTestTeam(1, 'sales list team 1') },
+      { entityId: 2, teamId: await createTestTeam(2, 'sales list team 2') },
+    ];
+    const quotes: string[] = [];
+    const orders: string[] = [];
+    for (const { entityId, teamId } of teams) {
+      const caller = await createTestPrincipal('tele_caller_cc', [entityId], { teamId });
+      request.principal = caller;
+      const { id: leadId } = ok(await createLead(lead(entityId)));
+      const [quote, order] = [newId(), newId()];
+      const no = `ACT/${quote.slice(-8)}`;
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                     price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state,
+                     accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
+                     created_by)
+            select ${quote}, o.entity_id, ${`${no}/Q`}, '2098-99', o.id, o.account_id,
+                   (select id from price_tiers limit 1), (select id from price_lists limit 1), 'none',
+                   '08', 'intra', now() + interval '15 days', 'accepted', 'whatsapp_reply', 0, 0, 0, 0,
+                   0, 0, 0, ${caller.id}
+              from opportunities o where o.id = ${leadId}`;
+          await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
+                     account_type, tier_id, place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst,
+                     tax_total, round_off, grand_total, created_by)
+            select ${order}, o.entity_id, ${`${no}/O`}, '2098-99', ${quote}, o.id, o.account_id, 'farm',
+                   (select id from price_tiers limit 1), '08', 'intra', 0, 0, 0, 0, 0, 0, 0, ${caller.id}
+              from opportunities o where o.id = ${leadId}`;
+        }),
+      );
+      quotes.unshift(quote);
+      orders.unshift(order);
+    }
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: teams,
+    });
+    expect(ok(await listQuotes({ limit: 50 })).items.map((q) => q.id)).toEqual(quotes);
+    expect(ok(await listOrders({ limit: 50 })).items.map((o) => o.id)).toEqual(orders);
   });
 
   it('says who may change the catalogue: the caller now, under All companies, or an Executive', async () => {

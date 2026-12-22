@@ -40,7 +40,7 @@ test.describe('as an Executive approving a list', () => {
     const start = page.getByRole('dialog');
     await start.getByRole('button', { name: 'Start list' }).click();
     await expect(start).toBeHidden();
-    await (await hydrated(page.getByRole('button', { name: 'Approve list' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Approve', exact: true }))).click();
     const approve = page.getByRole('dialog');
     await expect(
       approve.getByText(/no price on this list|Every item and kit has a price on this list/),
