@@ -4,7 +4,7 @@ The companies of the group and the details printed on their quotes and payment l
 
 ## What you can do
 
-- Change a company's name, address, GSTIN, UPI ID and bank account.
+- Change a company's name, address, phone, email, website, GSTIN, UPI ID and bank account.
 - Add its logo and letterhead, and print a proof page to check them.
 - Set the numbers each company calls and messages customers from.
 

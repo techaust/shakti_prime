@@ -1,11 +1,12 @@
 // A PM Surya Ghar gate's pack for the electricity company (J10, docs/03-roadmap-appendix/phase4.md
 // §8.3, PRD PRJ-03): one A4 PDF on the company's letterhead in four parts, each starting a new
 // page: the cover (the installer, the project, the customer and site, the connection, the system
-// supplied beside the system sized, the installed serials, the stage's documents and what is not
-// recorded yet), the single-line diagram (`sld.ts`), and, for a gate after the installation only
-// (`declaresInstalled()`), the earthing declaration and the structural declaration. Every value comes from the project's records as `app.discom_pack_for_print()` reads
-// them; a fact they lack prints "Not recorded yet" and is listed on the cover. No price, rate,
-// cost or value, and a document by its requirement's name and the day it was filed only. Light
+// supplied beside the system sized, the installed serials and the stage's
+// documents), the single-line diagram (`sld.ts`), and, for a gate after the installation only
+// (`declaresInstalled()`), the earthing declaration and the structural declaration. Every value comes
+// from the project's records as `app.discom_pack_for_print()` reads them; a fact they lack prints
+// "Not recorded yet". What is missing is listed to the office before the pack is made
+// (`paper-gaps.ts`), never on it. No price, rate, cost or value, and a document by its requirement's name and the day it was filed only. Light
 // theme, Inter embedded. Only the render worker prints it (ADR 0009).
 import { SUBSIDY_STAGES, type DiscomPackForPrint, type SubsidyGateKey } from '@shakti/contracts';
 import { companyBlock, companyCss, letterheadStrip, type CompanyPrint } from './company';
