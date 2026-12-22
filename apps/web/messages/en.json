@@ -9627,7 +9627,7 @@
         }
       },
       "cancelCount": "Cancel count",
-      "cancelFor": "Cancel the count of {hub}"
+      "cancelFor": "Cancel count: {hub}"
     }
   },
   "warranty": {

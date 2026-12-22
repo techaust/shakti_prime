@@ -64,7 +64,7 @@ test.describe('a stock count', () => {
       await page.goto('/inventory/counts?state=open');
       const list = dataGrid(page, 'Stock counts, newest first');
       const row = rowOf(list, hub.name).first();
-      const cancel = row.getByRole('button', { name: `Cancel the count of ${hub.name}` });
+      const cancel = row.getByRole('button', { name: `Cancel count: ${hub.name}` });
       await (await hydrated(cancel)).click();
       const dialog = page.getByRole('dialog', { name: 'Cancel this count' });
       await expectNoAxeViolations(page);
