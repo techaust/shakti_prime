@@ -1,7 +1,9 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import type { Database } from '@nozbe/watermelondb';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { PHOTO_MISSING } from '../auth/api';
+import type * as device from '../capture/device';
 import { t } from '../i18n';
 import type { OutboxModel, PhotoModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
@@ -39,6 +41,18 @@ jest.mock('../capture/device', () => ({
     return mockPhone.capture;
   },
 }));
+// The phone's camera and the making smaller of its picture, for the cases on the app's own camera.
+jest.mock('expo-camera', () => ({
+  useCameraPermissions: () => [{ granted: true }, () => undefined],
+  CameraView: function CameraView({ ref }: { ref: { current: unknown } }) {
+    ref.current = { takePictureAsync: () => mockPicture() };
+    return null;
+  },
+}));
+jest.mock('../uploads/compress', () => ({
+  compressPhoto: (uri: string) =>
+    Promise.resolve({ uri, contentType: 'image/jpeg', size: 90_000, sha256: 'c'.repeat(64) }),
+}));
 
 // Work typed for one job, through every way of changing job, with the real app and the real router
 // (`test/open-app.tsx`): the router keeps one copy of each job screen for every job, so nothing
@@ -49,6 +63,8 @@ const TEST_MS = 60_000;
 const HERE = { lat: 26.5012, lng: 74.8503, accuracyM: 9 };
 let n = 0;
 let mockPhone: { api: unknown; database: Database; capture: ReturnType<typeof fakeCapture> };
+/** The picture the phone's camera hands back. */
+let mockPicture: () => Promise<unknown>;
 /** Where the phone is and what its clock says; the test moves both. */
 let where: { position: typeof HERE; now: Date };
 
@@ -323,6 +339,8 @@ describe('two jobs, one phone', () => {
       await screen.findByText(t('material.challan', { number: 'CH/0002' }));
       await press(t('material.recordArrival'));
       await press('shutter');
+      await screen.findByText(t('material.photoTaken'));
+      await press(t('material.recordArrival'));
       expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
       expect((await inputs('inventory.dispatch.arrive')).map((s) => s.projectId)).toEqual([b.id]);
     },
@@ -406,7 +424,7 @@ describe("a job's work", () => {
       );
       const atArrival = move(3);
       await press('shutter');
-      expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
+      expect(await screen.findByText(t('material.photoTaken'))).toBeTruthy();
       expect(await taken('arrival_photo')).toEqual([atArrival]);
 
       await fromToday(a, WORK[3] ?? '');
@@ -416,6 +434,149 @@ describe("a job's work", () => {
       await press(t('signature.accept'));
       expect(await screen.findByText(t('signature.earlier'))).toBeTruthy();
       expect(await taken('signature')).toEqual([atHandover]);
+    },
+    TEST_MS,
+  );
+});
+
+/** The three screens that take a photo of the job, by its purpose, up to the open camera. */
+const CAMERAS: Record<string, (job: Job) => Promise<void>> = {
+  survey_photo: async (job) => {
+    await fromToday(job, WORK[0] ?? '');
+    await fireEvent.changeText(await screen.findByLabelText(t('survey.fields.staticLevelM')), '9');
+    await press(t('survey.save'));
+    await fireEvent.press(await screen.findByRole('button', { name: t('survey.takePhoto') }));
+  },
+  qc_photo: async (job) => {
+    await fromToday(job, WORK[1] ?? '');
+    await fireEvent.press(await screen.findByRole('button', { name: t('checklist.takePhoto') }));
+  },
+  arrival_photo: async (job) => {
+    await fromToday(job, WORK[2] ?? '');
+    await fireEvent.press(await screen.findByRole('button', { name: t('material.recordArrival') }));
+  },
+};
+/** What each screen's list of photos says with one taken, and the button that removes it. */
+const TAKEN: Record<string, { says: string; remove: string }> = {
+  survey_photo: { says: t('survey.photoWaiting', { number: 1 }), remove: t('survey.remove') },
+  qc_photo: { says: t('checklist.photos', { count: 1 }), remove: t('photos.remove') },
+  arrival_photo: { says: t('material.photoTaken'), remove: t('photos.remove') },
+};
+
+describe("a photo of a job, taken with the app's own camera", () => {
+  const PICTURE = { uri: 'file:///camera/1.jpg', width: 4000, height: 3000 };
+  const photos = async () =>
+    (await mockPhone.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch()).filter(
+      (p) => p.lastReason !== PHOTO_MISSING,
+    );
+  /** The job's phone, whose place is asked for and not found until `found` says so. */
+  async function indoors() {
+    const opened = await twoJobs();
+    opened.office.setOnline(false);
+    const real = (jest.requireActual('../capture/device') as typeof device).deviceCapture;
+    const waiting = new Set<(place: typeof HERE | undefined) => void>();
+    Object.assign(mockPhone.capture, { Camera: real.Camera });
+    mockPhone.capture.position = () => new Promise((resolve) => waiting.add(resolve));
+    mockPicture = () => Promise.resolve(PICTURE);
+    const found = (place: typeof HERE | undefined) =>
+      act(() => {
+        for (const resolve of waiting) resolve(place);
+        waiting.clear();
+      });
+    return { ...opened, found };
+  }
+
+  for (const purpose of Object.keys(CAMERAS)) {
+    it(
+      `leaves nothing when it is given up before the shutter: ${purpose}`,
+      async () => {
+        const { a, phone, found } = await indoors();
+        await CAMERAS[purpose]?.(a);
+        const before = (await outbox()).length;
+        await press(t('capture.cancel'));
+        expect(screen.queryByRole('button', { name: t('capture.shoot') })).toBeNull();
+        await CAMERAS[purpose]?.(a);
+        await phone.phoneBack();
+        expect(await screen.findByRole('header', { name: a.no })).toBeTruthy();
+        await found(HERE);
+        expect(await photos()).toEqual([]);
+        expect(await outbox()).toHaveLength(purpose === 'survey_photo' ? before + 1 : before);
+        expect(await inputs('projects.survey.photo.add')).toEqual([]);
+      },
+      TEST_MS,
+    );
+
+    it(
+      `is on the phone at the shutter, whatever comes of its place, and can be removed: ${purpose}`,
+      async () => {
+        const { a, phone, found } = await indoors();
+        let develop: (picture: typeof PICTURE) => void = () => undefined;
+        mockPicture = () =>
+          new Promise((resolve) => {
+            develop = resolve;
+          });
+        await CAMERAS[purpose]?.(a);
+        await press(t('capture.shoot'));
+        // Cancel is off for the moment the picture is kept, so it never says "nothing" of a photo.
+        const cancel = screen.getByRole('button', { name: t('capture.cancel') });
+        expect(cancel.props.accessibilityState).toMatchObject({ disabled: true });
+        await fireEvent.press(cancel);
+        // The phone's own Back meanwhile: the photo is still kept, under its job.
+        await phone.phoneBack();
+        await act(() => {
+          develop(PICTURE);
+        });
+        await waitFor(async () => {
+          expect((await photos()).map((p) => [p.purpose, p.position])).toEqual([[purpose, null]]);
+        });
+        const work = WORK[Object.keys(CAMERAS).indexOf(purpose)] ?? '';
+        await fireEvent.press(await screen.findByRole('button', { name: work }));
+        expect(await screen.findByText(TAKEN[purpose]?.says ?? '')).toBeTruthy();
+        expect(await inputs('inventory.dispatch.arrive')).toEqual([]);
+        // The place comes later, and joins the photo.
+        await found(HERE);
+        await waitFor(async () => {
+          expect((await photos()).map((p) => p.position)).toEqual([HERE]);
+        });
+        await press(TAKEN[purpose]?.remove ?? '');
+        await waitFor(() => {
+          expect(screen.queryByText(TAKEN[purpose]?.says ?? '')).toBeNull();
+        });
+        if (purpose === 'survey_photo') {
+          expect(await inputs('projects.survey.photo.remove')).toHaveLength(1);
+        } else {
+          await waitFor(async () => {
+            expect(await photos()).toEqual([]);
+          });
+          expect((await outbox()).filter((r) => r.photos.length > 0)).toEqual([]);
+        }
+      },
+      TEST_MS,
+    );
+  }
+
+  it(
+    'goes to the office with the place found after it was taken, and ahead of the survey',
+    async () => {
+      const { a, office, phone, found } = await indoors();
+      office.setOnline(true);
+      await CAMERAS.survey_photo?.(a);
+      await press(t('capture.shoot'));
+      await screen.findByText(TAKEN.survey_photo?.says ?? '');
+      // Everything the phone does while it looks: the uploader at the shutter, Send photos now.
+      await act(() => {
+        router.navigate('/settings');
+      });
+      await fireEvent.press(await screen.findByRole('button', { name: t('uploads.sendNow') }));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(office.uploads.size).toBe(0);
+      await found(HERE);
+      await waitFor(() => {
+        expect([...office.uploads.values()].map((u) => u.photo.capture)).toEqual([
+          expect.objectContaining(HERE),
+        ]);
+      });
+      await phone.today();
     },
     TEST_MS,
   );

@@ -186,7 +186,7 @@ function JobSurvey({ projectId, onBack, capture = deviceCapture }: SurveyProps) 
               projectId,
               surveyId,
               photo,
-              position: await place.here(),
+              position: place.here,
               at,
               sitePhoto,
             });

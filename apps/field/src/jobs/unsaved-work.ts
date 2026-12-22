@@ -30,7 +30,8 @@ export async function unsavedWork(engine: SyncEngine): Promise<string[]> {
       );
       const title = typeof step?.record.title === 'string' ? step.record.title : null;
       names.push(ofJob(t('checklist.title', { step: stepName({ key: stepKey, title }) })));
-    } else if (form === 'signature') names.push(ofJob(t('signature.title')));
+    } else if (form === 'arrival') names.push(ofJob(t('material.title')));
+    else if (form === 'signature') names.push(ofJob(t('signature.title')));
     else names.push(ofJob(t('survey.title')));
   }
   return names;

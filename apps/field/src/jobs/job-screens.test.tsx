@@ -333,6 +333,10 @@ describe('the Material screen', () => {
       // No position: the photo is still kept, with its time, and the screen says so.
       expect(screen.getByText(t('photos.noPosition'))).toBeTruthy();
       await fireEvent.press(screen.getByRole('button', { name: 'shutter' }));
+      // The photo is kept, and nothing is recorded until the person says so.
+      expect(await screen.findByText(t('material.photoTaken'))).toBeTruthy();
+      expect(await outbox(engine)).toEqual([]);
+      await fireEvent.press(screen.getByRole('button', { name: t('material.recordArrival') }));
       expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
       const [row] = await outbox(engine);
       expect([row?.name, row?.recordId]).toEqual(['inventory.dispatch.arrive', job.dispatchId]);

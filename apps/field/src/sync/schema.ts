@@ -129,6 +129,14 @@ export const PHOTO_ACCURACY_COLUMN = {
 } as const;
 
 /**
+ * Why a photo just kept is not sent yet (`last_reason`): its place is still being found, and the
+ * office takes a photo's place with the photo only. The upload waits this long at most (the phone
+ * looks for 15 seconds, `capture/device.tsx`), so an app closed meanwhile sends it with none.
+ */
+export const AWAITING_PLACE = 'awaiting_place';
+export const PLACE_WAIT_MS = 60_000;
+
+/**
  * F5: a photo's place in the uploader's queue, so an upload resumes after the app is closed or
  * killed: the key `/files/presign` is called with (the photo's own id until a new file is begun),
  * when the address it answered ends, how many tries failed, when the next may start, why the last

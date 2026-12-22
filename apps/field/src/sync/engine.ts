@@ -16,7 +16,7 @@ import { PHOTO_MISSING, type ApiResult } from '../auth/api';
 import { forgetDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
-import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from './schema';
+import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
 import { separateSurveyIds } from './survey-ids';
 import { uuidv7 } from './uuid';
 
@@ -234,6 +234,8 @@ export interface NewPhoto {
   accuracyM?: number;
   /** F3: the file is already the app's own (a drawn signature), so it is not copied again. */
   kept?: boolean;
+  /** Its place is still being found: `placePhoto` adds it, and the uploader waits for that. */
+  placeComing?: boolean;
 }
 
 export type SyncOutcome =
@@ -308,7 +310,7 @@ export interface EngineOptions {
   files?: PhotoFiles;
   /** F5: true while the update gate is on; `enqueue()` and `addPhoto()` then refuse. */
   blocked?: () => boolean;
-  /** F5: a photo was kept, with its local id; the uploader starts on it at once. */
+  /** F5: a photo was kept, placed or removed, with its local id; the uploader looks again. */
   onPhotoKept?: (photoId: string) => void;
   /**
    * G4: the person's photos waiting in F5's uploader queue, and when the oldest was taken (ISO
@@ -762,10 +764,52 @@ export function createSyncEngine(
           if (photo.lat !== undefined) row._setRaw('lat', photo.lat);
           if (photo.lng !== undefined) row._setRaw('lng', photo.lng);
           if (photo.accuracyM !== undefined) row._setRaw('accuracy_m', photo.accuracyM);
+          if (photo.placeComing === true) {
+            row._setRaw('last_reason', AWAITING_PLACE);
+            row._setRaw('next_try_at', now() + PLACE_WAIT_MS);
+          }
         });
       });
       options.onPhotoKept?.(id);
       return id;
+    },
+
+    /**
+     * The place of a photo kept while it was being found, or none: the photo can be sent. A photo
+     * no longer waiting for it (removed, or already on its way) stays as it is.
+     */
+    async placePhoto(
+      photoId: string,
+      place: Pick<NewPhoto, 'lat' | 'lng' | 'accuracyM'>,
+    ): Promise<void> {
+      const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
+      if (photo?.lastReason !== AWAITING_PLACE || photo.uploadFileId !== null) return;
+      await database.write(() =>
+        photo.update((row) => {
+          if (place.lat !== undefined) row._setRaw('lat', place.lat);
+          if (place.lng !== undefined) row._setRaw('lng', place.lng);
+          if (place.accuracyM !== undefined) row._setRaw('accuracy_m', place.accuracyM);
+          row._setRaw('last_reason', null);
+          row._setRaw('next_try_at', null);
+        }),
+      );
+      options.onPhotoKept?.(photoId);
+    },
+
+    /**
+     * Takes off the phone a photo that no command names: its file goes, and what is left of it is
+     * a photo the phone no longer has, which the uploader never sends.
+     */
+    async removePhoto(photoId: string): Promise<void> {
+      const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
+      if (photo === undefined) return;
+      await database.write(() =>
+        photo.update((row) => {
+          row._setRaw('last_reason', PHOTO_MISSING);
+        }),
+      );
+      options.files?.drop(photo.uri);
+      options.onPhotoKept?.(photoId);
     },
 
     /** F4: the person's commands still waiting to be sent, oldest first, for the screens. */

@@ -69,7 +69,13 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
           })();
         }}
       />
-      <Button variant="secondary" label={t('capture.cancel')} onPress={onCancel} />
+      {/* Off while a photo is being kept: it is there to be removed once it is. */}
+      <Button
+        variant="secondary"
+        label={t('capture.cancel')}
+        pending={pending}
+        onPress={onCancel}
+      />
     </View>
   );
 }

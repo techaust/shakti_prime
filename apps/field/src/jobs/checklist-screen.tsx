@@ -97,7 +97,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
               purpose: 'qc_photo',
               entityId: project.entityId,
               photo,
-              position: await place.here(),
+              position: place.here,
               at,
             });
             draft.change((now) => {
@@ -114,6 +114,15 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
       </Screen>
     );
   }
+
+  const removePhoto = (key: string, id: string) => {
+    draft.change((now) => {
+      const { [key]: taken, ...others } = now.answers;
+      const photos = Array.isArray(taken) ? taken.filter((photo) => photo !== id) : [];
+      return { ...now, answers: photos.length === 0 ? others : { ...others, [key]: photos } };
+    });
+    void engine.removePhoto(id);
+  };
 
   const send = () => {
     const out: { key: string; value: ChecklistAnswer }[] = [];
@@ -209,7 +218,18 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
                   <Body muted>{t('checklist.photos', { count })}</Body>
                   {/* F5: where each photo stands. */}
                   {Array.isArray(taken)
-                    ? taken.map((id) => <PhotoState key={id} photoId={id} />)
+                    ? taken.map((id) => (
+                        <View key={id} className="gap-2">
+                          <PhotoState photoId={id} />
+                          <Button
+                            variant="secondary"
+                            label={t('photos.remove')}
+                            onPress={() => {
+                              removePhoto(item.key, id);
+                            }}
+                          />
+                        </View>
+                      ))
                     : null}
                   {count < PHOTOS_PER_ITEM ? (
                     <Button

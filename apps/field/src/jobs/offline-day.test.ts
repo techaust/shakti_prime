@@ -216,9 +216,13 @@ describe("an engineer's day with no signal (FLD-01)", () => {
       entityId: 2,
       projectId: j.projectId,
       dispatchId: j.dispatchId,
-      photo: photo('arrival'),
-      position: undefined,
-      at: at(),
+      photoId: await keepFieldPhoto(engine, {
+        purpose: 'arrival_photo',
+        entityId: 2,
+        photo: photo('arrival'),
+        position: undefined,
+        at: at(),
+      }),
     });
     await recordSignature(engine, files, {
       entityId: 2,
@@ -531,9 +535,13 @@ describe('a photo the office’s checks refused', () => {
       entityId: 2,
       projectId: j.projectId,
       dispatchId: j.dispatchId,
-      photo: photo('arrival'),
-      position: HERE,
-      at: new Date(office.now()).toISOString(),
+      photoId: await keepFieldPhoto(engine, {
+        purpose: 'arrival_photo',
+        entityId: 2,
+        photo: photo('arrival'),
+        position: HERE,
+        at: new Date(office.now()).toISOString(),
+      }),
     });
     office.setOnline(true);
     // The upload completes at the office, but its answer is lost; the checks then refuse the file.
@@ -560,9 +568,13 @@ describe('a photo the office’s checks refused', () => {
       entityId: 2,
       projectId: j.projectId,
       dispatchId: j.dispatchId,
-      photo: photo('arrival'),
-      position: HERE,
-      at: new Date(office.now()).toISOString(),
+      photoId: await keepFieldPhoto(engine, {
+        purpose: 'arrival_photo',
+        entityId: 2,
+        photo: photo('arrival'),
+        position: HERE,
+        at: new Date(office.now()).toISOString(),
+      }),
     });
     office.setOnline(true);
     office.loseNextComplete();

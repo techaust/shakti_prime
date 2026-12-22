@@ -438,6 +438,7 @@
     "serials": "Serial numbers: {serials}",
     "recordArrival": "Record arrival",
     "arrivalIntro": "Take a photo of the material at the site.",
+    "photoTaken": "Photo taken. Press Record arrival to tell the office, or remove the photo if it is of another delivery.",
     "units": {
       "nos": "nos",
       "set": "sets",
@@ -463,7 +464,8 @@
   },
   "photos": {
     "noPosition": "No position: location was off or not found. The photo is kept with its time.",
-    "position": "Taken here: {lat}, {lng}"
+    "position": "Taken here: {lat}, {lng}",
+    "remove": "Remove this photo"
   },
   "uploads": {
     "heading": "Photos",
