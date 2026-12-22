@@ -66,7 +66,7 @@ Points 1 and 3: schema, two migrations, contracts, commands, the render worker's
 - `DispatchSheetDto.packages` carries each package's `id`, for the button to come.
 - The privacy register lists `label_sheet` as kept with its dispatch, since a package's label names the customer.
 
-**Tests added:** 14 cases: `update-entity.test.ts` in the domain (3: denied and wrong company, bad values, recorded and cleared) and in contracts (3); `dispatch.test.ts` (4: package labels of a delivery, a transfer and a collection, refusals, reprint); `label-render.test.ts` (1, through the worker); `templates.test.ts` (2); `labels.test.ts` (1); `job.test.ts` (1, which replaces the package half of an old refusal). Five existing tests asserted that package labels are refused or lacked the new fields, and now say what is true.
+**Tests added:** 15 cases: `update-entity.test.ts` in the domain (3: denied and wrong company, bad values, recorded and cleared) and in contracts (3); `dispatch.test.ts` (4: package labels of a delivery, a transfer and a collection, refusals, reprint); `label-render.test.ts` (1, through the worker); `templates.test.ts` (2); `labels.test.ts` (1); `job.test.ts` (1, which replaces the package half of an old refusal). Five existing tests asserted that package labels are refused or lacked the new fields, and now say what is true.
 
 **Checks**
 
