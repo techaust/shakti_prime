@@ -1335,22 +1335,19 @@ describe('every Phase 5 definer answers only those its rule names (point 3)', ()
     },
   );
 
-  /** Writers whose row is of no company, so they change no record of company 1's: the reason. */
-  const OF_NO_COMPANY: Readonly<Record<string, string>> = {
-    'app.tally_connector_register(uuid,text,jsonb,text)':
-      'makes a new connector, which serves no company until one is mapped to it',
-    'app.tally_heartbeat_write(text,text,integer,integer,jsonb)':
-      'writes only the calling connector’s own heartbeat',
-    'app.tally_release_publish(uuid,text,text,text,text)':
-      'publishes a new release, which names no company',
-  };
+  /**
+   * The one writer the case below leaves out, on a written rule: `app.tally_heartbeat_write()`
+   * "writes only the caller's own connector row and the companies mapped to it" (docs/05-database.md
+   * §4.1), so the connector itself may report from a call for any of its companies.
+   */
+  const OWN_ROW_ONLY = 'app.tally_heartbeat_write(text,text,integer,integer,jsonb)';
 
   it('refuses or answers nothing to anyone acting only in company 2, for company 1’s records', async () => {
     const found: unknown[] = [];
     for (const who of [owner('accounts', 2), owner('executive', 2), connectorIn(2)]) {
       for (const shape of shapes) {
         if (PHASE5_FUNCTIONS[shape.fn]?.caller !== undefined) continue;
-        if (shape.fn in OF_NO_COMPANY) continue;
+        if (shape.fn === OWN_ROW_ONLY) continue;
         for (const pool of poolsOf(shape.fn)) {
           const outcome = await call(shape, who, pool);
           if (!refusedOrNothing(outcome)) {
