@@ -5,9 +5,9 @@
 | Branch | `fix/fu-hr-leave` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built on Opus 5.6 at high, seat 19 (lane 456) |
-| State | early check reported |
-| Next step | the lead reads the early check; then a lane for point 1 (the screen) |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456) and screen (lane 496) built on Opus 5.6 at high, seat 19 |
+| State | built; the full security suite waits for a fresh database |
+| Next step | the lead replaces the slot's database; then `pnpm test:security` in full, and `done` |
 
 ## Brief
 HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -93,5 +93,39 @@ Opus 5.6 at high. Skill loaded: `add-command`. Stopped at the early check: point
 - A sign-in given to a person after their leave was approved does not add the time away for that leave.
 - The guard still refuses every removal by the platform. The slice that cancels approved leave has to widen it.
 - At the merge: 0414 and 0415 are renumbered here and in DATABASE, and `app.platform_only_permissions()` and `app.unavailability_guard()` are checked against `main`'s latest.
+
+### Screen built, 22-12-2026 (VM clock), seat 19, lane 496
+Opus 5.6 at high. No skill loaded in this lane. Not `done` yet: the journeys ran first, as asked, and the rows they seed make three older security-suite cases fail. The suite needs a fresh database.
+
+**Built (point 1):**
+- **Ask for leave** on a person's page (`apps/web/src/components/hr/person-screen.tsx`), for a person still on the staff. It shows by `hr.employee.write` for every company, the permission `hr.leave.request` checks for someone else's leave.
+- `apps/web/src/components/hr/leave-request-form.tsx`: the fields and the sending, taken out of `leave-screen.tsx` and used by both. The person's page loads the dialog only when it is opened.
+- `EmployeeSheetDto.leaveTypes`: the leave types in use for the person's company. The balances could not serve, since they also hold archived types, which the command refuses. No new query.
+- Copy: the button and the dialog's heading and sentence. The note's helper on HR › Leave now reads "The approver sees it", since the form is shared. `askLeave` joined the button keys of the copy lint.
+- Phase 5 design §5, the Screens line. The holidays, offices and people screens are unchanged.
+
+**A person who works in two companies and takes leave in one:** the other company's board knows, and the design settles it, so nothing changed.
+- The design: `app.schedule_busy()` answers a person's time away in every company, with its time and company and never its kind (DATABASE §4.1, SECURITY §3.2).
+- A new test proves it for approved leave. The other company's board shows the person away, a visit planned there clashes without a reason, and its own Unavailability list does not hold the row.
+- **For the owner, left open by the design:** the staff record is per company, so leave in one company is not leave in the other. The other company's manager is not asked, and its attendance and salary sheet do not count those days as leave. Should leave in one company count in both?
+
+**Tests added (6):** 3 in the new `person-screen.test.tsx`; 1 in `packages/domain/tests/queries/hr.test.ts` (an archived type is not offered); 1 in `packages/domain/tests/commands/schedule.test.ts` (the two companies); 1 journey in `apps/web/e2e/hr.spec.ts`: HR asks for a person with no sign-in, their manager approves, HR sees it approved, and the manager has no such button. The seed gained that person, on company 1's staff.
+
+**Checks run (Postgres on 54331):**
+- `pnpm typecheck` 12 of 12, whole-repository `pnpm lint`, `pnpm copy-lint`: clean. `pnpm format:check`: clean alone; an earlier run beside the typecheck stopped on that task's temporary files.
+- Unit tests: 12 of 12 tasks; contracts 377, db 209, domain 4252 passed; web 1750 passed, 1 skipped.
+- `pnpm build` passed; `js-budget`: every page within its budget (137), `/hr/people/[id]` 246.1 of 247 kB. No limit raised.
+- **Journeys, pictures compared** (`hr.spec.ts`): 28 passed, 6 failed. The failures are `hr-people` and `hr-shifts` in the three projects. In `hr-people` only the letters' edges differ: this VM is not the Linux image the baselines come from. `hr-shifts` differs on its first try too, and each failed try left a shift behind, which made the later pictures longer.
+- **Journeys, pictures not compared** (`--ignore-snapshots`; `hr`, `attendance`, `salary-sheet`, `help`): 75 passed, 4 skipped (`help`'s own per-project skips). This ran the steps after those pictures.
+- **Security suite, on the database the journeys had seeded:** db 3557 passed, 1 failed; domain 2751 passed, 2 failed; web 752 passed, 3 skipped. This lane's own tests are among the passed.
+  - `alert-counts.test.ts`: `agent_configs_scope_unique`. The journeys' seed holds a Co-pilot row for company 3, which the case inserts itself.
+  - `attendance-review.test.ts`, two cases: 06-10-2026 is a holiday. The row is "Salary sheet journeys holiday" in company 2, from `e2e/setup/salary-sheet.ts`.
+  - I read both rows in the database and removed nothing.
+- `check-doc-links.py`: the one finding of the early check, this file's `ORPHAN`.
+- `EXPLAIN (ANALYZE)`: none; no list or search was added.
+
+**For the lead:**
+- The new picture `leave-ask-for-person-dialog` has no baseline yet (three projects).
+- The person who asks may also decide, when they hold `hr.leave.approve`: only a person's own leave is barred. So HR can ask for someone and approve it. It was so before; the button makes it easier.
 
 ## Review
