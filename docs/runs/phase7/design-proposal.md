@@ -59,7 +59,6 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 
 ## Report
 
-<<<<<<< HEAD
 ### field (23-12-2026, seat 18, a cloud session)
 **Drawn:** `pages/field.js` and `pages/field.css`, 12 pages in the Page list and 26 more that the buttons open. On a desktop a page shows two or three phones side by side (the screen, then the same screen a moment later or on another job); in Phone only the first shows. The pages: Today, a job, the survey, a checklist, material, the signature, Check in, Claims, no signal, changes to check, Settings, opening the app. Material, Settings and opening the app are beyond the lane's list: the bar and the job link to them, and the audit names a fault in each.
 
@@ -84,7 +83,6 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - Home has one axe finding in light and dark (`landmark-unique`, the side menu) and one in Phone (`scrollable-region-focusable`, the day line).
 
 **Not done:** the rules of the skill `web-design-guidelines` were not fetched, because they are on a site a builder may not reach; WCAG 2.2 AA and the design system were used.
-=======
 ### `homes`: 23-12-2026, drawn on a seat (lane 475, seat 3)
 **Drawn** in `pages/homes.js` and `pages/homes.css`: `HOME.G`, `.T`, `.L`, `.S`, `.I`, `.P`, `.F`, `.A` and `.H`, shown by Home for each role, and each a page of its own in the Page list (`homeg` to `homeh`). Two more pages: `homequiet` (little waits, no target set) and `homepartly` (one part failed, one loading).
 
@@ -111,4 +109,3 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 **Checks:** 11 pages, each at 1360 px light and dark and as a phone light and dark (44 pictures, looked at and mended): no console error, nothing past the phone's edge, no target under 44 px on a phone, one main button a page. axe over WCAG 2.0 to 2.2 A and AA: no violation in the 44; its best-practice rules name only the two shell points above. All 16 pages of the drawing opened from the Page list with no console error, Home opened as all 11 roles, and the links to the walk-in form and the order followed. The outside rules of the `web-design-guidelines` skill were not read (their page is outside the sites a slice may reach); `dataviz` was loaded for the bars.
 
 **For the lead:** `pnpm lint` reads this folder (docs are left out of Prettier only) and fails on it: 218 errors here, 104 of them in `app.js`, `icons.js`, `home.js`, `sales.js` and `settings.js`, nearly all `no-undef`, because the pages share their helpers as plain scripts. The 114 of `homes.js` are all `no-undef`. The branch needs the folder named in `eslint.config.mjs` before its pull request; that file is a checks file, so no lane touched it.
->>>>>>> origin/design/homes
