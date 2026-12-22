@@ -455,3 +455,73 @@ export const SlotSuggestionsDto = z
   })
   .strict();
 export type SlotSuggestionsDto = z.infer<typeof SlotSuggestionsDto>;
+
+/**
+ * A project's visits, for its page: what Book a visit is for next, and the visits not cancelled.
+ * Read by whoever reads the project; a person on it alone reads the visits row security lets them.
+ */
+export const ProjectVisitsInput = z
+  .object({ entityId: EntityIdSchema, projectId: IdSchema })
+  .strict();
+export type ProjectVisitsInput = z.input<typeof ProjectVisitsInput>;
+
+export const ProjectVisitDto = z
+  .object({
+    id: IdSchema,
+    subsidyStage: SubsidyVisitStageSchema.nullable(),
+    /** The step's key, or the stage's (`subsidyStage`). */
+    stepKey: z.string(),
+    stepTitle: z.string().nullable(),
+    /** The engineer's or the crew's name; null when the caller does not read it. */
+    who: z.string().nullable(),
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    state: z.enum(['proposed', 'confirmed', 'done']),
+  })
+  .strict();
+export type ProjectVisitDto = z.infer<typeof ProjectVisitDto>;
+
+export const ProjectVisitsDto = z
+  .object({
+    projectId: IdSchema,
+    projectNo: z.string(),
+    /**
+     * What a visit booked now is for: the first open step, or, for a PM Surya Ghar project, its
+     * stage or the next one with work at the site. Null when the project is not in progress or
+     * nothing is left to visit it for. A step already visited is still named: it can be visited again.
+     */
+    next: z
+      .object({
+        milestoneId: IdSchema.nullable(),
+        subsidyStage: SubsidyVisitStageSchema.nullable(),
+        stepKey: z.string(),
+        stepTitle: z.string().nullable(),
+      })
+      .strict()
+      .nullable(),
+    /** The visits proposed or booked, soonest first. */
+    open: z.array(ProjectVisitDto),
+    /** The newest visit recorded as done. */
+    lastDone: ProjectVisitDto.nullable(),
+  })
+  .strict();
+export type ProjectVisitsDto = z.infer<typeof ProjectVisitsDto>;
+
+/**
+ * The customer's main number, for a visit's details: null for a caller who does not read the
+ * project's customer (`crm.account.read`), and `phone` null when no number is saved.
+ */
+export const VisitContactDto = z
+  .object({
+    phone: z
+      .object({
+        e164: z.string(),
+        /** False for a number on the do-not-disturb list, or a customer who asked for no calls. */
+        mayCall: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+  .nullable();
+export type VisitContactDto = z.infer<typeof VisitContactDto>;

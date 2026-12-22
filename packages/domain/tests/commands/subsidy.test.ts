@@ -62,6 +62,7 @@ import {
 } from '../../src/commands/projects/subsidy-gates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readProject } from '../../src/queries/projects/project-dto';
+import { projectVisits } from '../../src/queries/projects/project-visits';
 import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
 import {
   getSubsidyFlow,
@@ -1106,6 +1107,63 @@ describe('visits to a PM Surya Ghar project, which has stages in place of steps'
       code: 'conflict',
       reason: 'slot_project_not_active',
     });
+  });
+
+  it('its page books a visit for its stage, a second one too, or for the next stage with work at the site', async () => {
+    const projectId = await drafted(await makeOrder());
+    const surveyor = await newEngineer();
+    const page = () =>
+      asPrincipal(manager, (context) => projectVisits(context, { entityId: E, projectId }));
+    const survey = {
+      milestoneId: null,
+      subsidyStage: 'survey',
+      stepKey: 'survey',
+      stepTitle: null,
+    } as const;
+    expect(await page()).toMatchObject({ next: survey, open: [], lastDone: null });
+
+    const booked = await run<ScheduleSlotDto>(
+      manager,
+      bookVisit,
+      visit(projectId, surveyor.id, 'survey'),
+    );
+    // The queue holds it no longer; its page says who comes, and still books the same stage.
+    expect(await waiting(projectId)).toEqual([]);
+    const one = await page();
+    expect(one.next).toEqual(survey);
+    expect(one.open).toEqual([
+      {
+        id: booked.id,
+        subsidyStage: 'survey',
+        stepKey: 'survey',
+        stepTitle: null,
+        who: 'subsidy visit engineer',
+        startsAt: at('10:00'),
+        endsAt: at('12:00'),
+        state: 'confirmed',
+      },
+    ]);
+    const { next } = one;
+    const second = await run<ScheduleSlotDto>(manager, proposeSlot, {
+      ...visit(projectId, surveyor.id, next?.subsidyStage ?? null, '14:00', '15:00'),
+      milestoneId: next?.milestoneId ?? null,
+    });
+    expect((await page()).open.map((v) => [v.id, v.state])).toEqual([
+      [booked.id, 'confirmed'],
+      [second.id, 'proposed'],
+    ]);
+
+    for (const [stage, books] of [
+      ['feasibility', 'installation'],
+      ['qc', 'qc'],
+      ['net_metering', 'net_metering'],
+      ['dbt_tracking', undefined],
+    ] as const) {
+      await stageAt(projectId, stage);
+      expect({ stage, books: (await page()).next?.subsidyStage }).toEqual({ stage, books });
+    }
+    await run(manager, cancelSubsidy, { entityId: E, projectId, reason: 'subsidy suite' });
+    expect((await page()).next).toBeNull();
   });
 
   it('is refused to an engineer and for a request of another company, whose queue never shows it', async () => {

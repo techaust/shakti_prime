@@ -59,6 +59,12 @@ export function scheduleHref(state: BoardState): Route {
   return `/projects/schedule?${q.toString()}` as Route;
 }
 
+/** The queue of a project's company with Book a visit open for the project, from its page. */
+export function bookVisitHref(entityId: number, projectId: string): Route {
+  const q = new URLSearchParams({ company: String(entityId), tab: 'queue', project: projectId });
+  return `/projects/schedule?${q.toString()}` as Route;
+}
+
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
 export function isDay(value: string | undefined): value is string {
   if (value === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

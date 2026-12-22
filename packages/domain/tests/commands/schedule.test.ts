@@ -40,6 +40,7 @@ import {
   removeUnavailability,
 } from '../../src/commands/projects/schedule-unavailability';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { projectVisits, visitContact } from '../../src/queries/projects/project-visits';
 import {
   checkScheduleVisit,
   listCrews,
@@ -101,6 +102,9 @@ async function removeRows(): Promise<void> {
       // J3: the papers filed for the customers whose survey step is completed (fileRequiredDocuments).
       await tx`delete from documents where account_id::text like ${`${P}%`}`;
       await tx`delete from files where account_id::text like ${`${P}%`}`;
+      await tx`delete from account_contacts where account_id::text like ${`${P}%`}`;
+      await tx`delete from contact_phones where contact_id::text like ${`${P}%`}`;
+      await tx`delete from contacts where id::text like ${`${P}%`}`;
       await tx`delete from account_entities where account_id::text like ${`${P}%`}`;
       await tx`delete from accounts where id::text like ${`${P}%`}`;
       await tx`delete from price_lists where id::text like ${`${P}%`}`;
@@ -1205,5 +1209,136 @@ describe('the clash names the other visit’s project (second fix round)', () =>
     expect(checked.conflicts).toEqual([
       expect.objectContaining({ slotId: booked.id, projectNo: project?.project_no }),
     ]);
+  });
+});
+
+describe('a project’s own visits', () => {
+  const visitsOf = (who: Principal, project: ProjectFacts, entityId = E) =>
+    asPrincipal(who, (context) =>
+      projectVisits(context, { entityId, projectId: project.projectId }),
+    );
+  const missing = { code: 'not_found', details: { reason: 'project_missing' } };
+
+  it('its page says who comes and when, and books a visit for its current step', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const step = { milestoneId: project.stepId, subsidyStage: null, stepKey: 'survey' };
+    expect(await visitsOf(manager, project)).toMatchObject({
+      projectId: project.projectId,
+      next: step,
+      open: [],
+      lastDone: null,
+    });
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const who = 'schedule suite field_engineer';
+    expect((await visitsOf(manager, project)).open).toEqual([
+      expect.objectContaining({ id: slot.id, state: 'proposed', who, stepKey: 'survey' }),
+    ]);
+    await run(manager, confirmSlot, { entityId: E, slotId: slot.id });
+    // The engineer on it reads it on the project's page too.
+    expect((await visitsOf(engineer, project)).open).toEqual([
+      expect.objectContaining({ id: slot.id, state: 'confirmed', startsAt: at('10:00'), who }),
+    ]);
+
+    // Recorded as done, it is the last visit; the step can still be visited again.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set starts_at = now() - interval '1 hour', ends_at = now()
+                  where id = ${slot.id}`;
+      }),
+    );
+    await run(manager, doneSlot, { entityId: E, slotId: slot.id });
+    expect(await visitsOf(manager, project)).toMatchObject({
+      next: step,
+      open: [],
+      lastDone: { id: slot.id, state: 'done', who },
+    });
+  });
+
+  it('a cancelled visit is not shown, and a project on hold books none', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '12:00', '13:00'),
+    );
+    await run(manager, cancelSlot, { entityId: E, slotId: slot.id, reason: 'schedule suite' });
+    await run(manager, holdProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'schedule suite',
+    });
+    expect(await visitsOf(manager, project)).toMatchObject({
+      next: null,
+      open: [],
+      lastDone: null,
+    });
+  });
+
+  it('are not found by an engineer who is not on it or by another company, and refused without projects.read', async () => {
+    const project = await makeProject();
+    await expect(visitsOf(await person('field_engineer'), project)).rejects.toMatchObject(missing);
+    await expect(visitsOf(otherManager, project, OTHER)).rejects.toMatchObject(missing);
+    await expect(visitsOf(otherManager, project)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(visitsOf(principalFor('hr_admin', [E]), project)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+  });
+
+  it('the customer’s number is for a person who books visits and reads the customer, never for an agent or another company', async () => {
+    const project = await makeProject();
+    const contactOf = (who: Principal, entityId = E) =>
+      asPrincipal(who, (context) =>
+        visitContact(context, { entityId, projectId: project.projectId }),
+      );
+    expect(await contactOf(manager)).toEqual({ phone: null });
+
+    const contact = nextId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        const [row] = await tx<{ account: string }[]>`
+          select account_id::text as account from projects where id = ${project.projectId}`;
+        if (!row) throw new Error('no project');
+        await tx`insert into contacts (id, name, created_by)
+          values (${contact}, 'schedule suite contact', ${manager.id})`;
+        for (const [e164, primary] of [
+          ['+919876540911', false],
+          ['+919876540912', true],
+        ] as const) {
+          await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+            values (${nextId()}, ${contact}, ${e164}, ${primary}, ${manager.id})`;
+        }
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${row.account}, ${contact}, 'owner', ${manager.id})`;
+      }),
+    );
+    expect(await contactOf(manager)).toEqual({
+      phone: { e164: '+919876540912', mayCall: true },
+    });
+    // On the do-not-disturb list it is shown and never offered for a call.
+    await asMigrator(
+      (m) => m`update contact_phones set is_dnd = true where contact_id = ${contact}`,
+    );
+    expect(await contactOf(manager)).toEqual({
+      phone: { e164: '+919876540912', mayCall: false },
+    });
+
+    // Booking visits without reading customers shows no number.
+    const blind: Principal = {
+      ...manager,
+      permissions: manager.permissions.filter((g) => g.key !== 'crm.account.read'),
+    };
+    expect(await contactOf(blind)).toBeNull();
+    expect(await contactOf(otherManager, OTHER)).toBeNull();
+    for (const who of [await person('field_engineer'), orchestrator()]) {
+      await expect(contactOf(who)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(contactOf(otherManager)).rejects.toMatchObject({ code: 'forbidden' });
   });
 });

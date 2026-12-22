@@ -9950,7 +9950,12 @@
       "cancelledWithOrder": "Cancelled because its order was cancelled.",
       "suryaGhar": "This project follows the PM Surya Ghar subsidy steps, which are tracked apart from this checklist.",
       "orderLabel": "Order",
-      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule"
+      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule",
+      "visitBooked": "{step}: a visit is booked for {day}, {from} to {to}, with {who}.",
+      "visitProposed": "{step}: a visit is proposed for {day}, {from} to {to}, with {who}. It still needs to be confirmed.",
+      "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
+      "visitNone": "No visit is booked.",
+      "visitSomeone": "someone"
     },
     "tabs": {
       "label": "Project sections",

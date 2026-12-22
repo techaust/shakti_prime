@@ -3,6 +3,7 @@ import {
   addDays,
   boardColumns,
   boardDays,
+  bookVisitHref,
   dayPoints,
   isDay,
   istInstant,
@@ -68,6 +69,9 @@ describe('the board days and columns', () => {
     expect(
       scheduleHref({ entityId: 2, tab: 'away', day: '2026-12-03', range: 'day', view: 'crew' }),
     ).toBe('/projects/schedule?company=2&tab=away&day=2026-12-03&range=day&view=crew');
+    expect(bookVisitHref(2, 'the-project')).toBe(
+      '/projects/schedule?company=2&tab=queue&project=the-project',
+    );
   });
 });
 

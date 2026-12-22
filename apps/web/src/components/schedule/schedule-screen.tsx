@@ -3,6 +3,7 @@
 import type {
   BoardSlotDto,
   CrewDto,
+  ProjectVisitsDto,
   QueueItemDto,
   ScheduleBoardDto,
   ScheduleQueueDto,
@@ -63,6 +64,9 @@ function columnLabel(column: string, range: 'day' | 'week'): string {
     : `${column.slice(11, 13)}:00`;
 }
 
+/** What a visit is for, as its label names it. */
+type Purpose = Pick<QueueItemDto, 'projectNo' | 'stepKey' | 'stepTitle' | 'subsidyStage'>;
+
 export interface SchedulePeople {
   /** Every person of the company, for crews and time away. */
   all: readonly { id: string; name: string }[];
@@ -82,6 +86,7 @@ export function ScheduleScreen({
   companies,
   board,
   queue,
+  bookFor,
   away,
   crews,
   people,
@@ -93,6 +98,8 @@ export function ScheduleScreen({
   companies: Record<number, string>;
   board: ScheduleBoardDto | undefined;
   queue: ScheduleQueueDto | undefined;
+  /** The project whose page asked to book a visit: the form opens for it. */
+  bookFor: ProjectVisitsDto | undefined;
   away: readonly UnavailabilityDto[] | undefined;
   crews: readonly CrewDto[];
   people: SchedulePeople;
@@ -105,7 +112,9 @@ export function ScheduleScreen({
   const stepName = useVisitStepName();
   const router = useRouter();
   const [open, setOpen] = useState<BoardSlotDto | undefined>();
-  const [visit, setVisit] = useState<VisitTarget | undefined>();
+  const [visit, setVisit] = useState<VisitTarget | undefined>(() =>
+    bookFor?.next ? newVisit({ ...bookFor, ...bookFor.next }) : undefined,
+  );
   const [showMap, setShowMap] = useState(false);
   const check = useQuery<VisitCheckDto>();
   const move = useCommand(moveSlot);
@@ -120,18 +129,36 @@ export function ScheduleScreen({
     s.engineerId !== null ? nameOf(s.engineerId) : (crewNames.get(s.crewId ?? '') ?? t('someone'));
   const assignees = { engineers: people.engineers, crews };
 
+  /** Closes the visit form; one a project's page opened also leaves the address, so it stays closed. */
+  function closeVisit() {
+    setVisit(undefined);
+    if (bookFor !== undefined) router.replace(scheduleHref(state));
+  }
+
   function refreshed(message: string) {
     setOpen(undefined);
-    setVisit(undefined);
+    closeVisit();
     toast.success(message);
     router.refresh();
   }
 
-  function slotLabel(s: BoardSlotDto | QueueItemDto) {
+  function slotLabel(s: Purpose) {
     return t('slotLabel', {
       projectNo: s.projectNo,
       step: stepName(s),
     });
+  }
+
+  /** A new visit's form, for what waits for it. */
+  function newVisit(item: Purpose & Pick<QueueItemDto, 'projectId' | 'milestoneId'>): VisitTarget {
+    return {
+      mode: 'propose',
+      entityId: state.entityId,
+      projectId: item.projectId,
+      milestoneId: item.milestoneId,
+      subsidyStage: item.subsidyStage,
+      label: slotLabel(item),
+    };
   }
 
   /** A drop: saved at once when it clashes with nothing, else the visit form asks a reason. */
@@ -301,15 +328,8 @@ export function ScheduleScreen({
         <QueuePanel
           entityId={state.entityId}
           queue={queue}
-          onBook={(item: QueueItemDto) => {
-            setVisit({
-              mode: 'propose',
-              entityId: state.entityId,
-              projectId: item.projectId,
-              milestoneId: item.milestoneId,
-              subsidyStage: item.subsidyStage,
-              label: slotLabel(item),
-            });
+          onBook={(item) => {
+            setVisit(newVisit(item));
           }}
         />
       ) : null}
@@ -358,9 +378,7 @@ export function ScheduleScreen({
           assignees={assignees}
           today={state.day < today ? today : state.day}
           nameOf={nameOf}
-          onClose={() => {
-            setVisit(undefined);
-          }}
+          onClose={closeVisit}
           onDone={(saved) => {
             refreshed(
               visit.mode === 'move'

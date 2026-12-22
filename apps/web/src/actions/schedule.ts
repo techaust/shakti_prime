@@ -6,6 +6,7 @@ import {
   ConfirmSlotInput,
   DoneSlotInput,
   MoveSlotInput,
+  ProjectVisitsInput,
   ProposeSlotInput,
   RecordUnavailabilityInput,
   RemoveUnavailabilityInput,
@@ -16,6 +17,7 @@ import {
   SuggestSlotsInput,
   type CrewDto,
   type CrewsDto,
+  type ProjectVisitsDto,
   type ScheduleBoardDto,
   type ScheduleQueueDto,
   type ScheduleSlotDto,
@@ -34,6 +36,7 @@ import {
   listCrews as listCrewsQuery,
   listUnavailability as listUnavailabilityQuery,
   moveSlot as moveSlotCommand,
+  projectVisits as projectVisitsQuery,
   proposeSlot as proposeSlotCommand,
   readFeatureFlags,
   recordUnavailability as recordUnavailabilityCommand,
@@ -95,6 +98,21 @@ export async function scheduleQueue(rawInput: unknown): Promise<ActionResult<Sch
       { entityIds: [input.entityId], requestId },
       (context) => scheduleQueueQuery(context, input),
       { name: 'scheduleQueue' },
+    );
+  });
+}
+
+/** One project's visits, for its page and for the visit form it opens. */
+export async function projectVisits(rawInput: unknown): Promise<ActionResult<ProjectVisitsDto>> {
+  return toResult('projectVisits', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => projectVisitsQuery(context, input),
+      { name: 'projectVisits' },
     );
   });
 }

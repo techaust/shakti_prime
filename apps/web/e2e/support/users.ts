@@ -1209,6 +1209,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': 'JRN/PRJ/2098-99/0052',
     phone: 'JRN/PRJ/2098-99/0053',
   },
+  /** The booked visits' projects, as the seed writes their ids. */
+  bookedIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e50201',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e50211',
+    phone: '01990000-0000-7000-8000-0000e2e50221',
+  },
   /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
   day: {
     'desktop-light': '2098-06-02',
@@ -1219,6 +1225,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-light': '02-06-2098',
     'desktop-dark': '03-06-2098',
     phone: '04-06-2098',
+  },
+  /** The journey's day as the day view says it. */
+  dayInWords: {
+    'desktop-light': 'Monday, 2 June 2098',
+    'desktop-dark': 'Tuesday, 3 June 2098',
+    phone: 'Wednesday, 4 June 2098',
   },
   /** The day the journey records the engineer away, the week after its own. */
   awayDay: {
@@ -1231,6 +1243,7 @@ export const SCHEDULE_JOURNEY = {
 } as const satisfies {
   waiting: Record<ProjectName, string>;
   booked: Record<ProjectName, string>;
+  bookedIds: Record<ProjectName, string>;
   day: Record<ProjectName, string>;
   typedDay: Record<ProjectName, string>;
   awayDay: Record<ProjectName, string>;
@@ -1690,4 +1703,31 @@ export const HANDOVER_JOURNEY = {
   },
   endedCustomer: 'Journey rooftop, ended',
   village: 'Journey village',
+} as const;
+
+/**
+ * Visits to a PM Surya Ghar project (project-visits.spec.ts, setup/project-visits.ts): per project,
+ * in company 1, a PM Surya Ghar project at its survey with no visit (it waits in the queue), and a
+ * crew of one person of its own, so a visit booked for this minute clashes with nobody else's.
+ * Every name here is a test value for these journeys alone.
+ */
+export const PROJECT_VISIT_JOURNEY = {
+  entityId: 1,
+  projectNo: {
+    'desktop-light': 'JRN/PRJ/2098-99/0211',
+    'desktop-dark': 'JRN/PRJ/2098-99/0212',
+    phone: 'JRN/PRJ/2098-99/0213',
+  },
+  projectIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2a20100',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2a20101',
+    phone: '01990000-0000-7000-8000-0000e2a20102',
+  },
+  crews: {
+    'desktop-light': 'Journey rooftop crew one',
+    'desktop-dark': 'Journey rooftop crew two',
+    phone: 'Journey rooftop crew three',
+  },
+  customer: 'Journey rooftop visit customer',
+  village: 'Journey rooftop visit village',
 } as const;
