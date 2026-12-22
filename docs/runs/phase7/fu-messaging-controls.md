@@ -1,0 +1,45 @@
+# WhatsApp and calling controls (follow-ups)
+
+| | |
+|---|---|
+| Branch | `fix/fu-messaging-controls` on GitHub, from `main` `59924ec2a` (last migration 0413) |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, workers, messages to customers |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
+| State | briefed |
+| Next step | the build lane |
+
+## Brief
+INCIDENTS §13 to §18 name controls the office does not have when WhatsApp or calling goes wrong. Build the ones the code can do now. Read the W1, S3, T3, T4 and E1 run files and INCIDENTS §13 to §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
+
+1. **A Low quality rating holds marketing.** `packages/domain/src/messaging/budget.ts` stores a number's quality rating and `send-checks.ts` never reads it. While a company's latest rating is Low, its marketing messages are held with a reason of their own; service messages and replies go on. The hold ends with a better rating, and what becomes of held messages follows today's rule for a held marketing message.
+2. **Click-to-dial can be turned off for a company.** `dial-call.ts` checks a per-company switch through the existing `feature_flags` and `setFeatureFlag`; an Executive turns it on or off where the company's numbers are managed, and a caller sees a plain sentence with the number to dial by hand. Default: on. It is audited.
+3. **A number taken out of use can be brought back.** `packages/domain/src/commands/org/channels.ts` and the guard `entity_channels_guard` forbid it. Add a restore command with the permission that takes a number out, a migration that lets the guard accept exactly that change, and its button in `channels-dialog.tsx`. A number since given to another company is refused.
+4. **Registering a WhatsApp template from the screen.** `messaging.template.register` exists with no server action. Add the action and a form on Settings › WhatsApp templates: the name as approved, language, category, body and variables, with the command's own checks. It never calls Meta.
+5. **Voice notes, video and stickers keep their file.** `apps/web/src/workers/webhooks/whatsapp.ts` drops the media id for these. Keep it, fetch and check the file as images are fetched, widen `packages/domain/src/files/limits.ts` for exactly the types WhatsApp sends, and let the chat play or show it. The existing retention, masking and access rules cover the new types; no file goes to an AI model. Type is checked by content, not by the sender's claim.
+
+**Early check:** points 1 to 3 and 5's worker side, with their tests.
+
+**Files owned:** the files named above and their tests; `apps/web/src/components/whatsapp-templates`, `components/companies/channels-dialog.tsx`, `components/calls` for point 2's sentence; the chat's media part; INCIDENTS §13 to §16's lines that say a control is missing.
+
+**Do not touch:** the consent, DND and calling-hours rules; the messaging budget's numbers; the Concierge's prompt and tools; Exotel's recording hosts; `companies-screen.tsx` (the polish).
+
+**Review checklist:** a held message is never lost or sent twice; no switch or rating lets a message past consent; the denied and wrong-company tests of each new command; the restore cannot give one number to two companies; a file whose content does not match its type is refused; nothing calls a vendor in a test.
+
+## How this slice runs
+- **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
+- **Where:** a seat of the push from 23-12-2026 (seats protocol v2.2, `seats/readme.md` on `ops/seats`). Work only in the worktree your lane prompt names. Heavy commands go through `bash tools/integration/heavy.sh`, and so does every lint, typecheck and test while another agent runs in the VM.
+- **First, check each point against the code as it is.** The points come from follow-ups noted over weeks. One that is already fixed is reported with its evidence (`file:line`, pull request) and not built again.
+- **Push** after every commit, and commit at least every 20 minutes.
+- **Your checks before each report:** `pnpm typecheck`; `pnpm exec eslint --max-warnings 0 <each folder you touched>`; `pnpm format:check`; the unit tests of each package you touched; `pnpm test:security` in full when you touched schema, policies, definers, commands, queries or a suite; `pnpm copy-lint` when you touched copy; `pnpm db:docs` and `pnpm --filter @shakti/domain machines:docs` when they apply; `pnpm build` and `pnpm --filter web js-budget` when you touched `apps/web`; your slice's own journeys on a fresh seed when you touched a screen; `python3 tools/integration/check-doc-links.py` when you touched a document.
+- **No check is weakened:** no test skipped, no limit raised, no rule turned off, unless a point of this brief names that exact change.
+- **Reporting:** write each report into this file's Report section, under a heading with the date and "seat <n>", commit it as `report: fu-messaging-controls <stage>` and push. The stages are `early check` (Tier A and B: schema, migrations and commands with their tests, before any screen), `done`, `fixes` and `blocked`.
+- **Questions:** nobody answers in the session. For a minor gap, take the reasonable call and record it under "Assumptions". **Stop triggers:** a decision that is the owner's or the client's, a missing package, a refused tool, a file another slice owns, a change to an AI agent's files (a prompt, `agent-defaults.ts`, `provider.ts`, `models.ts`, an eval set or eval script), or a point that turns out much larger than it reads. Then push `report: fu-messaging-controls blocked` with the question. When only one point is stopped, build the others and say so in `done`.
+- **Shared lists** (`en.json`, `nav.ts`, the command registry, the testing lists, the event catalogue) are append-only.
+- **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
+- **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
+- **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+## Report
+
+## Review
