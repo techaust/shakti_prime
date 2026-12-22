@@ -4572,9 +4572,6 @@
         "net_meter_certificate": "Net meter certificate",
         "bank_proof": "Bank proof"
       },
-      "missingHeading": "Not recorded yet",
-      "missingIntro": "Correct these records on the project, then prepare the pack again.",
-      "nothingMissing": "Every fact in this pack is recorded.",
       "sldHeading": "Single-line diagram",
       "sldNote": "Drawn from the system recorded for this project. Only the parts and ratings on record are shown.",
       "sld": {
@@ -4620,8 +4617,7 @@
       "holdsTitle": "What this kit holds",
       "holds": {
         "cards": "A warranty card for each product with a serial number",
-        "items": "The other items delivered",
-        "certificates": "The commissioning report and the net meter certificate"
+        "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
@@ -4642,9 +4638,16 @@
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "notRecorded": "Not recorded yet",
       "printed": "Printed on {date}",
       "fileName": "Handover kit {number}.pdf"
+    },
+    "paperGaps": {
+      "address": "registered address",
+      "gstin": "GSTIN",
+      "bank": "bank account",
+      "sizing": "the system size worked out for the customer",
+      "warranty": "warranty months of {product}",
+      "warrantyDates": "warranty dates of {product}"
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",
@@ -13502,6 +13505,20 @@
     "contactsHeading": "Grievance officers",
     "contactLine": "{company}: {name}, {email}, {phone}",
     "home": "Shakti Prime home"
+  },
+  "paperGaps": {
+    "intro": "{paper, select, quote {This quote} proforma {This proforma} handover_kit {The handover kit} other {This pack}} will print without these details, which are not recorded yet:",
+    "places": {
+      "company": "In Settings, Companies: {names}.",
+      "customer": "On the customer's page: {names}.",
+      "connection": "In Portal and electricity details on this page: {names}.",
+      "order": "On the order: {names}.",
+      "item": "On the item in the Catalogue: {names}.",
+      "handover": "Set on the handover day, so they can't be added now: {names}.",
+      "sizing": "On the quote this order came from: {names}.",
+      "documents": "In the project's documents: {names}."
+    },
+    "next": "Record what you can first, or go on without it."
   },
   "discomPacks": {
     "title": "Packs for the electricity company",

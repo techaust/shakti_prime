@@ -79,6 +79,7 @@ const MOVES = {
 } as const satisfies Partial<Record<StageMove, unknown>>;
 
 // J10 DISCOM packs: a gate's packs, loaded on demand.
+const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 const DiscomPacks = dynamic(() => import('./discom-packs').then((m) => m.DiscomPacks));
 
 type Asking =
@@ -253,6 +254,12 @@ function Flow({
               packs={packs}
               gate={gate}
               atStage={flow.stage === gate.gate}
+              connection={[
+                flow.discom,
+                flow.consumerNo,
+                flow.portalApplicationNo,
+                flow.sanctionedLoadKw,
+              ].join('|')}
               required={required(gate.gate)}
               documentsHref={project.documentsHref}
               rights={rights}
@@ -420,6 +427,7 @@ function GateCard({
   packs,
   gate,
   atStage,
+  connection,
   required,
   documentsHref,
   rights,
@@ -432,6 +440,8 @@ function GateCard({
   packs: DiscomPacksRead;
   gate: SubsidyGateDto;
   atStage: boolean;
+  /** The connection's details as last saved: what the pack lacks is asked again when they change. */
+  connection: string;
   required: readonly DocumentRequirementKey[];
   documentsHref: Route | null;
   rights: SubsidyRights;
@@ -491,6 +501,13 @@ function GateCard({
       ) : (
         <p className="text-text-muted text-sm">{t('tab.waitsForStage')}</p>
       )}
+      {/* Sending the gate prepares its pack too, so what the pack lacks is said above both. */}
+      {atStage && rights.write ? (
+        <PaperGaps
+          paper={{ paper: 'discom_pack', entityId, gateId: gate.id }}
+          version={connection}
+        />
+      ) : null}
       {canSend || canDecide ? (
         <div className="flex flex-wrap gap-2">
           {canSend ? (
@@ -950,6 +967,7 @@ function CreditDialog({
         >
           <DateInput name="creditedOn" />
         </Field>
+        <PaperGaps paper={{ paper: 'handover_kit', ...projectRef }} />
         <FailureMessage failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>

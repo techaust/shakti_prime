@@ -13,7 +13,8 @@ import {
   spikeProforma,
   spikeQuote,
 } from './fixtures/spike-documents';
-import { declaresInstalled, discomPackFacts, renderDiscomPack } from './discom-pack-template';
+import { discomPackFacts } from './discom-pack-facts';
+import { declaresInstalled, renderDiscomPack } from './discom-pack-template';
 import { fixtureDiscomPackPrint } from './fixtures/discom-pack';
 import { formatRupees } from './format';
 import { renderHandoverKit } from './handover-kit-template';
@@ -410,7 +411,6 @@ describe('the handover kit (J11)', () => {
     expect(page.match(/class="card"/g)).toHaveLength(25);
     for (const s of print.kit.serials) expect(page).toContain(s.serialNo);
     expect(page).toContain('27-11-2051');
-    expect(page).toContain(en.print.handoverKit.notRecorded);
     expect(page).toContain('DC cable, 4 sq mm');
     expect(page).toContain('<td class="num">30</td>');
     expect(page).toContain(en.print.handoverKit.certificates.commissioning_report);
@@ -443,6 +443,21 @@ describe('the handover kit (J11)', () => {
     expect(page).not.toContain('<img src=x');
     expect(page).not.toContain('<script>alert(1)');
     expect(page).toContain(escapeHtml('<img src=x onerror=alert(1)>'));
+  });
+
+  it('leaves out what is not recorded: no empty certificate page, no promise of one, no empty date', () => {
+    const print = spikeHandoverKit(2, photo);
+    print.kit.items = [];
+    print.kit.serials = print.kit.serials.map((s) => ({ ...s, startsOn: null, endsOn: null }));
+    print.certificates = print.certificates.map((c) => ({ ...c, pages: null }));
+    const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
+    expect(page).not.toMatch(/not recorded yet/i);
+    expect(page).not.toContain(en.print.handoverKit.certificates.commissioning_report);
+    expect(page).not.toContain(en.print.handoverKit.certificates.net_meter_certificate);
+    expect(page).not.toContain(en.print.handoverKit.holds.items);
+    expect(page).not.toContain(en.print.handoverKit.card.ends);
+    expect(page).toContain(en.print.handoverKit.holds.cards);
+    expect(page).toContain(print.kit.serials[0]?.serialNo ?? 'no serial');
   });
 
   it('says a standard project’s kit has no maintenance contract, and a kit with no serial has no cards', () => {
@@ -574,7 +589,7 @@ describe('the pack for the electricity company (J10)', () => {
     expect(page).toContain(escapeHtml('<script>alert(1)</script> & Sons'));
   });
 
-  it('prints "Not recorded yet" for each fact the records lack and lists them on the cover', () => {
+  it('prints "Not recorded yet" for each fact the records lack, and never the office’s list', () => {
     const data = fixtureDiscomPackPrint(2);
     data.pack.site = null;
     data.pack.connection = {
@@ -590,21 +605,21 @@ describe('the pack for the electricity company (J10)', () => {
     data.pack.serials = [];
     const t = printCopy();
     const facts = discomPackFacts(data, t);
-    expect(facts.missing).toEqual(
+    expect(facts.gaps).toEqual(
       expect.arrayContaining([
-        `${words.customerHeading}: ${words.village}`,
-        `${words.connectionHeading}: ${words.consumerNo}`,
-        `${words.connectionHeading}: ${words.sanctionedLoad}`,
-        `${words.suppliedHeading}: ${words.categories.inverter}`,
-        `${words.suppliedHeading}: ${words.categories.structure}`,
-        `${words.sizedHeading}: ${words.sizedRecommended}`,
+        { place: 'customer', name: words.village },
+        { place: 'connection', name: words.consumerNo },
+        { place: 'connection', name: words.sanctionedLoad },
+        { place: 'order', name: words.categories.inverter },
+        { place: 'order', name: words.categories.structure },
+        { place: 'sizing', name: en.print.paperGaps.sizing },
       ]),
     );
     const { html: page } = renderDiscomPack(data);
-    expect(page).toContain(words.missingIntro);
-    expect(page).not.toContain(words.nothingMissing);
-    expect(page.split(words.missing).length - 1).toBeGreaterThan(facts.missing.length);
-    for (const gap of facts.missing) expect(page).toContain(escapeHtml(gap));
+    // The cells say so; the list of what to correct is the office's, shown before the pack is made.
+    expect(page.split(words.missing).length - 1).toBeGreaterThan(3);
+    expect(page).not.toContain('class="gaps"');
+    expect(page).not.toMatch(/correct these records|prepare the pack again/i);
     expect(page).toContain(words.noneDelivered);
   });
 

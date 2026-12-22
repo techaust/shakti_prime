@@ -1628,6 +1628,16 @@ describe('the delivery challan’s print', () => {
     const printed = await asPrincipal(workers(), (ctx) =>
       loadChallanForPrint(ctx, challan?.id ?? ''),
     );
+    // The hub the goods leave from, with its address as recorded.
+    const [hub] = await asMigrator(
+      (m) => m`select h.name, h.address, h.pin from dispatches d join hubs h on h.id = d.from_hub_id
+                where d.id = ${made.dispatchId}`,
+    );
+    expect(printed.fromHub).toMatchObject({
+      name: hub?.name,
+      address: hub?.address,
+      pin: hub?.pin,
+    });
     expect(printed.lines).toHaveLength(1);
     expect(printed.lines[0]).toMatchObject({
       kit: true,

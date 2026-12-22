@@ -10,6 +10,15 @@
 import { SUBSIDY_STAGES, type DiscomPackForPrint, type SubsidyGateKey } from '@shakti/contracts';
 import { companyBlock, companyCss, letterheadStrip, type CompanyPrint } from './company';
 import { printCopy, type PrintCopy } from './copy';
+import {
+  discomPackFacts,
+  lineFacts,
+  num,
+  plain,
+  text,
+  type DiscomPackFacts,
+  type Fact,
+} from './discom-pack-facts';
 import { formatDate } from './format';
 import { html, trusted, type Html } from './html';
 import type { PrintDocument } from './quote-template';
@@ -47,9 +56,6 @@ table.lines tr{break-inside:avoid;}
 .detail{color:var(--text-muted);font-size:12px;line-height:16px;}
 .missing{color:var(--text-muted);font-style:italic;}
 .serials p{margin:0 0 4px;}
-.gaps{margin-top:16px;padding:10px 12px;background:var(--surface-2);border-radius:6px;break-inside:avoid;}
-.gaps h3{margin-top:0;}
-.gaps ul{margin:4px 0 0;padding-left:18px;}
 .declaration{margin:14px 0;}
 .sign{margin-top:32px;break-inside:avoid;max-width:90mm;}
 .sign p{margin:0 0 4px;}
@@ -78,18 +84,6 @@ export function declaresInstalled(gate: SubsidyGateKey): boolean {
 
 /** A stored quantity as printed: `5.000` becomes `5`. */
 const plainQty = (qty: string) => (qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty);
-
-/** A number as printed, at most two decimals: `13.5`, `540`. */
-const plain = (n: number) => String(Number(n.toFixed(2)));
-
-const num = (specs: Record<string, number | string>, key: string): number | null => {
-  const v = specs[key];
-  return typeof v === 'number' ? v : null;
-};
-const text = (specs: Record<string, number | string>, key: string): string | null => {
-  const v = specs[key];
-  return typeof v === 'string' && v !== '' ? v : null;
-};
 
 type Line = DiscomPackForPrint['lines'][number];
 
@@ -139,151 +133,6 @@ export function sldFactsOf(pack: DiscomPackForPrint): SldFacts {
     sanctionedLoadKw: pack.connection.sanctionedLoadKw,
     discom: pack.connection.discom,
   };
-}
-
-/** A fact as the pack prints it: its label and its value, or null when it is not recorded. */
-interface Fact {
-  label: string;
-  value: string | null;
-}
-
-/** A line's recorded details, each with its label, by its category's specifications. */
-function lineFacts(line: Line, t: PrintCopy): Fact[] {
-  const s = line.specs;
-  const withUnit = (v: number | null, key: 'wp' | 'kw' | 'kwp' | 'mm2' | 'ah' | 'volts') =>
-    v === null ? null : t(`discomPack.units.${key}`, { value: plain(v) });
-  switch (line.category) {
-    case 'solar_module':
-      return [
-        { label: t('discomPack.spec.rating'), value: withUnit(num(s, 'wp'), 'wp') },
-        {
-          label: t('discomPack.spec.dcr'),
-          value: t(line.isDcr ? 'discomPack.yes' : 'discomPack.no'),
-        },
-        { label: t('discomPack.spec.almm'), value: line.almmRef },
-      ];
-    case 'inverter': {
-      const phase = text(s, 'phase');
-      return [
-        { label: t('discomPack.spec.rating'), value: withUnit(num(s, 'kw'), 'kw') },
-        {
-          label: t('discomPack.spec.phase'),
-          value: phase === 'single' || phase === 'three' ? t(`discomPack.phase.${phase}`) : null,
-        },
-      ];
-    }
-    case 'structure':
-      return [
-        { label: t('discomPack.spec.material'), value: text(s, 'material') },
-        { label: t('discomPack.spec.capacity'), value: withUnit(num(s, 'capacityKwp'), 'kwp') },
-      ];
-    case 'cable': {
-      const conductor = text(s, 'conductor');
-      const cores = num(s, 'cores');
-      return [
-        {
-          label: t('discomPack.spec.cores'),
-          value: cores === null ? null : t('discomPack.units.cores', { value: cores }),
-        },
-        { label: t('discomPack.spec.size'), value: withUnit(num(s, 'sizeMm2'), 'mm2') },
-        {
-          label: t('discomPack.spec.conductor'),
-          value:
-            conductor === 'copper' || conductor === 'aluminium'
-              ? t(`discomPack.conductor.${conductor}`)
-              : null,
-        },
-      ];
-    }
-    case 'battery':
-      return [
-        { label: t('discomPack.spec.capacityAh'), value: withUnit(num(s, 'ah'), 'ah') },
-        { label: t('discomPack.spec.voltage'), value: withUnit(num(s, 'voltageV'), 'volts') },
-      ];
-  }
-}
-
-/** The facts each part prints, and the cover's list of what is not recorded yet. */
-export interface DiscomPackFacts {
-  customer: Fact[];
-  connection: Fact[];
-  installer: Fact[];
-  /** Each fact not recorded, named as "<group>: <fact>". */
-  missing: string[];
-}
-
-/** The cover's facts and what of them is not recorded yet, from the records only. */
-export function discomPackFacts(data: DiscomPackPrint, t: PrintCopy): DiscomPackFacts {
-  const { pack, company } = data;
-  const site = pack.site;
-  const stateKey = `states.${site?.stateCode ?? ''}` as 'states.08';
-  const customer: Fact[] = [
-    { label: t('discomPack.customer'), value: pack.customerName === '' ? null : pack.customerName },
-    { label: t('discomPack.address'), value: site?.address ?? null },
-    { label: t('discomPack.village'), value: site?.village ?? null },
-    { label: t('discomPack.tehsil'), value: site?.tehsil ?? null },
-    { label: t('discomPack.district'), value: site?.district ?? null },
-    { label: t('discomPack.pin'), value: site?.pin ?? null },
-    {
-      label: t('discomPack.state'),
-      value: site?.stateCode == null ? null : t.has(stateKey) ? t(stateKey) : site.stateCode,
-    },
-  ];
-  const load = pack.connection.sanctionedLoadKw;
-  const connection: Fact[] = [
-    { label: t('discomPack.discom'), value: pack.connection.discom },
-    { label: t('discomPack.consumerNo'), value: pack.connection.consumerNo },
-    { label: t('discomPack.portalNo'), value: pack.connection.portalApplicationNo },
-    {
-      label: t('discomPack.sanctionedLoad'),
-      value:
-        load === null
-          ? null
-          : t(
-              pack.connection.sanctionedLoadLocked
-                ? 'discomPack.sanctionedLoadLocked'
-                : 'discomPack.sanctionedLoadValue',
-              { kw: load },
-            ),
-    },
-  ];
-  const installer: Fact[] = [
-    { label: t('discomPack.installerName'), value: company.legalName },
-    {
-      label: t('discomPack.installerAddress'),
-      value: company.addressLines.length === 0 ? null : company.addressLines.join(', '),
-    },
-    { label: t('discomPack.gstin'), value: company.gstin },
-  ];
-  const named = (group: string, facts: Fact[]) =>
-    facts.filter((f) => f.value === null).map((f) => t('discomPack.gap', { group, fact: f.label }));
-  const missing = [
-    ...named(t('discomPack.installerHeading'), installer),
-    ...named(t('discomPack.customerHeading'), customer),
-    ...named(t('discomPack.connectionHeading'), connection),
-  ];
-  for (const category of ['solar_module', 'inverter', 'structure'] as const) {
-    if (!pack.lines.some((l) => l.category === category)) {
-      missing.push(
-        t('discomPack.gap', {
-          group: t('discomPack.suppliedHeading'),
-          fact: t(`discomPack.categories.${category}`),
-        }),
-      );
-    }
-  }
-  for (const line of pack.lines) {
-    missing.push(...named(line.name, lineFacts(line, t)));
-  }
-  if (pack.sizing?.recommendedKwp == null || pack.sizing.moduleCount == null) {
-    missing.push(
-      t('discomPack.gap', {
-        group: t('discomPack.sizedHeading'),
-        fact: t('discomPack.sizedRecommended'),
-      }),
-    );
-  }
-  return { customer, connection, installer, missing };
 }
 
 /** One row of facts: the value, or "Not recorded yet". */
@@ -466,17 +315,6 @@ function cover(data: DiscomPackPrint, facts: DiscomPackFacts, t: PrintCopy): Htm
             </tbody>
           </table>`
     }
-    <section class="gaps">
-      <h3>${t('discomPack.missingHeading')}</h3>
-      ${
-        facts.missing.length === 0
-          ? html`<p>${t('discomPack.nothingMissing')}</p>`
-          : html`<p>${t('discomPack.missingIntro')}</p>
-              <ul>
-                ${facts.missing.map((m) => html`<li>${m}</li>`)}
-              </ul>`
-      }
-    </section>
   </section>`;
 }
 
