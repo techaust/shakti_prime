@@ -48,6 +48,7 @@ export function CustomersScreen({
     readWith.current = next;
     setRows([]);
     setNextCursor(null);
+    setTruncated(false);
     load(
       () =>
         listCustomers({
@@ -209,7 +210,11 @@ export function CustomersScreen({
             onApply={view.apply}
           />
         }
-        empty={<EmptyState message={query === undefined ? t('empty') : t('emptySearch')} />}
+        empty={
+          failure === undefined ? (
+            <EmptyState message={query === undefined ? t('empty') : t('emptySearch')} />
+          ) : null
+        }
         loadMore={
           nextCursor === null
             ? undefined

@@ -690,7 +690,7 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
 export { toItemDto, toItemWithCostDto } from './queries/catalogue/item-dto';
 export {
   documentPrefix,

@@ -540,7 +540,7 @@ export function PriceMasterScreen({
               onApply={view.apply}
             />
           }
-          empty={<EmptyState message={t('empty')} />}
+          empty={failure === undefined ? <EmptyState message={t('empty')} /> : null}
           loadMore={more}
         />
       ) : (
@@ -551,7 +551,7 @@ export function PriceMasterScreen({
           rowKey={(r) => r.kitId}
           loading={kitQuery.pending && !loadingMore}
           {...kitView.grid}
-          empty={<EmptyState message={t('kitsEmpty')} />}
+          empty={kitQuery.failure === undefined ? <EmptyState message={t('kitsEmpty')} /> : null}
           loadMore={more}
         />
       )}

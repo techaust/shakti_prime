@@ -199,7 +199,7 @@ import { readAlertCounts } from '../../src/queries/platform/alert-counts';
 import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
 import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
 import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
-import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
+import { countUnpriced, listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPriceTierOptions } from '../../src/queries/pricing/price-tiers';
 import {
@@ -613,6 +613,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readTallyConnectorStretches: (ctx) => readTallyConnectorStretches(ctx),
   listPriceLists: (ctx) => listPriceLists(ctx, new Date('2026-09-29T00:00:00Z')),
   listPrices: (ctx) => listPrices(ctx, { priceListId: newId(), limit: 20 }),
+  countUnpriced: (ctx) => countUnpriced(ctx, { priceListId: newId() }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),
   readTaxSettings: (ctx) => readTaxSettings(ctx),

@@ -1362,6 +1362,7 @@
       "heading": "Dealer credit",
       "open": "Open dealer credit",
       "held": "Orders held for credit",
+      "openHeld": "{count} held for credit, open the list",
       "overLimit": "Dealers over their limit",
       "overdue": "Dealers with an overdue invoice"
     },
@@ -2026,6 +2027,10 @@
     "approveDialog": {
       "title": "Approve {list}",
       "intro": "From {from}, quotes use this list's prices. The list in use before it prices up to the day before.",
+      "counting": "Counting what has no price yet.",
+      "allPriced": "Every item and kit has a price on this list.",
+      "unpricedItems": "{count, plural, one {# item has no price on this list, so it can't be quoted from it.} other {# items have no price on this list, so they can't be quoted from it.}}",
+      "unpricedKits": "{count, plural, one {# kit has no price on this list, so it can't be quoted from it.} other {# kits have no price on this list, so they can't be quoted from it.}}",
       "submit": "Approve list",
       "done": "{list} is approved."
     },
@@ -7860,6 +7865,7 @@
       "confirmed": "Order confirmed.",
       "release": "Release the hold",
       "releaseIntro": "As an Executive you may release the hold with a reason. The order can then be confirmed once.",
+      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel the order",
       "cancelled": "Order cancelled."

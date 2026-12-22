@@ -222,7 +222,7 @@ export function DealerCreditScreen({
         rows={rows}
         rowKey={(r) => r.accountId}
         loading={pending && rows.length === 0}
-        empty={<EmptyState message={t('empty')} />}
+        empty={failure === undefined ? <EmptyState message={t('empty')} /> : null}
         loadMore={
           nextCursor === null
             ? undefined
