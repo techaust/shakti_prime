@@ -7,6 +7,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import {
   afterCursor,
   keysetOrder,
@@ -76,42 +77,19 @@ export async function listLeads(
 }
 
 /**
- * Runs a read in the caller's request context, narrowed to `entityIds` when they are given:
- * `executeQuery()` or `withRequestContext()` with the caller's principal bound.
- */
-export type LeadRead = <T>(
-  scope: { entityIds?: readonly number[] },
-  fn: (ctx: LeadContext) => Promise<T>,
-) => Promise<T>;
-
-/**
- * The leads list of a whole request (`/leads`). A team belongs to one company, so a request for
- * several companies carries none, and a team reader would see only their own leads under "All
- * companies" (AUDIT M24). Their list is therefore read once per company, each read narrowed to it as
- * the board's is, so row security applies the team they lead there and the list shows exactly what
- * the boards of their companies show. Everyone else's list stays one read.
+ * The leads list of a whole request (`/leads`): a team reader's is read company by company, so it
+ * shows exactly what the boards of their companies show (`readAcrossCompanies()`).
  */
 export async function listLeadsAcross(
   principal: Principal,
-  read: LeadRead,
+  read: CompanyRead,
   options: ListLeadsOptions = {},
 ): Promise<LeadPage> {
-  const apart = readsTeamsApart(principal);
-  if (!apart) return read({}, (ctx) => listLeads(ctx, options));
-  const parts = await Promise.all(
-    principal.entityIds.map((id) => read({ entityIds: [id] }, (ctx) => readLeads(ctx, options))),
-  );
-  return leadPage(options, parts);
-}
-
-/** A team reader of leads with a team in one or more of the several companies they act for. */
-function readsTeamsApart(principal: Principal): boolean {
-  return (
-    principal.entityIds.length > 1 &&
-    principal.teamId === undefined &&
-    (principal.entityTeams ?? []).length > 0 &&
-    hasGrant(principal.permissions, 'crm.lead.read', 'team') &&
-    !hasGrant(principal.permissions, 'crm.lead.read', 'entity')
+  return leadPage(
+    options,
+    await readAcrossCompanies(principal, ['crm.lead.read'], undefined, read, (ctx) =>
+      readLeads(ctx, options),
+    ),
   );
 }
 

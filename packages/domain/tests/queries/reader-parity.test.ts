@@ -206,6 +206,7 @@ import {
   accountQuotes,
   getQuote,
   listQuotes,
+  listQuotesAcross,
   searchQuotes,
 } from '../../src/queries/sales/list-quotes';
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
@@ -274,6 +275,7 @@ import {
   accountSalesOrders,
   getSalesOrder,
   listSalesOrders,
+  listSalesOrdersAcross,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
@@ -690,6 +692,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
+  listQuotesAcross: (ctx) =>
+    listQuotesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, QUOTES_AT),
   listQuotes: (ctx) => listQuotes(ctx, { limit: 20 }, QUOTES_AT),
   searchQuotes: (ctx) => searchQuotes(ctx, { q: 'Q/2026', limit: 8 }, QUOTES_AT),
   getQuote: (ctx) => getQuote(ctx, { entityId: 1, quoteId: newId() }, QUOTES_AT),
@@ -778,6 +782,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       new Date(NOW),
     ),
   listPriceTierOptions: (ctx) => listPriceTierOptions(ctx),
+  listSalesOrdersAcross: (ctx) =>
+    listSalesOrdersAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   listSalesOrders: (ctx) => listSalesOrders(ctx, { limit: 20 }),
   searchSalesOrders: (ctx) => searchSalesOrders(ctx, { q: 'SO/2026', limit: 8 }),
   getSalesOrder: (ctx) => getSalesOrder(ctx, { entityId: 1, orderId: newId() }, QUOTES_AT),
