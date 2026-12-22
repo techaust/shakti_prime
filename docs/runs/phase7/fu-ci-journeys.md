@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the checks every slice merges on |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 6, Opus 5.6 at high |
-| State | early check: points 1 to 4 built, points 5 to 7 not started |
-| Next step | the lead reads the early check, then a lane with the note continue, on a fresh database |
+| State | points 1 to 8 built; part 2 of the journeys still to run on a fresh database |
+| Next step | the lead recreates the slot's database, the builder runs part 2 on it and reports done |
 
 ## Brief
 The journeys are the push's slowest check and fail a run on one flake. Read [TESTING §5 and §6](../../09-testing.md#5-end-to-end-and-later-layers) and [slice-integration §10](../../runbooks/slice-integration.md#10-lessons) first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -84,5 +84,69 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 - `react-native` alone is ignored, as the brief says; `react-native-screens` and `expo-*` are still proposed.
 
 **For the next lane:** slot 54332's database holds the load accounts and leads (callers marked present in all four companies, who would take other journeys' leads), so it needs a fresh database before any picture or full run.
+
+### 22-12-2026, seat 6: points 5 to 8 built, a fresh database needed
+
+**Point 8, the lead's addition (lane 486), in its words:** "8, because about 22 slices merge one after another and each waits 22 to 26 minutes for the journeys and the security suite: split both in CI so that each part takes about half, with every test still run once in every pull request. (a) The journeys: two parts per project by whole spec files, each part with its own database, seed and sign-in, balanced by the measured time of each file; a test in ci-journeys.test.ts proves that the parts together are every spec, none twice. A picture that depended on a file of the other part is a fault of the journey: make it hold only its own rows, never remake it to fit. (b) The security suite: its db, domain and web parts as jobs of their own, with a last job that keeps the exact name Security suite (real Postgres), since the ruleset asks for that name: it runs always and passes only when every part succeeded, so a part that is skipped, cancelled or failed fails it. No more than 20 jobs at once is GitHub's limit for this account: count them and say the number for one pull request. The merge workflow reads the whole run's result, so a part that fails still stops the merge; prove it from automerge.yml's own lines. If (a) needs more than six journeys mended, build (b) alone and report the list. Tier B, but it changes how the checks run: two reviews follow."
+
+**Point 5: an element's picture shows only its own masks**
+- `snap()` keeps, for an `element`, the masks inside it (`place.and(element.locator('*'))`), so the two selectors that start at `main` or a dialog need no rewording. The fixed widths still go on every changing value of the page: without them the phone's page widened and two dialogs with it.
+- I compared 255 element pictures (41 specs, three projects) under the old masks and the new in the same moment. In 32 a block of the page behind has gone; none has a new block and none changed size. I opened all 32 beside their old form: each shows its whole dialog or panel, and no changing value came out from under a block.
+- **To remake in the Linux image (I may not run `docker`):**
+  - all three projects: `help-panel`, `quote-send-dialog`, `reconciliation-find-order`, `schedule-visit-clash`, `subsidy-return-dialog`, `visit-book-from-free-times`;
+  - both desktops: `copilot-panel`, `labels-reprint-dialog`, `project-hold-dialog`; desktop-dark: `schedule-time-away`;
+  - phone: `order-loan-paid-out`, `project-start-dialog`, `reservations-extend-dialog`, `schedule-time-away`, `stock-adjust-dialog`, `stock-move-dialog`, `stock-reverse-dialog`.
+  - `labels-reprint-dialog` and the desktops' `quote-send-dialog` change by 200 pixels or fewer, under the limit of 300, so they pass unmade and need deleting first.
+
+**Point 6: the two flakes.** Neither was the brief's first guess about the two-second limit.
+| Journey | Cause | Made to fail | Fix | After |
+|---|---|---|---|---|
+| Tally "read again", phone | The page was still, and *then* the notice reached its four seconds and faded out while axe measured. CI's two failures carry no "still moving" note, with contrasts of 3.63 and 1.81 on the notice's title | The same wait and check, back to back over the notice's life: 1 of 10 failed, contrast 3.16, the wait answering "still" | `expectNoAxeViolations` takes the notices' fade off while axe measures: a notice is opaque and checked, or gone | 40 of 40 under the same loop; 20 of 20 plain |
+| `hr.spec.ts:221` | Two "Shift saved." notices on the page at once | With the axe checks left out, as on a fast machine: 4 of 4 failed, "strict mode violation: resolved to 2 elements" | The first notice closes before the picture, as slice-integration §10 asks | 10 of 10 with both faults forced; 20 of 20 plain |
+| the same | The last click after `goto` came before React had the button | Scripts held back 1.5 s: 2 of 2 failed, the dialog never opened | `hydrated()` | as above |
+- The one flake noted for `hr.spec.ts:221` left no log, so which of its two faults it was is not known; both are mended.
+- **Six more pictures to remake:** `hr-shifts` and `hr-leave-types` in each project, whose baselines hold the notice.
+
+**Point 7: India's day**
+- `privacy.ts` and `returns.ts` use `(now() at time zone 'Asia/Kolkata')::date`.
+- The Executive home adds up agent spending from the start of the Indian day, with no end. The seed now dates the snapshot company's agent runs to the start of tomorrow in India, so they count today and this month before midnight and after it. `homeAgents()` a minute before and a minute after the midnight that follows the seed: ₹0.36 and ₹0.36; with `main`'s seed, ₹0.36 and ₹0.00. (₹0.30 on a database seeded once, as in the picture.)
+
+**Point 8 (a): the journeys in two parts**
+- `e2e/support/parts.ts` cuts the spec files once, in their alphabetical order, before `loans.spec.ts`. By the medians of eight green CI runs of 22-12-2026 each part holds half of every project within half a percent. A new spec falls in one part by its name, so no slice in flight has a list to add to or conflict over.
+- Part 1 is the first half of today's order, so only part 2's pictures can miss a row another file made.
+- `playwright test --list`: 194 and 206 tests make the 400, none in both, on desktop-light and phone.
+- **Time:** a job's journeys took 11 to 17 minutes and its set-up about 5, so a part should take about 11 to 14 where a job took 15 to 25.
+
+**Point 8 (b): the security suite in three parts**
+- `security-part` runs db, domain and web on a database each. In CI they took 4, 9 to 12 and 5 to 6 minutes of tests, so the longest should end in about 10 to 13 where the suite took 16 to 27. `db:verify` runs once, after db.
+- `Security suite (real Postgres)` is the last job, `if: always() && needs.changes.outputs.code != 'false'`, and its one step is `test "$PARTS" = success` on `needs.security-part.result`. The test runs that step: `success` passes; `failure`, `cancelled`, `skipped` and nothing fail.
+- **One case differs from "it runs always":** a pull request of documents only has no parts. There the job is skipped, which GitHub counts as passed, exactly as today; run always, it would fail and no documents pull request could merge.
+
+**Jobs for one pull request:** 17, and 19 with the load harness and the field app's build. At most 17 run at once (15 without those two), under the limit of 20. **Two runs together pass it:** `main`'s run after a merge has 10 jobs, 8 at once, so beside the next pull request's 15 three wait for a place; a held run that is re-run beside its dispatched twin makes 30. The short jobs free places within minutes. Minutes a pull request: about 110 measured, about 125 now, for the set-up each new part repeats; free while the repository is public.
+
+**A failed part stops the merge, from `automerge.yml`'s lines:** the look starts only on `github.event.workflow_run.conclusion == 'success'`, the whole CI run's conclusion; `run_state` answers `passed` only for `.conclusion == "success"` of that run, else `failed`; only `passed) judge` reaches `gh pr merge`, and `failed)` says it did not pass. A failed or cancelled job in any part makes the run's conclusion other than success.
+
+**Tests added:** `ci-journeys.test.ts` 5 (the parts are every spec, none twice; every project runs every part, through the real config; a wrong part name stops the run; the security parts are every workspace with a suite; the last job's step), `axe.test.ts` 1.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `web` typecheck; `eslint --max-warnings 0` on `apps/web/e2e` and `playwright.config.ts`; `pnpm format:check` | clean |
+| `vitest run e2e/support src/ci-images.test.ts src/merge-workflows.test.ts` | 60 passed |
+| The 41 specs with element pictures, three projects, no retry | 470 passed, 1 failed, 2 not run. The one: `tally.spec.ts` could not see its connector, since my repeats had made 64 and the page lists 50 |
+| The same again on the same database | 461 passed, 12 failed: four journeys that find their own first run's notice, history or message beside the second's. Not a fault on a fresh database |
+| `test:security --filter`, dry run | each part runs its own suite alone |
+
+**Not verified**
+- **Part 2 alone on a fresh database**, and so whether any journey must be mended for the split. This is the reason for the stop.
+- The domain and the web suite each alone on a fresh database: until now both ran after db's. Each prepares the database itself, and the first CI run shows it.
+- The jobs themselves, gitleaks (`docker`), and the full journey set per project with pictures (the prep's, in the Linux image).
+
+**A slip, mended:** commit `7a2388a08` took in a temporary `snap.ts` that compared no picture, from a check still running in the background as I edited; `1c76c30f0`, straight after, put the real one back.
+
+**Assumptions**
+- `turbo.json` gains `E2E_PART` for `test:e2e`: outside the files the brief names, but the repository's rule for a variable a task reads.
+- The time limits of point 1 stay at 30, 31 and 35 minutes for the halves.
+- "Quotes accepted this month" on the same home page still turns to 0 when a month ends between the seed and the picture; the brief names the day alone.
 
 ## Review
