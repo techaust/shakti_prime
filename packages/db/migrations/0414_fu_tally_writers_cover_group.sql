@@ -105,3 +105,18 @@ begin
     values (p_id, p_version, p_url, p_sha256, p_signature, app.user_id());
 end
 $$;
+--> statement-breakpoint
+-- A feature flag's row for the group is a setting of every company too, so it is written only in a
+-- request for every active company, as agent_configs is; a company's row keeps its own rule.
+alter policy feature_flags_insert on feature_flags
+  with check ((select app.has_perm('admin.flags.write:all'))
+              and ((entity_id is null and (select app.request_covers_group()))
+                   or entity_id = any ((select app.entity_ids())::int[])));
+--> statement-breakpoint
+alter policy feature_flags_update on feature_flags
+  using ((select app.has_perm('admin.flags.write:all'))
+         and ((entity_id is null and (select app.request_covers_group()))
+              or entity_id = any ((select app.entity_ids())::int[])))
+  with check ((select app.has_perm('admin.flags.write:all'))
+              and ((entity_id is null and (select app.request_covers_group()))
+                   or entity_id = any ((select app.entity_ids())::int[])));
