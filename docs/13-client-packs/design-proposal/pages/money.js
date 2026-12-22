@@ -1,7 +1,7 @@
 /* The money pages: drawn by the lane design-money. Every name and figure is invented, and every total is added up here. */
 (()=>{
 /* Helpers of this lane; what the shared kit lacks is named in the run file's report. */
-const TODAY=new Date(2026,11,23),WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const two=n=>String(n).padStart(2,'0'),dmy=d=>`${two(d.getDate())}-${two(d.getMonth()+1)}-${d.getFullYear()}`;
 const ago=n=>new Date(2026,11,23-n),when=n=>n===0?'Today':n===1?'Yesterday':dmy(ago(n));
 const sum=(l,f=x=>x)=>l.reduce((a,x)=>a+f(x),0),many=r=>'EGTH'.includes(r),n1=(n,one,more)=>`${n} ${n===1?one:more}`;

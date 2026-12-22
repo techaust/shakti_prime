@@ -97,7 +97,7 @@
 .money-page .tabs a{min-height:44px}
 .money-page .bh a{min-height:44px;display:inline-flex;align-items:center;margin-block:-12px}
 .money-page .crumb{min-height:44px;margin:-14px 0 0 -4px;padding-right:12px}
-.money-link{display:inline-block}
+.money-link{display:inline-block;padding:11px 0;margin:-11px 0}
 .money-t td{grid-column:1/-1}.money-t td:first-child{grid-column:1}
 .money-t td.money-amt{grid-column:2;grid-row:1}.money-t td.money-late{grid-column:1/-1}
 .money-t td.money-late .two{display:inline;margin-left:8px}

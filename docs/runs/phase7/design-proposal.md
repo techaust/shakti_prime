@@ -58,3 +58,35 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - **Stop trigger:** a decision above that cannot work for your area. Push `report: design-<lane> blocked` with the reason and what you would do.
 
 ## Report
+
+### money, 22-12-2026, in the seat's cloud session
+**Built:** `pages/money.js` and `pages/money.css`, 67 pages of which 22 are in the Page list (the others are the views and the single records behind them). Each list opens the record that was pressed, and a question's answer moves the list on, up to its empty state; a reload starts again.
+
+| Screen | Pages |
+|---|---|
+| Payments due | the list by age, one page for each customer |
+| Expense claims | three views, one page for each claim with its receipts beside it, paying a month |
+| Tally work | to match, find the order, daily check and its records, month-end stock and its form, matched |
+| Job costs | over budget, all jobs, by business line, by engineer, one page for each job |
+| Attendance, Leave to decide | to decide, today, this month; the two weeks' calendar; one page for each decision |
+| My work | overview, attendance, leave, claims, incentives, ask for leave, new claim, a claim turned down |
+| Salary sheets | the month due by company, the check of a month |
+
+**Findings answered** ([finance-hr](../../14-reviews/2026-12-ux-audit/finance-hr.md)): 4, 5, 7 to 11, 13 to 18, 20 to 31, 34 to 40, 44, 46 to 48, 50 and 52; 1 and 2 by the kit's menu. In part: 19 (a claim is named by its day; the wrong day before 05:30 is a fault of the code), 45 (a spend says what it lacks; one missing part is drawn).
+
+**Not answered:** 3, 6, 32, 33, 42 and 53 are Settings (lane `setup`); 41 and 51, a failed read and loading, are the lane `system`'s; 12 and 43 need the Staff page and 49 the page of a person not on the staff list. **Staff and the Incentives of the whole company are in the menu but in no lane's list**, so they open the kit's "not drawn" page; confirming a month's incentives is therefore drawn nowhere.
+
+**New, and marked so on the page:** one page of what a customer owes; what each record gone from Tally changes on its order; who else is away; Copy into a new claim. Built from what the product already holds, but not on these screens today: the line on Payments due that a payment in Tally may cover a sum, "No reason noted" on a month-end difference, and the drawing of how far a check-in was.
+
+**Decided here, for the lead to check**
+- A decision (Approve, Accept, Make the sheet) and its Turn down stand in the page's header, never in the band, which only says what the record waits for. In the kit's order page the band holds the button.
+- "Mark 24 as removed" is a plain button in the header, not under More: it is the page's only action, it comes after the records, and its question names the sum it takes back.
+- A claim within the limits is approved from its row, one over a limit says Open. "Accept all shown" of Team attendance is left out: each decision is its own.
+- "Turned down" and "Paid" are the only words for a claim's two ends, for its owner and its approver; "Match" takes the place of "Link", and "Undo" of "Unlink".
+- Spending limits, incentive rates, the 200 metres and the holidays are invented figures of the drawing, not client answers.
+- My work carries Your details, Light or dark and Sign out under More, since the menu has no other place for them. Its Incentives tab shows only for roles drawn with a rule (Tele-caller, Lead Converter, Sales Team Lead, Store Manager).
+- Every order link opens the kit's one order.
+
+**Wishes for the kit** (each done meanwhile in `money.css` or `money.js`): More that opens a menu; a dialog with a field for the reason; the toast; a class for words only a screen reader hears; a row whose whole area opens its record; a phone card's amount at the top right; 44 px for tabs, a heading's link and the way back on a phone (43, 22 and 20 px today); chips that do not wrap; the chosen tab scrolled into sight; a date that never breaks over two lines; the Page list naming the parent of a page with `hide` (blank today). Also: an `<aside>` in a page fails axe beside the shell's own (`landmark-unique`), and Home's day line fails `scrollable-region-focusable` on a phone.
+
+**Checked:** in Chromium 1360 px light and dark, and Phone in both, on every one of the 67 pages: axe (WCAG 2.2 A and AA and its best practices) 0 findings, 0 console errors, nothing wider than the phone, no target under 44 px. Each page as each role that opens it (283 views): no dead link, no link to a page closed to that role, at most one main action. Twelve questions answered from start to end, with axe on each dialog and focus on the page's title after it. The listed pages were looked at in light and phone, and the shared layouts in dark. No application code, database or package was touched. Each file of the drawing, the kit's own included, fails `pnpm exec eslint <file>` with `no-undef` (64 in `app.js` and `home.js`, 323 in `money.js`), because `eslint.config.mjs` does not know these browser pages: the lead leaves the folder out of lint or gives it browser globals before the pull request. The skill `web-design-guidelines` was loaded; its rule list is on a site a session may not reach, so its rules were applied from WCAG 2.2 and the design system.
