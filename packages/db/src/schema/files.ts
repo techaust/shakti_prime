@@ -112,6 +112,13 @@ export const files = pgTable(
     index('files_bytes_pending_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.bytesPending}`),
+    // The retired files' sweep: a company's files replaced by a newer one whose bytes are not yet
+    // recorded deleted, oldest first.
+    index('files_retired_kept_idx')
+      .on(t.entityId, t.createdAt)
+      .where(
+        sql`${t.status} = 'rejected' and ${t.deletedAt} is null and ${t.scanResult} ->> 'rejectReason' = 'file_replaced'`,
+      ),
     // The import purge: a company's import files whose bytes are still stored, oldest first.
     index('files_import_kept_idx')
       .on(t.entityId, t.createdAt)

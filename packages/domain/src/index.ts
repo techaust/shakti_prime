@@ -877,11 +877,13 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
   listCompanyFiles,
+  retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
 export type { StoredFile } from './queries/files/file-queries';

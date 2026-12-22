@@ -93,6 +93,7 @@ vi.mock('../src/workers/pdf/deps', () => ({
 const { POST } = await import('../src/app/api/v1/workers/pdf/render/route');
 const { renderPdfJob } = await import('../src/workers/pdf/render-job');
 const { renderDeps } = await import('../src/workers/pdf/deps');
+const { RETIRED_AFTER_MS, sweepRetiredFiles } = await import('../src/workers/files/sweep-retired');
 const { deliverEvent } = await import('../src/workers/events/deliver');
 
 // Low-entropy phrases, so the secret scan never mistakes them for real keys (CLAUDE.md).
@@ -383,6 +384,34 @@ describe('POST /api/v1/workers/pdf/render (ADR 0009)', () => {
     expect(again).toEqual({ fileId: earlier.target.documentId, pages: 1, bytes: PDF.length });
     expect(state.pages).toHaveLength(printed);
     expect((await fileRow(earlier.target.documentId))?.status).toBe('rejected');
+    expect(await state.store?.get(earlierRow?.key ?? '')).toBeUndefined();
+  });
+
+  it('finishes a job whose earlier proof’s bytes the store refused to delete, for the files sweep to take', async () => {
+    const [earlier, newer] = [proofJob(), proofJob()];
+    if (earlier.target.kind !== 'document' || newer.target.kind !== 'document') {
+      throw new Error('document jobs');
+    }
+    await renderPdfJob(earlier, renderDeps(worker, newId()));
+    const earlierRow = await fileRow(earlier.target.documentId);
+    const deps = renderDeps(worker, newId());
+    const lines: string[] = [];
+    const outcome = await renderPdfJob(newer, {
+      ...deps,
+      store: { ...deps.store, delete: () => Promise.reject(new Error('the store is down')) },
+      logger: {
+        log: (_level, event) => {
+          lines.push(event);
+        },
+      },
+    });
+    expect(outcome).toMatchObject({ fileId: newer.target.documentId });
+    expect(lines).toContain('print.retired_delete_failed');
+    expect((await fileRow(earlier.target.documentId))?.status).toBe('rejected');
+    expect(await state.store?.get(earlierRow?.key ?? '')).toEqual(PDF);
+
+    const later = () => new Date(Date.now() + RETIRED_AFTER_MS + 60_000);
+    await sweepRetiredFiles({ store: state.store, requestId: newId(), now: later });
     expect(await state.store?.get(earlierRow?.key ?? '')).toBeUndefined();
   });
 

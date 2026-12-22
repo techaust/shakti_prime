@@ -1,4 +1,4 @@
-import type { FileDto, FilePurpose } from '@shakti/contracts';
+import { RetiredFileDueDto, type FileDto, type FilePurpose } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AWAITING_CHECKS } from '../../commands/files/recheck-files';
@@ -125,4 +125,23 @@ export async function staleUploadCompanies(
     sql`select entity_id from app.stale_upload_entities(${olderThanMinutes}::int) as entity_id`,
   )) as unknown as { entity_id: number }[];
   return rows.map((row) => row.entity_id);
+}
+
+/**
+ * At most `limit` files of the request's companies kept in `bucket` that a newer one replaced
+ * before `before` (`file_replaced`) and whose bytes are not yet recorded deleted, oldest first; a
+ * file whose key a live file still uses is left out. Through `app.retired_files_due()`
+ * (`files.process`, the worker's): what the hourly files sweep deletes again.
+ */
+export async function retiredFilesDue(
+  ctx: Pick<RequestContext, 'tx'>,
+  bucket: string,
+  before: Date,
+  limit: number,
+): Promise<RetiredFileDueDto[]> {
+  const rows = await ctx.tx.execute(sql`
+    select file_id as "fileId", entity_id as "entityId", bucket, key
+      from app.retired_files_due(${bucket}::text, ${before.toISOString()}::timestamptz,
+                                 ${limit}::integer)`);
+  return rows.map((row) => RetiredFileDueDto.parse(row));
 }

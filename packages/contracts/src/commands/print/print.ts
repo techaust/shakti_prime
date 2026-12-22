@@ -83,6 +83,39 @@ export const RetireRenderedFilesDto = z
   .strict();
 export type RetireRenderedFilesDto = z.infer<typeof RetireRenderedFilesDto>;
 
+/** The most retired files the files sweep deletes again in one company; the next run takes the rest. */
+export const RETIRED_FILES_SWEEP_LIMIT = 100;
+
+/** A retired file whose bytes the files sweep deletes again, as the worker reads it. */
+export const RetiredFileDueDto = z
+  .object({
+    fileId: IdSchema,
+    entityId: EntityIdSchema,
+    bucket: z.string().min(1),
+    key: FileKeySchema,
+  })
+  .strict();
+export type RetiredFileDueDto = z.infer<typeof RetiredFileDueDto>;
+
+/**
+ * `files.document.record_deleted` (the files sweep, `files.process`): the retired files of one
+ * company whose bytes the worker deleted from the store; `before` is the sweep's cut-off, checked
+ * again.
+ */
+export const RecordRetiredFilesDeletedInput = z
+  .object({
+    entityId: EntityIdSchema,
+    fileIds: z.array(IdSchema).min(1).max(RETIRED_FILES_SWEEP_LIMIT),
+    before: z.iso.datetime(),
+  })
+  .strict();
+export type RecordRetiredFilesDeletedInput = z.infer<typeof RecordRetiredFilesDeletedInput>;
+
+export const RetiredFilesDeletedDto = z
+  .object({ deleted: z.number().int().min(0).max(RETIRED_FILES_SWEEP_LIMIT) })
+  .strict();
+export type RetiredFilesDeletedDto = z.infer<typeof RetiredFilesDeletedDto>;
+
 /**
  * `print.proof.request`: an Executive asks for a one-page proof of a company's letterhead, logo,
  * address, GSTIN and bank details, rendered by the same worker as every document.

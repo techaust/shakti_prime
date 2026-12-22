@@ -15,11 +15,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { recordRenderedFile } from '../../src/commands/files/record-rendered';
+import { recordRetiredFilesDeleted } from '../../src/commands/files/record-retired-deleted';
 import { retireRenderedFiles } from '../../src/commands/files/retire-rendered';
 import { requestPrintProof } from '../../src/commands/print/request-proof';
 import { uploadKey } from '../../src/files/limits';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
-import { getFile } from '../../src/queries/files/file-queries';
+import { getFile, retiredFilesDue } from '../../src/queries/files/file-queries';
 
 afterAll(closeDb);
 
@@ -299,5 +300,132 @@ describe('files.document.retire (P4 review L10)', () => {
         after: { fileStatus: 'rejected', rejectReason: 'file_replaced' },
       },
     ]);
+  });
+});
+
+describe('files.document.record_deleted (the files sweep)', () => {
+  const soon = () => new Date(Date.now() + 60_000);
+  const gone = (fileIds: string[], entityId = 1, before = soon()) => ({
+    entityId,
+    fileIds,
+    before: before.toISOString(),
+  });
+
+  /** An earlier proof page and the newer one that replaced it, in a bucket of the test's own. */
+  async function replaced(): Promise<{ earlier: string; newer: string; bucket: string }> {
+    const [earlier, newer] = [newId(), newId()];
+    const bucket = `retired-${newId()}`;
+    for (const id of [earlier, newer]) {
+      await run(worker, recordRenderedFile, rendered(id, { bucket }));
+    }
+    await run(worker, retireRenderedFiles, {
+      entityId: 1,
+      purpose: 'print_proof',
+      keepFileId: newer,
+    });
+    return { earlier, newer, bucket };
+  }
+
+  const due = (principal: Principal, bucket: string, before = soon()) =>
+    asPrincipal(principal, async (ctx) =>
+      (await retiredFilesDue(ctx, bucket, before, 100)).map((f) => f.fileId),
+    );
+
+  it('is refused to anyone without files.process: a person, an Executive, an agent', async () => {
+    const { earlier } = await replaced();
+    for (const principal of [
+      executive,
+      principalFor('general_manager', [1]),
+      principalFor('agent:triage', [1]),
+    ]) {
+      await expect(
+        run(principal, recordRetiredFilesDeleted, gone([earlier])),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+  });
+
+  it('refuses a company outside the request, and passes over another company’s file', async () => {
+    const { earlier, bucket } = await replaced();
+    await expect(run(worker, recordRetiredFilesDeleted, gone([earlier], 2))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    const other = principalFor('system:workers', [2], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+    expect(await run(other, recordRetiredFilesDeleted, gone([earlier], 2))).toEqual({ deleted: 0 });
+    expect(await due(other, bucket)).toEqual([]);
+    expect(await due(worker, bucket)).toEqual([earlier]);
+  });
+
+  it('records only files retired before the cut-off, once, and lists them no more', async () => {
+    const { earlier, newer, bucket } = await replaced();
+    const early = new Date(Date.now() - 60_000);
+    expect(await due(worker, bucket, early)).toEqual([]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, newer], 1, early))).toEqual({
+      deleted: 0,
+    });
+
+    // The page in use is passed over, whatever the caller names.
+    expect(await due(worker, bucket)).toEqual([earlier]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, newer]))).toEqual({
+      deleted: 1,
+    });
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, newer]))).toEqual({
+      deleted: 0,
+    });
+    expect(await due(worker, bucket)).toEqual([]);
+
+    const rows = await asMigrator(
+      (m) => m<{ id: string; status: string; gone: boolean }[]>`
+        select id, status, deleted_at is not null as gone from files
+         where id in ${m([earlier, newer])} order by id`,
+    );
+    expect(rows).toEqual([
+      { id: earlier, status: 'rejected', gone: true },
+      { id: newer, status: 'ready', gone: false },
+    ]);
+    const audited = await asMigrator(
+      (m) => m<{ id: string; before: unknown; after: { deletedAt: string } }[]>`
+        select aggregate_id as id, before_json as before, after_json as after from audit_logs
+         where command = 'files.document.record_deleted' and aggregate_id in ${m([earlier, newer])}`,
+    );
+    expect(audited).toEqual([
+      { id: earlier, before: { deletedAt: null }, after: { deletedAt: expect.any(String) } },
+    ]);
+  });
+
+  it('never lists a file refused for another reason', async () => {
+    const { earlier, bucket } = await replaced();
+    await asMigrator(
+      (m) =>
+        m`update files set scan_result = '{"rejectReason":"file_infected"}' where id = ${earlier}`,
+    );
+    expect(await due(worker, bucket)).toEqual([]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier]))).toEqual({ deleted: 0 });
+  });
+
+  it('never lists a file whose key a live file of any company uses', async () => {
+    const { earlier, newer, bucket } = await replaced();
+    const key = uploadKey(1, 'print_proof', earlier, 'application/pdf');
+    const sharing = newId();
+    // The same key recorded in another bucket, by a file of another company the worker's request
+    // cannot see.
+    await asMigrator(
+      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                  sha256, status, created_by)
+               values (${sharing}, 2, 'letterhead', ${`${bucket}-2`}, ${key}, 'Shared.pdf',
+                       'application/pdf', 10, ${SHA}, 'ready', ${executive.id})`,
+    );
+    expect(await due(worker, bucket)).toEqual([]);
+
+    // The key named as the upload a live file's checked copy was made from.
+    await asMigrator(
+      (m) => m`update files set key = ${`2/letterhead/${sharing}.pdf`},
+                                scan_result = ${m.json({ originalKey: key })} where id = ${sharing}`,
+    );
+    expect(await due(worker, bucket)).toEqual([]);
+
+    // Once that file is no longer live, the retired one is due.
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${sharing}`);
+    expect(await due(worker, bucket)).toEqual([earlier]);
+    expect(newer).not.toBe(earlier);
   });
 });

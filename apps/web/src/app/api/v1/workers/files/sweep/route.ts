@@ -5,6 +5,7 @@ import { incomingRequestId } from '../../../../../../request-id';
 import { sweepCalls } from '../../../../../../workers/calls/sweep-calls';
 import { expireSelfies } from '../../../../../../workers/files/expire-selfies';
 import { purgeImports } from '../../../../../../workers/files/purge-imports';
+import { sweepRetiredFiles } from '../../../../../../workers/files/sweep-retired';
 import { sweepAbandonedUploads } from '../../../../../../workers/files/sweep-uploads';
 // DP1 the removal of expired privacy exports.
 import { sweepErasedFiles } from '../../../../../../workers/privacy/erased-files-event';
@@ -35,9 +36,13 @@ const CALLS_SWEEP_BUDGET_MS = 10_000;
 /** How long the selfies' retention keeps starting companies after the calls (`expireSelfies`). */
 const SELFIES_BUDGET_MS = 5_000;
 
+/** How long the retired files' sweep keeps starting deletions after the selfies. */
+const RETIRED_BUDGET_MS = 5_000;
+
 /**
  * The sweep of abandoned uploads (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6),
- * then the import purge, the calls' upkeep and the selfies' retention (F4) (audit SEC-1: import files deleted once their job ends or after a week,
+ * then the import purge, the calls' upkeep, the selfies' retention (F4) and the bytes of replaced
+ * proof pages (`sweepRetiredFiles`) (audit SEC-1: import files deleted once their job ends or after a week,
  * rows cleared after the reconciliation period; `purgeImports`). Only the QStash
  * schedule calls it, every hour: every call must carry a valid signature for this route and body.
  * The schedule asks for no retries, so a run that fails answers 500 and is not tried again; that
@@ -79,9 +84,10 @@ export async function POST(request: Request): Promise<Response> {
     const erasedFiles = await sweepErasedFiles({ store, requestId });
     // F4: check-in selfies past their days removed (phase 4 design §8.5).
     const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
+    const retired = await sweepRetiredFiles({ store, requestId, budgetMs: RETIRED_BUDGET_MS });
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
     return Response.json(
-      { ...swept, imports, calls, privacyExports, erasedFiles, selfies },
+      { ...swept, imports, calls, privacyExports, erasedFiles, selfies, retired },
       { headers },
     );
   } catch (error) {

@@ -203,6 +203,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
     requestId: deps.requestId,
     hosted: deps.hosted,
     store: deps.store,
+    logger: log,
   };
   const done = await recorded(deps, scope, fileId);
   if (done?.retired === true) {
