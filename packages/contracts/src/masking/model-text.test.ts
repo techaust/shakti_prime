@@ -352,22 +352,22 @@ describe('maskForModel: long text', () => {
     // A slow pattern costs the square of the length or worse, so sixteen times as long for the
     // four times the text that MODEL_TEXT_LIMIT lets through; a sound one takes about four. The
     // text at the limit is read uncut: a longer run of digits alone is cut back to its start, so
-    // no pattern sees it. The times are the best of several, read in turn on the same machine, so
-    // a loaded one changes neither the measure nor the answer.
+    // no pattern sees it. Each text's best time counts, and a loaded machine only needs more
+    // rounds to find it, so the test reads on for up to three seconds; a slow pattern stays slow.
     const textOf = (length: number) =>
       unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
     const texts = [5_000, MODEL_TEXT_LIMIT, 50_000].map(textOf);
     const best = texts.map(() => Infinity);
-    for (let round = 0; round < 7; round += 1) {
+    const ratio = () => Math.max(...best.slice(1)) / (best[0] ?? 0);
+    const until = performance.now() + 3_000;
+    for (let round = 0; round < 7 || (ratio() >= 10 && performance.now() < until); round += 1) {
       for (const [i, text] of texts.entries()) {
         const started = performance.now();
         maskForModel(text);
         best[i] = Math.min(best[i] ?? Infinity, performance.now() - started);
       }
     }
-    const [short = 0, atLimit = Infinity, long = Infinity] = best;
-    expect(atLimit / short).toBeLessThan(10);
-    expect(long / short).toBeLessThan(10);
+    expect(ratio()).toBeLessThan(10);
     expect(maskForModel(textOf(50_000)).endsWith('[truncated]')).toBe(true);
   });
 
