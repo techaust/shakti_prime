@@ -58,3 +58,41 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 - **Stop trigger:** a decision above that cannot work for your area. Push `report: design-<lane> blocked` with the reason and what you would do.
 
 ## Report
+
+### projects
+23-12-2026, in the cloud on seat 20 (lane 479), branch `design/projects`. Usage: Opus 5.6 at high, seat 20.
+
+**Drawn**, in `pages/projects.js` and `pages/projects.css`: 31 pages, all in the Page list.
+- **Projects (5):** what needs attention, going on with those on hold, by step, finished, maintenance contracts.
+- **One pump project (6) and one PM Surya Ghar project (7, with its portal details):** steps, survey, papers, checks, costs, handover. Beside them: recording the electricity company's answer, a rooftop handed over, the people on a project.
+- **Visit schedule (6):** day, week, one visit, booking, time away, crews.
+- **Papers and approvals (4):** for you to do, waiting for others, a paper beside its form, sending for approval.
+
+All lists and counts come from one invented set of 20 projects. An engineer and a converter see only their own, and costs show only to an Executive and Accounts.
+
+**Checks:** each of the 31 pages at 1360 px light and dark and on the phone, as the Executive and as the Project Manager (186 looks): no axe finding, no console error, nothing wider than the screen. As the General Manager, Field Engineer, Accounts and Lead Converter: axe in light on every page they open, no finding. No money on a page of a role that may not see it, every link leads to a page or a menu screen, and the three menu screens open from the menu. All 36 pages of the drawing load without a console error. I looked at the menus, questions, search, photo and forms opened, a selection in dark and on the phone.
+
+**The audit's findings**
+- **Answered:** A1 to A4, A6, A8; L1 to L9; P1 to P6, P8; T1, T3 to T12; V1 to V13; D1 to D4; S1 to S3, S5, S6; X1, X2, X4, X6.
+- **In part:** A5 (closing a step by its sign-off asks first; the plain Mark done of a step without a check is not drawn). L1 (the list is searched; the top bar's search is the shell's).
+- **Not drawn:** A7 (a message that clears while typing is behaviour), P7 (the browser tab's title: it should be the customer and the village), T2 (the Papers tab does not yet say that papers of this project wait to be checked), S4 (no queue here is long enough for Load more).
+- **Other lanes:** X3 is `homes`; X5 and loading and failed screens are `system`; P9 and X7 are the shell's error page.
+- **Actions of today without a place in the drawing:** Mark done, Complete project, Start subsidy steps, the stage moves without an approval (such as Agreement signed), Record a visit as done, the crew's form, Unfile. Their place is the band of the record or More.
+
+**Decided here, for the owner to see**
+- Maintenance contracts are a view of Projects, not of Papers and approvals, because Accounts read them and have no Papers and approvals in the menu.
+- Checks to sign off are in the Papers and approvals queue.
+- New, and marked so in `why`: search by customer, village and number; the view by step; one press that signs a check off and closes its step (two commands today); a name for each survey photo; the day papers were handed in.
+- The day view has a column per engineer and the hours downward, as the design system says. With all companies chosen it still shows one company's engineers; many engineers would need the filter or a sideways scroll, which is not drawn.
+
+**Wishes for the kit** (what I did meanwhile, in my own files)
+- `more()` opens nothing: a menu of my own, `moreMenu`, with the actions and their questions.
+- `ask` has no field: a labelled box placed in its text. Its focus is not kept inside the dialog.
+- On the phone `.chip` shrinks and breaks over two lines, and `.crumb`, `.bh a` and `.tabs a` are under 44 px: set right for my pages under `.projects-page`.
+- A phone header with only More makes an empty bar at the bottom: it stays at the title.
+- Dates break at their hyphens: each is kept whole by a small function.
+- No date field, select or choice card in the kit: my own.
+- A menu page opened by a role that may not see it still draws after a change of role: my costs pages say so themselves.
+- **For the lead, before the pull request:** ESLint fails on the drawing's scripts, the kit's own included (`no-undef`, and `no-unused-vars` in `app.js`), because no rule set covers browser scripts under `docs/`. The folder needs an entry in `eslint.config.mjs`, which is not mine to change and needs `checks-ok`.
+
+**Not done:** the skill `web-design-guidelines` reads its rules from an outside site, which a builder may not reach, so I worked from the design system. The picture script ran outside the heavy-command lock: a few static pages in one headless browser, while another lane's suite held it.

@@ -62,4 +62,6 @@
 .projects-formacts{flex-wrap:wrap}.projects-formacts>*{flex:1}.projects-formacts .b{width:100%;flex:1}.projects-pair{grid-template-columns:1fr 1fr}.projects-other summary{min-height:44px}.projects-hand{grid-template-columns:minmax(0,1fr)}.projects-hand .b{width:100%}
 .projects-board,.projects-tip,.projects-week{display:none}.projects-agenda{display:block}.projects-weeklist{display:block}.projects-weeklist .blk{margin-top:20px}
 .projects-daybar{flex-wrap:wrap}.projects-daybar h2{flex:1 0 calc(100% - 100px);margin:0;font-size:17px}.projects-daybar h2 small{display:block;margin:0}.projects-daybar .ico+.chip{margin-left:0}.projects-page .projects-daybar .chip{flex:1;justify-content:center}
+.projects-charges tfoot{display:block}.projects-charges td:nth-child(3){grid-column:1/-1}.projects-charges td:empty{display:none}
+.projects-page .ph .acts:has(>.projects-more:only-child){position:static;padding:0;border:0}.projects-page .acts>.projects-more:only-child>div{bottom:auto;top:calc(100% + 6px)}
 }
