@@ -5,9 +5,9 @@
 | Branch | `fix/fu-files-guides` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): files with personal data, workers |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lane 457), Opus 5.6 at high |
+| State | early check reported (point 1) |
+| Next step | the lead's early check, then a lane with the note continue for points 2 to 5 |
 
 ## Brief
 Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and DP1 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -41,5 +41,42 @@ Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 22-12-2026, seat 20 (lane 457): early check, point 1
+
+**Built: a retired proof page's bytes are deleted in the end.**
+- **The gap was still there:** `documents.ts` deleted after the retiring command had committed. A refused deletion failed the job, and its next delivery found nothing left to retire, so the bytes stayed.
+- **The sweep:** `apps/web/src/workers/files/sweep-retired.ts` (`sweepRetiredFiles`), run last in `POST /api/v1/workers/files/sweep` with a 5-second budget. For each company in turn, in that company's own request as `system:workers`, it deletes the key of every file retired as `file_replaced` over an hour ago, then records it. A file the store refuses is never recorded and is tried again every hour.
+- **The command:** `files.document.record_deleted` (`packages/domain/src/commands/files/record-retired-deleted.ts`, contracts in `commands/print/print.ts`), `files.process`, one audit row a file, with its Activity log label "Earlier proof page removed from storage".
+- **The query:** `retiredFilesDue()` in `queries/files/file-queries.ts`.
+- **Migrations:** `fu_retired_files` (generated; the partial index `files_retired_kept_idx`) and `fu_retired_files_rls` (custom; the definers `app.retired_files_due()` and `app.retired_files_gone()`). They follow `main`'s last and are the only ones. No policy, grant on a table or existing function changes.
+- **A key in use is never deleted:** `app.retired_files_due()` leaves out a file whose key any live file uses, in any company (also one the request cannot see) and any bucket, as its own key or as the `originalKey` of its checked copy.
+- **The render worker** (`apps/web/src/print/documents.ts`) still deletes at once. A refused deletion is now logged (`print.retired_delete_failed`) and the job finishes, going on to the remaining keys.
+- **Documents:** DATABASE §4.1, §6.10 (the `files` row and its rules), SECURITY's `files.process` row, API's sweep row, `docs/data` regenerated.
+
+**Tests added (10), two extended:**
+- `packages/domain/tests/commands/print.test.ts` +5: denied (a person, an Executive, an agent); a company outside the request, and another company's file passed over; only files retired before the cut-off, once, the page in use passed over, the audit row; a file refused for another reason; a shared key, both ways, from another company, then due once that file is no longer live.
+- `apps/web/tests/files-sweep.test.ts` +3: a refused deletion tried again until done, then recorded, with neither the file's name nor its key in the log line; a file retired within the hour, and no store; a shared key's bytes kept. The route's test also reads the new counts.
+- `apps/web/tests/pdf-render.test.ts` +1: a refused deletion, the job done, the sweep then taking the bytes.
+- `packages/db/tests/security/files.test.ts` +1: both definers refuse a person, an agent, another company's worker and no context, with their grants. `grants.test.ts`: the read definer added to the reader's list.
+
+**Checks:**
+- `pnpm test:security`: db 3,555 passed (110 files), domain 2,747 passed (180 files), web 754 passed and 3 skipped (70 files; this slice skips nothing).
+- Unit tests: contracts 377, db 208, domain 4,252, web 1,747 passed and 1 skipped.
+- `pnpm typecheck`: 12 of 12. ESLint with no warnings on `packages/contracts`, `packages/db`, `packages/domain` and `apps/web`. `pnpm format:check` and `pnpm copy-lint` clean.
+- `pnpm build` passed; `js-budget`: 137 pages within budget.
+- `check-doc-links.py`: one finding, this run file, which no document links yet; its link is STATUS's, the lead's.
+- No journey was run: no screen changed.
+
+**EXPLAIN (ANALYZE)** of the due query's select (run as the table owner, in a transaction rolled back) with 200,000 more files: nothing due, the hourly case, 0.09 ms on `files_retired_kept_idx`; 3 due, 105 ms; 100 due, 168 ms. When something is due the two checks for a shared key each read `files` once, which I left without an index of their own.
+
+**Assumptions:**
+1. The sweep waits an hour after a page is retired (`RETIRED_AFTER_MS`), so a render still running then cannot leave bytes under a key already recorded as gone. It is an engineering period, not a retention rule.
+2. A page the render worker deleted at once is also deleted again and recorded by the sweep: the sweep alone writes `deleted_at`, so it is always true.
+3. "Live" is a file neither rejected nor recorded deleted.
+
+**Points 2 to 5, looked at and not started:**
+- Point 2 is still open: in this build the trace files name part of `tesseract.js` and nothing of `tesseract.js-core`.
+- Point 3 is still open (`request-guide.ts` makes a new id each time), and so are point 4 (`privacy.test.ts:54` and `:56`) and point 5 (no barcode case in `redact.test.ts`).
 
 ## Review
