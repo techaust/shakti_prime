@@ -216,3 +216,28 @@ Read first: your area's audit whole, [the design system](../../08-design-system.
 **Checked:** Playwright's Chromium over all 27 pages at 1360 px light, 1360 px dark and Phone: axe (WCAG 2.2 A and AA and best practice) 0 findings, nothing wider than the phone, nothing under 44 px on a phone except links within a line, at most one main button a page, 0 console errors; the pages of G, A and H the same way. All 43 pages of the drawing: 0 console errors. By keyboard, on the four long pages, no stop is covered by a bar. More, the questions, moving a row, finding a permission and the copy button work, and every link leads to a page. Each picture was looked at.
 
 **Not done:** the skill `web-design-guidelines` was loaded, but its rules come from a public site that an agent may not reach, so the design system and WCAG 2.2 were used. No screen reader, no zoom, no real phone, and no phone in dark. No repository check (lint, typecheck, tests) was run, as no code of the app changed.
+### workspaces (22-12-2026, cloud seat 14)
+**Drawn,** in `pages/workspaces.js` and `pages/workspaces.css` only: Calling (the team, one lead at a time, after a saved call, a call that is not saved), Converting (the team, one lead, its calls and messages), Messages and one chat, Leads as a list and a board, a lead, Customers, a customer in five views, and two records of one customer. 24 pages, 19 in the Page list; the other 5 are the parts of a lead and two more chats, reached by their links.
+
+**Findings answered** ([the audit](../../14-reviews/2026-12-ux-audit/leads.md)):
+- Leads: L1 to L7. Board: B1 to B5; B6 except the day a parked lead returns, which the question now asks for. "Mark as won" is gone: Won comes with the customer's yes.
+- Calling: K1 to K11. The one main button is Call, the same on a phone, so the number is never shown to be dialled by hand. Converting: V1 to V5.
+- Messages: M1 to M6. Customers: C1 to C3, C5 to C7, C9 to C11. Duplicates: D1 to D5. Converters: R1 and R3 (the menu entry goes, and each person's open leads stand beside their limit in the team view).
+
+**Not answered here:** N1 to N7 (the lead's page *A form: New lead* draws the one form; the consent tick of N5 is not on it) and R2, R4, R5 (Settings, Who takes leads, no lane draws it). K12 (the focus ring), M7 (the skeleton) and C8 (a tag question with no tags) are for the build and the `system` lane. C4 needs an answer from the owner of the search: the box should say "Type one more letter" under it; it is not drawn.
+
+**New, and marked so in the page's note:** a lead's own page, Undo after a saved call, switching the number keys off, a second person on a customer, the view of answered chats (M5), the search and filters of the leads list (L2) and the search in a customer's history.
+
+**Decisions the brief did not settle:** a person who leads a team opens Calling and Converting on the team, not on a queue of their own; "Join" in place of "Merge"; Customers has its own list page, since the customer's page needs one to return to; the outcomes keep the client's names and numbers, each with what it does under it; Kavita's and the other limits, targets of 40 calls and "within 30 minutes" are invented, like every figure.
+
+**Checked:** axe-core 4.14.1 over the 24 pages for every role that opens them, in light, dark and phone, 510 runs, no finding; no console error on any page of the drawing at 1360, 1024 and 400 px; no page wider than its screen; at most one main button a page; every link leads to a page or a menu screen. Each page looked at in the three looks. The rules of the skill `web-design-guidelines` were not read: they are on a site this session may not reach.
+
+**Wishes for the kit,** with what these pages do meanwhile:
+- The phone frame has no fixed height: `.stage.phone .app` stands inside `@container app`, and a container cannot match its own query, so the bar with the main action sits at the end of the page, not under the thumb, and short pages end in grey. Not mended here; it touches every lane. Moving that one rule out of the container block mends it.
+- `more()` opens nothing. Mine is a small menu (`menuOf`), so the owner sees what is under More.
+- `ask` cannot lead on to a page nor hold choices; mine carry a marker and radio buttons in the question's text.
+- `table.cards` on a phone puts the last amount or button on a row of its own, 12 px off the edge (the Orders page too); mine puts it at the right of the name (`.workspaces-cards`).
+- `.chip` breaks its words over two lines on a phone; it needs `flex:none` and `white-space:nowrap`.
+- `.tabs` does not bring the chosen view into sight on a phone.
+- The search box in the top bar wraps its words at 1024 px.
+- A page with `hide` leaves the Page list blank.
