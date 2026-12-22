@@ -128,7 +128,8 @@ Reviewed at `8e762b74c` against `main` `6c3badf55` (its last migration is still 
 Ageing is met with room to spare; this is the fresh-database reading `finance.md` still lists as to be taken.
 
 **Tests I ran**
-SUITE_LINE
+- `pnpm test:security` in full, one run, on this slot's database after the measurements: **all passed.** db 111 files, 3,583 tests; domain 180 files, 2,744 tests; web 70 files, 750 tests and 3 skipped. The race in `visits.test.ts` that failed the builder's run did not show.
+- The two lock tests against `main`'s functions, put back for that run only: both fail, as described above.
 
 **Not run**
 - The journeys (this session cannot sign in to them). I read which screens they open: `collections.spec.ts` (the ageing view and its download), `job-costs.spec.ts` (the list, the sheet, the totals, the project's Costs tab) and `margins.spec.ts` (the Executive's home and the variance) show what these two queries answer. The slice changes no screen, and their answers are the same as `main`'s above.
