@@ -53,6 +53,26 @@ test.describe('as a tele-caller', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('plays a voice note the customer sent, in the chat', async ({ page }) => {
+    const customer = WHATSAPP.customers[projectName()];
+    await page.goto('/messages');
+    const list = page.getByRole('region', { name: 'Chats waiting for a reply' });
+    const row = list.getByRole('button', { name: new RegExp(customer.name) }).first();
+    await (await hydrated(row)).click();
+    const chat = page.getByRole('region', { name: 'WhatsApp' });
+    const label = 'Voice note or sound from the customer';
+    const note = chat.getByRole('listitem').filter({ hasText: label }).last();
+    await note.getByRole('button', { name: 'Play' }).click();
+    const player = note.getByLabel(label);
+    await expect(player).toBeVisible();
+    // The browser read the sound itself: it knows how long the one-second tone is.
+    await expect
+      .poll(() => player.evaluate((audio) => (audio as HTMLAudioElement).duration))
+      .toBeGreaterThan(0.5);
+    await expect(note.getByText('This browser cannot play the file.')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
   test('reads the chat on the customer’s page', async ({ page }) => {
     const customer = WHATSAPP.customers[projectName()];
     await page.goto('/customers');

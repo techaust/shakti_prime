@@ -16,10 +16,11 @@ import {
   handOffWhatsAppThread,
   listAccountThreads as listAccountThreadsQuery,
   listWaitingThreads as listWaitingThreadsQuery,
-  readWhatsAppThread,
   returnWhatsAppThread,
   sendWhatsAppMessage as sendWhatsAppMessageCommand,
 } from '@shakti/domain';
+import { defaultAuthDeps } from '../auth/deps';
+import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -65,12 +66,7 @@ export async function loadThread(rawInput: unknown): Promise<ActionResult<Thread
   return toResult('loadThread', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => readWhatsAppThread(context, rawInput),
-      { name: 'loadThread' },
-    );
+    return readThreadView(principal, requestId, rawInput, defaultAuthDeps().keyValue);
   });
 }
 

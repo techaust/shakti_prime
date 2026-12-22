@@ -54,6 +54,51 @@ test.describe('as an Executive, Settings › WhatsApp templates', () => {
       .click();
     await expect(page.getByText('Quote sent saved.')).toBeVisible();
   });
+
+  test('registers a template from its message, and says what a name or a blank gets wrong', async ({
+    page,
+  }) => {
+    // RCREF, whose templates no picture shows; each run and project registers a name of its own.
+    const run = `${projectName().replaceAll('-', '_')}_${String(Date.now())}`;
+    await page.goto('/settings/whatsapp-templates');
+    const company = section(page, 'RCREF');
+    const open = company.getByRole('button', { name: 'Register a template for RCREF' });
+    await (await hydrated(open)).click();
+    const dialog = page.getByRole('dialog', { name: 'Register a template' });
+    await dialog.getByLabel('Name in WhatsApp Manager').fill('Monsoon Offer');
+    await dialog.getByLabel('Name your team sees').fill(`Monsoon offer ${run}`);
+    await dialog.getByLabel('Kind', { exact: true }).selectOption({ label: 'Offers' });
+    // A blank left out is said at once, and nothing is registered.
+    const message = dialog.getByLabel('Message', { exact: true });
+    await message.fill('Pumps for {{1}} until {{3}}.');
+    await expect(
+      dialog.getByText('Number the blanks {{1}}, {{2}} and so on, up to 20, with none left out.'),
+    ).toBeVisible();
+    await message.fill('Pumps for {{1}} until {{2}}.');
+    await dialog.getByLabel('What {{1}} stands for').fill('Village');
+    await dialog.getByLabel('What {{2}} stands for').fill('Last date');
+    await dialog.getByRole('button', { name: 'Add a button' }).click();
+    await dialog.getByLabel('Button 1: its words').fill('Talk to us');
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Register', exact: true }).click();
+    // The name must be as WhatsApp writes one: the field says so and takes the keyboard.
+    const name = dialog.getByLabel('Name in WhatsApp Manager');
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await name.fill(`monsoon_${run}`);
+    await dialog.getByRole('button', { name: 'Register', exact: true }).click();
+    await expect(
+      page.getByText(
+        `Monsoon offer ${run} is registered. It can be sent once WhatsApp approves it.`,
+      ),
+    ).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    const row = company.getByRole('row').filter({ hasText: `monsoon_${run}` });
+    await expect(row).toContainText('Offers');
+    await expect(row).toContainText('Waiting for review');
+    await expectNoAxeViolations(page);
+  });
 });
 
 test.describe('as an Executive, a quote sent on WhatsApp', () => {

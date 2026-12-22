@@ -105,7 +105,9 @@ import type {
   WhatsAppMessageDirection,
   WhatsAppMessageKind,
   WhatsAppMessageStatus,
+  WhatsAppTemplateButton,
   WhatsAppTemplateCategory,
+  WhatsAppTemplateHeader,
   WhatsAppMilestone,
   WhatsAppTemplatePurpose,
   WhatsAppTemplateStatus,
@@ -401,6 +403,17 @@ export const WHATSAPP_TEMPLATE_STATUSES = [
   'paused',
   'disabled',
 ] as const satisfies readonly WhatsAppTemplateStatus[];
+
+export const WHATSAPP_TEMPLATE_HEADERS = [
+  'none',
+  'document',
+  'image',
+] as const satisfies readonly WhatsAppTemplateHeader[];
+
+export const WHATSAPP_BUTTON_KINDS = [
+  'quick_reply',
+  'url',
+] as const satisfies readonly WhatsAppTemplateButton['kind'][];
 
 export const WHATSAPP_TEMPLATE_PURPOSES = [
   'welcome',

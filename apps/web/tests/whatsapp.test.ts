@@ -30,6 +30,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { ProviderError } from '../src/integrations/http';
+import { readThreadView } from '../src/screens/messaging/thread-view';
 import { MediaTooLarge } from '../src/integrations/whatsapp/media';
 import type { WhatsAppClient } from '../src/integrations/whatsapp/client';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
@@ -532,13 +533,28 @@ describe('the meta_whatsapp handler', () => {
     const events = await asOutboxPublisher(
       (p) => p<{ type: string }[]>`select type from outbox_events where aggregate_id = ${fileId}`,
     );
-    return { store, outcome, file, caption: body?.body, events: events.map((e) => e.type) };
+    const view = await readThreadView(
+      customer.owner,
+      newId(),
+      { entityId: 1, threadId: thread?.id },
+      memoryKeyValue(),
+    );
+    const fileKind = view.messages.find((m) => m.fileId === fileId)?.fileKind;
+    return {
+      store,
+      outcome,
+      file,
+      fileKind,
+      caption: body?.body,
+      events: events.map((e) => e.type),
+    };
   }
 
   it('keeps a voice note and a video with their chat once checked, and offers neither as a document', async () => {
     const voice = await sentFile('audio', 'audio/ogg; codecs=opus', oggOpus());
     expect(voice.outcome).toEqual({ status: 'ready' });
     expect(voice.file).toMatchObject({ status: 'ready', content_type: 'audio/ogg' });
+    expect(voice.fileKind).toBe('sound');
     expect(voice.file?.key).toMatch(/^1\/whatsapp_media\/[0-9a-f-]+\.ogg$/);
     // No `messaging.media.checked`, the one event that may show a file to a model (J7).
     expect(voice.events).toEqual(['files.file.uploaded']);
@@ -546,6 +562,7 @@ describe('the meta_whatsapp handler', () => {
     const video = await sentFile('video', 'video/mp4', mp4(), 'Pump noise');
     expect(video.file).toMatchObject({ status: 'ready', content_type: 'video/mp4' });
     expect(video.caption).toBe('Pump noise');
+    expect(video.fileKind).toBe('video');
     expect(video.events).toEqual(['files.file.uploaded']);
     // The copy without the place it was filmed at replaces the original, which is deleted.
     expect([...video.store.objects.keys()]).toEqual([video.file?.key]);
@@ -560,6 +577,7 @@ describe('the meta_whatsapp handler', () => {
     );
     const sticker = await sentFile('sticker', 'image/webp', webp);
     expect(sticker.file).toMatchObject({ status: 'ready', content_type: 'image/jpeg' });
+    expect(sticker.fileKind).toBe('sticker');
     expect(sticker.events).toEqual(['files.file.uploaded']);
   });
 
@@ -1005,7 +1023,16 @@ describe('the messaging worker', () => {
     const offer = await queue({ kind: 'template', templateName: name, params: [] });
     const reply = await queue({ kind: 'text', body: 'Your engineer visits tomorrow.' });
     const kv = memoryKeyValue();
+    // The chat says why the offer waits, and of the offer alone.
+    const chat = (store: KeyValue = kv) =>
+      readThreadView(customer.owner, newId(), { entityId: 1, threadId: thread?.id }, store);
+    expect(await chat()).toMatchObject({ offersHeld: false });
     await recordQuality(kv, 1, 'FLAGGED', undefined, new Date());
+    const held = await chat();
+    expect(held.offersHeld).toBe(true);
+    expect(held.messages.filter((m) => m.isOffer).map((m) => m.id)).toEqual([offer.id]);
+    const broken = { ...kv, get: () => Promise.reject(new Error('the store is away')) };
+    expect(await chat(broken)).toMatchObject({ offersHeld: false });
     let n = 0;
     const { fake, sent } = client(() => {
       n += 1;

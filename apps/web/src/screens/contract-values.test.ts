@@ -111,7 +111,9 @@ import {
   WhatsAppMessageDirectionSchema,
   WhatsAppMessageKindSchema,
   WhatsAppMessageStatusSchema,
+  WhatsAppTemplateButtonSchema,
   WhatsAppTemplateCategorySchema,
+  WhatsAppTemplateHeaderSchema,
   WhatsAppTemplatePurposeSchema,
   WhatsAppMilestoneSchema,
   WHATSAPP_LIVE_MILESTONES,
@@ -310,8 +312,10 @@ import {
   WHATSAPP_HANDOFF_REASONS,
   WHATSAPP_MESSAGE_DIRECTIONS,
   WHATSAPP_MESSAGE_KINDS,
+  WHATSAPP_BUTTON_KINDS,
   WHATSAPP_MESSAGE_STATUSES,
   WHATSAPP_TEMPLATE_CATEGORIES,
+  WHATSAPP_TEMPLATE_HEADERS,
   WHATSAPP_TEMPLATE_PURPOSES,
   WHATSAPP_TEMPLATE_STATUSES,
   WHATSAPP_THREAD_HANDLERS,
@@ -638,6 +642,8 @@ describe('the contract values copied for the browser', () => {
     expect(WHATSAPP_MESSAGE_STATUSES).toEqual(WhatsAppMessageStatusSchema.options);
     expect(WHATSAPP_TEMPLATE_CATEGORIES).toEqual(WhatsAppTemplateCategorySchema.options);
     expect(WHATSAPP_TEMPLATE_STATUSES).toEqual(WhatsAppTemplateStatusSchema.options);
+    expect(WHATSAPP_TEMPLATE_HEADERS).toEqual(WhatsAppTemplateHeaderSchema.options);
+    expect(WHATSAPP_BUTTON_KINDS).toEqual(WhatsAppTemplateButtonSchema.shape.kind.options);
     expect(WHATSAPP_TEMPLATE_PURPOSES).toEqual(WhatsAppTemplatePurposeSchema.options);
     expect(WHATSAPP_MILESTONES).toEqual(WhatsAppMilestoneSchema.options);
     expect(Object.keys(WHATSAPP_LIVE_MILESTONE_VALUES)).toEqual([...WHATSAPP_LIVE_MILESTONES]);

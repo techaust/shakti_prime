@@ -26,6 +26,12 @@ export const SetFeatureFlagInput = z
   .strict();
 export type SetFeatureFlagInput = z.infer<typeof SetFeatureFlagInput>;
 
+/** Settings › Companies › Numbers: turns calling from the screen on or off for one company. */
+export const SetClickToDialInput = z
+  .object({ entityId: EntityIdSchema, enabled: z.boolean() })
+  .strict();
+export type SetClickToDialInput = z.infer<typeof SetClickToDialInput>;
+
 export const FeatureFlagDto = z
   .object({
     id: IdSchema,

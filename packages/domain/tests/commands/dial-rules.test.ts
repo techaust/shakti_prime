@@ -319,6 +319,33 @@ describe('org.channel.restore', () => {
     );
   });
 
+  it('refuses to set a number another company has in use, and keeps the one in use here', async () => {
+    const [kept, shared] = [number(), number()];
+    const mine = await channel(ENTITY, { channel: 'missed_call', number: kept });
+    const theirs = await channel(OTHER, { channel: 'ivr', number: shared });
+    expect(await refusal(channel(ENTITY, { channel: 'missed_call', number: shared }))).toEqual({
+      code: 'conflict',
+      reason: 'channel_number_elsewhere',
+    });
+    const listed = await asPrincipal(exec, (ctx) => listEntityChannels(ctx, { entityId: ENTITY }));
+    expect(listed.find((c) => c.channel === 'missed_call')).toMatchObject({
+      id: mine.id,
+      numberE164: kept,
+    });
+    // Out of use there, it can be set here; two companies setting one number at once take turns.
+    await archive(theirs);
+    await archive(mine);
+    const fresh = number();
+    const both = await Promise.allSettled([
+      channel(ENTITY, { channel: 'missed_call', number: fresh }),
+      channel(OTHER, { channel: 'ivr', number: fresh }),
+    ]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    await asMigrator(
+      (m) => m`update entity_channels set is_active = false where number_e164 = ${fresh}`,
+    );
+  });
+
   it('refuses the list of numbers out of use outside the company', async () => {
     expect(await refusal(outOfUse(execElsewhere))).toMatchObject({ code: 'forbidden' });
   });

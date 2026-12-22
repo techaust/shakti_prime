@@ -1935,7 +1935,25 @@
       "dltHeaderHelper": "Optional. The header registered for this number on DLT.",
       "verifiedCheck": "I have checked that this number works",
       "save": "Save number",
-      "saved": "{kind} saved."
+      "saved": "{kind} saved.",
+      "outOfUse": "Numbers out of use",
+      "outOfUseIntro": "Bring a number back as it was. If another number is in use in its place, take that one out of use first.",
+      "restore": "Bring back",
+      "restoreLabel": "Bring back {number}",
+      "restored": "{number} is in use again.",
+      "clickToDial": {
+        "heading": "Calling from the screen",
+        "on": "Turned on",
+        "off": "Turned off",
+        "onNote": "Callers press Call, and their own phone rings first. Turn this off when the calling service has a problem.",
+        "offNote": "Callers see that calling from the screen is off. They dial each number by hand and save the call as usual.",
+        "turnOn": "Turn on",
+        "turnOnLabel": "Turn on calling from the screen",
+        "turnOff": "Turn off",
+        "turnOffLabel": "Turn off calling from the screen",
+        "turnedOn": "Calling from the screen is on.",
+        "turnedOff": "Calling from the screen is off. Callers now dial by hand."
+      }
     }
   },
   "priceMaster": {
@@ -5531,7 +5549,14 @@
       "csv": "CSV file",
       "xlsx": "Excel workbook",
       "docx": "Word document",
-      "wav": "WAV recording"
+      "wav": "WAV recording",
+      "aac": "AAC sound",
+      "amr": "AMR voice note",
+      "mp3": "MP3 sound",
+      "m4a": "M4A sound",
+      "ogg": "WhatsApp voice note",
+      "mp4": "MP4 video",
+      "threeGp": "3GP video"
     },
     "shortTypes": {
       "jpeg": "JPEG",
@@ -5541,7 +5566,14 @@
       "csv": "CSV",
       "xlsx": "XLSX",
       "docx": "DOCX",
-      "wav": "WAV"
+      "wav": "WAV",
+      "aac": "AAC",
+      "amr": "AMR",
+      "mp3": "MP3",
+      "m4a": "M4A",
+      "ogg": "OGG",
+      "mp4": "MP4",
+      "threeGp": "3GP"
     },
     "size": {
       "kb": "{value} KB",
@@ -6583,7 +6615,8 @@
       "logNow": "The call has ended. Choose its outcome to save it.",
       "refused": "This call cannot be placed now:",
       "noOwnPhone": "To call from the screen, add the phone you take calls on.",
-      "addOwnPhone": "Add it on your profile"
+      "addOwnPhone": "Add it on your profile",
+      "turnedOff": "Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the outcome to save the call."
     }
   },
   "duplicates": {
@@ -7598,6 +7631,17 @@
       "mediaNotKept": "The customer sent something this chat cannot show.",
       "file": "File from the customer",
       "open": "Open",
+      "play": "Play",
+      "saveFile": "Save the file",
+      "cannotPlay": "This browser cannot play the file. Save it and play it on your device.",
+      "fileKind": {
+        "photo": "Photo from the customer",
+        "pdf": "PDF from the customer",
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer",
+        "sticker": "Sticker from the customer"
+      },
+      "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
       "removed": {
         "summary": "{type} · {size} · {verdict}",
         "notice": "This file was removed after {years, plural, one {# year} other {# years}}. The message stays.",
@@ -7605,6 +7649,8 @@
         "photo": "Photo from the customer",
         "pdf": "PDF from the customer",
         "other": "File from the customer",
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer",
         "kb": "{value} KB",
         "mb": "{value} MB",
         "verdict": {
@@ -8564,7 +8610,7 @@
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
       "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
     },
-    "noFit": "No template of this company fits this update. Ask the team that sets up WhatsApp to register one that does.",
+    "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
     "notApprovedOption": "{template} ({status})",
     "active": "Send this update to customers",
@@ -8581,7 +8627,49 @@
       "use": "Used for",
       "status": "Review"
     },
-    "sentByPeople": "Sent by people and updates"
+    "sentByPeople": "Sent by people and updates",
+    "register": {
+      "open": "Register a template",
+      "openLabel": "Register a template for {company}",
+      "title": "Register a template",
+      "intro": "For {company}. Register the template here first, then send it for review in WhatsApp Manager, so WhatsApp's answer shows on this page. Nothing is sent to WhatsApp from here. Templates are in English.",
+      "name": "Name in WhatsApp Manager",
+      "nameHelper": "Exactly as it is there: small letters, digits and underscores, with no spaces. A name already registered is changed, not added again.",
+      "label": "Name your team sees",
+      "labelHelper": "Staff choose the template by this name in a chat.",
+      "kind": "Kind",
+      "kindHelper": "As chosen in WhatsApp Manager. Offers wait when a number's rating is Low or the daily limit is near.",
+      "chooseKind": "Choose a kind",
+      "message": "Message",
+      "messageHelper": "Paste the message with its blanks, written {first}, {second}. It is read for its blanks only and is not kept here.",
+      "messageBlanks": "Number the blanks {first}, {second} and so on, up to 20, with none left out.",
+      "messageMissing": "Paste the message, so its blanks can be counted.",
+      "blank": "What {mark} stands for",
+      "blankHelper": "What staff fill in, such as the quote number or the visit date.",
+      "header": "Picture or document at the top",
+      "headerHelper": "Staff can send only a template with nothing at the top. The others are for updates the system sends.",
+      "headers": {
+        "none": "Nothing",
+        "document": "A document",
+        "image": "A picture"
+      },
+      "buttons": "Buttons under the message",
+      "noButtons": "No buttons.",
+      "addButton": "Add a button",
+      "buttonKind": "Button {number}: what it does",
+      "buttonKinds": {
+        "quick_reply": "Sends a reply",
+        "url": "Opens a link or copies a code"
+      },
+      "buttonText": "Button {number}: its words",
+      "removeButton": "Remove",
+      "removeButtonLabel": "Remove button {number}",
+      "use": "Sent by the system as",
+      "useHelper": "Only for a message the system sends by itself. A company has one template for each.",
+      "useNone": "None: staff or a customer update sends it",
+      "save": "Register",
+      "saved": "{template} is registered. It can be sent once WhatsApp approves it."
+    }
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",

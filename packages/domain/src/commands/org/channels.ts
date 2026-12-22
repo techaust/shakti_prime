@@ -65,7 +65,8 @@ const AUDIT_FIELDS = [
  * › Channels, docs/03-roadmap-appendix/phase2.md §5.2). The number in use on the channel, if any,
  * is locked first: the same number is updated in place (its provider reference, DLT header and
  * verification); another number takes its place and the old row is kept out of use, so a call or a
- * thread that named it keeps its record. A company outside the request is refused; RLS keeps the
+ * thread that named it keeps its record. A number another company has in use is refused
+ * (`app.entity_channels_guard()`). A company outside the request is refused; RLS keeps the
  * write to `admin.entities.write:all`. The numbers are the client's, entered here, never seeded.
  */
 export const setEntityChannel = defineCommand({
@@ -83,6 +84,7 @@ export const setEntityChannel = defineCommand({
   constraintReasons: {
     entity_channels_active_unique: 'channel_changed_meanwhile',
     entity_channels_provider_ref_unique: 'channel_provider_ref_taken',
+    entity_channels_number_elsewhere: 'channel_number_elsewhere',
   },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);

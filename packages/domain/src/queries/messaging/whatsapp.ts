@@ -12,6 +12,7 @@ import {
   WhatsAppTemplateDto,
   type MessagingRefusal,
   type WaitingThreadPageDto as WaitingPage,
+  type WhatsAppFileKind,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -168,6 +169,9 @@ interface MessageRow extends Record<string, unknown> {
   template_params: unknown;
   body_masked: string | null;
   file_id: string | null;
+  file_type: string | null;
+  file_sticker: boolean | null;
+  template_category: string | null;
   media_summary: unknown;
   status: string | null;
   refusal: string | null;
@@ -205,7 +209,14 @@ export function threadMessagesSql(
            (select wt.label from whatsapp_templates wt
              where wt.entity_id = m.entity_id and wt.name = m.template_name
                and wt.language = 'en') as template_label,
-           m.template_params, m.body_masked, m.file_id, m.media_summary,
+           (select wt.category from whatsapp_templates wt
+             where wt.entity_id = m.entity_id and wt.name = m.template_name
+               and wt.language = 'en') as template_category,
+           m.template_params, m.body_masked, m.file_id,
+           (select f.content_type from files f where f.id = m.file_id) as file_type,
+           (select (f.scan_result ->> 'sticker')::boolean from files f
+             where f.id = m.file_id) as file_sticker,
+           m.media_summary,
            case when m.status = 'queued'
                  and m.send_attempted_at < now() - ${SEND_ANSWER_SECONDS} * interval '1 second'
                 then 'failed' else m.status end as status,
@@ -239,6 +250,15 @@ export function readMediaSummary(value: unknown): WhatsAppMediaSummaryDto | null
   return WhatsAppMediaSummaryDto.parse(summary);
 }
 
+/** What a file of a chat is, from its checked type and how it came; null for none the reader sees. */
+function fileKind(type: string | null, sticker: boolean | null): WhatsAppFileKind | null {
+  if (type === null) return null;
+  if (sticker === true) return 'sticker';
+  if (type.startsWith('audio/')) return 'sound';
+  if (type.startsWith('video/')) return 'video';
+  return type.startsWith('image/') ? 'photo' : 'pdf';
+}
+
 function toMessage(row: MessageRow): WhatsAppMessageDto {
   const params = Array.isArray(row.template_params)
     ? row.template_params.filter((p): p is string => typeof p === 'string')
@@ -251,8 +271,10 @@ function toMessage(row: MessageRow): WhatsAppMessageDto {
     templateName: row.template_name,
     templateLabel: row.template_label,
     templateParams: params,
+    isOffer: row.template_category === 'marketing',
     body: row.body_masked,
     fileId: row.file_id,
+    fileKind: fileKind(row.file_type, row.file_sticker),
     mediaSummary: readMediaSummary(row.media_summary),
     status: row.status,
     refusal: row.refusal as MessagingRefusal | null,
@@ -349,6 +371,7 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
     ),
     canSend: holds && row.can_send,
     assistantOn: await conciergeAnswersChats(ctx.tx, row.entity_id),
+    offersHeld: false,
   });
 }
 
