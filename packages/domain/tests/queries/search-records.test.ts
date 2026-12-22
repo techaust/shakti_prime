@@ -1,4 +1,5 @@
 import {
+  AGENT_PRINCIPAL_IDS,
   newId,
   type Principal,
   type RecordSearchDto,
@@ -277,7 +278,7 @@ describe('searchRecords: what each role finds in each company', () => {
 
   it('is for people: an agent and a voice session are refused, whatever they read', async () => {
     for (const who of [
-      await createTestPrincipal('agent:chief', [1]),
+      principalFor('agent:chief', [1], { id: AGENT_PRINCIPAL_IDS['agent:chief'] }),
       await createTestVoicePrincipal('executive', [1]),
     ]) {
       await expect(search(who, TAG)).rejects.toMatchObject({ code: 'forbidden' });

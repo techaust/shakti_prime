@@ -1,4 +1,13 @@
-import { hasGrant, newId, type Principal, ROLE_KEYS, type RoleKey } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  AGENT_ROLE_KEYS,
+  hasGrant,
+  newId,
+  type Principal,
+  ROLE_KEYS,
+  type RoleKey,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+} from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { withRequestContext } from '../../src/context';
@@ -148,8 +157,14 @@ describe.each(EACH_KIND)('the lookup of %s', (kind) => {
   });
 
   it('refuses an agent, a voice session, the system and a connection with no request', async () => {
-    for (const role of ROLE_KEYS.filter((r) => r.includes(':'))) {
-      const who = await createTestPrincipal(role, [1]);
+    const machines: [RoleKey, string][] = [
+      ...AGENT_ROLE_KEYS.map((role): [RoleKey, string] => [role, AGENT_PRINCIPAL_IDS[role]]),
+      ['system:workers', SYSTEM_WORKERS_PRINCIPAL_ID],
+    ];
+    for (const [role, id] of machines) {
+      // Holding even an Executive's grants, so only its being no person refuses it.
+      const { permissions } = principalFor('executive', [1]);
+      const who = { ...principalFor(role, [1], { id }), permissions };
       expect(await failure(ids(who, lookup(kind, text(1)))), role).toMatch(refusal);
     }
     const voice = await createTestVoicePrincipal('executive', [1]);

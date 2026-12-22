@@ -1,13 +1,14 @@
 // The ⌘K search's plans and times at volume (docs/04-architecture-appendix/lists.md, "Records at
 // volume"): `pnpm --filter @shakti/domain exec tsx tests/spike/records-explain.ts`.
 // Fills the local database with 70,000 made-up customers over the four companies, held by ten
-// callers each (one in fifty a dealer with no lead, one in twenty dealing with two companies), 65,000 leads of them, 35,000
-// orders with a project each, 60,000 dispatches with a delivery challan, 60,000 purchase orders
-// and 2,000 vendors, written as the table owner; prints `EXPLAIN (ANALYZE, BUFFERS)` of each new
-// kind's query and of the whole statement, under the policies; then times the whole search
-// (`searchRecords` through `executeQuery`) for each caller, and the search it replaces. Removes
-// what it made at the end (`--keep` leaves it). Local database only (prepareDatabase refuses any
-// other host). Not part of CI.
+// callers each (one in fifty a dealer with no lead, one in twenty dealing with two companies),
+// 65,000 leads of them, 35,000 orders with a project each, 60,000 dispatches with a delivery
+// challan, 60,000 purchase orders and 2,000 vendors, written as the table owner; prints
+// `EXPLAIN (ANALYZE, BUFFERS)` of each new kind's query and of the whole statement, under the
+// policies; then times the whole search (`searchRecords` through `executeQuery`) for each caller,
+// and the reads of the box as it is (`searchLeads` and the searches beside it). Removes what it
+// made at the end (`--keep` leaves it). Local database only (prepareDatabase refuses any other
+// host). Not part of CI.
 import { hasGrant, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
