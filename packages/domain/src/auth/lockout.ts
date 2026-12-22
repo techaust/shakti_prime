@@ -204,15 +204,18 @@ export function createSignInGuard(store: KeyValue, now: () => number = Date.now)
 
   /**
    * One of the hour's 50 places, or a refusal. The count holds every try let through and, for a
-   * moment, each one being refused, so it never reads lower than the tries let through.
+   * moment, each one being refused, so it never reads lower than the tries let through. It
+   * outlives its hour by a place's own time: a try that reads the hour just before it ends, and
+   * counts in it just after, still finds the hour's places taken, never a count started again.
    */
   async function takeHour(acct: string): Promise<{ giveBack(): Promise<void> }> {
     const hour = await windowOf(store, hourKey(acct), cap.windowSeconds, now);
     const countKey = hourCountKey(acct, hour);
+    const countSeconds = cap.windowSeconds + PLACE_SECONDS;
     const giveBack = async () => {
-      await store.incrBy(countKey, -1, cap.windowSeconds);
+      await store.incrBy(countKey, -1, countSeconds);
     };
-    if ((await store.incr(countKey, cap.windowSeconds)) <= cap.max) return { giveBack };
+    if ((await store.incr(countKey, countSeconds)) <= cap.max) return { giveBack };
     await giveBack();
     throw locked(hourLeft(hour), 'account');
   }

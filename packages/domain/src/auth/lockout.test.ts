@@ -339,8 +339,40 @@ describe('the account-wide cap of 50 failures an hour (SR1-M3)', () => {
     await expect(guard.take(email, '10.9.9.9')).rejects.toMatchObject({
       details: { scope: 'account' },
     });
-    // Nothing it wrote outlasts an hour: the account is open again after it.
+    // Nothing it wrote is read in a later hour: the account is open again after this one.
     clock.now += HOUR;
     await expect(guard.take(email, '10.9.9.9')).resolves.toBeDefined();
+  });
+
+  it('lets no try through the old hour when it ends between the reading and the counting', async () => {
+    let hold = false;
+    let release: () => void = () => undefined;
+    const ended = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = 0;
+    // Holds each try after it has read the hour, before it counts in it.
+    const { clock, guard, fail } = guarded((memory) => ({
+      ...memory,
+      incr: async (key, ttl) => {
+        if (hold && key.startsWith('signin-hour:')) {
+          held += 1;
+          await ended;
+        }
+        return memory.incr(key, ttl);
+      },
+    }));
+    for (let i = 0; i < SIGN_IN_ACCOUNT_CAP.max; i += 1) await fail(address(i));
+    clock.now += HOUR - 1;
+    hold = true;
+    const crossing = together(80, (i) => guard.take(email, address(100 + i)));
+    while (held < 80) await new Promise((resolve) => setTimeout(resolve, 0));
+    clock.now += 1;
+    hold = false;
+    release();
+    expect((await crossing).places).toHaveLength(0);
+    // The new hour has its own 50, and no more.
+    const next = await together(80, (i) => guard.take(email, address(200 + i)));
+    expect(next.places).toHaveLength(SIGN_IN_ACCOUNT_CAP.max);
   });
 });
