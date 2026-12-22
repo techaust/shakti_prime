@@ -3,6 +3,7 @@
 .stock-phone{display:none}
 .stock-go{display:contents}
 .stock-a{color:var(--accent-text);font-weight:500}
+.stock-who{color:var(--muted)}
 .stock-gap{margin-top:10px}
 .stock-note{margin-top:16px;font-size:13px}
 .stock-total{font-size:18px}
@@ -18,7 +19,7 @@
 /* How far a dispatch has come */
 .stock-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 28px}
 .stock-steps li{border-top:3px solid var(--surface-3);padding-top:8px;font-size:13px;line-height:18px}.stock-steps b{display:block;font-weight:500;color:var(--subtle)}.stock-steps span{color:var(--muted);font-size:12px}
-.stock-steps .done{border-color:var(--border-strong)}.stock-steps .done b{color:var(--text)}.stock-steps .now{border-color:var(--accent)}.stock-steps .now b{color:var(--accent-text);font-weight:600}
+.stock-steps .done{border-color:var(--border-strong)}.stock-steps .done b{color:var(--text)}.stock-steps .cur{border-color:var(--accent)}.stock-steps .cur b{color:var(--accent-text);font-weight:600}
 .stock-gates li{padding:9px 0}.stock-gates li:last-child{border-bottom:0}
 /* The narrow pages: picking and counting; the forms */
 .stock-task{max-width:640px}.stock-wide{max-width:720px}.stock-form{max-width:none}
@@ -41,17 +42,20 @@
 .stock-chips{display:flex;flex-wrap:wrap;gap:6px}.stock-chips li{display:flex;align-items:center;gap:2px;height:30px;padding-left:10px;border-radius:5px;background:var(--surface-3);font-size:13px}.stock-chips button{display:grid;place-items:center;width:30px;height:30px;border:0;background:none;color:var(--muted);cursor:pointer}
 .stock-pin{justify-content:flex-end}.stock-pin>div{display:flex;gap:8px}
 @container app (max-width:760px){
-.stock-phone{display:inline}.stock-row{display:block}
+/* in the band, who moves it on stands on a line of its own */
+.stock-who{flex:0 0 100%;padding-left:32px}.stock-phone{display:inline}.stock-row{display:block}
+/* a figure or a button stands at the right of the row's first line */
+.stock-t td.right:not(.wide){grid-column:2;grid-row:1}.stock-figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 /* the whole row opens the record; its button stays above */
 .stock-t tr{position:relative}.stock-t td>a.strong::after{content:"";position:absolute;inset:0}.stock-t .b{position:relative;z-index:1}
-.stock-t td.wide .two{margin-top:3px}.stock-t td.stock-left{text-align:left}.stock-t td.stock-act{grid-column:2;grid-row:1}
+.stock-t td.wide .two{margin-top:3px}.stock-t td.stock-left{text-align:left}
 .stock-t .hidep{display:none}
 .stock-more{flex:0 0 46px}.stock-more>summary{width:46px}.stock-more>div{top:auto;bottom:calc(100% + 16px);min-width:250px}
-.stock-steps{gap:4px}.stock-steps b{font-size:12px;line-height:16px}.stock-steps li:not(.now) span{display:none}.stock-steps li{line-height:15px}
+.stock-steps{gap:4px}.stock-steps b{font-size:12px;line-height:16px}.stock-steps li:not(.cur) span{display:none}.stock-steps li{line-height:15px}
 .stock-two,.stock-came{grid-template-columns:minmax(0,1fr)}.stock-came>*,.stock-came>div:first-child{grid-column:1;grid-row:auto}
 .stock-pick>div{grid-template-columns:1fr 1fr}.stock-pick label{height:46px;font-size:14px;padding:0 10px}
 .stock-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stock-name,.stock-amt{grid-column:1/-1}.stock-amt{display:flex;justify-content:space-between}.stock-amt span{margin:0}
 .stock-chips li{height:44px}.stock-chips button{width:44px;height:44px}
-.stock-sum{max-width:none}
+.stock-sum{max-width:none;width:100%}
 .stock-pin{position:absolute;left:0;right:0;bottom:60px;margin:0;padding:10px 16px;background:var(--surface);border-top:1px solid var(--border);z-index:5;flex-direction:column;align-items:stretch;gap:8px}.stock-pin>div .b{height:46px}.stock-pin>div .b.p{flex:1}
 .stock-form{padding-bottom:36px}}
