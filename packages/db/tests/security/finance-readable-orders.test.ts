@@ -1,0 +1,312 @@
+import { hasGrant, newId, type Principal, type RoleKey } from '@shakti/contracts';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { RequestContext } from '../../src/index';
+import { withRequestContext } from '../../src/index';
+import {
+  ALL_ENTITY_IDS,
+  asMigrator,
+  closeDb,
+  principalFor,
+  ROLE_SEED,
+  tierId,
+  withoutContext,
+} from '../../src/testing/index';
+
+/**
+ * An order's money is read with `finance.read` over the order, and `app.order_finance_readable()`
+ * says whether a person holds it. The policies of the four tables below ask it of a set worked out
+ * once per statement, never row by row (docs/04-architecture-appendix/finance.md), so this suite
+ * holds them to the function: for every role in every company, as the order's owner, as a member of
+ * the owner's team, as someone else and with no team, each table shows exactly the rows whose
+ * order the function allows, no more and no fewer, on both pools. It compares every row of the
+ * tables, with orders of its own of every shape in every company, and says itself which of those
+ * a scope reads, so the function and the policies cannot be wrong together.
+ */
+
+const TABLES = ['payment_milestones', 'proformas', 'reconciliation_links', 'payments'] as const;
+type Table = (typeof TABLES)[number];
+
+/** Whom an order's lead, or a dealer's relationship, belongs to. */
+type Holder = 'me' | 'other' | 'none';
+interface Shape {
+  source: 'lead' | 'dealer' | 'dealer_unlinked';
+  owner: Holder;
+  team: Holder;
+}
+const HOLDERS: readonly [Holder, Holder][] = [
+  ['me', 'me'],
+  ['me', 'other'],
+  ['me', 'none'],
+  ['other', 'me'],
+  ['other', 'other'],
+  ['none', 'me'],
+  ['none', 'none'],
+];
+const SHAPES: readonly Shape[] = [
+  ...HOLDERS.map(([owner, team]): Shape => ({ source: 'lead', owner, team })),
+  ...HOLDERS.map(([owner, team]): Shape => ({ source: 'dealer', owner, team })),
+  // A dealer's order whose dealer has no relationship in the order's company: nobody reads it.
+  { source: 'dealer_unlinked', owner: 'none', team: 'none' },
+];
+
+const ID = 'f19a0000-0000-7000-8000-';
+/** The fixture's ids: a company, a shape and a kind of row each have their own. */
+const id = (entity: number, shape: number, kind: number): string =>
+  ID + [entity, shape, kind].map((n) => n.toString(16).padStart(4, '0')).join('');
+const ORDER = 1;
+const LEAD = 2;
+const ACCOUNT = 3;
+
+const ME = `${ID}ffff00000001`;
+const OTHER = `${ID}ffff00000002`;
+const myTeam = (entity: number): string => id(entity, 0xfff, 1);
+const otherTeam = (entity: number): string => id(entity, 0xfff, 2);
+
+async function removeOwn(): Promise<void> {
+  const like = `${ID}%`;
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const table of [...TABLES, 'sales_orders', 'opportunities', 'account_entities']) {
+        await tx`delete from ${tx(table)} where id::text like ${like}`;
+      }
+      await tx`delete from accounts where id::text like ${like}`;
+      await tx`delete from teams where id::text like ${like}`;
+      await tx`delete from principals where id::text like ${like}`;
+    }),
+  );
+}
+
+/**
+ * Orders of every shape in every company, each with one row in each table. Written with the
+ * triggers off, so an order of a lead names a quote that is not there and the rows name vouchers
+ * that are not; nothing here reads those.
+ */
+async function writeOwn(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into principals (id, kind, display_name) values
+        (${ME}, 'user', 'finance readable me'), (${OTHER}, 'user', 'finance readable other')`;
+      const [stage] = await tx<{ id: string; pipeline_id: string }[]>`
+        select s.id, s.pipeline_id from pipeline_stages s join pipelines p on p.id = s.pipeline_id
+         where p.entity_id is null order by p.key, s.position limit 1`;
+      if (stage === undefined) throw new Error('no pipeline is seeded');
+      for (const e of ALL_ENTITY_IDS) {
+        await tx`insert into teams (id, entity_id, name) values
+          (${myTeam(e)}, ${e}, 'finance readable mine'), (${otherTeam(e)}, ${e}, 'finance readable other')`;
+        for (const [s, shape] of SHAPES.entries()) {
+          const [order, lead, account] = [id(e, s, ORDER), id(e, s, LEAD), id(e, s, ACCOUNT)];
+          const owner = { me: ME, other: OTHER, none: null }[shape.owner];
+          const team = { me: myTeam(e), other: otherTeam(e), none: null }[shape.team];
+          const fromLead = shape.source === 'lead';
+          await tx`insert into accounts (id, type, name, created_by)
+            values (${account}, ${fromLead ? 'farm' : 'dealer'}, ${`FR ${e.toString()}/${s.toString()}`}, ${ME})`;
+          if (shape.source === 'dealer') {
+            await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+              values (${id(e, s, 4)}, ${account}, ${e}, ${owner}, ${team}, ${ME})`;
+          }
+          if (fromLead) {
+            // The customer's relationship is someone else's: a lead's order goes by its lead.
+            await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+              values (${id(e, s, 4)}, ${account}, ${e}, ${OTHER}, ${otherTeam(e)}, ${ME})`;
+            await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, team_id, created_by)
+              values (${lead}, ${e}, ${account}, ${stage.pipeline_id}, ${stage.id}, ${owner}, ${team}, ${ME})`;
+          }
+          await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
+              account_type, tier_id, place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by,
+              subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+            values (${order}, ${e}, ${`FR/${e.toString()}/${s.toString()}`}, '2098-99', ${fromLead ? id(e, s, 5) : null},
+              ${fromLead ? lead : null}, ${account}, ${fromLead ? 'farm' : 'dealer'}, ${tierId('dealer')}, '08',
+              'intra', 'confirmed', now(), ${ME}, 100, 0, 0, 0, 0, 0, 100, ${ME})`;
+          await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+              due_rule, state, created_by)
+            values (${id(e, s, 0x10)}, ${e}, ${order}, 1, 'full', 'Full payment', 100, 'on_confirmation',
+              'pending', ${ME})`;
+          await tx`insert into proformas (id, entity_id, proforma_no, fy, sales_order_id, place_of_supply_state,
+              supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+            values (${id(e, s, 0x11)}, ${e}, ${`FR/PI/${s.toString()}`}, '2098-99', ${order}, '08', 'intra',
+              100, 0, 0, 0, 0, 0, 100, ${ME})`;
+          await tx`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
+              sales_order_id, ref_type, ref_id, method, applied, created_by)
+            values (${id(e, s, 0x12)}, ${e}, ${id(e, s, 6)}, 1, ${order}, 'sales_order', ${order}, 'manual',
+              100, ${ME})`;
+          await tx`insert into payments (id, entity_id, account_id, sales_order_id, payment_milestone_id,
+              tally_voucher_id, reconciliation_link_id, source, amount, paid_on, created_by)
+            values (${id(e, s, 0x13)}, ${e}, ${account}, ${order}, ${id(e, s, 0x10)}, ${id(e, s, 6)},
+              ${id(e, s, 0x12)}, 'tally_receipt', 100, '2098-04-01', ${ME})`;
+        }
+      }
+    }),
+  );
+}
+
+interface MoneyRow {
+  id: string;
+  entity_id: number;
+  order_id: string;
+}
+
+/** Every row of each table as the table owner reads it. */
+let all: Record<Table, MoneyRow[]>;
+let orderIds: string[];
+
+beforeAll(async () => {
+  await removeOwn();
+  await writeOwn();
+  all = await asMigrator(async (m) => {
+    const out = {} as Record<Table, MoneyRow[]>;
+    for (const table of TABLES) {
+      out[table] = [
+        ...(await m<MoneyRow[]>`select id, entity_id, sales_order_id as order_id from ${m(table)}`),
+      ];
+    }
+    return out;
+  });
+  orderIds = [...new Set(TABLES.flatMap((t) => all[t].map((r) => r.order_id)))].sort();
+});
+
+afterAll(async () => {
+  await removeOwn();
+  await closeDb();
+});
+
+/** The ids each table shows the request, and the orders the function allows it. */
+async function observe(ctx: RequestContext) {
+  const allowed = (await ctx.tx.execute(sql`
+    select o.id from unnest(${`{${orderIds.join(',')}}`}::uuid[]) as o(id)
+     where app.order_finance_readable(o.id)`)) as unknown as { id: string }[];
+  const shown = {} as Record<Table, string[]>;
+  for (const table of TABLES) {
+    const rows = (await ctx.tx.execute(
+      sql`select id from ${sql.identifier(table)}`,
+    )) as unknown as { id: string }[];
+    shown[table] = rows.map((r) => r.id).sort();
+  }
+  return { allowed: new Set(allowed.map((r) => r.id)), shown };
+}
+
+/** The fixture's own orders the scope reads in a company, by the rule and by neither function. */
+function ownReadable(who: Principal, entity: number): string[] {
+  const holds = (scope: 'own' | 'team' | 'entity') =>
+    hasGrant(who.permissions, 'finance.read', scope);
+  return SHAPES.flatMap((shape, s) => {
+    const owned = shape.owner === 'me' && who.id === ME;
+    const teams = shape.team === 'me' && who.teamId === myTeam(entity);
+    const reads =
+      shape.source !== 'dealer_unlinked' &&
+      (holds('entity') || (holds('team') && teams) || (holds('own') && owned));
+    return reads ? [id(entity, s, ORDER)] : [];
+  });
+}
+
+const ROLES: RoleKey[] = ROLE_SEED.map((r) => r.key);
+
+/** Every way the matrix acts: the order's owner in their team, a team mate, and neither. */
+function actors(role: RoleKey, entity: number): { as: string; who: Principal }[] {
+  return [
+    { as: 'the owner', who: principalFor(role, [entity], { id: ME, teamId: myTeam(entity) }) },
+    { as: 'the owner, no team', who: principalFor(role, [entity], { id: ME }) },
+    { as: 'a team mate', who: principalFor(role, [entity], { teamId: myTeam(entity) }) },
+    { as: 'someone else', who: principalFor(role, [entity]) },
+  ];
+}
+
+async function problemsOf(who: Principal, label: string, reader: boolean): Promise<unknown[]> {
+  const { allowed, shown } = await withRequestContext(who, {}, observe, { reader });
+  const problems: unknown[] = [];
+  for (const table of TABLES) {
+    const expected = all[table]
+      .filter((r) => who.entityIds.includes(r.entity_id) && allowed.has(r.order_id))
+      .map((r) => r.id)
+      .sort();
+    if (JSON.stringify(shown[table]) !== JSON.stringify(expected)) {
+      problems.push({ label, reader, table, expected, shown: shown[table] });
+    }
+  }
+  const own = [...allowed].filter((o) => o.startsWith(ID)).sort();
+  const byRule = who.entityIds.flatMap((e) => ownReadable(who, e)).sort();
+  if (JSON.stringify(own) !== JSON.stringify(byRule)) {
+    problems.push({ label, reader, function: own, rule: byRule });
+  }
+  return problems;
+}
+
+describe('the money of an order shows exactly where app.order_finance_readable() allows it', () => {
+  it('reads each scope apart: a company, a team and one’s own orders', async () => {
+    const seen = async (role: RoleKey) => {
+      const who = principalFor(role, [1], { id: ME, teamId: myTeam(1) });
+      const { shown } = await withRequestContext(who, {}, observe);
+      return shown.payments.filter((p) => p.startsWith(ID)).length;
+    };
+    // Of the seven holders of a lead and of a dealer: all, the five of mine or my team, my three.
+    expect(await seen('accounts')).toBe(14);
+    expect(await seen('sales_team_lead')).toBe(10);
+    expect(await seen('tele_caller_lc')).toBe(6);
+    expect(await seen('store_manager')).toBe(0);
+  });
+
+  it.each(ROLES)('%s, in every company, on both pools', async (role) => {
+    const problems: unknown[] = [];
+    for (const entity of ALL_ENTITY_IDS) {
+      for (const { as, who } of actors(role, entity)) {
+        for (const reader of [false, true]) {
+          problems.push(
+            ...(await problemsOf(who, `${as} in company ${entity.toString()}`, reader)),
+          );
+        }
+      }
+    }
+    // One request for every company at once, in one of their teams.
+    const everywhere = principalFor(role, ALL_ENTITY_IDS, { id: ME, teamId: myTeam(1) });
+    problems.push(...(await problemsOf(everywhere, 'the owner in every company', true)));
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('it fails closed', () => {
+  const counts = async (ctx: RequestContext): Promise<number[]> => {
+    const out: number[] = [];
+    for (const table of TABLES) {
+      const [row] = (await ctx.tx.execute(
+        sql`select count(*)::int as n from ${sql.identifier(table)}`,
+      )) as unknown as { n: number }[];
+      out.push(row?.n ?? -1);
+    }
+    return out;
+  };
+
+  it('shows nothing with no context at all', async () => {
+    for (const table of TABLES) {
+      const [row] = await withoutContext<{ n: number }>(
+        sql`select count(*)::int as n from ${sql.identifier(table)}`,
+      );
+      expect({ table, n: row?.n }).toEqual({ table, n: 0 });
+    }
+  });
+
+  it.each([
+    ['a scope the matrix does not know', 'app.permissions', 'finance.read:everyone,finance.read'],
+    ['no permission', 'app.permissions', ''],
+    ['no person', 'app.user_id', ''],
+    ['no company setting', 'app.entity_ids', ''],
+    ['an empty list of companies', 'app.entity_ids', '{}'],
+  ])('shows nothing with %s', async (_what, setting, value) => {
+    const who = principalFor('executive', ALL_ENTITY_IDS, { id: ME, teamId: myTeam(1) });
+    for (const reader of [false, true]) {
+      const [before, after] = await withRequestContext(
+        who,
+        { requestId: newId() },
+        async (ctx) => {
+          const holding = await counts(ctx);
+          await ctx.tx.execute(sql`select set_config(${setting}, ${value}, true)`);
+          return [holding, await counts(ctx)];
+        },
+        { reader },
+      );
+      expect(Math.min(...before)).toBeGreaterThanOrEqual(14 * ALL_ENTITY_IDS.length);
+      expect(after).toEqual([0, 0, 0, 0]);
+    }
+  });
+});
