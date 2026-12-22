@@ -268,7 +268,7 @@ const LOOK_ALIKES: readonly (readonly [string, string])[] = [
 /** Each look-alike letter with the Latin letter it is read as. */
 const LATIN_OF: ReadonlyMap<string, string> = new Map(
   LOOK_ALIKES.flatMap(([letters, latin]) =>
-    [...letters].map((letter, i): [string, string] => [letter, latin.charAt(i)]),
+    Array.from(letters).map((letter, i): [string, string] => [letter, latin.charAt(i)]),
   ),
 );
 

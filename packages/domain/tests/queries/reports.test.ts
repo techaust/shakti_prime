@@ -9,6 +9,7 @@ import {
   ManagerSlaDto,
   ProjectCycleDto,
   QuoteToOrderDto,
+  type QuoteToOrderInput,
   SalesBySegmentHomeDto,
   SUBSIDY_GATE_KEYS,
   SUBSIDY_STAGES,
@@ -528,7 +529,7 @@ describe('the figures themselves', () => {
 
   it('says how many sent quotes it left out for want of a sent time, and dates none of them', async () => {
     const exec = data.people.executive;
-    const read = (filters: Partial<Parameters<typeof readQuoteToOrder>[1] & object> = {}) =>
+    const read = (filters: Partial<QuoteToOrderInput> = {}) =>
       as(exec, (c) => readQuoteToOrder(c, { entityId: E, ...period, ...filters }));
     expect((await read()).withoutSentTime).toBe(2);
     expect((await read({ groupBy: 'caller' })).withoutSentTime).toBe(2);
