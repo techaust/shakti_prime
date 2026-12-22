@@ -11,6 +11,7 @@ import {
   type TwoFactorState,
 } from '../../actions/auth';
 import { blockWhilePending, Button, Field, FormError, TextInput, useFormFeedback } from '../form';
+import { PasswordTextInput } from './password-text-input';
 
 const backLink =
   'text-accent-text inline-flex min-h-9 items-center self-start text-sm underline-offset-4 hover:underline max-md:min-h-11';
@@ -178,10 +179,9 @@ export function EnrolForm() {
         className="flex flex-col gap-4"
       >
         <Field label={t('password')} id="password">
-          <TextInput
+          <PasswordTextInput
             id="password"
             name="password"
-            type="password"
             autoComplete="current-password"
             invalid={state.error !== undefined}
             errorId={errorId}

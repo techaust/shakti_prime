@@ -52,7 +52,8 @@ test.describe('as the Project Manager, booking a visit', () => {
     await expect(times.first()).toBeVisible();
     await times.first().getByRole('button').click();
     await expectNoAxeViolations(page);
-    await snap(page, 'visit-book-from-free-times', { element: form });
+    // A fixed screen, so where the dialog sits does not follow the length of the page behind it.
+    await snap(page, 'visit-book-from-free-times', { element: form, screenHeight: 1400 });
     await form.getByRole('button', { name: 'Book visit' }).click();
     await expect(page.getByText('Visit booked.')).toBeVisible();
 

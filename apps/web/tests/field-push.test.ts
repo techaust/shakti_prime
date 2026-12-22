@@ -118,14 +118,14 @@ async function phone(userId?: string, deviceId: string = crypto.randomUUID()): P
 function register(
   p: Phone,
   pushToken: string | null,
-  options: { version?: string; deps?: MobileRouteDeps; bearer?: string } = {},
+  options: { version?: string; deps?: MobileRouteDeps; bearer?: string; type?: string } = {},
 ): Promise<Response> {
   return mobilePushTokenRoute(
     new Request(`${ISSUER}/api/v1/auth/mobile/push-token`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${options.bearer ?? p.bearer}`,
-        'content-type': 'application/json',
+        'content-type': options.type ?? 'application/json',
         'x-app-version': options.version ?? APP,
         'x-forwarded-for': nextAddress(),
       },
@@ -277,6 +277,7 @@ describe('POST /api/v1/auth/mobile/push-token', () => {
     const answer = await register(mine, token);
     expect(answer.status).toBe(200);
     expect(answer.headers.get('cache-control')).toBe('no-store');
+    expect(answer.headers.get('content-disposition')).toBe('attachment');
     const text = await answer.text();
     expect(MobilePushTokenResponse.parse(JSON.parse(text))).toEqual({ registered: true });
     expect(text).not.toContain(token);
@@ -306,6 +307,20 @@ describe('POST /api/v1/auth/mobile/push-token', () => {
       expect(await reasonOf(await register(mine, bad))).toMatchObject({
         status: 400,
         code: 'validation_failed',
+      });
+    }
+    expect(await tokenOf(mine)).toBeNull();
+  });
+
+  it('answers 415 to a body that does not say it is JSON, and keeps no token (SR1-L9)', async () => {
+    const mine = await phone();
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded']) {
+      const refused = await register(mine, `push-suite-${newId()}`, { type });
+      expect(refused.headers.get('content-disposition')).toBe('attachment');
+      expect(await reasonOf(refused)).toEqual({
+        status: 415,
+        code: 'validation_failed',
+        reason: 'content_type_not_json',
       });
     }
     expect(await tokenOf(mine)).toBeNull();

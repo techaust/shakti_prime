@@ -231,6 +231,9 @@ const ACTIONS = {
   'profile.view.delete': 'viewDelete',
   'realtime.token.issue': 'liveUpdatesOpen',
   'profile.contrast.set': 'contrastSet',
+  // SR1 hardening: a person's own sign-ins
+  'profile.session.end': 'ownSessionEnd',
+  'profile.phone.sign_out': 'ownPhoneSignOut',
   'agents.run.record': 'agentRunRecord',
   'agents.note.record': 'copilotNoteRecord',
   // AG3
@@ -328,6 +331,8 @@ const ACTIONS = {
   'auth.password.change': 'passwordChange',
   'auth.two_factor.enable': 'twoFactorEnable',
   'auth.backup_codes.regenerate': 'backupCodesRegenerate',
+  // SR1 hardening.
+  'auth.password.verify': 'passwordVerify',
   // F1 field app foundation.
   'auth.mobile.sign_in': 'mobileSignIn',
   'auth.mobile.sign_out': 'mobileSignOut',

@@ -5,6 +5,8 @@
  * reading anything, and a body sent without one (or with a false one) is read only up to the cap.
  */
 
+import { notJsonFailure } from './api-failure';
+
 /** The largest body a QStash worker call carries: a few ids, well under a kilobyte. */
 export const WORKER_BODY_MAX_BYTES = 4 * 1024;
 
@@ -17,6 +19,21 @@ export function declaredTooLarge(headers: Headers, maxBytes: number): boolean {
   if (declared === null) return false;
   if (!/^\d{1,15}$/.test(declared.trim())) return true;
   return Number(declared.trim()) > maxBytes;
+}
+
+/** True when the request says its body is JSON: `application/json`, with any parameters. */
+export function saysJson(headers: Headers): boolean {
+  const type = headers.get('content-type');
+  return type !== null && type.split(';')[0]?.trim().toLowerCase() === 'application/json';
+}
+
+/**
+ * The 415 answer for a JSON route whose request does not say its body is JSON, or undefined when
+ * it does (SR1-L9, ASVS 13.1.5, 13.2.5). Asked before the body is read, so a body of another kind
+ * is never parsed as JSON.
+ */
+export function refuseNonJson(request: Request, requestId: string): Response | undefined {
+  return saysJson(request.headers) ? undefined : notJsonFailure(requestId);
 }
 
 /**
