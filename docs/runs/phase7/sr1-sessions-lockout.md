@@ -401,3 +401,44 @@ R1 to R8 are seat 1's findings, 1 to 12 seat 6's. **Fix every point below, each 
 | L | R4 | **Not here:** the slice `fu-phone-signout`, briefed once this merges. It must stop the alerts to that phone too. |
 
 Also add the case seat 1 found missing: an unknown email and a real one answer alike, on the first failure and after 50.
+
+### 22-12-2026 by the VM's clock, seat 1, lane 493: the check of the fixes of R1 to R8 (`3f1364c06` to `d92b2b96d`, slot Postgres 54331)
+
+**Verdict: ready to merge.** R1, R2, R3, R5 and R8 are fixed; R6 and R7 are accepted and R4 is left to `fu-phone-signout`, as the triage ruled. One new finding, low, does not block; its fix is one line.
+
+**New finding**
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix |
+|---|---|---|---|---|---|
+| V1 | low, confirmed (reproduced) | `packages/domain/src/auth/lockout.ts` (`takeHour`) | The hour's count lives as long as the hour itself. A try that reads the hour just before it ends, and counts in it just after the count has expired, starts that count again from 1. The triage asked that at most 50 tries of one hour reach the password check. | With the hour's 50 places used, 80 tries were held between the two store calls (`get` of the hour, `incr` of its count) while the hour ended: 50 more were let through under the old hour, then the new hour's own 50. The crossing has to fall inside one round trip to the store, so it is hard to hit, and it gives at most 50 extra tries at an hour's end. | Give the count a longer life than its hour, for example `cap.windowSeconds + PLACE_SECONDS` in both the `incr` and the `incrBy`. With the count living 60 seconds longer, the same test let none through. Keep that test. |
+
+**R1 to R8**
+
+| # | State | Evidence |
+|---|---|---|
+| R1 | fixed | My reproductions again: of 150 sent together from 150 addresses, 50 checked, 100 `account_locked`, the hour's count 50, five mails; of 50 from one address, 5 checked, and the owner let in from another address. A suspended account gave the same 50 and 100. |
+| R2 | fixed | An Executive's session one minute short of 12 hours, the password changed twice: the session kept the same start and was refused two minutes later. |
+| R3 | fixed | The slice's new case is my reproduction: the same call again gets its rotation's pair, with no code checked, no row and no mail. The app tries the refresh after a lost answer (read, and its Jest cases). |
+| R4 | open, not here | Left to `fu-phone-signout`, with the alerts named. |
+| R5 | fixed | SECURITY §2, `backend-weeks-3-5.md`, ADR 0003, A2.5 and the two ASVS rows match the code. |
+| R6 | accepted | API §3.1 says it. `mobile-devices.ts` is unchanged, so I did not run it again. |
+| R7 | accepted | Unchanged but for the mark failing quietly; not run again. |
+| R8 | fixed | The parser asks for the handler and the 415 in one case. I read the 415 cases of the suites that share a file (files, voice, recording, Tally, attendance): each sends its own handler a body of another type. |
+
+**Trying to break the places** (temporary tests, removed: each store call held for a random number of turns, 150 to 200 seeds a case, on the in-memory store)
+- **Never given back:** a place whose process stopped frees itself after 60 seconds (the slice's own case); its place in the hour stays counted until the hour ends, which only locks sooner.
+- **Given back twice:** not possible from our code: `withSignInPlace` holds the place once, and `recordSignInFailure` takes it out before it calls `failed()`. After bursts of 220 with three in ten given back, the hour's count always equalled the failures.
+- **A success and a failure of one pair crossing:** at most five failures were let through from one address in a burst with successes among it. A failure that lands after the success is lost to the pair but stays in the hour.
+- **`clear()` during a burst:** at most 100 let through in all, 50 for each of the two hours; the owner was never left locked by a second `clear()`.
+- **After each wait:** 30 tries together, one let through, eight rounds running.
+- **The store failing at each step,** before and after the write, for a right and a wrong password, with no failures and with five behind it (84 cases): a failure while taking the place always refuses. The longest lock left was two minutes, on that address only, and another address was open every time. On the website the refusal reads "Too many attempts" with no wait, as it did before this slice. With one store call in twenty failing at random, no more than 43 failures were let through, and none stayed locked past the hour.
+- **The mail at every tenth failure:** exactly one for each ten in all 150 bursts.
+
+**`setIfAbsent` and `delIfValue` for the pair, and the hour from its first try:** I found no reason against either. A counter alone could not tell whose place is given back, nor free a stopped one. The hours never overlap, so starting at the first try changes when an hour ends, never how many tries it holds. One thing to know: the Upstash client sends a call once more after a dropped connection, so a give-back could count twice and allow one extra try. That needs no change.
+
+**Suites run here** (through the lock, all passed): `auth`, `mobile-auth`, `phase4-sweep`, `actions` and `auth-actions`, 164; web unit `src/auth` and `json-routes`, 92; domain `src/auth`, 30, and `admin-lists`, 7; the field app, 26 suites, 177.
+
+**Not checked**
+- **Journeys:** none ran, as no sign-in is possible here; `sign-ins`, `profile`, `public` and `session` should run at prep.
+- **Not run by me:** the whole `test:security`, typecheck, lint, build and `js-budget`. The field app's code screen was not seen on a phone, and nothing ran on Upstash itself.
+- **Better Auth 1.7.31:** `main` has it and this branch has 1.7.30. The fixes add two more ties to its inner workings (the session create hook's `ctx.path`, and the wrapped `auth.api.signInEmail`), so run `auth.test.ts` and `mobile-auth.test.ts` again once `main` is taken in.
