@@ -627,12 +627,16 @@ export function createSyncEngine(
         .fetch();
       const batch: { row: OutboxModel; input: Record<string, unknown> }[] = [];
       const sentParents = new Set<string>();
+      const sentRecords = new Set<string>();
       for (const row of pending) {
         if (batch.length === PUSH_BATCH) break;
         // F3: a record whose dependants (a survey's photos) were put in this batch waits for their
         // answers, since the office holds a batch's commands only by their own record: the round
         // ends here, and the next goes on from this command, in order.
         if (sentParents.has(row.recordId) && !held.has(row.recordId)) break;
+        // And one whose record is in this batch (a photo of a survey saved first here) waits for
+        // that answer too: were the save refused for now, the photo would be refused for good.
+        if (row.parentId !== null && sentRecords.has(row.parentId)) break;
         // F3: one whose dependant cannot be sent now (its photo waiting for its upload, sent
         // earlier and held, or waiting for the person) waits with it.
         const holdParent = () => {
@@ -658,6 +662,7 @@ export function createSyncEngine(
           continue;
         }
         batch.push({ row, input });
+        sentRecords.add(row.recordId);
         if (row.parentId !== null) sentParents.add(row.parentId);
       }
       if (batch.length === 0) return { sent };

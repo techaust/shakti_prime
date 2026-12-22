@@ -9,6 +9,9 @@ const SURVEY_COMMANDS = [
   'projects.survey.photo.remove',
 ];
 
+/** Stands for the job, unknown to the phone, whose survey the office has under an id. */
+const NOT_ON_PHONE = '';
+
 /**
  * An earlier version of the app could keep the first saves of two jobs' surveys under one id. The
  * office keeps the first survey it receives under an id and answers the second "not now" each time
@@ -16,6 +19,11 @@ const SURVEY_COMMANDS = [
  * Before a push, an id stays with the job whose survey the office has under it, or else with the
  * job that used it first; the waiting commands of any other job move to an id of their own, each
  * with a new key, since the command is no longer the one an earlier try sent.
+ *
+ * The survey the office has under the id may be of a job that has left the person's work, which the
+ * phone cannot see. So a job whose save the office has already refused for now, and of which the
+ * phone has no survey after the pull before this, does not keep the id either: the office made
+ * nothing of that job under it.
  */
 export async function separateSurveyIds(
   database: Database,
@@ -32,20 +40,30 @@ export async function separateSurveyIds(
     .fetch();
   if (rows.length === 0) return;
   const ids = [...new Set(rows.map((r) => String(r.input.surveyId)))];
-  const jobOf = new Map(
-    (
-      await database
-        .get(SYNC_TABLES.surveys)
-        .query(Q.where('id', Q.oneOf(ids)))
-        .fetch()
-    ).map((r) => [r.id, String(r._getRaw('project_id'))]),
-  );
+  const jobs = [...new Set(rows.map((r) => String(r.input.projectId)))];
+  const surveys = (
+    await database
+      .get(SYNC_TABLES.surveys)
+      .query(Q.or(Q.where('id', Q.oneOf(ids)), Q.where('project_id', Q.oneOf(jobs))))
+      .fetch()
+  ).map((r) => ({ id: r.id, job: String(r._getRaw('project_id')) }));
+  const jobOf = new Map(surveys.map(({ id, job }) => [id, job]));
+  /** Whether the office may have, under a job the phone cannot see, the id this job's save names. */
+  const refused = (id: string, job: string) =>
+    !surveys.some((s) => s.job === job) &&
+    rows.some(
+      (r) =>
+        r.name === 'projects.survey.save' &&
+        r.input.surveyId === id &&
+        r.input.projectId === job &&
+        r.attempts > 0,
+    );
   const moved = new Map<string, string>();
   const changes: { row: OutboxModel; from: string; to: string }[] = [];
   for (const row of rows) {
     const from = String(row.input.surveyId);
     const job = String(row.input.projectId);
-    if (!jobOf.has(from)) jobOf.set(from, job);
+    if (!jobOf.has(from)) jobOf.set(from, refused(from, job) ? NOT_ON_PHONE : job);
     if (jobOf.get(from) === job) continue;
     const to = moved.get(`${from}:${job}`) ?? make.recordId();
     moved.set(`${from}:${job}`, to);
@@ -60,6 +78,7 @@ export async function separateSurveyIds(
           if (r.recordId === from) r._setRaw('record_id', to);
           if (r.parentId === from) r._setRaw('parent_id', to);
           r._setRaw('idempotency_key', make.key());
+          r._setRaw('attempts', 0);
         }),
       ),
     ),

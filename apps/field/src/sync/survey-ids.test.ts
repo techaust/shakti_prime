@@ -89,6 +89,38 @@ describe("two jobs' surveys kept under one id by an earlier version", () => {
     expect(second?.id === shared).toBe(false);
   });
 
+  it('leaves the phone though the job the office has under the id left the person’s work', async () => {
+    const { office, engine, a, b, save, surveys, waiting } = twoJobs();
+    const shared = engine.newRecordId();
+    await save(a, shared, { staticLevelM: 120 });
+    await engine.syncOnce();
+    // Job A goes to someone else: nothing on the phone names it any more, and the id is taken.
+    office.remove(a);
+    office.remove(shared);
+    await engine.syncOnce();
+    expect(await surveys()).toEqual([]);
+    office.takeSurveyId(shared);
+    await save(b, shared, { staticLevelM: 30 });
+    await addSurveyPhoto(engine, {
+      entityId: ENTITY,
+      projectId: b,
+      surveyId: shared,
+      photo: { uri: 'file:///b.jpg', contentType: 'image/jpeg', size: 9, sha256: 'b'.repeat(64) },
+      position: undefined,
+      at: '2026-11-28T04:30:00.000Z',
+      sitePhoto: true,
+    });
+    // Refused for now the first time; the next sync gives it an id of its own, and all of it goes.
+    await engine.syncOnce();
+    expect(await waiting()).toBe(2);
+    await engine.syncOnce();
+    expect(await waiting()).toBe(0);
+    const [kept, ...more] = await surveys();
+    expect(more).toEqual([]);
+    expect(kept).toMatchObject({ projectId: b, answers: { staticLevelM: 30 } });
+    expect(kept?.id === shared).toBe(false);
+  });
+
   it('leaves the id with the job whose survey the office already has', async () => {
     const { office, engine, a, b, save, surveys, waiting } = twoJobs();
     const shared = engine.newRecordId();

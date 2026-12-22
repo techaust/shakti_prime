@@ -249,6 +249,8 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   /** Every PUT of bytes, by file id; one to a file already complete would write it back. */
   const sends: { fileId: string; afterComplete: boolean }[] = [];
   const missingOnPhone = new Set<string>();
+  /** The ids of surveys the office has that are not in the person's work. */
+  const takenIds = new Set<string>();
   const checkIns = new Map<string, Record<string, unknown>>();
   /** F3: the customers' signatures recorded, by the phone's id. */
   const signatures = new Map<string, Record<string, unknown>>();
@@ -430,7 +432,8 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         }
         // A survey's id is the office's primary key: another job's survey under it is refused for
         // now (`concurrent_change`), however often it is sent.
-        if (found === undefined && records.has(String(input.surveyId))) {
+        const surveyId = String(input.surveyId);
+        if (found === undefined && (records.has(surveyId) || takenIds.has(surveyId))) {
           return refused('conflict', 'concurrent_change');
         }
         const id = found?.id ?? String(input.surveyId);
@@ -812,6 +815,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     remove(id: string) {
       records.delete(id);
       epoch += 1;
+    },
+    /** The office has a survey under this id, of a job the person does not see. */
+    takeSurveyId(id: string) {
+      takenIds.add(id);
     },
     /** The office changes a field of a site, as a person at the office does. */
     editSite(id: string, fields: Record<string, unknown>) {
