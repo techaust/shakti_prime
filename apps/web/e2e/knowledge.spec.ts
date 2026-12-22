@@ -70,6 +70,16 @@ test.describe('as an Executive', () => {
       hit.getByText(`Run the ${word} line for twenty minutes at sunrise.`),
     ).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // The file itself, from its page: a Word document is saved, under the name it was added with.
+    await page.getByRole('link', { name: title }).first().click();
+    await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
+    await expectNoAxeViolations(page);
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download file' }).click();
+    const download = await saved;
+    expect(download.suggestedFilename()).toBe('Irrigation notes.docx');
+    expect(await download.failure()).toBeNull();
   });
 });
 

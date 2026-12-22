@@ -75,6 +75,12 @@ export function KnowledgeFileScreen({
   const read = useQuery<KnowledgeFileDetailDto>();
   const reload = read.load;
   const waiting = file.state === 'waiting';
+  // As `knowledge.file.view` answers: a recording is played below, an upload its checks refused
+  // does not open, and an archived file opens only for who may add files.
+  const opens =
+    file.sourceType !== 'audio' &&
+    file.errorReason !== 'knowledge_file_rejected' &&
+    (file.state !== 'archived' || canCorrect);
 
   // The player's address lapses after 15 minutes: it is signed again when the player fails on it,
   // or when the page reads the file and the address is getting old, and resumes where it was. A
@@ -158,10 +164,7 @@ export function KnowledgeFileScreen({
           </div>
         </dl>
         {file.errorReason === null ? null : <p className="text-sm">{errors(file.errorReason)}</p>}
-        {/* A recording is played below; an archived file opens only for who may add files. */}
-        {file.sourceType === 'audio' || (file.state === 'archived' && !canCorrect) ? null : (
-          <VaultFileOpener file={file} />
-        )}
+        {opens ? <VaultFileOpener file={file} /> : null}
         <FailureMessage failure={read.failure} />
       </section>
       {file.sourceType === 'audio' ? (

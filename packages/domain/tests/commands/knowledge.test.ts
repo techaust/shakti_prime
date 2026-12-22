@@ -734,23 +734,27 @@ describe('knowledge.file.view', () => {
   });
 
   it('an upload still in its checks, refused by them or deleted does not open', async () => {
+    // The end of an upload's checks, or its deletion, written as the owner with the guards off.
+    const change = (fileId: string, to: { status: string; deleted: boolean }) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update files set status = ${to.status},
+                     deleted_at = case when ${to.deleted} then now() end where id = ${fileId}`;
+        }),
+      );
     const scanning = await add(gm, await upload(gm, { status: 'scanning' }));
     await expect(view(caller, scanning.id)).rejects.toMatchObject({
       code: 'conflict',
       details: { reason: 'knowledge_upload_not_ready' },
     });
     const refused = await add(gm, await upload(gm));
-    await asMigrator(
-      (
-        m,
-      ) => m`update files set status = 'rejected', scan_result = '{"rejectReason":"file_infected"}'
-                where id = ${refused.fileId}`,
-    );
+    await change(refused.fileId, { status: 'rejected', deleted: false });
     await expect(view(caller, refused.id)).rejects.toMatchObject({
       details: { reason: 'knowledge_file_rejected' },
     });
     const gone = await add(gm, await upload(gm));
-    await asMigrator((m) => m`update files set deleted_at = now() where id = ${gone.fileId}`);
+    await change(gone.fileId, { status: 'ready', deleted: true });
     await expect(view(caller, gone.id)).rejects.toMatchObject({
       code: 'not_found',
       details: { reason: 'file_missing' },
