@@ -160,6 +160,14 @@ describe('the first load of every signed-in page', () => {
   });
 });
 
+describe('a menu opened on a press', () => {
+  it('is not in the first load of a grid, whose Columns button opens one', () => {
+    const grid = firstLoad([join(root, 'packages', 'ui', 'src', 'data-grid.tsx')]);
+    expect(grid).toContain('packages/ui/src/deferred-menu.tsx');
+    expect(grid).not.toContain('packages/ui/src/dropdown-menu.tsx');
+  });
+});
+
 describe('the ? key, told apart by address instead of by the menu table', () => {
   it('agrees with the menu for every screen of it, and for the pages under each', () => {
     for (const item of NAV_ITEMS) {

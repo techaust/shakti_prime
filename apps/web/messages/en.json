@@ -1776,6 +1776,7 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
+    "openFailed": "This did not open. Check your connection and try again.",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",
