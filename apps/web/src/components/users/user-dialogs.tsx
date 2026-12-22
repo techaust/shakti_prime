@@ -12,7 +12,7 @@ import {
   Select,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
   clearSignInLock,
   inviteUser,
@@ -25,8 +25,7 @@ import { listCallerProfiles, reassignAllLeads } from '../../actions/handover';
 import { entityRolesFrom, roleChoicesOf, type RoleChoices } from '../../screens/user-roles';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
-import { useScopedList } from '../screens/use-scoped-list';
+import { useCommand, useQuery } from '../screens/use-command';
 import { RolesField } from './roles-field';
 
 type Companies = readonly { id: number; name: string }[];
@@ -344,16 +343,33 @@ export function MoveLeadsForm({
   onCancel: () => void;
 }) {
   const t = useTranslations('users.moveLeadsDialog');
-  const list = useScopedList<number, CallerProfilePersonDto[]>(
-    offered[0]?.id ?? 0,
-    undefined,
-    (company) => listCallerProfiles({ entityId: company }),
-  );
-  const { scope: entityId } = list;
-  const people = list.data?.filter((p) => p.userId !== user.id);
+  const [entityId, setEntityId] = useState(offered[0]?.id ?? 0);
   const [target, setTarget] = useState('');
+  const [people, setPeople] = useState<CallerProfilePersonDto[] | undefined>(undefined);
   const { run, pending, failure } = useCommand(reassignAllLeads);
+  const { load, pending: loading, failure: loadFailure } = useQuery<CallerProfilePersonDto[]>();
   const { formFailure } = useFieldFailure(failure, []);
+
+  const fetchPeople = (id: number) => {
+    setPeople(undefined);
+    setTarget('');
+    load(
+      () => listCallerProfiles({ entityId: id }),
+      (list) => {
+        setPeople(list.filter((p) => p.userId !== user.id));
+      },
+    );
+  };
+  // Loaded once when the dialog opens.
+  useEffect(() => {
+    load(
+      () => listCallerProfiles({ entityId }),
+      (list) => {
+        setPeople(list.filter((p) => p.userId !== user.id));
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- first load only; a change of company loads in its own handler
+  }, []);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -374,8 +390,9 @@ export function MoveLeadsForm({
           <Select
             value={String(entityId)}
             onChange={(e) => {
-              setTarget('');
-              list.choose(Number(e.currentTarget.value));
+              const id = Number(e.currentTarget.value);
+              setEntityId(id);
+              fetchPeople(id);
             }}
           >
             {offered.map((c) => (
@@ -386,7 +403,7 @@ export function MoveLeadsForm({
           </Select>
         </Field>
       ) : null}
-      {people === undefined && list.failure === undefined ? (
+      {people === undefined && loadFailure === undefined ? (
         <p className="text-text-muted text-sm" role="status">
           {t('loading')}
         </p>
@@ -396,6 +413,7 @@ export function MoveLeadsForm({
         <Field id="move-leads-target" label={t('target')}>
           <Select
             value={target}
+            disabled={loading}
             onChange={(e) => {
               setTarget(e.currentTarget.value);
             }}
@@ -410,7 +428,7 @@ export function MoveLeadsForm({
           </Select>
         </Field>
       )}
-      <FailureMessage failure={list.failure ?? formFailure} />
+      <FailureMessage failure={loadFailure ?? formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
         {t('submit')}
       </Footer>
