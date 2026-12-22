@@ -11,10 +11,10 @@ The shell looks calm and consistent, and is equally good in light and dark. It f
 1. **The menu is one long list with no areas.** The Executive sees 74 entries, the General Manager 48, Accounts 38; 20 fit on a 1280 × 800 screen ([F1](#menu), F2, F3).
 2. **Search opens the wrong thing.** Typing "ram" and pressing Enter opens My attendance, because pages that merely contain those letters come before the 15 matches found (F10, F12).
 3. **Search cannot find a customer who has no lead,** such as a dealer, and tells the person to check the spelling (F11).
-4. **On a phone, the top bar of anyone with several companies is wider than the screen,** and the search icon sits on top of the company switcher (F18, F19).
+4. **On a 360 px phone, the top bar of an Executive, or a Team Lead with two companies, is wider than the screen,** and at any phone width tried the search icon sits on the company switcher (F18, F19).
 5. **Changing company on an open order shows "We couldn't find this screen",** as if the link were broken (F22).
 
-Next in line: one part of the shell failing to load replaces the whole app (F31).
+Next in line: one part of the shell failing to load replaces the whole app (F41).
 
 ## 2. Screens and scores
 Weight is first-load JavaScript, limit and last measured size, from the reasons in `apps/web/js-budget.json`. The shell has no line of its own there: it is about 20 kB of every staff page. "Own" pictures are ones made for this audit; the repository's pictures cover the menu with a mask, so none shows it.
@@ -33,16 +33,16 @@ Weight is first-load JavaScript, limit and last measured size, from the reasons 
 | Help panel | Panel; Help or the `?` key, on a phone the profile menu | Text, feedback error, failed | Loaded on first use | Repository: the text only. Own: all three, whole panel | 7 | Only the part about the reader's role |
 | Profile menu | Menu; the last top-bar button | Open | Loaded on first use | Repository: none. Own: all three | 6 | The person's initials on its button |
 | Your profile | Settings form; profile menu | Filled | 206, 203.8 kB | Repository: all | 7 | One heading style and button place for its cards |
-| Incoming call | Card, by itself, for people who place calls | Customer, new number, several customers | In every page of a caller | Repository: all | 7 | Name the business line or village beside each caller |
+| Incoming call | Card, by itself, for E G TL CC LC SM | Customer, new number, several customers | In every page of a caller | Repository: all | 7 | Name the business line or village beside each caller |
 | Not found, in the shell | Message; a closed or missing record or screen | Yes | As the page asked for | Repository: all. Own: all three | 4 | Say which of the three causes it is |
 | Not found, outside the shell | Message; an address that leads nowhere | Signed in and signed out | 170, 158.3 kB | Repository: none. Own: all three | 5 | Keep the menu for a signed-in person |
 | Error, in the shell | Message; a screen that fails to open | Yes, without a reference | As the page asked for | Repository: none. Own: all three | 6 | Drop "the reference below" when there is none |
-| Error, whole page | Message; the shell itself fails | Yes, without a reference | None of its own | Repository: none. Own: all three | 4 | Appear far less often (F31) |
+| Error, whole page | Message; the shell itself fails | Yes, without a reference | None of its own | Repository: none. Own: all three | 4 | Appear far less often (F41) |
 | Last-resort error | Message; the root layout fails | Not seen, read in code | None of its own | None | Not scored | Add "Try again", as the other two have |
 
 What holds up well and should stay:
 - Every colour in the shell comes from the tokens; no hard-coded value was found in `apps/web/src/components/shell`, `notifications` or `help`.
-- The menu shows only what a role may open, the skip link is the first stop, menus give focus back to their button, and every icon button has a name.
+- The menu shows only what a role may open, the skip link is the first stop, and every icon button has a name.
 - Loading states keep the shape of what is coming.
 
 ## 3. Findings
@@ -51,9 +51,9 @@ How many entries each role gets, counted from `apps/web/src/nav.ts` with the see
 
 | Role | Entries | Work / Admin / other | In view, desktop | In view, phone | Where the role's main work sits |
 |---|---|---|---|---|---|
-| E | 74 | 52 / 21 / 1 | 20 | 17 | Orders 10th, Price lists 20th, Reports 38th, Team members 50th |
+| E | 74 | 52 / 21 / 1 | 20 | 17 | Orders 10th, Price lists 20th, Reports 38th, Team members 53rd |
 | G | 48 | 44 / 3 / 1 | 20 | 17 | Leads 3rd, Targets 11th, Projects 29th, Reports 35th |
-| AC | 38 | 35 / 2 / 1 | 20 | 17 | Dealer credit 7th, Payments due by age 23rd, Expense claims 26th, Reconciliation 36th |
+| AC | 38 | 35 / 2 / 1 | 20 | 17 | Dealer credit 7th, Payments due by age 23rd, Expense claims 26th, Reconciliation 34th |
 | PM | 32 | 31 / 0 / 1 | 20 | 17 | Projects 19th, Visit schedule 20th |
 | SM | 28 | 27 / 0 / 1 | 20 | 17 | Walk-in customer 11th |
 | TL | 28 | 27 / 0 / 1 | 20 | 17 | Leads 3rd, Targets 11th |
@@ -68,8 +68,8 @@ How many entries each role gets, counted from `apps/web/src/nav.ts` with the see
 | No. | Severity | Where | What a person struggles with |
 |---|---|---|---|
 | F1 | High | Picture above; `sidebar-nav.tsx:42`, `nav.ts:78` | The work entries are one unbroken list with no heading (52 of them for the Executive), so a person reads the list from the top to find one screen. The Executive's menu is 2,578 px tall in a 703 px space, more than three and a half screens. |
-| F2 | High | Table above | A role's main work is often far down: a Project Manager's Projects is 19th and Accounts' Reconciliation 36th, below stock and personal entries they rarely open. On a phone it is worse: 17 entries show, so a Project Manager must scroll to reach Projects. |
-| F3 | Medium | `nav.ts:455`, `:516`, `:696`, `:758` | Screens of one area are scattered. For the Executive, finance is at 11, 36, 37, 39 and 66 to 68; inventory at 23 to 29, 35 and 40; HR at 41 to 47 and again under Admin at 59 to 62. Having found one, a person cannot expect its neighbours beside it. |
+| F2 | High | Table above | A role's main work is often far down: a Project Manager's Projects is 19th and Accounts' Reconciliation 34th, below stock and personal entries they rarely open. On a phone it is worse: 17 entries show, so a Project Manager must scroll to reach Projects. |
+| F3 | Medium | `nav.ts:455`, `:516`, `:696`, `:758` | Screens of one area are scattered. For the Executive, finance is at 11, 35 to 37, 39 and 50 to 52; inventory at 23 to 29 and 40; HR at 41 to 48 and again under Admin at 62 to 65. Having found one, a person cannot expect its neighbours beside it. |
 | F4 | Medium | Own measurement on 8 screens | After opening a screen low in the menu, the menu starts again from the top and its highlighted entry is out of sight: on Lenders it is 1,785 px below the visible part. The person cannot see where they are. |
 | F5 | Medium | ![The collapsed menu](pictures/shell-collapsed-icons.png) `nav.ts` | Collapsed, five neighbours (Inventory overview, Dispatch, Returns, Leftover stock, Stock) have the same icon, Hubs and bins and Stock counts share another, and four document screens a third. The name appears only under a mouse, never for a keyboard user. |
 | F6 | Medium | `apps/web/messages/en.json`, `nav.*` | Names that sound alike sit apart: Stock, Stock counts, Stock valuation and Month-end stock check; Tally checks, Tally connector and Reconciliation; Expense claims and My expenses; Incentives and Incentive rules; Agent Inbox and Agents. People will open the wrong one. |
@@ -107,7 +107,7 @@ Which entries need a place in the menu:
 | F11 | High | ![A dealer on the list, not found by search](pictures/shell-search-dealer.png) `actions/search.ts:25` | Search looks at leads, quotes, orders, serials and team members, never at customers. A dealer who is on the Customers list behind the box gives "Nothing matches that. Check the spelling". Projects, vendors and purchase orders are missing too. PRD RPT-03 asks for names and document numbers. |
 | F12 | High | `palette.ts:70`; own run ended on `/leads/board?company=1&pipeline=farmer_pumps` | Choosing a person found by name opens the whole leads board of their business line, not that person, and nothing marks them among the cards. The Executive's acceptance pack expects "the customer opens on their page" ([step 12](../../13-client-packs/uat/executive.md)), so that step would fail. A team member found opens the whole team list (`palette.ts:155`). |
 | F13 | Medium | `menu-access.ts` (`canSearch`), `en.json` `shell.paletteInput` | A Field Engineer and an HR Admin are invited to "Type a name, village, phone number or page", but only pages are searched for them. |
-| F14 | Medium | Own run of 45 everyday words for five roles; `shell-palette.tsx` (keywords are the address only) | Common words do not find the screen. For the Executive "purchase order", "password", "warehouse", "outstanding", "new quote" and "stock report" find nothing; "invoice" offers Stock valuation and Dispatch, and "notification" offers Reconciliation. |
+| F14 | Medium | Own run of 47 everyday words for five roles (E, AC, CC, FE, HR); `shell-palette.tsx` (keywords are the address only) | Common words do not find the screen. For the Executive "purchase order", "password", "warehouse", "outstanding", "new quote" and "stock report" find nothing; "invoice" offers Stock valuation and Dispatch, and "notification" offers Reconciliation. |
 | F15 | Medium | Own picture; `shell-palette.tsx` (`status`) | When the search fails but some page matches the letters, the failure is told to screen readers only. A sighted person sees pages and concludes the customer is not in the system. |
 | F16 | Low | Both pictures above; `command-palette.tsx:83`, `globals.css` (`:focus-visible`) | The box shows a heavy focus frame cut off at the top, in all three pictures. It looks like a fault each time the box opens. |
 
@@ -119,10 +119,10 @@ Which entries need a place in the menu:
 | F17 | Medium | [Design system §5](../../08-design-system.md#5-layout), `app-shell.tsx:221` | The Talk to Shakti microphone, designed for the top bar for Executives and General Managers, is not there; it is the 19th menu entry. |
 | F18 | High | Picture above; own measurement; `menu-triggers.tsx:33`, `app-shell.tsx:221` | For anyone with several companies and an Agent Inbox (E, TL), the bar needs 386 px. On a 360 px phone the profile button is half off the screen and every page slides sideways; at 320 px the page is 369 px wide. This breaks the rule of no sideways scroll and WCAG 1.4.10. One-company roles fit. |
 | F19 | High | Same picture; at 400 px the switcher ends at 226 px and search starts at 198 px | The search icon is drawn over the arrow of the company switcher, 28 px into it, at 400 px as well. Neither icon can be read, and a press on the arrow opens search. |
-| F20 | Medium | Own pictures of the desktop bar; `app-shell.tsx:94`, `notification-bell.tsx` | The count covers most of the Agent Inbox icon once it has two digits, and both counts have the same colour. A Project Manager sees 42 there with no way to tell shared items from their own. |
+| F20 | Medium | Own pictures of the desktop bar; `app-shell.tsx:94`, `notification-bell.tsx` | The count covers most of the Agent Inbox icon once it has two digits, and both counts have the same colour. A Project Manager sees 42 there on the seeded records. |
 | F21 | Medium | `menu-triggers.tsx` (`ProfileTriggerButton`) | The profile button is a plain outline of a person. At a shared desk nobody sees whose account is open without pressing it, although the kit has an initials avatar. |
 | F22 | High | ![After changing company on an order](pictures/shell-company-switch.png) `company-switcher.tsx:50` | With an order of one company open, choosing another company returns to the same address, and the person reads "We couldn't find this screen. The link may be old or typed wrongly". They did nothing wrong, and nothing says the order belongs to the other company. |
-| F23 | Medium | Same line; own run | Changing company also drops the filters of the screen: the leads board at Farmer Pumps comes back on its first line of business. |
+| F23 | Medium | Same line; own run | Changing company also drops the filters of the screen: the leads board comes back without the business line that was chosen. |
 | F24 | Medium | Targets and Lenders with "All companies" chosen | A screen that needs one company adds a second chooser of its own, as buttons on Targets and as a list on Lenders. The top bar still says "All companies" while the page shows one. |
 | F25 | Medium | Own measurement: 78 presses of Tab | From the top of the page an Executive passes 74 menu links before the company switcher, notifications or profile; the skip link jumps past the top bar as well. |
 | F26 | Low | `app-shell.tsx:57` | The shell draws a plain letter S in a square. The approved logo is used on the landing page and privacy notice only. |
@@ -136,23 +136,23 @@ Which entries need a place in the menu:
 | No. | Severity | Where | What a person struggles with |
 |---|---|---|---|
 | F30 | Medium | Picture above; `notification-panel.tsx` (`detail`) | A notice about a quote, order or project gives its number and no customer, and no notice names its company even with "All companies" chosen. `notifications.companyLine` exists in the catalogue and is not used here. The person opens each one to learn what it is about. |
-| F32 | Medium | Own picture of a Project Manager's empty centre; `en.json:7474` | "When a lead is given to you, a call falls due or a quote is about to lapse, it shows here" is shown to every role. A Project Manager gets none of the three; visits, late steps and material are theirs. |
-| F33 | Medium | `notification-settings.png`, all three | Every role gets the same 32 kinds with 64 tick boxes in one list, e-way bills and lenders included. On a phone it is 3,624 px long, and Save is at its foot. |
-| F34 | Medium | `notifications.spec.ts/notification-settings.png` on the phone; `notification-settings.tsx:80` | The tick boxes are 16 px and the words beside them do not tick them. They pass WCAG 2.5.8 by their spacing, but miss the design's 44 px in the field. |
-| F35 | Medium | `packages/contracts/src/help.ts:61`; own check | The HR Admin is the one role with no one-page guide, and the panel does not say so. |
-| F36 | Medium | Own picture of Home's help | Help for Home lists what each kind of role sees, seven lines of which one or two are about the reader. |
-| F37 | Low | `notification-settings.png`, light and dark | The hint says "24-hour clock, such as 21:30" under a box that shows 10:00 PM. The box follows the browser's own setting. |
-| F38 | Low | `notification-centre.png`, all three; `notification-panel.tsx` | "Mark as read" starts 12 px to the right of the words above it, the title that opens the notice does not look like a link, and every card repeats "Not read yet". Three of the four lines are not about the event. |
-| F39 | Low | `orchestrator-late-notice.png`, all three | "Not needed: tell us why" followed by "Not late" and "In hand" reads as a question and two states. It is not clear that a press removes the notice. |
-| F40 | Low | `screens/help.ts`; `en.json:13630` | The panel says "Press ? on any screen to open it", but on Converting that key shows the list of keys. |
-| F41 | Low | `profile.png`, all three; `notification-settings.png` | The two pages differ in finish: Change password is a wide outlined button, Save settings a narrow filled one, and Appearance is the only card without a heading. |
+| F31 | Medium | Own picture of a Project Manager's empty centre; `en.json:7474` | "When a lead is given to you, a call falls due or a quote is about to lapse, it shows here" is shown to every role. A Project Manager gets none of the three; visits, late steps and material are theirs. |
+| F32 | Medium | `notification-settings.png`, all three | Every role gets the same 32 kinds with 64 tick boxes in one list, e-way bills and lenders included. On a phone it is 3,624 px long, and Save is at its foot. |
+| F33 | Medium | `notifications.spec.ts/notification-settings.png` on the phone; `notification-settings.tsx:80` | The tick boxes are 16 px and the words beside them do not tick them. They pass WCAG 2.5.8 by their spacing, but miss the design's 44 px in the field. |
+| F34 | Medium | `packages/contracts/src/help.ts:61`; own check | The HR Admin is the one role with no one-page guide, and the panel does not say so. |
+| F35 | Medium | Own picture of Home's help | Help for Home lists what each kind of role sees, seven lines of which one or two are about the reader. |
+| F36 | Low | `notification-settings.png`, light and dark | The hint says "24-hour clock, such as 21:30" under a box that shows 10:00 PM. The box follows the browser's own setting. |
+| F37 | Low | `notification-centre.png`, all three; `notification-panel.tsx` | "Mark as read" starts 12 px to the right of the words above it, the title that opens the notice does not look like a link, and every card repeats "Not read yet". Three of the four lines are not about the event. |
+| F38 | Low | `orchestrator-late-notice.png`, all three | "Not needed: tell us why" followed by "Not late" and "In hand" reads as a question and two states. It is not clear that a press removes the notice. |
+| F39 | Low | `screens/help.ts`; `en.json:13630` | The panel says "Press ? on any screen to open it", but on Converting that key shows the list of keys. |
+| F40 | Low | `profile.png`, all three; `notification-settings.png` | The two pages differ in finish: Change password is a wide outlined button, Save settings a narrow filled one, and Appearance is the only card without a heading. |
 
 ### Not-found and error screens
 ![Help failed to load](pictures/shell-menu-failed.png)
 
 | No. | Severity | Where | What a person struggles with |
 |---|---|---|---|
-| F31 | High | Picture above; `app-shell.tsx` (the parts loaded on first use have no error boundary of their own) | When the help panel or the phone menu cannot be downloaded, on a weak signal or after a release, the whole app is replaced by the error page, and the form the person was filling goes with it. The company switcher in the same case does nothing at all and says nothing. |
+| F41 | High | Picture above; `app-shell.tsx` (the parts loaded on first use have no error boundary of their own) | When the help panel or the phone menu cannot be downloaded, on a weak signal or after a release, the whole app is replaced by the error page, and the form the person was filling goes with it. The company switcher in the same case does nothing at all and says nothing. |
 | F42 | Medium | Same picture, and the error in the shell; `en.json:1748` | The page says "tell your manager the reference below", and there is no reference below. This happens whenever the fault is in the browser, since only the server's faults carry one. |
 | F43 | Medium | `not-found-tele-caller.png`, all three; `not-found.tsx` | One sentence covers three cases: the role may not open the screen, the record is gone or in another company, and the address is wrong. The only way on is Home, even from a missing order, where Orders is the useful step. Hiding that a screen exists is deliberate ([SECURITY](../../07-security.md)); the record case need not share its words. |
 | F44 | Medium | Own pictures of Orders and the Activity log with a failed read, of the notification centre and of Help | A failed read says "Please try again in a minute" with no button to try again and an otherwise empty page, while the error screens have "Try again". |
@@ -192,14 +192,14 @@ Roles as [above](#visual-audit-the-shell); "All" is all 11. The three actions in
 | Higher contrast | Your profile only | Switch | All |
 | Your profile, Change password | Profile menu | Rows; both open one page | All |
 | Taking new leads | Your profile | Tick box per company | E G TL CC LC SM |
-| Your phone for calls: Save | Your profile | Beside its box | People who place calls |
+| Your phone for calls: Save | Your profile | Beside its box | E G TL CC LC SM |
 | Change password | Your profile | Wide outlined button | All |
 | Sign out another device | Your profile | Outlined, then a password | All |
 | Sign out | Foot of the profile menu | Row, no question asked | All |
-| Open customer, Add as new lead | Incoming call card | Outlined | People who place calls |
+| Open customer, Add as new lead | Incoming call card | Outlined | E G TL CC LC SM |
 | Try again, Go to the home screen | Error screens | Filled; outlined or link | All |
 
-Two places are missing an obvious main action: the not-found screen for a record (its list) and a failed list (try again). Taking new leads is something a Lead Converter changes through the day (guess), yet it is the second card of a page behind a menu.
+Two places are missing an obvious main action: the not-found screen for a record (its list) and a failed list (try again). Taking new leads is something a Lead Converter changes through the day (guess); it is the second card of a page behind a menu.
 
 ## 5. What each role comes for
 What each person needs the shell to put in reach, most frequent first. The order comes from the role's printed guide (`apps/web/help/guides`) and its [acceptance pack](../../13-client-packs/uat/executive.md) where there is one; "how often" was never measured, so every order is a reading of those, not a count.
@@ -212,11 +212,11 @@ What each person needs the shell to put in reach, most frequent first. The order
 | CC | Calling all day; Leads; New lead; finding a lead by phone number | Guide; pack steps 1 to 10; TEL-01, TEL-05 | Little in the menu; search puts pages before people |
 | LC | Converting all day; Messages; Quotes; Orders; presence | Guide; pack steps 1 to 10; TEL-03, SAL-03, SAL-05 | Presence is hidden in Your profile |
 | SM | Walk-in customer; Converting and Quotes for that customer; Orders; stock at the counter and goods in and out | Guide; pack steps 1 to 9; CRM-01 (a walk-in in under 30 seconds) | Walk-in is 11th, with no short way to it: search has New lead only |
-| IM | Stock and Dispatch; receiving goods in Procurement; Returns and Warranty claims; Stock counts | Guide "Goods coming in" and "going out"; INV-02, INV-04, INV-05, INV-08; no pack | Receiving is two screens inside Procurement, and "purchase order" and "receive" do not find it |
-| PM | Projects; Visit schedule; Documents to check; Subsidy approvals; whether material is on its way | Guide; PRJ-01 to PRJ-04; no pack | Projects is 19th, after nine stock and buying entries |
+| IM | Stock and Dispatch; receiving goods in Procurement; Returns and Warranty claims; Stock counts | Guide "Goods coming in" and "going out"; INV-02, INV-04, INV-05, INV-08; no pack | Receiving is two screens inside Procurement, and "purchase order" finds nothing in search (tried as E and AC) |
+| PM | Projects; Visit schedule; Documents to check; Subsidy approvals; whether material is on its way | Guide; PRJ-01 to PRJ-04; no pack | Projects is 19th, after eight buying and stock entries |
 | FE | Projects and visits; documents; own attendance and expenses, mostly in the field app | PRD §2 names the Android app; PRJ-04, HR-01, FIN-07; no pack | Search has pages only; the web shell matters less here (guess) |
-| AC | Home for dealers on hold; Dealer credit; payments on Orders; Reconciliation and Tally checks; Expense claims; at month end the stock check and the salary sheet | Guide; pack steps 1 to 8; SAL-07, FIN-03, FIN-04, FIN-06, FIN-07, HR-04 | Daily Tally work is 35th and 36th, under personal entries |
-| HR | Leave to decide; Team attendance; People; monthly salary sheet; now and then shifts, holidays and offices | HR-01 to HR-04 and the grants; no guide and no pack, so the order is a guess | HR settings are under Admin, away from the rest; no guide (F35); search finds no person |
+| AC | Home for dealers on hold; Dealer credit; payments on Orders; Reconciliation and Tally checks; Expense claims; at month end the stock check and the salary sheet | Guide; pack steps 1 to 8; SAL-07, FIN-03, FIN-04, FIN-06, FIN-07, HR-04 | The two Tally queues are 33rd and 34th, under the personal entries |
+| HR | Leave to decide; Team attendance; People; monthly salary sheet; now and then shifts, holidays and offices | HR-01 to HR-04 and the grants; no guide and no pack, so the order is a guess | HR settings are under Admin, away from the rest; no guide (F34); search finds no person |
 
 Common to all: own leave, attendance, incentives and expenses, four entries in every menu.
 
