@@ -2,23 +2,26 @@
 
 import { useState } from 'react';
 import { openFile } from '../../actions/files';
+import type { ActionResult } from '../../actions/result';
 import { settle } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
 
+/** Signs a file's short-lived address: `openFile`, or the action of a kind of file with its own. */
+type SignFile = (id: string, download?: boolean) => Promise<ActionResult<{ url: string }>>;
+
 /**
- * Opens a checked file in a new tab through a short-lived signed address (`openFile`). The tab is
- * opened at the click, while it still counts as the person's own, so no pop-up blocker stops it;
- * the address is filled in when it arrives, and the tab is closed again if it cannot be had.
+ * Opens a checked file in a new tab through a short-lived signed address (`openFile`, unless the
+ * screen names its own action). The tab is opened at the click, while it still counts as the
+ * person's own, so no pop-up blocker stops it; the address is filled in when it arrives, and the
+ * tab is closed again if it cannot be had. `save` downloads the file instead, on this page.
  */
-export function useOpenFile() {
+export function useOpenFile(sign: SignFile = openFile) {
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
-  function open(fileId: string) {
-    const tab = window.open('about:blank', '_blank');
-    if (tab !== null) tab.opener = null;
+  function follow(tab: Window | null, address: () => ReturnType<SignFile>) {
     setOpening(true);
-    void settle(() => openFile(fileId)).then((result) => {
+    void settle(address).then((result) => {
       setOpening(false);
       if (result.ok) {
         setFailure(undefined);
@@ -35,5 +38,15 @@ export function useOpenFile() {
     });
   }
 
-  return { open, opening, failure };
+  function open(fileId: string) {
+    const tab = window.open('about:blank', '_blank');
+    if (tab !== null) tab.opener = null;
+    follow(tab, () => sign(fileId));
+  }
+
+  function save(fileId: string) {
+    follow(null, () => sign(fileId, true));
+  }
+
+  return { open, save, opening, failure };
 }

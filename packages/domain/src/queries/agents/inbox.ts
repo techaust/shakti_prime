@@ -53,26 +53,18 @@ export function inboxScope(ctx: Ctx): SQL | undefined {
 const InboxCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
-/**
- * The caller's open inbox items in the request's companies, newest first, keyset on
- * `(created_at, id)`: their own, their team's at team scope, the company's at company scope
- * (`inbox_items_read`), and of them only what the caller may decide (`decidable()`). A suggestion shows its agent, its action type, what it does that a person
- * cannot change (who the work is for, its kind) and the fields a person may change under Needs
- * approval; and the customer's name when the caller reads the lead.
- */
-export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
-  const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
-  checkInbox(ctx);
-  const after = input.cursor === undefined ? undefined : decodeCursor(InboxCursor, input.cursor);
-  if (after !== undefined && !PG_TIME.test(after.t)) {
-    throw new DomainError('validation_failed', 'cursor is not valid', { cursor: input.cursor });
-  }
+/** The list's statement: one page and one row more, after the cursor's row. */
+export function inboxPageQuery(
+  ctx: Ctx,
+  input: { subjectId?: string | undefined; agent?: string | undefined; limit: number },
+  after: z.infer<typeof InboxCursor> | undefined,
+) {
   const i = schema.inboxItems;
   const a = schema.agentActions;
   const o = schema.opportunities;
   const acc = schema.accounts;
   const subjectAccount = alias(schema.accounts, 'subject_account');
-  const rows = await ctx.tx
+  return ctx.tx
     .select({
       item: i,
       agent: a.agent,
@@ -107,6 +99,24 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
     )
     .orderBy(desc(i.createdAt), desc(i.id))
     .limit(input.limit + 1);
+}
+
+/**
+ * The caller's open inbox items in the request's companies, newest first, keyset on
+ * `(created_at, id)`: their own, their team's at team scope, the company's at company scope
+ * (`inbox_items_read`), and of them only what the caller may decide (`decidable()`). A suggestion
+ * shows its agent, its action type, what it does that a person cannot change (who the work is for,
+ * its kind) and the fields a person may change under Needs approval; and the customer's name when
+ * the caller reads the lead.
+ */
+export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
+  const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
+  checkInbox(ctx);
+  const after = input.cursor === undefined ? undefined : decodeCursor(InboxCursor, input.cursor);
+  if (after !== undefined && !PG_TIME.test(after.t)) {
+    throw new DomainError('validation_failed', 'cursor is not valid', { cursor: input.cursor });
+  }
+  const rows = await inboxPageQuery(ctx, input, after);
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   const typed = page.map((r) => ({
@@ -225,9 +235,8 @@ async function peopleNames(ctx: Ctx, ids: readonly string[]): Promise<Map<string
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
-/** How many open items the caller may decide (`decidable()`), counted up to `INBOX_COUNT_LIMIT`, for the top bar. */
-export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
-  checkInbox(ctx);
+/** The count's statement (the spike `tests/spike/inbox-explain.ts` explains this same one). */
+export function inboxCountQuery(ctx: Ctx) {
   const i = schema.inboxItems;
   const a = schema.agentActions;
   const open = ctx.tx
@@ -244,6 +253,15 @@ export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
     )
     .limit(INBOX_COUNT_LIMIT)
     .as('open_items');
-  const [row] = await ctx.tx.select({ open: sql<number>`count(*)::int` }).from(open);
+  return ctx.tx.select({ open: sql<number>`count(*)::int` }).from(open);
+}
+
+/**
+ * How many open items the caller may decide (`decidable()`), counted up to `INBOX_COUNT_LIMIT`,
+ * for the top bar.
+ */
+export async function countInbox(ctx: Ctx): Promise<InboxCountDto> {
+  checkInbox(ctx);
+  const [row] = await inboxCountQuery(ctx);
   return { open: row?.open ?? 0 };
 }

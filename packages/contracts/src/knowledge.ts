@@ -95,6 +95,16 @@ export const KnowledgeFileRefInput = z
   .strict();
 export type KnowledgeFileRefInput = z.input<typeof KnowledgeFileRefInput>;
 
+/** `knowledge.file.view`: a person opens or downloads one vault file they may read. */
+export const ViewKnowledgeFileInput = z.object({ knowledgeFileId: IdSchema }).strict();
+export type ViewKnowledgeFileInput = z.infer<typeof ViewKnowledgeFileInput>;
+
+/** The upload behind an opened vault file, for the server to sign its address. */
+export const KnowledgeFileViewDto = z
+  .object({ knowledgeFileId: IdSchema, fileId: IdSchema })
+  .strict();
+export type KnowledgeFileViewDto = z.infer<typeof KnowledgeFileViewDto>;
+
 /** One chunk the index job read and embedded, in the order it stands in the file. */
 export const KnowledgeChunkInput = z
   .object({

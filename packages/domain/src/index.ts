@@ -1093,6 +1093,7 @@ export {
   archiveKnowledgeFile,
   reindexKnowledgeFile,
 } from './commands/knowledge/files';
+export { viewKnowledgeFile } from './commands/knowledge/view-file';
 export { recordKnowledgeIndex } from './commands/knowledge/record-index';
 export {
   correctKnowledgeTranscript,

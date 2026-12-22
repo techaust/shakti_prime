@@ -8,6 +8,7 @@ import {
   KnowledgeFileRefInput,
   ListKnowledgeFilesInput,
   SearchKnowledgeInput,
+  ViewKnowledgeFileInput,
   type KnowledgeFileDetailDto,
   type KnowledgeFileDto,
   type KnowledgeFilePageDto,
@@ -26,10 +27,13 @@ import {
   listKnowledgeFiles as listKnowledgeFilesQuery,
   reindexKnowledgeFile as reindexKnowledgeFileCommand,
   searchKnowledge as searchKnowledgeQuery,
+  getStoredFile,
+  viewKnowledgeFile,
 } from '@shakti/domain';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { defaultAuthDeps } from '../auth/deps';
 import { aiProvider } from '../integrations/ai';
+import { signedAddress } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
@@ -86,6 +90,35 @@ export async function recheckKnowledgeFile(
   rawId: unknown,
 ): Promise<ActionResult<KnowledgeFileDetailDto>> {
   return toResult('recheckKnowledgeFile', async () => readFile(await signedInQuietly(), rawId));
+}
+
+/**
+ * Opens a vault file the caller may read, or saves it with `download`: audited as an opening
+ * (`knowledge.file.view`), then through a short-lived signed address of its checked upload.
+ */
+export async function openKnowledgeFile(
+  rawId: unknown,
+  rawDownload?: unknown,
+): Promise<ActionResult<{ url: string }>> {
+  return toResult('openKnowledgeFile', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ViewKnowledgeFileInput, { knowledgeFileId: rawId });
+    // Only a literal true downloads, as `openFile` takes it.
+    const download = rawDownload === true;
+    const meta = await requestMeta();
+    const scope = { requestId: meta.requestId };
+    const view = await executeCommand(
+      principal,
+      scope,
+      viewKnowledgeFile,
+      input,
+      commandOptions(meta),
+    );
+    const file = await executeQuery(principal, scope, (ctx) => getStoredFile(ctx, view.fileId), {
+      name: 'openKnowledgeFile',
+    });
+    return signedAddress(file, download);
+  });
 }
 
 async function readFile(principal: Principal, rawId: unknown): Promise<KnowledgeFileDetailDto> {

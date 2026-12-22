@@ -5,11 +5,16 @@ import { Button, Field, StatusBadge, Textarea, type StatusTone } from '@shakti/u
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { openFile } from '../../actions/files';
-import { correctKnowledgeTranscript, recheckKnowledgeFile } from '../../actions/knowledge';
+import {
+  correctKnowledgeTranscript,
+  openKnowledgeFile,
+  recheckKnowledgeFile,
+} from '../../actions/knowledge';
+import { useOpenFile } from '../files/use-open-file';
 import { settle } from '../screens/settle';
 import { formatDate } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { useCommand, useQuery } from '../screens/use-command';
 
 /** How often the file is read again while it is being transcribed and read. */
 const REFRESH_MS = 4_000;
@@ -153,6 +158,10 @@ export function KnowledgeFileScreen({
           </div>
         </dl>
         {file.errorReason === null ? null : <p className="text-sm">{errors(file.errorReason)}</p>}
+        {/* A recording is played below; an archived file opens only for who may add files. */}
+        {file.sourceType === 'audio' || (file.state === 'archived' && !canCorrect) ? null : (
+          <VaultFileOpener file={file} />
+        )}
         <FailureMessage failure={read.failure} />
       </section>
       {file.sourceType === 'audio' ? (
@@ -167,7 +176,7 @@ export function KnowledgeFileScreen({
             {playUrl === undefined ? (
               <p className="text-text-muted text-sm">{t('file.cannotPlay')}</p>
             ) : unplayable ? (
-              <RecordingDownload fileId={file.fileId} />
+              <RecordingDownload id={file.id} />
             ) : (
               // A spoken recording has no captions; its transcript beside it is its text
               // alternative (WCAG 1.2.1), named to the player by `aria-describedby`.
@@ -306,10 +315,9 @@ function TranscriptPanel({
 }
 
 /** A recording this browser cannot play: said, with a download to play it on the device. */
-function RecordingDownload({ fileId }: { fileId: string }) {
+function RecordingDownload({ id }: { id: string }) {
   const t = useTranslations('knowledge');
-  const [opening, setOpening] = useState(false);
-  const [failure, setFailure] = useState<CommandFailure | undefined>();
+  const { save, opening, failure } = useOpenFile(openKnowledgeFile);
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-text-muted text-sm" role="status">
@@ -320,23 +328,36 @@ function RecordingDownload({ fileId }: { fileId: string }) {
         size="sm"
         pending={opening}
         onClick={() => {
-          setOpening(true);
-          void settle(() => openFile(fileId, true)).then((result) => {
-            setOpening(false);
-            if (result.ok) {
-              setFailure(undefined);
-              window.location.assign(result.data.url);
-              return;
-            }
-            setFailure((previous) => ({
-              error: result.error,
-              reference: result.reference,
-              attempt: (previous?.attempt ?? 0) + 1,
-            }));
-          });
+          save(id);
         }}
       >
         {t('file.downloadRecording')}
+      </Button>
+      <FailureMessage failure={failure} />
+    </div>
+  );
+}
+
+/**
+ * The file itself: a PDF or a photo opens in a new tab, and a Word document or a workbook, which a
+ * browser cannot show, is downloaded.
+ */
+function VaultFileOpener({ file }: { file: KnowledgeFileDetailDto }) {
+  const t = useTranslations('knowledge');
+  const { open, save, opening, failure } = useOpenFile(openKnowledgeFile);
+  const shown = file.sourceType === 'pdf' || file.sourceType === 'photo';
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        variant="secondary"
+        size="sm"
+        pending={opening}
+        onClick={() => {
+          if (shown) open(file.id);
+          else save(file.id);
+        }}
+      >
+        {shown ? t('file.open') : t('file.download')}
       </Button>
       <FailureMessage failure={failure} />
     </div>
