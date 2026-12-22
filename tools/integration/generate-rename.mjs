@@ -12,7 +12,6 @@
 // --create-all answers every question with "create": renumber-migrations.mjs keeps only the
 // snapshot, which is the schema as it is whatever the answers were.
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 
@@ -144,6 +143,5 @@ for (const stream of [process.stdin, process.stdout]) {
 }
 process.stdin.setRawMode = () => process.stdin;
 process.chdir('packages/db');
-const bin = path.resolve('node_modules/drizzle-kit/bin.cjs');
-process.argv = [process.execPath, bin, 'generate', '--name', options.name];
-createRequire(import.meta.url)(bin);
+process.argv = [process.execPath, 'drizzle-kit', 'generate', '--name', options.name];
+await import('../../packages/db/node_modules/drizzle-kit/bin.cjs');
