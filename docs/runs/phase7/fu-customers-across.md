@@ -188,7 +188,9 @@ A has a lead, a sent quote with its PDF, an order, a chat waiting, an inbox item
 
 ## Report
 
-### 23-12-2026, seat 16 (lane 691): early check, in progress
+### 23-12-2026, seat 16 (lane 691): early check
+
+Ran in the cloud VM, worktree `fix/fu-customers-across`, slot database on 54331, Opus 5.6 at high. Built: the reads of section 1 (a to i, k to p) and the writes of section 3 below the screens, Ask's lookups, the guard, the measured cost, and their tests. No migration, policy, definer or prompt changed. Row j and "do not offer Merge" are screens and wait for the next lane.
 
 **The base.** Three branches taken in, each by a merge commit, none of their migrations changed but in its number:
 
@@ -197,9 +199,88 @@ A has a lead, a sent quote with its PDF, an order, a chat waiting, an inbox item
 | `fix/fu-money-confirm`, `16adcd644` (holds `main` at `dbef41625`) | `10441a124` | 0429 to 0436, unmoved |
 | `fix/fu-shell-search`, `dadfc60f3` | `1fd5fc2b8` | 0429, 0430 to **0437, 0438** |
 | `fix/fu-scope-null`, `7586cf696` | `ca8251b31` | 0422 to **0439** |
+| `fix/fu-scope-null`, `d9b9805df` (its run file alone) | `5bd67e0b3` | none |
 
-`fu-scope-null` was taken again at `d9b9805df` (`5bd67e0b3`, its run file alone). `pnpm db:generate` reports no changes. No function or constraint is redefined by two of the three.
+`pnpm db:generate` reports no changes. No function or constraint is redefined by two of the three. **Still to be taken in:** `main`, which holds fu-scope-null since pull request 466 (`0bbcc1b48`) and vs-kit (`a5540043c`), but not yet fu-shell-search and fu-money-confirm, so the lead's condition (all three on `main`) was not met; that merge gives 0437 to 0439 new numbers.
 
-**So far (draft):** the reads a to p below the screens, the writes of section 3, the guard, the measured cost and the tests are built and pushed; the full security suite, the build and the JavaScript budget run next.
+**What was built**
+
+| Where | What |
+|---|---|
+| `packages/domain/src/queries/across-companies.ts`, `keyset-sort.ts` | `companyScope()`, `readsTeamsApart()` (a team in a company of the request); `mergeParts()` for several values, for names by the places the database gives (`placesByText()`, which reads no table), and a row two parts hold once |
+| `queries/crm/customers.ts`, `duplicates.ts`, `search-leads.ts`, `queries/agents/inbox.ts`, `messaging/whatsapp.ts`, `notifications/notices.ts`, `files/file-queries.ts`, `calls/call-queue.ts`, `knowledge/ask.ts` | an `…Across` query for each read of the table; `customerPairScope()`, `leadPairScope()`, `dismissScope()` for the writes |
+| `ai/ask/tools.ts` | pipeline, sales this month and targets per company; leads, quotes and orders through their `…Across` queries. No name, input, description or prompt changed |
+| `apps/web/src/actions/` (agents, ask, calling, crm, duplicates, files, messaging, notifications, support), `src/ask/route-deps.ts` | the actions use them; `companyRead()` in `support.ts` |
+| `apps/web/messages/en.json` | `errors.merge_ask_manager`: "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this." |
+| `packages/contracts/src/commands/crm/duplicates.ts` | `DuplicateRowDto.mergeByManager`, for the screens lane to leave Merge off such a card; nothing reads it yet |
+| `packages/domain/tests/security/several-company-reads.ts` | the guard's scan and its list |
+| `docs/05-database.md` §4.1, `docs/04-architecture-appendix/account360.md` | the rule's line; the measured cost |
+
+**Seen failing on the old code.** The old single read was put back (`readsTeamsApart()` answering no for everyone) and the new tests run: 22 of the then 26 domain cases and all 8 action cases failed; the 4 that passed are the ones that say what must not change.
+
+| Row | What the test got on the old code (All companies) | Now |
+|---|---|---|
+| a, b customers, with and without words | the lead's own two rows | the 7 rows of both companies, never X |
+| c duplicates | only the lead's own pair | 4 cards, each once |
+| d on the customer's page | none | 3, as in company 1 |
+| e what a merge moves | all zeros | equal to company 1's |
+| f merge, undo, dismiss | `duplicate_missing` for the merge and the dismissal | both work, and undo |
+| g inbox, and its count | none, 0 | 1, 1 |
+| h waiting chats | none | 1 |
+| i team queues | every member 0 waiting | 4 and 2 |
+| j a member's queue read again | a screen: not in this lane | |
+| k search while calling | 1 lead | 7 |
+| l open a file | `file_missing` | opens |
+| m notices | shown with no customer, quote or order | named |
+| n my tasks | none | 1 |
+| o Ask's lookups | only own leads; targets fail with `progress is answered for yourself, or for your team to a team lead` | the companies put together |
+| p cited records | no name | named |
+
+New with no old code to fail on: the guard, `companyScope()`, the three-value and by-name merge, `mergeByManager`. The guard is shown to fail when any one of its entries is taken out.
+
+**Isolation, by data.** In every read the lead's answer for both companies equals the two companies' own answers put together; another team's customer X and its card, lead and file are in no list, count, label or refusal. Beside the lead: a team in one company only, no team, another team's lead of the same companies, a third company in the request (refused or unchanged), a team lead who is a caller in the other company (own rows, one read), and **every other seeded role, agents and system included, gets the same answer or refusal as before by exactly one read, over all 13 reads**. A merge with a shared customer or another team's is refused in words and moves nothing; a General Manager then merges the shared pair.
+
+**The sentence a refused team lead reads** (fu-scope-null's reviews): `customer_held_by_colleague`, and "Switch to all companies" for a lead who already views them all, now read `merge_ask_manager`. It is told in the action; `commands/crm/merges.ts` is untouched. A merge runs narrowed to the pair's company, as that slice's answer 1 says.
+
+**The guard.** `several-company-reads.test.ts` reads every `executeQuery()`, `withRequestContext()` and `companyRead()` of `apps/web/src` and `packages/domain/src/ai`, leaves out those whose scope is plainly one company (or none), and holds the other 205 to a list with a word and a reason each. For point 7's search again, each query on the list was followed to the tables and functions a team decides. Nothing affected for a seeded role is left out. **For the lead, not mended:** `readDispatchGates`, `readOrderDispatchGates` and `readBackorders` open only on a company-wide stock or dispatch grant, which no seeded team lead holds, but also read the order by its own row rule; a role an Executive gives both would miss a teammate's order under All companies. The gates' files are being changed by fu-stock-truth and fu-orders-without-prices, so it is noted in the guard's list and left.
+
+**Measured** (four companies of 5,000 made-up customers, 500 shared, a quarter of each the team's, reader pool, 4 processors, rows removed afterwards; p50 / p95 ms):
+
+| Reader | List of 50 | Search | Inbox count | Duplicates |
+|---|---|---|---|---|
+| General Manager, one read | 24 / 27 | 50 / 59 | 4 / 5 | 46 / 49 |
+| Team lead, one company | 24 / 28 | 32 / 34 | 3 / 4 | 12 / 13 |
+| Team lead, four companies | 41 / 50 | 43 / 50 | 5 / 8 | 27 / 31 |
+
+The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 different, the 5,125 their teams hold. **Question 5:** the inbox count costs 1 to 3 ms more, so its 10-second cache stays as it is.
+
+`EXPLAIN (ANALYZE)` of one company's part, as the team lead: `Limit` over an `Incremental Sort` on `accounts.name, account_entities.id` (51 rows), over a nested loop from `Index Scan using accounts_name_id_idx on accounts` (52 rows, 2,409 passed over by the policies), whose policy subplans read `account_entities_entity_team_idx` (1,250 rows) and `opportunities` by a sequential scan (3.4 ms); planning 1.8 ms, execution 7.2 ms, 4,055 buffers, all cached. The page's four detail reads take 0.04 to 1.8 ms each. With words: the lookup `app.customer_search_ids()` 19.6 ms, the list 1.8 ms.
+
+**Tests added:** `packages/domain/tests/queries/team-lead-across.test.ts` 44, `apps/web/tests/team-lead-across.test.ts` 8 (a file of its own beside `actions.test.ts`, which other slices are editing), `several-company-reads.test.ts` 6, `keyset-sort.test.ts` 3 more, `across-companies.test.ts` 3 more, `query-names.test.ts` 1 more, 13 entries in `reader-parity.test.ts`; the data is `packages/db/src/testing/team-lead-fixture.ts`. `duplicates.test.ts` gives its quote a price list of its own now; the same line in `dcr-loan-gates.test.ts:555` is the lead's and did not bite in this run. Two existing tests changed: `quiet-reads.test.ts`'s stand-in for a read answers an empty part of a list too, and `query-names.test.ts` lets `companyRead()` hand its name on and checks the name where it is given.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Full security suite and `db:verify` on their own database (54340), one run at `80a61de15`, through `integrate.sh` | `INTEGRATION PARTIAL`, rc=0: db 114 files, 3,644 passed; domain 188 files, 2,982 passed; web 75 files, 830 passed and 3 skipped (they skip themselves); `db:verify` rc=0 |
+| `pnpm typecheck` | 12 of 12 tasks |
+| `pnpm lint`, whole repository | rc=0 at `846c9461d`; the final run at the last code commit: **still running** |
+| `pnpm format:check`, `pnpm copy-lint`, `check-doc-links.py` | clean, clean, `bad 0` |
+| `pnpm db:generate`, `pnpm db:docs` | no schema changes; no file changed |
+| Unit tests | contracts 382, db 209, domain 4,308 passed (of these three packages); web first 2 failed of 2,293, both mended (below); its full run again: **still running** |
+| `pnpm build`, `pnpm --filter web js-budget` | rc=0; every page within its budget, 137 pages |
+| Journeys, pictures | not run: they belong to the screens lane |
+
+**Assumptions**
+- The customer's page (d) joins the card's company with the whole request, not the company alone as section 2 says: narrowed alone would hide a pair of the lead's own customers in two companies, shown today.
+- A pair is a manager's (`mergeByManager`) when one customer is with another company too and not every relationship is the reader's own; the lead's own pair across companies still merges as today. A lead inside the pair held by someone else is not foretold on the card: the merge refuses it in words.
+- A card is dismissed in its company when it shows there, so A with S can be dismissed, as with company 1 chosen; no right is added.
+- The list of duplicates reads the whole request after the companies, so a page never holds more than one connection per company.
+- The queues' members stay one read, with its order and limit; only the counts are per company.
+- A name on an inbox card or a notice is what the item's own company shows.
+
+**Skills loaded:** none; the brief names none, and no table or command was added.
+
+**Unfinished:** the screens lane (row j's company in `calling-screen.tsx`, Merge left off where `mergeByManager`, the journeys, the picture run) and taking `main` in.
 
 ## Review
