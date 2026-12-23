@@ -300,14 +300,18 @@ test.describe('as the Executive who narrows the top bar while writing an order',
     page,
   }) => {
     await page.goto('/procurement/orders/new');
-    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
-    await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
+    // Another company is chosen first; the top bar, narrowed afterwards, decides.
+    const company = await hydrated(page.getByLabel('Company', { exact: true }));
+    await company.selectOption({ label: 'Shakti Motor Pumps' });
+    await page
+      .getByLabel('Vendor', { exact: true })
+      .selectOption({ label: SNAPSHOT_VENDORS.cables });
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
     await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
     await page.getByLabel('Quantity').fill('10');
     await page.getByLabel('Rate before GST').fill('72.50');
     await showCompany(page, 'Shakti Supreme');
-    await expect(page.getByLabel('Company', { exact: true })).toHaveCount(0);
+    await expect(company).toHaveCount(0);
     await expect(page.getByLabel('Quantity')).toHaveValue('10');
 
     // The order's sheet is slow to open: Save stays held, so a second press makes no second draft.
