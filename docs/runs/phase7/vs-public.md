@@ -4,13 +4,130 @@
 |---|---|
 | Branch | `feat/vs-public` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
-| Tier | to be set by the brief ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | outline; the brief is being drafted |
-| Next step | the brief lane |
+| Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
+| Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
+| State | brief drafted, for the lead to read and edit |
+| Next step | the lead settles the points marked "(lead to confirm)"; the build waits for `vs-kit`, fu-page-weight and fu-papers |
 
-## Outline
-**The drawing's lanes:** public. **The audit:** public-knowledge, in `docs/14-reviews/2026-12-ux-audit/`. **What to settle:** no script on the landing page; the bot check as our plan allows it; the code's set-up in steps.
+## Brief
+The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
+
+**Read first:** `visual-build.md` of this folder (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); [the design system](../../08-design-system.md) §2 to §7 and §11; [SECURITY](../../07-security.md) §2; the audit `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`, F26 to F29 and F46 to F52; the drawing's `pages/public.js` and `pages/public.css`, the entries `landing`, `signin`, `signin-forgot`, `signin-code`, `signin-setup`, `signin-password` and `privacy-notice`; and the report of the lane `public` in `design-proposal.md`. The drawing's papers, labels and emails are `vs-print`'s.
+
+**Skills:** `vercel-react-best-practices`, `web-design-guidelines`.
+
+**Needs and waits for:** `vs-kit` merged. `fu-page-weight` merged (it compiles the messages, lowers these pages' limits and brings `first-load.test.ts`). `fu-papers` merged (it changes `en.json` and the emails that lead here). `vs-shell` is not needed: no page here has the menu.
+
+**Needed from `vs-kit`, each as a module of its own** beside `@shakti/ui/password-input`, because a public page may not load the kit's index: the day line, drawn by the server with no script; the tick box; the label-and-value list; and a notice band (went wrong, done, plain), which the brief of `vs-kit` does not list. The lead asks `vs-kit` for them while it is open **(lead to confirm)**. One that is missing at the start is reported, not built into `packages/ui` here.
+
+### What the outline left to settle
+- **No script on the landing page.** The page has no script of its own today, but the framework's comes with it: every page of Next's App Router loads it (152.0 kB on the branch of `fu-page-weight`, the same as the not-found page). The installed version (16.5.3) has a switch to leave it out, `unstable_runtimeJS`, only for the older Pages Router, where its name says it may go. **Settled (lead to confirm):** the landing page adds no script of its own, and everything on it works with scripts off; the framework's stays. Going further means a second router for one page, without the app's messages, metadata and weight check. It would save the visitor little: the page's one button leads to sign-in, which loads the same framework. The comment in `(public)/page.tsx` and the line of the design system that say "no script" are corrected.
+- **The robot check.** Our documents plan Cloudflare Turnstile on the free plan with a widget in the mode Managed ([DEPLOY §1](../../runbooks/deploy.md#1-before-the-first-deploy-once-per-environment) step 7). **Unconfirmed:** that such a widget can stay out of sight until it needs the person, and the name of that setting (`appearance: 'interaction-only'`, from memory). The installed packages hold no types or text of the vendor's, no document of ours says it, and no widget exists. Point 6 is built so that the page is right either way.
+- **The code's set-up in steps.** Three steps, as drawn, with one change: the code is typed in the last step, after the backup codes are kept, not in the second. Point 9 gives the reason **(lead to confirm)**.
+
+### The points
+1. **One frame for the seven pages** (F26, F47, F52), in `(public)/layout.tsx`: a "Skip to the page" link; a top with the logo, which leads to `/`; the page in one main region; a foot with Privacy notice and "The business system of the Shakti group, Jaipur." A person who comes from an email sees whose page it is.
+   - Every link on these pages has one look, and 44 px of height on a phone.
+   - The sign-in form's own Privacy notice link goes, since the foot has it.
+   - The developer's credit stays on the landing page alone, with its link, by the owner's decision of 24-11-2026; the drawing repeats it on every page without the link **(lead to confirm)**.
+   - The forms' words (`ClientMessages`, scope `public`) are sent to the four form pages only; the landing page and the notice carry them today for nothing.
+   - The form pages share one column: heading, one sentence, body. A form that changes what it asks owns its heading, and the new heading takes the focus.
+   - Kit: the type roles, the ground and spacing tokens. The public boxes and buttons stay those of `components/form.tsx`, which exist so that sign-in loads no class-merging code (WEB-1); they take the kit's tokens and sizes **(lead to confirm)**.
+2. **Landing `/`** (F50, F51). Sign-in is offered once, beside the headline. Below stand one working day in a picture, four short parts (Sell, Deliver, Get paid, Get help) and the four companies.
+   - **The day** is the kit's day line, sideways on a page and downward on a phone, with the drawing's four lanes. It holds kinds of work only, no name, record or figure, and its hour never moves. It is a picture with a text for screen readers, and its words come from the catalogue.
+   - **The companies** stand at the end of the page, not in the foot, so that the foot is the same everywhere **(lead to confirm)**. Each company the client has named an officer for shows the officer's name, an email link and a phone link. A company without one shows its name only, and with none named the heading is "The four companies" (DP1's rule: nothing in place of what is missing).
+   - The leads board, the nine cards, their pictures, the closing band, their words and `landing/line-icon.tsx` go.
+   - The page's address, its description, the shared picture and the year of the credit stay.
+   - The approval of 23-12-2026 takes the place of the decision of 24-11-2026 that this page is never edited. The drawn four parts do not name the field app, which that decision's "whole plan" included; the drawn words are built as they are **(lead to confirm)**.
+3. **The landing page without script.** Every link is a plain address, nothing on it needs the browser to run code, and light or dark follows the device then. `first-load.test.ts` gets a case that the landing page and the notice reach no client file beyond the root layout's. A journey opens both with scripts off, reads them and reaches sign-in.
+4. **Privacy notice `/privacy`** (F51, F52). The parts are listed first: beside the text and staying in view on a page, folded under "Parts of this notice" on a phone (the browser's own `details`, no script). What we collect is a list; how long we keep it is the kit's label-and-value list; the officers can be written to and called.
+   - **No sentence changes its meaning.** The wording waits for the client's legal adviser (LAW-3). The text is cut into lines and rows and keeps today's words in full, also where the drawing shortens them ("The written transcript and summary of a call stay after its recording is removed"). One heading grows to "How to use your rights". The report shows old and new side by side.
+   - **The date.** The drawing's two dates are invented, and the product has none. The page shows "In force since" only when `WORKSHOP_DEFAULTS.privacy.noticeInForceOn` holds a day; it is `null` until the client approves the text, and no line is shown until then **(lead to confirm)**. "It replaces the notice of" waits for a second version.
+5. **Sign in `/sign-in`** (F46). Email, password, one full-width button, then Forgot your password? and how to get an invitation.
+   - A refusal stands above the boxes with an icon: "That email and password don't match", then "Check the email, then type the password again." The email stays, the password is empty and has the cursor. The words are the same whether or not the account exists.
+   - Too many attempts, a failed robot check and an outage use the same band with their own sentences. "You were signed out" is not a mistake and has the plain look.
+   - The box is called "Work email".
+6. **The robot check appears only when it needs the person** (new; `turnstile-widget.tsx`).
+   - Its look is one named setting in the code: "when needed" asks the widget for it and keeps no room; "always" is today's, with its 65 px kept. "When needed" is built **(lead to confirm)**. If the vendor does not honour it, the check is seen, as today, and nothing else breaks.
+   - A check nobody sees must not refuse a person who is quick. Today the form sent before the answer is there is refused with "We couldn't confirm you're a person". Pressing the button now waits for the answer, up to 10 seconds, with the button busy; then the form goes as it is and the server decides. After 3 seconds a line says that the check may need an answer. Both times are mine **(lead to confirm)**.
+   - **The server's side does not change:** `verifyTurnstile()` still refuses a missing, failed or unreachable check.
+   - Before go-live, whoever opens the vendor's account confirms the setting on the real widget; add that sentence to DEPLOY step 7.
+7. **Forgotten password `/forgot-password`** (F49). After Send link, the heading becomes "Check your email", with the address typed, the two steps, Back to sign in, Send it again and Use a different email.
+   - The answer is the same for any address, also the second time. The address is never put in the page's address.
+   - Send it again is new here. It is a new sending with a fresh robot check, under today's limit of three in 15 minutes from one address; past it, the band says so.
+   - The subject of the email named in the first step is `mail.resetPassword.subject`, read from the catalogue, so that the two cannot part.
+8. **The code `/two-factor`** (F48). One large box with the number keys on a phone; it still takes a space between the digits.
+   - The backup code has its own address, `/two-factor?use=backup`, with its own heading, title and sentence; the way back to the app's code and Back to sign in stand on both. The return path is kept, and `safeReturnPath()` still checks it.
+   - A wrong code reads: "That code didn't work. Wait for the app to show the next one, then type it." That is true: a code is used up by its first try.
+   - "Lost your phone and your codes? Ask an Executive to reset the app for you." exists today, as Reset authenticator app under Team members.
+9. **The set-up, in three steps** (F28, F29), each with its heading and "Step 1 of 3":
+   1. **Add a second check to your sign-in:** why, install an app, your password. Sign out is the way out, which is missing today.
+   2. **Connect your authenticator app:** on a page the square to scan. On a phone "Open authenticator app" comes first (new; the drawn words are one letter too long for a button), a link the phone gives to its app, and the square is folded under "Scan from another phone". On both, "Type the key by hand" unfolds the key in groups of four with Copy key: the drawing only copies it, and a phone without the app or the clipboard would have no way on. Not every phone has an app that answers the link, so the page never says that it opened. Sign out stands here too, not Back: a second start makes a new key and the first entry in the app stops working, and one line says so.
+   3. **Keep your backup codes:** the ten codes, with Download, Print (new) and Copy; the tick "I have kept these codes in a safe place"; the code the app shows now; Finish. Back returns to the same square.
+   - **Why the code comes last.** The right code switches the second check on, and the answer to it renders the page again, which sends the person to Home. With the drawn order the codes would be lost at that moment, or on any closed tab, with the check already on; no screen makes new codes, so only an Executive's reset would help. With the code last, nothing is switched on until the codes are kept, as today. The drawn order costs a short-lived cookie, a change to the page's redirect and a screen to make new codes.
+   - The link for the app, the key and the codes stay in the action's answer and the page's memory: never in an address, a log, an error report or the browser's storage. Print shows the codes and nothing else of the page.
+   - Not built: the drawing's "You can make a new set at any time from your profile", since no such screen exists. It would be a new function of Settings, for the lead to place.
+   - Finish returns to the page the person first asked for, as sign-in does; the set-up drops it today.
+10. **New password `/set-password`** (F27). Each end has its heading and one real button: "Your password is saved" with Sign in; "This link no longer works" with Get a new link and Back to sign in.
+    - A link that dies while the form is open gives the second page, not a red line under the boxes.
+    - Two that differ are said under the second box, which has the cursor. A short or leaked password is said under the first. The line that counts characters stays `PasswordInput`'s.
+11. **The documents:** [the design system](../../08-design-system.md) §6, the landing page's row, and a row for the public pages' frame; [SECURITY](../../07-security.md) §2, one line that the form waits for the check and that the second check goes on only after the codes are kept; DEPLOY step 7 as in point 6.
+
+### Queries, and what the drawing shows that the product lacks
+**No query is missing.** The landing page and the notice read `publishedGrievanceContacts()`, one read kept for five minutes; sign-in and the code read the session as today. No migration, no command, no event.
+
+| Drawn | The product | Instead |
+|---|---|---|
+| The robot check only when needed | Unconfirmed on our plan | Built to be right either way (point 6) |
+| Dates of the notice | No record | Hidden until the client's day is set (point 4) |
+| A new set of codes from the profile | No screen | The sentence is left out (point 9) |
+| The code before the backup codes | Would lose the codes | The code last (point 9) |
+| Four officers, all named | Only those the client named | The company's name alone (point 2) |
+| The credit on every page | The owner's decision: the landing page only | Kept so (point 1) |
+| Names, addresses and codes to scan | Invented for the drawing | None is copied |
+
+**New functions of the drawing:** the check out of sight (6), Send it again (7), the link that opens the app and Print (9), email and phone links of the officers (2, 4).
+
+**Tests.** The unit tests run without a browser: the officers' list (named, not named, links); the notice with and without its day, and every period present; the headings of each state; the wait for the robot check as a pure function (answer there, late, never); the landing page's imports. `auth-actions.test.ts`: the set-up's answer carries the app's link, and its key is the same as the one shown. The tests of `verifyTurnstile()`, the lock, the limits and the links pass unchanged.
+
+**Journeys** (`public.spec.ts`, and the notice's part of `privacy.spec.ts`), each with axe, in desktop light, desktop dark and phone:
+- the landing page and the notice with scripts off, to sign-in;
+- a wrong password: the band, the email kept, the cursor in the password box, then the right one signs in;
+- a robot check that answers late, and one that never answers, with the stand-in (`e2e/support/turnstile.ts`) able to do both; the stand-in cannot prove the vendor's setting, and the report says so;
+- the forgotten password: sent, sent again, a different email;
+- a new password: two that differ, saved, Sign in; and a link that is used up, at the form's sending;
+- the set-up: no Finish without the tick; the codes still there after a wrong code; reaching Home; on the phone project the app's link is there and is not pressed;
+- the code: the app's, the backup page and back;
+- by keyboard: the focus lands on each new heading.
+
+**Pictures,** three looks each. Remade: `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`. New: `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`. The year, the square, the key and the codes are masked. By hand, with no picture: 320 px, text at twice its size, higher contrast, the notice and the codes on paper.
+
+**Weight:** no limit rises, and `js-budget.json` is not changed. After `fu-page-weight` the limits are `/` 160, `/privacy` 160, `/sign-in` 170, `/forgot-password` 167, `/set-password` 168 and `/two-factor` 169 kB. The steps, the wait and the folds need no library. Lighthouse as CI runs it, on `/` and `/sign-in`.
+
+**Early check:** points 1, 3, 6 and 9 working with their unit tests, before the looks of the rest: the frame, the first-load case, the wait for the check, and the three steps with the code last. Say which modules `vs-kit` gave.
+
+**Files owned:** `apps/web/src/app/(public)`; `apps/web/src/components/landing`; a new `components/public`; `components/auth` except `home-forms.tsx`; `components/privacy/grievance-contact-list.tsx` and its test; `beginTwoFactor` and the state types in `actions/auth.ts`; the message groups `landing`, `privacyNotice`, `auth.signIn`, `auth.forgotPassword`, `auth.setPassword` and `auth.twoFactor`, and `errors.sign_in_failed`, `errors.code_incorrect` and `errors.bot_check_failed`; `e2e/public.spec.ts`, `e2e/support/sign-in.ts`, `e2e/support/turnstile.ts` and the test "the privacy notice" of `e2e/privacy.spec.ts`; their pictures. Added to, not owned: `noticeInForceOn` in `workshop-defaults.ts`; the new button keys in the copy lint's list; one case in `first-load.test.ts`; the document lines of point 11.
+
+**Do not touch:** `packages/ui` and `packages/tokens` (`vs-kit`); `app/layout.tsx`, `providers.tsx`, `app/error.tsx`, `app/not-found.tsx` and the shell (`vs-shell`); `components/form.tsx` and `form-button.tsx` beyond what adds to them, since the error pages, `FailureMessage` and the profile use them; `home-forms.tsx` (Change your password); the emails, `mail-copy.ts` and the group `mail`; `create-auth.ts`, `auth/turnstile.ts`, `proxy.ts`, `csp.ts`, `session-gate.ts`; the other parts of `components/privacy` (`vs-settings`); the field app's sign-in (`vs-field`).
+
+**Borders for the lead to settle:**
+- **Emails: `vs-print`.** The drawing's emails quote names this slice keeps as they are: "Staff sign in" and "Forgot your password?". The wrong-password notice can open the profile through `/sign-in?returnTo=/settings/profile`, which works today; it stops at the page, not at the box.
+- **`home-forms.tsx` on Settings › Profile** needs one owner, `vs-shell` (the person's menu) or `vs-settings`.
+- **The root error and not-found pages** are met by signed-out people too and have no top or foot. They belong with `vs-shell`, which could take this slice's frame.
+- **The type rule of `vs-kit`:** its list of folders still to come names this slice's folders. Taking them off may change `eslint.config.mjs`, a checks file, and then the owner's `checks-ok` is needed.
+
+**Size:** one slice, no split **(lead to confirm)**: seven pages over existing actions, with no data work. If it must be cut, cut between points 4 and 5: the frame, the landing page and the notice first; the five sign-in pages after them.
+
+**Review checklist:**
+- No answer, wait, focus or word tells whether an email has an account, sent once or twice.
+- The robot check still fails closed; a form without an answer is refused by the server.
+- The second check is off until the codes are ticked and the code is right; a closed tab at each step leaves the person able to start again.
+- The key, the app's link, the codes, the link's token and the email are in no address, log, error report or picture.
+- The notice says what it said; no date, name or period is invented.
+- `returnTo` reaches no other site on any of the pages, the backup code's included.
+- Axe, the keyboard, 320 px, twice the text, higher contrast; the boxes work with a password manager and a phone's own code filling.
+- No page heavier than its limit; the landing page loads no script of its own.
+- Every difference from the drawing is named with its reason, and the 10/10 checklist is filled in for all seven pages.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
