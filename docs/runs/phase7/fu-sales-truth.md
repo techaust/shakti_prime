@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | prepped: `main` `7760a9115` taken in, every part of `integrate.sh` passed, the journeys passed on the three projects, no picture changed. Findings 1, 2 and 4 fixed; 3 and 5 are the lead's follow-ups, 6 is `fu-scope-null` |
-| Next step | the lead's integration: `main` has moved to `fcae5097c` (450); take it in or let the merge workflow do so, then the pull request |
+| State | built, reviewed, corrected and prepared; in the merge queue |
+| Next step | none; what a team lead of several companies still misses is fu-customers-across |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.

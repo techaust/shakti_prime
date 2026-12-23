@@ -32,7 +32,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { listKitPrices, listPriceLists, listPrices, setPrice } from '../../actions/pricing';
-import { istToday } from '../../screens/audit';
+import { istToday } from '../../screens/ist';
 import { KIT_PRICE_SORT_COLUMNS, PRICE_SORT_COLUMNS } from '../../screens/contract-values';
 import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
 import { useCatalogueText } from '../catalogue/use-spec-text';

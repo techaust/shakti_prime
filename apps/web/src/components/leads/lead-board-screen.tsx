@@ -11,11 +11,7 @@ import {
   BoardCard,
   BoardColumn,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DeferredMenu,
   Field,
   Select,
   StatusBadge,
@@ -23,6 +19,7 @@ import {
   useFocusTargets,
   useScrolls,
   type BoardLoadMore,
+  type DropdownMenuParts,
   type FocusTargets,
   type StatusTone,
 } from '@shakti/ui';
@@ -556,36 +553,50 @@ function CardMenu({
   onDetails: () => void;
 }) {
   const t = useTranslations('leads.board');
+  const common = useTranslations('common');
   const qualification = useTranslations('qualification');
   const actions = cardActions(lead, can);
-  const item = (kind: DialogKind, text: string) => (
-    <DropdownMenuItem
+  const item = (menu: DropdownMenuParts, kind: DialogKind, text: string) => (
+    <menu.DropdownMenuItem
       onSelect={() => {
         onOpen(kind);
       }}
     >
       {text}
-    </DropdownMenuItem>
+    </menu.DropdownMenuItem>
   );
   return (
     // Not modal, so the dialog it opens takes focus cleanly when the menu closes.
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild ref={focusTargets.ref(lead.id)}>
-        <Button variant="ghost" size="icon" aria-label={label} className="-mt-1 -mr-1 shrink-0">
+    <DeferredMenu
+      modal={false}
+      failed={common('openFailed')}
+      trigger={
+        <Button
+          ref={focusTargets.ref(lead.id)}
+          variant="ghost"
+          size="icon"
+          aria-label={label}
+          className="-mt-1 -mr-1 shrink-0"
+        >
           <Ellipsis aria-hidden />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onDetails}>{qualification('show')}</DropdownMenuItem>
-        {actions.move ? item('move', t('menuMove')) : null}
-        {actions.assign ? item('assign', t('menuAssign')) : null}
-        {actions.nurture ? item('nurture', t('menuNurture')) : null}
-        {actions.reopen ? item('reopen', t('menuReopen')) : null}
-        {actions.win || actions.lose ? <DropdownMenuSeparator /> : null}
-        {actions.win ? item('win', t('menuWin')) : null}
-        {actions.lose ? item('lose', t('menuLost')) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      {(menu) => (
+        <>
+          <menu.DropdownMenuItem onSelect={onDetails}>
+            {qualification('show')}
+          </menu.DropdownMenuItem>
+          {actions.move ? item(menu, 'move', t('menuMove')) : null}
+          {actions.assign ? item(menu, 'assign', t('menuAssign')) : null}
+          {actions.nurture ? item(menu, 'nurture', t('menuNurture')) : null}
+          {actions.reopen ? item(menu, 'reopen', t('menuReopen')) : null}
+          {actions.win || actions.lose ? <menu.DropdownMenuSeparator /> : null}
+          {actions.win ? item(menu, 'win', t('menuWin')) : null}
+          {actions.lose ? item(menu, 'lose', t('menuLost')) : null}
+        </>
+      )}
+    </DeferredMenu>
   );
 }
 
