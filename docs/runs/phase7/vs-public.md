@@ -239,6 +239,13 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 - **Pictures for the prep lane,** in three looks each. Remake: `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`. New: `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`. That is 10 to remake and 5 to add, under `apps/web/e2e/__screenshots__`.
 - `tools/copy-lint/copy-lint.config.json` has five new button keys; no checks file of the `checks-ok` list was changed.
 
+### 24-12-2026, the lead's answers
+
+Every finding is mended in this round, S1 first; S5 stays a follow-up (another file, and the lead has noted it for production's security round), and P10 is for the client's adviser.
+- **S1:** judge where a browser would take it and not what the text looks like: resolve it against an origin of our own, refuse whatever leaves it, and hand on the resolved path, its query and its fragment, never the text given. Test it with the lists people attack with: dots in every place, single and double encoding, a backslash, tab and line break inside, `//`, `/\`, a scheme, a user part, a very long path, Unicode that folds to a slash or a dot; and by a browser on the three pages. Look for every other place that takes an address from outside and goes there (notices, the field app's links, the emails' links, Ask's sources), and say what each does.
+- **S2:** a link pressed while the form waits goes at once, and the form is not sent afterwards.
+- **S3:** the first of a list, or `/home`.
+
 ### The fix round, 23-12-2026, seat 12 (lane 743), cloud
 
 **State, being filled in as the checks end:** `main` merged and pushed; the slot's new database migrated and seeded. S1 and S3: 83 of 83 cases of `session-gate.test.ts` pass (45 failed before the fix). S5: the new case failed before the fix and passes after it. The typecheck of `web` and the lint of the folders changed first were clean; both are running again on the later edits. S2, S4 and P1 to P9 are written, not yet proven in a browser. Unit tests in full, the build, the security suite and the journeys are still to come.
