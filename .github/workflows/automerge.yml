@@ -256,11 +256,11 @@ jobs:
           | def plain($form):
               test("\\A\($form)\\z") and (test("\\.(?:tgz|tar|tar\\.gz)(?:\\(|\\z)"; "i") | not);
             leaves as $leaves
-          | ([$leaves[] | . as {$doc, path: [$top, $package, $field, $more], $value}
-              | select($top == "packages" and $field == "resolution" and $more == null
-                  and ($package | plain("\($name)@\($version)"))
-                  and ($value // "" | test("\\A\\{integrity: sha512-[A-Za-z0-9+/]{86}==\\}\\z")))
-              | {key: "\($doc) \($package)", value: true}] | from_entries) as $registry
+          # Each package that has an entry: whether it is one of the registry's, by its integrity alone.
+          | (reduce ($leaves[] | select(.path[0] == "packages")) as {$doc, path: [$top, $package, $field, $more], $value}
+              ({}; .["\($doc) \($package)"] |= (. or ($field == "resolution" and $more == null
+                and ($package | plain("\($name)@\($version)"))
+                and ($value // "" | test("\\A\\{integrity: sha512-[A-Za-z0-9+/]{86}==\\}\\z")))))) as $registry
           | reduce ($leaves[]
               | . as {$doc, $path, $value}
               | $path as [$top, $of, $kind, $dep, $field]
@@ -289,7 +289,7 @@ jobs:
                   else entry($path) end
                 elif $top == "snapshots" and $deep > 1 then
                   if ($of | plain("\($name)@\($version)\($peers)") | not)
-                    or ($registry["\($doc) \($of | sub("\\(.*"; ""))"] | not) then entry([$top, $of])
+                    or $registry["\($doc) \($of | sub("\\(.*"; ""))"] == null then entry([$top, $of])
                   elif $deep == 2 and $value == "{}" then empty
                   elif $deep == 3 and $kind == "optional" then empty
                   elif $deep == 4 and $kind == "transitivePeerDependencies" then empty
@@ -298,7 +298,7 @@ jobs:
                 else entry($path) end) as [$name, $what]
               ({}; .[$name] |= if . == [true] then . else . + [$what] end);
         def shown:
-          map(gsub("\\(.*\\)"; "") | gsub("<(?![0-9=])|[^A-Za-z0-9@/._~<>=^+:\" -]"; "?")
+          map(gsub("\\(.*\\)"; "") | gsub("<(?![0-9=])|[^A-Za-z0-9@/._~<>=^+:#\" -]"; "?")
             | if length > 80 then .[:77] + "..." else . end)
           | unique
           | if length > 5 then "\(.[:5] | join(", ")) and \(length - 5) more"

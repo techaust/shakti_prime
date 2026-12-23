@@ -2055,7 +2055,9 @@ const ELSEWHERE = [
   ].map(({ of, from, at }) => ({
     what: `${of} from ${what}`,
     pushed: at(version, `${of}@${version}`, resolution),
-    names: `${from} > ${of}, packages > ${of}@${version}, snapshots > ${of}@${version}`,
+    names: [`${from} > ${of}`, `packages > ${of}@${version}`, `snapshots > ${of}@${version}`]
+      .sort()
+      .join(', '),
   })),
 );
 
@@ -2070,7 +2072,7 @@ const BUMPED: [string, string][] = [
   ['zod@4.1.0: {}', 'zod@4.2.0-rc.1: {}'],
 ];
 
-const RUNNER_ENTRY = 'packages > vitest@5.1.2, snapshots > vitest@5.1.2';
+const RUNNER_ENTRY = 'packages > vitest@5.1.2';
 const PNPM_VERSION = '        specifier: 12.10.1\n        version: 12.10.1\n';
 const LOCK_WAITS = (why: string, path = LOCKFILE) =>
   `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${path} (${why})); waits for the owner's checks-ok label\n`;
@@ -2171,7 +2173,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     {
       what: 'a snapshot of no package',
       pushed: relocked([RUNNER_PACKAGE, '']),
-      names: 'snapshots > vitest@5.1.2',
+      names: 'snapshots > vitest@5.1.2, string-width-cjs is string-width',
     },
     {
       what: 'a package with a field pnpm does not write',
@@ -2675,7 +2677,7 @@ describe.skipIf(noJq)('the repository’s own lockfile', () => {
     );
     // Found by their look in the snapshots, without the definitions.
     const aliases = [
-      ...text.matchAll(/^ {6}'?([^\s']+)'?: '?((?:@[^\s/]+\/)?[^\s@/]+)@\d[^\n]*$/gm),
+      ...text.matchAll(/^ {6}'?([^\s']+)'?: '?((?:@[^\s/]+\/)?[^\s@/(\d][^\s@/(]*)@\d[^\n]*$/gm),
     ].map(([, name = '', target = '']) => [`${name} is ${target}`, [true]] as const);
     expect(links.length).toBeGreaterThan(10);
     expect(overrides.length).toBeGreaterThan(0);
