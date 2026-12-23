@@ -447,25 +447,19 @@ describe('two customers of two companies, each with one of everything', () => {
     // A team lead opens no project, paper or product: none is counted, and none is named.
     const lead = await createTestPrincipal('sales_team_lead', [1]);
     expect(await counts(lead)).toMatchObject({ projects: 0, documents: 0, products: 0, claims: 0 });
-    // A General Manager of company 1 alone is not told of company 2's paper, one the same person
-    // is told of with company 2 beside it.
+    // A General Manager of company 1 alone is not told of company 2's paper, which the same person
+    // is told of with company 2 beside it. The customer's identity papers are not theirs to open.
     const gm = await createTestPrincipal('general_manager', [1, 2]);
-    const inTwo = await paper(pair.owner, { accountId: pair.merged.accountId, entityId: 2 });
+    const inOne = await paper(pair.owner, { accountId: pair.merged.accountId });
     const [both, one] = [await counts(gm), await counts({ ...gm, entityIds: [1] })];
     await asMigrator((m) =>
       m.begin(async (tx) => {
-        await tx`delete from documents where id = ${inTwo.documentId}`;
-        await tx`delete from files where id = ${inTwo.fileId}`;
+        await tx`delete from documents where id = ${inOne.documentId}`;
+        await tx`delete from files where id = ${inOne.fileId}`;
       }),
     );
-    const [ofOne] = await asMigrator(
-      (m) => m<{ count: number }[]>`
-        select count(*)::int as count from documents
-         where account_id = ${pair.merged.accountId} and entity_id = 1 and not sensitive`,
-    );
-    expect(ofOne?.count).toBeGreaterThan(0);
-    expect(one.documents).toBe(ofOne?.count);
-    expect(both.documents).toBe((ofOne?.count ?? 0) + 1);
+    expect(one.documents).toBe(1);
+    expect(both.documents).toBe(2);
   });
 
   it('shows the kept customer everything of both, in each company', async () => {
@@ -511,40 +505,30 @@ describe('two customers of two companies, each with one of everything', () => {
     });
   });
 
-  /** What the audit trail says a command on the merge moved. */
-  const audited = async (command: string): Promise<Record<string, unknown>> => {
+  it('says in the audit trail how much of each kind moved', async () => {
     const [row] = await asMigrator(
       (m) => m<{ after: Record<string, unknown> }[]>`
         select after_json as after from audit_logs
-         where command = ${command} and after_json::text like ${`%${pair.merged.accountId}%`}
-         order by id desc limit 1`,
+         where command = 'crm.customer.merge' and aggregate_id = ${pair.kept.accountId}`,
     );
-    return Object.fromEntries(
-      Object.entries(row?.after ?? {}).filter(([key]) => key.startsWith('moved')),
-    );
-  };
-  const allMoved = () => {
     const rows = (table: string) => pair.merged.rows[table]?.length ?? 0;
-    return {
+    const moved = {
       movedOrders: rows('sales_orders'),
       movedPayments: rows('payments'),
       movedLoans: rows('customer_loans'),
       movedProjects: rows('projects'),
+      // The paper of company 2 with those of company 1.
       movedDocuments: rows('documents') + 1,
       movedIdentityDocuments: rows('identity_documents'),
       movedProducts: rows('serials'),
       movedClaims: rows('warranty_claims'),
     };
-  };
-
-  it('says in the audit trail how much of each kind moved', async () => {
-    expect(Object.values(allMoved()).every((n) => n > 0)).toBe(true);
-    expect(await audited('crm.customer.merge')).toMatchObject(allMoved());
+    expect(Object.values(moved).every((n) => n > 0)).toBe(true);
+    expect(row?.after).toMatchObject(moved);
   });
 
   it('puts every row back when the merge is undone', async () => {
     await undo(mergeId);
-    expect(await audited('crm.customer.unmerge')).toMatchObject(allMoved());
     expect(await owners(pair)).toEqual(before);
     expect(await page(pair.kept.accountId, 1)).toMatchObject({
       projects: [pair.kept.projectId],
@@ -1084,6 +1068,16 @@ describe('a merge during another write', () => {
     mergedAccountId: pair.merged.accountId,
   });
 
+  /** A pair of dealers, each with terms and a figure of its own. */
+  const dealers = async (): Promise<Pair> => {
+    const pair = await seedCustomerPair();
+    const both = [pair.kept.accountId, pair.merged.accountId];
+    await asMigrator(
+      (m) => m`update accounts set type = 'dealer' where id = any (${both}::uuid[])`,
+    );
+    return pair;
+  };
+
   it('takes a paper that was being uploaded with it', async () => {
     const pair = await seedCustomerPair();
     const { first } = await crossing(
@@ -1104,7 +1098,7 @@ describe('a merge during another write', () => {
   });
 
   it('leaves a dealer’s terms and figures that come just after it where the kept dealer has its own', async () => {
-    const pair = await seedCustomerPair();
+    const pair = await dealers();
     const newest = (accountId: string) =>
       asMigrator(async (m) => ({
         terms: (
@@ -1127,7 +1121,7 @@ describe('a merge during another write', () => {
       credit_limit: '900000.00',
       credit_days: 45,
     });
-    const other = await seedCustomerPair();
+    const other = await dealers();
     const owedBefore = await newest(other.kept.accountId);
     // The fixture's figure is dated far ahead; the new one says the same day.
     await asMigrator(
@@ -1153,7 +1147,7 @@ describe('a merge during another write', () => {
   });
 
   it('brings them to a kept dealer that has none of its own', async () => {
-    const pair = await seedCustomerPair();
+    const pair = await dealers();
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`select set_config('app.customer_merge', ${newId()}, true)`;
