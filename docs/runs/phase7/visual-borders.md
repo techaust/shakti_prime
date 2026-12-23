@@ -1,6 +1,6 @@
 # The borders between the visual briefs (Phase 7, step 3)
 
-One page to confirm the twelve visual briefs at once, beside [the visual build's rules](visual-build.md). Every ruling is a proposal until the lead confirms it.
+One page to confirm the twelve visual briefs at once, beside [the visual build's rules](visual-build.md). The lead confirmed every ruling, every advice and the order on 23-12-2026. Where a brief says otherwise, this page holds. A choice marked O is built by its advice until the owner says otherwise; one marked C waits for the client only where its row says so.
 
 **Contents:** [What was read](#what-was-read) · [1. Borders](#1-borders) · [2. The marked choices](#2-the-marked-choices) · [3. New reads and functions](#3-new-reads-and-functions) · [4. Order](#4-order) · [5. The kit](#5-the-kit)
 
@@ -89,6 +89,15 @@ The owner comes first and the others stand in brackets. Each slice changes only 
 | Why a claim was turned down | `field`: nothing stores a reason. `money` shows it | **`money` is right:** `expense_claims.rejection_reason` (`packages/db/src/schema/attendance-expenses.ts:182`), written by `expense-approval.ts`. What is missing is only the field in the phone's pull, so `field-2` can add it there |
 | The line of steps | `projects`: no other area draws it. `leads`, `stock` and `returns` draw one too | The kit has built it (`packages/ui/src/step-line.tsx`). Nobody else builds one |
 | Taking new leads, and Sign out | `shell` moves them to the person's menu; `settings` keeps them on Your details | Not a fact of today: follow `shell`, once |
+
+### Settled after this page was drafted
+| What | Ruling |
+|---|---|
+| `vs-shared` (border 1) and `vs-settings-people` (border 2) | Briefed on `feat/vs-shared` and `feat/vs-settings-people`; `vs-settings` and `vs-money` leave the five people settings screens to the second |
+| The settings list | *Shifts, leave and holidays* is one line that holds three screens as tabs; *Offices* and *Incentive rules* are the other two. `shell` makes `menu.ts` able to say it |
+| The month's calendar of `people` | It lets one day be picked, takes a mark with a spoken label, a first and a last month, and works inside a dialog, since `settings-people` uses it |
+| Words | "Kinds of leave" for leave types and "Paid out" for a released incentive, on the pages of `people` and `settings-people` alike |
+| Borders 33, 35, 36 | Briefed and being built: fu-orders-without-prices, fu-joined-customers, fu-phone-signout |
 
 ## 2. The marked choices
 **How it is said:** a row holds the plain confirmations of one brief, each with its number and its choice; a choice that needs a word of its own has a row. Whose: L the lead, O the owner, C the client. "Yes" means as the brief has it.
