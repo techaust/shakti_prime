@@ -46,6 +46,16 @@ export const ROW_STATE_TONE: Record<ImportRowState, StatusTone> = {
   rolled_back: 'neutral',
 };
 
+/**
+ * What a row's status says. After an undo, a row whose change the undo leaves as it is (a customer
+ * given another company, or an item or post office it changed, which names no record) still reads
+ * as added, as the counts have it.
+ */
+export function shownRowState(row: Pick<ImportRowDto, 'state' | 'createdType'>): ImportRowState {
+  const stays = row.createdType === null || row.createdType === 'account_link';
+  return row.state === 'rolled_back' && stays ? 'committed' : row.state;
+}
+
 /** Where a job opens: its own page, which shows the step it waits at. */
 export function jobHref(job: Pick<ImportJobDto, 'entityId' | 'id'>) {
   return `/imports/${String(job.entityId)}/${job.id}` as const;

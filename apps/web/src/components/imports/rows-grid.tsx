@@ -14,6 +14,7 @@ import {
   rowValue,
   rowViews,
   screenKind,
+  shownRowState,
   type RowView,
 } from '../../screens/import-wizard';
 import { FailureMessage } from '../screens/failure';
@@ -93,9 +94,10 @@ export function RowsGrid({
     {
       id: 'status',
       header: t('columns.status'),
-      cell: (r) => (
-        <StatusBadge tone={ROW_STATE_TONE[r.state]}>{t(`rowState.${r.state}`)}</StatusBadge>
-      ),
+      cell: (r) => {
+        const state = shownRowState(r);
+        return <StatusBadge tone={ROW_STATE_TONE[state]}>{t(`rowState.${state}`)}</StatusBadge>;
+      },
     },
     {
       id: 'findings',

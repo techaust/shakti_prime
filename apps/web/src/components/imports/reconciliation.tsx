@@ -16,7 +16,8 @@ import { useCorrectionsDownload } from './download-corrections';
 /**
  * What became of every row of the file (IMP-01, IMP-02): the counts that add up to the rows in
  * the file, and why rows were not added, with the same figures as a CSV file to keep with the
- * cutover's count check. Rows left out of a finished import can be downloaded to correct.
+ * cutover's count check. Rows left out of a finished import can be downloaded to correct, but for
+ * opening stock, which a company takes from one file.
  */
 export function ReconciliationPanel({
   reconciliation,
@@ -100,7 +101,8 @@ export function ReconciliationPanel({
       )}
       {corrections.failure}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {job.state === 'committed' ? corrections.button : null}
+        {/* A company takes one opening, so its other rows can't be added from a file later. */}
+        {job.state === 'committed' && job.kind !== 'opening_stock' ? corrections.button : null}
         <Button variant="secondary" onClick={download}>
           {t('downloadCsv')}
         </Button>

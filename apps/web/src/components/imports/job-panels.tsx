@@ -129,7 +129,8 @@ export function CheckPanel({
 /**
  * Step three: the counts, and adding the ready rows; or matching the columns again, or taking the
  * rows to correct away as a file. Ready rows that may already be on the list are said first, since
- * adding takes every ready row.
+ * adding takes every ready row; for opening stock, so is that the rest cannot be added
+ * from a file later.
  */
 export function CommitPanel({
   job,
@@ -159,6 +160,9 @@ export function CommitPanel({
         <p className="text-text-muted text-sm">
           {t('commitHelper', { count: left, shown: formatCount(left) })}
         </p>
+      ) : null}
+      {job.kind === 'opening_stock' && job.invalidRows > 0 ? (
+        <p className="text-sm">{t('openingHelper')}</p>
       ) : null}
       {suggested > 0 ? (
         <p className="text-sm">
