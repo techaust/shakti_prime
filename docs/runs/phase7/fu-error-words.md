@@ -52,4 +52,8 @@ A record on the way to `done`, as the lead asked; nothing waits for it.
 
 Read, and right. `/leads` weighs 55.4 kB of 55 on today's `main` with one more slice on it, so everything behind you waits for this: finish it before your other lanes. `origin/main` holds #475; take it in. The sentences `connection_lost`, `not_saved`, `unauthorized`, `rate_limited` and `internal` in the page itself are the right short set. Say in the report what `/leads` weighs before and after, with 16 leads and with a full page of 50.
 
+### 24-12-2026, the lead: two branches now wait for this one
+
+`fix/fu-settings-safety` too stands at 55.2 kB of 55 on `/leads`, so it and `feat/vs-public` merge behind this slice. Report `done` as soon as your own checks pass: the lead runs the journeys and the pictures on GitHub.
+
 ## Review
