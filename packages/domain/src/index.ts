@@ -572,6 +572,8 @@ export type {
   StoredObject,
 } from './ports/file-store';
 export { loadUserDto } from './queries/admin/user-dto';
+export { invitationFacts } from './queries/admin/invitation';
+export type { InvitationFacts } from './queries/admin/invitation';
 export {
   groupUserGrants,
   intersectGrants,
@@ -1677,4 +1679,6 @@ export { addYears, cmcAnniversary, cmcEndsOn, cmcRenewalStart, cmcRunStep } from
 export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-packs';
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
+export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';
