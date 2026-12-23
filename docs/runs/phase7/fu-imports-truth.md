@@ -273,6 +273,11 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
   - `check-doc-links.py` finds this run file linked from no document: its line in `docs/runs/phase7/readme.md` is the lead's.
   - The prep ran `docker images` by hand, once, against its rule never to run docker. It only lists images; nothing was changed by it.
 
-### 23-12-2026 (UTC), seat 15, lane 657, on the queue (`fix/fu-sales-truth`, pull request 454), Opus 5.6 at high: in progress
-- **The joined tree:** the lead's merge `17d712372`, its migration 0424, the SQL byte for byte the slice's; nothing the queue added names the function or adds a foreign key to `vendors`.
-- **Picture:** `uat.spec.ts` scrolls to the page's top before `imports-row-counts`, as `projects.spec.ts` does before its hold question.
+### 23-12-2026 (UTC), seat 15, lanes 657 and 679, on the queue (the lead's merge `619aa67bd`, pull request 463), Opus 5.6 at high
+- **Picture:** `uat.spec.ts` scrolls to the page's top before `imports-row-counts`, as `projects.spec.ts` does before its hold question. All three pictures were opened and start at the top. Only the phone's changed and is committed; light and dark were already at the top, agree with each other, and matched as they stood.
+- **Journeys:** part 2 whole (`E2E_PART=2`, which holds `uat.spec.ts`), each project on a fresh database, on a build of this tree: desktop-light 239 passed; desktop-dark 218 passed, 21 skipped; phone 218 passed, 21 skipped. None failed or was retried, and no other picture changed. Part 1, with the other three pictures of this slice, was not run on this tree: CI's run compares them.
+- **Build:** passed; "Every page is within its budget (137 pages)", with the lower limits.
+- **The migration:** 0429, its SQL byte for byte the slice's. Nothing the queue added names the function or adds a foreign key to `vendors`.
+- **On the tree before the papers slice came in** (lane 657): typecheck 12 of 12; unit tests web 2,004 and 1 skipped, domain 4,292, db 208, contracts 378. In the first run, beside the other packages, two web tests hit their 5-second limit ("runs for every file of the app its seed imports" in `ci-journeys.test.ts`, "gives a person the same words as the full formatter" in `precompile.test.ts`). Alone each takes 0.6 s, and the whole web suite then passed.
+- **Lint:** only `uat.spec.ts`, the one file changed here, clean. No wider lint finished on the joined tree, so CI's is the first.
+- **For the lead:** `pnpm exec eslint` over four folders at once ran out of memory and still ended with exit code 0. A lint run that way is proven by its log, not its code; `pnpm lint` runs in parts.
