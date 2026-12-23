@@ -7,6 +7,7 @@ import { QuoteBuilder } from './quote-builder';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../actions/agents', () => ({ editSuggestion: vi.fn() }));
+vi.mock('../../actions/paper-gaps', () => ({ paperGaps: vi.fn() }));
 vi.mock('../../actions/quotes', () => ({ createQuote: vi.fn(), previewQuote: vi.fn() }));
 vi.mock('../../actions/reservations', () => ({ previewLineAvailability: vi.fn() }));
 

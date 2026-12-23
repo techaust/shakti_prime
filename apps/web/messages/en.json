@@ -1363,6 +1363,7 @@
       "heading": "Dealer credit",
       "open": "Open dealer credit",
       "held": "Orders held for credit",
+      "openHeld": "{count} held for credit, open the list",
       "overLimit": "Dealers over their limit",
       "overdue": "Dealers with an overdue invoice"
     },
@@ -1501,7 +1502,11 @@
   "mail": {
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
-      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If you didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you didn't expect this email, you can ignore it.\n\nShakti Prime"
+    },
+    "invitation": {
+      "subject": "{inviter} invited you to Shakti Prime",
+      "body": "Hello {name},\n\n{inviter} has invited you to Shakti Prime, the system used for the daily work of {companies}. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you don't know {inviter} or didn't expect this email, you can ignore it.\n\nShakti Prime"
     },
     "resetPassword": {
       "subject": "Choose a new Shakti Prime password",
@@ -1509,7 +1514,7 @@
     },
     "signInAttempts": {
       "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times. If it was you, there is nothing to do. If it wasn't, tell your manager today and change your password from the home screen.\n\nShakti Prime"
+      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: open \"Your account\" at the top right of any screen and choose \"Change password\".\n\nShakti Prime"
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
@@ -1537,7 +1542,7 @@
     },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
-      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{company}"
+      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{signature}"
     }
   },
   "roles": {
@@ -2258,6 +2263,13 @@
     "addressLine2": "Address line 2",
     "addressLine2Helper": "Area or landmark, if there is one",
     "city": "Town or city",
+    "contactHeading": "How to reach the company",
+    "contactIntro": "Printed on quotes, proformas, challans and every other paper from now on. Leave a box empty to leave it off.",
+    "phone": "Phone",
+    "phoneHelper": "Ten digits, a mobile or an office line with its area code, such as 0141 and the number",
+    "email": "Email",
+    "website": "Website",
+    "websiteHelper": "The site's address, such as shaktiprime.com",
     "pin": "PIN code",
     "pinHelper": "Six digits",
     "submit": "Save changes",
@@ -2423,6 +2435,10 @@
     "approveDialog": {
       "title": "Approve {list}",
       "intro": "From {from}, quotes use this list's prices. The list in use before it prices up to the day before.",
+      "counting": "Counting what has no price yet.",
+      "allPriced": "Every item and kit has a price on this list.",
+      "unpricedItems": "{count, plural, one {# item has no price on this list, so it can't be quoted from it.} other {# items have no price on this list, so they can't be quoted from it.}}",
+      "unpricedKits": "{count, plural, one {# kit has no price on this list, so it can't be quoted from it.} other {# kits have no price on this list, so they can't be quoted from it.}}",
       "submit": "Approve list",
       "done": "{list} is approved."
     },
@@ -3498,6 +3514,7 @@
       "addressLine2": "Address line 2",
       "city": "Town or city",
       "pin": "PIN code",
+      "website": "Website",
       "price": "Price",
       "reason": "Reason given",
       "revokedAt": "Signed out at",
@@ -4621,7 +4638,7 @@
       "serial": "Serial number",
       "item": "Item code",
       "hub": "Hub",
-      "dispatch": "Dispatch number",
+      "challan": "Challan number",
       "package": "Package",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
@@ -4629,6 +4646,9 @@
     },
     "company": {
       "gstin": "GSTIN",
+      "phone": "Phone",
+      "email": "Email",
+      "website": "Website",
       "logo": "Logo of {name}",
       "bankHeading": "Bank account for payment",
       "bankName": "Bank",
@@ -4640,7 +4660,7 @@
     "proof": {
       "title": "Proof page of {name}",
       "heading": "Proof page",
-      "intro": "This page shows the letterhead, logo, address, GSTIN and bank account exactly as the company's documents print them. Check each line before quotes go out. Anything not recorded yet can be added on Settings, Companies.",
+      "intro": "This page shows the letterhead, logo, address, GSTIN, phone, email, website, UPI ID and bank account exactly as the company's documents print them. Check each line before quotes go out. Anything not recorded yet can be added on Settings, Companies.",
       "missing": "Not recorded yet",
       "letterhead": "Letterhead",
       "printedAbove": "Printed at the top of this page",
@@ -4774,6 +4794,7 @@
         "rate": "Rate",
         "amount": "Amount"
       },
+      "note": "Note",
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
       "cancelled": "Cancelled",
@@ -4802,6 +4823,7 @@
         "variance": "Difference",
         "value": "Value"
       },
+      "empty": "The records held no stock here when this count started.",
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
       "printedOn": "Printed on {date}",
@@ -4819,6 +4841,7 @@
       "dispatch": "Dispatch number",
       "to": "Deliver to",
       "collect": "Collected at",
+      "collectedBy": "Collected by",
       "from": "Sent from",
       "transferTo": "Sent to",
       "gstin": "GSTIN",
@@ -4953,9 +4976,6 @@
         "net_meter_certificate": "Net meter certificate",
         "bank_proof": "Bank proof"
       },
-      "missingHeading": "Not recorded yet",
-      "missingIntro": "Correct these records on the project, then prepare the pack again.",
-      "nothingMissing": "Every fact in this pack is recorded.",
       "sldHeading": "Single-line diagram",
       "sldNote": "Drawn from the system recorded for this project. Only the parts and ratings on record are shown.",
       "sld": {
@@ -5001,8 +5021,7 @@
       "holdsTitle": "What this kit holds",
       "holds": {
         "cards": "A warranty card for each product with a serial number",
-        "items": "The other items delivered",
-        "certificates": "The commissioning report and the net meter certificate"
+        "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
@@ -5023,9 +5042,16 @@
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "notRecorded": "Not recorded yet",
       "printed": "Printed on {date}",
       "fileName": "Handover kit {number}.pdf"
+    },
+    "paperGaps": {
+      "address": "registered address",
+      "gstin": "GSTIN",
+      "bank": "bank account",
+      "sizing": "the system size worked out for the customer",
+      "warranty": "warranty months of {product}",
+      "warrantyDates": "warranty dates of {product}"
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",
@@ -5440,6 +5466,7 @@
     "caption": "Customers",
     "searchLabel": "Find a customer",
     "searchHelper": "At least 3 letters of a name or village, or the last 4 digits of a phone number",
+    "searchTooShort": "Type at least 3 letters of a name or village, or the last 4 digits of a phone number.",
     "search": "Search",
     "clearSearch": "Show all",
     "empty": "No customers yet. A customer appears here when a lead is added for them.",
@@ -6228,6 +6255,7 @@
       "saved": "{name} is saved."
     },
     "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first.",
+    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them.",
     "quantities": {
       "nos": "{count, plural, one {# piece} other {# pieces}}",
       "set": "{count, plural, one {# set} other {# sets}}",
@@ -7008,6 +7036,9 @@
     "noPhone": "No phone recorded",
     "noVillage": "No village recorded",
     "withCompanies": "With {companies}",
+    "added": "Added on {when}",
+    "addedBy": "Added on {when} by {name}",
+    "holds": "You can see: {leads, plural, =0 {no leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}",
     "lead": "{pipeline}, {stage}",
     "owner": "Looked after by {name}",
     "noOwner": "Not handed to anyone yet",
@@ -7034,6 +7065,7 @@
         "sites": "Sites",
         "relationships": "Companies",
         "leads": "Leads",
+        "archivedLeads": "Archived leads",
         "tasks": "Tasks",
         "tags": "Tags",
         "consents": "Consents",
@@ -8259,6 +8291,7 @@
       "confirmed": "Order confirmed.",
       "release": "Release the hold",
       "releaseIntro": "As an Executive you may release the hold with a reason. The order can then be confirmed once.",
+      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel the order",
       "cancelled": "Order cancelled."
@@ -9406,7 +9439,7 @@
       "byHand": "by hand",
       "cancelReason": "Why it was cancelled",
       "closeReason": "Why it was closed",
-      "notes": "Notes",
+      "notes": "Note to the vendor",
       "overdue": "Overdue",
       "linesCaption": "Lines of the order",
       "item": "Item",
@@ -9470,7 +9503,8 @@
       "hub": "Deliver to",
       "expected": "Expected on",
       "expectedHelper": "The order shows as overdue a week after this date.",
-      "notes": "Notes",
+      "notes": "Note to the vendor",
+      "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it.",
       "lines": "Lines",
       "vendorFirst": "Choose the vendor first: its items are listed here.",
       "noItems": "This vendor supplies no items yet. Add the items it supplies on the vendor’s page.",
@@ -9817,6 +9851,12 @@
       "reprintBinIntro": "A new label for this bin of {hub}. Say why it needs one; the reason is kept with the bin's history.",
       "reprintSerialTitle": "New label for {serial}",
       "reprintSerialIntro": "A new label for this serial number. Say why it needs one; the reason is kept with the serial's history.",
+      "packages": "{count, plural, one {Print the label} other {Print labels}}",
+      "packagesAgain": "{count, plural, one {Print the label again} other {Print labels again}}",
+      "printPackagesTitle": "Package labels for dispatch {number}",
+      "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
+      "reprintPackagesTitle": "New package labels for dispatch {number}",
+      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log.",
       "note": "Why it needs a new label",
       "noteHelper": "Such as a torn, faded or lost label. 3 to 300 characters.",
       "noteInvalid": "Say why in 3 to 300 characters.",
@@ -12509,7 +12549,7 @@
       },
       "quote_to_order": {
         "title": "Quotes to orders",
-        "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
+        "line": "Quotes sent to customers in the period (replaced quotes left out), those accepted, and the orders confirmed from them."
       },
       "fulfilment": {
         "title": "Time to deliver orders",
@@ -12562,6 +12602,7 @@
     "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
     "empty": "Nothing to show for this period.",
     "projectsStarted": "Projects started in the period: {count}",
+    "quotesWithoutSentTime": "{count, plural, one {At least {shown} quote made in the period was sent before sending dates were kept, so it is not counted here.} other {At least {shown} quotes made in the period were sent before sending dates were kept, so they are not counted here.}} Quotes from that time that have since expired or been withdrawn may have been sent too, and are not in this number.",
     "totals": "All",
     "totalOf": "{column}, all",
     "caption": {
@@ -13008,6 +13049,19 @@
     },
     "gates": {
       "title": "Checks before it leaves",
+      "orderTitle": "What the next dispatch waits for",
+      "ewayLabel": "E-way bill",
+      "eway": {
+        "eway_bill_required": "Waits for the e-way bill number",
+        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
+        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
+        "eway_bill_expired": "Waits: the e-way bill has lapsed"
+      },
+      "paymentLabel": "Payment",
+      "payment": {
+        "waiting": "Waits for a payment due before dispatch",
+        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
+      },
       "loanLabel": "Customer's loan",
       "loan": {
         "waiting": "Waits for the customer's loan",
@@ -13900,6 +13954,20 @@
     "contactsHeading": "Grievance officers",
     "contactLine": "{company}: {name}, {email}, {phone}",
     "home": "Shakti Prime home"
+  },
+  "paperGaps": {
+    "intro": "{paper, select, quote {This quote} proforma {This proforma} handover_kit {The handover kit} other {This pack}} will print without these details, which are not recorded yet:",
+    "places": {
+      "company": "In Settings, Companies: {names}.",
+      "customer": "On the customer's page: {names}.",
+      "connection": "In Portal and electricity details on this page: {names}.",
+      "order": "On the order: {names}.",
+      "item": "On the item in the Catalogue: {names}.",
+      "handover": "Set on the handover day, so they can't be added now: {names}.",
+      "sizing": "On the quote this order came from: {names}.",
+      "documents": "In the project's documents: {names}."
+    },
+    "next": "Record what you can first, or go on without it."
   },
   "discomPacks": {
     "title": "Packs for the electricity company",

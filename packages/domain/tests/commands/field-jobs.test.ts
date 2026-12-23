@@ -565,7 +565,16 @@ describe('the engineer’s material (app.job_dispatches())', () => {
     expect(row?.lines).toEqual([
       expect.objectContaining({ qty: '1.000', serialNos: [job.serialNo] }),
     ]);
-    expect(JSON.stringify(row)).not.toMatch(/value|cost|rate|price|bin|hub/i);
+    // The names of the fields, not what they hold: a made-up serial can spell any word.
+    const [line] = (row?.lines ?? []) as Record<string, unknown>[];
+    expect(Object.keys(line ?? {}).sort()).toEqual([
+      'itemId',
+      'name',
+      'qty',
+      'serialNos',
+      'sku',
+      'unit',
+    ]);
     const reader = await withRequestContext(
       eng,
       {},
