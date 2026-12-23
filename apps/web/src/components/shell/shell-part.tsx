@@ -2,19 +2,24 @@
 
 import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import { unstable_rethrow } from 'next/navigation';
 import { Component, useState, type ComponentType, type ReactNode } from 'react';
 
 /** The parts of the shell that arrive after the page, by the name `shell.partFailed` knows. */
 export type ShellPartName = 'search' | 'menu' | 'help' | 'notices' | 'companies' | 'account';
 
-/** Keeps a failure of one part of the shell to that part: the page and the other parts stay. */
+/**
+ * Keeps a failure of one part of the shell to that part: the page and the other parts stay. A
+ * redirect is no failure: a change of company or a sign-out ends in one, and Next.js follows it.
+ */
 export class PartBoundary extends Component<
   { onFail: () => void; fallback?: ReactNode; children: ReactNode },
   { failed: boolean }
 > {
   override state = { failed: false };
 
-  static getDerivedStateFromError() {
+  static getDerivedStateFromError(error: unknown) {
+    unstable_rethrow(error);
     return { failed: true };
   }
 

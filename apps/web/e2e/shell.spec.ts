@@ -115,9 +115,7 @@ test.describe('the search box says what it finds', () => {
     test('pages only, by name or by an everyday word', async ({ page }) => {
       await page.goto('/home');
       const palette = await openPalette(page);
-      await expect(
-        palette.getByRole('combobox', { name: 'Type the name of a page' }),
-      ).toBeVisible();
+      await expect(palette.getByPlaceholder('Type the name of a page')).toBeVisible();
       await palette.getByRole('combobox').fill('password');
       await expect(palette.getByRole('option').first()).toContainText('Change password');
       await page.keyboard.press('Enter');
@@ -134,7 +132,7 @@ test.describe('the search box says what it finds', () => {
       await page.goto('/home');
       const palette = await openPalette(page);
       await expect(
-        palette.getByRole('combobox', { name: 'Type a name, village, phone number or page' }),
+        palette.getByPlaceholder('Type a name, village, phone number or page'),
       ).toBeVisible();
     });
   });
@@ -154,7 +152,9 @@ test.describe('changing company', () => {
     await showCompany(page, QUOTE_JOURNEY_COMPANY.name);
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
     await expect(page.getByRole('main')).toHaveCount(1);
-    await expect(page.getByRole('main')).not.toContainText('typed wrongly');
+    // The page never says the link is wrong, and the change itself is no failure of the switcher.
+    await expect(page.getByText("We couldn't find this screen")).toHaveCount(0);
+    await expect(page.getByText(/ didn't open\./)).toHaveCount(0);
     await expectNoAxeViolations(page);
 
     await page.getByRole('button', { name: `Back to ${SNAPSHOT_COMPANY.name}` }).click();

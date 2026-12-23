@@ -1,8 +1,11 @@
+import type * as Navigation from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 const here = vi.hoisted(() => ({ pathname: '/orders', search: '' }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof Navigation>()),
   usePathname: () => here.pathname,
   useSearchParams: () => new URLSearchParams(here.search),
 }));
@@ -15,10 +18,22 @@ describe('a part of the shell that fails while it is drawn', () => {
     const onFail = vi.fn();
     const boundary = new PartBoundary({ onFail, fallback: 'box', children: 'bell' });
     expect(boundary.render()).toBe('bell');
-    boundary.state = PartBoundary.getDerivedStateFromError();
+    boundary.state = PartBoundary.getDerivedStateFromError(new Error('no such chunk'));
     boundary.componentDidCatch();
     expect(boundary.render()).toBe('box');
     expect(onFail).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a redirect out of a part of the shell', () => {
+  it('is left to Next.js, as a change of company ends in one', () => {
+    let thrown: unknown;
+    try {
+      redirect('/home');
+    } catch (error) {
+      thrown = error;
+    }
+    expect(() => PartBoundary.getDerivedStateFromError(thrown)).toThrow('NEXT_REDIRECT');
   });
 });
 
