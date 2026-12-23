@@ -5,8 +5,7 @@ One file per slice, `docs/runs/phase7/<slug>.md`, kept as [the Phase 3 run files
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
 - [The push from 23-12-2026](push-plan.md): its slices, the order of the merges and the follow-ups sorted; [the visual audit](ux-audit.md) and the `fu-*` slices are named there; [the visual build](visual-build.md): its rules, its slices and the 10/10 checklist.
-- The push's slices merged or in the merge queue: [fu-dev-scripts](fu-dev-scripts.md) (the integration, drill, watcher, renumbering and load scripts, and the client's progress page), [fu-visits-race](fu-visits-race.md) (two picks of a visit at once).
-- [sr1-sessions-lockout](sr1-sessions-lockout.md) (SR1 part three: 12-hour sessions and the account-wide sign-in cap) and `g7-go-live` (the go-live pack, once every other slice has merged); STATUS has each one's state.
+- `g7-go-live` (the go-live pack, once every other slice has merged); STATUS has its state.
 
 ## Merged
 - [SR1 Internal security review, part one, and the pentest scope pack](sr1-security-review.md) (#328).
@@ -20,3 +19,23 @@ Each run file is on its slice's branch until the slice merges.
 - [ND2 The Amplify runtime and the secrets loader](nd2-amplify-runtime.md) (#421).
 - [ND3 The release and the infrastructure](nd3-release-and-infra.md) (#422); its review's M3 closed by #424.
 - [ND4 The documents](nd4-documents.md) (#423).
+- [The owner's label guard and the merge workflow's gaps](fu-merge-guard.md) (#447).
+- [The borders between the visual briefs](visual-borders.md) (#448).
+- [Field app: work saved to the right job](fu-field-jobs.md) (#449).
+- [Finance reads at volume, and the 00:30 lock order](fu-finance-speed.md) (#450).
+- [Projects: visits for every project, and safe endings](fu-projects-truth.md) (#451).
+- [Stored files, guides and tracing](fu-files-guides.md) (#452).
+- [Lighter pages, before the visual build](fu-page-weight.md) (#453).
+- [CI's journeys in two parts](fu-ci-journeys.md) (#454).
+- [A quote's sent time, the filter's look-alikes and the review sheet](fu-sales-assistants.md) (#455).
+- [Leads, quotes and orders: lists and buttons that tell the truth](fu-sales-truth.md) (#456).
+- [Papers, labels and emails that say the right thing](fu-papers.md) (#463).
+- [Whatever can switch a check off waits for the owner](fu-close-out-ci.md) (#458).
+- [The shared parts of the visual build](vs-kit.md) (#465).
+- [Imports: the right words, counts and warnings](fu-imports-truth.md) (#466).
+- [WhatsApp and calling controls](fu-messaging-controls.md) (#466).
+- [Leave for people with no sign-in, and leave on the schedule](fu-hr-leave.md) (#466).
+- [Finance and HR: ask before it is done, and show what was sent](fu-money-confirm.md) (#466).
+- [The stock audit rehearsal's test, and a count's review](fu-rehearsal-flake.md) (#466).
+- [A right that cannot be decided is refused](fu-scope-null.md) (#466).
+- [Talk to Shakti and call transcripts when a service is down](fu-voice-fallbacks.md) (#467).
