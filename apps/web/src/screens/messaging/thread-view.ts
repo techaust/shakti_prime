@@ -1,6 +1,12 @@
-import type { Principal, ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
+import type {
+  Principal,
+  ReadThreadInput,
+  ThreadViewDto,
+  WhatsAppMessageDto,
+} from '@shakti/contracts';
 import {
   activeWhatsAppNumber,
+  customerScope,
   executeQuery,
   qualityIsLow,
   readWhatsAppThread,
@@ -16,19 +22,20 @@ const waits = (m: WhatsAppMessageDto): boolean => m.isOffer && m.status === 'que
  * One chat as its screens show it: the query's view, and, when an offer on it still waits to be
  * sent, whether the messaging worker held it, and whether the company's offers wait because
  * WhatsApp rates its number Low (docs/03-roadmap-appendix/phase2.md §6.1). Both are in the
- * key-value store; one that does not answer leaves the reason out rather than failing the chat.
+ * key-value store; one that does not answer leaves the reason out rather than failing the chat. The
+ * chat is read in its customer's scope (`customerScope()`), as their page is.
  */
 export async function readThreadView(
   principal: Principal,
   requestId: string,
-  rawInput: unknown,
+  input: ReadThreadInput,
   keyValue: KeyValue,
 ): Promise<ThreadViewDto> {
   const { view, number } = await executeQuery(
     principal,
-    { requestId },
+    { ...customerScope(principal, input.entityId), requestId },
     async (context) => {
-      const read = await readWhatsAppThread(context, rawInput);
+      const read = await readWhatsAppThread(context, input);
       const number = read.messages.some(waits)
         ? await activeWhatsAppNumber(context, read.thread.entityId)
         : null;

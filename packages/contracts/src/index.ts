@@ -5,6 +5,7 @@ export * from './roles';
 export * from './principal';
 export * from './system-principal';
 export * from './agent-principals';
+export * from './paper-gaps';
 export * from './agents';
 // G6: the live-model eval runs' cap, pass rule and summary lines.
 export * from './agent-evals';

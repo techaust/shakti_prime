@@ -13,7 +13,7 @@ import { QUOTE_STATE_TONE } from '../../screens/quotes';
 import { nextTab } from '../../screens/sizing';
 import { panelsFor, sizingKindFor } from '../../screens/converting';
 import { CallBar } from '../calling/call-bar';
-import { CallPlan, usePlanAllowed } from '../calling/call-plan';
+import { CallPlan, useCallAllowed } from '../calling/call-plan';
 import { DialNumber, Outcomes, Panel } from '../calling/calling-parts';
 import type { useCallLogging } from '../calling/use-call-logging';
 import { TimelineRow } from '../customers/timeline-row';
@@ -123,7 +123,7 @@ function CallsPanel({
 }: {
   lead: CallLeadDto;
   calling: ReturnType<typeof useCallLogging>;
-  /** Told whether the calling rules allow the call, which the call bar above the tabs says. */
+  /** Told whether the rules allow the call, for the call bar above the tabs. */
   onPlan: (lead: string, allowed: boolean) => void;
 }) {
   const t = useTranslations('calling');
@@ -229,9 +229,10 @@ export function LeadWorkspace({
   const calls = useTranslations('calling');
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [allowed, onPlan] = usePlanAllowed(lead.opportunityId);
   const panels = panelsFor(facts);
   const active = panels.includes(panel) ? panel : 'calls';
+  // The bar is above the tabs and the call's plan in the calls tab, so what the plan said is here.
+  const { allowed, onPlan } = useCallAllowed(lead.opportunityId);
 
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
     const next = nextTab(panels.indexOf(active), e.key, panels.length);

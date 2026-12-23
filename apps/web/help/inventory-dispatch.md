@@ -8,6 +8,7 @@ The orders being picked, ready to leave, on the road and delivered today, for ea
 - Open a dispatch to see what it carries, its delivery challan and its e-way bill.
 - Pick a dispatch: choose a line, then scan each serial number or enter how many you picked.
 - Mark a dispatch ready to leave, so its delivery challan gets its number and is printed.
+- Print a label for each package once the dispatch is ready to leave.
 - Record the e-way bill made in Tally or on the portal, send the dispatch off with its vehicle and driver, and record its arrival with a photo of the material at the site.
 
 ## Good to know

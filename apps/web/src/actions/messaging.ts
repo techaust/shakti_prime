@@ -3,9 +3,12 @@
 import {
   DomainError,
   HandOffWhatsAppThreadInput,
+  ListAccountThreadsInput,
   PlayVoiceNoteInput,
+  ReadThreadInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
+  type Principal,
   type ThreadViewDto,
   type WaitingThreadDto,
   type WaitingThreadPageDto,
@@ -13,6 +16,7 @@ import {
   type WhatsAppThreadDto,
 } from '@shakti/contracts';
 import {
+  customerScope,
   executeCommand,
   executeQuery,
   handOffWhatsAppThread,
@@ -26,27 +30,39 @@ import { defaultAuthDeps } from '../auth/deps';
 import { fileStore } from '../files/store';
 import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
- * runs with the companies the caller is viewing; a chat is read under its customer's read rule.
+ * runs with the companies the caller is viewing; a chat is read under its customer's read rule, so
+ * a chat of one customer is read and answered in the customer's scope (`customerScope()`), as their
+ * page is.
  */
 
 /** `/messages`: the chats waiting for a reply that the caller may answer, newest first. */
 export async function listWaitingThreads(
   rawInput: unknown,
 ): Promise<ActionResult<WaitingThreadPageDto>> {
-  return toResult('listWaitingThreads', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => listWaitingThreadsQuery(context, rawInput),
-      { name: 'listWaitingThreads' },
-    );
-  });
+  return toResult('listWaitingThreads', async () => waitingPage(await signedIn(), rawInput));
+}
+
+/** The same list read again while the page is in view, which never extends the session (WEB-8). */
+export async function recheckWaitingThreads(
+  rawInput: unknown,
+): Promise<ActionResult<WaitingThreadPageDto>> {
+  return toResult('recheckWaitingThreads', async () =>
+    waitingPage(await signedInQuietly(), rawInput),
+  );
+}
+
+async function waitingPage(principal: Principal, rawInput: unknown): Promise<WaitingThreadPageDto> {
+  const { requestId } = await requestMeta();
+  return executeQuery(
+    principal,
+    { requestId },
+    (context) => listWaitingThreadsQuery(context, rawInput),
+    { name: 'listWaitingThreads' },
+  );
 }
 
 /**
@@ -70,7 +86,7 @@ export async function openVoiceNote(
     }
     const stored = await executeCommand(
       principal,
-      { entityIds: [input.entityId], requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       playVoiceNote,
       input,
       { client: meta.client },
@@ -95,11 +111,12 @@ export async function listAccountThreads(
 ): Promise<ActionResult<WaitingThreadDto[]>> {
   return toResult('listAccountThreads', async () => {
     const principal = await signedIn();
+    const input = parseInput(ListAccountThreadsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { requestId },
-      (context) => listAccountThreadsQuery(context, rawInput),
+      { ...customerScope(principal, input.entityId), requestId },
+      (context) => listAccountThreadsQuery(context, input),
       { name: 'listAccountThreads' },
     );
   });
@@ -109,8 +126,9 @@ export async function listAccountThreads(
 export async function loadThread(rawInput: unknown): Promise<ActionResult<ThreadViewDto>> {
   return toResult('loadThread', async () => {
     const principal = await signedIn();
+    const input = parseInput(ReadThreadInput, rawInput);
     const { requestId } = await requestMeta();
-    return readThreadView(principal, requestId, rawInput, defaultAuthDeps().keyValue);
+    return readThreadView(principal, requestId, input, defaultAuthDeps().keyValue);
   });
 }
 
@@ -125,7 +143,7 @@ export async function sendWhatsAppMessage(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       sendWhatsAppMessageCommand,
       input,
       commandOptions(meta, idempotencyKey),
@@ -144,7 +162,7 @@ export async function takeOverThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       handOffWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),
@@ -163,7 +181,7 @@ export async function returnThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       returnWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),

@@ -101,23 +101,22 @@ export function CallPlan({
 }
 
 /**
- * Whether the plan of the open lead says every calling rule is met: false until its plan is read.
- * The second value is the `onPlan` of its `CallPlan`. A company whose calling from the screen an
- * Executive turned off tells the caller to dial by hand only then.
+ * Whether the open lead's plan was read and meets every calling rule, for the call bar: `onPlan`
+ * goes to the lead's `CallPlan`. A plan of the lead before says nothing of this one.
  */
-export function usePlanAllowed(
-  opportunityId: string,
-): [boolean, (lead: string, allowed: boolean) => void] {
+export function useCallAllowed(opportunityId: string) {
   const [plan, setPlan] = useState<{ lead: string; allowed: boolean }>();
   const onPlan = useCallback((lead: string, allowed: boolean) => {
     setPlan({ lead, allowed });
   }, []);
-  return [plan?.lead === opportunityId && plan.allowed, onPlan];
+  return { allowed: plan?.lead === opportunityId && plan.allowed, onPlan };
 }
 
 /**
  * The call to a lead in the Cold Caller workspace: how it would go out, then the bar that places
- * it. `saved` and `leaving` are the bar's (`useCallLogging`).
+ * it. Where an Executive turned calling from the screen off, the bar tells the caller to dial by
+ * hand only once the plan says every calling rule is met. `saved` and `leaving` are the bar's
+ * (`useCallLogging`).
  */
 export function LeadCall({
   lead,
@@ -132,7 +131,7 @@ export function LeadCall({
   leaving: boolean;
   onCall: (call: DialledCall | undefined) => void;
 }) {
-  const [allowed, onPlan] = usePlanAllowed(lead.opportunityId);
+  const { allowed, onPlan } = useCallAllowed(lead.opportunityId);
   return (
     <>
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />

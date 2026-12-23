@@ -133,6 +133,13 @@ export function renderStockCountSheet(
             </tr>
           </thead>
           <tbody>
+            ${
+              sheet.lines.length === 0
+                ? html`<tr>
+                    <td colspan="${sheet.showsValues ? 9 : 8}">${t('stockCount.empty')}</td>
+                  </tr>`
+                : ''
+            }
             ${sheet.lines.map(
               (line) =>
                 html`<tr>
@@ -165,7 +172,7 @@ export function renderStockCountSheet(
           </tbody>
         </table>
         ${
-          sheet.showsValues && sheet.netValue !== null
+          sheet.showsValues && sheet.netValue !== null && sheet.lines.length > 0
             ? html`<p class="total">
                 ${t('stockCount.netValue')}: ${formatRupees(sheet.netValue)}
               </p>`

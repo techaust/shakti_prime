@@ -141,9 +141,9 @@ export function CallingOff({ allowed }: { allowed: boolean }) {
  * the line, ended) with its time. It is offered only where the runtime has a provider and the
  * lead's company has a calling number, and asks the caller to add their own phone first; the
  * manual flow beside it stays for every other case, and a company whose calling from the screen an
- * Executive turned off says so in the bar's place (`CallingOff`). A refused dial lists every rule it broke.
- * The bar holds each lead's call until it is saved, and `onCall` hands the open lead's to the
- * workspace, whose log of it takes the provider call's start and length. Once that log is saved
+ * Executive turned off says so in the bar's place (`CallingOff`). A refused dial lists every rule
+ * it broke. The bar holds each lead's call until it is saved, and `onCall` hands the open lead's to
+ * the workspace, whose log of it takes the provider call's start and length. Once that log is saved
  * the workspace names the call in `saved`, so the next call on the lead starts from Call again.
  */
 export function CallBar({

@@ -573,7 +573,7 @@ describe('the meta_whatsapp handler', () => {
     const view = await readThreadView(
       customer.owner,
       newId(),
-      { entityId: 1, threadId: thread?.id },
+      { entityId: 1, threadId: thread?.id ?? '' },
       memoryKeyValue(),
     );
     const fileKind = view.messages.find((m) => m.fileId === fileId)?.fileKind;
@@ -645,7 +645,7 @@ describe('the meta_whatsapp handler', () => {
     const view = await readThreadView(
       customer.owner,
       newId(),
-      { entityId: 1, threadId: thread?.id },
+      { entityId: 1, threadId: thread?.id ?? '' },
       memoryKeyValue(),
     );
     const inbound = view.messages.filter((m) => m.direction === 'inbound');
@@ -1137,7 +1137,7 @@ describe('the messaging worker', () => {
     const queue = (input: Record<string, unknown>) =>
       executeCommand(customer.owner, { entityIds: [1] }, sendWhatsAppMessage, {
         entityId: 1,
-        threadId: thread?.id,
+        threadId: thread?.id ?? '',
         ...input,
       });
     const offer = await queue({ kind: 'template', templateName: name, params: [] });
@@ -1145,7 +1145,7 @@ describe('the messaging worker', () => {
     const kv = memoryKeyValue();
     // The chat says why the offer waits, and of the offer alone.
     const chat = (store: KeyValue = kv) =>
-      readThreadView(customer.owner, newId(), { entityId: 1, threadId: thread?.id }, store);
+      readThreadView(customer.owner, newId(), { entityId: 1, threadId: thread?.id ?? '' }, store);
     expect(await chat()).toMatchObject({ offersHeld: false });
     const number = await numberOf(one.channelId);
     await recordQuality(kv, number, 'FLAGGED', undefined, new Date());

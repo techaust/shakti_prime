@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): a report's figures and an assistant's safety filter |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest built by seat 1, Opus 5.6 at high, 22-12-2026; reviewed by seat 2, fixed by seat 16 and prepped by seat 3 (seat 16 made the first merge with `main`), Opus 5.6 at high, 23-12-2026 |
-| State | prepped on `main` `7760a9115`; every check and journey passed, the security suite whole on an empty database included. `main` has since taken 0415 and 0416 (#449, #450) |
-| Next step | the lead takes `main` in again, which moves the two migrations to 0417 and 0418, then opens the pull request |
+| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0422 and 0423 there) |
+| Next step | none; the Calling screen gets the same fix in fu-calling-lead |
 
 ## Brief
 Three small gaps. Read the S3, RP1a, AG3 and G6 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
