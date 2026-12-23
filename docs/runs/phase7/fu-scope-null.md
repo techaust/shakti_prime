@@ -132,3 +132,82 @@ No band of the new form, in these or in the seven cases left out (orders written
 **The early check is the whole slice: it goes to its two reviews.** On question 1: the refusal stands until fu-customers-across, whose point 3.3 runs a merge narrowed to the pair's company; that slice waits for this one. Question 2, the search test's chance failure, goes to the tests slice fu-aged-suites.
 
 ## Review
+
+### 23-12-2026, seat 3 (lane 616): first of the two Tier A reviews, the right by data
+Reviewed at `3f3eb2173` (code of `b9d8814cb`), Opus 5.6 at high. The other review was not read.
+
+**Verdict: in progress; nothing critical, high or medium so far.**
+
+| # | Severity | Where | What is wrong | How it fails | Fix | Mark |
+|---|---|---|---|---|---|---|
+| 1 | Low | `docs/07-security.md:492`; `scope-without-team.test.ts`; the report above | The fault is told and tested as All companies only. It is as open **in one company** for a team lead who has no team there, and the report says "a team lead of one company is not touched". | On `main`, a team lead with no team, in company 1 alone, on a customer another team holds: all seven definers let them through, as under All companies. Admin gives nobody a team (`screens/user-roles.ts:19`), so a lead invited there is in this state. The slice closes it. | SECURITY: "no team (All companies, or a person who has none)"; one more case in the test, the same caller with no `entityTeams` in `[1]` | Confirmed |
+| 2 | Low | Open question 1 above | "Such a person never carries a team there" is true only while they view All companies. The duplicate actions ask for every company the caller **views**: with a company picked, `signedIn()` gives that company alone and the team in it. | A lead of companies 1 and 2, a team mate's customer into their own: All companies `held_by_other`; company 1 picked `merged`. | Correct the sentence, so that fu-customers-across is not judged by it | Confirmed (data, and the code read from the switcher to the request) |
+| 3 | Low, follow-up for fu-customers-across | `en.json:152` (`customer_held_by_colleague`) | A team lead refused for their own team's customer under All companies reads "Ask your team lead to pass this lead to them." They are the team lead, no lead is being passed, and picking the company would work. | The merge dialog under All companies, the pair of finding 2 | Its point 3.3 removes the common case and 3.4 plans a sentence for the pair shared by two companies; have that sentence serve this refusal too | Confirmed (read) |
+| 4 | Low, follow-up | `right-deciders.test.ts:87` (`p.provolatile <> 'v'`) | The catalogue's test leaves out the 24 yes-or-no functions that write, `app.hold_quote_lead()` among them, which decides a right. SECURITY says "every function of `app`", then names the read-only ones for the test. | None today: asked in nine kinds of request, none of the 24 answers null. A later one that did would not be caught. | Ask them too; each call can be rolled back | Confirmed |
+
+**The function, `main`'s text beside the slice's.** `main`'s latest text is still the one of migration 0003; nothing merged since redefines it. Both were asked in one transaction, rolled back: 19 roles with the permissions the seed gives them, 126 permissions, 4 owners (self, a team mate, another team's, nobody), 3 teams (own, other, none), 9 requests (one company with a team, with none, with another company's team; several companies; no company with and without a team; no person with and without a team; nothing set at all). **258,552 answers compared.**
+
+| `main` | the slice | answers |
+|---|---|---|
+| false | false | 226,443 |
+| true | true | 29,414 |
+| null | false | 2,695 |
+| true to false, false to true, anything to null | | 0 |
+
+- The slice's answer equals the grants, worked out separately, in every case. So does `main`'s, wherever it is not null.
+- **Who meets the null with a person signed in: the Sales Team Lead alone,** the only role with a grant at team scope (23 of them): several companies, one company without a team, no company; on a row that has a team and is not their own. Every other role, agents among them, meets it only with no person, which `withRequestContext()` never sends. A role an Executive gives a team grant would meet it as the team lead does.
+- **The probe can fail:** `is not distinct from` on the team gives 299 wrong answers (230 false to true), the own-rows line left out 2,258 (true to false), `main`'s text put back 2,695 (null).
+- Still inlined: no function call in the plan, the same cost and row estimate, and 222 to 236 ms over 200,000 rows for either text, three runs of each.
+
+**The seven definers by data.** Nine targets (the holder: self, a team mate, another team's person, nobody; the team: own, other, none) by 13 callers, each call undone: 1,053 pairs of answers, 60 changed, all from let through to refused, 30 for the team lead under All companies and 30 for the team lead with no team in one company. Nobody else's answer changed: tele-callers, the General Manager, the Executive, the Concierge and the workers answer as before.
+
+| Definer, the row being a team mate's or another team's | `main` | The slice |
+|---|---|---|
+| `merge_customers`, either side | `merged` | `held_by_other` |
+| `unmerge_customers` | `undone` | `held_by_other` |
+| `merge_leads` | `merged` | `held_by_other` |
+| `hand_over_customer` | `moved` | `held_by_other` |
+| `lead_phone_status` | `clear` | `held_by_other` |
+| `customer_held_by` | false | true |
+| `enquiry_holder`, by customer and by number | nobody | the colleague |
+
+**Does anybody lose something they may do today for their own rows? No.** Every row the caller owns answers as before in all seven, in every view, whatever team it carries. What is lost is only what the fault gave, and one part of it was within the person's rights in another view:
+- A team mate's customer or lead under All companies. Picking the company still works (finding 2).
+- A person who manages company 1 and leads a team in company 2: under All companies the narrower grant counts, so company 1's customers are refused there; with company 1 picked they merge.
+- Two customers related to **both** of a lead's companies, held by their own teams in each: `merged` on `main`, now `held_by_other`, and `other_company` with either company picked. No view is left, so it is a General Manager's or an Executive's work. fu-customers-across 3.4 already decides it so.
+
+**Live faults on `main` today, until this merges.** A null lets something through in these seven definers and nowhere else I could find:
+1. A team lead under All companies, or with no team in one company, can merge away, undo, or join leads of any other team in their companies. `merge_customers`, `unmerge_customers` and `merge_leads` are reached from the screens; by the command it goes through when the kept customer is their own (reproduced by the review of fu-sales-truth and by the builder's test; I tried the definers).
+2. The same person with no team in a company adds a lead on a colleague's number: `lead_phone_status` says `clear`, so, reading on, a second customer is made and the colleague is not told. The lead form asks in one company, so a lead with a team there does not meet this.
+3. `hand_over_customer` is stopped before it by the lead's own write policy, as the report says.
+
+It needs rows that have a team, and nothing in the product makes a team yet, only the database does. Nothing is deployed.
+
+**Every definer that decides a right, from `pg_proc`.** 455 definers that are not triggers; `app_user` may run 410. Each of the 410 was called in nine kinds of request (nothing set; no person, no company, an empty list, no role, no team, each with every permission; no permission; a null company argument; complete), undone each time. The conditions that refuse were then read out of all 631 functions, and those with a value that could be null read by hand.
+
+| Kind | How a null comes out |
+|---|---|
+| `has_perm('...')`, `request_is_person()`, `is_agent_request()`, `request_covers_group()` | Never null: a missing setting is read as empty |
+| `scope_ok()` negated (the seven) | Let through on `main`; false now |
+| `scope_ok()` asked as it stands (`account_in_scope`, `attach_account_entity`, `may_confirm_order`, `order_finance_readable`, `open_sizing_review`, `hold_quote_lead`, `record_duplicates`, `cancel_commission_accrual`, `dial_facts`, `call_recording_to_play`, `playable_recordings`, `incentive_payees`) | Refuses, before and after; `line_availability` has its own `coalesce` |
+| A yes-or-no function, all 78, the 24 that write included | None answers null in the nine requests but `dispatch_needs_eway`, which is meant to; `voice_command_session_ok` can with a live session and refuses |
+| The person compared with `<>` (6: `create_project`, `customer_held_by`, `enquiry_holder`, `open_sizing_review`, `target_actuals`, `tally_tombstone`) | Five test the person first; `tally_tombstone` calls `tally_require_connector()` first, which does |
+| The team compared directly (`contact_phone_status`, `caller_profile_manages`, `caller_profile_people`, `target_actuals`, `order_loan_gate`, the four searches) | Inside `exists`, or tested for null first: refuses |
+| `incentive_caller()`, `recon_caller()` compared with `<>` | Answer a word or raise, never null |
+| `not (v_row.entity_id = any (...))` after a read | Every one asks `not found` first, and every such column takes no null |
+| `not (p_entity = any (...))` with a null company argument | **Passes**, as the report says. No command sends one. Called so on the slot's nearly empty database, none returned a company's row; what holds beyond that is the report's reading, that they match `entity_id` on it again |
+| `order_dispatch_payment_gate()` null, compared with `= 'open'` in `dispatch_gate()` | Would pass; the loan gate after it reads a null as pending and refuses |
+| `payment_milestone_loan_held()` | False when the order cannot be read; its two callers are the platform's, which reads every order of the company |
+| `app.user_id() is not null and ...` | Skipped with no person: the 11 triggers of the report, and `user_grants()`, which the report does not name. That one reads any person's grants with no person set, as sign-in needs; a request always has one |
+
+**Checked and sound**
+- The migration changes one function and nothing else; `create or replace` keeps its owner and grants. It has no `search_path`, as before, which inlining needs.
+- The tests: the role test works out each answer from the grants, and a null fails it. The catalogue's test names the functions that only refuse a stranger, so a function that never answered would show. Nothing is skipped or loosened.
+- DATABASE §4 and SECURITY §4 match the function (finding 1 aside); `docs/data` changed by the migration's name alone.
+- Outside the seven, `scope_ok()` is asked directly in three places of `packages/domain` (a note's right, a call task, a repeat enquiry), never negated in SQL: the same answers.
+
+**Still to come, not counted as missing**
+- The second review, and `main`: it has a migration 0415 of its own since (`0415_fu_check_in_without_place`), so this one moves after it with its snapshot, journal line and `docs/data`. A trial merge conflicts in those four files only.
+- One whole security suite with exit 0, which the report says it never had.
+
+**Run here:** the security suite waits for the lock.
