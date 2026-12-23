@@ -1,9 +1,8 @@
-import {
-  HIDDEN_AMOUNT,
-  type Principal,
-  type ReadThreadInput,
-  type ThreadViewDto,
-  type WhatsAppMessageDto,
+import type {
+  Principal,
+  ReadThreadInput,
+  ThreadViewDto,
+  WhatsAppMessageDto,
 } from '@shakti/contracts';
 import {
   activeWhatsAppNumber,
@@ -17,6 +16,7 @@ import {
 import { createTranslator } from 'next-intl';
 import en from '../../../messages/en.json';
 import { logger } from '../../log';
+import { HIDDEN_AMOUNT_MARK } from '../contract-values';
 
 /** An offer that has not gone. */
 const waits = (m: WhatsAppMessageDto): boolean => m.isOffer && m.status === 'queued';
@@ -24,7 +24,7 @@ const waits = (m: WhatsAppMessageDto): boolean => m.isOffer && m.status === 'que
 /** A message with the catalogue's words where the query left an amount out for this reader. */
 function sayAmounts(message: WhatsAppMessageDto): WhatsAppMessageDto {
   const t = createTranslator({ locale: 'en', messages: en, namespace: 'messaging.thread' });
-  const said = (text: string) => text.replaceAll(HIDDEN_AMOUNT, t('anAmount'));
+  const said = (text: string) => text.replaceAll(HIDDEN_AMOUNT_MARK, t('anAmount'));
   return {
     ...message,
     templateParams: message.templateParams?.map(said) ?? null,

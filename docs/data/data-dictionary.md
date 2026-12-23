@@ -9833,7 +9833,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Row-level security:** enabled and forced; 2 policies.
 
 - `dealer_outstanding_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('sales.credit.write:entity')) and entered_by = (select app.user_id()) and exists (select 1 from account_entities ae join accounts a on a.id = ae.account_id where ae.account_id = dealer_outstanding.account_id and ae.entity_id = dealer_outstanding.entity_id and a.type = 'dealer' and a.archived_at is null)`
-- `dealer_outstanding_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('sales.credit.write:entity')) or exists (select 1 from account_entities ae where ae.account_id = dealer_outstanding.account_id and ae.entity_id = dealer_outstanding.entity_id))`
+- `dealer_outstanding_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('sales.credit.write:entity')) or (exists (select 1 from public.account_entities ae where ae.account_id = dealer_outstanding.account_id and ae.entity_id = dealer_outstanding.entity_id) and (not (select app.has_perm('crm.account.read:entity')) or (select app.has_perm('crm.lead.read:own')))))`
 
 ### expense_claims
 
@@ -11115,7 +11115,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### dealer_terms
 
-**Catalogue entry** (05-database.md §6.4; created in 0116; append-only): `entity_id`, `account_id` (a dealer related to the company), `credit_limit` (null: no limit set, which holds every order), `credit_days` (null: no overdue rule), `created_by`; one entry per change, the newest counting (SALE-4: limits and days are per company); written with `sales.credit.write` (Accounts, the Executive); read by them and by whoever reads the dealer in that company, by `app_user` and `app_reader`. The tier is the customer's own (`accounts.tier_id`)
+**Catalogue entry** (05-database.md §6.4; created in 0116; append-only): `entity_id`, `account_id` (a dealer related to the company), `credit_limit` (null: no limit set, which holds every order), `credit_days` (null: no overdue rule), `created_by`; one entry per change, the newest counting (SALE-4: limits and days are per company); written with `sales.credit.write` (Accounts, the Executive); read by them and by whoever reads the dealer in that company, except a reader of every customer of it who reads no lead (0443), by `app_user` and `app_reader`. The tier is the customer's own (`accounts.tier_id`)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -11154,7 +11154,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 **Row-level security:** enabled and forced; 2 policies.
 
 - `dealer_terms_insert` (insert, to app_user): with check `entity_id = any ((select app.entity_ids())::int[]) and (select app.has_perm('sales.credit.write:entity')) and created_by = (select app.user_id()) and exists (select 1 from account_entities ae join accounts a on a.id = ae.account_id where ae.account_id = dealer_terms.account_id and ae.entity_id = dealer_terms.entity_id and a.type = 'dealer' and a.archived_at is null)`
-- `dealer_terms_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('sales.credit.write:entity')) or exists (select 1 from account_entities ae where ae.account_id = dealer_terms.account_id and ae.entity_id = dealer_terms.entity_id))`
+- `dealer_terms_read` (select, to app_user, app_reader): using `entity_id = any ((select app.entity_ids())::int[]) and ((select app.has_perm('sales.credit.write:entity')) or (exists (select 1 from public.account_entities ae where ae.account_id = dealer_terms.account_id and ae.entity_id = dealer_terms.entity_id) and (not (select app.has_perm('crm.account.read:entity')) or (select app.has_perm('crm.lead.read:own')))))`
 
 ### quote_lines
 
