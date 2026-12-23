@@ -30,14 +30,6 @@
  ],
  "3": [
   {
-   "lane": 596,
-   "role": "brief",
-   "branch": "docs/visual-close",
-   "run_file": "docs/runs/phase7/vs-close.md",
-   "done_when": "brief: vs-close drafted",
-   "note": "Border 3 of docs/runs/phase7/visual-borders.md on main, confirmed: the visual build's last slice. Read that page, visual-build.md and the fourteen visual briefs on their feat/ branches, and gather all they leave for when the others have merged: Home's tab Figures into Reports, the list of old type sizes, the old question and guard parts, Leads without an owner off the settings, the six role guides, dead message keys, and what else you find, each with the brief and line that leaves it. Draft the brief as the others are, with a script a builder can run to find what is unused; early check, files owned, review checklist, and the last look over the whole (pictures and journeys once); your own choices marked (lead to confirm). Lane 555 comes first. Change no other file."
-  },
-  {
    "lane": 603,
    "role": "prep",
    "branch": "fix/fu-sales-assistants",
@@ -45,36 +37,25 @@
    "wait_for": "none",
    "done_when": "report: fu-sales-assistants prepped",
    "note": "Taken over from seat 16, which pushed the merge with main and was then silent for an hour: go on from the branch as pushed; what its report says it ran counts only if it is there. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
-  }
- ],
- "4": [
-  {
-   "lane": 572,
-   "role": "prep",
-   "branch": "fix/fu-page-weight",
-   "run_file": "docs/runs/phase7/fu-page-weight.md",
-   "wait_for": "report: fu-page-weight fixes",
-   "done_when": "report: fu-page-weight prepped",
-   "note": "Two journeys' fixed facts: say whether the three journeys that stayed red are green on a fresh database; if one is not, stop with its cause. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
-  }
- ],
- "5": [
-  {
-   "lane": 577,
-   "role": "prep",
-   "branch": "fix/fu-files-guides",
-   "run_file": "docs/runs/phase7/fu-files-guides.md",
-   "wait_for": "none",
-   "done_when": "report: fu-files-guides prepped",
-   "note": "Three migrations here move after main's last one; the index files_original_key_idx and the edited definer are checked on a database made from empty. fu-field-jobs and fu-finance-speed are being prepared at the same time and also carry a migration: whichever merges second is renumbered again, so say in the report which numbers you took. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   },
   {
-   "lane": 590,
+   "lane": 616,
    "role": "review",
-   "branch": "fix/fu-voice-fallbacks",
-   "run_file": "docs/runs/phase7/fu-voice-fallbacks.md",
-   "done_when": "review: fu-voice-fallbacks done",
-   "note": "Tier B, one review. Look hardest at: the claim on a call's summary (a dead worker, a redelivery and a try-again at once, a hold that expires during a slow run: paid once, never lost); the two definers the migration redefines against main's latest; that a typed question can never reach Command; who sees voice spend and who may stop it. Confirm or refuse the builder's finding that a Command talk's cards never appear in a real LiveKit room (readMessage() in livekit-room.ts has no case for the worker's command message): if it is so, it is a finding of this review, to be fixed here."
+   "branch": "fix/fu-scope-null",
+   "run_file": "docs/runs/phase7/fu-scope-null.md",
+   "done_when": "review: fu-scope-null done",
+   "note": "Tier A, the first of two; do not read the other's. The form '(...) is true' against main's latest text, every role by permission by owner and team, in one company and in several, and each of the seven definers by data. Then what the slice says is only refused more: does anybody lose something they may do today for their own rows? Look for a right decided in a definer without this function that can still be null."
+  }
+ ],
+ "4": [],
+ "5": [
+  {
+   "lane": 614,
+   "role": "review",
+   "branch": "fix/fu-joined-customers",
+   "run_file": "docs/runs/phase7/fu-joined-customers.md",
+   "done_when": "review: fu-joined-customers done",
+   "note": "Tier A, the first of two; do not read the other's (review/fu-joined-customers-2). Yours is the join and its undo by data: everything that names a customer, in one company and in two, joins of joins, an undo after new work, a join during another write, a paid order; the trigger on 15 tables, what it costs an ordinary write and whether anybody can use it to move a row without a join; the payments' guard. Try it as every role and as an agent."
   }
  ],
  "6": [
@@ -98,30 +79,31 @@
  ],
  "7": [
   {
-   "lane": 569,
+   "lane": 606,
    "role": "build",
    "branch": "fix/fu-orders-without-prices",
    "run_file": "docs/runs/phase7/fu-orders-without-prices.md",
-   "done_when": "report: fu-orders-without-prices early check",
-   "note": "Tier A. Stop at the early check."
+   "done_when": "report: fu-orders-without-prices done",
+   "note": "continue. The lead read your early check: good, and inventory.dispatch.write is the right permission. Go on with point 3: the list, the page, the links from a dispatch, a hold and a stock card, the search, and the journeys. On your questions: 1, the owner was told on 23-12-2026 and the lead writes the decision's row: build it. 2, a dealer's own order opens as today until the owner answers: change nothing. 3, the delivery's value stays, since the e-way bill needs it. fu-sales-truth is corrected and about to be prepared: take origin/fix/fu-sales-truth in now, as your merge note says, since your screens stand on its. The whole security suite green on a fresh database that the seat session makes."
+  },
+  {
+   "lane": 620,
+   "role": "fix",
+   "branch": "fix/fu-orders-without-prices",
+   "run_file": "docs/runs/phase7/fu-orders-without-prices.md",
+   "done_when": "report: fu-orders-without-prices dealers",
+   "note": "The owner has answered your question 2 on 23-12-2026: a dealer's own order opens for the Inventory Manager without prices too. So one form for every order they open: no read of a sales order, its lines, its payments, proformas or quote answers this role with a rate, an amount, a tax or a total, by the page, the list, the search, a direct select as app_user and app_reader, or an answer of an agent. Find by which policy and permission they read a dealer's order today, and narrow that for this role alone, by the permission and not by the role's name: say who else holds it, and show by data that no other role loses anything. A delivery's value stays, since the e-way bill needs it. With its migration, tests seen to fail first, and SECURITY's line.",
+   "wait_for": "report: fu-orders-without-prices done"
   }
  ],
  "8": [
   {
-   "lane": 532,
-   "role": "build",
-   "branch": "fix/fu-stock-truth",
-   "run_file": "docs/runs/phase7/fu-stock-truth.md",
-   "done_when": "report: fu-stock-truth done",
-   "note": "continue. The early check is accepted, its assumptions too. Go on to points 4 to 10 and the journeys. The untrue comment in dispatch-gates.tsx is yours to correct once you have taken nothing else of that file."
-  },
-  {
-   "lane": 581,
-   "role": "build",
-   "branch": "fix/fu-scope-null",
-   "run_file": "docs/runs/phase7/fu-scope-null.md",
-   "done_when": "report: fu-scope-null early check",
-   "note": "Tier A. You found this one. It comes before fu-stock-truth whenever both want the machine. All four points, then stop at the early check."
+   "lane": 618,
+   "role": "review",
+   "branch": "feat/vs-kit",
+   "run_file": "docs/runs/phase7/vs-kit.md",
+   "done_when": "review: vs-kit done",
+   "note": "Tier B, one review, and the whole visual build stands on it. Take each part as the person who uses it: by keyboard, with a screen reader's tree, by touch at 320 px, with text at twice its size, in the four themes, with long Indian names and amounts, with nothing in it and with a failure. Hold it to visual-build.md's language and 10/10 checklist and to the approved drawing (origin/docs/design-proposal): name where it falls short of the drawing. Then: nothing changes on today's screens (its own proof repeated on ten pages of your choice); the contrast and the chart colours' distance; a server page can use the plain parts; the weight."
   }
  ],
  "9": [
@@ -143,35 +125,34 @@
    "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
- "10": [
-  {
-   "lane": 587,
-   "role": "build",
-   "branch": "fix/fu-joined-customers",
-   "run_file": "docs/runs/phase7/fu-joined-customers.md",
-   "done_when": "report: fu-joined-customers done",
-   "note": "continue. The lead read your early check: good, and the refused join of a customer with a payment is a find. Go on. (1) Point 3, what moves in the question before the join, with the numbers right for the reader (fu-sales-truth, on its own branch, changes the counts of the same card and question: read its fix lane's commits, share its words, and keep your lines small to merge). (2) The erasure: prove, then mend, that erasing a customer also erases every customer joined into them, through several joins, with the privacy suites' own way of checking; if the design (SECURITY, the privacy sections) says otherwise, stop there and say so. (3) Payments are an append-only ledger: show by test that no role, command or definer but the join and its undo can change a payment's customer, and that nothing else of a payment can change, a join included. (4) A fresh database made by the seat session, the three migrations folded where they can be and applied from nothing, and the whole security suite green on it. A notice that links to a joined customer's page is a follow-up of the lead's."
-  }
- ],
+ "10": [],
  "11": [
   {
-   "lane": 564,
-   "role": "prep",
-   "branch": "fix/fu-projects-truth",
-   "run_file": "docs/runs/phase7/fu-projects-truth.md",
-   "wait_for": "none",
-   "done_when": "report: fu-projects-truth prepped",
-   "note": "The lead answered finding 3 at the end of the Report section: yes, with the change of copy named there. fu-hr-leave, fu-field-jobs and fu-finance-speed are being prepared at the same time: whichever merges second is renumbered again, so say which numbers you took. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+   "lane": 612,
+   "role": "build",
+   "branch": "fix/fu-stock-truth",
+   "run_file": "docs/runs/phase7/fu-stock-truth.md",
+   "done_when": "report: fu-stock-truth done",
+   "note": "Taken over from seat 8, which built points 4 to 10 and has the permissions slice to finish: go on from the branch as pushed. What is left is in the draft report's checks: the whole security suite on a fresh database that the seat session makes, the unit tests, build, js-budget and the slice's journeys; read the diff first, mend what fails, finish the report. continue. The early check is accepted, its assumptions too. Go on to points 4 to 10 and the journeys. The untrue comment in dispatch-gates.tsx is yours to correct once you have taken nothing else of that file."
   }
  ],
  "12": [
   {
-   "lane": 597,
+   "lane": 613,
    "role": "build",
    "branch": "fix/fu-close-out-ci",
    "run_file": "docs/runs/phase7/fu-close-out-ci.md",
-   "done_when": "report: fu-close-out-ci done",
-   "note": "Also: a jest.config.* (apps/field has one) decides which tests run, as a vitest config does, and is not in the list: add it, with its tests. Tier A but small: no early check, go to done. You reviewed the guard. Its pull request needs the owner's label, which counts only 15 minutes after the last push: finish, push once and stop."
+   "wait_for": "none",
+   "done_when": "report: fu-close-out-ci names",
+   "note": "Very good. Take these in too, so that the owner is asked once; the same kind of line, the same tests. (1) jest.config.*: it decides which of the field app's tests run, as a vitest config does. (2) From your list of finds: (^|/)node_modules/, .gitattributes, vite.config.* and .node-version; and the names compared without regard to capitals if that is one flag of the pattern and an ordinary pull request is still not stopped. (3) packages/domain/src/ai/default-model.ts, which names the model several agents run on: into CHECKS_PATH, EVAL_PATHS and the globs of agent-evals.yml, with merge-evals-gate.test.ts (docs/runs/phase7/ai-held.md on feat/ai-held, 1c). Not packageManager, devEngines and engines: record them. The lockfile stays ordinary. Take main in, link the run file from TESTING section 6, push once and stop."
+  },
+  {
+   "lane": 617,
+   "role": "review",
+   "branch": "review/fu-scope-null-2",
+   "run_file": "docs/runs/phase7/fu-scope-null.md",
+   "done_when": "review: fu-scope-null done",
+   "note": "Tier A, the second of two; do not read the other's. After your lane 613. Yours is the catalogue's test and the table of point 3: does the test see a new function of the kind, each way it could be written (plpgsql, a set, text, an operator)? Break five of the functions it lists, one fault each, and see it fail. Check ten rows of the table by data, not by reading. Then the plans at volume, and the seven refusals' sentences a person reads."
   }
  ],
  "13": [
@@ -182,6 +163,14 @@
    "run_file": "docs/runs/phase7/fu-settings-safety.md",
    "done_when": "report: fu-settings-safety done",
    "note": "continue. The early check is accepted, its assumptions too. Go on to points 3 to 10 with their journeys. One addition to point 5: fu-test-suites now refuses register, rotate, retire key, revoke and publish unless the person acts for all the companies (ADR 0016); the Tally connector screen offers them only then, and otherwise says in a sentence to choose All companies, or who can. The two races you met in handover.spec.ts: find the cause of the lost menu and of the missing notice, and fix them in the screen or the journey if each is a few lines, else report them."
+  },
+  {
+   "lane": 607,
+   "role": "review",
+   "branch": "fix/fu-voice-fallbacks",
+   "run_file": "docs/runs/phase7/fu-voice-fallbacks.md",
+   "done_when": "review: fu-voice-fallbacks done",
+   "note": "Taken over from seat 5, silent for an hour: if it pushes findings to the branch, check and keep them. Tier B, one review. Look hardest at: the claim on a call's summary (a dead worker, a redelivery and a try-again at once, a hold that expires during a slow run: paid once, never lost); the two definers the migration redefines against main's latest; that a typed question can never reach Command; who sees voice spend and who may stop it. Confirm or refuse the builder's finding that a Command talk's cards never appear in a real LiveKit room (readMessage() in livekit-room.ts has no case for the worker's command message): if it is so, it is a finding of this review, to be fixed here."
   }
  ],
  "14": [
@@ -245,12 +234,12 @@
  ],
  "18": [
   {
-   "lane": 562,
+   "lane": 619,
    "role": "build",
-   "branch": "feat/vs-kit",
-   "run_file": "docs/runs/phase7/vs-kit.md",
-   "done_when": "report: vs-kit done",
-   "note": "continue. The early check is accepted: the tokens, the parts with their props, the icons as you settle them, and your assumptions. The rule for your three questions: this slice only adds, so that no picture but /design's and the pump curve's changes, because about twenty fix slices are still merging and every shared picture would clash. (1) Add the figure's size now; the corners and the other sizes go to vs-shell as one commit: prepare that commit on a branch of its own, feat/vs-kit-looks, cut from this one when you are done, and name it in the report. (2) The phone's 15 px goes on that branch too. (3) Make the icons' table here; nav.ts takes it in vs-shell. Three additions: a notice band (went wrong, done, plain); then read what the drafted briefs ask of the kit (git grep on feat/vs-shell, vs-home, vs-leads, vs-stock, vs-projects, vs-money, vs-insight, vs-settings, vs-public, vs-field, vs-print and vs-sales for vs-kit), build what two or more of them need, and list the rest with who asks; and give the day line a form a server can draw with no script, for the landing page. /design may wait for fu-page-weight if its limit would break."
+   "branch": "feat/vs-kit-more",
+   "run_file": "docs/runs/phase7/vs-kit-more.md",
+   "done_when": "report: vs-kit-more done",
+   "note": "Very good kit. This is its second part, from the borders page. When the review of vs-kit is in, its fix lane comes to you too and goes first."
   }
  ],
  "19": [
@@ -262,6 +251,14 @@
    "wait_for": "none",
    "done_when": "report: fu-hr-leave prepped",
    "note": "The lead answered at the end of the Report section: first the board's one line with its test, then the prep. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
+  },
+  {
+   "lane": 615,
+   "role": "review",
+   "branch": "review/fu-joined-customers-2",
+   "run_file": "docs/runs/phase7/fu-joined-customers.md",
+   "done_when": "review: fu-joined-customers done",
+   "note": "Tier A, the second of two; do not read the other's. Yours is the erasure and what a person is told: a customer erased with joined ones, through several joins, and who may start it; what stays for tax and why; every table and json column where a name, number or GSTIN of a joined customer can remain; the undo after an erasure; the question's words and numbers for each role; the definers' rights, search_path and grants against main's latest texts. Lane 567 comes first when both want the machine."
   }
  ],
  "20": [

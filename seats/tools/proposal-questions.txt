@@ -18,3 +18,11 @@ Owner: fu-leave-cancel questions 1 to 4 (who, until when, days back, the day its
 For vs-shell: leaving an unsaved claim or settings through the search palette or the company switch asks first (leave-guard.ts, fu-money-confirm)
 For vs-field: survey remarks cannot be emptied once saved; a checklist number refuses a decimal comma (jobs/checklist-screen.tsx:122) (fu-field-jobs)
 Owner: lost phone (fu-phone-empty): 1 General and Project Managers open Phones for their companies (advice yes); 2 a lost phone goes into the privacy incidents register (advice yes); 3 a phone empties itself without contact (advice no)
+Ruled: one leave guard, fu-settings-safety's (use-leave-guard.ts, leaving.ts); whichever of it and fu-money-confirm merges second keeps that one (vs-close row, money review 7 and 8)
+Owner: the Inventory Manager opens a dealer's own order with its prices today; without them too? (fu-orders-without-prices 2; advice: yes, without)
+DECISIONS row at the day's end: the Inventory Manager opens every order of their companies without prices
+23-12 16:00: everything above this line is sorted in docs/runs/phase7/fu-late-finds.md on docs/fu-late-finds (its owner's questions 1 to 8). Run files made: fix/fu-visits-end (after fu-projects-truth), fix/fu-calling-lead (after fu-sales-assistants and fu-messaging-controls), fix/fu-calls-lists (after its seven), fix/fu-phone-keeps (after fu-phone-signout and fu-files-guides, never beside fu-phone-empty)
+fu-voice-fallbacks' fix round takes: the spoken line voice_speech_failed (not behind the AI gate; words approved by the lead) and the Command cards in a real room (readMessage())
+fu-close-out-ci's review or fix takes: packages/domain/src/ai/default-model.ts into CHECKS_PATH and EVAL_PATHS (ai-held 1c)
+Owner, before the API key is set: O1 the nightly live checks cost about Rs 10,500 a month (advice weekly and on a change); O2 the WhatsApp assistant to the smaller model; O3 the daily caps' split; O4 a group cap on voice; O5 first names in the morning note
+23-12 16:15 the owner answered the eight questions of fu-late-finds: all as advised (rows on docs/status-23-12). For the client's checklist: ask the electricity company and the bank whether a tick with a name, a photo and the place is accepted for a handover
