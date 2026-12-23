@@ -139,9 +139,12 @@ interface Shared {
   tag: string;
 }
 
+/** What a fixture's papers are numbered from. */
+const testNumber = () => 100_000 + Math.floor(Math.random() * 800_000);
+
 async function shared(tx: Tx): Promise<Shared> {
   const tag = testTag(8);
-  const number = 100_000 + Math.floor(Math.random() * 800_000);
+  const number = testNumber();
   const owner = await user(tx, `Privacy owner ${tag}`, ALL_ENTITY_IDS);
   const engineer = await user(tx, `Privacy engineer ${tag}`, [1]);
   const s: Shared = {
@@ -1029,26 +1032,34 @@ export async function seedPrivacySubjects(): Promise<PrivacySubjectsFixture> {
   );
 }
 
+let pairsShared: Shared | undefined;
+
 /**
  * Two customers with a row in every customer-side table, neither a referral partner, for a merge of
  * one into the other (`customer-merge-coverage.test.ts`): a table that gets its row above is in the
- * pair without another line.
+ * pair without another line. The pairs of one test file share the hub, item and people behind them:
+ * each item made is one more in every later suite's catalogue.
  */
 export async function seedCustomerPair(): Promise<{
   owner: string;
   kept: PrivacyCustomer;
   merged: PrivacyCustomer;
 }> {
-  return asMigrator((m) =>
+  const made = await asMigrator((m) =>
     m.begin(async (tx) => {
-      const s = await shared(tx);
+      const base = pairsShared ?? (await shared(tx));
+      // Each pair keeps its own names and numbers.
+      const s = { ...base, tag: testTag(8), number: testNumber() };
       return {
+        shared: base,
         owner: s.owner,
         kept: await customer(tx, s, 'subject', { partner: false }),
         merged: await customer(tx, s, 'control', { partner: false }),
       };
     }),
   );
+  pairsShared = made.shared;
+  return made;
 }
 
 /** A customer with two people, for the case of one person of a customer with others. */

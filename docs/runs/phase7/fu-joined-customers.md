@@ -86,7 +86,24 @@ Right already, so the claim does not cover them: contacts, sites, leads, quotes,
 **A join during another write.** A write that came first is moved. One that waited for the join lands on the kept customer, through several joins too. Tested with an upload, both ways round. The coverage test asserts that every table naming a customer directly has the trigger.
 
 **Checks**
-@@CHECKS@@
+
+| Check | Result |
+|---|---|
+| `pnpm test:security` in full | **Not green: 1 failed.** db 3,554 passed; domain 2,759 passed; web 749 passed, 3 skipped, 1 failed (below) |
+| `customer-merge-coverage.test.ts` with `duplicates.test.ts` | 49 passed (17 new) |
+| `privacy-coverage`, `phase4-sweep`, `phase5-isolation` | pass |
+| `pnpm typecheck` | 12 of 12 |
+| eslint on `packages/db` and `packages/domain`; `pnpm format:check` | clean |
+| Unit tests | db 208 passed, domain 4,252 passed |
+| `pnpm db:docs` | run, committed |
+| `check-doc-links.py` | 1: this run file is an orphan, as it was in the brief's commit; no document I may edit names it |
+
+- **The failure:** `apps/web/tests/sync.test.ts`, "pages a round and carries on from each page": `the pull never finished`. It fails alone too. The test reads 3 records a page for at most 99 pages, and this database holds 316 records for it. 72 of them are the stock item each call of the privacy fixture makes, nearly all from my repeated runs of one test file.
+- **My share of it:** the new file made 11 such items a run. Its pairs now share one. I did not touch the sync test.
+- **Still to show:** that it passes on a fresh database. I expect so (316 less the 72 is 244), but have not run it. **The slot needs a fresh database before the next lane's full suite**, which also proves the three migrations from nothing.
+- The full run came before that last fixture change; after it I ran the merge, duplicates and privacy suites, typecheck, lint and format again.
+- **Two registries asked for entries, and got them:** the Phase 4 sweep (`merge_customers`, `unmerge_customers`, people only, so the sweep now calls both as every agent and as a person of another company) and the Phase 5 list (`payments_append_only`).
+
 
 **`EXPLAIN`:** no list or search changed. Each new lookup by customer has an index already (read from `pg_indexes`); I ran no `EXPLAIN (ANALYZE)`.
 
