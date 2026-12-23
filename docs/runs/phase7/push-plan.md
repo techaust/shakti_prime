@@ -21,7 +21,18 @@ Each `fu-*` slice's brief is `docs/runs/phase7/<slice>.md` on its branch `fix/<s
 | 2 | `fu-test-suites` | B | the suites: refusals that prove a refusal, aged databases, midnight, timing | 5, beside its first |
 | 2 | `fu-dev-scripts` | C | the integration, drill, watcher, renumbering and load scripts, and the client's progress page | 10, beside its first |
 | 2 | `fu-phone-signout` | A | signing out from the phone's code screen ends its record; briefed once SR1 merges, since it changes the same files | to be given |
-| 3 | [The visual audit](ux-audit.md), twelve areas | C | every page in light, dark and phone | 2, 3, 4, 7, 8, 9, 11, 12, 13, 16, 17, 18 |
+| 3 | [The visual audit](ux-audit.md), twelve areas | C | every page in light, dark and phone | 2, 3, 4, 7, 8, 9, 11, 12, 13, 16, 17, 18; done 23-12-2026 |
+| 3 | `fu-field-jobs` | B | from the audit: one job's work never saved under another; the camera's picture; claims kept | 18 |
+| 3 | `fu-sales-truth` | B | from the audit: lists that hide rows, held orders, the wrong main button | 7 |
+| 3 | `fu-stock-truth` | B | from the audit: dispatches out of sight, questions before stock or money moves | 8 |
+| 3 | `fu-imports-truth` | B | from the audit: each kind's words, true counts, vendors added twice | 9 |
+| 3 | `fu-projects-truth` | B | from the audit: visits for PM Surya Ghar projects, safe endings, filing a paper | 11 |
+| 3 | `fu-money-confirm` | B | from the audit: questions before a payment is undone; a sent claim opens | 12 |
+| 3 | `fu-settings-safety` | B | from the audit: what is saved is what is seen; keys and connectors ask first | 13 |
+| 3 | `fu-shell-search` | B | from the audit: customers found; a part of the shell fails alone; changing company | 2 |
+| 3 | `fu-inbox-knowledge` | B | from the audit: only what a person may decide; a knowledge file opens | 16 |
+| 3 | `fu-papers` | B | from the audit: company contacts, labels that fit, package labels, emails | 17 |
+| 3 | `fu-page-weight` | B | from the audit: room in every page's weight for the visual build; needs `checks-ok` | 4 |
 | 3 | The design proposal | C | written from the audit; **the owner approves it before any build** | to be given |
 | 3 | The build: the menu and shared layouts, then the dashboard, then each area | B | the 10/10 checklist | after the approval |
 | 4 | CL1 The client's answers | A | whenever they arrive | |
@@ -35,7 +46,8 @@ Each `fu-*` slice's brief is `docs/runs/phase7/<slice>.md` on its branch `fix/<s
 4. **fu-finance-speed**, the largest change to the database's rules.
 5. fu-test-suites, fu-messaging-controls, fu-hr-leave, fu-voice-fallbacks, fu-sales-assistants, fu-files-guides and fu-dev-scripts, as each is ready; each renumbers its migrations after `main`'s last.
 6. fu-phone-signout, after SR1.
-7. The visual slices: the menu and shared layouts first, alone; then the dashboard; then the areas.
+7. The audit's slices, faults of behaviour that wait for no design: fu-field-jobs after SR1, fu-projects-truth after fu-hr-leave, fu-papers after fu-files-guides, fu-inbox-knowledge after fu-voice-fallbacks, the others as each is ready; fu-page-weight after fu-shell-search and before the visual build.
+8. The visual slices: the menu and shared layouts first, alone; then the dashboard; then the areas.
 
 **Hot files,** one slice at a time: `ci.yml` and the journeys' support files (fu-ci-journeys), `automerge.yml` (fu-merge-guard), `app.platform_only_permissions()` (fu-hr-leave first), `integration-health.ts` (fu-voice-fallbacks). Screens the visual build will redraw get no layout work before it.
 
