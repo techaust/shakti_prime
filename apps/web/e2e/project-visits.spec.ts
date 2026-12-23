@@ -19,10 +19,14 @@ import { emailFor, PROJECT_VISIT_JOURNEY, SCHEDULE_JOURNEY } from './support/use
 // from the queue to done, then books a second one from the project's page, where a stage already
 // visited can still be booked, and cancels it: its question names the visits it cancels, the board
 // shows them no more and the crew is told. The scheduling journeys' booked project (`e2e/setup/schedule.ts`),
-// which no journey changes, shows what a project's page and a visit's details say. No name or
+// which no journey changes, shows what a project's page and a visit's details say. The customer has no
+// WhatsApp chat, so both questions that cancel their visits say to call them: the project's end, and,
+// for the General Manager, Cancel visit on the board, who then gets the notice to call. No name or
 // number here is client data.
 
 const MINUTE_MS = 60_000;
+const NO_CHAT =
+  'The customer is not told: they have no WhatsApp chat with this company. Please call them.';
 
 /** The day and time in India now, or so many days from now, as the visit form takes them. */
 function indiaNow(days = 0): { iso: string; day: string; time: string } {
@@ -153,6 +157,8 @@ test.describe('as the Project Manager', () => {
       ),
     ).toBeVisible();
 
+    await expect(cancel.getByText(NO_CHAT)).toBeVisible();
+
     // One more is booked meanwhile, so the answer is refused and the question says what is so.
     const other = await page.context().newPage();
     await other.goto(projectPage);
@@ -170,6 +176,7 @@ test.describe('as the Project Manager', () => {
       ),
     ).toBeVisible();
     await expect(cancel.getByLabel('Reason')).toHaveValue('The customer moved away');
+    await expect(cancel.getByText(NO_CHAT)).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'project-cancel-visits-dialog', { element: cancel, screenHeight: 1400 });
     await cancel.getByRole('button', { name: 'Cancel project' }).click();
@@ -249,6 +256,56 @@ test.describe('as the Project Manager', () => {
     await expect(details.getByText('No number saved')).toBeVisible();
     await expectNoAxeViolations(page);
     await details.getByRole('link', { name: projectNo }).click();
+    await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
+  });
+});
+
+test.describe('as the General Manager', () => {
+  test.use(signedInAs('gm'));
+
+  test('cancels a booked visit whose customer cannot be told, and gets the notice to call them', async ({
+    page,
+  }) => {
+    const project = projectName();
+    const { entityId, noChat, crews } = PROJECT_VISIT_JOURNEY;
+    const projectNo = noChat.projectNo[project];
+    await page.goto(schedule(entityId, noChat.day[project], 'board'));
+    const booked = page
+      .getByRole('region', { name: 'Visit board' })
+      .or(page.getByRole('list', { name: 'Visit board' }))
+      .getByRole('button', { name: new RegExp(`${projectNo} .*Booked`) });
+    await (await hydrated(booked)).click();
+    const details = page.getByRole('dialog', { name: new RegExp(`^${projectNo}`) });
+    await expect(details).toContainText(crews[project]);
+    // Nothing is said before the question is asked, nor once it is taken back.
+    await expect(details.getByText(NO_CHAT)).toHaveCount(0);
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(details.getByText(NO_CHAT)).toBeVisible();
+    await details.getByRole('button', { name: 'Back' }).click();
+    await expect(details.getByText(NO_CHAT)).toHaveCount(0);
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(details.getByText(NO_CHAT)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'visit-cancel-customer-not-told', { element: details, screenHeight: 1400 });
+    await details.getByLabel('Why is the visit cancelled').fill('The crew is on another site');
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(page.getByText('Visit cancelled.')).toBeVisible();
+    await expect(booked).toHaveCount(0);
+
+    // Whoever cancelled is told to call, once, and the notice leads to the project.
+    const notice = page
+      .getByRole('dialog', { name: 'Notifications' })
+      .locator(`a[href="/projects/${String(entityId)}/${noChat.projectIds[project]}"]`, {
+        hasText: 'Call a customer about a cancelled visit',
+      });
+    await expect(async () => {
+      await page.reload();
+      await (
+        await hydrated(page.getByRole('button', { name: /^Notifications, / }))
+      ).click({ timeout: 2_000 });
+      await expect(notice).toHaveCount(1, { timeout: 2_000 });
+    }).toPass({ timeout: 45_000 });
+    await notice.click();
     await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
   });
 });
