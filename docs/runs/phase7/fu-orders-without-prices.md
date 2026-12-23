@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who reads an order, and what of it |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | point 3 built and pushed 23-12-2026 (seat 7); not yet reported done |
-| Next step | a fresh database on 54331, `pnpm test:security` in full, another fresh one for the journeys, then the done report |
+| State | point 3 built; the whole security suite passed on an empty database, 23-12-2026 (seat 7); not yet reported done |
+| Next step | a fresh database on 54331 for the journeys, then the done report |
 
 ## Brief
 The Inventory Manager packs and sends every order, but can open only dealers' orders: one made from a quote is read through its lead, which the role does not read. The lead's advice, told to the owner on 23-12-2026, is that they open every order of their companies, without a price they may not see. Read ADR 0008, SECURITY §3, the policies of `sales_orders` and its lines, and fu-sales-truth's report (`git show origin/fix/fu-sales-truth:docs/runs/phase7/fu-sales-truth.md`) first. **Needs:** nothing unmerged; fu-sales-truth merges first.
@@ -111,5 +111,17 @@ The two filtered lists grow with the table. They are fine at this size; an index
 3. The dispatch sheet already shows this role a delivery's value and each line's value, which come from the order's prices with GST. Is that to stay? It is outside this brief.
 
 **Unfinished:** point 3 (list, page, links, search, journeys). Skills loaded: none, as no table or command was added.
+
+### Point 3, 23-12-2026, seat 7 (cloud VM, Opus 5.6 at high)
+
+**`pnpm test:security` in full, on an empty database, at `686110eac` (`origin/fix/fu-sales-truth` taken in at `90e2b00dc`): passed on its first run**, 29 min 7 s, no suite answered from the cache.
+
+| Suite | Files | Tests |
+|---|---|---|
+| db | 111 passed | 3,560 passed |
+| domain | 182 passed | 2,792 passed |
+| web | 71 passed | 786 passed, 3 skipped (none this slice's) |
+
+The journeys follow on a fresh database.
 
 ## Review
