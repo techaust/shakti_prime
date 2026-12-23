@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
 | Built by | seat 12 (lane 699), Opus 5.6 at high, 23-12-2026 |
-| State | built, all points; waiting for a fresh database for the last round |
-| Next step | on a fresh database: `alert-counts` and `attendance-review` before any journeys' seed, then `e2e:seed` and the eight specs named in the Report; then `report: vs-public done` |
+| State | built and checked, all points |
+| Next step | the review by another seat; then the prep lane: `main` again, 10 baselines to remake and 5 to add |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
@@ -157,7 +157,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 - **From the kit:** `day-line`, `section`, `facts`, `notice-band`, `checkbox` (`CheckField`, `ChoiceError`), `password-input` and `icons`. `StepLine` is not used: the drawing has three small bars beside "Step 1 of 3", where `StepLine` draws the named stages of a record.
 - **Unit tests:** the wait (4 cases), the band's two lines for every sentence a public page can show (2), an answer that never arrives (3), the heading of each state and the sign-in's refusals (15), the notice (4), the officers (3), the first load (1 more); in the suite on Postgres the way back after signing in and the key inside the app's link.
 
-### The build, 23-12-2026, seat 12 (lane 699), cloud: before the last round on a fresh database
+### The build, 23-12-2026, seat 12 (lane 699), cloud: done
 
 **What was built.** The seven pages to the approved drawing, points 1 to 11. Files: `app/(public)` (the frame and the six routes), the new `components/public`, `components/auth` (`sign-in-form`, `forgot-password-form`, `set-password-form`, `code-form`, `enrol-form` in place of `two-factor-forms`, the band, the field, the wait, the widget), `components/privacy/grievance-contact-list.tsx`, `components/button-look.ts`, and small additions to `form.tsx` and `form-button.tsx` that leave every other user's look as it was. `landing/line-icon.tsx`, the leads board and the nine cards are gone. No query, command, migration or event was added, so there is no `EXPLAIN`.
 
@@ -209,7 +209,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 
 **Two things found on the way, both mended.** The sign-in page's own weight passed its 6 kB (10.3 kB): the logo's outlines were in it twice, and it carried the words of all the forms. Each page now sends its own form's words and errors (`FormWords`), and the logo's two words come from `public/brand/shakti-prime-words.svg`, which a test holds to the logo's own outlines. It weighs 5.8 kB and the limit is as it was. And in the system's high-contrast colours the main button had no edge; it has one there now, everywhere the public button is used.
 
-**Checks, as measured** (all on the slot's own database, 54331, and through the heavy-command lock)
+**Checks, as measured** (on the slot's own database, 54331, and through the heavy-command lock)
 
 | Check | Result |
 |---|---|
@@ -217,7 +217,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 | `pnpm lint` (whole repository), `pnpm format:check`, `pnpm copy-lint` | clean; `apps/web/e2e` linted again after its last edit |
 | Unit tests | web 2,266 passed, 1 skipped; domain 4,291 passed and 1 failed, the generated list of defaults, which lacked the new line; made again with `machines:docs`, that file then 38 of 38; copy lint 20 |
 | `pnpm build`, `js-budget` | `/` and `/privacy` 153.7 kB of 160, `/sign-in` 161.3 of 170, `/forgot-password` 160.7 of 167, `/set-password` 159.5 of 168, `/two-factor` 161.8 of 169, on the final build; the sign-in page itself 5.8 kB of 6 |
-| Journeys, three projects, pictures not compared | `public` and `privacy` 79 passed; then all eight specs that sign in, reset or use a code (`converting`, `copilot`, `privacy`, `profile`, `public`, `screen-pop`, `session`, `sign-ins`): 130 passed, 6 failed, all six in `session.spec.ts` on one text (the band's title has no full stop); the journey now reads both lines of the band, and `session` passes, 25 |
+| Journeys, pictures not compared: `public`, `privacy`, `session`, `sign-ins`, `profile`, `copilot`, `converting`, `screen-pop` | on the fresh database, the final build and one `e2e:seed`, one project after another: desktop light 58 passed, desktop dark 58, phone 58 (39 journeys each and the 19 sign-ins of the set-up), none retried |
 | `pnpm test:security`, whole suite | run by the seat session on a database made fresh for it, at `f932951fe`: db 111 files, 3,594 passed; domain 181 files, 2,810 passed; web 71 files, 800 passed, 3 skipped; 4 of 4 tasks |
 | Lighthouse | not run: it is not installed here, and nothing may be fetched; CI runs it on `/` and `/sign-in` |
 
