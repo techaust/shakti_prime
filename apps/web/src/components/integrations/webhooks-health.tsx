@@ -136,7 +136,7 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
         empty={null}
       />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="integrations-webhooks-failed" className="text-h4">
+        <h3 id="integrations-webhooks-failed" className="font-medium">
           {t('webhooks.failedHeading')}
         </h3>
         <span data-dynamic className="text-text-muted">

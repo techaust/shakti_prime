@@ -840,6 +840,20 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrder) }),
   },
   'app.order_loan_gate(uuid)': { of: 'J2' },
+  'app.package_labels_due(text,timestamp with time zone,integer)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it answers where a company’s package labels past their days are kept',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 0: sql`'matrix'`, 2: sql`50` }),
+  },
+  'app.package_labels_gone(smallint,uuid[],timestamp with time zone)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it writes that a company’s package labels are deleted',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.labelSheet)}]` }),
+  },
   'app.privacy_export_records(smallint,uuid,uuid)': {
     of: 'DP1',
     control: { by: 'system:workers' },

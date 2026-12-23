@@ -175,6 +175,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `retention.projectYears` | 8 |
 | `retention.agentTraceDays` | 30 |
 | `retention.chiefBriefingDays` | 90 |
+| `retention.packageLabelDays` | 30 |
 | `privacy.requestDueDays` | 30 |
 | `privacy.exportExpiryDays` | 7 |
 | `privacy.incidentBoardHours` | 72 |

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which record a customer's papers and projects belong to |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 10 (lanes 570 and 587), Opus 5.6 at high |
-| State | built and reviewed twice, the fix round done (seat 5, lane 630) |
-| Next step | prep: take `main`, renumber the two migrations, merge with `fu-sales-truth`, then the whole suite and the journeys on a fresh database |
+| State | built, reviewed twice, corrected and checked; in the merge queue (its migrations are 0450 and 0451 there) |
+| Next step | none; `fix/fu-erase-own` stands on it |
 
 ## Brief
 The drafts of the visual build read that `app.merge_customers()` moves neither the documents nor the projects of the customer that is joined into another. It was read, not run. Read the C5 and D1 run files, ADR 0008 and the function's latest text first. **Needs:** nothing unmerged.
