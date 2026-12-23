@@ -12130,7 +12130,7 @@
       },
       "quote_to_order": {
         "title": "Quotes to orders",
-        "line": "Quotes made in the period that went to the customer (drafts and replaced quotes left out), those accepted, and the orders confirmed from them."
+        "line": "Quotes sent to customers in the period (replaced quotes left out), those accepted, and the orders confirmed from them."
       },
       "fulfilment": {
         "title": "Time to deliver orders",
@@ -12183,6 +12183,7 @@
     "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
     "empty": "Nothing to show for this period.",
     "projectsStarted": "Projects started in the period: {count}",
+    "quotesWithoutSentTime": "{count, plural, one {At least {shown} quote made in the period was sent before sending dates were kept, so it is not counted here.} other {At least {shown} quotes made in the period were sent before sending dates were kept, so they are not counted here.}} Quotes from that time that have since expired or been withdrawn may have been sent too, and are not in this number.",
     "totals": "All",
     "totalOf": "{column}, all",
     "caption": {
