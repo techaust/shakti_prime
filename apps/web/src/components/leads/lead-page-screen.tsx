@@ -16,13 +16,7 @@ import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { leadHeader, useLeadQuestions } from './lead-actions';
 import { LeadBody } from './lead-body';
-
-/** "Bagru, Farmer Pumps, Shakti Supreme": the place, the work and the company under the name. */
-export function leadPlace(lead: { village: string | null; pipelineName: string }, company: string) {
-  return [lead.village, lead.pipelineName, company]
-    .filter((part) => part !== null && part !== '')
-    .join(', ');
-}
+import { leadPlace } from './lead-place';
 
 /**
  * A lead's own page (`/leads/[entityId]/[opportunityId]`, docs/runs/phase7/vs-leads.md, point 1):
@@ -102,12 +96,16 @@ export function LeadPageScreen({
         lead,
         call,
         keys: keys.on,
-        quoting,
-        onQuote: () => {
-          setQuoting(true);
+        quote: {
+          making: quoting,
+          onMake: () => {
+            setQuoting(true);
+          },
         },
-        onMessages: () => {
-          onTab('messages');
+        messages: {
+          onSelect: () => {
+            onTab('messages');
+          },
         },
         ask: questions.ask,
         moreRef: questions.moreRef,

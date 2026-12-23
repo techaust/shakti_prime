@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { customerHref } from '../../screens/customers';
 import { formatRupees } from '../../screens/format';
 import { QUOTE_STATE_TONE, quoteHref } from '../../screens/quotes';
+import { Happened } from '../calling/happened';
 import { NearTime } from '../calling/near-time';
 import { useSizeWords } from './lead-band';
 
@@ -117,5 +118,56 @@ export function LeadFacts({ lead }: { lead: LeadPageDto }) {
       </Section>
       <Quotes lead={lead} />
     </>
+  );
+}
+
+/** Calling's side: whom one is about to speak to. */
+export function AboutLead({ lead }: { lead: LeadPageDto }) {
+  const t = useTranslations('leadPage.side');
+  const languages = useTranslations('leads.language');
+  return (
+    <Section title={t('about')}>
+      <Facts
+        items={[
+          { id: 'speaks', label: t('speaks'), value: languages(lead.language) },
+          { id: 'source', label: t('source'), value: lead.source ?? t('sourceUnknown') },
+          { id: 'since', label: t('since'), value: <NearTime value={lead.createdAt} /> },
+          ...(lead.attempts > 0
+            ? [
+                {
+                  id: 'tries',
+                  label: t('tries'),
+                  value: t('triesOf', { count: lead.attempts, max: lead.maxAttempts }),
+                  numeric: true,
+                },
+              ]
+            : []),
+          {
+            id: 'score',
+            label: t('score'),
+            value: t('scoreOf', { score: lead.score }),
+            numeric: true,
+          },
+        ]}
+      />
+    </Section>
+  );
+}
+
+/** The last things that happened on the lead, a call with its recording, and the way to the rest. */
+export function LastThings({ lead }: { lead: LeadPageDto }) {
+  const t = useTranslations('leadPage.side');
+  const last = lead.recentActivity.slice(0, 3);
+  return (
+    <Section
+      title={t('lastContact')}
+      link={<Link href={customerHref(lead.accountId, lead.entityId)}>{t('everything')}</Link>}
+    >
+      {last.length === 0 ? (
+        <p className="text-text-muted">{t('noContact')}</p>
+      ) : (
+        <Happened label={t('lastContact')} items={last} />
+      )}
+    </Section>
   );
 }

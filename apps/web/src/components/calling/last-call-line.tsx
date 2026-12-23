@@ -57,39 +57,41 @@ export function LastCallLine({
   const onWay = sending.at(-1)?.input;
   // With nothing to say it stays on the page, for a screen reader, and takes no room.
   const quiet =
-    logging.unsaved.length === 0 && press === undefined && onWay === undefined && last === undefined;
+    logging.unsaved.length === 0 &&
+    press === undefined &&
+    onWay === undefined &&
+    last === undefined;
   return (
     <div className={quiet ? 'absolute' : 'flex flex-col gap-2'}>
       {logging.unsaved.map((call) => (
-        <div key={call.opportunityId} role="alert">
-          <NoticeBand
-            tone="failed"
-            title={unsaved(neverAnswered(call.failure) ? 'unsure' : 'refused', {
-              name: call.customerName,
-            })}
-            detail={unsaved(neverAnswered(call.failure) ? 'unsureDetail' : 'refusedDetail')}
-            action={
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    onOpen(call);
-                  }}
-                >
-                  {unsaved('open')}
-                </Button>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    logging.settled(call.opportunityId);
-                  }}
-                >
-                  {common('close')}
-                </Button>
-              </div>
-            }
-          />
-        </div>
+        <NoticeBand
+          key={call.opportunityId}
+          tone="failed"
+          title={unsaved(neverAnswered(call.failure) ? 'unsure' : 'refused', {
+            name: call.customerName,
+          })}
+          detail={unsaved(neverAnswered(call.failure) ? 'unsureDetail' : 'refusedDetail')}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  onOpen(call);
+                }}
+              >
+                {unsaved('open')}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  logging.settled(call.opportunityId);
+                }}
+              >
+                {common('close')}
+              </Button>
+            </div>
+          }
+        />
       ))}
       {/* One notice from press to press, so that its clock stands still under a resting pointer. */}
       <HeldNotice
@@ -115,9 +117,7 @@ export function LastCallLine({
         </div>
       ) : null}
       {press === undefined && onWay === undefined && last !== undefined ? (
-        <div role="status">
-          <NoticeBand tone="done" title={last.customerName} detail={words(last.result)} />
-        </div>
+        <NoticeBand tone="done" title={last.customerName} detail={words(last.result)} />
       ) : null}
     </div>
   );

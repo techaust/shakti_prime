@@ -95,7 +95,16 @@ export function LeadBand({ lead }: { lead: LeadPageDto }) {
         at === undefined ? undefined : t.rich('came', at),
       );
     case 'callback_due':
-      return band('you', t('callbackDue'), at === undefined ? undefined : t.rich('wasSet', at));
+      return lead.attempts > 0
+        ? band(
+            'you',
+            t('retryDue'),
+            <>
+              {t('tried', { count: lead.attempts, max: lead.maxAttempts })}{' '}
+              {at === undefined ? null : t.rich('wasSet', at)}
+            </>,
+          )
+        : band('you', t('callbackDue'), at === undefined ? undefined : t.rich('wasSet', at));
     case 'call_set':
       return band('others', t('callSet'), at === undefined ? undefined : t.rich('setFor', at));
     case 'follow_up':
@@ -131,7 +140,9 @@ export function LeadBand({ lead }: { lead: LeadPageDto }) {
       return band(
         'you',
         t('quoteEnds'),
-        at === undefined ? undefined : t.rich('quoteUntil', { ...at, number: quote?.quoteNo ?? '' }),
+        at === undefined
+          ? undefined
+          : t.rich('quoteUntil', { ...at, number: quote?.quoteNo ?? '' }),
       );
     case 'order_held':
       return band(

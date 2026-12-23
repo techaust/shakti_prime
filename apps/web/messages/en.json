@@ -7172,46 +7172,23 @@
   },
   "calling": {
     "title": "Calling",
-    "intro": "Your leads to call, the most urgent first. Press N for the next lead, 1 to 9 for how the call went, D for the number and / to search.",
-    "teamIntro": "How each caller on your team is doing with their queue today.",
-    "myQueue": "My queue",
-    "myTeam": "My team",
-    "viewing": "{name}'s queue",
-    "backToTeam": "Back to my team",
-    "viewLabel": "Queues",
+    "teamIntro": "Your team's calls today. The person who is most behind comes first.",
+    "backToTeam": "Calling team",
     "queue": {
-      "title": "Queue",
-      "count": "{count, plural, =0 {No leads to call} one {# lead to call} other {# leads to call}}",
-      "empty": "No calls due right now. New leads appear here as they come in.",
-      "asOf": "As of <time>{when}</time>",
-      "refresh": "Refresh"
-    },
-    "reason": {
-      "call_due": "Call back due",
-      "nurture_due": "Follow-up call due",
-      "first_call_late": "First call is late",
-      "not_called": "Not called yet",
-      "to_call": "Ready to call"
+      "count": "{count, plural, =0 {No calls to make} one {# call to make} other {# calls to make}}",
+      "countOf": "{name}: {count, plural, =0 {no calls to make} one {# call to make} other {# calls to make}}",
+      "fold": "{count, plural, =0 {No calls to make} one {# call to make} other {# calls to make}}, next {name}",
+      "views": "Which calls",
+      "now": "Now {count}",
+      "later": "Later today {count}",
+      "more": "Show more leads",
+      "empty": "No calls are due right now. New leads come here as they arrive.",
+      "noneLater": "No calls are set for later today."
     },
     "tries": "{count, plural, one {# try without an answer} other {# tries without an answer}}",
     "doNotCall": "Do not call",
-    "score": "Score {score}",
     "lead": {
-      "empty": "Choose a lead from the queue, or press N.",
-      "stage": "{pipeline}, {stage}",
-      "phoneEnding": "Phone ending {last4}",
-      "noPhone": "No phone number recorded",
-      "showNumber": "Show number",
-      "numberLabel": "Number to dial",
-      "closed": "This lead is closed. Calls can no longer be saved on it.",
-      "cannotLog": "You can see this lead, but calls on it are saved by its caller.",
-      "consentWithdrawn": "This customer has asked not to be called. Do not call them.",
-      "nextCallback": "Next call back:",
-      "nextNurture": "Next follow-up call:",
-      "noNextCall": "No call is set for later.",
-      "tries": "Tries without an answer: {count} of {max}",
-      "openCustomer": "Open customer",
-      "nextLead": "Next lead"
+      "numberLabel": "Number to dial"
     },
     "outcomes": {
       "title": "How did the call go?",
@@ -7220,25 +7197,19 @@
       "useKeys": "Use the number keys",
       "pressAgain": "The marked outcome is the one that was not saved."
     },
-    "script": {
-      "title": "Call script",
-      "none": "There is no call script for {segment} customers in {language} yet. Your sales head will add it."
-    },
     "checklist": {
-      "title": "Needed before the lead moves on",
-      "none": "This stage needs nothing more before the lead moves on.",
+      "title": "Needed before a converter takes over",
       "met": "Done",
-      "missing": "Missing"
-    },
-    "activity": {
-      "title": "Recent activity",
-      "empty": "Nothing recorded yet."
+      "missing": "Missing",
+      "add": "Add"
     },
     "search": {
       "label": "Find a lead",
-      "helper": "Name, village or the last digits of the phone number.",
+      "helper": "Name, village or the end of the phone number.",
       "none": "No lead matches. Check the spelling or try fewer letters.",
-      "results": "Leads found"
+      "results": "Leads found",
+      "find": "Find",
+      "tooShort": "Write two letters or more."
     },
     "dialog": {
       "callbackTitle": "When should we call back?",
@@ -7266,22 +7237,29 @@
       "open": "Open the lead"
     },
     "team": {
-      "caption": "Team queues",
+      "caption": "Your team's calls",
       "caller": "Caller",
-      "company": "Company",
-      "waiting": "Leads to call",
-      "due": "Calls due",
-      "late": "First calls late",
+      "behind": "Behind",
+      "toCall": "To call",
       "callsToday": "Calls today",
-      "openQueue": "Open queue",
-      "openQueueFor": "Open queue of {name}",
-      "empty": "Nobody on your team saves calls yet."
+      "ofTarget": "{made} of {target}",
+      "targetMet": "Today's target is met",
+      "onTime": "On time",
+      "away": "Away",
+      "firstLate": "{count, plural, one {# first call late} other {# first calls late}}",
+      "callsDue": "{count, plural, one {# call due} other {# calls due}}",
+      "oldest": "Oldest since",
+      "nobody": "{count, plural, one {# lead has nobody} other {# leads have nobody}}",
+      "oldestCame": "The oldest came in",
+      "giveOut": "Give them out",
+      "openName": "Open a name to see that person's calls.",
+      "emptyTitle": "Nobody makes calls yet",
+      "empty": "People of your team show here once they can save calls on leads."
     },
     "keys": {
       "next": "N",
       "dial": "D",
-      "search": "/",
-      "callFromScreen": "C"
+      "search": "/"
     },
     "plan": {
       "loading": "Checking the calling rules.",
@@ -7366,6 +7344,29 @@
       "hint": "The clock stands still while you are here.",
       "undo": "Undo",
       "sending": "Saving the call with {name}."
+    },
+    "myCalls": "My calls",
+    "skip": "Skip for now",
+    "askSummary": "Ask for a short summary",
+    "stopCalls": "Customer asked for no more calls",
+    "group": {
+      "asked": "Asked us to call back",
+      "again": "Did not answer before",
+      "followUp": "Time to follow up",
+      "new": "New, not called yet",
+      "ready": "Ready to call"
+    },
+    "wants": {
+      "farmer_pumps": "farmer pump",
+      "residential_rooftop": "home rooftop",
+      "commercial_epc": "commercial solar",
+      "dealer_wholesale": "dealer"
+    },
+    "done": {
+      "title": "Every call is made",
+      "later": "{count, plural, one {# call is set for later today.} other {# calls are set for later today.}}",
+      "nothing": "New leads come here as they arrive.",
+      "openLater": "See later today"
     }
   },
   "duplicates": {
@@ -8977,80 +8978,36 @@
   },
   "converting": {
     "title": "Converting",
-    "intro": "Your leads by stage, what to do next, and the calls, sizing and quote of the lead you open. Press / to find a lead, J and K to move, ? to see every key.",
     "pageTitle": "Converting",
     "myLeads": "My leads",
-    "myTeam": "My team",
-    "viewLabel": "Leads shown",
-    "viewing": "{name}'s leads",
-    "backToTeam": "Back to my team",
-    "teamIntro": "Choose a person of your team to see their leads and what they should do next.",
-    "teamCaption": "People of your team",
-    "teamEmpty": "Nobody on your team takes calls on leads yet.",
-    "teamOpen": "Open {name}'s leads",
-    "teamWaiting": "{count, plural, =0 {No leads waiting to be called} one {# lead waiting to be called} other {# leads waiting to be called}}",
+    "backToTeam": "Converting team",
+    "teamIntro": "Your team's leads after the first calls. The person who is most behind comes first.",
     "board": {
-      "title": "Your leads",
-      "count": "{count, plural, =0 {No open leads} one {# open lead} other {# open leads}}",
-      "asOf": "As of <time>{when}</time>",
-      "refresh": "Refresh",
-      "empty": "No leads are with you right now. Qualified leads are given to you as they come in.",
+      "stage": "{name} {count}",
+      "empty": "No leads are with you right now. Qualified leads come to you as they are given out.",
       "truncated": "Showing the 200 leads that changed most recently.",
-      "notSized": "Not sized",
-      "callDue": "Call back due",
-      "orderHeld": "Order held",
-      "open": "Open"
-    },
-    "size": {
-      "hp": "{hp} HP",
-      "kwp": "{kwp} kWp"
+      "orderHeld": "order held for credit",
+      "quoteIs": "quote {number}: {state}"
     },
     "next": {
-      "title": "What to do next",
       "empty": "Nothing needs you right now.",
+      "emptyAll": "Nothing needs you right now, so these are all the leads.",
       "rule": {
-        "callback_due": "Call back due",
+        "callback_due": "Call back",
         "quote_expiring": "Quote runs out",
-        "order_held": "Order held for credit since",
+        "order_held": "Order held for credit",
         "quote_ready": "Ready for a quote",
-        "sizing_missing": "Sizing needed before a quote"
+        "sizing_missing": "Needs a size first"
       }
     },
     "lead": {
-      "empty": "Choose a lead from the board, or press N for the first thing to do.",
-      "parts": "Parts of this lead",
-      "summary": "Where this lead stands",
-      "stage": "Stage",
-      "nextCall": "Next call back",
-      "noNextCall": "None set",
-      "sizing": "Sizing",
-      "quote": "Quote",
-      "order": "Order",
-      "noQuote": "No quote yet",
-      "quoteLine": "{number}, {state}, valid until <time>{when}</time>",
-      "orderHeld": "{number} is held for credit",
-      "sizingNone": "Not sized yet",
-      "sizingStale": "Needs sizing again",
-      "openCustomer": "Open customer",
-      "loading": "Loading this lead"
-    },
-    "panel": {
-      "calls": "Calls",
-      "sizing": "Sizing",
-      "quote": "Quote",
-      "order": "Order"
+      "empty": "Choose a lead from the list."
     },
     "quote": {
       "loading": "Loading the quote form",
       "made": "Quote {number} is made.",
       "open": "Open quote",
-      "another": "Make another",
-      "cannot": "You can see this lead but quotes on it are made by its owner."
-    },
-    "order": {
-      "held": "The credit check is holding order {number} for {amount}. An Executive can release it.",
-      "open": "Open order",
-      "heldSince": "Held since <time>{when}</time>"
+      "another": "Make another"
     },
     "keys": {
       "title": "Keyboard shortcuts",
@@ -9071,14 +9028,46 @@
         "move": "Move down and up the leads",
         "enter": "Open the lead you are on",
         "next": "Open the first thing to do",
-        "log": "Log a call",
-        "callback": "Set a callback",
-        "sizing": "Open the sizing",
-        "quote": "Open the quote",
-        "dial": "Show the number to dial",
+        "log": "Go to the call outcomes",
+        "callback": "Set a call back",
+        "sizing": "Open the size",
+        "quote": "Make a quote",
+        "dial": "Call",
         "outcome": "Save the call with that outcome",
         "help": "Show or hide this list"
       }
+    },
+    "queue": {
+      "count": "{count, plural, =0 {Nothing to do} one {# thing to do} other {# things to do}}",
+      "countOf": "{name}: {count, plural, =0 {nothing to do} one {# thing to do} other {# things to do}}",
+      "fold": "{count, plural, =0 {Nothing to do} one {# thing to do} other {# things to do}}, next {name}",
+      "views": "Which leads",
+      "todo": "To do {count}",
+      "all": "All {count}"
+    },
+    "none": {
+      "title": "No leads yet",
+      "message": "Qualified leads come here as they are given out.",
+      "closedTitle": "Nothing is open"
+    },
+    "team": {
+      "caption": "Your team's leads",
+      "converter": "Converter",
+      "behind": "Behind",
+      "quotesEnding": "Quotes that run out this week",
+      "holds": "Leads they hold",
+      "ofLimit": "{held} of {limit}",
+      "over": "{count} over the limit",
+      "onTime": "On time",
+      "away": "Away",
+      "awayNote": "New leads go to the others",
+      "late": "{count, plural, one {# call back late} other {# call backs late}}",
+      "held": "{count, plural, one {# order held} other {# orders held}}",
+      "unsized": "{count, plural, one {# lead needs a size} other {# leads need a size}}",
+      "dueSince": "The oldest call back was due",
+      "note": "Open a name to see that person's leads. The most leads a person takes is set in Settings, under Who takes leads.",
+      "emptyTitle": "No converters yet",
+      "empty": "A person shows here once Settings, Who takes leads, says they convert leads."
     }
   },
   "leadPage": {
@@ -9148,7 +9137,9 @@
       "orderHeld": "The order is held for credit",
       "orderHeldDetail": "Order {number} for {amount}. An Executive can release it.",
       "heldSince": "Held since <time>{when}</time>.",
-      "openOrder": "Open order"
+      "openOrder": "Open order",
+      "retryDue": "The next try is due",
+      "tried": "Nobody answered {count, plural, one {# time} other {# times}}, of {max} tries."
     },
     "gap": {
       "size_missing": "Enter what was measured under Size.",
@@ -9178,13 +9169,27 @@
       "lastContact": "Last contact",
       "noContact": "Nobody has been in touch yet.",
       "wrote": "The customer wrote to us",
-      "everything": "Everything so far"
+      "everything": "Everything so far",
+      "about": "About the customer",
+      "since": "Lead since",
+      "tries": "Tries without an answer",
+      "triesOf": "{count} of {max}"
     },
     "calls": {
       "title": "Calls so far",
       "none": "No call has been made yet.",
       "newest": "The newest {shown} of {total}",
       "earlier": "The calls were a while ago. Everything so far shows them."
+    },
+    "stopCalls": {
+      "title": "Stop calls to {name}?",
+      "reading": "Looking up what the customer agreed to.",
+      "detail": "Nobody calls {name} again, about any lead. Other messages are not changed.",
+      "none": "No agreement to calls is on record for {name}, so there is none to end. Close this lead as lost and we stop calling about it.",
+      "confirm": "Stop the calls",
+      "lose": "Close as lost",
+      "keep": "Keep calling",
+      "done": "Nobody calls {name} any more."
     }
   },
   "signal": {

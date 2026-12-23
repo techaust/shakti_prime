@@ -76,7 +76,9 @@ function MayCall({ call }: { call: LeadCall }) {
       <PartFailure failure={plan.failure} onRetry={plan.reload} />
     );
   }
-  const reasons = plan.plan.refusals.map((reason) => <li key={reason}>{t(`refusal.${reason}`)}</li>);
+  const reasons = plan.plan.refusals.map((reason) => (
+    <li key={reason}>{t(`refusal.${reason}`)}</li>
+  ));
   if (way === 'none') {
     return (
       <NoticeBand
@@ -207,19 +209,17 @@ export function CallArea({ call }: { call: LeadCall }) {
         </>
       ) : null}
       {dialling.refusals.length === 0 ? null : (
-        <div role="alert">
-          <NoticeBand
-            tone="failed"
-            title={t('refused')}
-            detail={
-              <ul className="flex flex-col gap-1">
-                {dialling.refusals.map((reason) => (
-                  <li key={reason}>{refusalT(reason)}</li>
-                ))}
-              </ul>
-            }
-          />
-        </div>
+        <NoticeBand
+          tone="failed"
+          title={t('refused')}
+          detail={
+            <ul className="flex flex-col gap-1">
+              {dialling.refusals.map((reason) => (
+                <li key={reason}>{refusalT(reason)}</li>
+              ))}
+            </ul>
+          }
+        />
       )}
       <PartFailure failure={logging.dial.failure ?? dialling.failure} />
     </section>

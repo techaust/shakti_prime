@@ -90,22 +90,20 @@ export function SignalPlace({ children }: { children: ReactNode }) {
   return (
     <SignalContext value={signal}>
       {online && parts.size === 0 ? null : (
-        <div role="alert">
-          <NoticeBand
-            tone="failed"
-            title={t('title')}
-            detail={t('detail')}
-            {...(online && missing
-              ? {
-                  action: (
-                    <Button variant="secondary" onClick={again}>
-                      {t('retry')}
-                    </Button>
-                  ),
-                }
-              : {})}
-          />
-        </div>
+        <NoticeBand
+          tone="failed"
+          title={t('title')}
+          detail={t('detail')}
+          {...(online && missing
+            ? {
+                action: (
+                  <Button variant="secondary" onClick={again}>
+                    {t('retry')}
+                  </Button>
+                ),
+              }
+            : {})}
+        />
       )}
       {children}
     </SignalContext>

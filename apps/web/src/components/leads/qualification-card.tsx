@@ -15,7 +15,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { leadQualification, setLeadQualification } from '../../actions/lead-sources';
 import { LEAD_QUALIFICATION_FACTS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
@@ -35,15 +35,20 @@ export function QualificationCard({
   entityId,
   opportunityId,
   canWrite,
+  startAt,
+  onSaved,
 }: {
   entityId: number;
   opportunityId: string;
   canWrite: boolean;
+  /** Opens the form at this fact, for a person who came to add it. */
+  startAt?: LeadQualificationFact;
+  onSaved?: () => void;
 }) {
   const t = useTranslations('qualification');
   const { load, failure: readFailure } = useQuery<LeadQualificationDto>();
   const [facts, setFacts] = useState<LeadQualificationDto | undefined>();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startAt !== undefined && canWrite);
   const headingId = useId();
 
   useEffect(() => {
@@ -77,9 +82,11 @@ export function QualificationCard({
       ) : editing ? (
         <QualificationForm
           facts={facts}
+          {...(startAt === undefined ? {} : { startAt })}
           onSaved={(saved) => {
             setFacts(saved);
             setEditing(false);
+            onSaved?.();
           }}
           onCancel={() => {
             setEditing(false);
@@ -129,10 +136,12 @@ const NUMBER_LIMITS: Record<
 
 function QualificationForm({
   facts,
+  startAt,
   onSaved,
   onCancel,
 }: {
   facts: LeadQualificationDto;
+  startAt?: LeadQualificationFact;
   onSaved: (saved: LeadQualificationDto) => void;
   onCancel: () => void;
 }) {
@@ -144,6 +153,12 @@ function QualificationForm({
     LEAD_QUALIFICATION_FACTS.map((f) => `facts.${f}`),
   );
   const id = useId();
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (startAt !== undefined) {
+      form.current?.querySelector<HTMLInputElement>(`[name="${startAt}"]`)?.focus();
+    }
+  }, [startAt]);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -159,7 +174,7 @@ function QualificationForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         {LEAD_QUALIFICATION_FACTS.map((fact) => {
           const value = facts[fact];
@@ -217,6 +232,8 @@ export function QualificationDialog({
   closeLabel,
   returnFocusTo,
   onClose,
+  startAt,
+  onSaved,
 }: {
   entityId: number;
   opportunityId: string;
@@ -225,6 +242,8 @@ export function QualificationDialog({
   closeLabel: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
+  startAt?: LeadQualificationFact;
+  onSaved?: () => void;
 }) {
   const t = useTranslations('qualification');
   return (
@@ -239,7 +258,13 @@ export function QualificationDialog({
           <DialogTitle>{t('dialogTitle', { name })}</DialogTitle>
           <DialogDescription>{t('dialogIntro')}</DialogDescription>
         </DialogHeader>
-        <QualificationCard entityId={entityId} opportunityId={opportunityId} canWrite={canWrite} />
+        <QualificationCard
+          entityId={entityId}
+          opportunityId={opportunityId}
+          canWrite={canWrite}
+          {...(startAt === undefined ? {} : { startAt })}
+          {...(onSaved === undefined ? {} : { onSaved })}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -97,3 +97,46 @@ export function defaultCallbackLocal(now: Date): string {
 export function callerQueueHref(callerId: string, entityId: number): Route {
   return `/calling?caller=${callerId}&company=${String(entityId)}` as Route;
 }
+
+/** Why a lead is in the queue, as its rows are put together. */
+export const QUEUE_GROUPS = ['asked', 'again', 'followUp', 'new', 'ready'] as const;
+export type QueueGroupKey = (typeof QUEUE_GROUPS)[number];
+
+/**
+ * The group of one lead. A retry is a call that is due too, so the tries without an answer tell it
+ * from a call back the customer asked for.
+ */
+export function queueGroupOf(item: Pick<CallQueueItemDto, 'reason' | 'attempts'>): QueueGroupKey {
+  switch (item.reason) {
+    case 'call_due':
+      return item.attempts > 0 ? 'again' : 'asked';
+    case 'nurture_due':
+      return 'followUp';
+    case 'first_call_late':
+    case 'not_called':
+      return 'new';
+    case 'to_call':
+      return 'ready';
+  }
+}
+
+/**
+ * The queue's leads by group. The groups stand in the order the queue ranks what they hold (PRD
+ * TEL-01: calls that are due before new leads), and each keeps the queue's order.
+ */
+export function queueGroups(
+  items: readonly CallQueueItemDto[],
+): { key: QueueGroupKey; items: CallQueueItemDto[] }[] {
+  return QUEUE_GROUPS.map((key) => ({
+    key,
+    items: items.filter((item) => queueGroupOf(item) === key),
+  })).filter((group) => group.items.length > 0);
+}
+
+/** The queue's leads as the page lists them, which is the order they are called in. */
+export function inShownOrder(items: readonly CallQueueItemDto[]): CallQueueItemDto[] {
+  return queueGroups(items).flatMap((group) => group.items);
+}
+
+/** The calling page as the address opens it: a team lead's own calls, their team first without it. */
+export const MY_CALLS_HREF = '/calling?view=mine' as Route;

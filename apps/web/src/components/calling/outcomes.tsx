@@ -53,7 +53,7 @@ function NotSaved({ failure }: { failure: CommandFailure }) {
   const lost = neverAnswered(failure);
   const key = failure.error as ErrorKey;
   return (
-    <div ref={box} tabIndex={-1} role="alert" className="scroll-my-20 rounded-lg outline-offset-2">
+    <div ref={box} tabIndex={-1} className="scroll-my-20 rounded-lg outline-offset-2">
       <NoticeBand
         tone="failed"
         title={t(lost ? 'unsure' : 'title')}

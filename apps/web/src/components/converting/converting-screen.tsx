@@ -3,32 +3,51 @@
 import type {
   ConvertingBoardDto,
   ConvertingLeadDto,
-  ConvertingPanel,
-  LeadSearchHitDto,
+  LeadPageDto,
+  NextActionDto,
 } from '@shakti/contracts';
+import { EmptyState } from '@shakti/ui';
+import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadConvertingBoard } from '../../actions/converting';
 import { isTypingTarget, outcomeForKey } from '../../screens/calling';
 import {
   boardInput,
   convertingShortcut,
+  groupByRule,
+  groupByStage,
   leadKey,
   movedIndex,
-  groupByStage,
+  tabOfAction,
 } from '../../screens/converting';
-import { Search, UnsavedCalls } from '../calling/calling-parts';
-import { useCallLogging } from '../calling/use-call-logging';
+import { useCopilot } from '../../screens/copilot/copilot-panel';
+import type { LeadPageTab } from '../../screens/lead-page';
+import { callableOf } from '../calling/callable-lead';
+import { LastCallLine } from '../calling/last-call-line';
+import { ShortTime } from '../calling/near-time';
+import { LeadSearch, QueueFrame, QueueGroup, QueueRow } from '../calling/queue-parts';
+import { PartFailure, SignalPlace } from '../calling/signal';
+import { useLeadCall } from '../calling/use-lead-call';
+import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
-import { FailureMessage } from '../screens/failure';
+import { leadHeader, useLeadQuestions } from '../leads/lead-actions';
+import { useSizeWords } from '../leads/lead-band';
+import { LeadBody } from '../leads/lead-body';
+import { leadPlace } from '../leads/lead-place';
 import { useQuery } from '../screens/use-command';
+import { Page } from '../shell/page';
+import type { PageBack } from '../shell/page-header-parts';
 import { KeysHelp } from './keys-help';
-import { NextActions, StageBoard } from './lead-board';
-import { LeadWorkspace, NoLead } from './lead-workspace';
+
+/** How often the list is read again while the page is in sight. */
+const BOARD_READ_MS = 60_000;
+
+type View = 'todo' | 'all';
 
 /**
  * Runs `focus` on the first element matching `selector` inside `root` as soon as one exists: a
- * panel that loads its form after it opens (sizing, the quote) has none at first. Gives up after
+ * part that loads its form after it opens (sizing, the quote) has none at first. Gives up after
  * two seconds.
  */
 function focusSoon(root: HTMLElement | null, selector: string): void {
@@ -41,97 +60,180 @@ function focusSoon(root: HTMLElement | null, selector: string): void {
   window.requestAnimationFrame(attempt);
 }
 
+/** Where a lead stands, in the line under its name. */
+function useLeadLine(): (lead: ConvertingLeadDto) => string {
+  const t = useTranslations('converting.board');
+  const states = useTranslations('quotes.state');
+  const sizeWords = useSizeWords();
+  return (lead) => {
+    const size = sizeWords(lead.size);
+    const quote = lead.quote;
+    return [
+      lead.village,
+      size ?? lead.pipelineName,
+      lead.heldOrder !== null
+        ? t('orderHeld')
+        : quote === null
+          ? undefined
+          : t('quoteIs', { number: quote.quoteNo, state: states(quote.state) }),
+    ]
+      .filter((part) => part !== undefined && part !== null)
+      .join(', ');
+  };
+}
+
 /**
- * The Lead Converter workspace (PRD TEL-03, docs/08-design-system.md §6, Caller workspace): the converter's leads by
- * stage and the rules' list of what to do next on one side, the open lead on the other with its
- * calls, sizing, quote and any held order, worked from the keyboard (`convertingShortcut`). Every
- * change a person makes goes through the command of its own screen (`calls.log`, `crm.sizing.record`,
- * `sales.quote.create`); the board and the list are then read again.
+ * Converting (PRD TEL-03, docs/08-design-system.md §6, Caller workspace; docs/runs/phase7/vs-leads.md,
+ * point 6): what the rules say to do next and the converter's leads by stage on one side, the open
+ * lead on the other with its size, calls, chats and quote, worked from the keyboard
+ * (`convertingShortcut`). It opens on the first thing to do. After a call is saved the same lead
+ * stays open: a converter goes on to the size and the quote.
  */
 export function ConvertingScreen({
   initialBoard,
+  initialLead,
+  companies,
   ownerId,
+  ownerName,
   entityId,
-  canWrite,
+  back,
 }: {
   initialBoard: ConvertingBoardDto;
-  /** A person of the caller's team whose leads a team lead is viewing; absent for the caller's own. */
+  initialLead: LeadPageDto | null;
+  /** The names of the reader's companies. */
+  companies: Record<number, string>;
+  /** A person of the team whose leads a team lead is viewing; absent for the reader's own. */
   ownerId?: string;
+  ownerName?: string;
   /** The company the page was opened on (`?company=`), kept when the board is read again. */
   entityId?: number;
-  /** The caller holds `crm.lead.write`, so the sizing form is offered. */
-  canWrite: boolean;
+  back?: PageBack;
 }) {
   const t = useTranslations('converting');
+  const actions = useTranslations('leadPage.actions');
+  const nav = useTranslations('nav');
   const [board, setBoard] = useState(initialBoard);
-  const [panel, setPanel] = useState<ConvertingPanel>('calls');
+  const [view, setView] = useState<View>(initialBoard.actions.length === 0 ? 'all' : 'todo');
+  const [tab, setTab] = useState<LeadPageTab>(() => tabOfAction(initialBoard.actions[0]));
+  const [quoting, setQuoting] = useState(false);
   const [help, setHelp] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const keys = useNumberKeys();
+  const lineOf = useLeadLine();
 
-  const boardQuery = useQuery<ConvertingBoardDto>();
-  const { lead, leaving, open, reread, headingRef, pending, failure } = useOpenLead(null);
+  const { load: loadBoard, failure: boardFailure } = useQuery<ConvertingBoardDto>();
+  const { lead, leaving, open, close, reread, headingRef, pending, failure } =
+    useOpenLead(initialLead);
 
   const refreshBoard = useCallback(() => {
-    boardQuery.load(() => loadConvertingBoard(boardInput({ ownerId, entityId })), setBoard);
-  }, [boardQuery, ownerId, entityId]);
+    loadBoard(() => loadConvertingBoard(boardInput({ ownerId, entityId })), setBoard);
+  }, [loadBoard, ownerId, entityId]);
+  useEffect(() => {
+    const read = () => {
+      if (document.visibilityState === 'visible') refreshBoard();
+    };
+    const timer = window.setInterval(read, BOARD_READ_MS);
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', read);
+    };
+  }, [refreshBoard]);
 
   const openLead = useCallback(
-    (ref: { entityId: number; opportunityId: string }, to: ConvertingPanel = 'calls') => {
+    (ref: { entityId: number; opportunityId: string }, to: LeadPageTab = 'size') => {
       open(ref, () => {
-        setPanel(to);
+        setTab(to);
+        setQuoting(false);
       });
     },
     [open],
   );
 
-  // A call saved, a sizing saved or a quote made: the lead and the board are read again, and the
-  // list changes with them.
+  // A call saved, a size saved or a quote made: the lead and the board are read again.
   const changed = useCallback(() => {
     refreshBoard();
     reread();
   }, [refreshBoard, reread]);
 
-  const calling = useCallLogging(lead, leaving, changed);
-  const { pick, showNumber, picked } = calling;
+  const callable = useMemo(() => (lead === null ? null : callableOf(lead)), [lead]);
+  const call = useLeadCall(callable, leaving, { onSaved: changed });
+  const { logging, press } = call;
+  const { pick, picked } = logging;
+  const copilot = useCopilot(lead?.can.log === true ? callable : null);
+  const questions = useLeadQuestions(lead, (question) => {
+    if (question === 'give' || question === 'lose' || question === 'later') {
+      const next = board.actions.find((a) => a.opportunityId !== lead?.opportunityId);
+      if (next === undefined) close();
+      else openLead(next, tabOfAction(next));
+      refreshBoard();
+    } else changed();
+  });
 
-  const facts: ConvertingLeadDto | undefined =
-    lead === null ? undefined : board.leads.find((l) => l.opportunityId === lead.opportunityId);
-
-  // The leads in the order the board shows them, for J and K.
-  const ordered = groupByStage(board.leads).flatMap((g) => g.leads);
+  const openId = lead?.opportunityId;
+  const rules = groupByRule(board.actions);
+  const stages = groupByStage(board.leads);
+  const facts = new Map(board.leads.map((one) => [one.opportunityId, one]));
+  // The rows in the order the list shows them, for J and K.
+  const rows: readonly { key: string; opportunityId: string }[] =
+    view === 'todo'
+      ? rules.flatMap((group) =>
+          group.actions.map((action) => ({
+            key: `${action.rule}:${leadKey(action)}`,
+            opportunityId: action.opportunityId,
+          })),
+        )
+      : stages.flatMap((group) =>
+          group.leads.map((one) => ({ key: leadKey(one), opportunityId: one.opportunityId })),
+        );
+  const latest = useRef(rows);
+  useEffect(() => {
+    latest.current = rows;
+  });
 
   const moveTo = useCallback(
     (step: 1 | -1) => {
+      const all = latest.current;
       const focused = document.activeElement;
-      let at = ordered.findIndex((l) => buttons.current.get(leadKey(l)) === focused);
-      if (at < 0 && lead !== null)
-        at = ordered.findIndex((l) => l.opportunityId === lead.opportunityId);
-      const to = movedIndex(ordered.length, at, step);
-      const target = to === undefined ? undefined : ordered[to];
+      let at = all.findIndex((row) => buttons.current.get(row.key) === focused);
+      if (at < 0) at = all.findIndex((row) => row.opportunityId === openId);
+      const to = movedIndex(all.length, at, step);
+      const target = to === undefined ? undefined : all[to];
       if (target === undefined) return;
-      const button = buttons.current.get(leadKey(target));
+      const button = buttons.current.get(target.key);
       button?.focus();
       button?.scrollIntoView({ block: 'nearest' });
     },
-    [ordered, lead],
+    [openId],
   );
+  const holdButton = (key: string) => (button: HTMLButtonElement | null) => {
+    if (button === null) buttons.current.delete(key);
+    else buttons.current.set(key, button);
+  };
+
+  const onTab = useCallback((next: LeadPageTab) => {
+    setTab(next);
+    setQuoting(false);
+  }, []);
+  const mayQuote = lead !== null && lead.can.quote && lead.state === 'open';
+  const outcomes = lead?.dispositions;
+  const first: NextActionDto | undefined = board.actions[0];
+  const keysOn = keys.on;
 
   // The workspace's keys, on the whole page while no field or dialog has the keyboard.
   useEffect(() => {
+    if (!keysOn) return undefined;
     function onKey(event: KeyboardEvent) {
       if (event.defaultPrevented || picked !== undefined || isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"]') !== null) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
       const shortcut = convertingShortcut(event);
       if (shortcut === undefined) return;
-      const needsLead =
-        shortcut.kind !== 'search' &&
-        shortcut.kind !== 'help' &&
-        shortcut.kind !== 'move' &&
-        shortcut.kind !== 'next';
-      if (needsLead && (lead === null || leaving)) return;
-      if (shortcut.kind === 'outcome' && panel !== 'calls') return;
+      const needsLead = !['search', 'help', 'move', 'next'].includes(shortcut.kind);
+      if (needsLead && (outcomes === undefined || leaving)) return;
+      if (shortcut.kind === 'outcome' && (tab !== 'calls' || quoting)) return;
+      if (shortcut.kind === 'quote' && !mayQuote) return;
       event.preventDefault();
       switch (shortcut.kind) {
         case 'search':
@@ -140,41 +242,38 @@ export function ConvertingScreen({
           searchRef.current?.select();
           break;
         case 'help':
-          setHelp((open) => !open);
+          setHelp((shown) => !shown);
           break;
         case 'move':
           moveTo(shortcut.step);
           break;
-        case 'next': {
-          const first = board.actions[0];
-          if (first !== undefined) openLead(first, first.panel);
+        case 'next':
+          if (first !== undefined) openLead(first, tabOfAction(first));
           break;
-        }
         case 'log':
-          setPanel('calls');
-          focusSoon(panelRef.current, '[aria-keyshortcuts]');
+          onTab('calls');
+          focusSoon(bodyRef.current, 'li > button[aria-keyshortcuts]');
           break;
         case 'callback': {
-          const outcome = lead?.dispositions.find((d) => d.nextAction === 'callback');
-          setPanel('calls');
+          const outcome = outcomes?.find((d) => d.nextAction === 'callback');
+          onTab('calls');
           if (outcome !== undefined) pick(outcome);
           break;
         }
         case 'sizing':
-          setPanel('sizing');
-          focusSoon(panelRef.current, 'form select, form input');
+          onTab('size');
+          focusSoon(bodyRef.current, 'form select, form input');
           break;
         case 'quote':
-          setPanel('quote');
-          focusSoon(panelRef.current, 'select, [role="status"] a');
+          setQuoting(true);
+          focusSoon(bodyRef.current, 'form select, form input, [role="status"] a');
           break;
         case 'dial':
-          setPanel('calls');
-          showNumber();
+          press();
           break;
         case 'outcome': {
           const outcome =
-            lead === null ? undefined : outcomeForKey(lead.dispositions, shortcut.key);
+            outcomes === undefined ? undefined : outcomeForKey(outcomes, shortcut.key);
           if (outcome !== undefined) pick(outcome);
           break;
         }
@@ -184,61 +283,190 @@ export function ConvertingScreen({
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [picked, lead, leaving, panel, board.actions, moveTo, openLead, pick, showNumber]);
+  }, [
+    keysOn,
+    picked,
+    outcomes,
+    leaving,
+    tab,
+    quoting,
+    mayQuote,
+    first,
+    moveTo,
+    openLead,
+    onTab,
+    press,
+    pick,
+  ]);
+
+  const count = board.actions.length;
+  const title =
+    ownerName === undefined
+      ? t('queue.count', { count })
+      : t('queue.countOf', { count, name: ownerName });
+  const next = board.actions.find((action) => action.opportunityId !== openId);
+  const asOf = Date.parse(board.asOf);
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <div className="flex min-w-0 flex-col gap-4">
-        <section
-          aria-label={t('keys.what.search')}
-          className="border-border bg-surface rounded-lg border p-4"
+    <SignalPlace>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <QueueFrame<View>
+          title={title}
+          foldText={
+            next === undefined ? title : t('queue.fold', { count, name: next.customerName })
+          }
+          current={openId}
+          views={{
+            label: t('queue.views'),
+            value: view,
+            onChange: setView,
+            options: [
+              { value: 'todo', label: t('queue.todo', { count }) },
+              { value: 'all', label: t('queue.all', { count: board.leads.length }) },
+            ],
+          }}
+          search={
+            <LeadSearch
+              inputRef={searchRef}
+              keys={keysOn}
+              onOpen={(hit) => {
+                openLead({ entityId: hit.entityId, opportunityId: hit.id });
+              }}
+            />
+          }
         >
-          <Search
-            inputRef={searchRef}
-            onOpen={(hit: LeadSearchHitDto) => {
-              openLead({ entityId: hit.entityId, opportunityId: hit.id });
+          <PartFailure failure={boardFailure} onRetry={refreshBoard} />
+          {count === 0 && board.leads.length > 0 ? (
+            <p className="text-text-muted">{t(view === 'todo' ? 'next.empty' : 'next.emptyAll')}</p>
+          ) : null}
+          {board.leads.length === 0 ? (
+            <p className="text-text-muted">{t('board.empty')}</p>
+          ) : view === 'todo' ? (
+            rules.map((group) => (
+              <QueueGroup key={group.rule} title={t(`next.rule.${group.rule}`)}>
+                {group.actions.map((action) => {
+                  const key = `${action.rule}:${leadKey(action)}`;
+                  const about = facts.get(action.opportunityId);
+                  return (
+                    <QueueRow
+                      key={key}
+                      id={key}
+                      name={action.customerName}
+                      line={about === undefined ? '' : lineOf(about)}
+                      {...(action.at === null ? {} : { time: <ShortTime value={action.at} /> })}
+                      late={action.rule === 'callback_due'}
+                      chosen={action.opportunityId === openId}
+                      buttonRef={holdButton(key)}
+                      onOpen={() => {
+                        openLead(action, tabOfAction(action));
+                      }}
+                    />
+                  );
+                })}
+              </QueueGroup>
+            ))
+          ) : (
+            stages.map((group) => (
+              <QueueGroup
+                key={group.key}
+                title={t('board.stage', { name: group.name, count: group.leads.length })}
+              >
+                {group.leads.map((one) => {
+                  const key = leadKey(one);
+                  const due = one.nextCall?.dueAt;
+                  return (
+                    <QueueRow
+                      key={key}
+                      id={key}
+                      name={one.customerName}
+                      line={lineOf(one)}
+                      {...(due === undefined ? {} : { time: <ShortTime value={due} /> })}
+                      late={due !== undefined && Date.parse(due) <= asOf}
+                      chosen={one.opportunityId === openId}
+                      buttonRef={holdButton(key)}
+                      onOpen={() => {
+                        openLead(one);
+                      }}
+                    />
+                  );
+                })}
+              </QueueGroup>
+            ))
+          )}
+          {board.truncated ? (
+            <p className="text-text-muted text-body-dense">{t('board.truncated')}</p>
+          ) : null}
+          <KeysHelp open={help} onToggle={setHelp} />
+        </QueueFrame>
+        <div className="flex min-w-0 flex-col gap-4" aria-busy={pending}>
+          <LastCallLine
+            logging={logging}
+            onUndone={(ref) => {
+              openLead(ref, 'calls');
+            }}
+            onOpen={(ref) => {
+              openLead(ref, 'calls');
             }}
           />
-        </section>
-        <FailureMessage failure={boardQuery.failure} />
-        <NextActions
-          actions={board.actions}
-          onOpen={(action) => {
-            openLead(action, action.panel);
-          }}
-        />
-        <StageBoard
-          board={board}
-          current={lead?.opportunityId}
-          buttons={buttons}
-          pending={boardQuery.pending}
-          onOpen={(card) => {
-            openLead(card);
-          }}
-          onRefresh={refreshBoard}
-        />
-        <KeysHelp open={help} onToggle={setHelp} />
+          <PartFailure failure={failure} onRetry={reread} />
+          {lead === null ? (
+            <Page title={nav('converting')} {...(back === undefined ? {} : { back })} tabs={<></>}>
+              {failure !== undefined ? null : (
+                <EmptyState
+                  icon={<DoneIcon />}
+                  title={t(board.leads.length === 0 ? 'none.title' : 'none.closedTitle')}
+                  message={t(board.leads.length === 0 ? 'none.message' : 'lead.empty')}
+                />
+              )}
+            </Page>
+          ) : (
+            <Page
+              {...(back === undefined ? {} : { back })}
+              title={
+                <span ref={headingRef} tabIndex={-1} className="outline-none">
+                  {lead.customerName}
+                </span>
+              }
+              description={leadPlace(lead, companies[lead.entityId] ?? '')}
+              {...leadHeader({
+                lead,
+                call,
+                keys: keysOn,
+                quote: {
+                  making: quoting,
+                  onMake: () => {
+                    setQuoting(true);
+                  },
+                },
+                messages: {
+                  onSelect: () => {
+                    onTab('messages');
+                  },
+                },
+                ask: questions.ask,
+                moreRef: questions.moreRef,
+                words: actions,
+              })}
+              tabs={<></>}
+            >
+              <div ref={bodyRef}>
+                <LeadBody
+                  lead={lead}
+                  tab={tab}
+                  onTab={onTab}
+                  quoting={quoting}
+                  onQuoting={setQuoting}
+                  call={call}
+                  copilot={copilot}
+                  keys={keys}
+                  onChanged={changed}
+                />
+              </div>
+            </Page>
+          )}
+        </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-4">
-        <FailureMessage failure={failure} />
-        <UnsavedCalls calls={calling.unsaved} onOpen={openLead} onClose={calling.settled} />
-        {lead === null ? (
-          <NoLead />
-        ) : (
-          <LeadWorkspace
-            lead={lead}
-            facts={facts}
-            panel={panel}
-            onPanel={setPanel}
-            canWrite={canWrite}
-            calling={calling}
-            headingRef={headingRef}
-            panelRef={panelRef}
-            pending={pending}
-            onChanged={changed}
-          />
-        )}
-      </div>
-    </div>
+      {questions.dialog}
+    </SignalPlace>
   );
 }
