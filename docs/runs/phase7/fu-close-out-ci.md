@@ -5,8 +5,8 @@
 | Branch | `fix/fu-close-out-ci` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lanes 597, 613 and 632), Opus 5.6 at high |
-| State | built, reviewed twice, the fix round done |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lanes 597, 613 and 632) and seat 3 (lane 665), Opus 5.6 at high |
+| State | built, reviewed twice, fixed and checked, the last fixes done |
 | Next step | the owner's `checks-ok` |
 
 ## Brief
@@ -37,6 +37,48 @@ Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package fro
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 3 (lane 665): fixes, the check of lane 632
+Built in the cloud VM of seat 3, Opus 5.6 at high. Skills loaded: none. The check's entry is copied in at the end of this file, word for word but for the Status cells of its table. #454 had not merged, so `main` is not taken in; the branch holds the whole of #454's branch as it stands.
+
+| Finding | What was done |
+|---|---|
+| 1 | `CHECKS_PATH` holds `apps/web/e2e/support/parts.ts`, and `tools/load/check-harness.mjs` with `tools/load/lib/harness.js`. A new test reads the imports of `apps/web/playwright.config.ts` with TypeScript's own reader and resolver (relative ones, `@/` and the workspace's packages, `import()` and types too), follows them inside the repository, and fails on a file the list does not hold or an import that leads to none. Today there are two: `server-env.ts` and `parts.ts` |
+| 3 | In `plain_range` a prerelease follows three numbers only, and a version that ends in `.tgz`, `.tar` or `.tar.gz`, in any capitals and at any place in a range, is not plain |
+| 4 | The two phrases of `docs/09-testing.md` §6. The two jobs' minutes are the check's; I measured none |
+| 2 | Not touched: a slice of its own |
+
+**Tests:** 14 more in `merge-workflows.test.ts` (359 in the file): two looks for each of the three files (6); the imports (1); a dependency moved to each of `1-a.tgz`, `x-a.tgz`, `5.0.0-a.tgz`, `1.0.0-a.tar.gz` and `1.0.0-a.tar` waits (5); one moved to `5.2.0-rc.1` merges (1); every version the repository takes from the registry is plain (1). More names went into the lists of the cases that were there.
+
+**Each look seen to fail.** With the tests written and the workflow as it was, 14 of the 359 failed: 12 new cases and the 2 lists that gained names. The cases of ordinary versions passed then too, as they should. Then one fault at a time, each put back:
+
+| Fault | What failed |
+|---|---|
+| The line of `parts.ts` out | 4: the imports (`expected [ 'apps/web/e2e/support/parts.ts' ] to deeply equal []`), the list, and its two looks (it merged; `stands` in place of `lapse`) |
+| `import './e2e/support/clock';` put into the Playwright config | 1: the imports (`expected [ 'apps/web/e2e/support/clock.ts' ] to deeply equal []`). The test also keeps four made-up imports in a copy of the config, each found |
+| The load line out; either half of it out | 5; 3 and 3: the list and the looks of the file concerned |
+| The load line widened to all of `tools/load/` | 1: `tools/load/run.js` would wait |
+| The old prerelease back | 1: `1-a`, `1.2-rc.1`, `1.x-a`, `*-a` came out plain |
+| The archive ends out; each of the three alone | 4; 2 each: the looks merged, and the names came out plain |
+| Capitals not counted; only the end of the whole range read | 1 each: `5.0.0-A.TGZ`; `1.0.0-a.tgz \|\| ^1.0.0` |
+| An archive's end counted anywhere | none at first; 1 since I added `1.0.0-rc.tar.1`, which is plain |
+| No prerelease plain | 2: `5.0.0-rc.1` and others, and the repository's own `1.0.0-alpha.6` |
+| The imports not followed | 1: `totp.ts` behind `sign-in.ts` not found |
+
+- `1-a.tgz` and `x-a.tgz` are stopped by both halves of finding 3, so taking out one half alone fails the other names only; both failed on the workflow as it was.
+- **Only stricter:** the definition before and after, over the repository's 97 versions: the same answers, `workspace:*` the one that is not plain. Over 149,612 random texts none became plain, and each one that stopped being plain ends as an archive or has a prerelease after fewer than three numbers.
+
+**Checks**, on the final code
+- The two workflow test files and `ci-journeys.test.ts`: test files 3 passed (3), tests 381 passed (381).
+- `pnpm --filter web typecheck` (`tsc` itself, no cache): passed. `eslint --max-warnings 0` on the one test file changed: clean. `pnpm format:check`, last: clean. `check-doc-links.py`: none bad.
+- Not run, as the lane says: journeys, `pnpm test:security`, build, the whole web suite. Nothing ran on GitHub.
+
+**Assumptions and limits**
+- The test reads imports. A file the config would name as a text (`globalSetup`, a reporter of our own) is not found; the config names none today, and a change of the config waits for the owner.
+- A version with only build words after fewer than three numbers (`1+a`) stays plain, as before.
+- Other documents: none in force says either outdated thing. `docs/11-decisions.md` (13-10 and 30-11-2026) names the `scripts` alone, as the record of what was decided then.
+
+**For the lead:** this is the last push. The owner's 15 minutes count from it.
 
 ### 23-12-2026, seat 12 (lane 632): fixes, both reviews
 Built in the cloud VM of seat 12, on `main` at `fcae5097c` taken in by a merge commit without a conflict; none of its 22 commits brought a file that decides a check. Skills loaded: none. The workflow is at `46d3090d5`; the tests gained two cases after it.
@@ -286,10 +328,10 @@ Checked at `5105b41ca` (the workflow of `46d3090d5`, with the queue's #454 merge
 
 | # | Severity | Where | What is wrong | Fix | Status |
 |---|---|---|---|---|---|
-| 1 | Medium, before the label since it is two lines | `automerge.yml:130`; `apps/web/playwright.config.ts:5` | The queue's `apps/web/e2e/support/parts.ts` picks the journeys each CI job runs. The Playwright config imports it, and the list holds only the other import, `server-env.ts`, though its comment (line 88) says it holds "what the Playwright config imports". One line added to `parts.ts`: `playwright test` ended with exit 0 and no output for part 1 and part 2; without it the same run fails here, with no app. A condition on one name left a spec out (52 files, then 51). `tools/load/check-harness.mjs` and its `lib/harness.js`, which alone decide the new *Load harness* job, are the same kind | `or . == "apps/web/e2e/support/parts.ts"` and `or test("^tools/load/(check-harness\\.mjs\|lib/harness\\.js)$")`, with the three paths in the tests' `CHECK_FILES` | Confirmed: all three merge unlabelled and after the label. For the load files the effect is read, not run. On a copy with the two lines all three wait, and the ordinary cases below answer as before |
-| 2 | High, a slice of its own | `automerge.yml:107` (the lockfile is left out) | Seat 4 found that the lockfile can stay ordinary, because pnpm refuses one that sends vitest elsewhere. That holds for the form `vitest@5.0.0` with another tarball, not for others. With `^5.0.0` untouched in the `package.json`, pnpm 12.10.1's `--frozen-lockfile` check passed (exit 0) a lockfile whose entry is `link:` to a committed folder, `file:` to a committed archive or folder, or an `https:` archive. So a pull request with only `pnpm-lock.yaml` and such a folder would replace a package's test runner, and it merges with no label | Judge the lockfile by entry, as `PACKAGE_KEYS` does a `package.json`: each line that holds `link:`, `file:`, `directory:`, `tarball:` or an address. Today those are 15, all links to the workspace's own packages, so a bump still merges. The file is 811 KB, and GitHub's contents API gives up to 1 MB | The merge is confirmed. The effect is **plausible**: I ran the check with `--lockfile-only`, since this lane may not install. First step of the slice: one real offline install in a throwaway folder |
-| 3 | Low | `automerge.yml:165-168` | `plain_range` takes `1-a.tgz`, `x-a.tgz` and `5.0.0-a.tgz` as plain, so they merge. pnpm asked the registry for each and not the file of that name beside it. What it does when the registry answers that there is none I could not try | Let a prerelease follow three numbers only, and refuse a version that ends in `.tgz`, `.tar` or `.tar.gz`; with finding 2 | Merge confirmed, no effect seen |
-| 4 | Low | `docs/09-testing.md:203` | Two phrases of the joined paragraph (below) | Below | Confirmed |
+| 1 | Medium, before the label since it is two lines | `automerge.yml:130`; `apps/web/playwright.config.ts:5` | The queue's `apps/web/e2e/support/parts.ts` picks the journeys each CI job runs. The Playwright config imports it, and the list holds only the other import, `server-env.ts`, though its comment (line 88) says it holds "what the Playwright config imports". One line added to `parts.ts`: `playwright test` ended with exit 0 and no output for part 1 and part 2; without it the same run fails here, with no app. A condition on one name left a spec out (52 files, then 51). `tools/load/check-harness.mjs` and its `lib/harness.js`, which alone decide the new *Load harness* job, are the same kind | `or . == "apps/web/e2e/support/parts.ts"` and `or test("^tools/load/(check-harness\\.mjs\|lib/harness\\.js)$")`, with the three paths in the tests' `CHECK_FILES` | Confirmed: all three merge unlabelled and after the label. For the load files the effect is read, not run. On a copy with the two lines all three wait, and the ordinary cases below answer as before. **Fixed in lane 665** |
+| 2 | High, a slice of its own | `automerge.yml:107` (the lockfile is left out) | Seat 4 found that the lockfile can stay ordinary, because pnpm refuses one that sends vitest elsewhere. That holds for the form `vitest@5.0.0` with another tarball, not for others. With `^5.0.0` untouched in the `package.json`, pnpm 12.10.1's `--frozen-lockfile` check passed (exit 0) a lockfile whose entry is `link:` to a committed folder, `file:` to a committed archive or folder, or an `https:` archive. So a pull request with only `pnpm-lock.yaml` and such a folder would replace a package's test runner, and it merges with no label | Judge the lockfile by entry, as `PACKAGE_KEYS` does a `package.json`: each line that holds `link:`, `file:`, `directory:`, `tarball:` or an address. Today those are 15, all links to the workspace's own packages, so a bump still merges. The file is 811 KB, and GitHub's contents API gives up to 1 MB | The merge is confirmed. The effect is **plausible**: I ran the check with `--lockfile-only`, since this lane may not install. First step of the slice: one real offline install in a throwaway folder. **Open, a slice of its own** |
+| 3 | Low | `automerge.yml:165-168` | `plain_range` takes `1-a.tgz`, `x-a.tgz` and `5.0.0-a.tgz` as plain, so they merge. pnpm asked the registry for each and not the file of that name beside it. What it does when the registry answers that there is none I could not try | Let a prerelease follow three numbers only, and refuse a version that ends in `.tgz`, `.tar` or `.tar.gz`; with finding 2 | Merge confirmed, no effect seen. **Fixed in lane 665** |
+| 4 | Low | `docs/09-testing.md:203` | Two phrases of the joined paragraph (below) | Below | Confirmed. **Fixed in lane 665** |
 
 **How it was tested.** A program took the step and its definitions out of the workflow file, and they ran unchanged in a scratch folder. A stand-in `gh` answered from a real throwaway git repository made of this branch's own files and only wrote down each write. Nothing acted on GitHub. **The stand-in can fail:** the same cases ran on `main`'s version too.
 

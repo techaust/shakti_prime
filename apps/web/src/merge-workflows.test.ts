@@ -1766,7 +1766,14 @@ describe.skipIf(noJq)('a plain version range', () => {
 
   it('is a version, or versions with their operators', () => {
     const plain = ['1.2.3', '^1.2.3', '~5.9.3', '>=24', '1.x', '*', 'v1.2', '=1.2.3-rc.1+b.2'];
-    const before = ['5.0.0-rc.1', '^19.0.0-beta-20261201', '1.0.0-tar.1', '1.0.0-tgz', '1.0.0+tar'];
+    const before = [
+      '5.0.0-rc.1',
+      '^19.0.0-beta-20261201',
+      '1.0.0-tar.1',
+      '1.0.0-rc.tar.1',
+      '1.0.0-tgz',
+      '1.0.0+tar',
+    ];
     const joined = ['^1 || ^2', '1.0.0 - 2.0.0', '>=1.0 <2', '>= 1.2.3  <3', '^5 || 6.0.0-rc.1'];
     const all = [...plain, ...before, ...joined];
     const answers = ranges(all);
