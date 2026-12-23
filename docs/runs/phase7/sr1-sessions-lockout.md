@@ -311,6 +311,46 @@ Points A to J of the triage are built, each with its test; K is accepted and L i
 - **Six digits only on the code screen:** its box takes no backup code, as on the sign-in screen, so the backup code's form named in point G has no box to apply to.
 - **One commit holds point D and E's app half** (`session.ts` shares them), and one holds I and J; every other point is its own commit.
 
+### 23-12-2026 by the VM's clock, seat 6, lane 509 (`fix/sr1-last-points`, cloud, slot Postgres 54331): the last five points and the random run
+
+The five low points of the two checks (seat 1's V1 on `review/sr1-verify-1`, seat 6's V1 to V4 on `review/sr1-verify-2`) are fixed, each with its test. The sign-out nobody asked for is traced: it is V2, ours, and fixed. The long run found one more of our own, also fixed. `main` was not taken in. Skills loaded: none (no table, command or website screen changed). No migration, grant, query, copy or document changed.
+
+**What was changed**
+- **Seat 1's V1, `packages/domain/src/auth/lockout.ts`:** the hour's count lives `PLACE_SECONDS` longer than its hour, in the `incr` and the `incrBy`. The crossing test: 80 tries held between reading the hour and counting in it while the hour ends. 50 were let through before the fix, none after, and the new hour still has its own 50.
+- **V1, `apps/field/src/auth/session.ts`:** an opening remembers how often the app had closed when it began, so a code found due after a lock leaves the phone locked. A PIN typed after the lock that shares the old refresh still gets the code screen.
+- **V2:** Sign out clears the phone only while it holds the sign-in it was pressed on. The same hung Sign out also kept the next sign-in from opening, whatever PIN was typed, until the old call ended; a new sign-in now lifts that.
+- **V3:** coming back after five minutes locks only a phone that still holds a token and is not signed out.
+- **V4, `apps/web/src/auth/create-auth.ts`:** the use count and the read of the mark throw an error with the store error's name only, so no log line holds the code.
+- **Found by the long run: an access token that ran out on its way signed the phone out.** A call is refused with no reason, the one refresh is made, and the new token runs out before the second try reaches the office, because the refresh's answer or that try was held for about 15 minutes. The second refusal then ended a sign-in the office still had. A token's time is now counted from when it was asked for, and a refusal of a token that ran out on its way never counts as the second. A second refusal of a token with time left still signs the phone out.
+
+**The sign-out that was not traced**
+- The reviewer's own run, played again on the code before these fixes with the same seeds (1 to 2,500 in its six settings, 15,000 runs), gave exactly what was reported: V1 once (seed 1039), V3 once (2118) and two sign-outs, seeds 414 (the one traced to V2) and 1836.
+- Seed 1836, in order: the office ends the phone; Sign out is pressed two seconds later and its call hangs; a sync hears `device_revoked`, and the sign-in screen shows; the person signs in again; about six minutes later the old Sign out reaches the office, is refused, and is heard; the phone then clears the new sign-in. That is V2's order with a longer wait, a defect of the app and not of the model.
+- The same run on the fixed code: 59,428 runs, with none of the defects above. It still names 21 of its own check that the phone is signed out the moment Sign out returns. The two traced are expected: in one the sync's own sign-out ended 8 ms later, in the other the new sign-in was left alone. The other 19 were not read.
+
+**The random run in the repository**
+- `apps/field/src/test/phone-days.ts` plays one phone, one person and the office from a seed, with the app's own session and token store. `apps/field/src/auth/session-random.test.ts` plays seeds 1 to 2,000 and five kept seeds in CI, a few seconds. A failure shows its seed and its order of events. The long form is by hand: `SESSION_SEEDS=2001-40000 pnpm --filter @shakti/field exec jest --ci src/auth/session-random`.
+- **On the code before the fixes,** seeds 1 to 40,000 failed 58 times: V1 31, V3 3, and 24 sign-outs nobody asked for, 17 of them V2 and 7 the token that ran out (sorted by the call that ended each).
+- **On the fixed code,** seeds 1 to 200,000 passed, in five ranges of about a minute.
+- Three of the seven need both halves of the token fix: with the time counted from the asking alone, seeds 11163, 19329 and 20536 still failed.
+
+**Tests added:** `lockout.test.ts` 1; `mobile-auth.test.ts` 1; `session.test.ts` 6; `session-random.test.ts` 2. Each new case fails on the code before its fix, except the one for a PIN typed after the lock, which guards V1's fix and passes on both.
+
+**Checks run** (through the lock, on this slot)
+- The field app: 27 suites, 185 passed. Domain `src/auth`: 2 files, 31 passed. `mobile-auth`, `auth` and `phase4-sweep`: 3 files, 109 passed. Web `src/auth` and `json-routes`: 10 files, 92 passed.
+- Typecheck of field, domain and web: clean. `pnpm lint`, whole repository: clean. `pnpm format:check`: clean.
+
+**Not verified**
+- No journey ran and none changed; the whole `pnpm test:security`, `pnpm build` and `js-budget` were not run.
+- Nothing ran on a phone or on Upstash itself. How often a phone holds a call for 15 minutes is not known; the run makes one leg in a hundred take up to 13 hours, to find such orders, not to measure them.
+- The run does not play a refresh token's 30 days, the update gate, or the app closed and started again.
+
+**Decisions the note left open**
+- **The token that ran out was fixed here,** as a sign-out nobody asked for that is ours. It is in `withBearer()`, `rotate()` and `keepAccess()`; the lead may want one reviewer to look at `withBearer()` again.
+- **A Sign out during which the office ends the phone now keeps the office's sentence** on the sign-in screen, where the second clearing used to wipe it.
+- **`SESSION_SEEDS` is not in `turbo.json`:** it is read only when the test is run by hand, past Turbo, and that file is one of the checks.
+- **Left as it is, by design:** a refresh of an earlier sign-in that reaches the office after the same person signed in again is a token used twice, and ends the new sign-in.
+
 ## Review
 
 ### 22-12-2026, seat 1 (first of two; branch at `9008ea2f`, over `main`)
