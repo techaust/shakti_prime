@@ -23,12 +23,13 @@ import {
 } from '@shakti/db/testing';
 import {
   executeCommand,
+  executeQuery,
+  getRoleGrants,
   memoryKeyValue,
   memoryLogger,
   notifyEvent,
   resetTwoFactor,
   revokeMobileDevice,
-  roleGrantsVersion,
   setRolePermissions,
   setUserRoles,
   signOutOwnPhone,
@@ -507,13 +508,19 @@ describe('no alert reaches a phone whose sign-in ended, whichever way it ended',
         scope: g.scope,
       }));
       try {
-        await asExecutive((exec, all) =>
-          executeCommand(exec, all, setRolePermissions, {
+        await asExecutive(async (exec, all) => {
+          const { version } = await executeQuery(
+            exec,
+            all,
+            (context) => getRoleGrants(context, { roleKey: 'field_engineer' }),
+            { name: 'getRoleGrants' },
+          );
+          await executeCommand(exec, all, setRolePermissions, {
             roleKey: 'field_engineer',
             grants: grants.filter((g) => g.permission !== 'documents.write'),
-            expectedVersion: roleGrantsVersion(grants),
-          }),
-        );
+            expectedVersion: version,
+          });
+        });
       } finally {
         await asMigrator(
           (m) => m`update roles set customised_at = null where id = ${roleId('field_engineer')}`,
