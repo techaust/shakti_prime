@@ -57,12 +57,12 @@ describe('companyScope', () => {
     const mixed = person('team', {
       permissions: [
         { key: 'crm.lead.read', scope: 'team' },
-        { key: 'sales.quote.read', scope: 'entity' },
+        { key: 'sales.quote.create', scope: 'entity' },
       ],
     });
     expect(companyScope(mixed, ['crm.lead.read'], 1)).toEqual({ entityIds: [1] });
-    expect(companyScope(mixed, ['sales.quote.read'], 1)).toEqual({});
-    expect(companyScope(mixed, ['sales.order.read'], 1)).toEqual({});
+    expect(companyScope(mixed, ['sales.quote.create'], 1)).toEqual({});
+    expect(companyScope(mixed, ['sales.order.create'], 1)).toEqual({});
   });
 });
 
