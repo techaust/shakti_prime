@@ -29,6 +29,8 @@ import {
   type WhatsAppChannelFixture,
   type WhatsAppCustomerFixture,
 } from '@shakti/db/testing';
+import { sql, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runConcierge } from '../../src/ai/concierge/run-concierge';
 import { approveInboxItem, editInboxItem, rejectInboxItem } from '../../src/commands/agents/inbox';
@@ -414,6 +416,106 @@ const pick = (customer: Customer, offerId: string) =>
     offerId,
   });
 
+interface HeldPick {
+  /** The pick's server process. */
+  pid: number;
+  /** Lets the pick commit, and answers once it has. */
+  commit: () => Promise<ScheduleSlotDto>;
+}
+
+/** The Concierge's pick with its work done and its transaction kept open, until committed. */
+async function heldPick(customer: Customer, offerId: string): Promise<HeldPick> {
+  let held!: (pid: number) => void;
+  let release!: () => void;
+  const isHeld = new Promise<number>((resolve) => (held = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const done = withRequestContext(
+    concierge(),
+    { agentThreadId: customer.threadId },
+    async (context) => {
+      const slot = await runCommand(
+        proposeVisit,
+        { context, audit, outbox },
+        { entityId: E, threadId: customer.threadId, offerId },
+      );
+      const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
+        pid: number;
+      }[];
+      held(me?.pid ?? 0);
+      await released;
+      return slot;
+    },
+  );
+  const pid = await Promise.race([
+    isHeld,
+    done.then(() => {
+      throw new Error('the pick finished before it was held');
+    }),
+  ]);
+  return {
+    pid,
+    commit: () => {
+      release();
+      return done;
+    },
+  };
+}
+
+/**
+ * Waits until another server process waits on a lock `pid` holds (read from
+ * `pg_stat_activity`, so the order of two transactions never rests on a timer): 50 ms polls, at
+ * most 10 s.
+ */
+async function waitUntilOneWaitsOn(pid: number): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  await asMigrator(async (m) => {
+    for (;;) {
+      const [row] = await m<{ waiting: number }[]>`
+        select count(*)::int as waiting
+          from pg_stat_activity
+         where pid <> ${pid}
+           and wait_event_type = 'Lock'
+           and ${pid} = any (pg_blocking_pids(pid))`;
+      if ((row?.waiting ?? 0) > 0) return;
+      if (Date.now() > deadline) throw new Error('nothing waited on the held pick in 10 s');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  });
+}
+
+/**
+ * The Concierge's pick stepped by hand: it stops before the statement that reads the chat's waiting
+ * projects (`app.visit_projects()`), whose snapshot is taken only once it runs, until `goOn`.
+ */
+function pickStoppedBeforeProjects(customer: Customer, offerId: string) {
+  let stop!: () => void;
+  let goOn!: () => void;
+  const stopped = new Promise<void>((resolve) => (stop = resolve));
+  const resumed = new Promise<void>((resolve) => (goOn = resolve));
+  const done = withRequestContext(concierge(), { agentThreadId: customer.threadId }, (context) => {
+    const tx = new Proxy(context.tx, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key, target);
+        if (typeof value !== 'function') return value;
+        if (key !== 'execute') return value.bind(target) as unknown;
+        return async (query: SQL) => {
+          if (new PgDialect().sqlToQuery(query).sql.includes('app.visit_projects()')) {
+            stop();
+            await resumed;
+          }
+          return target.execute(query);
+        };
+      },
+    });
+    return runCommand(
+      proposeVisit,
+      { context: { ...context, tx }, audit, outbox },
+      { entityId: E, threadId: customer.threadId, offerId },
+    );
+  });
+  return { stopped, goOn, done };
+}
+
 /** A person's message on the chat that is not the assistant's draft. */
 async function unrelatedMessage(customer: Customer): Promise<void> {
   await asMigrator(
@@ -427,8 +529,8 @@ async function unrelatedMessage(customer: Customer): Promise<void> {
 
 async function slotsOf(projectId: string) {
   return asMigrator(
-    (m) => m<{ id: string; state: string; proposed_by: string }[]>`
-      select id::text as id, state, proposed_by::text as proposed_by from schedule_slots
+    (m) => m<{ id: string; state: string; proposed_by: string; starts_at: Date }[]>`
+      select id::text as id, state, proposed_by::text as proposed_by, starts_at from schedule_slots
        where project_id = ${projectId}`,
   );
 }
@@ -1134,6 +1236,73 @@ describe('a pick stands only on the offer’s own reply, sent to the customer (t
       code: 'validation_failed',
       details: { reason: 'visit_offer_taken' },
     });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('tells the second of two picks the time is taken when the first commits between its reads (fu-visits-race)', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [first, second] = await offered(customer, 'needs_approval', 'approve');
+    if (first === undefined || second === undefined) throw new Error('fewer than two times');
+    // READ COMMITTED: each statement sees what was committed when it began. If the second pick
+    // looks for a picked time before the first commits, and for the projects waiting after it, it
+    // finds no pick and then no project. So it must wait for the first before it looks at either.
+    const winner = await heldPick(customer, first.id);
+    const loser = pickStoppedBeforeProjects(customer, second.id);
+    const refused = failed(loser.done);
+    try {
+      await Promise.race([loser.stopped, waitUntilOneWaitsOn(winner.pid)]);
+    } finally {
+      await winner.commit();
+      loser.goOn();
+    }
+    expect(await refused).toMatchObject({ code: 'validation_failed', reason: 'visit_offer_taken' });
+    expect(await slotsOf(project.projectId)).toEqual([
+      expect.objectContaining({ state: 'proposed', starts_at: new Date(first.startsAt) }),
+    ]);
+  });
+
+  it('tells the second of two picks of the same time that it is taken, not that it clashes (fu-visits-race)', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [first] = await offered(customer, 'needs_approval', 'approve');
+    if (first === undefined) throw new Error('no time offered');
+    const winner = await heldPick(customer, first.id);
+    let refused: Promise<Failure>;
+    try {
+      refused = failed(pick(customer, first.id));
+      await waitUntilOneWaitsOn(winner.pid);
+    } finally {
+      await winner.commit();
+    }
+    expect(await refused).toMatchObject({ code: 'validation_failed', reason: 'visit_offer_taken' });
+    expect(await slotsOf(project.projectId)).toHaveLength(1);
+  });
+
+  it('keeps one visit when two offers for one project are picked at once (fu-visits-race)', async () => {
+    const customer = await customerWithChat();
+    const project = await projectOf(customer);
+    const [earlier] = await offered(customer, 'needs_approval', 'approve');
+    const [later] = await offered(customer, 'needs_approval', 'approve');
+    if (earlier === undefined || later === undefined) throw new Error('no time offered');
+    // The second offer is another engineer's, one with an empty diary, so neither engineer's
+    // schedule makes one pick wait for the other.
+    const free = await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], {
+      name: 'Visit Suite Free Engineer',
+    });
+    await asMigrator(
+      (m) => m`update visit_offers set engineer_id = ${free.id} where id = ${later.id}`,
+    );
+    const winner = await heldPick(customer, earlier.id);
+    let refused: Promise<Failure>;
+    try {
+      refused = failed(pick(customer, later.id));
+      // Without the wait the second pick is over at once, and the project has two visits.
+      await Promise.race([waitUntilOneWaitsOn(winner.pid), refused]);
+    } finally {
+      await winner.commit();
+    }
+    expect(await refused).toMatchObject({ code: 'not_found', reason: 'visit_project_missing' });
     expect(await slotsOf(project.projectId)).toHaveLength(1);
   });
 
