@@ -346,16 +346,19 @@ describe('the visits’ guard after the end of a project', () => {
 });
 
 describe('app.hold_visit_project()', () => {
-  it('is for whoever schedules visits in the company, and answers nothing', async () => {
+  it('is for whoever schedules visits in the company, and answers whether it has the project', async () => {
     for (const role of [...STAFF_ROLE_KEYS, ...AGENT_ROLE_KEYS]) {
       const who = principalFor(role, [E]);
       const may = hasGrant(who.permissions, 'projects.schedule.write', 'entity');
       const outcome = await trial(who, [hold(active.id)]);
       expect({ role, outcome }).toMatchObject({
         role,
-        outcome: may ? { rows: [{ hold_visit_project: '' }] } : REFUSED,
+        outcome: may ? { rows: [{ hold_visit_project: true }] } : REFUSED,
       });
     }
+    expect(await trial(manager, [hold(newId())])).toEqual({
+      rows: [{ hold_visit_project: false }],
+    });
     expect(await trial(workers(), [hold(active.id)])).toMatchObject(REFUSED);
     expect(await trial(manager, [hold(active.id, OTHER)])).toMatchObject(REFUSED);
   });

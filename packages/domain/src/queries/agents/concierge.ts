@@ -16,7 +16,6 @@ import { isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { inboxScope } from './inbox';
 import { decidable } from './inbox-rights';
-import { repliesOfEndedVisits } from './visit-replies';
 import { checkShadowReader, istEndAfter, istStart } from './shadow-report';
 import {
   agentRefusals,
@@ -27,6 +26,7 @@ import {
   replyLaterals,
   spendPerLead,
 } from './shadow-pack';
+import { repliesOfEndedVisits } from './visit-replies';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
