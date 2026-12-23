@@ -1653,7 +1653,7 @@ describe.skipIf(noJq)('a look at a pull request that changes a package.json', ()
         ...dev('^5.2.0'),
       },
     },
-  ])('merges without the label: $what', ({ pushed: after, author }) => {
+  ])('merges without the label: $what', ({ pushed: after, author = 'techaust' }) => {
     const scene = repackaged(packageJson(), packageJson(after));
     const result = look({
       scene: { ...scene, after: [PACKAGE, 'pnpm-lock.yaml'] },
@@ -1715,6 +1715,8 @@ describe.skipIf(noJq)('a plain version range', () => {
       'latest',
       '',
       '1.0.0\nlink:../x',
+      'link:../x\n1.0.0',
+      '1.0.0\n',
       '1.0.0 link:../x',
       5,
       null,

@@ -5,9 +5,9 @@
 | Branch | `fix/fu-close-out-ci` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lanes 597 and 613), Opus 5.6 at high |
-| State | built |
-| Next step | the review, then the owner's `checks-ok` |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lanes 597, 613 and 632), Opus 5.6 at high |
+| State | built, reviewed twice, the fix round done |
+| Next step | the owner's `checks-ok` |
 
 ## Brief
 Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package from `package.yaml` or `package.json5` as well as from `package.json`, so a new package under either name brings its `scripts` in without the owner's label. The repository holds neither. **Needs:** nothing unmerged.
@@ -37,6 +37,71 @@ Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package fro
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 12 (lane 632): fixes, both reviews
+Built in the cloud VM of seat 12, on `main` at `fcae5097c` taken in by a merge commit without a conflict; none of its 22 commits brought a file that decides a check. Skills loaded: none. The workflow and tests are at COMMIT.
+
+**Seat 4's findings.** Every name is in `CHECKS_PATH`, in any folder and any capitals unless a path is given.
+
+| # | What was done |
+|---|---|
+| 1 | `.turbo/` |
+| 2 | `.gitleaks.toml` at the root |
+| 3 | `tsconfig*.json`, `jsconfig*.json`, `*.tsbuildinfo` |
+| 4 | `tools/lint/` |
+| 5 | `PACKAGE_KEYS` (new, one definition for both places that read a `package.json`): each script, `name`, `bin`, `directories`, `babel`, `prettier`, `jest`, and each dependency of the four kinds whose version is no plain range. The merge key by key is as it was, over more keys. A tag (`latest`), `catalog:` and an empty version are no plain range either |
+| 6 | `tools/copy-lint/src/`, `apps/web/scripts/check-js-budget.ts` and `js-budget.ts`, `packages/tokens/scripts/`, `drizzle.config.*`, `apps/web/e2e/setup/server-env.ts` |
+| 7 | `tests/global-setup.*`, `tests/file-setup.*`, `apps/field/src/test/setup.ts`, `babel.config.*`, `.babelrc*`; the test line on `babel.config.js` is turned round |
+| 8 | `.prettierrc*`, `prettier.config.*`, `.prettierignore`, `.gitignore`, `.editorconfig` |
+| 9 | `.env`, not `.env.example` |
+| 10 | The comment says no live run is asked for on `default-model.ts` while the two eval lists do not name it. That file stays in `CHECKS_PATH` only |
+
+Left out as it says: `copy-lint.config.json`, `seed.ts` with the rest of its folder, and the lockfile. The comment above the list names them.
+
+**Seat 10's findings.** 1 is seat 4's 10. 2: a look now runs `packages/new/PACKAGE.YAML`, so jq's own small letters are tested; with them taken out, both its cases fail. Nothing in that review was larger than a name, a test or a sentence, and nothing contradicts seat 4's.
+
+**What the summary says now.** A `package.json` waits as "(a key the checks depend on)" in place of "(scripts)", and a lapse names each key, as in `scripts.test` or `devDependencies.vitest`.
+
+**The documents** name the kinds in one sentence and point to `CHECKS_PATH` and `PACKAGE_KEYS`: `CLAUDE.md`, `AGENTS.md` §8, TESTING §6, slice-integration §8. A new name changes none of them.
+
+**Tests:** 90 more in `merge-workflows.test.ts` (345 in the file).
+- Each of 24 files, and one in capitals: it waits, and it ends the approval when pushed after the label (50).
+- Each of the six keys added, changed and removed (18); a dependency moved to `workspace:`, `file:`, `link:`, `npm:` and an address, and added, changed, moved back and taken out as one (9), and in the other three kinds (3).
+- With no label a version, a bumped, added or removed plain dependency and a Dependabot group still merge (5).
+- What a plain range is, the judging key by key after the label, dependencies that are no list, and the list itself (5).
+- **Faults:** 45, one at a time: every new line, half and key out, every dependency plain, none plain, the small letters out. All were seen to fail but one, the pattern's start loosened to the start of any line. I added a case (`link:../x`, a line break, `1.0.0`), and that fault now fails too.
+- With 2 looks for each new file in place of the 9 of lane 613, since added, deleted and renamed do not depend on the name. The unit tests took 4.4 minutes on GitHub at 10:22 UTC, of the job's 15; this file takes about 65 seconds here, against 48 before.
+
+**Ordinary pull requests, two months.** This clone reaches back only to 03-12-2026 for merges, so I read all 217 pull requests merged since 23-10-2026 (the first on 26-10) from GitHub, by GET: their files, and each `package.json` before and after.
+
+| Would wait now and did not on `main` | By which file |
+|---|---|
+| #358 (02-12), the lint in seven parts | `tools/lint/run.mjs` |
+| #360 (02-12), the domain package as a lint part | `tools/lint/run.mjs` |
+| #374 (04-12), field jobs on the phone | `apps/field/src/test/setup.ts` |
+| #382 (04-12), background photo uploads | `apps/field/src/test/setup.ts` |
+| #449 (23-12), the field jobs' fixes | `apps/field/jest.config.js` (since lane 613) |
+
+- 128 merge as before, and 84 waited already. Of those 84, these also change a file or key that is new to the list: #261, #263, #303, #306, #314, #316, #327, #333, #349, #359, #376, #390 and #397.
+- None waits for a key of a `package.json` alone. The nine Dependabot groups answer as before.
+- Over 6,192 paths (every tracked file and every file of those pull requests) the list picks 110, against 76 in lane 613 and 72 on `main`; it lost none.
+
+**Checks**, on the final code
+- `pnpm typecheck`: 12 successful, 12 total. `eslint --max-warnings 0 apps/web/src`: clean.
+- `pnpm --filter web test`: test files 230 passed (230), tests 2087 passed | 1 skipped (2088). The three workflow test files alone: 355 passed (355).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page is within its budget (137 pages).
+- `check-doc-links.py`: none bad. `pnpm format:check`, last: clean.
+- Not run: `pnpm test:security` and the journeys (nothing they cover changed). `EXPLAIN` does not apply. Nothing ran on GitHub. I did not repeat seat 4's trials with the real tools.
+
+**Seen, not built**
+- `pnpm db:verify` in CI runs `packages/db/src/migrate.ts`, and the "generated files" check `packages/db/src/docs/cli.ts`. Both decide whether their check can fail, and both are product code that ordinary work changes. My view: leave them to review.
+- `packageManager`, `devEngines` and `engines`, as recorded in lane 613.
+
+**Assumptions**
+- A `package.json` whose scripts or dependencies are no list counts as unreadable, so it waits, and ends an approval.
+- A dependency added on a package of the workspace waits. A new workspace package waited already.
+
+**For the lead:** nothing goes on this branch after this report. The owner's label counts from 15 minutes after this push, and `default-model.ts` gets no live run until the two eval lists name it (say so when you ask for the label).
 
 ### 23-12-2026, seat 12 (lane 613): the other names
 Built in the cloud VM of seat 12, on `main` at `fc61968fd`, taken in by a merge commit without a conflict. Skills loaded: none. This entry closes gaps 1, 3, 4 and 5 of the entry below, but for the lockfile.
