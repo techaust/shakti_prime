@@ -5,6 +5,7 @@ import {
   nextLead,
   outcomeForKey,
   outcomeNeeds,
+  queueInput,
   shortcutFor,
   suggestedLostReason,
 } from './calling';
@@ -94,5 +95,30 @@ describe('defaultCallbackLocal', () => {
     // 23:30 IST on the 5th is still the 5th in India: the 6th at 10:00.
     expect(defaultCallbackLocal(new Date('2026-10-05T18:00:00Z'))).toBe('2026-10-06T10:00');
     expect(defaultCallbackLocal(new Date('2026-10-31T20:00:00+05:30'))).toBe('2026-11-01T10:00');
+  });
+});
+
+describe('queueInput', () => {
+  const callerId = '01990000-0000-7000-8000-00000000e001';
+
+  it('reads the caller’s own queue in every company of the request', () => {
+    expect(queueInput(undefined)).toEqual({ limit: 50 });
+    expect(queueInput(undefined, 'next')).toEqual({ limit: 50, cursor: 'next' });
+    expect(queueInput(undefined, null)).toEqual({ limit: 50 });
+  });
+
+  it('reads a member’s queue in the company of the address, the first time and every time after', () => {
+    const member = { callerId, entityId: 2 };
+    expect(queueInput(member)).toEqual({ limit: 50, callerId, entityId: 2 });
+    expect(queueInput(member, 'next')).toEqual({
+      limit: 50,
+      cursor: 'next',
+      callerId,
+      entityId: 2,
+    });
+  });
+
+  it('names no company when the address has none', () => {
+    expect(queueInput({ callerId })).toEqual({ limit: 50, callerId });
   });
 });

@@ -5,6 +5,7 @@ import type {
   CallQueueItemDto,
   DispositionDto,
   DispositionNextAction,
+  ListCallQueueInput,
   OpportunityLostReason,
   OpportunityState,
 } from '@shakti/contracts';
@@ -91,6 +92,29 @@ export function defaultCallbackLocal(now: Date): string {
   const local = new Date(now.getTime() + IST_OFFSET_MS);
   const nextDay = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1);
   return localFromIso(new Date(nextDay + 10 * HOUR_MS - IST_OFFSET_MS).toISOString());
+}
+
+/** Whose queue a team lead is viewing, and in which company: what the address of the page names. */
+export interface MemberQueue {
+  callerId: string;
+  entityId?: number;
+}
+
+/**
+ * What a page of the queue is read with: the caller's own, or a team member's in the company of the
+ * address. The page, Refresh and Load more all read with it, so a member's queue is always read in
+ * the same company: a team belongs to one, and a request for several shows a team lead none of it.
+ */
+export function queueInput(
+  member: MemberQueue | undefined,
+  cursor?: string | null,
+): ListCallQueueInput {
+  return {
+    limit: 50,
+    ...(cursor === undefined || cursor === null ? {} : { cursor }),
+    ...(member === undefined ? {} : { callerId: member.callerId }),
+    ...(member?.entityId === undefined ? {} : { entityId: member.entityId }),
+  };
 }
 
 /** The workspace showing one team member's queue, for their team lead. */

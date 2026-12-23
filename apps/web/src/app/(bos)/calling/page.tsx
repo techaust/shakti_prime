@@ -9,6 +9,7 @@ import { FailureMessage } from '../../../components/screens/failure';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
+import { queueInput, type MemberQueue } from '../../../screens/calling';
 import { companyParam } from '../../../screens/customers';
 import { firstFailure } from '../../../screens/result';
 
@@ -62,7 +63,11 @@ export default async function CallingPage({
     canTeam && callerParam !== undefined && UUID.test(callerParam) && callerParam !== principal.id
       ? callerParam
       : undefined;
-  const entityId = callerId === undefined ? undefined : companyParam(query.company);
+  const entityId = companyParam(query.company);
+  const member: MemberQueue | undefined =
+    callerId === undefined
+      ? undefined
+      : { callerId, ...(entityId === undefined ? {} : { entityId }) };
   const actions = canTeam ? <ViewSwitch current={team ? 'team' : 'queue'} /> : undefined;
 
   if (team) {
@@ -83,11 +88,7 @@ export default async function CallingPage({
   }
 
   const [queue, members] = await Promise.all([
-    listCallQueue({
-      limit: 50,
-      ...(callerId === undefined ? {} : { callerId }),
-      ...(entityId === undefined ? {} : { entityId }),
-    }),
+    listCallQueue(queueInput(member)),
     callerId === undefined ? undefined : listTeamQueues({}),
   ]);
   const first = queue.ok ? queue.data.items[0] : undefined;
@@ -117,7 +118,7 @@ export default async function CallingPage({
         <CallingScreen
           initialQueue={queue.data}
           initialLead={lead?.ok === true ? lead.data : null}
-          {...(callerId === undefined ? {} : { callerId })}
+          {...(member === undefined ? {} : { member })}
         />
       ) : (
         <FailureMessage failure={firstFailure(queue)} />

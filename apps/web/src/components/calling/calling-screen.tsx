@@ -19,7 +19,9 @@ import {
   nextLead,
   outcomeForKey,
   outcomeNeeds,
+  queueInput,
   shortcutFor,
+  type MemberQueue,
   type OutcomeNeed,
 } from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
@@ -195,12 +197,12 @@ function Checklist({ lead }: { lead: CallLeadDto }) {
 export function CallingScreen({
   initialQueue,
   initialLead,
-  callerId,
+  member,
 }: {
   initialQueue: CallQueuePageDto;
   initialLead: CallLeadDto | null;
-  /** A team member whose queue a team lead is viewing; absent for the caller's own. */
-  callerId?: string;
+  /** The team member whose queue a team lead is viewing; absent for the caller's own. */
+  member?: MemberQueue;
 }) {
   const t = useTranslations('calling');
   const [queue, setQueue] = useState(initialQueue);
@@ -243,11 +245,8 @@ export function CallingScreen({
   );
 
   const refreshQueue = useCallback(() => {
-    queueQuery.load(
-      () => listCallQueue({ limit: 50, ...(callerId === undefined ? {} : { callerId }) }),
-      setQueue,
-    );
-  }, [queueQuery, callerId]);
+    queueQuery.load(() => listCallQueue(queueInput(member)), setQueue);
+  }, [queueQuery, member]);
 
   const showNumber = useCallback(() => {
     if (lead === null) return;
@@ -344,7 +343,7 @@ export function CallingScreen({
     const cursor = queue.nextCursor;
     if (cursor === null) return;
     moreQuery.load(
-      () => listCallQueue({ limit: 50, cursor, ...(callerId === undefined ? {} : { callerId }) }),
+      () => listCallQueue(queueInput(member, cursor)),
       (page) => {
         setQueue((all) => ({ ...page, items: [...all.items, ...page.items] }));
       },
