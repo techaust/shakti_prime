@@ -12,15 +12,16 @@ import { playPhone } from '../test/phone-days';
 const SHORT = '1-2000';
 
 /**
- * Seeds that failed on the session as it was before each defect was fixed, played every time. Each
- * order has its own case in `session.test.ts`: a change to how the days are played moves the seeds.
+ * Seeds that fail on the session with each defect put back, played every time. Each order has its
+ * own case in `session.test.ts` or `owed-sign-out.test.ts`: a change to how the days are played
+ * moves the seeds.
  */
 const FAILED_BEFORE: readonly [seed: number, order: string][] = [
-  [2574, 'a code due heard after a lock opened the code screen with no PIN'],
-  [5545, 'a Sign out still waiting for the office ended the next sign-in'],
-  [6562, 'an access token that ran out on its way to the phone signed it out'],
-  [19329, 'an access token that ran out on its way to the office signed the phone out'],
-  [8514, 'coming back as the sign-in ended showed the unlock screen'],
+  [6, 'a code due heard after a lock opened the code screen with no PIN'],
+  [45042, 'an access token that ran out on its way to the phone signed it out'],
+  [10675, 'an access token that ran out on its way to the office signed the phone out'],
+  [22441, 'coming back as the sign-in ended showed the unlock screen'],
+  [516, 'a refresh begun as the phone signed out left its new token there'],
 ];
 
 /** The range to play, first and last seed. */
