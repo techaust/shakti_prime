@@ -11,7 +11,7 @@ export function fakeCapture(
   let shots = 0;
   const capture = {
     taken: 0,
-    Camera({ onTaken }: CameraProps) {
+    Camera({ onTaken, page }: CameraProps) {
       return (
         <Pressable
           accessibilityRole="button"
@@ -25,7 +25,8 @@ export function fakeCapture(
               size: 90_000,
               sha256: String(shots).padStart(64, 'a'),
             };
-            void onTaken(photo);
+            // The person keeps the photo they have just looked at.
+            void onTaken(photo).then(() => page?.onUse());
           }}
         >
           <Text>shutter</Text>

@@ -339,7 +339,7 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
             !again
               ? 'checklist.intro'
               : last.checklistId === checklist.checklistId
-                ? 'checklist.changeIt'
+                ? 'checklist.correctIt'
                 : 'checklist.answerAgain',
           )}
         </Body>

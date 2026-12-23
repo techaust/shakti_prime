@@ -101,6 +101,11 @@ export function JobScreen({
   const site = records.sites.find((s) => s.id === project.siteId);
   const line = lineOf(records, project, time);
   const underSteps = line.flatMap((s) => s.work);
+  const deliveries = records.material.filter((m) => m.projectId === projectId);
+  const isShown = (work: Work) =>
+    work.kind === 'material'
+      ? deliveries.every((d) => underSteps.some((shown) => shown.key === d.id))
+      : underSteps.some((shown) => shown.key === work.key);
   const known = site !== undefined && hasDirections(site);
   const open = (work: Work) => {
     onOpen(sectionOf(work));
@@ -163,7 +168,7 @@ export function JobScreen({
         },
       })),
     ...workOfJob(records, project)
-      .filter((work) => !underSteps.some((shown) => shown.key === work.key))
+      .filter((work) => !isShown(work))
       .map((work) => ({
         key: work.key,
         icon: ICONS[work.kind],

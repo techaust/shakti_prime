@@ -119,6 +119,7 @@ describe('the bar at the foot of the app', () => {
         pathname: '/job/checklist/[id]',
         params: { id: projectId, step: 'survey' },
       } as const;
+      const takePhoto = t('checklist.takeName', { item: 'Photo of the panel' });
       await go({ pathname: '/job/signature/[id]', params: { id: projectId } });
       await waitFor(() => {
         expect(bar()).toBe(0);
@@ -127,7 +128,7 @@ describe('the bar at the foot of the app', () => {
       expect(bar()).toBe(5);
       await go(checklist);
       expect(bar()).toBe(5);
-      await fireEvent.press(await screen.findByRole('button', { name: t('checklist.takePhoto') }));
+      await fireEvent.press(await screen.findByRole('button', { name: takePhoto }));
       expect(await screen.findByRole('button', { name: t('capture.shoot') })).toBeTruthy();
       expect(bar()).toBe(0);
       // The camera left open behind another screen does not take that screen's bar.
@@ -163,6 +164,7 @@ describe('the bar at the foot of the app', () => {
       await go('/settings');
       await fireEvent.press(await screen.findByRole('radio', { name: t('look.dark') }));
       await fireEvent.press(screen.getByRole('button', { name: t('settings.signOut') }));
+      await fireEvent.press(await screen.findByRole('button', { name: t('settings.signOutYes') }));
       expect(await screen.findByLabelText(t('signIn.password'))).toBeTruthy();
       expect(readLook()).toEqual({ theme: 'dark', contrast: 'standard' });
     },

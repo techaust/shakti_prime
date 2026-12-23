@@ -87,6 +87,7 @@ async function signOutInSettings(): Promise<void> {
     router.navigate('/settings');
   });
   await fireEvent.press(await screen.findByRole('button', { name: t('settings.signOut') }));
+  await fireEvent.press(await screen.findByRole('button', { name: t('settings.signOutYes') }));
   await screen.findByLabelText(t('signIn.password'));
 }
 

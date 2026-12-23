@@ -236,7 +236,7 @@ describe("the next visit's buttons", () => {
 });
 
 describe('what waits for the person', () => {
-  it('is what came back with the manager’s reason, and what is on its way, each opened at once', async () => {
+  it('is what came back with its reason, and what is on its way, each opened at once', async () => {
     const office = fakeOffice();
     const checklistId = officeId();
     office.put('checklists', officeId(), checklistRecord(checklistId, 'install'));
@@ -257,7 +257,7 @@ describe('what waits for the person', () => {
     office.put('material_issues', officeId(), materialRecord(sent.projectId));
     const { work } = await show(office);
     expect(
-      screen.getByText('Bhanwar Lal, Pushkar. Meena Sharma: The earth pit cover is missing.'),
+      screen.getByText('Bhanwar Lal, Pushkar. Sent back: The earth pit cover is missing.'),
     ).toBeTruthy();
     expect(screen.getByText('Bhanwar Lal, Nasirabad. It left the store at 09:00.')).toBeTruthy();
     await fireEvent.press(
