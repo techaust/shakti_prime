@@ -23,7 +23,7 @@ When live voice, speech or transcription fails, the screen blames the network or
 
 **Do not touch:** `agent-defaults.ts`, any prompt, `command-sets.ts`, `responders.ts`, `apps/voice-agent/scripts`; the Ask pipeline's own rules; the per-person caps.
 
-**Review checklist:** typed questions pass every check a spoken one does, and VC1's commands cannot be reached by typing; the stop switch is read on the server at each start and fails closed; spend is read only by those who read assistants' spend today; no transcript text or vendor message reaches a log or a person.
+**Review checklist:** typed questions pass every check a spoken one does, and a question typed outside a talk never reaches VC1's commands (inside a Command talk typed words are a request, as the box says; the lead's ruling on finding 4); the stop switch is read on the server at each start and fails closed; spend is read only by those who read assistants' spend today; no transcript text or vendor message reaches a log or a person.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
