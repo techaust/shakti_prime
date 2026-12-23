@@ -3,7 +3,7 @@ import { WHATSAPP_SOUND_TYPES } from '../../api/files';
 import { EntityIdSchema, IdSchema } from '../../ids';
 
 // A customer's voice note, kept under the rules of a call recording, and a video, not kept while
-// `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off (docs/07-security.md §5): neither can be masked.
+// `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off (docs/07-security.md §8): neither can be masked.
 
 /** `messaging.media.note_video`: the platform writes that a video came and was not kept. */
 export const NoteWhatsAppVideoInput = z

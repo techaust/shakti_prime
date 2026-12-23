@@ -3,6 +3,7 @@ import { asMigrator, principalFor } from '@shakti/db/testing';
 import {
   executeCommand,
   expireWhatsAppMedia,
+  noteWhatsAppVideo,
   recordInboundWhatsApp,
   recordWhatsAppTemplateStatus,
   registerWhatsAppTemplate,
@@ -96,6 +97,25 @@ async function voiceNote(waId: string): Promise<void> {
   });
 }
 
+/** A video from a customer of company 1, recorded as the platform records one it does not keep. */
+async function unkeptVideo(waId: string): Promise<void> {
+  const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+  const recorded = await executeCommand(workers, { entityIds: [1] }, recordInboundWhatsApp, {
+    phoneNumberId: WHATSAPP.numbers[1].phoneNumberId,
+    waId,
+    providerMessageId: `wamid.e2e.${newId()}`,
+    kind: 'media',
+    body: null,
+    buttonPayload: null,
+    sentAt: new Date().toISOString(),
+    handledBy: 'people',
+  });
+  await executeCommand(workers, { entityIds: [1] }, noteWhatsAppVideo, {
+    entityId: 1,
+    messageId: recorded.messageId,
+  });
+}
+
 /** The number WhatsApp names a customer's phone by: its E.164 digits without the plus. */
 const waIdOf = (typed: string): string => `91${typed.replace(/\D/g, '')}`;
 
@@ -151,6 +171,7 @@ export async function ensureWhatsAppJourneys(executiveId: string): Promise<void>
   for (const project of PROJECTS) {
     const customer = WHATSAPP.customers[project];
     await voiceNote(waIdOf(customer.phone));
+    await unkeptVideo(waIdOf(customer.phone));
     await inbound(1, waIdOf(customer.phone), WHATSAPP.customerMessage);
   }
 

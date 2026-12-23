@@ -66,20 +66,27 @@ test.describe('as a tele-caller', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('plays a voice note the customer sent, in the chat', async ({ page }) => {
-    // On the customer's page: a chat already answered is no longer in the waiting list.
+  test('reads that a voice note and a video came, and what to do about each', async ({ page }) => {
     await openCustomer(page);
     const chat = page.getByRole('region', { name: 'WhatsApp' });
-    const label = 'Voice note or sound from the customer';
-    const note = chat.getByRole('listitem').filter({ hasText: label }).last();
-    await (await hydrated(note.getByRole('button', { name: 'Play' }))).click();
-    const player = note.getByLabel(label);
-    await expect(player).toBeVisible();
-    // The browser read the sound itself: it knows how long the one-second tone is.
-    await expect
-      .poll(() => player.evaluate((audio) => (audio as HTMLAudioElement).duration))
-      .toBeGreaterThan(0.5);
-    await expect(note.getByText('This browser cannot play the file.')).toHaveCount(0);
+    // A voice note is kept as a call recording is: the caller cannot play it.
+    const note = chat
+      .getByRole('listitem')
+      .filter({ hasText: 'Voice note or sound from the customer' })
+      .last();
+    await expect(
+      note.getByText(
+        'Your Team Lead, GM or an Executive can play it. Ask the customer to write it as a message, or call them.',
+      ),
+    ).toBeVisible();
+    await expect(note.getByRole('button', { name: 'Play' })).toHaveCount(0);
+    await expect(
+      chat
+        .getByText(
+          'The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.',
+        )
+        .last(),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 
@@ -88,6 +95,28 @@ test.describe('as a tele-caller', () => {
     const section = page.getByRole('region', { name: 'WhatsApp' });
     await expect(section.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
     await expect(section.getByLabel('Reply')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('as the Team Lead', () => {
+  test.use(signedInAs('teamLead'));
+
+  test('plays a voice note the customer sent, in the chat', async ({ page }) => {
+    await openCustomer(page);
+    const chat = page.getByRole('region', { name: 'WhatsApp' });
+    const label = 'Voice note or sound from the customer';
+    const note = chat.getByRole('listitem').filter({ hasText: label }).last();
+    await (await hydrated(note.getByRole('button', { name: 'Play' }))).click();
+    const player = note.getByLabel(label);
+    await expect(player).toBeVisible();
+    // The button went as the player came: the keyboard's place is on the player.
+    await expect(player).toBeFocused();
+    // The browser read the sound itself: it knows how long the one-second tone is.
+    await expect
+      .poll(() => player.evaluate((audio) => (audio as HTMLAudioElement).duration))
+      .toBeGreaterThan(0.5);
+    await expect(note.getByText('This browser cannot play the file.')).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 });

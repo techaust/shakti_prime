@@ -1,4 +1,4 @@
--- A customer's video and voice note on WhatsApp (docs/07-security.md §5, docs/05-database.md §7).
+-- A customer's video and voice note on WhatsApp (docs/07-security.md §8, docs/05-database.md §7).
 -- Neither can be masked, so a video is not kept while WORKSHOP_DEFAULTS.whatsapp.keepVideos is off,
 -- its message saying only that one came, and a voice note is kept under the rules of a call
 -- recording: heard by who may listen to the recordings of the customer's lead, each listen

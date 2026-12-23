@@ -11,7 +11,7 @@ import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 
-// What a customer says or films cannot be masked (docs/07-security.md §5): a voice note is kept
+// What a customer says or films cannot be masked (docs/07-security.md §8): a voice note is kept
 // under the rules of a call recording, and a video is not kept while
 // `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off.
 

@@ -373,7 +373,7 @@ export interface WhatsAppDefaults {
    */
   readonly linkHosts: readonly string[];
   /**
-   * Whether a video a customer sends is kept. Off until the owner decides (docs/07-security.md §5):
+   * Whether a video a customer sends is kept. Off until the owner decides (docs/07-security.md §8):
    * nothing can find or cover an identity number in a film. While off, no video is fetched, and
    * its chat says one came and that staff can ask for a photo or a call.
    */

@@ -14,7 +14,7 @@ import {
 import { memoryFileStore } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-// A customer's voice note under the rules of a call recording (docs/07-security.md §5): opened only
+// A customer's voice note under the rules of a call recording (docs/07-security.md §8): opened only
 // through its own audited action, never as any file is, and removed by the calls' hourly sweep. The
 // request, the signed-in caller and the store are stand-ins; the commands and database are real.
 

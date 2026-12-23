@@ -467,7 +467,7 @@ describe('messaging.template.register', () => {
     });
     // The person’s page did not know the name was registered meanwhile.
     expect(
-      await failure(
+      await refusal(
         run(exec, registerWhatsAppTemplate, { ...input, category: 'marketing', change: false }),
       ),
     ).toMatchObject({ code: 'conflict', reason: 'whatsapp_template_changed_meanwhile' });

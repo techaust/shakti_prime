@@ -27,7 +27,7 @@ import { dueVoiceNotes } from '../../src/queries/calls/provider-calls';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 
 // A customer's voice note, kept under the rules of a call recording, and a video, not kept
-// (docs/07-security.md §5), on real Postgres. The suites never clean these tables, so every
+// (docs/07-security.md §8), on real Postgres. The suites never clean these tables, so every
 // assertion is about this run's own rows.
 
 afterAll(closeDb);

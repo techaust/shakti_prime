@@ -77,7 +77,7 @@ export function monthsBefore(at: Date, months: number): Date {
  *    is never recorded deleted while its bytes remain, and waits for the next hour. Without a store
  *    the recordings wait;
  * 3. a customer's voice note on WhatsApp, kept under the rules of a call recording
- *    (docs/07-security.md §5), goes the same way at the same age (`messaging.voice_note.delete`),
+ *    (docs/07-security.md §8), goes the same way at the same age (`messaging.voice_note.delete`),
  *    and its message keeps what it was.
  */
 export async function sweepCalls(deps: CallsSweepDeps): Promise<CallsSweepResult> {
