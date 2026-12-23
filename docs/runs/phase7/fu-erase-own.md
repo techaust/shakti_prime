@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by a definer |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026 |
 | State | early check made (seat 1, 23-12-2026): the definers, commands and their tests, no screen; production waits for it |
-| Next step | the lead reads the early check and answers its five questions; then `fix/fu-joined-customers` is taken in again once it is prepped, and point 4's screen is built |
+| Next step | the lead has answered the five questions (24-12-2026, below). The next lane builds what the answers add here, not built yet: an erasure asked for by lead is refused when the customer has several people, and the asker's own copy holds what is theirs on a shared customer. It also takes `fix/fu-joined-customers` in again once it is prepped, and builds point 4's screen |
 
 ## Brief
 A person asks for their data to be erased. When theirs is the only person on the customer, everything goes. When others are on it, `app.erase_privacy_subject()` erases the person's own record and number and leaves the customer. What was only theirs then stays: a note with their name and number, a bill in their name, an upload never filed, and with a full record their identity papers. The next person's copy of their data lists them, the last four digits of an Aadhaar number among them. Seat 7 tried it on 23-12-2026 (`fu-joined-customers.md`, lane 718, finding N2, with N3). It is so on `main` too, for two people typed into one customer, with no join.
