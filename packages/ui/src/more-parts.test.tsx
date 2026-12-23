@@ -9,7 +9,7 @@ import { HeldNotice, secondsLeft } from './held-notice';
 import { Input } from './input';
 import { LimitBar, limitBarLayout } from './limit-bar';
 import { ListBeside, rowToReturnTo } from './list-beside';
-import { PlainTable, type PlainTableColumn } from './plain-table';
+import { PlainTable, type SortedColumn } from './plain-table';
 import { QuestionDialog } from './question-dialog';
 import { SuggestBox } from './suggest-box';
 
@@ -33,7 +33,7 @@ describe('PlainTable, sorted by its headings', () => {
     id: string;
     late: number;
   }
-  const columns: PlainTableColumn<Row>[] = [
+  const columns: SortedColumn<Row>[] = [
     { id: 'name', header: 'Caller', cell: (r) => r.id, sort: { by: <a href="?sort=name" /> } },
     {
       id: 'late',
@@ -77,6 +77,12 @@ describe('PlainTable, sorted by its headings', () => {
     expect(links[1]).toContain('Late calls, most first');
     // The card's own line is the plain heading.
     expect(phone).toMatch(/<dt[^>]*>Late calls<\/dt>/);
+  });
+
+  it('asks for the name of the orders as soon as a column sorts', () => {
+    const sorts = { caption: 'Callers', columns, rows: [], rowKey: (r: Row) => r.id };
+    // @ts-expect-error -- the orders above the cards would be a group without a name
+    expect(html(<PlainTable {...sorts} />)).not.toContain('role="group"');
   });
 
   it('offers no order where nothing sorts', () => {
@@ -298,6 +304,57 @@ describe('LimitBar', () => {
     );
     expect(two).toMatch(/bg-chart-1.*bg-chart-2/);
     expect(two.match(/<li/g)).toHaveLength(2);
+  });
+
+  it('keeps the colours that name the two parts when their goal is met', () => {
+    const met = html(
+      <LimitBar
+        label="Orders"
+        text="9 of 8"
+        value={[
+          { id: 'pumps', name: 'Pumps', value: 5, text: '5' },
+          { id: 'roofs', name: 'Rooftops', value: 4, text: '4' },
+        ]}
+        goal={8}
+        metText="Goal met"
+      />,
+    );
+    const [bar = '', names = ''] = met.split('<ul');
+    expect(bar).toMatch(/bg-chart-1.*bg-chart-2/);
+    expect(bar).not.toContain('bg-success');
+    expect(names).toMatch(/bg-chart-1.*bg-chart-2.*Goal met/);
+  });
+
+  const calls = (value: number, due?: number, behindText?: string) =>
+    html(
+      <LimitBar
+        label="Calls"
+        text={`${String(value)} of 900`}
+        value={value}
+        goal={900}
+        metText="Goal met"
+        due={due}
+        behindText={behindText}
+      />,
+    );
+  const mark = (bar: string) => /style="left:clamp\([^,]+, ([\d.]+)%/.exec(bar)?.[1];
+
+  it('marks on the way to a goal where the figure should be by now', () => {
+    expect(mark(calls(812, 666))).toBe('74.00');
+    // A mark past the goal stands at its end; without one, or for the first day's nought, none.
+    expect(mark(calls(812, 1000))).toBe('100.00');
+    expect(mark(calls(1000, 750))).toBe('75.00');
+    expect(mark(calls(812))).toBeUndefined();
+    expect(mark(calls(0, 0))).toBeUndefined();
+  });
+
+  it("says that the figure is behind in the caller's words, only under the mark", () => {
+    expect(calls(600, 666, 'Behind')).toMatch(/bg-chart-2.*text-warning[^>]*>.*Behind/);
+    expect(calls(812, 666, 'Behind')).not.toContain('Behind');
+    expect(calls(900, 1000, 'Behind')).toMatch(/Goal met/);
+    expect(calls(900, 1000, 'Behind')).not.toContain('Behind');
+    // How far under the mark is worth a word is the caller's to say.
+    expect(calls(660, 666)).not.toMatch(/bg-chart-2|text-warning/);
   });
 });
 

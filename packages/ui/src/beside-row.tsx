@@ -39,7 +39,7 @@ export function BesideRow({
           // The list clips what leaves it, so the ring stands inside the row.
           'focus-visible:-outline-offset-2',
           // Its bar is there only when chosen: a contrast theme would draw a clear one too.
-          chosen ? 'border-accent bg-accent-soft border-l-2 pl-3' : 'hover:bg-highlight pl-3.5',
+          chosen ? 'border-accent bg-accent-soft border-l-2 pl-3' : 'hover:bg-surface-3 pl-3.5',
         ),
       })}
     </li>

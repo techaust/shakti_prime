@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import {
   expect,
@@ -18,6 +19,8 @@ test.use(signedInAs('executive'));
 
 /** The light panel, where each part stands once; the other three hold the same. */
 const light = (page: Page) => page.getByRole('region', { name: 'Light', exact: true });
+
+const THEMES = ['Light', 'Dark', 'Light, higher contrast', 'Dark, higher contrast'] as const;
 
 /** The rows of a small table, or its cards on a phone, whichever the screen shows. */
 const rowsHeld = (panel: Locator, caption: string) =>
@@ -308,7 +311,30 @@ test('the further shared parts in the four themes', async ({ page }) => {
   );
   await snap(page, 'design-more');
   await expectNoAxeViolations(page);
+  // A screen reader lists the regions by name, so no two of them share one.
+  const { violations } = await new AxeBuilder({ page }).withRules(['landmark-unique']).analyze();
+  expect(violations.flatMap((v) => v.nodes.map((node) => node.html))).toEqual([]);
 });
+
+/** How far the words of a link or a button stand from the middle of its box. */
+const offTheMiddle = (part: Locator) =>
+  part.evaluate((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    const [inner, box] = [words.getBoundingClientRect(), el.getBoundingClientRect()];
+    return Math.abs((inner.top + inner.bottom - box.top - box.bottom) / 2);
+  });
+
+/** The headings of the callers' table that sort stand level with the one that does not. */
+async function headingsLevel(wide: Locator): Promise<void> {
+  const middle = async (words: string) => {
+    const place = await wide.locator('thead').getByText(words, { exact: true }).boundingBox();
+    return (place?.y ?? 0) + (place?.height ?? 0) / 2;
+  };
+  const plain = await middle('Calls made');
+  expect(Math.abs((await middle('Late calls')) - plain)).toBeLessThanOrEqual(1.5);
+  expect(Math.abs((await middle('Caller')) - plain)).toBeLessThanOrEqual(1.5);
+}
 
 test('a small table sorts by its headings, and by the same choice above its cards', async ({
   page,
@@ -330,26 +356,51 @@ test('a small table sorts by its headings, and by the same choice above its card
   const wide = atPageWidth(page);
   if (projectName() === 'phone') {
     await expect(wide.getByRole('table', { name: 'Callers this week' })).toBeHidden();
+    // The orders above the cards are links here and buttons in the panels, and each holds its
+    // words in the middle.
+    for (const order of [
+      wide.getByRole('link', { name: 'Late calls, most first' }),
+      wide.getByRole('link', { name: 'Caller', exact: true }),
+      cards.getByRole('button', { name: 'Caller, Z to A' }),
+    ]) {
+      expect(await offTheMiddle(order)).toBeLessThanOrEqual(1.5);
+    }
     return;
   }
   const heading = wide.getByRole('columnheader', { name: 'Late calls' });
-  // The words that sort stand level with those that do not.
-  const middle = async (words: string) => {
-    const place = await wide.locator('thead').getByText(words, { exact: true }).boundingBox();
-    return (place?.y ?? 0) + (place?.height ?? 0) / 2;
-  };
-  const plain = await middle('Calls made');
-  expect(Math.abs((await middle('Late calls')) - plain)).toBeLessThanOrEqual(1.5);
-  expect(Math.abs((await middle('Caller')) - plain)).toBeLessThanOrEqual(1.5);
+  await headingsLevel(wide);
   await expect(heading).toHaveAttribute('aria-sort', 'descending');
   await expect(wide.getByRole('columnheader', { name: 'Caller' })).toHaveAttribute(
     'aria-sort',
     'none',
   );
-  await heading.getByRole('button').press('Enter');
+  await heading.getByRole('link').press('Enter');
   await expect(heading).toHaveAttribute('aria-sort', 'ascending');
-  await expect(heading.getByRole('button')).toBeFocused();
+  await expect(heading.getByRole('link')).toBeFocused();
   await expect(rowsHeld(wide, 'Callers this week').first()).toContainText('South desk');
+});
+
+test('a heading that sorts is high enough for a finger on a phone held sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 400 });
+  await openMore(page);
+  const wide = atPageWidth(page);
+  for (const name of ['Late calls', 'Caller']) {
+    const link = wide.getByRole('columnheader', { name }).getByRole('link');
+    expect((await link.boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+    // All of it can be pressed: neither the table's edge nor the first row covers a part.
+    expect(
+      await link.evaluate((el) => {
+        const { left, width, top, bottom } = el.getBoundingClientRect();
+        return [top + 1, bottom - 1].every((y) =>
+          el.contains(document.elementFromPoint(left + width / 2, y)),
+        );
+      }),
+      name,
+    ).toBe(true);
+  }
+  await headingsLevel(wide);
 });
 
 test('the search finds, chooses and says so, by the keyboard alone', async ({ page }) => {
@@ -372,6 +423,10 @@ test('the search finds, chooses and says so, by the keyboard alone', async ({ pa
     'aria-activedescendant',
     (await second.getAttribute('id')) ?? '',
   );
+  // A space more is the same word: the list stays, and so does the mark.
+  await box.press('Space');
+  await expect(box).toHaveValue('pump ');
+  await expect(second).toHaveAttribute('aria-selected', 'true');
   await box.press('Enter');
   await expect(light(page).getByText('Added: Submersible pump, 7.5 HP')).toBeVisible();
   await expect(list).toBeHidden();
@@ -383,6 +438,62 @@ test('the search finds, chooses and says so, by the keyboard alone', async ({ pa
   await press(list.getByRole('option', { name: /540 W/ }));
   await expect(light(page).getByText('Added: Solar panel, 540 W')).toBeVisible();
   await expect(box).toBeFocused();
+});
+
+test('Tab goes on from the search to the next field, past a list that scrolls', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 380 });
+  await openMore(page);
+  const panel = light(page);
+  const box = panel.getByRole('combobox', { name: 'Add an item' });
+  await box.fill('pump');
+  const list = page.getByRole('listbox', { name: 'Items' });
+  await expect(list.getByRole('option')).toHaveCount(6);
+  await box.press('ArrowDown');
+  expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: /^Chomu/ })).toBeFocused();
+  await expect(list).toBeHidden();
+});
+
+test('with large text and little room the first suggestion can still be read', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 380 });
+  await openMore(page);
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  const panel = light(page);
+  const box = panel.getByRole('combobox', { name: 'Add an item' });
+  await box.fill('pump');
+  const options = page.getByRole('listbox', { name: 'Items' }).getByRole('option');
+  await expect(options).toHaveCount(6);
+  await expect(options.first()).toBeInViewport({ ratio: 1 });
+  /** What of a part can be seen inside the list's own box, in pixels. */
+  const seen = (part: Locator) =>
+    part.evaluate((el) => {
+      const [own, around] = [el, el.closest('[popover]')].map((e) => e?.getBoundingClientRect());
+      if (own === undefined || around === undefined) return 0;
+      return Math.min(own.bottom, around.bottom) - Math.max(own.top, around.top);
+    });
+  // At least two lines of the name.
+  expect(await seen(options.first())).toBeGreaterThanOrEqual(100);
+  // The line under the list is still there to scroll to, and the keys bring each row in sight.
+  await box.press('ArrowUp');
+  await expect(options.last()).toBeInViewport();
+  await panel.locator('[popover]').getByText('6 items').scrollIntoViewIfNeeded();
+  await expect(panel.locator('[popover]').getByText('6 items')).toBeInViewport({ ratio: 1 });
+});
+
+test('the marked suggestion can be read in each of the four themes', async ({ page }) => {
+  await openMore(page);
+  for (const name of THEMES) {
+    const panel = page.getByRole('region', { name, exact: true });
+    const box = panel.getByRole('combobox', { name: 'Add an item' });
+    await box.fill('pump');
+    await box.press('ArrowDown');
+    await expect(panel.getByRole('option', { selected: true })).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="listbox"]' });
+    await box.press('Escape');
+  }
 });
 
 test('the search shows the answer to the last words alone, and what to do without one', async ({
@@ -461,6 +572,13 @@ test('a question takes the one thing it needs, and says all that is missing at o
   await expect(weight).toBeFocused();
   await expect(weight).toHaveAccessibleDescription(/Write the weight first/);
   await expect(reason).toHaveAccessibleDescription(/Write the reason first/);
+  // The focus was in the box already, so the sentences are read out by themselves, at each try.
+  const said = question.getByRole('alert');
+  await expect(said).toHaveText(['Write the weight first.', 'Write the reason first.']);
+  const first = await said.first().elementHandle();
+  await weight.press('Enter');
+  await expect(said).toHaveText(['Write the weight first.', 'Write the reason first.']);
+  expect(await first?.evaluate((el) => el.isConnected)).toBe(false);
   await weight.fill('42');
   await expect(question.getByText('Write the weight first.')).toBeHidden();
   await weight.press('Enter');
@@ -534,6 +652,70 @@ test('what waits can be taken back, and its clock stands still for the person', 
   await page.clock.runFor(1000);
   await expect(undo).toBeHidden();
   await expect(panel.getByText('The reply is on its way.')).toBeVisible();
+});
+
+for (const how of ['the keyboard', 'the pointer'] as const) {
+  test(`after Undo by ${how} nothing is said to be sent, and the next press goes in its time`, async ({
+    page,
+  }) => {
+    await openMore(page);
+    const panel = light(page);
+    const undo = panel.getByRole('button', { name: 'Undo' });
+    const send = panel.getByRole('button', { name: 'Send the reply' });
+    const sent = panel.getByText('The reply is on its way.');
+    await page.clock.install();
+    await send.press('Enter');
+    await page.clock.runFor(2000);
+    if (how === 'the keyboard') await undo.press('Enter');
+    else await press(undo);
+    await expect(undo).toBeHidden();
+    await page.mouse.move(5, 5);
+    // Longer than a press waits: the one taken back is never sent.
+    await page.clock.runFor(12_000);
+    await expect(sent).toBeHidden();
+
+    await send.press('Enter');
+    await expect(undo).toHaveAccessibleDescription('The reply goes in 10 seconds');
+    await page.clock.runFor(9500);
+    await expect(undo).toHaveAccessibleDescription('The reply goes in 1 second');
+    await page.clock.runFor(1000);
+    await expect(undo).toBeHidden();
+    await expect(sent).toBeVisible();
+  });
+}
+
+test('the clock goes on only when the pointer and the focus have both left the notice', async ({
+  page,
+}) => {
+  await openMore(page);
+  const panel = light(page);
+  const undo = panel.getByRole('button', { name: 'Undo' });
+  await page.clock.install();
+  const send = panel.getByRole('button', { name: 'Send the reply' });
+  await send.press('Enter');
+  await page.clock.runFor(3000);
+  await undo.focus();
+  await undo.hover();
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(60_000);
+  await expect(undo).toHaveAccessibleDescription('The reply goes in 7 seconds');
+  // The other way about: the focus leaves first.
+  await undo.hover();
+  await send.focus();
+  await page.clock.runFor(60_000);
+  await expect(undo).toHaveAccessibleDescription('The reply goes in 7 seconds');
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(7500);
+  await expect(undo).toBeHidden();
+});
+
+test('the notice says that its clock waits only where a pointer can rest on it', async ({
+  page,
+}) => {
+  await openMore(page);
+  const hint = light(page).getByText('The clock stands still while you are here.');
+  if (projectName() === 'phone') await expect(hint).toBeHidden();
+  else await expect(hint).toBeVisible();
 });
 
 test('a fold opens by its name and for a link to what is inside', async ({ page }) => {

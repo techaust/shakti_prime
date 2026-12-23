@@ -16,6 +16,7 @@ import { join } from './join';
 import {
   suggestPlace,
   suggestSearch,
+  wordsOf,
   type FindSuggestions,
   type SuggestState,
 } from './suggest-search';
@@ -42,7 +43,10 @@ export interface SuggestBoxProps<T> {
   text: string;
   /** The person typed: whatever was chosen before is no longer what the box says. */
   onTextChange: (text: string) => void;
-  /** Asks the server for the first few; it is told when its answer is no longer wanted. */
+  /**
+   * Asks the server for the first few, and rejects when that did not work (`FindSuggestions`); it is
+   * told when its answer is no longer wanted.
+   */
   find: FindSuggestions<T>;
   itemKey: (item: T) => string;
   /** How one is drawn, in words alone: a button or a link in it could not be reached. */
@@ -59,6 +63,8 @@ export interface SuggestBoxProps<T> {
 
 /** Room for the first two or three, in pixels. */
 const LEAST_ROOM = 150;
+/** With less than this the line under the list scrolls with it; in `rem`, as large text needs more. */
+const ROOM_FOR_LINE = 9;
 
 const canPopOver = () => 'popover' in HTMLElement.prototype;
 
@@ -90,6 +96,9 @@ export function SuggestBox<T>({
   const [search] = useState(() => suggestSearch<T>(setState, from));
   const [active, setActive] = useState<string>();
   useEffect(() => search.close, [search]);
+  useEffect(() => {
+    search.drawn(text);
+  });
 
   const open = state.kind !== 'closed';
   const items = state.kind === 'found' ? state.items : [];
@@ -118,6 +127,8 @@ export function SuggestBox<T>({
       width: px(found.width),
       maxHeight: px(found.maxHeight),
     });
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    popup.current.toggleAttribute('data-tight', found.maxHeight < ROOM_FOR_LINE * rem);
     return found.maxHeight;
   };
   // The page may move the box at any time, so every drawing puts the list beside it again.
@@ -219,7 +230,7 @@ export function SuggestBox<T>({
         maxLength={maxLength}
         value={text}
         onChange={(event) => {
-          setActive(undefined);
+          if (wordsOf(event.target.value) !== wordsOf(text)) setActive(undefined);
           onTextChange(event.target.value);
           search.typed(event.target.value, find);
         }}
@@ -240,19 +251,22 @@ export function SuggestBox<T>({
         <div
           ref={popup}
           popover="manual"
+          // The browser would give a box that scrolls a stop of its own for the Tab key.
+          tabIndex={-1}
           // A press in the list leaves the focus, and a phone's keyboard, where they are.
           onMouseDown={(event) => {
             event.preventDefault();
           }}
-          className="border-border-strong bg-surface text-text shadow-2 fixed inset-auto z-50 m-0 flex flex-col overflow-hidden rounded-lg border p-0"
+          className="border-border-strong bg-surface text-text shadow-2 group/list fixed inset-auto z-50 m-0 flex flex-col overflow-hidden rounded-lg border p-0 data-tight:block data-tight:overflow-y-auto data-tight:overscroll-contain"
         >
           {state.kind === 'found' ? (
             <>
               <ul
                 id={`${id}-list`}
                 role="listbox"
+                tabIndex={-1}
                 aria-label={words.list}
-                className="min-h-0 overflow-y-auto overscroll-contain p-1"
+                className="min-h-0 overflow-y-auto overscroll-contain p-1 group-data-tight/list:overflow-visible"
               >
                 {items.map((item, i) => (
                   <li
@@ -269,7 +283,7 @@ export function SuggestBox<T>({
                     }}
                     className={join(
                       'max-md:min-h-control-phone flex cursor-pointer flex-col justify-center rounded-md px-2 py-1.5 break-words',
-                      i === at && 'bg-highlight outline-focus outline-2 -outline-offset-2',
+                      i === at && 'bg-surface-3 outline-focus outline-2 -outline-offset-2',
                     )}
                   >
                     {drawn(item)}
@@ -281,7 +295,7 @@ export function SuggestBox<T>({
               </p>
             </>
           ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 overflow-y-auto px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 overflow-y-auto px-3 py-2 group-data-tight/list:overflow-visible">
               <p
                 className={join(
                   'min-w-0 break-words',

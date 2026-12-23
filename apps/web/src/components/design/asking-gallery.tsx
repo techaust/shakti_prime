@@ -6,71 +6,29 @@ import { HeldNotice } from '@shakti/ui/held-notice';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { join, roomForButtons } from '@shakti/ui/join';
 import { ListBeside } from '@shakti/ui/list-beside';
-import { PlainTable, type ColumnSort } from '@shakti/ui/plain-table';
 import { Question } from '@shakti/ui/question';
 import { SuggestBox, type SuggestWords } from '@shakti/ui/suggest-box';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import type { DesignCopy } from './component-gallery';
+import { CallersTable, type CallerOrder } from './callers-table';
 import { Shelf } from './shelf';
 
-/** The words of the parts drawn here, and those the server's half of the preview shares. */
-export type AskingCopy = DesignCopy['controls'] &
-  Pick<DesignCopy['parts'], 'beside' | 'besideRow' | 'fact'>;
+type Words = ReturnType<typeof useTranslations<'design.controls'>>;
 
-const CALLERS = [
-  { id: 'north', name: 'callerNorth', late: 4, done: 61 },
-  { id: 'south', name: 'callerSouth', late: 0, done: 74 },
-  { id: 'dealers', name: 'callerDealers', late: 9, done: 38 },
-] as const;
-type CallerColumn = 'name' | 'late';
-
-/** A table that a person sorts, held here as a page with few rows would hold it. */
-export function SortedTable({ copy }: { copy: AskingCopy }) {
-  const [sort, setSort] = useState<{ by: CallerColumn; order: 'asc' | 'desc' }>({
-    by: 'late',
-    order: 'desc',
-  });
-  const rows = CALLERS.map((caller) => ({ ...caller, name: copy[caller.name] })).sort(
-    (a, b) =>
-      (sort.order === 'asc' ? 1 : -1) *
-      (sort.by === 'late' ? a.late - b.late : a.name.localeCompare(b.name, 'en-IN')),
-  );
-  const words = {
-    name: { asc: copy.sortAz, desc: copy.sortZa },
-    late: { asc: copy.sortLeast, desc: copy.sortMost },
-  };
-  const sortBy = (by: CallerColumn): ColumnSort => {
-    const now = sort.by === by ? sort.order : undefined;
-    return {
-      by: (
+/** The table held here, as a page with few rows would hold it: its orders are buttons. */
+function SortedTable() {
+  const [order, setOrder] = useState<CallerOrder>('late-desc');
+  return (
+    <CallersTable
+      order={order}
+      by={(next) => (
         <button
           type="button"
           onClick={() => {
-            setSort({ by, order: now === 'desc' ? 'asc' : 'desc' });
+            setOrder(next);
           }}
         />
-      ),
-      ...(now === undefined ? {} : { now: { order: now, text: words[by][now] } }),
-    };
-  };
-  return (
-    <PlainTable
-      caption={copy.sortCaption}
-      sortLabel={copy.sortBy}
-      rows={rows}
-      rowKey={(row) => row.id}
-      columns={[
-        { id: 'name', header: copy.caller, cell: (row) => row.name, sort: sortBy('name') },
-        {
-          id: 'late',
-          header: copy.late,
-          cell: (row) => row.late,
-          align: 'end',
-          numeric: true,
-          sort: sortBy('late'),
-        },
-        { id: 'done', header: copy.done, cell: (row) => row.done, align: 'end', numeric: true },
-      ]}
+      )}
     />
   );
 }
@@ -82,15 +40,15 @@ interface FoundItem {
 }
 
 /** Stands for the server: it answers after a moment, slowly to "slow", and fails on "lost". */
-function finder(copy: AskingCopy) {
+function finder(t: Words) {
   const items: FoundItem[] = [
-    { id: 'pump5', name: copy.itemPump5, code: copy.itemPump5Code },
-    { id: 'pump7', name: copy.itemPump7, code: copy.itemPump7Code },
-    { id: 'surface', name: copy.itemSurface, code: copy.itemSurfaceCode },
-    { id: 'panel', name: copy.itemPanel, code: copy.itemPanelCode },
-    { id: 'starter', name: copy.itemStarter, code: copy.itemStarterCode },
-    { id: 'set', name: copy.itemSet, code: copy.itemSetCode },
-    { id: 'slow', name: copy.itemSlow, code: copy.itemSlowCode },
+    { id: 'pump5', name: t('itemPump5'), code: t('itemPump5Code') },
+    { id: 'pump7', name: t('itemPump7'), code: t('itemPump7Code') },
+    { id: 'surface', name: t('itemSurface'), code: t('itemSurfaceCode') },
+    { id: 'panel', name: t('itemPanel'), code: t('itemPanelCode') },
+    { id: 'starter', name: t('itemStarter'), code: t('itemStarterCode') },
+    { id: 'set', name: t('itemSet'), code: t('itemSetCode') },
+    { id: 'slow', name: t('itemSlow'), code: t('itemSlowCode') },
   ];
   return async (words: string): Promise<FoundItem[]> => {
     const wanted = words.toLowerCase();
@@ -100,15 +58,14 @@ function finder(copy: AskingCopy) {
   };
 }
 
-function suggestWords(copy: AskingCopy): SuggestWords {
+function suggestWords(t: Words): SuggestWords {
   return {
-    list: copy.findList,
-    waiting: copy.findWaiting,
-    nothing: copy.findNothing,
-    failed: copy.findFailed,
-    again: copy.tryAgain,
-    found: (count) =>
-      count === 1 ? copy.findFoundOne : copy.findFound.replace('{count}', String(count)),
+    list: t('findList'),
+    waiting: t('findWaiting'),
+    nothing: t('findNothing'),
+    failed: t('findFailed'),
+    again: t('tryAgain'),
+    found: (count) => (count === 1 ? t('findFoundOne') : t('findFound', { count: String(count) })),
   };
 }
 
@@ -119,44 +76,52 @@ const drawnItem = (item: FoundItem) => (
   </span>
 );
 
-function AddItem({ panel, copy }: { panel: string; copy: AskingCopy }) {
+function AddItem({ panel }: { panel: string }) {
+  const t = useTranslations('design.controls');
   const [text, setText] = useState('');
   const [added, setAdded] = useState<string>();
   return (
     <>
-      <Field id={`${panel}-find`} label={copy.find} helper={copy.findHint}>
+      <Field id={`${panel}-find`} label={t('find')} helper={t('findHint')}>
         <SuggestBox
           text={text}
           onTextChange={setText}
-          find={finder(copy)}
+          find={finder(t)}
           itemKey={(item) => item.id}
           item={drawnItem}
           onChoose={(item) => {
             setText('');
             setAdded(item.name);
           }}
-          words={suggestWords(copy)}
+          words={suggestWords(t)}
         />
       </Field>
-      {added === undefined ? null : <p>{copy.found.replace('{item}', added)}</p>}
+      {added === undefined ? null : <p>{t('found', { item: added })}</p>}
     </>
   );
 }
 
 const HOLD_SECONDS = 10;
 
-/** Stands for `useHeld` of the web app: the press waits here and is never sent anywhere. */
-function HeldReply({ copy }: { copy: AskingCopy }) {
+/**
+ * Stands for `useHeld` of the web app: the press waits here and is never sent anywhere. The clock
+ * runs while something is held and neither the pointer nor the focus is on the notice. These three
+ * are facts of their own, read as they are now and not as they were last drawn, since the focus
+ * leaves the notice while Undo is still being answered.
+ */
+function HeldReply() {
+  const t = useTranslations('design.controls');
   const count = useRef(0);
   // One waits from the start with its clock standing still, so that the preview shows it.
   const [held, setHeld] = useState<{ key: string } | null>({ key: 'first' });
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [sent, setSent] = useState(false);
-  const left = useRef(HOLD_SECONDS * 1000);
+  const clock = useRef({ waits: true, pointer: false, focus: false, left: HOLD_SECONDS * 1000 });
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (endsAt === null) return undefined;
     const timer = setTimeout(() => {
+      clock.current.waits = false;
       setHeld(null);
       setEndsAt(null);
       setSent(true);
@@ -165,12 +130,11 @@ function HeldReply({ copy }: { copy: AskingCopy }) {
       clearTimeout(timer);
     };
   }, [endsAt]);
-  const pause = () => {
-    if (endsAt !== null) left.current = Math.max(0, endsAt - Date.now());
-    setEndsAt(null);
-  };
-  const goOn = () => {
-    setEndsAt(Date.now() + left.current);
+  const change = (now: Partial<typeof clock.current>) => {
+    if (endsAt !== null) clock.current.left = Math.max(0, endsAt - Date.now());
+    Object.assign(clock.current, now);
+    const { waits, pointer, focus, left } = clock.current;
+    setEndsAt(waits && !pointer && !focus ? Date.now() + left : null);
   };
   return (
     <>
@@ -178,15 +142,28 @@ function HeldReply({ copy }: { copy: AskingCopy }) {
         held={held}
         endsAt={endsAt}
         seconds={HOLD_SECONDS}
-        pauseProps={{ onPointerEnter: pause, onPointerLeave: goOn, onFocus: pause, onBlur: goOn }}
+        pauseProps={{
+          onPointerEnter: () => {
+            change({ pointer: true });
+          },
+          onPointerLeave: () => {
+            change({ pointer: false });
+          },
+          onFocus: () => {
+            change({ focus: true });
+          },
+          onBlur: () => {
+            change({ focus: false });
+          },
+        }}
         text={(seconds) =>
-          seconds === 1 ? copy.goesLast : copy.goes.replace('{seconds}', String(seconds))
+          seconds === 1 ? t('goesLast') : t('goes', { seconds: String(seconds) })
         }
-        hint={copy.goesHint}
-        undoLabel={copy.undo}
+        hint={t('goesHint')}
+        undoLabel={t('undo')}
         onUndo={() => {
+          change({ waits: false });
           setHeld(null);
-          setEndsAt(null);
           button.current?.focus();
         }}
       />
@@ -196,21 +173,21 @@ function HeldReply({ copy }: { copy: AskingCopy }) {
           variant="secondary"
           onClick={() => {
             count.current += 1;
-            left.current = HOLD_SECONDS * 1000;
             setSent(false);
             setHeld({ key: String(count.current) });
-            goOn();
+            change({ waits: true, left: HOLD_SECONDS * 1000 });
           }}
         >
-          {copy.sendReply}
+          {t('sendReply')}
         </Button>
-        <span role="status">{sent ? copy.sent : ''}</span>
+        <span role="status">{sent ? t('sent') : ''}</span>
       </div>
     </>
   );
 }
 
-function AskingOneThing({ copy }: { copy: AskingCopy }) {
+function AskingOneThing() {
+  const t = useTranslations('design.controls');
   const [asked, setAsked] = useState<'ready' | 'swap' | null>(null);
   const [weight, setWeight] = useState('');
   const [text, setText] = useState('');
@@ -227,7 +204,7 @@ function AskingOneThing({ copy }: { copy: AskingCopy }) {
           setAsked('ready');
         }}
       >
-        {copy.ready}
+        {t('ready')}
       </Button>
       <Button
         variant="secondary"
@@ -237,18 +214,18 @@ function AskingOneThing({ copy }: { copy: AskingCopy }) {
           setAsked('swap');
         }}
       >
-        {copy.swap}
+        {t('swap')}
       </Button>
       <Question
         open={asked === 'ready'}
         onOpenChange={close}
-        title={copy.readyAsk}
-        detail={copy.readyDetail}
-        confirmLabel={copy.ready}
-        keepLabel={copy.readyNo}
+        title={t('readyAsk')}
+        detail={t('readyDetail')}
+        confirmLabel={t('ready')}
+        keepLabel={t('readyNo')}
         field={{
-          label: copy.weight,
-          helper: copy.weightHint,
+          label: t('weight'),
+          helper: t('weightHint'),
           control: (
             <Input
               inputMode="decimal"
@@ -259,26 +236,26 @@ function AskingOneThing({ copy }: { copy: AskingCopy }) {
               }}
             />
           ),
-          problem: Number(weight) > 0 ? undefined : copy.weightMissing,
+          problem: Number(weight) > 0 ? undefined : t('weightMissing'),
         }}
         reason={{
-          label: copy.askWhy,
+          label: t('askWhy'),
           required: true,
           maxLength: 200,
-          missingText: copy.askWhyMissing,
+          missingText: t('askWhyMissing'),
         }}
         onConfirm={close}
-        failed={copy.didNotOpen}
+        failed={t('didNotOpen')}
       />
       <Question
         open={asked === 'swap'}
         onOpenChange={close}
-        title={copy.swapAsk}
-        detail={copy.swapDetail}
-        confirmLabel={copy.swap}
-        keepLabel={copy.swapNo}
+        title={t('swapAsk')}
+        detail={t('swapDetail')}
+        confirmLabel={t('swap')}
+        keepLabel={t('swapNo')}
         field={{
-          label: copy.swapItem,
+          label: t('swapItem'),
           control: (
             <SuggestBox
               text={text}
@@ -286,20 +263,20 @@ function AskingOneThing({ copy }: { copy: AskingCopy }) {
                 setText(next);
                 setItem(null);
               }}
-              find={finder(copy)}
+              find={finder(t)}
               itemKey={(found) => found.id}
               item={drawnItem}
               onChoose={(found) => {
                 setText(found.name);
                 setItem(found);
               }}
-              words={suggestWords(copy)}
+              words={suggestWords(t)}
             />
           ),
-          problem: item === null ? copy.swapMissing : undefined,
+          problem: item === null ? t('swapMissing') : undefined,
         }}
         onConfirm={close}
-        failed={copy.didNotOpen}
+        failed={t('didNotOpen')}
       />
     </div>
   );
@@ -308,14 +285,15 @@ function AskingOneThing({ copy }: { copy: AskingCopy }) {
 const REPLIES = ['chomu', 'bassi', 'ramdev'] as const;
 
 /** The same list as the server draws at a page's width, here with buttons and in half a page. */
-function Replies({ copy }: { copy: AskingCopy }) {
+function Replies({ theme }: { theme: string }) {
+  const t = useTranslations('design.parts');
   const [open, setOpen] = useState<(typeof REPLIES)[number] | null>(null);
-  const words = copy.besideRow;
   return (
     <ListBeside
-      listLabel={words.list}
+      // The regions of a page need names of their own, and this list stands in each panel.
+      listLabel={t('besideRow.listIn', { theme })}
       list={
-        <BesideRows label={words.list}>
+        <BesideRows label={t('besideRow.list')}>
           {REPLIES.map((id) => (
             <BesideRow key={id} id={id} chosen={id === open}>
               <button
@@ -324,8 +302,8 @@ function Replies({ copy }: { copy: AskingCopy }) {
                   setOpen(id);
                 }}
               >
-                <span className="font-medium">{words[id]}</span>
-                <span className="text-text-muted">{words[`${id}Asks`]}</span>
+                <span className="font-medium">{t(`besideRow.${id}`)}</span>
+                <span className="text-text-muted">{t(`besideRow.${id}Asks`)}</span>
               </button>
             </BesideRow>
           ))}
@@ -336,12 +314,12 @@ function Replies({ copy }: { copy: AskingCopy }) {
           ? null
           : {
               id: open,
-              label: words.label.replace('{village}', words[open]),
+              label: t('besideRow.label', { village: t(`besideRow.${open}`) }),
               body: (
                 <>
-                  <h4 className="text-h3">{words[open]}</h4>
-                  <p>{words[`${open}Reply`]}</p>
-                  <p>{copy.fact.emailValue}</p>
+                  <h4 className="text-h3">{t(`besideRow.${open}`)}</h4>
+                  <p>{t(`besideRow.${open}Reply`)}</p>
+                  <p>{t('fact.emailValue')}</p>
                 </>
               ),
             }
@@ -354,32 +332,41 @@ function Replies({ copy }: { copy: AskingCopy }) {
           }}
         >
           <BackIcon aria-hidden className={ICON_SIZE.inline} />
-          {words.back}
+          {t('besideRow.back')}
         </button>
       }
-      nothing={<p className="text-text-muted">{words.nothing}</p>}
+      nothing={<p className="text-text-muted">{t('besideRow.nothing')}</p>}
     />
   );
 }
 
 /** The parts that ask, find, sort and wait, in one theme of the design preview. */
-export function AskingParts({ panel, copy }: { panel: string; copy: AskingCopy }) {
+export function AskingParts({
+  panel,
+  theme,
+}: {
+  panel: string;
+  /** The panel's own heading. */
+  theme: string;
+}) {
+  const t = useTranslations('design.controls');
+  const parts = useTranslations('design.parts');
   return (
     <>
-      <Shelf title={copy.sorting}>
-        <SortedTable copy={copy} />
+      <Shelf title={t('sorting')}>
+        <SortedTable />
       </Shelf>
-      <Shelf title={copy.finding}>
-        <AddItem panel={panel} copy={copy} />
+      <Shelf title={t('finding')}>
+        <AddItem panel={panel} />
       </Shelf>
-      <Shelf title={copy.beside}>
-        <Replies copy={copy} />
+      <Shelf title={parts('beside')}>
+        <Replies theme={theme} />
       </Shelf>
-      <Shelf title={copy.waiting}>
-        <HeldReply copy={copy} />
+      <Shelf title={t('waiting')}>
+        <HeldReply />
       </Shelf>
-      <Shelf title={copy.needs}>
-        <AskingOneThing copy={copy} />
+      <Shelf title={t('needs')}>
+        <AskingOneThing />
       </Shelf>
     </>
   );

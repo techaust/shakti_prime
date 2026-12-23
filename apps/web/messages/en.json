@@ -1994,9 +1994,11 @@
         "travelOver": "₹1,200 over the limit",
         "calls": "Calls today",
         "callsText": "12 of 30",
+        "callsBehind": "Behind",
         "visits": "Visits this week",
         "visitsText": "9 of 8",
-        "visitsMet": "Goal met"
+        "visitsMet": "Goal met",
+        "mark": "The mark shows where a person should be by now."
       },
       "folds": "Folded away",
       "fold": {
@@ -2011,6 +2013,7 @@
       "beside": "A list beside the chosen item",
       "besideRow": {
         "list": "Replies to decide",
+        "listIn": "Replies to decide, {theme}",
         "label": "Reply for {village}",
         "back": "All replies",
         "nothing": "Choose a reply to read it here.",

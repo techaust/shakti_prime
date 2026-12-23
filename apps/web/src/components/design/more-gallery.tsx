@@ -5,19 +5,27 @@ import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { LimitBar } from '@shakti/ui/limit-bar';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { AskingPreview, BesidePreview, SortedTablePreview } from './asking-preview';
-import type { DesignCopy } from './component-gallery';
+import { AskingPreview, BesidePreview } from './asking-preview';
+import { CALLER_ORDERS, CallersTable, type CallerOrder } from './callers-table';
 import { Shelf } from './shelf';
-import { PANELS, panelOf, ThemeFrame } from './theme-frame';
+import { headingOf, PANELS, panelOf, ThemeFrame } from './theme-frame';
 
 /** The rows and the replies of the list beside its chosen item, the same wherever it is drawn. */
 const REPLIES = ['chomu', 'bassi', 'ramdev'] as const;
 
-/** Each opened by its own address, as a screen does it, so the browser's Back closes it. */
-async function RepliesByAddress({ item }: { item: string | undefined }) {
+/** What the parts at a page's width keep in the address, as a screen does it. */
+interface MoreAddress {
+  /** The open item of the list. */
+  reply?: (typeof REPLIES)[number] | undefined;
+  /** The order of the small table. */
+  sort?: CallerOrder | undefined;
+}
+const addressOf = ({ reply, sort }: MoreAddress) =>
+  `/design?view=more${reply === undefined ? '' : `&reply=${reply}`}${sort === undefined ? '' : `&sort=${sort}`}`;
+
+/** Each opened by its own address, so the browser's Back closes it. */
+async function RepliesByAddress({ reply: open, sort }: MoreAddress) {
   const t = await getTranslations('design.parts');
-  const open = REPLIES.find((id) => id === item);
-  const address = '/design?view=more';
   return (
     <Shelf title={t('beside')}>
       <BesidePreview
@@ -26,7 +34,7 @@ async function RepliesByAddress({ item }: { item: string | undefined }) {
           <BesideRows label={t('besideRow.list')}>
             {REPLIES.map((id) => (
               <BesideRow key={id} id={id} chosen={id === open}>
-                <Link href={`${address}&reply=${id}`}>
+                <Link href={addressOf({ reply: id, sort })}>
                   <span className="font-medium">{t(`besideRow.${id}`)}</span>
                   <span className="text-text-muted">{t(`besideRow.${id}Asks`)}</span>
                 </Link>
@@ -54,7 +62,7 @@ async function RepliesByAddress({ item }: { item: string | undefined }) {
               }
         }
         back={
-          <Link href={address}>
+          <Link href={addressOf({ sort })}>
             <BackIcon aria-hidden className={ICON_SIZE.inline} />
             {t('besideRow.back')}
           </Link>
@@ -94,6 +102,8 @@ async function LimitsAndFolds({ panel }: { panel: string }) {
           value={12}
           goal={30}
           metText={t('limit.visitsMet')}
+          due={18}
+          behindText={t('limit.callsBehind')}
         />
         <LimitBar
           label={t('limit.visits')}
@@ -101,7 +111,9 @@ async function LimitsAndFolds({ panel }: { panel: string }) {
           value={9}
           goal={8}
           metText={t('limit.visitsMet')}
+          due={6}
         />
+        <p className="text-text-muted">{t('limit.mark')}</p>
       </Shelf>
 
       <Shelf title={t('folds')}>
@@ -132,32 +144,31 @@ async function LimitsAndFolds({ panel }: { panel: string }) {
 /**
  * The shared parts of docs/08-design-system.md §6 for lists, searching, waiting and limits, in every
  * state and in the four themes. They have a view beside the other parts because one page of all of
- * them is longer on a phone than a browser can picture. `reply` is the open item of the list at a
- * page's width.
+ * them is longer on a phone than a browser can picture.
  */
 export async function MoreView({
-  copy: { controls, parts },
-  reply,
+  ...asked
 }: {
-  copy: Pick<DesignCopy, 'controls' | 'parts'>;
+  /** As the address has them, which may be anything. */
   reply: string | undefined;
+  sort: string | undefined;
 }) {
+  const reply = REPLIES.find((id) => id === asked.reply);
+  const sort = CALLER_ORDERS.find((order) => order === asked.sort);
+  const design = await getTranslations('design');
   const t = await getTranslations('design.parts');
-  const copy = {
-    ...controls,
-    beside: parts.beside,
-    besideRow: parts.besideRow,
-    fact: parts.fact,
-  };
   return (
     <>
       <section aria-labelledby="design-wide" className="flex min-w-0 flex-col gap-6">
         <h2 id="design-wide" className="text-h2 tracking-[-0.01em]">
           {t('wide')}
         </h2>
-        <RepliesByAddress item={reply} />
-        <Shelf title={controls.sorting}>
-          <SortedTablePreview copy={copy} />
+        <RepliesByAddress reply={reply} sort={sort} />
+        <Shelf title={design('controls.sorting')}>
+          <CallersTable
+            order={sort ?? 'late-desc'}
+            by={(next) => <Link href={addressOf({ reply, sort: next })} scroll={false} />}
+          />
         </Shelf>
       </section>
       <div className="grid gap-6 xl:grid-cols-2">
@@ -166,7 +177,7 @@ export async function MoreView({
           return (
             <ThemeFrame key={panel} theme={theme} contrast={contrast}>
               <LimitsAndFolds panel={panel} />
-              <AskingPreview panel={panel} copy={copy} />
+              <AskingPreview panel={panel} theme={design(headingOf(theme, contrast))} />
             </ThemeFrame>
           );
         })}

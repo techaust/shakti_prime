@@ -23,14 +23,21 @@ export interface HeldNoticeProps {
   endsAt: number | null;
   /** How long a press waits, which is what is read out. */
   seconds: number;
-  /** Stops the clock while the pointer or the focus is on the notice. */
+  /**
+   * Stop the clock while the pointer or the focus is on the notice. They stand on its place, which
+   * stays when a notice goes, so each coming is followed by its leaving, also after Undo, when
+   * nothing is held any more: a leaving starts the clock only while something is.
+   */
   pauseProps: Pick<
     HTMLAttributes<HTMLElement>,
     'onPointerEnter' | 'onPointerLeave' | 'onFocus' | 'onBlur'
   >;
   /** What will happen and when, without a full stop: "The reply goes in 7 seconds". */
   text: (seconds: number) => string;
-  /** That the clock waits for the person: "The clock stands still while you are here." */
+  /**
+   * That the clock waits for the person: "The clock stands still while you are here." Left out for
+   * a finger, which cannot rest on the notice.
+   */
   hint: string;
   undoLabel: string;
   /** Takes the press back, and puts the focus on what is open again. */
@@ -41,13 +48,12 @@ export interface HeldNoticeProps {
 function Counting({
   endsAt,
   seconds,
-  pauseProps,
   text,
   hint,
   undoLabel,
   onUndo,
   hadFocus,
-}: Omit<HeldNoticeProps, 'held'> & { hadFocus: RefObject<boolean> }) {
+}: Omit<HeldNoticeProps, 'held' | 'pauseProps'> & { hadFocus: RefObject<boolean> }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(seconds);
@@ -70,7 +76,7 @@ function Counting({
     };
   }, [hadFocus]);
   return (
-    <div ref={box} {...pauseProps}>
+    <div ref={box}>
       <Band
         look="plain"
         // The seconds are for the eye; what is read out is said once, beside the notice.
@@ -79,7 +85,7 @@ function Counting({
             {text(left)}
           </span>
         }
-        detail={hint}
+        detail={<span className="pointer-coarse:hidden">{hint}</span>}
         action={
           <Button variant="secondary" aria-describedby={id} onClick={onUndo}>
             {undoLabel}
@@ -97,7 +103,7 @@ function Counting({
  * nothing held too, so that a screen reader hears each press once, and not each second. The
  * caller stands it where Undo comes soon after what was pressed.
  */
-export function HeldNotice({ held, ...props }: HeldNoticeProps) {
+export function HeldNotice({ held, pauseProps, ...props }: HeldNoticeProps) {
   const place = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
   const key = held?.key;
@@ -107,7 +113,7 @@ export function HeldNotice({ held, ...props }: HeldNoticeProps) {
     hadFocus.current = false;
   }, [key]);
   return (
-    <div ref={place} tabIndex={-1} className="outline-none">
+    <div ref={place} tabIndex={-1} className="outline-none" {...pauseProps}>
       <p role="status" className="sr-only">
         {key === undefined ? null : (
           <span key={key}>{`${props.text(props.seconds)}. ${props.undoLabel}`}</span>

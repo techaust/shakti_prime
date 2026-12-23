@@ -31,7 +31,11 @@ export interface PlainTableColumn<T> {
   primary?: boolean;
   /** Left out of the phone card, for a column that repeats the title. */
   hideOnPhone?: boolean;
-  sort?: ColumnSort;
+}
+
+/** A column of a table that sorts, which one of its columns at least does. */
+export interface SortedColumn<T> extends PlainTableColumn<T> {
+  sort?: ColumnSort | undefined;
 }
 
 /** The line of totals: its name, and a value under each column that has one. */
@@ -56,6 +60,8 @@ function SortHeading({
     className: join(
       // High enough to press, and level with the headings that sort nothing.
       'hover:text-text -my-1 inline-flex min-h-6 items-center align-middle gap-1 rounded-sm text-left',
+      // For a finger it is as high as the whole heading, with the space around it.
+      'max-md:min-h-control-phone max-md:-my-2',
       // The words stay over their figures.
       atEnd && 'flex-row-reverse text-right',
       now !== undefined && 'text-text font-semibold',
@@ -73,13 +79,7 @@ function SortHeading({
  * The orders to choose from above the cards, which have no headings: the same links or buttons,
  * and the one in force says its order in words, since no heading carries `aria-sort` there.
  */
-function CardOrders<T>({
-  label,
-  columns,
-}: {
-  label: string;
-  columns: readonly PlainTableColumn<T>[];
-}) {
+function CardOrders<T>({ label, columns }: { label: string; columns: readonly SortedColumn<T>[] }) {
   return (
     <div
       role="group"
@@ -97,7 +97,8 @@ function CardOrders<T>({
           key: id,
           'aria-current': now === undefined ? undefined : 'true',
           className: join(
-            'min-h-control-phone min-w-0 rounded-md border px-3 py-1.5 text-left break-words',
+            // A link does not stand its words in the middle by itself, as a button does.
+            'min-h-control-phone min-w-0 content-center rounded-md border px-3 py-1.5 text-left break-words',
             now === undefined
               ? 'border-border-strong bg-surface'
               : 'border-accent bg-accent-soft text-accent-text font-medium',
@@ -135,7 +136,7 @@ const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
  */
 export function PlainTable<T>({
   caption,
-  columns,
+  columns: given,
   rows,
   rowKey,
   actions,
@@ -144,18 +145,25 @@ export function PlainTable<T>({
 }: {
   /** What the table lists, for screen readers. */
   caption: string;
-  columns: readonly PlainTableColumn<T>[];
   rows: readonly T[];
   rowKey: (row: T) => string;
   /** The row's one button, with the column's name for screen readers. */
   actions?: { label: string; cell: (row: T) => ReactNode };
   foot?: PlainTableFoot;
-  /** Names the orders above the cards, "Sort by"; needed when a column sorts. */
-  sortLabel?: string;
-}) {
+} & (
+  | { columns: readonly (PlainTableColumn<T> & { sort?: undefined })[]; sortLabel?: undefined }
+  | {
+      columns: readonly SortedColumn<T>[];
+      /** Names the orders above the cards: "Sort by". */
+      sortLabel: string;
+    }
+)) {
+  const columns: readonly SortedColumn<T>[] = given;
   const sorts = columns.some((c) => c.sort !== undefined);
   const title = columns.find((c) => c.primary === true) ?? columns[0];
   const lines = columns.filter((c) => c !== title && c.hideOnPhone !== true);
+  // Headings of one line and of 44 px stand level by their middles.
+  const level = sorts && 'max-md:align-middle';
   const end = (c: PlainTableColumn<T>) => c.align === 'end' && 'text-right';
   const field = (c: PlainTableColumn<T>, value: ReactNode): CardField => ({
     id: c.id,
@@ -197,6 +205,7 @@ export function PlainTable<T>({
                   className={join(
                     'text-text-muted text-caption px-3 py-2 text-left align-bottom font-medium',
                     'first:pl-0 last:pr-0',
+                    level,
                     end(c),
                   )}
                 >
@@ -265,7 +274,9 @@ export function PlainTable<T>({
           )}
         </table>
       </div>
-      {sorts ? <CardOrders label={sortLabel ?? ''} columns={columns} /> : null}
+      {sortLabel === undefined || !sorts ? null : (
+        <CardOrders label={sortLabel} columns={columns} />
+      )}
       <CardList
         label={caption}
         className="md:flex @md:hidden"

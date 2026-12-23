@@ -50,15 +50,23 @@ function Asked({
   const box = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
   const wrong = hasWords(field?.problem);
 
   // The server may find something wrong with it later, while the question waits.
   const fieldBox = useRef<HTMLDivElement>(null);
-  const said = tried && wrong;
+  const said = tries > 0 && wrong;
   useEffect(() => {
     if (said && fieldBox.current?.contains(document.activeElement) !== true) focusField(fieldId);
   }, [said, fieldId]);
+
+  // After a try the focus may already be in the box that is wrong, and nothing would be read out:
+  // the sentence says itself, anew at each try.
+  const aloud = (words: ReactNode) => (
+    <span key={tries} role="alert">
+      {words}
+    </span>
+  );
 
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -67,7 +75,7 @@ function Asked({
     if (pending) return;
     const given = text.trim();
     const unsaid = reason?.required === true && given === '';
-    setTried(true);
+    setTries((n) => n + 1);
     setMissing(unsaid);
     // Both say what is wrong at once, and the focus goes to the first.
     if (wrong) focusField(fieldId);
@@ -87,7 +95,7 @@ function Asked({
             id={fieldId}
             label={field.label}
             helper={field.helper}
-            error={said ? field.problem : undefined}
+            error={said ? aloud(field.problem) : undefined}
           >
             {field.control}
           </Field>
@@ -98,7 +106,7 @@ function Asked({
           id={id}
           label={reason.label}
           helper={reason.helper}
-          error={missing ? reason.missingText : undefined}
+          error={missing ? aloud(reason.missingText) : undefined}
         >
           <Textarea
             ref={box}

@@ -7,9 +7,6 @@ import dynamic from 'next/dynamic';
  * limit; each part has an entry of its own, so a screen loads only those it uses.
  */
 export const AskingPreview = dynamic(() => import('./asking-gallery').then((m) => m.AskingParts));
-export const SortedTablePreview = dynamic(() =>
-  import('./asking-gallery').then((m) => m.SortedTable),
-);
 export const BesidePreview = dynamic(() =>
   import('@shakti/ui/list-beside').then((m) => m.ListBeside),
 );

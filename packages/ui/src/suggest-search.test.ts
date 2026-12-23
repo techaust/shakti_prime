@@ -99,6 +99,34 @@ describe('suggestSearch', () => {
     expect(b.asked.map((a) => a.words)).toEqual(['5 hp']);
   });
 
+  it('closes when the page itself changes the words, and drops the answer to the old ones', async () => {
+    const b = box();
+    b.search.drawn('');
+    b.search.typed('wire', b.find);
+    b.search.drawn('wire');
+    await vi.advanceTimersByTimeAsync(PAUSE_MS);
+    b.search.drawn('wire');
+    expect(b.now()).toEqual({ kind: 'waiting', long: false });
+    b.search.drawn('');
+    expect(b.now()).toEqual({ kind: 'closed' });
+    expect(b.asked[0]?.signal.aborted).toBe(true);
+    await b.asked[0]?.answer(['Copper wire']);
+    expect(b.now()).toEqual({ kind: 'closed' });
+  });
+
+  it('goes on when the page writes what is typed in its own way', async () => {
+    const b = box();
+    b.search.drawn('');
+    b.search.typed('sp-05', b.find);
+    b.search.drawn('SP-05');
+    b.search.typed('sp-05 ', b.find);
+    b.search.drawn('SP-05 ');
+    await vi.advanceTimersByTimeAsync(PAUSE_MS);
+    await b.asked[0]?.answer(['5 HP']);
+    b.search.drawn('SP-05 ');
+    expect(b.now()).toEqual({ kind: 'found', items: ['5 HP'] });
+  });
+
   it('says that nothing is found, and tries again after a failure', async () => {
     const b = box();
     await b.type('tank');
