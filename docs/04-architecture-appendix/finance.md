@@ -1,6 +1,6 @@
 # Finance at volume: Tally batches, job costs and ageing
 
-The record of G5's measures for Phase 5 ([design §9.3](../03-roadmap-appendix/phase5.md#93-g5-phase-5-exit-pack), the run file `docs/runs/phase5/g5-phase5-exit.md` point 10): a batch ingest of 5,000 vouchers through the connector's route, the job-cost roll-up for 1,000 projects, and the ageing view at a year's orders, each against NFR-01's 300 ms at p95 for a read and the connector's own limits for a batch. None runs in CI, and none reaches a hosted service: a run against preview is the owner's go-ahead. No `package.json` script runs them; each command is given with its figures.
+The record of G5's measures for Phase 5 ([design §9.3](../03-roadmap-appendix/phase5.md#93-g5-phase-5-exit-pack), the run file `docs/runs/phase5/g5-phase5-exit.md` point 10) and of [fu-finance-speed](../runs/phase7/fu-finance-speed.md), which brought ageing and job costs under the limit: a batch ingest of 5,000 vouchers through the connector's route, the job-cost roll-up for 1,000 projects, and the ageing view at a year's orders, each against NFR-01's 300 ms at p95 for a read and the connector's own limits for a batch. None runs in CI, and none reaches a hosted service: a run against preview is the owner's go-ahead. No `package.json` script runs them; each command is given with its figures.
 
 ## Measured (G5)
 

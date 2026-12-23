@@ -5,7 +5,8 @@ import { GeoPointSchema } from './common';
 /**
  * `POST /attendance/check-in` (docs/06-api.md §3.2, docs/01-blueprint.md §8.9): office attendance by
  * geofence and selfie, or a field check-in at the job site. Recorded offline with the device's
- * time and position, and sent when the app is back online.
+ * time and position, and sent when the app is back online. With location off the phone has no
+ * position: `geo` is left out, and the check-in is recorded for review, never refused.
  */
 export const ATTENDANCE_EVENT_TYPES = ['office_in', 'office_out', 'site_in', 'site_out'] as const;
 export const AttendanceEventTypeSchema = z.enum(ATTENDANCE_EVENT_TYPES);
@@ -17,7 +18,7 @@ export const CheckInRequest = z
     entityId: EntityIdSchema,
     type: AttendanceEventTypeSchema,
     at: z.iso.datetime(),
-    geo: GeoPointSchema,
+    geo: GeoPointSchema.optional(),
     /** An `attendance_selfie` file already completed through `/files/:id/complete`. */
     selfieFileId: IdSchema,
     /** A site check-in: the customer site of the visit, and its project the person is on. */
