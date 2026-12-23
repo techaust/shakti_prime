@@ -5,8 +5,8 @@
 | Branch | `fix/fu-rehearsal-flake` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it may be the stock count itself |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 23-12-2026 |
+| State | cause found; the mend is in the build |
 | Next step | the build lane |
 
 ## Brief
@@ -38,5 +38,33 @@
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 13: early check (the cause)
+
+**Pull request 464 may merge as it is.** The fault is on `main` too, pull request 464 does not touch it, and no stock is posted wrong. Until this slice merges the test can fail on any pull request, at about one web suite in 80 at this VM’s speed and more often on a faster machine; a rerun of the failed job is then safe when the message is this one (`'+1.000'` too many).
+
+**The cause.** It is the product, in what the posted count's review reads, not in what the count posts.
+- A count that finds a serial in another bin posts two movements in one transaction: out of the old bin, into the bin it was found in. Both carry the same `moved_at`, the transaction's time.
+- `app.stock_count_review()` (0303) works out where a serial was when its line was counted from its first movement since, `order by m.moved_at, m.id`. `app.uuid_v7()` has a millisecond and then random bits, so two ids of one millisecond stand in no order.
+- When both movements are written in one millisecond and the id of the one in is the lower, the review takes the movement in as the first. It comes from no bin, so the old bin's line reads "the ledger held 0, counted 0, no difference" in place of "held 1, counted 0, one less". The find's `+1.000` is left with nothing against it: the four differences CI printed.
+
+**Shown by data** (two fresh databases, `main` on 54331 and `946cf4d93` on 54334; the test's own rehearsal, its assertion, the ledger's rows, and the removal, looped in one process):
+
+| Run | `main` | `fix/fu-hr-leave` |
+|---|---|---|
+| 80 rehearsals (320 counts) as the code is | 1 count failed (the 60 first: 0) | 1 count failed (the 60 first: 1) |
+| Finds whose two ids share a millisecond, over the 336 counts posted as the code is | 4 | 4 |
+| Of those, the movement in has the lower id | 1, `RH-KZEFR-B` | 1, `RH-UXOCH-A` |
+| Ids set by hand: one millisecond, the movement in lower (5 rehearsals) | 20 of 20 counts fail, each with CI's four differences | the same |
+| Ids set by hand: one millisecond, the movement out lower (5 rehearsals) | 0 of 20 fail | 0 of 20 |
+
+- In every one of the 40 counts made to fail: both movements posted, out first; the serial in stock in the bin it was found in; the balances 2 and 1, as counted; the ledger equal to the count and the ledger check with no row. In CI's failed run the test of exactly that passed too.
+- The hub code plays no part: `RH-XLFLD` put in by hand passed on both.
+
+**Could a store see one half of a found serial posted? No.** The posting plan makes both movements in one batch, and the ledger refuses the half in alone while the serial is in stock (tried: `stock_serial_exists`). What a store could see, once in some hundred finds: the posted count's review and its sheet for the record showing the old bin's line as moved during the count with no difference, so the sheet's total difference, and its net value, one unit too high. Nothing stored is wrong. The same reading in another hub's live count (the serial posted away by the first hub's count) can name the wrong line as moved, or name none; tried, and the ledger stays right, because a line whose serial moved is refused until it is counted again.
+
+**fu-settings-safety's failure of this file is another fault.** Its log (read) shows two 20-second time-outs, in "refuses a second rehearsal" and "removes what it left", with `rehearsal.hubs` alone taking 24 to 27 seconds on a database an earlier run had filled; the differences' test passed there.
+
+**The mend, in this lane:** the review works out a serial's place as it already does a quantity's: where it is now, less its movements into the bin since, plus those out. No order is asked for.
 
 ## Review
