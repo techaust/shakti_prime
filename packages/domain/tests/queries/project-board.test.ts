@@ -619,8 +619,9 @@ describe('the views of /projects', () => {
     expect(all.people.map((p) => p.id)).toEqual(
       expect.arrayContaining([manager.id, engineer.id, converter.id]),
     );
-    const names = all.people.map((p) => p.name);
-    expect(new Set(names).size).toBe(names.length);
+    // Each person once; two people may bear one name.
+    const ids = all.people.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
     const mine = await asPrincipal(engineer, (ctx) => listProjectBoardPeople(ctx));
     expect(mine.people.map((p) => p.id).sort()).toEqual([engineer.id, manager.id].sort());
     expect(await asPrincipal(strangerEngineer, (ctx) => listProjectBoardPeople(ctx))).toEqual({

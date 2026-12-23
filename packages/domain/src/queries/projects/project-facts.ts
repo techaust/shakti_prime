@@ -88,7 +88,7 @@ export function projectScopeSql(scope: ProjectScope): SQL {
 
 /**
  * The facts of the scope's projects in progress and on hold, one row a project, unexecuted so its
- * plan can be read (tests/spike/projects-explain.ts). Each part is read once for all of them and
+ * plan can be read (tests/spike/project-board-explain.ts). Each part is read once for all of them and
  * joined by project: the steps, the stage and its approval, the visits, the newest check of an open
  * step, the papers waiting, asked for today and missing, and the goods where a step waits for them.
  */
