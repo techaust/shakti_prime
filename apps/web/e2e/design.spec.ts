@@ -253,7 +253,7 @@ test('long names, an email and crores hold on every phone, with large text too',
     page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth);
   for (const text of ['100%', '200%']) {
     await page.addStyleTag({ content: `html { font-size: ${text} }` });
-    for (const width of [320, 360, 400]) {
+    for (const width of [320, 360, 400, 430]) {
       await page.setViewportSize({ width, height: 700 });
       await expect.poll(tooWide, `${String(width)} px, text at ${text}`).toBeLessThanOrEqual(0);
       expect(await pastTheEdge(page), `${String(width)} px, text at ${text}`).toEqual([]);

@@ -192,8 +192,66 @@ async function StepsAndDay({ here }: { here: string }) {
   );
 }
 
-/** The small tables and the charts, which also go by the room they have. */
-async function TablesAndCharts({ here }: { here: string }) {
+/** The small tables, which are cards where they have less room. */
+async function Tables({ here }: { here: string }) {
+  const t = await getTranslations('design.parts');
+  return (
+    <Shelf title={t('table')}>
+      <PlainTable
+        caption={t('tableCaption')}
+        rows={(['a', 'b', 'c', 'd'] as const).map((id) => ({
+          id,
+          order: t(`tableRow.${id}.order`),
+          village: t(`tableRow.${id}.village`),
+          amount: t(`tableRow.${id}.amount`),
+        }))}
+        rowKey={(row) => row.id}
+        columns={[
+          { id: 'order', header: t('tableCol.order'), cell: (row) => row.order },
+          { id: 'village', header: t('tableCol.village'), cell: (row) => row.village },
+          {
+            id: 'amount',
+            header: t('tableCol.amount'),
+            cell: (row) => row.amount,
+            align: 'end',
+            numeric: true,
+          },
+        ]}
+        actions={{
+          label: t('tableCol.open'),
+          cell: (row) => (
+            <ActionLook href={here} quiet>
+              {t(row.id === 'd' ? 'tableCol.decide' : 'tableCol.open')}
+            </ActionLook>
+          ),
+        }}
+        foot={{ label: t('tableTotal'), values: { amount: t('tableTotalValue') } }}
+      />
+      <PlainTable
+        caption={t('companiesCaption')}
+        rows={COMPANIES}
+        rowKey={(row) => row.id}
+        columns={[
+          {
+            id: 'company',
+            header: t('companyCol.company'),
+            cell: (row) => t(`company.${row.id}`),
+          },
+          ...(['orders', 'confirmed', 'due', 'visits'] as const).map((id) => ({
+            id,
+            header: t(`companyCol.${id}`),
+            cell: (row: (typeof COMPANIES)[number]) => row[id],
+            align: 'end' as const,
+            numeric: true,
+          })),
+        ]}
+      />
+    </Shelf>
+  );
+}
+
+/** The charts, whose names stand beside the lines where they have the room. */
+async function Charts() {
   const t = await getTranslations('design.parts');
   const lakh = (values: readonly number[]): ChartLine['points'] =>
     values.map((value) => ({ value, text: t('line.value', { value }) }));
@@ -205,119 +263,65 @@ async function TablesAndCharts({ here }: { here: string }) {
     emptyText: t('line.empty'),
   };
   return (
-    <>
-      <Shelf title={t('table')}>
-        <PlainTable
-          caption={t('tableCaption')}
-          rows={(['a', 'b', 'c', 'd'] as const).map((id) => ({
-            id,
-            order: t(`tableRow.${id}.order`),
-            village: t(`tableRow.${id}.village`),
-            amount: t(`tableRow.${id}.amount`),
-          }))}
-          rowKey={(row) => row.id}
-          columns={[
-            { id: 'order', header: t('tableCol.order'), cell: (row) => row.order },
-            { id: 'village', header: t('tableCol.village'), cell: (row) => row.village },
-            {
-              id: 'amount',
-              header: t('tableCol.amount'),
-              cell: (row) => row.amount,
-              align: 'end',
-              numeric: true,
-            },
-          ]}
-          actions={{
-            label: t('tableCol.open'),
-            cell: (row) => (
-              <ActionLook href={here} quiet>
-                {t(row.id === 'd' ? 'tableCol.decide' : 'tableCol.open')}
-              </ActionLook>
-            ),
-          }}
-          foot={{ label: t('tableTotal'), values: { amount: t('tableTotalValue') } }}
-        />
-        <PlainTable
-          caption={t('companiesCaption')}
-          rows={COMPANIES}
-          rowKey={(row) => row.id}
-          columns={[
-            {
-              id: 'company',
-              header: t('companyCol.company'),
-              cell: (row) => t(`company.${row.id}`),
-            },
-            ...(['orders', 'confirmed', 'due', 'visits'] as const).map((id) => ({
-              id,
-              header: t(`companyCol.${id}`),
-              cell: (row: (typeof COMPANIES)[number]) => row[id],
-              align: 'end' as const,
-              numeric: true,
-            })),
-          ]}
-        />
-      </Shelf>
-
-      <Shelf title={t('chartParts')}>
-        <LineChart
-          caption={t('line.caption')}
-          summary={t('line.summary')}
-          steps={months}
-          lines={[
-            { name: t('company.motor'), points: lakh([38, 34, 41, 52, 58, 49]) },
-            { name: t('company.supreme'), points: lakh([12, 15, 19, 22, 27, 31]) },
-            { name: t('company.agro'), points: lakh([9, 14, 8, 16, 12, 18]) },
-          ]}
-          {...words}
-        />
-        <LineChart
-          caption={t('compare.caption')}
-          summary={t('compare.summary')}
-          steps={months}
-          lines={[{ name: t('compare.thisYear'), points: [...lakh([38, 34, 41, 52, 58]), null] }]}
-          before={{ name: t('compare.lastYear'), points: lakh([31, 36, 35, 40, 44, 43]) }}
-          {...words}
-        />
-        <LineChart
-          caption={t('line.caption')}
-          summary={t('line.summary')}
-          steps={months}
-          lines={[{ name: t('company.motor'), points: months.map(() => null) }]}
-          {...words}
-        />
-        <BarChart
-          caption={t('bar.caption')}
-          summary={t('bar.summary')}
-          nameLabel={t('bar.village')}
-          valueLabel={t('bar.due')}
-          bars={(
-            [
-              ['bagru', 14.2, 11],
-              ['chomu', 9.6, 10.4],
-              ['dausa', 7.1, 7.1],
-              ['ramdev', 5.2, 6],
-              ['sikar', 3.4, 0],
-              ['dudu', 0, 2],
-            ] as const
-          ).map(([village, value, before]) => ({
-            id: village,
-            name: t(`bar.${village}`),
-            value,
-            text: t('line.value', { value }),
-            before: { value: before, text: t('bar.before', { value: before }) },
-          }))}
-          emptyText={t('bar.empty')}
-        />
-        <BarChart
-          caption={t('bar.caption')}
-          summary={t('bar.summary')}
-          nameLabel={t('bar.village')}
-          valueLabel={t('bar.due')}
-          bars={[]}
-          emptyText={t('bar.empty')}
-        />
-      </Shelf>
-    </>
+    <Shelf title={t('chartParts')}>
+      <LineChart
+        caption={t('line.caption')}
+        summary={t('line.summary')}
+        steps={months}
+        lines={[
+          { name: t('company.motor'), points: lakh([38, 34, 41, 52, 58, 49]) },
+          { name: t('company.supreme'), points: lakh([12, 15, 19, 22, 27, 31]) },
+          { name: t('company.agro'), points: lakh([9, 14, 8, 16, 12, 18]) },
+        ]}
+        {...words}
+      />
+      <LineChart
+        caption={t('compare.caption')}
+        summary={t('compare.summary')}
+        steps={months}
+        lines={[{ name: t('compare.thisYear'), points: [...lakh([38, 34, 41, 52, 58]), null] }]}
+        before={{ name: t('compare.lastYear'), points: lakh([31, 36, 35, 40, 44, 43]) }}
+        {...words}
+      />
+      <LineChart
+        caption={t('line.caption')}
+        summary={t('line.summary')}
+        steps={months}
+        lines={[{ name: t('company.motor'), points: months.map(() => null) }]}
+        {...words}
+      />
+      <BarChart
+        caption={t('bar.caption')}
+        summary={t('bar.summary')}
+        nameLabel={t('bar.village')}
+        valueLabel={t('bar.due')}
+        bars={(
+          [
+            ['bagru', 14.2, 11],
+            ['chomu', 9.6, 10.4],
+            ['dausa', 7.1, 7.1],
+            ['ramdev', 5.2, 6],
+            ['sikar', 3.4, 0],
+            ['dudu', 0, 2],
+          ] as const
+        ).map(([village, value, before]) => ({
+          id: village,
+          name: t(`bar.${village}`),
+          value,
+          text: t('line.value', { value }),
+          before: { value: before, text: t('bar.before', { value: before }) },
+        }))}
+        emptyText={t('bar.empty')}
+      />
+      <BarChart
+        caption={t('bar.caption')}
+        summary={t('bar.summary')}
+        nameLabel={t('bar.village')}
+        valueLabel={t('bar.due')}
+        bars={[]}
+        emptyText={t('bar.empty')}
+      />
+    </Shelf>
   );
 }
 
@@ -330,7 +334,11 @@ export async function WideParts() {
         {t('wide')}
       </h2>
       <StepsAndDay here="#design-wide" />
-      <TablesAndCharts here="#design-wide" />
+      {/* On a phone they are the cards that the panels below show. */}
+      <div className="max-md:hidden">
+        <Tables here="#design-wide" />
+      </div>
+      <Charts />
     </section>
   );
 }
@@ -486,7 +494,8 @@ export async function PartsGallery({ panel }: { panel: string }) {
 
       <StepsAndDay here={here} />
 
-      <TablesAndCharts here={here} />
+      <Tables here={here} />
+      <Charts />
 
       <Shelf title={t('states')}>
         <EmptyState
