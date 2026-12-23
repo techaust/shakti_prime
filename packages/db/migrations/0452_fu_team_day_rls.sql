@@ -73,7 +73,7 @@ begin
 end
 $$;
 --> statement-breakpoint
-revoke execute on function app.record_team_change() from public, readonly_reporter;
+revoke execute on function app.record_team_change() from public, readonly_reporter, app_user;
 --> statement-breakpoint
 create constraint trigger record_team_change
   after insert or delete or update of team_id, entity_id, user_id on user_entity_roles

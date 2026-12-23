@@ -228,12 +228,16 @@ describe('the record of who was in which team', () => {
   });
 
   it('has one writer, and no request role may run it', async () => {
-    const [who] = await asMigrator(
-      (m) => m<{ user: boolean; reader: boolean }[]>`
-        select has_function_privilege('app_reader', 'app.record_team_change()', 'execute') as reader,
-               has_function_privilege('readonly_reporter', 'app.record_team_change()', 'execute') as user`,
+    const may = await asMigrator(
+      (m) => m<{ role: string; may: boolean }[]>`
+        select r.role, has_function_privilege(r.role, 'app.record_team_change()', 'execute') as may
+          from unnest(array['app_user', 'app_reader', 'readonly_reporter']) as r(role)`,
     );
-    expect(who).toEqual({ user: false, reader: false });
+    expect(may.map((r) => [r.role, r.may])).toEqual([
+      ['app_user', false],
+      ['app_reader', false],
+      ['readonly_reporter', false],
+    ]);
   });
 });
 
