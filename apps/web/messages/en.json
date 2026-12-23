@@ -1027,7 +1027,7 @@
     "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company.",
     "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
-    "team_has_work": "Open tasks or chats are still on this team. Ask a General Manager of the company to finish them first, then archive it.",
+    "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
     "import_opening_stock_moved": "Some of this stock has moved or been set aside for an order since it was added, so nothing was taken back. Correct the quantities with a stock count instead.",
     "channel_already_active": "This number is already in use.",
     "channel_in_use": "Another number is in use here. Take that one out of use first, then bring this one back.",
@@ -2836,7 +2836,7 @@
       "submit": "Archive team",
       "done": "{name} is archived.",
       "leadsOnTeam": "{count, plural, one {1 open lead is still on this team. Its owner is no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.} other {# open leads are still on this team. Their owners are no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.}}",
-      "workOnTeam": "{count, plural, one {1 open task or chat is still on this team. Ask a General Manager of the company to finish it on the customer's page, then archive the team.} other {# open tasks and chats are still on this team. Ask a General Manager of the company to finish them on the customers' pages, then archive the team.}}"
+      "workOnTeam": "{count, plural, one {1 open task or enquiry is still on this team. Ask a General Manager of the company to finish it, a task on the customer's page or an enquiry in Agent Inbox, then archive the team.} other {# open tasks and enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive the team.}}"
     },
     "peopleSheet": {
       "title": "People in {name}",
@@ -2911,13 +2911,13 @@
         "noTeams": "This company has no team yet. Add one on the Teams page first.",
         "needsTeam": "Without a team, this person sees only their own work.",
         "needsTarget": "No target can be set for this person until they are in a team.",
-        "joins": "{count, plural, =0 {Their customers, orders, tasks and chats go along.} one {Their 1 open lead goes along, with their customers, orders, tasks and chats.} other {Their # open leads go along, with their customers, orders, tasks and chats.}}",
-        "moves": "{count, plural, =0 {Their customers, orders, tasks and chats go along.} one {Their 1 open lead goes along, with their customers, orders, tasks and chats. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers, orders, tasks and chats. If the leads should stay with the old team, use Move all leads first.}}",
-        "leaves": "{count, plural, =0 {Their customers, orders, tasks and chats leave the team with them. No team lead will see this work.} one {Their 1 open lead leaves the team with them, and so do their customers, orders, tasks and chats. No team lead will see this work.} other {Their # open leads leave the team with them, and so do their customers, orders, tasks and chats. No team lead will see this work.}}",
+        "joins": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads.}}",
+        "moves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.}}",
+        "leaves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads leave the team with them. No team lead will see this work.} one {Their 1 open lead leaves the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.} other {Their # open leads leave the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.}}",
         "uncounted": {
-          "joins": "Their leads, customers, orders, tasks and chats go along.",
-          "moves": "Their leads, customers, orders, tasks and chats go along. If the leads should stay with the old team, use Move all leads first.",
-          "leaves": "Their leads, customers, orders, tasks and chats leave the team with them. No team lead will see this work."
+          "joins": "Their leads, customers and orders go along, with the tasks and chats about their own leads.",
+          "moves": "Their leads, customers and orders go along, with the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.",
+          "leaves": "Their leads, customers and orders leave the team with them, and so do the tasks and chats about their own leads. No team lead will see this work."
         }
       }
     },
