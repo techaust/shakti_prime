@@ -1,4 +1,4 @@
-import type { Tabs } from 'expo-router';
+import { useIsFocused, type Tabs } from 'expo-router';
 import {
   createContext,
   use,
@@ -15,6 +15,7 @@ import type { IconName } from '../components/icon';
 import { BarBelowContext } from '../components/page';
 import { t, type MessageKey } from '../i18n';
 import { useSyncStatus } from '../sync/sync-context';
+import { ShownContext } from './shown';
 
 /** The five places of the bar, in their order; a job and its work belong to Today. */
 const PLACES = [
@@ -46,12 +47,14 @@ export function BarProvider({ children }: { children: ReactNode }) {
   return <HidingContext value={value}>{children}</HidingContext>;
 }
 
-/** Round each screen of the tabs, so that what it hides is hidden for it alone. */
+/** Round each screen of the tabs: what it hides is hidden for it alone, and whether it shows. */
 export function BarSlot({ routeKey, children }: { routeKey: string; children: ReactNode }) {
   const { hidden } = use(HidingContext);
   return (
     <RouteKeyContext value={routeKey}>
-      <BarBelowContext value={(hidden[routeKey] ?? 0) === 0}>{children}</BarBelowContext>
+      <ShownContext value={useIsFocused()}>
+        <BarBelowContext value={(hidden[routeKey] ?? 0) === 0}>{children}</BarBelowContext>
+      </ShownContext>
     </RouteKeyContext>
   );
 }

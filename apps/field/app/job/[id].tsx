@@ -7,7 +7,9 @@ export default function JobRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   return (
+    // The router keeps this screen for every job: what is asked on one is never done on the next.
     <JobScreen
+      key={id}
       projectId={id}
       onBack={() => {
         router.back();

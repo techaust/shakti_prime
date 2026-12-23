@@ -1,7 +1,8 @@
-import { createContext, use, type ReactNode } from 'react';
+import { createContext, use, useEffect, useRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
+import { ShownContext } from '../navigation/shown';
 
 /**
  * True while the authenticator code is asked over the open app: a question or a sheet has a window
@@ -11,7 +12,8 @@ export const CoveredContext = createContext(false);
 
 /**
  * What lies on top of a screen: a question in the middle, or a sheet at the foot. The phone's Back
- * closes it before anything beneath it, and a screen reader stays inside it.
+ * closes it before anything beneath it, and a screen reader stays inside it. It belongs to its
+ * screen: when another opens, as an alert's does, it closes, and nothing asked in it is done.
  */
 export function Overlay({
   open,
@@ -27,10 +29,18 @@ export function Overlay({
   children: ReactNode;
 }) {
   const covered = use(CoveredContext);
+  const shown = use(ShownContext);
   const insets = useSafeAreaInsets();
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    if (open && !shown) close.current();
+  }, [open, shown]);
   return (
     <Modal
-      visible={open && !covered}
+      visible={open && shown && !covered}
       transparent
       statusBarTranslucent
       navigationBarTranslucent
