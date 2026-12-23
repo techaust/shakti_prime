@@ -91,7 +91,7 @@ The drafts of the visual build read that `app.merge_customers()` moves neither t
 - At `4b4187fc6`, on the fresh database made at 12:32 UTC, migrated from nothing: the whole `pnpm test:security` passed, exit 0. db 3,581 in 111 files, domain 2,797 in 182, web 751 (3 skipped) in 70. Only this file has changed since. `handover-cmc.test.ts` passed; it had failed on the worn database because its run reads the first 200 contracts and mine had left 323.
 - `pnpm build` passed, at a commit where only this file differs from `56a268e66`.
 - `check-doc-links.py`: this run file is an orphan, as before.
-- Not run yet: the JavaScript budget, the proof of finding 4 again and the journeys `duplicates`, `privacy` (one new) and `customers`; all queued behind the lock at 14:18 UTC.
+- Not run yet: the JavaScript budget, the proof of finding 4 again and the journeys `duplicates`, `privacy` (one new) and `customers`; all queued behind the lock at 14:36 UTC.
 
 Skill loaded: `add-command`, but only after the code was written, to check it against the list. No screenshot was made or looked at. `EXPLAIN` was not run: no list or search was added; the merge card's list gained one join by primary key.
 
