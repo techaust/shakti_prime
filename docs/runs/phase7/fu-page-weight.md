@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every signed-in page's first load |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; measured (early check) by seat 4, lane 473, and built by seat 4, lane 487, Opus 5.6 at high; fixes by seat 4, lane 571, Opus 5.6 at high |
-| State | A to H built, reviewed, and the review's seven findings fixed; the security suite, every journey and the Linux screenshots are left to the prep |
-| Next step | the prep lane: `main` into the branch, a fresh database, `pnpm test:security`, every journey, the Linux screenshots; then the owner's `checks-ok` |
+| State | A to H built, reviewed, fixed and prepped with `main` `abe37e9fa` by seat 4, 23-12-2026: every check, journey and picture is green. `main` has since moved to `fc61968fd`, which conflicts in one line |
+| Next step | the lead: take the newer `main` (the one-line resolution is in the Integration prep entry), then the pull request and the owner's `checks-ok` |
 
 ## Brief
 Every page sits within about 1 kB of its limit in `apps/web/js-budget.json`, so the visual build has no room. Find what every signed-in page loads and does not need at first, and take it out. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`, `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`, `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`. **Needs:** nothing unmerged.
@@ -400,3 +400,54 @@ The database is made fresh by the prep lane, which may do so. The review is in (
 - **No journey was run,** since I cannot sign in here. I read `deferred-menus.spec.ts`; I did not run it, `leads.spec.ts`, `purchase-orders.spec.ts` or any other. The builder's three red journeys still need their run on a fresh database.
 - Real pages with their data, the row menus and the board in a browser, a real screen reader, axe, other browsers than Chromium, the Linux screenshots, dark and phone pictures, and Lighthouse.
 - `pnpm typecheck` and lint on their own; the build's type check passed.
+
+## Integration prep
+
+### 23-12-2026, seat 4 (cloud VM, Opus 5.6 at high)
+**Result: green on `main` `abe37e9fa` (#446), the `main` of the moment I started.** The three journeys that stayed red, and `project-handover.spec.ts:45`, pass on a fresh database in all three projects. No picture changed.
+
+**Before the pull request: `main` moved while the checks ran, and the branch now conflicts with it.** #447, #448 and #449 merged; `main` is `fc61968fd`. I did not take it, as the lane fixes the `main` of the start. A dry merge gives one conflict, in `apps/web/src/screens/contract-values.ts`: #449 (fu-field-jobs) adds `'no_place'` to `ATTENDANCE_DAY_MARKS`, which this branch moved. To resolve it:
+1. Keep this branch's `contract-values.ts`.
+2. Add `'no_place',` after `'worked_on_day_off',` in `ATTENDANCE_DAY_MARKS` of `contract-values-by-area/attendance.ts`. `contract-values.test.ts` compares the list with the contract's.
+3. Run the checks again for what #449 touches: the `web` unit tests, the build and `js-budget`, the security suite (its migration 0415 is new) and `attendance.spec.ts`, whose expectations it changes.
+
+#### The merge
+- Merge commit `4f1bd04be`, no conflict. It brings #441 to #446, with `main`'s last migration 0414.
+- **Migrations:** the slice has none, so nothing was renumbered (`renumber-migrations.mjs`: "no branch-only migrations"). `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm db:docs` and `machines:docs` changed no file.
+- **Redefinitions:** none to compare. The branch differs from `main` in no file of `packages/db`, `packages/domain` or `packages/contracts`, so it redefines no function, check or foreign key.
+- **`contract-values.ts`:** `main` had not changed it between `05b5fee86` and `abe37e9fa`, so no value had to move. Neither fu-messaging-controls nor fu-voice-fallbacks is on `main` yet.
+- **Files both sides changed,** four, merged by git and read: `AGENTS.md`, `en.json`, `screens/audit.ts` (`main`'s `auth.mobile.second_factor` is in it) and `voice/recording.ts` (`main`'s check for JSON and the slice's translator are both in it). No key appears twice in `en.json` or `js-budget.json`.
+- **The slice's guards** on the merged code: `first-load.test.ts` and `precompile.test.ts` pass, so `main` brought no static import of a deferred menu or of `audit.ts` and no message read by hand.
+- **The VM, not the code:** after the merge moved pnpm to 12.10.1, Turbo stopped with "Exec format error", because pnpm's switch to the new version was half finished. `repair_pnpm_self_install` in `lib.sh` completed it. The offline install lacked registry data, so the install used the registry, from the lockfile.
+
+#### `integrate.sh`, in four parts
+| Part | Verdict |
+|---|---|
+| install, lint, format, copylint, generated, typecheck | `INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0 |
+| unit | `INTEGRATION PARTIAL (unit)`, rc=0 |
+| security, dbverify | `INTEGRATION PARTIAL (security dbverify)`, both rc=0 |
+| audit, build, jsbudget, gitleaks | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0 |
+
+- **Unit tests:** `web` 1,782 passed, 1 skipped; `@shakti/domain` 4,266; `@shakti/contracts` 378; `@shakti/field` 185; `@shakti/db` 208; `@shakti/tally-connector` 148, 1 skipped; `@shakti/tokens` 146; `@shakti/ui` 122; `@shakti/voice-agent` 62; `@shakti/voice` 51; `@shakti/copy-lint` 20. Turbo: 12 of 12 tasks, none from the cache.
+- **Security suite:** db 3,555 passed, domain 2,746 passed, web 779 passed and 3 skipped. `db:verify`: "every migration is applied as it is on disk".
+- **Page weights:** "Every page is within its budget (137 pages)". The same 137 pages as on `main`, every limit below `main`'s, the two `documents` limits unchanged. I changed no limit. The fullest page is `/settings/tax`, 181.5 of 190 kB.
+- **Audit:** nothing new; 7 findings already accepted. **Secret scan:** 21 commits, no leaks.
+
+#### Journeys and Linux baselines
+One run a project in the Playwright image, each on a fresh database, with `--update-snapshots=changed`:
+
+| Project | Passed | Failed | Flaky | Skipped | Pictures new or changed |
+|---|---|---|---|---|---|
+| desktop-light | 426 | 0 | 0 | 2 | 0 |
+| desktop-dark | 405 | 0 | 0 | 23 | 0 |
+| phone | 405 | 0 | 0 | 23 | 0 |
+
+- **`leads.spec.ts:66`, `purchase-orders.spec.ts:75` and `:97`, and `project-handover.spec.ts:45`: passed in all three projects.** The used-up database was the cause, as the reports supposed.
+- **No picture to look at or commit,** so there is no baselines commit. That is what the slice expects: a page looks different only while a pressed button waits. `--update-snapshots=changed` leaves a difference under the 300-pixel allowance unrecorded.
+- `deferred-menus.spec.ts`: its 11 journeys pass in both desktop projects; on the phone 10 pass and the mouse one is skipped, as meant.
+
+#### Left open
+- The newer `main`, above. The review's seven findings are all fixed, and the fixes left nothing else open.
+- The comparing run of the pictures and Lighthouse are CI's, on the pull request.
+- `js-budget.json` changes, so the pull request waits for the owner's `checks-ok`.
+- `check-doc-links.py`: one finding, this run file is linked from no document, as before.
