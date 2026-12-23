@@ -7,15 +7,16 @@ import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
 import { HelpButton } from '../help/help-button';
+import { NotificationBell } from '../notifications/notification-bell';
 import type { ScreenPopSettings } from '../calls/screen-pop';
 import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
 import type { SearchReach } from '../../screens/palette';
 import type { ShellNavEntry } from './nav-entry';
-import { PartBoundary, preload, useShellPart } from './shell-part';
+import { preload, useShellPart } from './shell-part';
 import { rememberSidebar } from './sidebar-state';
 import { SidebarNav } from './sidebar-nav';
 
@@ -31,15 +32,6 @@ const preloadPalette = preload(loadPalette);
 
 /** The phone menu's sheet, likewise fetched when the menu is first opened. */
 const loadPhoneMenu = () => import('./phone-menu').then((m) => m.PhoneMenu);
-
-/**
- * The bell and its count are drawn by the server with the page, and their code (the polling of
- * the count, the link of each notice) loads beside the page rather than in its first load. Until
- * it has loaded on a page drawn in the browser, a box of the bell's size keeps the top bar still.
- */
-const loadBell = () => import('../notifications/notification-bell').then((m) => m.NotificationBell);
-const bellBox = <span aria-hidden className="size-control max-md:size-control-phone shrink-0" />;
-const NotificationBell = lazy(() => loadBell().then((bell) => ({ default: bell })));
 
 /** ⌘K on a Mac, Ctrl K elsewhere; the server draws Ctrl K and the browser corrects it. */
 function useIsMac(): boolean {
@@ -153,9 +145,6 @@ export function AppShell({
   const [menuPath, setMenuPath] = useState(pathname);
   const menu = useShellPart('menu', loadPhoneMenu);
   const palette = useShellPart('search', loadPalette);
-  // `lazy()` remembers a failed fetch, so trying again puts the fetched bell in its place.
-  const bell = useShellPart('notices', loadBell);
-  const bellProps = { initial: noticeCount, pushKey };
 
   // A followed link closes the phone menu, including the browser's back and forward buttons.
   if (menuPath !== pathname) {
@@ -268,13 +257,7 @@ export function AppShell({
 
           {/* HP1: the help of this screen, its feedback form and the role's guide. */}
           <HelpButton nav={nav} />
-          {bell.draw(bellProps) ?? (
-            <PartBoundary onFail={bell.fail} fallback={bellBox}>
-              <Suspense fallback={bellBox}>
-                <NotificationBell {...bellProps} />
-              </Suspense>
-            </PartBoundary>
-          )}
+          <NotificationBell initial={noticeCount} pushKey={pushKey} />
           {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
           <DeferredProfileMenu name={user.name} role={user.role} theme={theme} />
         </header>

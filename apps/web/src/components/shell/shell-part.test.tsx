@@ -14,13 +14,13 @@ import { ShellNotFound } from './shell-not-found';
 import { PartBoundary } from './shell-part';
 
 describe('a part of the shell that fails while it is drawn', () => {
-  it('leaves its place to the fallback and says so once', () => {
+  it('is drawn no more and says so once', () => {
     const onFail = vi.fn();
-    const boundary = new PartBoundary({ onFail, fallback: 'box', children: 'bell' });
-    expect(boundary.render()).toBe('bell');
+    const boundary = new PartBoundary({ onFail, children: 'panel' });
+    expect(boundary.render()).toBe('panel');
     boundary.state = PartBoundary.getDerivedStateFromError(new Error('no such chunk'));
     boundary.componentDidCatch();
-    expect(boundary.render()).toBe('box');
+    expect(boundary.render()).toBeNull();
     expect(onFail).toHaveBeenCalledTimes(1);
   });
 });

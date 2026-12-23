@@ -13,7 +13,7 @@ export type ShellPartName = 'search' | 'menu' | 'help' | 'notices' | 'companies'
  * redirect is no failure: a change of company or a sign-out ends in one, and Next.js follows it.
  */
 export class PartBoundary extends Component<
-  { onFail: () => void; fallback?: ReactNode; children: ReactNode },
+  { onFail: () => void; children: ReactNode },
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -28,7 +28,7 @@ export class PartBoundary extends Component<
   }
 
   override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
+    return this.state.failed ? null : this.props.children;
   }
 }
 
@@ -71,7 +71,7 @@ export function useShellPart<P extends object>(
         <Part {...props} />
       </PartBoundary>
     );
-  return { open, setOpen, show, fail, draw };
+  return { open, setOpen, show, draw };
 }
 
 /** Starts a part's download a moment before it is asked for; a failure is said when it is opened. */

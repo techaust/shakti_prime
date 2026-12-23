@@ -5,7 +5,7 @@ import { Bell } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
-import { BELL_POLL_MS } from '../../screens/notices';
+import { BELL_POLL_MS } from '../../screens/bell';
 import { preload, useShellPart } from '../shell/shell-part';
 
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */

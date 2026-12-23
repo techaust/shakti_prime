@@ -1,6 +1,5 @@
 'use client';
 
-import type { RecordSearchDto } from '@shakti/contracts';
 import { CommandPalette, type PaletteGroup, type PaletteItem } from '@shakti/ui';
 import {
   BellRing,
@@ -18,7 +17,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { searchPalette } from '../../actions/search';
+import { searchPalette, type PaletteAnswer } from '../../actions/search';
 import { formatCount } from '../../screens/format';
 import {
   foundCount,
@@ -54,8 +53,45 @@ const INPUT_LABELS = {
   pages: 'paletteInputPages',
 } as const satisfies Record<SearchReach, string>;
 
+const FOUND_ICONS = {
+  customer: Contact,
+  quote: FileText,
+  order: ShoppingCart,
+  project: HardHat,
+  vendor: Store,
+  person: UserRound,
+} as const;
+
+/** The menu screens whose own icon stands for a record of theirs. */
+const FOUND_MENU_ICONS = {
+  dispatch: 'inventory-dispatch',
+  purchaseOrder: 'procurement',
+  // H4: a serial by its last characters, drawn with the stock screen's own menu icon.
+  serial: 'inventory-stock',
+} as const;
+
+function iconOf(entry: PaletteEntry<ShellNavEntry>, sprite: string) {
+  switch (entry.kind) {
+    case 'page':
+      return <MenuIcon sprite={sprite} id={entry.item.id} />;
+    case 'dispatch':
+    case 'purchaseOrder':
+    case 'serial':
+      return <MenuIcon sprite={sprite} id={FOUND_MENU_ICONS[entry.kind]} />;
+    default: {
+      const Icon =
+        entry.kind === 'own'
+          ? OWN_ICONS[entry.screen.id]
+          : entry.kind === 'action'
+            ? ACTION_ICONS[entry.action.id]
+            : FOUND_ICONS[entry.kind];
+      return <Icon aria-hidden />;
+    }
+  }
+}
+
 /** One search's answer, kept with the text it answers so a late reply never shows for newer text. */
-type Answer = { q: string; found: RecordSearchDto } | { q: string; failed: true };
+type Answer = { q: string; answer: PaletteAnswer } | { q: string; failed: true };
 
 /**
  * The shell's ⌘K palette (docs/08-design-system.md §6): Go to the screens the caller may open,
@@ -97,7 +133,7 @@ export function ShellPalette({
       void searchPalette({ q: text }).then(
         (result) => {
           if (!current) return;
-          setAnswer(result.ok ? { q: text, found: result.data } : { q: text, failed: true });
+          setAnswer(result.ok ? { q: text, answer: result.data } : { q: text, failed: true });
         },
         () => {
           if (current) setAnswer({ q: text, failed: true });
@@ -112,7 +148,10 @@ export function ShellPalette({
 
   // Only an answer to the text in the box counts; anything else is still being looked up.
   const settled = text !== undefined && answer?.q === text ? answer : undefined;
-  const found = settled !== undefined && 'found' in settled ? settled.found : undefined;
+  const { found, words } =
+    settled !== undefined && 'answer' in settled
+      ? settled.answer
+      : { found: undefined, words: undefined };
   const failed = settled !== undefined && 'failed' in settled;
   const searching = text !== undefined && settled === undefined;
 
@@ -139,126 +178,17 @@ export function ShellPalette({
   };
 
   function toItem(entry: PaletteEntry<ShellNavEntry>): PaletteItem {
-    const go = () => {
-      router.push(entry.href);
+    const item = {
+      id: entry.id,
+      icon: iconOf(entry, iconSprite),
+      onSelect: () => {
+        router.push(entry.href);
+      },
     };
-    switch (entry.kind) {
-      case 'page':
-        return {
-          id: entry.id,
-          label: nameOf(entry),
-          icon: <MenuIcon sprite={iconSprite} id={entry.item.id} />,
-          onSelect: go,
-        };
-      case 'own': {
-        const Icon = OWN_ICONS[entry.screen.id];
-        return { id: entry.id, label: nameOf(entry), icon: <Icon aria-hidden />, onSelect: go };
-      }
-      case 'action': {
-        const Icon = ACTION_ICONS[entry.action.id];
-        return { id: entry.id, label: nameOf(entry), icon: <Icon aria-hidden />, onSelect: go };
-      }
-      case 'customer': {
-        const { name, type, village } = entry.hit;
-        return {
-          id: entry.id,
-          label: name,
-          hint:
-            village === null
-              ? t('paletteCustomer', { type })
-              : t('paletteCustomerIn', { type, village }),
-          icon: <Contact aria-hidden />,
-          onSelect: go,
-        };
-      }
-      case 'quote':
-        return {
-          id: entry.id,
-          label: entry.hit.quoteNo,
-          hint: t('paletteQuote', { name: entry.hit.customerName }),
-          icon: <FileText aria-hidden />,
-          onSelect: go,
-        };
-      case 'order':
-        return {
-          id: entry.id,
-          label: entry.hit.soNo,
-          hint: t('paletteOrder', { name: entry.hit.customerName }),
-          icon: <ShoppingCart aria-hidden />,
-          onSelect: go,
-        };
-      case 'project': {
-        const { projectNo, customerName } = entry.hit;
-        return {
-          id: entry.id,
-          label: projectNo,
-          hint:
-            customerName === null
-              ? t('paletteProject')
-              : t('paletteProjectFor', { name: customerName }),
-          icon: <HardHat aria-hidden />,
-          onSelect: go,
-        };
-      }
-      case 'dispatch': {
-        const { dispatchNo, challanNo, customerName } = entry.hit;
-        const known =
-          challanNo === null
-            ? customerName === null
-              ? 'none'
-              : 'name'
-            : customerName === null
-              ? 'challan'
-              : 'both';
-        return {
-          id: entry.id,
-          label: t('paletteDispatch', { number: String(dispatchNo) }),
-          hint: t('paletteDispatchFor', {
-            known,
-            challan: challanNo ?? '',
-            name: customerName ?? '',
-          }),
-          icon: <MenuIcon sprite={iconSprite} id="inventory-dispatch" />,
-          onSelect: go,
-        };
-      }
-      case 'purchaseOrder':
-        return {
-          id: entry.id,
-          label: entry.hit.poNo,
-          hint: t('palettePurchaseOrder', { name: entry.hit.vendorName }),
-          icon: <MenuIcon sprite={iconSprite} id="procurement" />,
-          onSelect: go,
-        };
-      case 'vendor':
-        return {
-          id: entry.id,
-          label: entry.hit.name,
-          hint:
-            entry.hit.city === null
-              ? t('paletteVendor')
-              : t('paletteVendorIn', { city: entry.hit.city }),
-          icon: <Store aria-hidden />,
-          onSelect: go,
-        };
-      // H4: a serial by its last characters, drawn with the stock screen's own menu icon.
-      case 'serial':
-        return {
-          id: entry.id,
-          label: entry.hit.serialNo,
-          hint: t('paletteSerial', { item: entry.hit.itemName }),
-          icon: <MenuIcon sprite={iconSprite} id="inventory-stock" />,
-          onSelect: go,
-        };
-      case 'person':
-        return {
-          id: entry.id,
-          label: entry.hit.displayName,
-          hint: t('palettePerson'),
-          icon: <UserRound aria-hidden />,
-          onSelect: go,
-        };
+    if (entry.kind === 'page' || entry.kind === 'own' || entry.kind === 'action') {
+      return { ...item, label: nameOf(entry) };
     }
+    return { ...item, label: '', ...words?.[entry.id] };
   }
 
   const groups: PaletteGroup[] = sections.map((section) => ({

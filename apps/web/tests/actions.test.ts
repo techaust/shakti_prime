@@ -634,9 +634,10 @@ describe('command and query actions answer a result, never a thrown error (revie
     const created = ok(
       await createLead({ ...lead(3), contact: { name: `Kamla ${tag}`, phone: freshPhone() } }),
     );
-    const found = ok(await searchPalette({ q: `kamla ${tag}` }));
+    const { found, words } = ok(await searchPalette({ q: `kamla ${tag}` }));
     // The lead is found as its customer, whose page lists it.
     expect(found.customers.map((c) => c.id)).toEqual([created.account.id]);
+    expect(words[`customer-${created.account.id}`]?.label).toBe(`Kamla ${tag}`);
     expect(found.people).toEqual([]);
     await expect(searchPalette({ q: 'k' })).resolves.toMatchObject({ ok: false, field: 'q' });
 
@@ -644,7 +645,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     const person = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       name: `Kamla ${tag} staff`,
     });
-    const forExecutive = ok(await searchPalette({ q: tag }));
+    const forExecutive = ok(await searchPalette({ q: tag })).found;
     expect(forExecutive.people.map((p) => p.id)).toEqual([person.id]);
     expect(forExecutive.customers.map((c) => c.id)).toContain(created.account.id);
 
@@ -655,7 +656,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(forExecutive.serials).toEqual([]);
 
     request.principal = await createTestPrincipal('hr_admin', [1]);
-    expect(ok(await searchPalette({ q: tag }))).toEqual({
+    expect(ok(await searchPalette({ q: tag })).found).toEqual({
       customers: [],
       quotes: [],
       orders: [],
@@ -681,7 +682,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     }
     const ids = async () =>
       ok(await searchPalette({ q: tag }))
-        .customers.map((c) => c.id)
+        .found.customers.map((c) => c.id)
         .sort();
     request.principal = await createTestPrincipal('sales_team_lead', [1, 2], { entityTeams });
     expect(await ids()).toEqual([...made].sort());
@@ -717,7 +718,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     try {
       request.principal = im;
-      const found = ok(await searchPalette({ q: tag.slice(-6) }));
+      const found = ok(await searchPalette({ q: tag.slice(-6) })).found;
       expect(found.serials.map((s) => s.id)).toEqual([serial]);
       expect(found.customers).toEqual([]);
       expect(found.quotes).toEqual([]);

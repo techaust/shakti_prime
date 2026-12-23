@@ -1182,9 +1182,6 @@
     "paletteInputPages": "Type the name of a page",
     "paletteEmptyPages": "No page matches that. Try another word for it.",
     "paletteMore": "Other pages",
-    "paletteCustomer": "{type, select, dealer {Dealer} other {Customer}}",
-    "paletteCustomerIn": "{type, select, dealer {Dealer in {village}} other {Customer in {village}}}",
-    "palettePerson": "Team member",
     "actions": {
       "newLead": "New lead",
       "newImport": "New import",
@@ -1195,13 +1192,11 @@
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",
-    "paletteQuote": "Quote for {name}",
     "inbox": "Agent Inbox",
     "inboxWaiting": "{count, plural, one {Agent Inbox, # waiting} other {Agent Inbox, # waiting}}",
     "inboxMore": "99+",
     "inboxMoreLabel": "Agent Inbox, more than 99 waiting",
     "notificationSettings": "Notification settings",
-    "paletteOrder": "Order for {name}",
     "incomingCall": {
       "title": "Incoming call",
       "company": "For {company}",
@@ -1219,14 +1214,6 @@
       "closeLabel": "Close the incoming call"
     },
     "helpForScreen": "Help for this screen",
-    "paletteSerial": "Serial of {item}",
-    "paletteProject": "Project",
-    "paletteProjectFor": "Project for {name}",
-    "paletteDispatch": "Dispatch {number}",
-    "paletteDispatchFor": "{known, select, both {{challan} for {name}} challan {{challan} between hubs} name {For {name}} other {Between hubs}}",
-    "palettePurchaseOrder": "Purchase order to {name}",
-    "paletteVendor": "Vendor",
-    "paletteVendorIn": "Vendor in {city}",
     "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
     "partRetry": "Try again",
     "partClose": "Close"
@@ -1797,6 +1784,21 @@
     "toList": "Go to {screen}",
     "back": "Back to {company}",
     "show": "Show {company}"
+  },
+  "paletteFound": {
+    "customer": "{type, select, dealer {Dealer} other {Customer}}",
+    "customerIn": "{type, select, dealer {Dealer in {village}} other {Customer in {village}}}",
+    "person": "Team member",
+    "quote": "Quote for {name}",
+    "order": "Order for {name}",
+    "project": "Project",
+    "projectFor": "Project for {name}",
+    "dispatch": "Dispatch {number}",
+    "dispatchFor": "{known, select, both {{challan} for {name}} challan {{challan} between hubs} name {For {name}} other {Between hubs}}",
+    "purchaseOrder": "Purchase order to {name}",
+    "vendor": "Vendor",
+    "vendorIn": "Vendor in {city}",
+    "serial": "Serial of {item}"
   },
   "fields": {
     "required": "Please fill this in.",
