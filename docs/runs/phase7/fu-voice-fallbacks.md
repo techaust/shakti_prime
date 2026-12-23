@@ -74,7 +74,7 @@ Points 1, 3 and 4 are built, and point 2 except one spoken line. This adds to th
 **Tests added in this lane:** the two-connection claim, its expiry, the wrong label and the timeline in `copilot-runs.test.ts`; 3 cases for the hold in `transcript-failures.test.ts`; the worker's faults in `session.test.ts`; `ask-question.test.ts` (3), `call-transcript.test.tsx` (3), `voice-spend-section.test.tsx` (2), and cases in `livekit-room.test.ts` and `voice-screen.test.tsx`. Journeys: `call-transcript.spec.ts` (new), a General Manager's typed question and the fault sentences in `voice.spec.ts`, the stop switch in `agents.spec.ts`, and voice spend in `integrations.spec.ts`.
 
 **Checks**
-- `pnpm test:security` in full on a fresh database: @@SEC@@
+- `pnpm test:security` in full on a fresh database: db 3,568, domain 2,759, web 750 passed and 3 skipped (the three this slice does not touch, as at the early check).
 - An earlier full run, on the database the journeys had used, stopped at `alert-counts.test.ts`: the journeys' seed had left the Co-pilot setting that the test adds. The test is unchanged.
 - **Journeys** (`voice`, `voice-command`, `agents`, `integrations`, `call-transcript`, `copilot`, `ask`, `click-to-dial`, all three projects) with pictures ignored: 105 passed, 4 skipped. The 4 are the two stop-switch journeys, which only `desktop-light` runs.
 - Unit tests: contracts 377, domain 4,252, db 208, web 1,759 passed and 1 skipped, voice-agent 66.
