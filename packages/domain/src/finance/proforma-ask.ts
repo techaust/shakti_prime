@@ -1,0 +1,75 @@
+import type { Money, PaymentMilestoneState } from '@shakti/contracts';
+import { moneyFromPaise, toPaise } from '../money/paise';
+
+/** One payment of the order, as far as asking for it goes. */
+export interface AskedPayment {
+  amount: Money;
+  /** What receipts have paid of it. */
+  paidAmount: Money;
+  /** The day it fell due; null while it waits. */
+  dueOn: string | null;
+  state: PaymentMilestoneState;
+}
+
+/**
+ * What a proforma asks its reader to pay. `positions` and `position` count the payments the paper
+ * lists, from 1, and `of` is how many it lists.
+ */
+export type ProformaAsk =
+  /** What is unpaid of the payments that are due, and what was received of them. */
+  | { kind: 'now'; amount: Money; received: Money; positions: number[]; of: number }
+  /** Nothing is due yet: the next payment, for its reader to know. */
+  | { kind: 'next'; amount: Money; position: number; of: number }
+  /** The order has no payment plan: its total. */
+  | { kind: 'total'; amount: Money }
+  /** Every payment is settled. */
+  | { kind: 'settled' }
+  /** Nobody is to pay against a cancelled proforma. */
+  | { kind: 'cancelled' };
+
+/** Whether the paper lists a payment: a waived one is no longer asked for. */
+export const isListedPayment = (payment: { state: PaymentMilestoneState }): boolean =>
+  payment.state !== 'waived';
+
+/**
+ * What to pay now on a proforma (docs/03-roadmap-appendix/phase5.md §6.1): the unpaid part of the
+ * payments that fell due. A payment that has no due day yet is not due, even when some of it was
+ * paid early, which is the rule of the payment reminders too.
+ */
+export function proformaAsk(proforma: {
+  cancelled: boolean;
+  grandTotal: Money;
+  payments: readonly AskedPayment[];
+}): ProformaAsk {
+  if (proforma.cancelled) return { kind: 'cancelled' };
+  if (proforma.payments.length === 0) return { kind: 'total', amount: proforma.grandTotal };
+  const listed = proforma.payments.filter(isListedPayment);
+  const open = listed
+    .map((payment, index) => ({
+      position: index + 1,
+      due: payment.dueOn !== null && (payment.state === 'due' || payment.state === 'part_paid'),
+      settled: payment.state === 'paid' || payment.state === 'cancelled',
+      left: toPaise(payment.amount) - toPaise(payment.paidAmount),
+      received: toPaise(payment.paidAmount),
+    }))
+    .filter((payment) => !payment.settled && payment.left > 0n);
+  const due = open.filter((payment) => payment.due);
+  if (due.length > 0) {
+    return {
+      kind: 'now',
+      amount: moneyFromPaise(due.reduce((sum, payment) => sum + payment.left, 0n)),
+      received: moneyFromPaise(due.reduce((sum, payment) => sum + payment.received, 0n)),
+      positions: due.map((payment) => payment.position),
+      of: listed.length,
+    };
+  }
+  const next = open[0];
+  return next === undefined
+    ? { kind: 'settled' }
+    : {
+        kind: 'next',
+        amount: moneyFromPaise(next.left),
+        position: next.position,
+        of: listed.length,
+      };
+}
