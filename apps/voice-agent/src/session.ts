@@ -309,7 +309,7 @@ export class VoiceSession {
       }
       if (this.stt === stream) this.stt = undefined;
       // A stream let go of for a weak connection may fail as it closes: that is no new fault.
-      if (failed && !this.fallback) await this.fallBack('speech');
+      if (failed && !this.fellBack()) await this.fallBack('speech');
     }
   }
 
@@ -411,6 +411,11 @@ export class VoiceSession {
       await this.setFault('voice', true);
     }
     return this.ttsStream;
+  }
+
+  /** Whether the talk went over to the button and typing, read afresh after a wait. */
+  private fellBack(): boolean {
+    return this.fallback;
   }
 
   /** Whether a turn was stopped or the session ended, read afresh after every wait. */

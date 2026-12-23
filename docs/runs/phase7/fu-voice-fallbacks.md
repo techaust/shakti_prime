@@ -76,6 +76,8 @@ Points 1, 3 and 4 are built, and point 2 except one spoken line. This adds to th
 **Checks**
 @@CHECKS@@
 
+**Plan** (`EXPLAIN (ANALYZE, BUFFERS)`, local, in a transaction rolled back): the transcript states of 200 calls, read by the owner of the tables, with 50,000 calls added: bitmap scan on `provider_calls_pkey`, 0.74 ms. The policy's own cost is not in it.
+
 **For the prep lane**
 - **Make again:** `admin-agents.png` (`agents.spec.ts`) and `integration-health.png` (`integrations.spec.ts`), each in `desktop-light`, `desktop-dark` and `phone`. Both pages are taller.
 - **Not compared:** I ran outside the Playwright image, where every picture differs by 1 to 2 % of its pixels, which I take to be fonts. A journey stops at its first differing picture, so `voice-live.png` was never compared; I expect no change to it.
