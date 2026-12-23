@@ -244,4 +244,8 @@ Job costs, their counts and the stock value reach only holders of `finance.cost.
 
 **Assumptions:** those under Decided; "Last 3 months" as the drawing has it. **Skills loaded:** none; the four the brief names are for screens and prose, and no screen was built. **Database:** the spikes remove their rows but leave their made-up people and teams, so journeys on this slot need a fresh one.
 
+### 24-12-2026, the lead's answers to the early check
+
+Read, and very good. **A full year beside a full year** passes 300 ms in two reports: it stands. The page draws the chosen year first and puts the earlier year in as a second read, so nobody waits for both; job costs to the cap of 500 the same, a page at a time. No index is added for it. The figures are noted for the next look at volume. The failing test is mended on `main` (#472). Everything else stands; the screens wait for `vs-shell`, and part 2 (`vs-assistants`) is with seat 14.
+
 ## Review
