@@ -5,9 +5,9 @@
 | Branch | `fix/fu-imports-truth` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): an import's counts, and vendors added twice |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, Opus 5.6 at high |
-| State | done: every point built with its tests and journeys, every check of the brief run |
-| Next step | the review, then the prep, which remakes three screens' Linux baselines |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 9, fixed by seat 15, both Opus 5.6 at high |
+| State | fixes done: findings 1 to 6, 10 and 11 fixed with their tests; 7, 8 and 9 reported |
+| Next step | the prep, which renumbers the migration, runs the whole suite on the merged tree and remakes three screens' Linux baselines |
 
 ## Brief
 Seven kinds of file go through screens written for three, and the counts of four are wrong. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -73,6 +73,12 @@ Findings 1 to 6 are fixed, each with its test, and so are 10 and 11, a few lines
 - `pnpm typecheck` 12 of 12, and the workspaces edited later again. ESLint on the folders I touched, `pnpm format:check` and `pnpm copy-lint`: clean.
 - Unit tests: web 1,781 passed and 1 skipped (before the look-up rule's test was added; its file passed after), domain 4,254. db: 207 passed and 1 failed, `docs/data` being stale; written again, and its tests pass.
 - `pnpm build` passed; `js-budget`: 137 pages, all within budget. `check-doc-links.py`: this run file as an orphan, as before.
+- Journeys, with `--trace off --ignore-snapshots`: `imports` (6) and `procurement` (8) passed in all three projects, 42 in all, none retried; the vendor list's journey now also reads the mark at the head of the download. Light and dark ran on a fresh database, the phone after them on the same one.
+- By my mistake the first run took every journey, not two files: the word `imports` also matches this worktree's path. It was stopped at its 30-minute limit, part way through the phone. 924 steps had passed (sign-ins included) and three journeys had failed, each of which had passed earlier on the same database, under light:
+  - `leads.spec.ts:66`, dark: `/leads` sent 58.6 kB of HTML against 55. This slice adds one sentence to what that page carries, under 0.1 kB, so the likely cause is the leads the light run had added.
+  - `agents.spec.ts:118`, dark, and `concierge.spec.ts:82`, phone: the suggestion and the chat they look for were not as they expect. This slice touches none of those screens.
+  I did not run the three again on a fresh database, so their cause is not proven. The prep's journeys, one database a project, will show it.
+- The check step at 400 pixels, looked at for a vendor list and an opening stock file, each with a row to correct: the three buttons stand one above the other, full width, "Add" first; the opening stock sentence takes four lines above them; nothing is cut or runs over, and axe finds nothing. The spec for these pictures was temporary and is not committed.
 
 **EXPLAIN (ANALYZE)**
 - The serials the opening stock check holds, as `app_user` under the policies, with 20,000 serials added and undone (40,000 movements): 54 ms, asked once per check.
@@ -87,7 +93,7 @@ Findings 1 to 6 are fixed, each with its test, and so are 10 and 11, a few lines
 
 **For the prep**
 - `main` has a migration 0414 of its own (`0414_sr1_second_factor_at`), so `0414_fu_import_vendors_undo` moves after it. A trial merge conflicts in the migrations' `_journal.json` and `0414_snapshot.json`, and in `erd.md` and `data-dictionary.md` of `docs/data`, which `pnpm db:docs` writes again. No code file conflicts, and nothing on `main` redefines the function.
-- Pictures to make again: `imports-list`, `imports-upload` and `imports-new-items`, as the done report says. This round changes no picture that I know of. As the review asks, look at the check step at phone width too: three buttons, and for opening stock one more sentence.
+- Pictures to make again: `imports-list`, `imports-upload` and `imports-new-items`, as the done report says. This round changes no other picture that I know of.
 
 ### Done, 23-12-2026 (IST), seat 9
 All six points are built. No migration and no schema change; nothing below the screens changed since the early check.
