@@ -262,7 +262,8 @@ export const mergeCustomers = defineCommand({
  * row changed since stays where it is now (`app.unmerge_customers()`), and the
  * answer counts what actually came back. The card the merge was made from opens again. Refused
  * under the same rule as the merge, and while the kept customer has since been merged into another
- * (`merge_undo_later_first`: that merge is undone first).
+ * (`merge_undo_later_first`: that merge is undone first) or one of the two was erased
+ * (`merge_undo_erased`).
  */
 export const unmergeCustomers = defineCommand({
   name: 'crm.customer.unmerge',

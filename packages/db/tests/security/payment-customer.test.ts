@@ -10,6 +10,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  principalFor,
   seedCustomerPair,
 } from '../../src/testing';
 
@@ -148,7 +149,8 @@ describe('who could change a payment’s customer, from the catalogue', () => {
 
 describe('what changes when it is tried', () => {
   it.each(ROLE_KEYS)('%s cannot, even with the setting a join gives', async (role: RoleKey) => {
-    const who = await createTestPrincipal(role, [1]);
+    // Not stored: another suite counts the agents the seed makes.
+    const who = principalFor(role, [1]);
     for (const statement of [
       sql`update payments set account_id = ${pair.kept.accountId}::uuid where id = ${payment}::uuid`,
       sql`update sales_orders set account_id = ${pair.kept.accountId}::uuid where id = ${pair.merged.orderId}::uuid`,

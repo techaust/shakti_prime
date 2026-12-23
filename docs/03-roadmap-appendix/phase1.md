@@ -393,7 +393,7 @@ Pure functions in `packages/domain/src/sizing`: TDH (static head, drawdown, fric
 - Screens:
   - `/duplicates` (Duplicates in the menu for `crm.lead.merge`, keyset on `duplicate_candidates_open_idx`);
   - the cards and the merges with Undo on Account 360 (loaded only for a customer that has one; a lead pair's card shows on its customer's Account 360 only, since there is no lead screen, and the leads list and board mark nothing);
-  - the merge dialog with what moves counted first (`previewCustomerMerge`), and the lead and walk-in forms naming an attached enquiry.
+  - the merge dialog with what moves counted first (`previewCustomerMerge`): the reader's own numbers, with quotes, orders, projects, documents, products and warranty claims named where they see any, and a line that says what they cannot see moves too; and the lead and walk-in forms naming an attached enquiry.
 - The QStash schedule ids carry the environment (`outbox-publish-<environment>`, `lead-rescore-<environment>`), and the two nightly workers share `runCompanyBatches()` and `nightlyWorkerRoute()`.
 
 ## 8. Wave 4
