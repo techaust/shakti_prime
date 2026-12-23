@@ -5,9 +5,9 @@
 | Branch | `fix/fu-label-files` on GitHub, from `main` once `fu-files-guides` and `fu-papers` have merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes personal data, by a worker and its definers |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check (lane 676) and the rest (lane 683) built on seat 17, Opus 5.6 at high |
-| State | built: every point done, `main` at `0bbcc1b48` taken in; the whole security suite and the three journeys pass on fresh databases (Report, "The two checks, on fresh databases") |
-| Next step | the review; the lead's word on the two shared price lists in the tests (Report) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check (lane 676) and the rest (lane 683) and the fixes (lane 734) built on seat 17, Opus 5.6 at high |
+| State | the reviews' fixes built; `main` at `809114a64` taken in; the whole security suite passes on the final code; the journeys wait for a fresh database (Report, "the fixes") |
+| Next step | the three journeys on a fresh database, then the prep |
 
 ## Brief
 `fu-papers` lets a person print the labels of a dispatch's packages. Each print stores a PDF that names the customer and the place, and nothing ever deletes it (its report: "Label sheets are never deleted"). This slice deletes that PDF 30 days after it was printed, in the hourly files sweep `fu-files-guides` built.
@@ -284,6 +284,45 @@ The entry above stands as it was written before these runs. The two tests that t
 - **2:** the sentence: "This label sheet was deleted 30 days after it was printed. Print it again from its record."
 - **3:** the documents claim what the database holds and no more.
 - **6:** the 30 days are the lead's ruling, told to the owner on 23-12-2026: say so in the four places. The row is on `docs/status-23-12`.
+
+### 24-12-2026, seat 17 (lane 734): the fixes
+
+Every finding of both reviews is answered below. **Still to run: the three journeys, on a fresh database.** The print job of package labels changed, so `dispatch.spec.ts` matters most.
+
+| Finding | Seat 9 | Seat 19 | What was done |
+|---|---|---|---|
+| Bytes stored with no row | 1 | 6 | **Mended, the row first.** `files.document.record` takes `awaitingBytes`: the job writes the sheet's row `pending`, stores the bytes, then records it `ready`. When that record fails, the job deletes what it stored, unless the record did go in and only its answer was lost. When the process dies between the two, the hourly sweep of abandoned uploads, which `main` already has, refuses the row a day later and deletes the bytes |
+| One company's failure ends the run | 4 | 1 | A failed list or record is caught per company and kind of file, logged by ids (`files.retired_company_failed`, `files.package_labels_company_failed`) and counted (`failed`). The other companies and the later steps have their turn, then the route answers 500 and the hour counts as failed, so the third in a row tells the owner |
+| Words for a deleted sheet | 2 | | The lead's sentence, `errors.package_labels_deleted` |
+| Claims wider than the database | 3 | 5 | A check, `files_package_label_never_replaced_check`, so the replaced files' sweep can never be offered a sheet. DATABASE §7, SECURITY and the brief now say that the worker's insert grant would allow a date |
+| A backlog looks like a quiet hour | 5 | | `waiting`, in the log line and the route's answer: the companies the run left with files still due |
+| The 30 days' source | 6 | question 1 | The four places say the lead's ruling, told to the owner on 23-12-2026. The DECISIONS row is the lead's; I did not write it |
+| `main` had moved | prep | 2 | `main` at `809114a64` merged; the migrations are 0446, 0447 and the new 0448 |
+| The sweep's guard | prep | | `phase4-sweep.test.ts` has an entry for each of the two definers, with a control sheet past its days |
+| Files refused day after day | | 3 | Reported only, see below. `waiting` shows them in the meantime |
+| No time limit on a store's answer | | 4 | Reported only, see below |
+
+**Why the row first is the smaller way:** it needs no listing of the store, no new command or definer, no new right for `system:workers` and no change to `infra/aws`. A sheet still `pending` cannot be opened by anyone. A sheet the store also refuses on that day goes with the 30 days' deletion, as the first definer offers a sheet whatever its status. **What changes for a person:** the job of a sheet refused this way prints nothing if it is sent again later; they print the labels again from the dispatch. Each print now leaves two audit rows, `pending` and `ready`.
+
+**Tests added: 10.** 1 in `packages/db/tests/security/files.test.ts`, 2 in `package-label-files.test.ts`, 4 in `label-render.test.ts`, 3 in `files-sweep.test.ts`; beside them, the two entries in `phase4-sweep.test.ts`. The tests of the 500, of the counts and of an opened sheet were made stricter. One test shows that a sheet cut off 23 hours ago, a sheet with its record, a serial sheet of 400 days and a challan's bytes that no row names all stay, while the sheet cut off 25 hours ago goes.
+
+**Each guard broken once, seen to fail, and restored (11):** the row first (3 tests failed), the deletion after a failed record, the bytes of a recorded sheet kept, the refused sheet's late job, the caught failure (2), the route's 500, the three reasons for `waiting`, the new words, and the database check (dropped in the slot's database and put back). One test each where no number is given.
+
+**`main` compared again:** `files_purpose_check` (0392) and `app.file_purpose_grant()` (0393) are still the last on `main`, and this slice's differ by the new purpose alone. `pnpm db:generate` reports no changes. `main` has moved to `e5d2ea37d` (#472) since, which the prep takes in. The two earlier migrations' SQL is unchanged.
+
+**Checks on the final code, `8627571be`**
+- **`pnpm test:security`, whole: passed.** db 3,805; domain 3,000; web 842 and 3 skipped. `dcr-loan-gates.test.ts` and `duplicates.test.ts` still take any price list on `main`. They did not fail this run, but can fail another.
+- `pnpm typecheck` 12 of 12; the whole-repository `pnpm lint`, and ESLint by folder; `format:check`; `copy-lint`.
+- Unit tests: contracts 382, db 240, domain 4,302, web 2,541 and 1 skipped, copy-lint 20.
+- `pnpm build`; `js-budget`, every page within its budget (137 pages).
+- `check-doc-links.py` reports two, neither from this lane's text: `vs-kit.md`, which came with `main`, and the branch name in the lead's answer above (its point 6), which it reads as a path.
+
+**Not run:** the journeys (`dispatch.spec.ts`, `labels.spec.ts`, `print.spec.ts`), as the suite has used this database, and the Linux pictures (no screen changed). A real S3 store was not reached.
+
+**Follow-ups, not built**
+1. **The other printed papers** (quotes, challans, proformas and the rest) still store their bytes before their one record, so a PDF whose record never goes in stays with no row. The same `awaitingBytes` would mend each.
+2. **A file refused day after day** (seat 19's 3): tell the owner, for every kind of file the sweep deletes.
+3. **A time limit on S3 calls** (seat 19's 4): one deletion that never answers can hold the route to its 60 seconds.
 
 ## Review
 
