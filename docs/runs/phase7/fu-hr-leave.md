@@ -280,3 +280,28 @@ Opus 5.6 at high.
 - **`schedule-time-away` now depends on another journey,** which the runbook's §10 advises against. It came out the same way in all three projects, since `hr.spec.ts` ends minutes before `schedule.spec.ts` starts. Run alone, `schedule.spec.ts` would show no blocks and fail this picture. On the desktop the blocks also hide the edge of a field and touch the word From. The cure is in the journeys, not the product: picture the dialog before the list behind it can hold another journey's row, or have `snap()` mask only what is inside the element it pictures. Neither was done, since the prep fixes only what the merge broke.
 - **`fix/fu-projects-truth` is not in `main` yet,** so the Remove button's combination was not needed here. Whichever merges second follows the note under Fixes, with `lastMinuteAway()` in the new question.
 - **`check-doc-links.py`:** the one finding of before, this file's `ORPHAN`.
+
+### 23-12-2026 (VM clock), seat 19, lane 628: onto the merge queue (Postgres 54332, app 3032; the integration database on 54340)
+Opus 5.6 at high. In progress: the security suite, the journeys and the pictures follow.
+
+- **Merged:** `origin/fix/fu-page-weight` at `815253ef1`, which holds `main` `fcae5097c`, fu-projects-truth and fu-files-guides. Premerge `4b51b033f`, merge commit `121ae4737`. The queue's branch moved while I worked, to `bf0f08f61`, a change of `apps/web/e2e/projects.spec.ts` alone; it was not taken again.
+- **Migrations:** now `0422_fu_hr_leave` and `0423_fu_hr_leave_rls`, after 0421 and with later journal times, their SQL unchanged. `pnpm db:generate`: "No schema changes, nothing to migrate". The three rows of `05-database.md` that name the numbers follow, and `pnpm db:docs` ran after them.
+- **By hand:**
+  - `away-panel.tsx`: Remove asks first, as fu-projects-truth has it, and an approved leave offers none. The question reads its end with `lastMinuteAway()`. A new test in `away-panel.test.tsx` holds that, and failed without it.
+  - `05-database.md`: the queue's `schedule_slots` row, this slice's `unavailability` row.
+  - `schedule.test.ts` (domain): the conflict was the imports; both sides' cases stay.
+- **Redefinitions against the queue's latest:** `app.schedule_slots_guard()` is the queue's (0418), and this slice does not redefine it. `app.unavailability_guard()` (latest before: 0287) keeps its refusals and gains the branches for a leave's rows. `app.platform_only_permissions()` (latest before: 0367) keeps every key and gains one. The queue's 0415 to 0421 redefine neither.
+- **Shared lists:** no key twice in `en.json` or in the copy lint's settings.
+- **The picture `schedule-time-away`:** the journey hides the rows of the list behind the dialog while the picture is taken, and takes it on a fixed screen (`screenHeight: 1400`, as the clash picture does).
+- **The design's line on leave** (phase 5, §6.4) links this file.
+
+**The unit tests failed once, on two tests of the queue's, for want of time.** In the run of all 12 packages at once (4 min 49 s, `d62b90eb0`), two web tests met vitest's 5 seconds. The other 1917 passed.
+
+| Test | Beside the other packages | Alone, this branch (3 runs) | Alone, the queue's `815253ef1` (3 runs) | In the clean web run |
+|---|---|---|---|---|
+| `first-load.test.ts`, "follows the saved theme without the profile's switches" | 5300 ms, timed out | 778, 843, 731 ms | 845, 791, 748 ms | 592 ms |
+| `precompile.test.ts`, "gives a person the same words as the full formatter, for every message" | 6262 ms, timed out | 839, 945, 815 ms | 871, 869, 904 ms | 790 ms |
+
+- Both files are the queue's, written on fu-page-weight on 22-12 and 23-12-2026, and are the same there. This slice adds 7 messages to the queue's 11,928 and does not slow them.
+- The whole web suite, run again through the lock with nothing beside it: 236 files, 1919 passed, 1 skipped, in 162 s. No limit was raised and nothing skipped.
+- **For the lead:** both tests go over most of the app or the catalogue in one case, so a busy machine can stop them again, in CI too.
