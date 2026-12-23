@@ -39,6 +39,18 @@ Each run file is on its slice's branch until the slice merges.
 - [The stock audit rehearsal's test, and a count's review](fu-rehearsal-flake.md) (#466).
 - [A right that cannot be decided is refused](fu-scope-null.md) (#466).
 - [Talk to Shakti and call transcripts when a service is down](fu-voice-fallbacks.md) (#467).
+- [The suites: refusals that prove a refusal, and tests that hold under load (follow-ups)](fu-test-suites.md) (#468).
+- [Shared records are written only for the whole group (follow-up)](fu-group-writes.md) (#470).
+- [Search finds people and records; the shell survives a failure](fu-shell-search.md) (#470).
+- [Stock and purchase orders: nothing hidden, nothing on one press](fu-stock-truth.md) (#472).
+- [A call is saved on the lead it was made to](fu-calling-lead.md) (#472).
+- [Agent Inbox and Knowledge: only what you can decide, and the file itself](fu-inbox-knowledge.md) (#472).
+- [The parts of the kit that several areas still ask for (visual build)](vs-kit-more.md) (#472).
+- [Four things several visual slices need (vs-shared)](vs-shared.md) (#472).
+- [A package label's file is deleted after 30 days](fu-label-files.md) (#474).
+- [A joined customer keeps every paper and project](fu-joined-customers.md) (#474).
+- [A visit ends with its project](fu-visits-end.md) (#475).
+- [The Inventory Manager opens every order, without prices](fu-orders-without-prices.md) (#475).
 - [fu-dev-scripts](fu-dev-scripts.md): the integration, drill, watcher, renumbering and load scripts, and the client's progress page.
 - [fu-visits-race](fu-visits-race.md): two picks of a visit at once.
 - [sr1-sessions-lockout](sr1-sessions-lockout.md): SR1 part three, 12-hour sessions and the account-wide sign-in cap.

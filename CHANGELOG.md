@@ -17,6 +17,21 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ### Phase 7 the push from 23-12-2026
 
+- **#475** (24-12-2026) Two slices:
+  - fu-visits-end: every way a project ends cancels its visits still to come and tells the engineers and crews of the confirmed ones, after a question that says how many and is refused when the number changed; a customer's pick of a time that is gone leaves no promise in the assistant's reply, and a reply that offers times of an ended project cannot be approved. Migration 0452;
+  - fu-orders-without-prices: the Inventory Manager opens every order of their companies, dealers' own too, without a price, a total, a payment, a loan's amount or a dealer's credit, and takes it to Send off; the role no longer holds `pricing.read`, while the catalogue opens for `catalogue.write` too; a delivery's total stays for the e-way bill and the challan; the download of orders waiting for stock works past 500. Migrations 0453 and 0454.
+- **#474** (24-12-2026) Two slices:
+  - fu-joined-customers: when two entries of one customer are joined, their papers, projects, orders, products, claims and payments stand on the kept customer, and an undo gives each back; an erasure reaches every entry through several joins, and no join or undo brings back what was erased; a person's copy of their data holds nobody else's name or GSTIN. Migrations 0450 and 0451;
+  - fu-label-files: a printed sheet of package labels names the customer, so its file is deleted 30 days after it was printed, and an old link says that it can be printed again. Migrations 0447 to 0449.
+- **#472** (24-12-2026) Five slices, in place of #471:
+  - fu-stock-truth: the lists of dispatches and returns load to their end, the oldest work first; Send off and Mark ready are offered only when they can be done, and the sheet names what is missing; Post count, Approve and Mark sent ask first and are refused when the figures changed since the question; receiving starts from an empty count; nobody is given a hub or a company they did not choose;
+  - fu-calling-lead: while the next lead opens, Calling saves nothing on the one being left, by a key, a button, the dialler or the assistant's card;
+  - fu-inbox-knowledge: the Agent Inbox's keys act on the card that has the focus; a suggestion is approved, rejected and dismissed only by somebody who may do its work; Ask keeps the open conversation in the page's address; a file for the whole group enters Knowledge only from a request for all four companies. Migration 0446;
+  - vs-kit-more and vs-shared: the second set of design parts, one viewer for pictures, one rule for a lead that is ready to quote, ten seconds to take an action back, and one count of open leads.
+- **#470** (23-12-2026) Two slices, holding #469:
+  - fu-shell-search: the search box finds customers by name, phone and village, and projects, dispatches, purchase orders and vendors, each only for a role that may read it, with everyday words for the screens; a change of company on another company's record says so; a part of the shell that fails to load fails alone. Migrations 0444 and 0445;
+  - fu-group-writes: records the four companies share are changed only from a request that covers all four. Migrations 0442 and 0443.
+- **#468** (23-12-2026) Tests that prove their refusals (fu-test-suites): the isolation sweeps read why a call was refused and answer an allowed one beside it, and a guard names any function left out; five functions of the Tally connector and the feature flags that took a change for the whole group from one company's request now ask for every company. Migration 0441.
 - **#467** (23-12-2026) When the voice service fails, people can still ask (fu-voice-fallbacks):
   - Talk to Shakti shows a text box when a talk cannot start or breaks off, when talks are stopped and when the day's minutes are used; the question goes to Ask under the person's own rights and Ask's own limits, and inside a Command talk what is typed is a task, as what is said is;
   - a failing speech, voice or reply service is told apart from a weak connection, each with its own sentence, and a failing speech service has a spoken line of its own (`voice_speech_failed`);
