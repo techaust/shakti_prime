@@ -92,6 +92,17 @@ The left column is the documents' rule. The rest is a real choice: they delete p
 - A bearer and a refresh token together are refused as `validation_failed`. Neither gives `unauthorized`, as before.
 - A suspended person can still sign their phone out.
 
-@@CHECKS@@
+**Tests added: 21.**
+- `apps/web/tests/mobile-auth.test.ts`, 9: eight in "a phone signed out by its own refresh token" (from the code screen with no code; tokens that are not the phone's own; the next person on a shared phone; a lost answer; a refresh sent at the same moment; a suspended person; refused shapes and an old app; the cap per phone and no key pair) and the 415 case. The file's last test looks for these tokens and their hashes in the logs and the audit trail too.
+- `apps/web/tests/field-push.test.ts`, 12: the eleven ways above, and a refused sign-out that stops nobody's alerts.
+
+**Checks, on the seat, all through the lock**
+- `pnpm test:security` in full: db 110 files, 3,555 passed; domain 180 files, 2,743 passed; web 70 files, 800 passed and 3 skipped (the web suite's `skipIf(!realOcr)` cases need the real text reader; none is in a file of this slice).
+- Unit tests: `@shakti/contracts` 32 files, 378 passed; `web` 230 files, 1,757 passed, 1 skipped.
+- `pnpm typecheck`: 12 of 12. `pnpm build`: passed. `js-budget`: "Every page is within its budget (137 pages)". `pnpm format:check`: clean.
+- `eslint --max-warnings 0` on `apps/web/src/auth`, the two suites and `packages/contracts/src/api`: clean.
+- `check-doc-links.py`: "bad 1", this run file, which no document links to yet. It said the same before my changes; the link is the lead's to add.
+
+**Not verified:** the whole-repository `pnpm lint`; any journey (no screen changed); the cap per address, which no test drives to its limit; the app against the new body, which is the next lane's, with the offline sign-out and the random run with sign-outs from every state. No skill was loaded: the brief names none.
 
 ## Review
