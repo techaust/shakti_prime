@@ -1,4 +1,4 @@
-import { SizingDto, type PumpSizingInputs } from '@shakti/contracts';
+import { SizingDto, SizingReviewGapSchema, type PumpSizingInputs } from '@shakti/contracts';
 import { SIZING_ENGINE_VERSION, sizePump, sizeRooftop } from '@shakti/domain';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -107,11 +107,14 @@ describe('SizingResult', () => {
 
   it('says when nobody is there to review a result outside its limits, and only then', () => {
     const outside = pumpSizing({ ...PUMP_INPUTS, staticLevelM: 60 });
-    const sentence = en.sizing.result.nobodyToReview;
-    expect(render(<SizingResult sizing={outside} />)).not.toContain(sentence);
-    const html = render(<SizingResult sizing={{ ...outside, nobodyToReview: true }} />);
-    expect(html).toMatch(/<p role="status"[^>]*>No one is there to review this sizing\./);
-    expect(html).toContain(sentence);
+    const sentences = en.sizing.result.nobodyToReview;
+    const plain = render(<SizingResult sizing={outside} />);
+    for (const why of SizingReviewGapSchema.options) {
+      expect(plain).not.toContain(sentences[why]);
+      const html = render(<SizingResult sizing={{ ...outside, nobodyToReview: why }} />);
+      expect(html).toMatch(/<p role="status"[^>]*>/);
+      expect(html).toContain(sentences[why]);
+    }
   });
 
   it('shows a surface pump’s suction lift against its limit, and says when the water is too deep', () => {

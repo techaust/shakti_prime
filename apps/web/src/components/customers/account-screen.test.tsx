@@ -106,9 +106,16 @@ describe('the review of a sizing, on the customer’s page', () => {
   });
 
   it('keeps saying on the lead that nobody is there to review it, for each kind of sizing', () => {
-    const html = page({ unreviewedSizings: ['pump', 'rooftop'] });
-    expect(html).toContain('Pump sizing: outside limits, and no one is there to review it.');
-    expect(html).toContain('Rooftop solar sizing: outside limits, and no one is there to review');
-    expect(page({})).not.toContain('no one is there to review it');
+    const html = page({
+      unreviewedSizings: [
+        { kind: 'pump', why: 'no_team' },
+        { kind: 'rooftop', why: 'only_recorder' },
+      ],
+    });
+    expect(html).toContain('Pump sizing: outside its limits and not reviewed.');
+    expect(html).toContain('This lead is in no team');
+    expect(html).toContain('Rooftop solar sizing: outside its limits and not reviewed.');
+    expect(html).toContain('Only the person who worked out this size');
+    expect(page({})).not.toContain('not reviewed');
   });
 });

@@ -199,11 +199,11 @@ export function SizingResult({ sizing }: { sizing: SizingDto }) {
       </header>
       <p className="text-text-muted text-sm">{t.rich('savedAt', momentValues(sizing.createdAt))}</p>
       <Reasons reasons={sizing.reasons} />
-      {sizing.nobodyToReview === true ? (
+      {sizing.nobodyToReview === undefined ? null : (
         <p role="status" className="border-warning bg-warning-soft rounded-lg border p-3 text-sm">
-          {t('nobodyToReview')}
+          {t(`nobodyToReview.${sizing.nobodyToReview}`)}
         </p>
-      ) : null}
+      )}
       {sizing.kind === 'pump' ? (
         <PumpFacts result={sizing.result} />
       ) : (

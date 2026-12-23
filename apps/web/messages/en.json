@@ -5596,7 +5596,7 @@
       "removeTag": "Remove the tag {name}",
       "sizeLead": "Size this lead",
       "hideSizing": "Hide sizing",
-      "unreviewedSizing": "{kind} sizing: outside limits, and no one is there to review it. Another Executive or a General Manager of this company must review it. Once one is there, work out the size again.",
+      "unreviewedSizing": "{kind} sizing: outside its limits and not reviewed.",
       "makeQuote": "Make a quote"
     },
     "timeline": {
@@ -6868,7 +6868,12 @@
       "savedAt": "Worked out on <time>{when}</time>",
       "inBounds": "Within limits",
       "outOfBounds": "Outside limits",
-      "nobodyToReview": "No one is there to review this sizing. Another Executive or a General Manager of this company must review it. Once one is there, work out the size again.",
+      "nobodyToReview": {
+        "someone_now": "No one was there to review this sizing. Someone is now, so whoever worked out this size should do it again.",
+        "no_team": "This lead is in no team, so no team lead can review this sizing. Give the lead to a person in a team, then work out the size again.",
+        "only_recorder": "Only the person who worked out this size could review it, and someone else must. Once this company has another Executive or General Manager, work out the size again.",
+        "nobody": "No one in this company can review this sizing. Ask an Executive to add a team lead or a General Manager, then work out the size again."
+      },
       "advice": "Advice",
       "headTitle": "Total height to lift",
       "staticHead": "Water level and outlet height",

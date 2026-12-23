@@ -698,17 +698,20 @@ describe('crm.sizing.record on the timeline and for review', () => {
                         where uer.user_id = u.id and uer.entity_id = 1
                           and r.key in ('general_manager', 'executive'))`);
       const alone = await record(deepPumpSizing(id));
-      expect(alone).toMatchObject({ inBounds: false, nobodyToReview: true });
+      // The recorder holds no role row here, and the lead's team has no team lead.
+      expect(alone).toMatchObject({ inBounds: false, nobodyToReview: 'nobody' });
       expect(await latestSizing(context, { entityId: 1, opportunityId: id })).toEqual(alone);
-      expect(await unreviewed()).toEqual(['pump']);
+      expect(await unreviewed()).toEqual([{ kind: 'pump', why: 'nobody' }]);
       // Within limits: nothing to review, and the page stops saying it.
       const within = await record(pumpSizing(id, pumpId));
       expect(within).not.toHaveProperty('nobodyToReview');
       expect(await unreviewed()).toEqual([]);
       // Outside them again, now with a General Manager there: somebody is asked.
       await record(deepPumpSizing(id));
-      expect(await unreviewed()).toEqual(['pump']);
+      expect(await unreviewed()).toEqual([{ kind: 'pump', why: 'nobody' }]);
       await context.tx.execute(sql`update users set status = 'active' where id = ${managerId}`);
+      // Until the size is worked out again, the page says that somebody can review it by now.
+      expect(await unreviewed()).toEqual([{ kind: 'pump', why: 'someone_now' }]);
       expect(await record(deepPumpSizing(id))).not.toHaveProperty('nobodyToReview');
       expect(await unreviewed()).toEqual([]);
       throw rollback;
@@ -742,6 +745,54 @@ describe('crm.sizing.record on the timeline and for review', () => {
         ]);
         await tx`update users set status = 'suspended' where id = ${executive.id}`;
         expect([...(await review())]).toEqual([]);
+        throw rollback;
+      }),
+    );
+    await expect(ask).rejects.toBe(rollback);
+  });
+
+  it('says why nobody reviews it by what would help, and nothing to whoever cannot read the lead', async () => {
+    const id = await newLead(reviewCaller);
+    const empty = await createTestTeam(1, 'sizing team without a lead');
+    const led = await createTestTeam(1, 'sizing team with its lead');
+    const lead = await teamMember('sales_team_lead', led);
+    const executive = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
+    const sizingBy = new Map<string, string>();
+    for (const recorder of [reviewCaller, lead, executive]) {
+      sizingBy.set(recorder.id, await outOfBoundsSizingBy(id, recorder.id));
+    }
+    const rollback = new Error('rollback');
+    const ask = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update users u set status = 'suspended'
+                  where u.id not in (${executive.id}, ${lead.id})
+                    and exists (select 1 from user_entity_roles uer join roles r on r.id = uer.role_id
+                                 where uer.user_id = u.id and uer.entity_id = 1
+                                   and r.key in ('general_manager', 'executive', 'sales_team_lead'))`;
+        await tx`select set_config('app.user_id', ${executive.id}, true),
+                        set_config('app.role', 'executive', true),
+                        set_config('app.entity_ids', '{1}', true),
+                        set_config('app.permissions', 'crm.lead.read:all', true)`;
+        const why = async (team: string | null, recorder: string) => {
+          await tx`update opportunities set team_id = ${team} where id = ${id}`;
+          const [row] = await tx<{ why: string | null }[]>`
+            select app.sizing_review_gap(${sizingBy.get(recorder) ?? ''}) as why`;
+          return row?.why;
+        };
+        expect(await why(null, reviewCaller.id)).toBe('someone_now');
+        // The only Executive sized a lead with no team; a team lead is in the company.
+        expect(await why(null, executive.id)).toBe('no_team');
+        expect(await why(empty, executive.id)).toBe('only_recorder');
+        expect(await why(led, executive.id)).toBe('someone_now');
+        expect(await why(led, lead.id)).toBe('someone_now');
+        await tx`update users set status = 'suspended' where id = ${executive.id}`;
+        expect(await why(led, lead.id)).toBe('only_recorder');
+        expect(await why(empty, reviewCaller.id)).toBe('nobody');
+        await tx`select set_config('app.permissions', 'crm.lead.read:own', true)`;
+        expect(await why(empty, reviewCaller.id)).toBeNull();
+        await tx`select set_config('app.permissions', 'crm.lead.read:all', true),
+                        set_config('app.entity_ids', '{2}', true)`;
+        expect(await why(empty, reviewCaller.id)).toBeNull();
         throw rollback;
       }),
     );

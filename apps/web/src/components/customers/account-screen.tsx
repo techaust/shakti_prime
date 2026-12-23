@@ -623,12 +623,13 @@ function Leads({
                   : t('leads.owner', { name: l.ownerName })}{' '}
                 · {formatDateTime(l.updatedAt)}
               </span>
-              {l.unreviewedSizings.map((kind) => (
+              {l.unreviewedSizings.map(({ kind, why }) => (
                 <p
                   key={kind}
                   className="border-warning bg-warning-soft rounded-lg border px-3 py-2 text-sm"
                 >
-                  {t('leads.unreviewedSizing', { kind: sizingT(`kind.${kind}`) })}
+                  {t('leads.unreviewedSizing', { kind: sizingT(`kind.${kind}`) })}{' '}
+                  {sizingT(`result.nobodyToReview.${why}`)}
                 </p>
               ))}
               <div className="flex flex-wrap items-center gap-2">

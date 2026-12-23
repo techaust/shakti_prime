@@ -12,6 +12,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  principalFor,
   testPhone,
   testTag,
 } from '@shakti/db/testing';
@@ -131,7 +132,8 @@ describe('Admin › Teams', () => {
 
   it('says whose open leads are left on a team they are not in, and which nobody has', async () => {
     const team = await newTeam();
-    const caller = await createTestPrincipal('tele_caller_cc', [E], { teamId: team.id });
+    const { id: callerId } = await person('tele_caller_cc', team.id);
+    const caller = principalFor('tele_caller_cc', [E], { id: callerId, teamId: team.id });
     const leads: string[] = [];
     for (let i = 0; i < 3; i += 1) {
       const made = await run<{ id: string }>(caller, createLead, {

@@ -6,11 +6,13 @@ import {
   type PumpType,
   type SizingKind,
   type SizingReason,
+  type SizingReviewGap,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { toReviewGap } from '../../queries/crm/latest-sizing';
 import type { Bounded } from '../../sizing/bounds';
 import { pumpSpecsOf } from '../../sizing/pump-specs';
 import { SIZING_ENGINE_VERSION, sizePump, sizeRooftop, type ChosenPump } from '../../sizing/size';
@@ -227,8 +229,16 @@ async function store(ctx: CommandContext, lead: Lead, sizing: Computed) {
     reasons,
     engineVersion: SIZING_ENGINE_VERSION,
     createdAt: ctx.now.toISOString(),
-    ...(nobodyToReview ? { nobodyToReview: true as const } : {}),
+    ...(nobodyToReview ? { nobodyToReview: await whyNobody(ctx, id) } : {}),
   };
+}
+
+/** Why nobody is there to review it, so the answer advises what helps. */
+async function whyNobody(ctx: CommandContext, sizingId: string): Promise<SizingReviewGap> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.sizing_review_gap(${sizingId}::uuid) as why`,
+  )) as unknown as { why: string | null }[];
+  return toReviewGap(row?.why);
 }
 
 /** What `app.open_sizing_review()` answers when there is somebody to review the sizing. */

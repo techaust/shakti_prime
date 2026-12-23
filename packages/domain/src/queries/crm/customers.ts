@@ -640,7 +640,9 @@ export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Accou
       tags: leadTags
         .filter((x) => x.opportunityId === l.id)
         .map((x) => ({ id: x.id, name: x.name })),
-      unreviewedSizings: unreviewed.filter((x) => x.opportunityId === l.id).map((x) => x.kind),
+      unreviewedSizings: unreviewed
+        .filter((x) => x.opportunityId === l.id)
+        .map(({ kind, why }) => ({ kind, why })),
     })),
     tasks: tasks.map((x) => ({
       ...taskDto(x.task),
