@@ -21,8 +21,9 @@ import { assertHubGroupScope } from './group-scope';
 /**
  * Hubs and bins (H1, docs/03-roadmap-appendix/phase3.md §5): shared by the group (question 1 (a)),
  * so they are written with `inventory.stock.adjust` for every company, which only the Executive
- * holds, in a request for every active company (`assertHubGroupScope()`, ADR 0016). Every godown and factory gets its receiving and dispatch bins when made; the transit hub
- * has one bin per pair of the other hubs, made as either side appears.
+ * holds, in a request for every active company (`assertHubGroupScope()`, ADR 0016). Every godown
+ * and factory gets its receiving and dispatch bins when made; the transit hub has one bin per pair
+ * of the other hubs, made as either side appears.
  */
 
 const HUB_AUDIT_FIELDS = [
