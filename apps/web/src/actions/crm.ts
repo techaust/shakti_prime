@@ -69,6 +69,7 @@ import {
   withdrawConsent as withdrawConsentCommand,
   assignOpportunity as assignOpportunityCommand,
   createLead as createLeadCommand,
+  customerScope,
   takeEnquiry as takeEnquiryCommand,
   executeCommand,
   executeQuery,
@@ -76,7 +77,7 @@ import {
   listBoardStageLeads as listBoardStageLeadsQuery,
   listLeadAssignees as listLeadAssigneesQuery,
   listLeadSources,
-  listLeads as listLeadsQuery,
+  listLeadsAcross,
   listPipelines,
   loseOpportunity as loseOpportunityCommand,
   moveOpportunityStage as moveOpportunityStageCommand,
@@ -136,15 +137,22 @@ export async function takeEnquiry(
   });
 }
 
-/** Leads the caller can see, newest change first or in `sort`; the next page after `cursor`. */
+/**
+ * Leads the caller can see, newest change first or in `sort`; the next page after `cursor`. A team
+ * lead viewing All companies gets their team's leads of each, as the board shows them
+ * (`listLeadsAcross()`).
+ */
 export async function listLeads(rawInput: unknown): Promise<ActionResult<LeadPage>> {
   return toResult('listLeads', async () => {
     const principal = await signedIn();
     const input = parseInput(ListLeadsInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listLeadsQuery(context, input), {
-      name: 'listLeads',
-    });
+    return listLeadsAcross(
+      principal,
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listLeads' }),
+      input,
+    );
   });
 }
 
@@ -368,7 +376,11 @@ export async function listCustomers(rawInput: unknown): Promise<ActionResult<Cus
   });
 }
 
-/** Account 360: one customer as a company of the request deals with them. */
+/**
+ * Account 360: one customer as a company of the request deals with them. A team lead viewing
+ * several companies reads the company the address names alone, so every customer their lists show
+ * opens (`customerScope()`).
+ */
 export async function loadAccount360(rawInput: unknown): Promise<ActionResult<Account360Dto>> {
   return toResult('loadAccount360', async () => {
     const principal = await signedIn();
@@ -376,7 +388,7 @@ export async function loadAccount360(rawInput: unknown): Promise<ActionResult<Ac
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { requestId },
+      { ...customerScope(principal, input.entityId), requestId },
       (context) => loadAccount360Query(context, input),
       {
         name: 'loadAccount360',

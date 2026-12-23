@@ -1,12 +1,21 @@
-import { hasGrant, LeadListItemDto, type LeadSort, type ScoreChanger } from '@shakti/contracts';
+import {
+  hasGrant,
+  LeadListItemDto,
+  type LeadSort,
+  type Principal,
+  type ScoreChanger,
+} from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import {
   afterCursor,
   keysetOrder,
+  mergeParts,
   nextCursor,
   orderTerms,
   sortText,
+  type RowPlace,
   type SortKeys,
 } from '../keyset-sort';
 import { callOptOutSql } from '../calls/consent';
@@ -64,12 +73,61 @@ export async function listLeads(
   ctx: LeadContext,
   options: ListLeadsOptions = {},
 ): Promise<LeadPage> {
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
-  const o = schema.opportunities;
-  const order = keysetOrder(LEAD_SORT_KEYS, o.id, options.sort, {
+  return leadPage(options, [await readLeads(ctx, options)]);
+}
+
+/**
+ * The leads list of a whole request (`/leads`): a team reader's is read company by company, so it
+ * shows exactly what the boards of their companies show (`readAcrossCompanies()`).
+ */
+export async function listLeadsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  options: ListLeadsOptions = {},
+): Promise<LeadPage> {
+  return leadPage(
+    options,
+    await readAcrossCompanies(principal, ['crm.lead.read'], undefined, read, (ctx) =>
+      readLeads(ctx, options),
+    ),
+  );
+}
+
+/** One lead read for the list, and its place in the order; no item when its customer is hidden. */
+interface ListedLead {
+  place: RowPlace;
+  item: LeadListItemDto | undefined;
+}
+
+interface ListedLeads {
+  rows: ListedLead[];
+  more: boolean;
+}
+
+const pageLimit = (options: ListLeadsOptions) => Math.min(Math.max(options.limit ?? 50, 1), 200);
+const leadOrder = (options: ListLeadsOptions) =>
+  keysetOrder(LEAD_SORT_KEYS, schema.opportunities.id, options.sort, {
     column: 'updated',
     direction: 'desc',
   });
+
+/** The page made of one read, or of one read per company. */
+function leadPage(options: ListLeadsOptions, parts: readonly ListedLeads[]): LeadPage {
+  const order = leadOrder(options);
+  const { rows, more } = mergeParts(order, parts, pageLimit(options));
+  return {
+    // A lead's customer is always readable to whoever reads the lead (AUDIT M25); one that is
+    // not is left out rather than shown half-empty.
+    items: rows.flatMap((r) => (r.item === undefined ? [] : [r.item])),
+    nextCursor: nextCursor(order, more, rows.at(-1)?.place),
+  };
+}
+
+/** One request context's page of leads after the cursor, in order. */
+async function readLeads(ctx: LeadContext, options: ListLeadsOptions): Promise<ListedLeads> {
+  const limit = pageLimit(options);
+  const o = schema.opportunities;
+  const order = leadOrder(options);
 
   const rows = await ctx.tx
     .select({ opportunity: o, sortValue: sortText(order) })
@@ -96,29 +154,23 @@ export async function listLeads(
       r.opportunity.scoreChangedBy === null ? [] : [r.opportunity.scoreChangedBy],
     ),
   );
-  const last = page.at(-1);
+  const itemOf = (lead: (typeof page)[number]['opportunity']) => {
+    const customer = customers.get(lead.accountId);
+    if (customer === undefined) return undefined;
+    const by = lead.scoreChangedBy;
+    return LeadListItemDto.parse({
+      ...toLeadDto(lead, customer.account, customer.contact, customer.phone),
+      scoreChangedBy: by === null ? null : (changers.get(by) ?? null),
+      phoneIsDnd: customer.phoneIsDnd,
+      callConsentWithdrawn: customer.callConsentWithdrawn,
+    });
+  };
   return {
-    // A lead's customer is always readable to whoever reads the lead (AUDIT M25); one that is
-    // not is left out rather than shown half-empty.
-    items: page.flatMap((r) => {
-      const customer = customers.get(r.opportunity.accountId);
-      if (customer === undefined) return [];
-      const lead = toLeadDto(r.opportunity, customer.account, customer.contact, customer.phone);
-      const by = r.opportunity.scoreChangedBy;
-      return [
-        LeadListItemDto.parse({
-          ...lead,
-          scoreChangedBy: by === null ? null : (changers.get(by) ?? null),
-          phoneIsDnd: customer.phoneIsDnd,
-          callConsentWithdrawn: customer.callConsentWithdrawn,
-        }),
-      ];
-    }),
-    nextCursor: nextCursor(
-      order,
-      rows.length > limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.opportunity.id },
-    ),
+    rows: page.map((r) => ({
+      place: { value: r.sortValue, id: r.opportunity.id },
+      item: itemOf(r.opportunity),
+    })),
+    more: rows.length > limit,
   };
 }
 
