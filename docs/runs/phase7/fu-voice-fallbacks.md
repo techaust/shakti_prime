@@ -191,4 +191,6 @@ Built: the schema, migrations, commands, queries and worker of points 3 and 4, w
 - `main` now has its own `0414` and `0415`: this slice's two move after them. DATABASE cites both numbers in seven places (lines 215, 216, 243 to 246 and 748), and `docs/data/` is generated again. A trial merge conflicts only in `docs/data/data-dictionary.md`, `docs/data/erd.md` and the migrations' `meta` files.
 - `/voice` is 0.1 kB under its JavaScript budget, and finding 1's case adds to the room's own file, which loads only when a talk starts.
 
-**Suites:** waiting for the machine's lock; the results follow.
+**Suites, on this slice's own database**
+- The slice's own four files: `transcript-failures` and `voice-stop-spend` 14 passed; `copilot-runs` and `voice-stop` 47 passed.
+- `pnpm test:security` in full, the unit tests of the changed files, `pnpm copy-lint` and `pnpm typecheck`: queued behind another slice's journeys.
