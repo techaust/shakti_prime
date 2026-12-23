@@ -76,7 +76,7 @@ async function fill(me: string, others: readonly string[]): Promise<void> {
     for (const table of ['accounts', 'account_entities', 'opportunities', 'tasks', 'inbox_items'])
       await m`analyze ${m(table)}`;
   });
-  console.log(`${String(people.length)} people, ${String(MINE)} leads of one of them`);
+  process.stdout.write(`${String(people.length)} people, ${String(MINE)} leads of one of them\n`);
 }
 
 /** The definer's statements, one by one, on the same rows, then rolled back. */
@@ -117,7 +117,9 @@ async function plans(me: string, team: string): Promise<void> {
     m.begin(async (tx) => {
       for (const [label, statement] of statements) {
         const rows = await tx.unsafe(`explain (analyze, buffers, costs off) ${statement}`);
-        console.log(`\n${label}\n${rows.map((r) => String(Object.values(r)[0])).join('\n')}`);
+        process.stdout.write(
+          `\n${label}\n${rows.map((r) => String(Object.values(r)[0])).join('\n')}\n`,
+        );
       }
       throw rollback;
     }),
@@ -159,10 +161,8 @@ async function main(): Promise<void> {
       const ms = Math.round(performance.now() - started);
       const { movedLeads, movedCustomers, movedTasks, movedInboxItems } = (sink.records[0]?.after ??
         {}) as Record<string, number | undefined>;
-      console.log(
-        `\nadmin.user.role.set, ${label}: ${String(ms)} ms`,
-        JSON.stringify({ movedLeads, movedCustomers, movedTasks, movedInboxItems }),
-      );
+      const moved = JSON.stringify({ movedLeads, movedCustomers, movedTasks, movedInboxItems });
+      process.stdout.write(`\nadmin.user.role.set, ${label}: ${String(ms)} ms ${moved}\n`);
     }
   } finally {
     await remove([me.id, ...others]);
