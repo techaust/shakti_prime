@@ -39,7 +39,8 @@ export type Problem =
   | 'open again after Sign out ended'
   | 'the office ended a sign-in the phone still holds'
   | 'the office never heard of a sign-out'
-  | 'a token is left on a phone signed out'
+  | 'something of the person is left on a phone signed out'
+  | 'open as somebody other than the person who signed in'
   | 'a call ended in an error'
   | 'a call never ended'
   | 'nothing the person does opens the app';
@@ -94,6 +95,9 @@ function phoneClock() {
 /** The number of the sign-in a refresh token belongs to. */
 const signInOf = (token: string) => Number(token.split('-')[1]);
 
+/** Who signed in: somebody else every time, so nobody's work is ever taken for another's. */
+const personOf = (signIn: number) => `person-${String(signIn)}`;
+
 /** The phone's row at the office since its latest sign-in. */
 interface SignedIn {
   number: number;
@@ -121,7 +125,10 @@ function createOffice(
   const pairOf = (held: SignedIn): ApiResult<MobileTokenResponse> => {
     const accessToken = `access-${String((made += 1))}`;
     access.set(accessToken, { signIn: held.number, until: now() + ACCESS_LIFETIME });
-    return { ok: true, data: { ...tokenPair(), accessToken, refreshToken: held.live } };
+    return {
+      ok: true,
+      data: { ...tokenPair(), accessToken, refreshToken: held.live, userId: personOf(held.number) },
+    };
   };
   const rotate = (held: SignedIn): ApiResult<MobileTokenResponse> => {
     held.previous = held.live;
@@ -180,7 +187,13 @@ function createOffice(
       held.codeAt = now();
       return rotate(held);
     },
-    me: (token: string): ApiResult<MeResponse> => refusedBearer(token) ?? { ok: true, data: me() },
+    me(token: string): ApiResult<MeResponse> {
+      const refused = refusedBearer(token);
+      if (refused !== undefined) return refused;
+      const { principal, ...rest } = me();
+      const id = personOf(access.get(token)?.signIn ?? 0);
+      return { ok: true, data: { ...rest, principal: { ...principal, id } } };
+    },
     /**
      * The phone's own refresh token ends its sign-in, one replaced long ago too, which gets the
      * refresh's answer; a token of another sign-in gets that answer and ends nothing.
@@ -240,7 +253,9 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     (mine: number) =>
     <V>(value: V): V | Promise<never> =>
       life === mine ? value : never();
-  /** The sign-ins that ended on the phone while the office still had them. */
+  /** The sign-ins the phone has held a token of. */
+  const held = new Set<number>();
+  /** Those of them that ended on the phone: the office is to hear of each. */
   const owed = new Set<number>();
   let last: Promise<unknown> = Promise.resolve();
   const stored = <T>(run: () => T): Promise<T> => {
@@ -263,6 +278,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   native.setItemAsync.mockImplementation((key: string, value: string) =>
     stored(() => {
       kept.set(key, value);
+      if (key === 'shakti.refresh_token') held.add(signInOf(value));
     }),
   );
   native.deleteItemAsync.mockImplementation((key: string) => stored(() => void kept.delete(key)));
@@ -357,7 +373,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       closedAt = taps += 1;
       const live = holds !== undefined && office.signedIn() === holds;
       // Whoever ended it, by any button or by wrong PINs, the office is to hear.
-      if (holds !== undefined) owed.add(holds);
+      if (holds !== undefined && held.has(holds)) owed.add(holds);
       if (live && !asked.has(holds ?? 0) && wrongPins < PIN_TRIES && before !== 'loading') {
         broken('signed out though nobody asked and the office has it signed in');
       }
@@ -368,6 +384,10 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     if (after === 'ready' || after === 'codeDue') {
       if (provenAt < closedAt) broken('opened with no PIN or fingerprint since it closed');
       if (left.has(holds ?? 0)) broken('open again after Sign out ended');
+    }
+    const now = session.getState();
+    if (now.status === 'ready' && now.userId !== personOf(holds ?? 0)) {
+      broken('open as somebody other than the person who signed in', now.userId);
     }
     // Another screen comes up: its buttons wait for nothing.
     if (screenOf(session.getState()) !== screen) {
@@ -558,8 +578,10 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     if (live !== undefined && owed.has(live)) {
       broken('the office never heard of a sign-out', String(live));
     }
-    const left = [...kept].filter(([key]) => /refresh_token$|owed_sign_out/.test(key));
-    if (left.length > 0) broken('a token is left on a phone signed out', String(left));
+    const left = [...kept.keys()].filter((key) => !/device_id$|_version$/.test(key));
+    if (left.length > 0) {
+      broken('something of the person is left on a phone signed out', String(left));
+    }
   }
   const toOpen = {
     signedOut: 'signIn',
