@@ -170,3 +170,6 @@ So every guard is needed, and each has a reachable order. The run plays five of 
 **Not verified:** the app on a real phone, and the token dropped at a real Firebase project (none exists yet; the tests use a stand-in). No journey was run: no web screen changed. No skill was loaded: the brief names none.
 
 ## Review
+
+### 23-12-2026, seat 13: first Tier A review (the office's side), in progress
+Read so far: the diff, the revoke route and its store, the audit and log paths, the alerts' definer and trigger, the app's half, SECURITY, API, INCIDENTS and the ASVS row. The probes against the seat's database wait for the heavy-command lock. No critical or high finding from the reading.
