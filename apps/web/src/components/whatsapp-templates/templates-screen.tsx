@@ -7,6 +7,7 @@ import type {
 } from '@shakti/contracts';
 import { Button, EmptyState, Field, Select, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { setWhatsAppMilestone } from '../../actions/whatsapp-templates';
@@ -14,7 +15,9 @@ import { WHATSAPP_LIVE_MILESTONE_VALUES } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
-import { RegisterDialog } from './register-dialog';
+
+// Loaded when the form is opened: the page is read far more often than a template is registered.
+const RegisterDialog = dynamic(() => import('./register-dialog').then((m) => m.RegisterDialog));
 
 type LiveMilestone = keyof typeof WHATSAPP_LIVE_MILESTONE_VALUES;
 const LIVE_MILESTONES = Object.keys(WHATSAPP_LIVE_MILESTONE_VALUES) as LiveMilestone[];
