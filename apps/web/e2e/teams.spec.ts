@@ -139,13 +139,28 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await expect(page.getByRole('button', { name: `Actions for ${run.caller}` })).toBeFocused();
     await expect(rowOf(dataGrid(page, 'Team members'), run.caller)).toContainText(run.team);
 
-    // A team with people in it is not archived, and the refusal says how many.
+    // A new name shows on the list at once, with the people still in the team.
     await openAdmin(page, '/admin/teams');
+    await page.getByRole('button', { name: `Actions for ${run.team}` }).click();
+    await page.getByRole('menuitem', { name: 'Rename' }).click();
+    const rename = page.getByRole('dialog', { name: `Rename ${run.team}` });
+    await expect(rename.getByLabel('Team name')).toHaveValue(run.team);
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    run.team = `New ${run.team}`;
+    await rename.getByLabel('Team name').fill(run.team);
+    await rename.getByRole('button', { name: 'Save name' }).click();
+    await expect(page.getByText(`The team is now called ${run.team}.`)).toBeVisible();
+    await expect(rowOf(teams, run.team)).toContainText(run.lead);
+
+    // A team with people in it is not archived, and the refusal says how many.
     await page.getByRole('button', { name: `Actions for ${run.team}` }).click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
     const archive = page.getByRole('dialog', { name: `Archive ${run.team}` });
+    await expect(archive).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await archive.getByRole('button', { name: 'Archive team' }).click();
     await expect(archive.getByText('2 people are still in this team.')).toBeVisible();
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: `Actions for ${run.team}` })).toBeFocused();
 
