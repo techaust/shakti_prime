@@ -55,6 +55,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByText('Choose the hub the goods go to.')).toBeVisible();
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await expect(page.getByText('Choose the hub the goods go to.')).toHaveCount(0);
     await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
     await page.getByLabel('Quantity').fill('100');
     await page.getByLabel('Rate before GST').fill('72.50');
@@ -170,6 +171,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await page.getByRole('button', { name: 'Save receipt' }).click();
     await expect(page.getByText('is 1 more than the order still expects')).toBeVisible();
     await count.fill('2');
+    await expect(page.getByText('is 1 more than the order still expects')).toHaveCount(0);
     const scan = await hydrated(page.getByLabel('Serial numbers'));
     await scan.fill('4006381333931');
     await scan.press('Enter');

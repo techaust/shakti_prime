@@ -80,6 +80,8 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
   );
 
   function setEntry(lineId: string, change: Partial<LineEntry>) {
+    // A count put right is no longer over or missing; saving says what still is.
+    setProblem(undefined);
     setEntries((current) => {
       const entry = current[lineId];
       return entry === undefined ? current : { ...current, [lineId]: { ...entry, ...change } };

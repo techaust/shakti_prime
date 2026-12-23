@@ -173,6 +173,7 @@ export function OrderForm({
     const near = row?.nextElementSibling ?? row?.previousElementSibling;
     (near?.querySelector('button') ?? addSelect.current ?? linesHeading.current)?.focus();
     setTouched(true);
+    setProblem(undefined);
     setLines((current) => current.filter((l) => l.key !== key));
   }
 
@@ -252,6 +253,8 @@ export function OrderForm({
       onSubmit={submit}
       onChange={() => {
         setTouched(true);
+        // What was asked for may be put right by this change; saving says what is still missing.
+        setProblem(undefined);
       }}
       className="flex max-w-4xl flex-col gap-5"
       noValidate
