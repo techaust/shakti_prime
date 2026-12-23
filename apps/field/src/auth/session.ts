@@ -170,6 +170,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   let leaving = false;
   /** The sign-out under way, or the last one: done once the store holds nothing of the person. */
   let signingOut: Promise<void> = Promise.resolve();
+  /** The person's name and id on their way into the store; a sign-out empties it after them. */
+  let keepingPerson: Promise<unknown> = Promise.resolve();
   /** An owed sign-out the phone's store refused to keep, for as long as the app is open. */
   let unwritten: OwedSignOut | undefined;
   /** Counts the phone's sign-ins and sign-outs, so a late answer is known for an earlier one's. */
@@ -214,6 +216,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     const emptying = (async () => {
       try {
         if (office === 'owed') await oweSignOut();
+        await keepingPerson.catch(() => undefined);
         await store.clear();
       } finally {
         leaving = false;
@@ -512,10 +515,10 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       setState({ status: 'updateRequired', minimum: me.minimumAppVersion });
       return;
     }
+    if (closed !== at) return;
     const person = { name: me.principal.name, email: me.principal.email ?? '' };
-    await store.savePerson(person);
-    // F5: an alert's tap compares its person with this one; a phone signed in before F5 lacks it.
-    await store.saveUserId(me.principal.id);
+    keepingPerson = Promise.all([store.savePerson(person), store.saveUserId(me.principal.id)]);
+    await keepingPerson;
     const offered = await newer();
     if (closed !== at) return;
     setState({
