@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
 | Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice of the draft confirmed by the lead, 23-12-2026 |
-| Next step | the owner answers *For the owner*; the build waits for that and for everything under "Needs" |
+| State | briefed; the lead's choices confirmed and the owner's questions answered as advised, 23-12-2026 |
+| Next step | the build lane, once everything under "Needs" is on `main` |
 
 ## Brief
 A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
@@ -162,6 +162,11 @@ Points 2, 3, 5, 7 and 10 on the server, with their tests; no screen and nothing 
 - Nothing secret or personal in a log, an audit row or Sentry.
 
 ## For the owner
+**Answered by the owner, 23-12-2026: yes, yes, no.** So this slice also builds:
+- **Phones for a General Manager and a Project Manager,** for people of their own companies alone, by `field.device.revoke`, which they hold: a way in to a person's Phones that opens nothing else of Admin › Team members (no role, account, sign-in or invitation, by any read). fu-group-writes' rule stands: a phone of a person who works in a company of the request. INCIDENTS §19 then names them truly.
+- **The register:** Sign out and empty, and a phone marked lost, offer an entry in DP1's register of incidents with what is known of the phone; "emptied on" closes its step when the phone says so. Nothing is sent to anybody by itself.
+- **No phone empties itself** for want of contact.
+
 1. **Should a General Manager and a Project Manager be able to open a person's Phones?** They hold the permission and INCIDENTS sends them there, but the page opens for an Executive only. Until this is answered, every lost phone waits for an Executive. Advice: yes, Phones alone and for their own companies' people, in a small slice of its own; meanwhile INCIDENTS §19 names the Executive.
 2. **Is a lost phone entered in the register of privacy incidents (DP1)?** It can hold customers' places, the last four digits of a phone number, photos and signatures. Advice: yes, each time, with "emptied on" as its closing step; whether the Board and the customers are told is the legal adviser's question, with DP1's periods.
 3. **Should a phone that never calls the office empty itself after some days?** Advice: no. It would destroy the work of an engineer who is long without a signal, which ADR 0012 promises to keep.
