@@ -20,9 +20,12 @@ const REACH = `${LINK} max-w-full gap-1.5`;
  */
 export function GrievanceContactList({
   companies,
+  role,
   className,
 }: {
   companies: readonly CompanyContact[];
+  /** What the named people are there for, said with each where the heading above does not. */
+  role?: string | undefined;
   className?: string;
 }) {
   if (companies.length === 0) return null;
@@ -36,6 +39,9 @@ export function GrievanceContactList({
           {contact === undefined ? null : (
             <>
               <span className="text-text-muted">{contact.name}</span>
+              {role === undefined ? null : (
+                <span className="text-text-muted text-body-dense">{role}</span>
+              )}
               <a href={`mailto:${contact.email}`} className={REACH}>
                 <MailIcon aria-hidden className={`${ICON_SIZE.inline} shrink-0`} />
                 <span className="min-w-0 wrap-anywhere">{contact.email}</span>

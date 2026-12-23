@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { Section } from '@shakti/ui/section';
 import { DayPicture } from '../../components/public/day-picture';
-import { LINK, linkButton, PAGE_WIDTH } from '../../components/public/looks';
+import { LINK_IN_TEXT, linkButton, PAGE_WIDTH } from '../../components/public/looks';
 // DP1: the grievance officers the client named, once named.
 import { GrievanceContactList } from '../../components/privacy/grievance-contact-list';
 import { grievanceContacts } from '../../privacy/grievance-contacts';
@@ -69,6 +69,14 @@ export default async function LandingPage() {
     getTranslations('landing'),
     grievanceContacts(),
   ]);
+  const companies = COMPANIES.map(({ id, key }) => ({
+    id,
+    name: t(`companies.${key}`),
+    contact: contacts.find((c) => c.entityId === id),
+  }));
+  // The heading promises an answer for all four, so it waits for the last officer; until then a
+  // named one stands under their company with what they are there for.
+  const allNamed = companies.every(({ contact }) => contact !== undefined);
   return (
     <div className={`${PAGE_WIDTH} flex flex-col pt-6 pb-10 md:pt-14 md:pb-12`}>
       <section
@@ -112,13 +120,10 @@ export default async function LandingPage() {
       </div>
 
       <div className="border-border mt-10 border-t pt-8 md:mt-14">
-        <Section title={t(contacts.length > 0 ? 'companiesAnswerHeading' : 'companiesHeading')}>
+        <Section title={t(allNamed ? 'companiesAnswerHeading' : 'companiesHeading')}>
           <GrievanceContactList
-            companies={COMPANIES.map(({ id, key }) => ({
-              id,
-              name: t(`companies.${key}`),
-              contact: contacts.find((c) => c.entityId === id),
-            }))}
+            companies={companies}
+            role={allNamed ? undefined : t('officerRole')}
             className="grid gap-x-8 gap-y-6 pt-2 sm:grid-cols-2 lg:grid-cols-4"
           />
         </Section>
@@ -135,7 +140,7 @@ export default async function LandingPage() {
               translate="no"
               target="_blank"
               rel="noopener noreferrer"
-              className={LINK}
+              className={LINK_IN_TEXT}
             >
               {chunks}
               <span className="sr-only">{t('newTab')}</span>

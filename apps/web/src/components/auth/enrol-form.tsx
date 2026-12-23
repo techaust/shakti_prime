@@ -280,8 +280,8 @@ function KeepStep({
   );
   return (
     <>
-      {/* On paper: the codes and what they are, dark on white whatever the theme. */}
-      <div data-print-alone className="theme-light text-text hidden flex-col gap-3 print:flex">
+      {/* On paper: the codes and what they are; the page is light there (`LightOnPaper`). */}
+      <div data-print-alone className="hidden flex-col gap-3 print:flex">
         <p className="text-h2">{t('paperTitle')}</p>
         <p>{t('keepIntro')}</p>
         {list}
@@ -365,6 +365,9 @@ function KeepStep({
           {t('back')}
         </Button>
       </form>
+      <div className="print:hidden">
+        <SignOut />
+      </div>
     </>
   );
 }

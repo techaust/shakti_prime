@@ -2,17 +2,17 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
-import { requestNewPassword, type SetPasswordState } from '../../actions/auth';
+import { useState } from 'react';
+import { requestNewPassword } from '../../actions/auth';
 import { TURNSTILE_RESET_ACTION } from '../../auth/turnstile';
-import { blockWhilePending, Button, TextInput, useFormFeedback } from '../form';
+import { Button, TextInput, useFormFeedback } from '../form';
 import { ColumnHeading } from '../public/column';
 import { LINK, linkButton, SMALL } from '../public/looks';
 import { useHeadingFocus } from '../public/use-heading-focus';
 import { FormField } from './form-field';
 import { FormNotice } from './form-notice';
-import { settleForm } from './settle-form';
-import { TurnstileWidget, useRobotCheck } from './turnstile-widget';
+import { TurnstileWidget } from './turnstile-widget';
+import { useCheckedForm } from './use-checked-form';
 
 /** What both halves of the page need for the robot check. */
 interface CheckProps {
@@ -57,16 +57,13 @@ export function ForgotPasswordForm({
         <li>{t('stepOpen', { reset: resetSubject, invitation: invitationSubject })}</li>
         <li>{t('stepPress')}</li>
       </ol>
-      <SendAgainForm {...check} email={sentTo} />
-      <button
-        type="button"
-        onClick={() => {
+      <SendAgainForm
+        {...check}
+        email={sentTo}
+        onDifferent={() => {
           setSentTo(undefined);
         }}
-        className={`${LINK} self-start`}
-      >
-        {t('useDifferent')}
-      </button>
+      />
     </>
   );
 }
@@ -78,26 +75,16 @@ function AskForm({
 }: CheckProps & { onSent: (email: string) => void }) {
   const t = useTranslations('auth.forgotPassword');
   const errors = useTranslations('errors');
-  const check = useRobotCheck();
   const [email, setEmail] = useState('');
-  const [state, action, pending] = useActionState<SetPasswordState, FormData>(
-    async (previous, form) => {
-      if (!(await check.answered(form))) return previous;
-      const answer: SetPasswordState = await settleForm(() => requestNewPassword(previous, form));
-      if (answer.done === true) onSent(email.trim());
-      return answer;
-    },
-    {},
-  );
+  const { state, action, onSubmit, pending, check } = useCheckedForm(async (previous, form) => {
+    const answer = await requestNewPassword(previous, form);
+    if (answer.done === true) onSent(email.trim());
+    return answer;
+  });
   const { errorId, attempt, formRef } = useFormFeedback(state, '#email');
   const wrong = state.field === 'email';
   return (
-    <form
-      ref={formRef}
-      action={action}
-      onSubmit={blockWhilePending(pending)}
-      className="flex flex-col gap-4"
-    >
+    <form ref={formRef} action={action} onSubmit={onSubmit} className="flex flex-col gap-4">
       {wrong ? null : (
         <FormNotice
           id={errorId}
@@ -147,24 +134,17 @@ function AskForm({
 }
 
 /** Sends the link once more: a new sending, with its own robot check and under the same limit. */
-function SendAgainForm({ turnstileSiteKey, nonce, email }: CheckProps & { email: string }) {
+function SendAgainForm({
+  turnstileSiteKey,
+  nonce,
+  email,
+  onDifferent,
+}: CheckProps & { email: string; onDifferent: () => void }) {
   const t = useTranslations('auth.forgotPassword');
-  const check = useRobotCheck();
-  const [state, action, pending] = useActionState<SetPasswordState, FormData>(
-    async (previous, form) => {
-      if (!(await check.answered(form))) return previous;
-      return settleForm(() => requestNewPassword(previous, form));
-    },
-    {},
-  );
+  const { state, action, onSubmit, pending, check } = useCheckedForm(requestNewPassword);
   const { errorId, attempt, formRef } = useFormFeedback(state);
   return (
-    <form
-      ref={formRef}
-      action={action}
-      onSubmit={blockWhilePending(pending)}
-      className="flex flex-col gap-3"
-    >
+    <form ref={formRef} action={action} onSubmit={onSubmit} className="flex flex-col gap-4">
       <input type="hidden" name="email" value={email} />
       <FormNotice
         id={errorId}
@@ -172,11 +152,10 @@ function SendAgainForm({ turnstileSiteKey, nonce, email }: CheckProps & { email:
         errorKey={state.error}
         reference={state.reference}
       />
-      {state.done === true ? (
-        <p key={attempt} role="status" className={SMALL}>
-          {t('sentAgain', { email })}
-        </p>
-      ) : null}
+      {/* On the page before it has anything to say: some screen readers speak only a change in it. */}
+      <p role="status" className={`${SMALL} wrap-anywhere empty:-mt-4`}>
+        {state.done === true ? <span key={attempt}>{t('sentAgain', { email })}</span> : null}
+      </p>
       <TurnstileWidget
         check={check}
         siteKey={turnstileSiteKey}
@@ -187,9 +166,14 @@ function SendAgainForm({ turnstileSiteKey, nonce, email }: CheckProps & { email:
       <Link href="/sign-in" className={linkButton('secondary')}>
         {t('back')}
       </Link>
-      <Button type="submit" variant="link" pending={pending}>
-        {t('sendAgain')}
-      </Button>
+      <div className="flex flex-col items-start">
+        <Button type="submit" variant="link" pending={pending}>
+          {t('sendAgain')}
+        </Button>
+        <button type="button" onClick={onDifferent} className={LINK}>
+          {t('useDifferent')}
+        </button>
+      </div>
     </form>
   );
 }

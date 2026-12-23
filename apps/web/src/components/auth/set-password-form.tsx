@@ -82,7 +82,11 @@ function ChooseForm({
 }) {
   const t = useTranslations('auth.setPassword');
   const errors = useTranslations('errors');
-  const { errorId, attempt, formRef } = useFormFeedback(state);
+  const { errorId, attempt, formRef } = useFormFeedback(
+    state,
+    // Both boxes come back empty, so the person starts at the first, unless the second is named.
+    state.field === 'confirm' ? '#confirm' : '#password',
+  );
   // Two that differ are said before the form is sent, so that both stay in their boxes and the
   // person can look at them; the server compares them again. The count moves the cursor each time.
   const [differs, setDiffers] = useState(0);

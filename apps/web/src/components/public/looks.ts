@@ -10,6 +10,9 @@ export const PAGE_WIDTH = 'mx-auto w-full max-w-detail px-4 md:px-6';
 export const LINK =
   'text-accent-text inline-flex min-h-9 items-center rounded-sm font-medium underline-offset-4 hover:underline max-md:min-h-11';
 
+/** A link inside a sentence: as high as its line, and underlined, so that its colour is not alone. */
+export const LINK_IN_TEXT = 'text-accent-text rounded-sm font-medium underline underline-offset-4';
+
 /** A link drawn as a large button. */
 export function linkButton(variant: Exclude<ButtonVariant, 'link'>): string {
   return `inline-flex items-center justify-center text-center ${buttonLook(variant, 'large')}`;

@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { currentSession, TWO_FACTOR_PENDING_COOKIE } from '../../../auth/current-principal';
 import { CodeForm } from '../../../components/auth/code-form';
 import { EnrolForm } from '../../../components/auth/enrol-form';
+import { LightOnPaper } from '../../../components/light-on-paper';
 import { Column } from '../../../components/public/column';
 import { FormWords } from '../../../components/public/form-words';
 import { safeReturnPath } from '../../../session-gate';
@@ -45,6 +46,7 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Se
   if (session) {
     return (
       <Column>
+        <LightOnPaper />
         <FormWords groups={['twoFactor', 'check']}>
           <EnrolForm returnTo={returning} />
         </FormWords>

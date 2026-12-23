@@ -2,17 +2,17 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useActionState, useState } from 'react';
-import { signIn, type FormState } from '../../actions/auth';
+import { useState } from 'react';
+import { signIn } from '../../actions/auth';
 import type { SIGN_IN_REASONS } from '../../auth/sign-in-reasons';
 import { TURNSTILE_SIGN_IN_ACTION } from '../../auth/turnstile';
-import { blockWhilePending, Button, TextInput, useFormFeedback } from '../form';
+import { Button, TextInput, useFormFeedback } from '../form';
 import { LINK } from '../public/looks';
 import { FormField } from './form-field';
 import { FormNotice } from './form-notice';
 import { PasswordTextInput } from './password-text-input';
-import { settleForm } from './settle-form';
-import { TurnstileWidget, useRobotCheck } from './turnstile-widget';
+import { TurnstileWidget } from './turnstile-widget';
+import { useCheckedForm } from './use-checked-form';
 
 export function SignInForm({
   turnstileSiteKey,
@@ -28,11 +28,7 @@ export function SignInForm({
   reason?: (typeof SIGN_IN_REASONS)[number] | undefined;
 }) {
   const t = useTranslations('auth.signIn');
-  const check = useRobotCheck();
-  const [state, action, pending] = useActionState<FormState, FormData>(async (previous, form) => {
-    if (!(await check.answered(form))) return previous;
-    return settleForm(() => signIn(previous, form));
-  }, {});
+  const { state, action, onSubmit, pending, check } = useCheckedForm(signIn);
   // Every refusal is said above the boxes and leaves an empty password box, so the cursor goes
   // there; the words and the cursor are the same whether or not the account exists.
   const { errorId, attempt, formRef } = useFormFeedback(state, '#password');
@@ -41,12 +37,7 @@ export function SignInForm({
   const [email, setEmail] = useState('');
   const refused = state.error !== undefined;
   return (
-    <form
-      ref={formRef}
-      action={action}
-      onSubmit={blockWhilePending(pending)}
-      className="flex flex-col gap-4"
-    >
+    <form ref={formRef} action={action} onSubmit={onSubmit} className="flex flex-col gap-4">
       {returnTo === undefined ? null : <input type="hidden" name="returnTo" value={returnTo} />}
       <FormNotice
         id={errorId}

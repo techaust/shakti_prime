@@ -18,7 +18,7 @@ export default async function PublicLayout({ children }: { children: ReactNode }
     <div className="bg-surface text-text group/public flex min-h-dvh flex-col">
       <a
         href="#main-content"
-        className="bg-surface text-text border-border-strong shadow-1 sr-only z-50 rounded-md border px-3 py-2 font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="bg-surface text-text border-border-strong shadow-1 sr-only z-50 rounded-md border font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-3 focus:py-2"
       >
         {t('skip')}
       </a>

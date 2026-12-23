@@ -5,6 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
 import { GrievanceContactList } from '../privacy/grievance-contact-list';
+import { LightOnPaper } from '../light-on-paper';
 import { PAGE_WIDTH } from './looks';
 
 const SECTIONS = ['collect', 'why', 'who', 'keep', 'rights', 'how', 'board', 'breach'] as const;
@@ -108,7 +109,7 @@ export async function PrivacyNotice({
                     name: contact.company,
                     contact,
                   }))}
-                  className="grid gap-x-8 gap-y-5 sm:grid-cols-2"
+                  className="grid gap-x-8 gap-y-5 lg:grid-cols-2"
                 />
               </>
             )}
@@ -123,6 +124,7 @@ export async function PrivacyNotice({
     <div
       className={`${PAGE_WIDTH} grid gap-x-10 pt-4 pb-12 md:grid-cols-[12.5rem_minmax(0,42rem)] md:pt-10 md:pb-16 lg:grid-cols-[14.5rem_minmax(0,42rem)] lg:gap-x-18 print:block`}
     >
+      <LightOnPaper />
       <nav
         aria-label={t('partsLabel')}
         className="border-border text-body-dense sticky top-6 hidden max-h-dvh self-start overflow-y-auto border-l md:block print:hidden"

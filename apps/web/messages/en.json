@@ -16,7 +16,7 @@
       "body": "Each person opens their own day: what is done, and what comes next.",
       "picture": "A picture of one working day, at twenty to twelve. Callers have made their calls, and callbacks come after two. Stores have taken goods in, and send dispatches out next. Engineers have done surveys, and installations follow. Accounts have checked claims, and payments and Tally work are to come.",
       "now": "11:40",
-      "hour": "{hour}:00",
+      "hour": "{hour}",
       "time": "{from} to {to}",
       "done": "Done",
       "next": "To come",
@@ -58,6 +58,7 @@
     },
     "companiesHeading": "The four companies",
     "companiesAnswerHeading": "The four companies, and who answers for your personal details",
+    "officerRole": "For your personal details",
     "companies": {
       "supreme": "Shakti Supreme",
       "motorPumps": "Shakti Motor Pumps",
