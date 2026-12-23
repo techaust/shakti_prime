@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
-| State | everything of the brief built by seat 4, 23-12-2026; the whole `pnpm test:security` passed from an empty database; **not reported done**: the last whole `pnpm test` was cut short for the fix round |
-| Next step | lane 704, the fix round for the two reviews, on fresh databases; then what the last report lists as not run |
+| State | both reviews fixed by seat 4, 23-12-2026 (lane 704); the whole `pnpm test:security` passed from an empty database; the journeys are not proven on a fresh one |
+| Next step | a fresh database, then the journeys; the lead confirms the four decisions of the last report |
 
 ## Brief
 Nothing in the product makes a team, and nothing puts a person in one. On a new production every Sales Team Lead sees only their own work, and nobody, not even the Executive, can set a target. This slice adds the commands, the choice of team in the invitation and in the roles' form, a Teams place in the settings, and the rule that a person's work follows them into their team.
@@ -413,6 +413,86 @@ No new index is needed. One run each on this VM; the command was timed with the 
 - After the change to `teams.spec.ts`: `web`'s typecheck and the file's lint passed. The whole lint, typecheck, build and `js-budget` were not run again; no code of the app has changed since they passed.
 
 Both databases are used now. No server or run of mine is left, and the heavy-command lock is free.
+
+### 23-12-2026, seat 4 (cloud, Opus 5.6 at high): the fix round for both reviews
+
+**Every finding of both reviews is answered as the lead said, and the whole `pnpm test:security` passed from an empty database. The journeys are not proven: they need a fresh database.** A trial on the database the suites had used passed 72 and failed 2 (below). Finding 16 of seat 9 is left to `vs-leads`, and `main` at `809114a64` is in. Both reviews stand under Review, word for word.
+
+**Migrations: ours are 0446 to 0449** (`fu_teams`, `fu_teams_rls`, `fu_teams_lead_work_rls`, `fu_teams_review_gap_rls`), after `main`'s 0445. Voice's 0439 and 0440 have merged, so the numbers have no gap. `fu-group-writes` is on `main` too, so its two migrations are no longer carried here. `main`'s 0439 to 0445 redefine no function, trigger or policy of ours. `fix/fu-settings-safety` is not on `main`, so its guard is not on the forms.
+
+**Seat 20's findings.** "Failed first" means the test was run against the old command or function and failed.
+
+| # | What was done | Test | Failed first |
+|---|---|---|---|
+| 1 | An open task or inbox item about a lead always carries the lead's team, whoever holds it or writes it (two triggers); a lead that changes team takes its open work along, also when it is given away; the sizing review goes to the lead's team; rows already there are corrected by the migration | `teams-work.test.ts`, the four cases of the review, a lead given to another team, and the random changes | Yes, six |
+| 2 | The audit row names the role and the team, and the log shows both | `teams`, `actions`, `audit`, `audit-trail`, on the command's own row | Yes |
+| 3 | An archive is refused with the number of open leads on the team and what to do. Teams says "N open leads left behind", and the team's people show whose they are, with Move all leads beside each | `teams.test.ts`, `teams.spec.ts` | Yes, the command's test |
+| 4, 5 | The sentences say that customers, orders, tasks and chats go too, and somebody back in a company with open leads and no team is warned | `user-roles.test.ts`, `teams.test.tsx` | Not run on the old code |
+| 6 | The shared lock in all three, and in `attach_account_entity` | three races in `teams-work.test.ts` | Yes, "nothing waited" |
+| 7 | Only somebody active counts as leading; an invited one shows "(invited)"; DEPLOY §4 step 6 says so | `queries/teams.test.ts`, `teams.spec.ts` | Not run on the old code |
+| 8 | `peopleOnly` in both, and both are in the suite's list of commands for people only | `teams.test.ts`, `agent-refusals.test.ts` | Yes, `teams.test.ts` |
+| 9 | Unchanged; one sentence in the help of Targets. Counting by the day's team is a follow-up | none | |
+
+**The random changes:** seed 704660, printed in the test's name, 60 steps of team, role, owner and archiving. It took 4.0 s in the whole suite, and its file 6.8 s.
+
+**Seat 9's findings.** The sentences and screens have new tests, but unless the table says so **they were not run against the old code**.
+
+| # | What was done |
+|---|---|
+| 1 | Home's queues say what is true for somebody in no team |
+| 2, 3 | The cutover names Lead converters for Move all leads, has everybody sign in a week before, and checks for invited people |
+| 4 | A Store Manager stands in a second list, "works without a team", with the sentence that this is as it should be. DEPLOY and the cutover say who must have one |
+| 5 | Add a team comes first; ten names and Show all; a company with no team has "Add a team in …" as its first line |
+| 6 | The sentence follows a new read, `app.sizing_review_gap()`: nobody here, the lead has no team, only the person themself. Tests on Postgres in `sizing.test.ts` |
+| 7 | Seat 20's 2 |
+| 8 | The loader makes one team by the command and puts the reviewers in it, also on data loaded before; `demo-data.test.ts` |
+| 9 | After an archive the focus goes to Add a team, and after the people of a team back to their button; the first is in the journey |
+| 10, 11 | The note knows whether the team has a lead, what the person will see, and that a caller without a team can have no target. Team members marks callers too |
+| 12, 14 | A sentence of their own on Home and Targets; both acceptance sheets corrected |
+| 13 | The teams are read when a form opens and when the window comes back |
+| 15 | The company is named in Add a team, the people list has Try again, and a refused team is shown under its company |
+| 16 | Not here. `/leads` weighs about 0.29 kB a lead and passes 55 kB at 35 to 41 leads, 57 to 59 with 50; this slice is 0.13 kB of it by my count, 0.26 by seat 9's. The limit is untouched |
+| 17 | The runner prints the last 40 lines of the server's log when the server ends on its own; tried by hand |
+
+**What taking `main` in changed**
+- `main` has its own `?person=` on Team members, from the palette's search, which shows the person alone. The Teams page's links use it now, so there is one way: the person is no longer put first in the full list, and their row no longer takes the focus. The journey was changed to match.
+- `fu-group-writes`' lists of shared writes hold this slice's trigger and three team commands.
+- Two expectations changed with finding 1 and 6, not to hide a failure: a General Manager's task on a lead in no team carries no team (`tasks.test.ts`), and an import reads the team in one statement more (`lead-guard.test.ts`).
+- The whole `pnpm test`, cut short last time, showed two faults, both fixed: Teams used Tailwind's text sizes, and `playwright.config.ts` imported a file the merge rule does not watch. The log's name now stands in `e2e/setup/server-env.ts`.
+
+**Checks, on the final code**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, 54332, empty before it (0 tables), all 450 migrations | passed: db 118 files, 3,807; domain 193 files, 3,037; web 74 files, 824 and 3 skipped |
+| `pnpm test`, whole | 12 of 12 tasks: domain 4,305, web 2,575 and 1 skipped, contracts 382, db 240, ui 216, tokens 209, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20 |
+| whole typecheck, whole lint, `format:check`, `copy-lint` | clean |
+| `pnpm build`, `js-budget` | 138 pages within budget; `/admin/teams` 203.4 of 210 kB, `/admin/users` 206.3 of 215. No existing limit raised |
+| `db:generate`, `db:docs`, `machines:docs` | no schema change left; the documents are current |
+| document links | one orphan, `vs-kit.md`, not this slice's |
+
+**`EXPLAIN (ANALYZE)`,** on 54331 before `main` was taken in, not measured again
+- The move of 5,000 leads with 5,000 customers, 2,000 tasks and 500 items: 963 and 987 ms, of which the trigger that takes a lead's work along 311 ms; with nothing to move, 11 ms. What is left on a team, read by an archive: 5.4 ms.
+- Teams, its four statements: 2.5, 1.8, 0.1 and 0.5 ms. The choice of teams: 0.7, 0.4 and 0.1 ms. A team's people with 1,500 leads left behind: 0.03, 0.2 and 25.6 ms.
+
+**The journeys: a trial only.** `teams`, `targets`, `admin`, `field-phones`, `handover` and `shell`, desktop-light, on 54332 after the suites, with `--ignore-snapshots`: **72 passed, 2 failed, 1 passed at its second try, 2 skipped.** All of `teams` and `targets` passed.
+- `admin.spec.ts:30` looks for Kavita Rawat among the first 50 people of all companies, and the suites' people fill that page.
+- `handover.spec.ts:127` waits for work to arrive through the outbox, as does `:65`, which passed at its second try. I put this down to the suites' events waiting before it; I did not measure it.
+- All three passed on a fresh database before this round. Whether they do now is **not shown** until they run on one.
+
+**To run on the fresh database:** the eighteen files of the earlier run and `shell.spec.ts`, each project.
+
+**Decisions I took, for the lead to confirm**
+1. **A won or lost lead may stay on an archived team.** Only open leads and those in nurture stop an archive. Later work about such a lead is read by the company's managers, as for a lead in no team, and by no team lead. The random test's rule is worded so. If "an item no team lead can read must not exist" was meant for these too, the archive must also count closed leads.
+2. An archive is refused as well while open tasks or inbox items are left on the team (`team_has_work`). Customers left on it, by somebody who lost their role there, are not counted and do not stop it.
+3. The sizing's sentence has a fourth case: somebody can review it by now, so work it out again.
+4. Customer imports (`commit-accounts.ts`) take no lock; lead imports do. An inbox item about a customer or a project stays with its person's team.
+
+**For the prep**
+- `checks-ok` is needed for `playwright.config.ts`, `e2e/setup/server-env.ts` and the new line of `js-budget.json`.
+- Pictures: new, `teams.spec.ts/teams`; changed, `admin.spec.ts/team-members`, `field-phones.spec.ts/team-member-phones`, `targets.spec.ts/home-executive` and `home-caller-no-target`. This list is from reading; no picture was compared, and `main` has just made the first two of the changed ones again.
+
+Both databases are used. No server or run of mine is left.
 
 ## Review
 
