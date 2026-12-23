@@ -234,6 +234,30 @@ describe('redactForAudit and identifiers (the last-mile audit)', () => {
     });
   });
 
+  it('keeps a 13-digit barcode of an Indian maker, and masks a phone number in the same record', () => {
+    // The second barcode holds a ten-digit mobile number's digits: 890 and 9876543210.
+    for (const barcode of ['8901234567894', '8909876543210']) {
+      const record = {
+        sku: barcode,
+        barcode,
+        scanned: [barcode],
+        name: `Submersible pump ${barcode}`,
+        phone: '9876543210',
+        remarks: `Box ${barcode} is damaged, call 98765 43210 or 9812345678, barcode ${barcode}`,
+      };
+      const kept = {
+        ...record,
+        phone: '******3210',
+        remarks: `Box ${barcode} is damaged, call ******3210 or ******5678, barcode ${barcode}`,
+      };
+      expect(redactForAudit({ input: record, before: record, after: record })).toEqual({
+        input: kept,
+        before: kept,
+        after: kept,
+      });
+    }
+  });
+
   it('hides a long number given as a number, unless its field holds a time or an amount', () => {
     expect(
       redactForAudit({

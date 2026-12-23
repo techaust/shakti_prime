@@ -1,8 +1,10 @@
 import { newId, type Principal } from '@shakti/contracts';
 import {
   createLockout,
+  createSignInGuard,
   LOCKOUT_FREE_ATTEMPTS,
   memoryKeyValue,
+  SIGN_IN_ACCOUNT_CAP,
   type KeyValue,
   type UserAccess,
 } from '@shakti/domain';
@@ -214,13 +216,29 @@ describe.each(stores)('KeyValue contract: %s', (_name, make) => {
 
   it('engages the sign-in lockout after the free attempts', async () => {
     const lockout = createLockout(make(), now);
-    for (let i = 0; i < LOCKOUT_FREE_ATTEMPTS; i++) await lockout.recordFailure(['acct:a@b.in']);
-    await expect(lockout.check(['acct:a@b.in'])).rejects.toMatchObject({
+    for (let i = 0; i < LOCKOUT_FREE_ATTEMPTS; i++) {
+      await (await lockout.take('acct:a@b.in')).failed();
+    }
+    await expect(lockout.take('acct:a@b.in')).rejects.toMatchObject({
       code: 'rate_limited',
       details: { reason: 'account_locked' },
     });
-    await lockout.reset(['acct:a@b.in']);
-    await expect(lockout.check(['acct:a@b.in'])).resolves.toBeUndefined();
+    await lockout.reset('acct:a@b.in');
+    await expect(lockout.take('acct:a@b.in')).resolves.toBeDefined();
+  });
+
+  it('lets five sign-ins of a burst from one address through, and 50 from many (SR1-M3)', async () => {
+    const guard = createSignInGuard(make(), now);
+    const placesOf = async (count: number, address: (i: number) => string) =>
+      (
+        await Promise.allSettled(
+          Array.from({ length: count }, (_, i) => guard.take('a@b.in', address(i))),
+        )
+      ).flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    const one = await placesOf(30, () => '10.0.0.1');
+    expect(one).toHaveLength(LOCKOUT_FREE_ATTEMPTS);
+    for (const place of one) await place.giveBack();
+    expect(await placesOf(80, (i) => `10.0.1.${String(i)}`)).toHaveLength(SIGN_IN_ACCOUNT_CAP.max);
   });
 
   it('sets a key only when it is absent, once for two callers at the same moment', async () => {

@@ -472,6 +472,8 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       brand_name: 'a company’s name',
       gstin: 'a company’s GSTIN',
       pin: 'a company’s address',
+      phone: 'a company’s own phone number',
+      email: 'a company’s own email address',
     },
   },
   { table: 'entity_channels', holds: 'a company’s own phone numbers and channels' },
@@ -1006,7 +1008,13 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
   { purpose: 'whatsapp_media', customer: erased('files', 'rows', part('media')) },
   { purpose: 'call_transcript', customer: erased('files', 'rows', out('no_personal_value')) },
   { purpose: 'vendor_quote', holds: 'a supplier’s quote (cost data)' },
-  { purpose: 'label_sheet', holds: 'a sheet of product labels' },
+  {
+    purpose: 'label_sheet',
+    // A package's label names the customer and the place, as the challan it travels with does.
+    customer: kept('dispatches', 'tax_records', out('no_personal_value'), {
+      note: 'only a dispatch’s package labels name anyone; never the sheet',
+    }),
+  },
   { purpose: 'purchase_order_pdf', holds: 'a purchase order to a supplier (cost data)' },
   {
     purpose: 'proforma_pdf',

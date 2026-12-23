@@ -189,7 +189,7 @@ export function OrderForm({
             {...(initial?.expectedAt ? { defaultValue: initial.expectedAt } : {})}
           />
         </Field>
-        <Field id="order-notes" label={t('notes')}>
+        <Field id="order-notes" label={t('notes')} helper={t('notesHelper')}>
           <Textarea name="notes" maxLength={1000} rows={2} defaultValue={initial?.notes ?? ''} />
         </Field>
       </div>

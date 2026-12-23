@@ -13,6 +13,9 @@ export const COMPANY_FIELDS = [
   'addressLine2',
   'city',
   'pin',
+  'phone',
+  'email',
+  'website',
 ] as const;
 
 export type CompanyField = (typeof COMPANY_FIELDS)[number];
@@ -33,7 +36,9 @@ export function companyChanges(
   for (const field of COMPANY_FIELDS) {
     const raw = field === 'gstin' ? typed[field].toUpperCase() : typed[field];
     const value = raw === '' && !REQUIRED.has(field) ? null : raw;
-    if (value !== company[field]) changes[field] = value;
+    // The form shows a phone spaced for reading; the same number is no change.
+    const same = field === 'phone' ? value?.replace(/\s/g, '') : value;
+    if ((same ?? null) !== company[field]) changes[field] = value;
   }
   return changes;
 }

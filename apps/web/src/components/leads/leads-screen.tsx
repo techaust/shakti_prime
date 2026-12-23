@@ -14,7 +14,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { listLeads } from '../../actions/crm';
-import { oneOf } from '../../screens/audit';
+import { oneOf } from '../../screens/words';
 import { LEAD_SORT_COLUMNS, SCORE_FACTORS } from '../../screens/contract-values';
 import { customerHref } from '../../screens/customers';
 import { DateTime } from '../date-time';
@@ -180,7 +180,7 @@ export function LeadsScreen({
           />
         }
         empty={
-          canAdd ? (
+          failure !== undefined ? null : canAdd ? (
             <EmptyState
               message={t('empty')}
               action={

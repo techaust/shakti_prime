@@ -1,5 +1,5 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../i18n';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { withUploads } from '../test/with-uploads';
@@ -120,6 +120,35 @@ describe('the Today screen', () => {
     COLD_START_MS,
   );
 
+  it(
+    'names the subsidy stage of a PM Surya Ghar visit, whose project has no steps',
+    async () => {
+      const office = fakeOffice();
+      const projectId = officeId();
+      office.put('projects', projectId, {
+        ...projectRecord(officeId()),
+        segment: 'residential_rooftop',
+        scheme: 'pm_surya_ghar',
+        flow: 'surya_ghar',
+      });
+      office.put(
+        'schedule_slots',
+        officeId(),
+        slotRecord(projectId, null, new Date(office.now()).toISOString(), {
+          subsidyStage: 'net_metering',
+        }),
+      );
+      const engine = await synced(office);
+      await render(
+        <SyncEngineProvider value={engine}>
+          <TodayScreen onOpenJob={() => undefined} now={() => new Date(office.now())} />
+        </SyncEngineProvider>,
+      );
+      expect(await screen.findByText(t('jobs.stageNames.net_metering'))).toBeTruthy();
+    },
+    COLD_START_MS,
+  );
+
   it('says nothing is planned when the phone holds no job, and keeps F1’s words', async () => {
     const engine = await synced(fakeOffice());
     await render(
@@ -128,6 +157,45 @@ describe('the Today screen', () => {
       </SyncEngineProvider>,
     );
     expect(await screen.findByText(t('today.emptyTitle'))).toBeTruthy();
+  });
+
+  it('says it is reading until the phone has read its records, never that nothing is planned', async () => {
+    const office = fakeOffice();
+    seed(office);
+    const engine = await synced(office);
+    let release: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const reading: SyncEngine = {
+      ...engine,
+      waitingCommands: () => slow.then(() => engine.waitingCommands()),
+    };
+    await render(
+      <SyncEngineProvider value={reading}>
+        <TodayScreen onOpenJob={() => undefined} now={() => new Date(office.now())} />
+      </SyncEngineProvider>,
+    );
+    expect(screen.getByText(t('today.reading'))).toBeTruthy();
+    expect(screen.queryByText(t('today.emptyTitle'))).toBeNull();
+    await act(() => {
+      release();
+    });
+    expect(await screen.findByText(t('today.visitsTitle'))).toBeTruthy();
+    expect(screen.queryByText(t('today.reading'))).toBeNull();
+  });
+
+  it('says nothing has come from the office yet on a phone that never reached it', async () => {
+    const office = fakeOffice();
+    office.setOnline(false);
+    const engine = await synced(office);
+    await render(
+      <SyncEngineProvider value={engine}>
+        <TodayScreen onOpenJob={() => undefined} />
+      </SyncEngineProvider>,
+    );
+    expect(await screen.findByText(t('today.notReached'))).toBeTruthy();
+    expect(screen.queryByText(t('today.emptyTitle'))).toBeNull();
   });
 });
 
@@ -294,6 +362,10 @@ describe('the Material screen', () => {
       // No position: the photo is still kept, with its time, and the screen says so.
       expect(screen.getByText(t('photos.noPosition'))).toBeTruthy();
       await fireEvent.press(screen.getByRole('button', { name: 'shutter' }));
+      // The photo is kept, and nothing is recorded until the person says so.
+      expect(await screen.findByText(t('material.photoTaken'))).toBeTruthy();
+      expect(await outbox(engine)).toEqual([]);
+      await fireEvent.press(screen.getByRole('button', { name: t('material.recordArrival') }));
       expect(await screen.findByText(t('material.arrivalWaiting'))).toBeTruthy();
       const [row] = await outbox(engine);
       expect([row?.name, row?.recordId]).toEqual(['inventory.dispatch.arrive', job.dispatchId]);
@@ -364,6 +436,7 @@ describe('the Signature screen', () => {
       await fireEvent.press(screen.getByRole('button', { name: t('signature.accept') }));
       expect(await screen.findByText(t('signature.needsName'))).toBeTruthy();
       await fireEvent.changeText(screen.getByLabelText(t('signature.name')), 'Bhanwar Lal');
+      const kept = jest.spyOn(engine.database.localStorage, 'set');
       await fireEvent.press(screen.getByRole('button', { name: t('signature.accept') }));
       await waitFor(async () => {
         expect((await outbox(engine)).map((r) => r.name)).toEqual(['projects.handover.sign']);
@@ -372,7 +445,13 @@ describe('the Signature screen', () => {
       expect([...(written[0] ?? new Uint8Array(0)).subarray(1, 4)]).toEqual([0x50, 0x4e, 0x47]);
       const [row] = await outbox(engine);
       expect(row?.input).toMatchObject({ projectId: job.projectId, signerName: 'Bhanwar Lal' });
-      expect(await screen.findByText(/Bhanwar Lal/)).toBeTruthy();
+      // The draft had the signature's id before it was recorded, so it is never taken for another.
+      expect(JSON.stringify(kept.mock.calls[0])).toContain(String(row?.input.signatureId));
+      expect(
+        await screen.findByText(
+          t('signature.taken', { name: 'Bhanwar Lal', time: '2026-11-28 10:00' }),
+        ),
+      ).toBeTruthy();
     },
     COLD_START_MS,
   );

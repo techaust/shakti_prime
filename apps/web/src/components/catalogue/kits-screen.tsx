@@ -221,7 +221,7 @@ export function KitsScreen({
             onApply={view.apply}
           />
         }
-        empty={<EmptyState message={t('kitsEmpty')} />}
+        empty={failure === undefined ? <EmptyState message={t('kitsEmpty')} /> : null}
         loadMore={
           nextCursor === null
             ? undefined
