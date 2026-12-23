@@ -252,3 +252,9 @@ Points 2 and 3 below the screens: contracts, preview command, queries, the web a
   - `=== INTEGRATION PARTIAL (security dbverify)`: both rc=0. db 3,586 (111 files), domain 2,765 (181 files), web 782 and 3 skipped (70 files). This is the first unbroken run with `app.import_vendors_undo` in the Phase 4 sweep.
   - `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: every step rc=0. Audit: 7 ignored (5 moderate, 2 high), all already reviewed; build 2 of 2, none cached; "Every page is within its budget (137 pages)"; gitleaks: 29 commits scanned, no leaks found.
 - **Fixed:** nothing in the code; the merge broke nothing, and Prettier found nothing.
+- **Journeys** (`e2e:snap` with `--update-snapshots=changed`, one run a project, each on a fresh database, on the build above):
+
+  | Project | Result | Pictures written |
+  |---|---|---|
+  | desktop-light | 417 passed (16.6 min) | 4 changed, 0 new |
+  | desktop-dark | 396 passed, 23 skipped (16.0 min) | 4 changed, 0 new |
