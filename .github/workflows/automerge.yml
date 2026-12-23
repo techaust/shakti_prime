@@ -190,60 +190,84 @@ jobs:
       # is only:
       # - a package `name@version` whose resolution is its sha512 integrity and nothing else, with
       #   the plain fields pnpm writes beside it, and its snapshot;
-      # - a dependency at a plain version, with the peers pnpm writes in brackets after it. An alias
-      #   is on the list as "`string-width-cjs` is `string-width`", without its version, so that a
-      #   bump of one that is there stays ordinary;
+      # - a dependency at a plain version, with the peers pnpm writes in brackets after it, that has
+      #   its snapshot. An alias is on the list as "`string-width-cjs` is `string-width`", without
+      #   its version, so that a bump of one that is there stays ordinary;
       # - a specifier: pnpm refuses one that is not the package.json's, which PACKAGE_KEYS judges;
-      # - the pnpm that `packageManager` asks for, in a document of its own before the last one.
+      # - the pnpm that `packageManager` asks for, in a document of its own before the last one, with
+      #   its own programs (`@pnpm/exe.linux-x64`) at the same version and nothing beside them.
+      # A package of the scope `@jsr` is never plain: pnpm takes it from another registry by itself.
+      # On the list too, as "`vitest` brings `vite`", is a peer that a workspace package gets through
+      # a dependency of its own: pnpm puts its commands into that package's `node_modules/.bin`, on
+      # the path of its scripts, by the lockfile's word alone (`autoInstallPeers`). One that is a
+      # dependency of its own anyway is not, nor one marked optional: pnpm leaves both out there.
       # `leaves` reads the file line by line, with `jq -Rs`, and knows only the forms pnpm writes: it
       # stops with an error at any other line (an anchor, a comment, a tab), at one out of place and
       # at a name given twice, since pnpm reads much more YAML than it writes and a part that is
-      # passed over could say anything. When a new pnpm writes a new form, every change of the
-      # lockfile waits until these definitions know it. `shown` is what a summary says of the names,
-      # which come from the pull request.
+      # passed over could say anything. When pnpm writes a form these definitions do not know (a new
+      # pnpm, or a package whose own text needs one), every change of the lockfile waits, the
+      # summary names the line, and a pull request of its own teaches them the form first
+      # (docs/runbooks/slice-integration.md, section 8). `shown` is what a summary says of the
+      # names, which come from the pull request.
       LOCK_KEYS: |
         def quoted: "'(?:[ -&(-~]|'')*'";
-        def scalar: "(?:'(?:[^']|'')*'|[A-Za-z0-9^~<=./(](?:[^:#\\s]|:(?=\\S)|(?<=\\S)#| +(?=[^#\\s]))*)";
-        def part: "(?:'(?:[^']|'')*'|[A-Za-z0-9^~<=./(](?:[^:#'\"\\s,\\[\\]{}]|:(?=[A-Za-z0-9./])| (?=[^:#'\"\\s,\\[\\]{}]))*)";
-        def flow: "\\{[A-Za-z]+: \(part)(?:, [A-Za-z]+: \(part))*\\}|\\[\(part)(?:, \(part))*\\]|\\{\\}";
+        def in_quotes: "'(?:[^']|'')*'|\"(?:[^\"\\\\]|\\\\.)*\"";
+        def plain_start: "(?:[A-Za-z0-9^~<=./()\\\\$+;_]|[^\\x00-\\x7f])";
+        def scalar: "(?:\(in_quotes)|\(plain_start)(?:[^: ]|:(?=[^ ])| +(?=[^ #]))*)";
+        def part: "(?:\(in_quotes)|\(plain_start)(?:[^: ,\\[\\]{}]|:(?=[^ ,\\[\\]{}])| (?=[^ #:,\\[\\]{}]))*)";
+        def pair: "(?:\(quoted)|[A-Za-z0-9_$][A-Za-z0-9_.$-]*(?: [A-Za-z0-9_.$-]+)*): \(part)";
+        def flow: "\\{\(pair)(?:, \(pair))*\\}|\\[\(part)(?:, \(part))*\\]|\\{\\}";
         def key_line:
-          "\\A(?<indent>(?:  )*)(?<key>\(quoted)|[A-Za-z0-9.](?:[!#-&(-9;-~]|:(?=\\S)| (?=[<>=^~]))*):(?: (?<value>\(scalar)|\"(?:[^\"\\\\]|\\\\.)*\"|\(flow)))?\\z";
+          "\\A(?<indent>(?:  )*)(?<key>\(quoted)|[A-Za-z0-9._$](?:[!#-&(-9;-~]|:(?=[^ ])| (?=[<>=^~]))*):(?: (?<value>\(scalar)|\(flow)|\\|2?[-+]?))?\\z";
         def item_line: "\\A(?<indent>(?:  )*)- (?<item>\(quoted)|[A-Za-z0-9][A-Za-z0-9@/._~+-]*)\\z";
         def bare: if startswith("'") then .[1:-1] | gsub("''"; "'") else . end;
+        # A group that matched nothing is null, whichever jq this is.
+        def captured($form): capture($form) | map_values(if . == "" then null else . end);
+        # An error is the number of the line that stops the reader.
         def leaves:
-          if (endswith("\n") | not) or test("[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\x{2028}\\x{2029}\\x{feff}\\x{fffd}]") then
-            error("a character pnpm does not write, or no line end at the end")
-          else [split("\n")[] | select(. != "")] end
+          "[\\x00-\\x09\\x0b-\\x1f\\x{7f}-\\x{9f}\\x{2028}\\x{2029}\\x{feff}]" as $never
+          | split("\n") as $lines
+          | if $lines[-1] != "" or length == 0 then error([1, ($lines | length)] | max)
+            elif test($never) then error([$lines | to_entries[] | select(.value | test($never)) | .key + 1] | first)
+            else [$lines | to_entries[] | select(.value != "")] end
           | key_line as $key_line
           | item_line as $item_line
-          | (if .[0] == "---" then 0 else 1 end) as $first
-          | ($first + (map(select(. == "---")) | length)) as $documents
+          | (if .[0].value == "---" then 0 else 1 end) as $first
+          | ($first + (map(select(.value == "---")) | length)) as $documents
           # takes: what may stand under the line before: "anything" after a name with no value, "items"
-          # after the first item of its list, "nothing" after a value.
-          | [foreach .[] as $line ({doc: $first, path: [], takes: "nothing"};
+          # after the first item of its list, "nothing" after a value; or the lines of a text of several
+          # lines, "text" and, for the first of them, "text at 6": it says by itself how far in they stand.
+          | [foreach .[] as {key: $before, value: $line} ({doc: $first, path: [], takes: "nothing"};
               (.path | length) as $deep
               | .leaf = null
-              | if $line == "---" then {doc: (.doc + 1), path: [], takes: "nothing"}
+              | if (.takes | startswith("text")) and ($line | startswith("      ")) then
+                  if .takes == "text at 6" and $line[6:7] == " " then error($before + 1) else .takes = "text" end
+                elif $line == "---" then {doc: (.doc + 1), path: [], takes: "nothing"}
                 elif $line | test("\\A *- ") then
-                  ($line | capture($item_line) // error("a line pnpm does not write")) as $l
-                  | if .takes == "nothing" or ($l.indent | length) != $deep * 2 then error("a line out of place") else . end
+                  ($line | captured($item_line) // error($before + 1)) as $l
+                  | if (.takes | IN("anything", "items") | not) or ($l.indent // "" | length) != $deep * 2 then
+                      error($before + 1) else . end
                   | .takes = "items"
                   | .items += 1
-                  | .leaf = {doc, path: (.path + ["- \($l.item | bare)"]), value: .items}
+                  | .leaf = {doc, path: (.path + ["- \($l.item | bare)"]), value: .items, line: ($before + 1)}
                 else
-                  ($line | capture($key_line) // error("a line pnpm does not write")) as $l
-                  | (($l.indent | length) / 2) as $depth
+                  ($line | captured($key_line) // error($before + 1)) as $l
+                  | (($l.indent // "" | length) / 2) as $depth
                   | if $depth > $deep or ($depth == $deep and $depth > 0 and .takes != "anything") then
-                      error("a line out of place") else . end
+                      error($before + 1) else . end
                   | .path = .path[:$depth] + [$l.key | bare]
-                  | .takes = (if $l.value == null then "anything" else "nothing" end)
+                  | .takes = (if $l.value == null then "anything"
+                      elif $l.value | startswith("|") | not then "nothing"
+                      # Only a deprecation is a text of several lines, which stand under it, six spaces in.
+                      elif $depth != 2 or .path[0] != "packages" or .path[2] != "deprecated" then error($before + 1)
+                      elif $l.value | startswith("|2") then "text" else "text at 6" end)
                   | .items = 0
-                  | .leaf = {doc, path, value: $l.value}
+                  | .leaf = {doc, path, value: $l.value, line: ($before + 1)}
                 end;
               .leaf | values)]
-          | if (map([.doc, .path]) | unique | length) != length then error("a name given twice")
-            elif (map(select(.path == ["lockfileVersion"])) | length) != $documents then
-              error("a document with no lockfileVersion")
+          | if (map([.doc, .path]) | unique | length) != length then
+              error([group_by([.doc, .path])[] | select(length > 1) | .[1].line] | min)
+            elif (map(select(.path == ["lockfileVersion"])) | length) != $documents then error($lines | length - 1)
             else . end
           | . as $all
           | [range(length) | $all[.] as $leaf
@@ -254,58 +278,100 @@ jobs:
           | "(?:@[A-Za-z0-9_~-][A-Za-z0-9._~-]*/)?[A-Za-z0-9_~-][A-Za-z0-9._~-]*" as $name
           | "(?<peer>\\((?:[A-Za-z0-9@/._~+-]|\\g<peer>)+\\))*" as $peers
           | def plain($form):
-              test("\\A\($form)\\z") and (test("\\.(?:tgz|tar|tar\\.gz)(?:\\(|\\z)"; "i") | not);
+              test("\\A\($form)\\z") and (test("\\A@jsr/|\\.(?:tgz|tar|tar\\.gz)(?:\\(|\\z)"; "i") | not);
+            def is_dependency: IN("dependencies", "devDependencies", "optionalDependencies");
             leaves as $leaves
-          # Each package that has an entry: whether it is one of the registry's, by its integrity alone.
-          | (reduce ($leaves[] | select(.path[0] == "packages")) as {$doc, path: [$top, $package, $field, $more], $value}
-              ({}; .["\($doc) \($package)"] |= (. or ($field == "resolution" and $more == null
-                and ($package | plain("\($name)@\($version)"))
-                and ($value // "" | test("\\A\\{integrity: sha512-[A-Za-z0-9+/]{86}==\\}\\z")))))) as $registry
-          | reduce ($leaves[]
+          | $leaves[-1].doc as $main
+          # The version of pnpm that each document before the main one is there for.
+          | ([$leaves[] | select(.path[2:] == ["packageManagerDependencies", "pnpm", "version"])
+              | {key: "\(.doc)", value}] | from_entries) as $pnpm
+          | def pnpms($doc; $package; $at):
+              $doc == $main or (($package == "pnpm" or ($package | startswith("@pnpm/exe."))) and $at == $pnpm["\($doc)"]);
+            def pnpms_own($doc; $entry):
+              ($entry | capture("\\A(?<package>.[^@]*)@(?<at>.*)\\z") // {}) as {$package, $at}
+              | pnpms($doc; $package // ""; $at);
+          # Each package that has an entry: whether it is one of the registry's, by its integrity alone, and
+          # its peers.
+            (reduce ($leaves[] | select(.path[0] == "packages")) as
+                {$doc, path: [$top, $package, $field, $more, $last], $value} ({};
+              .["\($doc) \($package)"] |=
+                (.plain = (.plain or ($field == "resolution" and $more == null
+                    and ($package | plain("\($name)@\($version)")) and pnpms_own($doc; $package)
+                    and ($value // "" | test("\\A\\{integrity: sha512-[A-Za-z0-9+/]{86}==\\}\\z"))))
+                  | if $field == "peerDependencies" and $more != null then .peers[$more] = true
+                    elif $field == "peerDependenciesMeta" and $last == "optional" and $value == "true" then
+                      .optional[$more] = true
+                    else . end))) as $registry
+          # Each snapshot, and what it depends on.
+          | (reduce ($leaves[] | select(.path[0] == "snapshots")) as {$doc, path: [$top, $package, $kind, $dep]} ({};
+              .["\($doc) \($package)"] |= (. // {} | if $dep != null and ($kind | is_dependency) then .[$dep] = true else . end)
+            )) as $snapshots
+          | [$leaves[] | select(.path[0] == "importers" and .path[4] == "version" and (.path[2] | is_dependency))
+             | . as {$doc, path: [$top, $of, $kind, $dep], $value}
+             | {in: "\($doc) \($of)", $dep, is: ("\($doc) " + ($value // "" | bare | if test("\\A[0-9]") then "\($dep)@\(.)" else . end))}
+            ] as $direct
+          | (reduce $direct[] as $one ({}; .[$one.in][$one.dep] = true)) as $own
+          | reduce (
+              # A peer that a workspace package gets through a dependency of its own: pnpm puts its commands
+              # beside those of the package's own dependencies.
+              ($direct[] | . as {$in, $dep, $is}
+                | $registry[$is | sub("\\(.*"; "")] as $entry
+                | $entry.peers // {} | keys[]
+                | select($snapshots[$is][.] and ($entry.optional[.] or $own[$in][.] | not))
+                | ["\($dep) brings \(.)", true]),
+              ($leaves[]
               | . as {$doc, $path, $value}
               | $path as [$top, $of, $kind, $dep, $field]
               | ($path | length) as $deep
               | def entry($at):
-                  (if $doc == $leaves[-1].doc then "" else "document \($doc) > " end) as $where
+                  (if $doc == $main then "" else "document \($doc) > " end) as $where
                   | [$where + ($at | map(if test("[ \"]") then tojson else . end) | join(" > ")), [$path, $value]];
                 def dependency:
                   ($value // "" | bare) as $to
-                  | if $dep | plain($name) | not then entry([$of, $dep])
-                    elif $to | plain("\($version)\($peers)") then empty
-                    elif $to | plain("\($name)@\($version)\($peers)") then
+                  | if ($dep | plain($name) | not) or (pnpms($doc; $dep; $to) | not) then entry([$of, $dep])
+                    elif $to | plain("\($version)\($peers)") then
+                      if $snapshots["\($doc) \($dep)@\($to)"] then empty else entry([$of, $dep]) end
+                    elif ($to | plain("\($name)@\($version)\($peers)")) and $snapshots["\($doc) \($to)"] then
                       ["\($dep) is \($to | capture("\\A(?<package>\($name))@").package)", true]
                     else entry([$of, $dep]) end;
                 if $top == "importers" then
-                  (($kind | IN("dependencies", "devDependencies", "optionalDependencies"))
-                    or ($kind == "packageManagerDependencies" and $dep == "pnpm")) as $known
+                  (($kind | is_dependency) or ($kind == "packageManagerDependencies" and $dep == "pnpm")) as $known
                   | if $value == "{}" and ($deep == 2 or ($deep == 3 and $kind == "configDependencies")) then empty
                     elif $known and $deep == 5 and $field == "specifier" and $value != null then empty
                     elif $known and $deep == 5 and $field == "version" then dependency
                     else entry($path) end
                 elif $top == "packages" and $deep > 1 then
-                  if $registry["\($doc) \($of)"] | not then entry([$top, $of])
-                  elif $kind | IN("resolution", "engines", "cpu", "os", "libc", "hasBin", "deprecated",
-                      "peerDependencies", "peerDependenciesMeta", "bundledDependencies") then empty
+                  if $registry["\($doc) \($of)"].plain | not then entry([$top, $of])
+                  elif $kind | IN("resolution", "engines", "cpu", "os", "libc", "hasBin", "deprecated", "bundledDependencies") then
+                    empty
+                  # The two that say which peers there are, only as pnpm writes them.
+                  elif $kind == "peerDependencies" and $deep == 4 then empty
+                  elif $kind == "peerDependenciesMeta" and $deep == 5 and $field == "optional" then empty
                   else entry($path) end
                 elif $top == "snapshots" and $deep > 1 then
-                  if ($of | plain("\($name)@\($version)\($peers)") | not)
-                    or $registry["\($doc) \($of | sub("\\(.*"; ""))"] == null then entry([$top, $of])
+                  ($of | sub("\\(.*"; "")) as $package
+                  | if ($of | plain("\($name)@\($version)\($peers)") | not) or $registry["\($doc) \($package)"] == null
+                      or (pnpms_own($doc; $of) | not) then entry([$top, $of])
                   elif $deep == 2 and $value == "{}" then empty
                   elif $deep == 3 and $kind == "optional" then empty
                   elif $deep == 4 and $kind == "transitivePeerDependencies" then empty
                   elif $deep == 4 and ($kind | IN("dependencies", "optionalDependencies")) then dependency
                   else entry($path) end
-                else entry($path) end) as [$name, $what]
+                else entry($path) end)) as [$name, $what]
               ({}; .[$name] |= if . == [true] then . else . + [$what] end);
+        # Each name with what became of it, for a person to read: at most five, on one line.
         def shown:
-          map(gsub("\\(.*\\)"; "") | gsub("<(?![0-9=])|[^A-Za-z0-9@/._~<>=^+:#\" -]"; "?")
-            | if length > 80 then .[:77] + "..." else . end)
+          map((.name | gsub("(?<peer>\\((?:[A-Za-z0-9@/._~+-]|\\g<peer>)+\\))"; "")
+              | gsub("<(?![0-9=])|[^A-Za-z0-9@/._~<>=^+:#\" -]"; "?")
+              | if length > 80 then .[:77] + "..." elif test("[^ ]") then . else "?" end)
+            + " (\(.how))")
           | unique
           | if length > 5 then "\(.[:5] | join(", ")) and \(length - 5) more"
             elif length > 0 then join(", ") else empty end;
         def lock_changes:
           .[0] as $was | .[1] as $is
-          | [$was + $is | keys[] | select($was[.] != $is[.])]
+          | [$was + $is | keys[] | select($was[.] != $is[.])
+             | {name: ., how: (if $was[.] == null then "new" elif $is[.] == null then "gone" else "changed" end)}]
           | shown;
       # Judges one pull request against the commit CI ran on and answers `merge`, `update`
       # (main moved: take it into the branch and test again) or `skip: <why>`.
@@ -468,8 +534,8 @@ jobs:
              | . as [$o, $b, $t, $p]
              | (if $o == $b then $t elif $t == $b then $o elif $o == $t then $o else null end) as $merged
              | select($merged == null or $merged != $p)
-             | $key];
-        def scripts_merge: unmerged | if length == 0 then empty else join(", ") end;
+             | {name: $key, how: (if $p == [] then "gone" elif $merged == [] then "new" else "changed" end)}];
+        def scripts_merge: unmerged | if length == 0 then empty else map(.name) | join(", ") end;
       # Two functions of the shell, for the look and for PUSH_JUDGE: each reads them with `eval`.
       READ_FILE: |
         # Writes the file at path $1 (%-encoded) and commit $2 to $3, or leaves $3 absent where
@@ -488,18 +554,27 @@ jobs:
             gh api "repos/${GH_REPO}/git/blobs/${sha}" > "$answer" 2> "$error" || return 2
           fi
           jq -er 'select(.encoding == "base64") | .content' "$answer" | base64 -d > "$3" 2> /dev/null
-          if [ "$(git hash-object --stdin < "$3")" != "$sha" ]; then
+          # The blob's name by git's own rule, not by `git hash-object`: outside a repository git
+          # takes its own default, which Git 3 changes to SHA-256.
+          if [ "$({ printf 'blob %s\0' "$(stat -c %s "$3")"; cat "$3"; } | sha1sum)" != "$sha  -" ]; then
             rm -f "$3"
             return 1
           fi
         }
         # What is judged of the file $2, which stands at path $1: the PACKAGE_KEYS of a
-        # package.json or the LOCK_KEYS of a lockfile, as JSON. Fails, with nothing printed, unless
-        # the file holds one JSON object whose scripts and dependencies are lists, or a lockfile as
-        # pnpm writes it.
+        # package.json or the LOCK_KEYS of a lockfile, as JSON. Fails unless the file holds one JSON
+        # object whose scripts and dependencies are lists, or a lockfile as pnpm writes it; of a
+        # lockfile it then prints which line stops it.
         keys_of() {
+          local found
           case "${1,,}" in
-            *pnpm-lock.yaml) jq -Rsc "$LOCK_KEYS lock_keys" "$2" 2> /dev/null ;;
+            *pnpm-lock.yaml)
+              found=$(jq -Rsrc "$LOCK_KEYS"' try lock_keys catch
+                if type == "number" then "it holds a line pnpm does not write (line \(.))" else error(.) end' \
+                "$2" 2> /dev/null) || return 1
+              printf '%s\n' "$found"
+              [[ "$found" == \{* ]]
+              ;;
             *)
               jq -sc "$PACKAGE_KEYS"' if length == 1 and (.[0] | type) == "object"
                 then .[0] | package_keys else error("not one object") end' "$2" 2> /dev/null
@@ -605,10 +680,16 @@ jobs:
             judging='scripts_merge' parts=keys
             if [ "$kind" = lock ]; then judging="${LOCK_KEYS} unmerged | shown" parts=entries; fi
             scripts=''
-            for side in ours base theirs pushed; do
-              one='{}'
+            for side in "ours $BEFORE" "base $base_before" "theirs $base_after" "pushed $AFTER"; do
+              at=${side#* } side=${side%% *} one='{}'
               if [ -e "$dir/$side" ] && ! one=$(keys_of "$path" "$dir/$side"); then
-                lapse "the ${parts} of ${path} could not be read"
+                # A lockfile that taking main in left byte for byte as main has it needs no reading.
+                if [ "$kind" = lock ] && same "$dir/pushed" "$dir/theirs" \
+                  && merge "$dir/ours" "$dir/base" "$dir/theirs" "$dir/merged" \
+                  && same "$dir/merged" "$dir/pushed"; then
+                  continue 2
+                fi
+                lapse "the ${parts} of ${path} could not be read at ${at}${one:+: ${one}}"
               fi
               scripts+="${one}"$'\n'
             done
@@ -712,12 +793,19 @@ jobs:
 
           # What is judged of a package.json or a lockfile (its path %-encoded) at a commit. Where the
           # file is not there, or cannot be read whole as what it is, the answer names the commit,
-          # so it is never the same as another commit's. Fails when the read itself failed.
+          # so it is never the same as another commit's, and then why. Fails when the read itself
+          # failed.
           keys_at() {
-            local file="$RUNNER_TEMP/file" got=0
+            local file="$RUNNER_TEMP/file" got=0 found=''
             fetch "$1" "$2" "$file" || got=$?
             if [ "$got" = 2 ]; then return 1; fi
-            if [ ! -e "$file" ] || ! keys_of "$1" "$file"; then echo "none at $2"; fi
+            if [ "$got" = 0 ] && [ ! -e "$file" ]; then
+              echo "none at $2: absent"
+            elif [ "$got" != 0 ] || ! found=$(keys_of "$1" "$file"); then
+              echo "none at $2: ${found:-it cannot be read whole}"
+            else
+              printf '%s\n' "$found"
+            fi
           }
 
           # Starts CI on a branch; a commit made with this workflow's token starts none itself. A
@@ -825,11 +913,18 @@ jobs:
               if [ "$was" = "$is" ]; then continue; fi
               what="a key the checks depend on"
               if [[ "${path,,}" == *pnpm-lock.yaml ]]; then
-                what="it cannot be read whole"
-                if [[ "$was" == \{* && "$is" == \{* ]]; then
+                if [[ "$is" == *": absent" ]]; then
+                  what="it is deleted"
+                elif [[ "$was" == *": absent" ]]; then
+                  what="it is new"
+                elif [[ "$is" != \{* ]]; then
+                  what=${is#*: }
+                elif [[ "$was" != \{* ]]; then
+                  what="where it comes from main, ${was#*: }"
+                else
                   what=$(printf '%s\n' "$was" "$is" | jq -rs "$LOCK_KEYS lock_changes")
                   if [ -z "$what" ]; then continue; fi
-                  what="an entry that is no plain registry package: ${what}"
+                  what="an entry that is more than a plain registry package: ${what}"
                 fi
               fi
               scripts=$(jq -c --arg p "$path ($what)" '. + [$p]' <<< "$scripts")
