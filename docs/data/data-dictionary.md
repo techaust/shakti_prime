@@ -117,7 +117,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### entity_channels
 
-**Catalogue entry** (05-database.md §6.1; created in 0162): `entity_id`, `channel` (`whatsapp`, `call_promo_140`, `call_service_160`, `ivr`, `missed_call`), `number_e164`, `provider_ref` (WhatsApp's `phone_number_id`, Exotel's ExoPhone sid; unique among active rows), `dlt_header`, `is_active`, `verified_at`; one active row per company and channel, a replaced number kept out of use, and put back only as it was, by `org.channel.restore`, never while another number is on the channel or another company has it in use (`app.entity_channels_guard()`, which looks across the companies); read by every principal acting in the company, written by an Executive through `org.channel.set`, `org.channel.archive` and `org.channel.restore` (column grants: only the reference, header, verification and active mark change); entered on Settings › Companies › Channels, never seeded
+**Catalogue entry** (05-database.md §6.1; created in 0162): `entity_id`, `channel` (`whatsapp`, `call_promo_140`, `call_service_160`, `ivr`, `missed_call`), `number_e164`, `provider_ref` (WhatsApp's `phone_number_id`, Exotel's ExoPhone sid; unique among active rows), `dlt_header`, `is_active`, `verified_at`; one active row per company and channel, a replaced number kept out of use, and put back only as it was, by `org.channel.restore`, never while another number is on the channel; no number, new or brought back, is put in use while another company has it in use (`app.entity_channels_guard()`, which looks across the companies); read by every principal acting in the company, written by an Executive through `org.channel.set`, `org.channel.archive` and `org.channel.restore` (column grants: only the reference, header, verification and active mark change); entered on Settings › Companies › Channels, never seeded
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -158,7 +158,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 **Triggers**
 
-- `entity_channels_guard`: before update, runs `app.entity_channels_guard()`
+- `entity_channels_guard`: before insert or update, runs `app.entity_channels_guard()`
 - `set_updated_at`: before update, runs `app.set_updated_at()`
 
 **Row-level security:** enabled and forced; 3 policies.
