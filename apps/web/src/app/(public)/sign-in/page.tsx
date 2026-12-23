@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string; returnTo?: string }>;
+  searchParams: Promise<Record<'reason' | 'returnTo', string | string[] | undefined>>;
 }) {
   const { reason, returnTo } = await searchParams;
   // The BOS screen the person was on when their sign-in ended (WEB-7); never another site.

@@ -65,7 +65,77 @@ describe('needsSignIn', () => {
   });
 });
 
+/**
+ * Addresses that start like a BOS screen, or like nothing at all, and that a browser takes
+ * elsewhere: it folds `..`, reads a backslash as a slash, drops tabs and line breaks, and takes
+ * what follows `//` for another site (the review of vs-public, S1).
+ */
+const ELSEWHERE = [
+  '/leads/..//evil.example',
+  '/leads/../..//evil.example/x',
+  '/leads/%2e%2e//evil.example',
+  '/home/x/../..//evil.example/sign-in',
+  '/leads/%2E%2E//evil.example',
+  '/leads/.%2e//evil.example',
+  '/leads/././..//evil.example',
+  '/leads/..///evil.example',
+  '/leads/..//user:word@evil.example',
+  '//user@evil.example/leads',
+  '///evil.example/leads',
+  '/leads//evil.example',
+  '/leads/..\\\\evil.example',
+  '/leads/..\\/evil.example',
+  '/leads/../\t/evil.example',
+  '/leads/..\n//evil.example',
+  '/leads/..\r//evil.example',
+  '/\t/evil.example/leads',
+  '/leads/..%2f%2fevil.example',
+  '/leads/..%2F/evil.example',
+  '/leads/%2f%2fevil.example',
+  '/leads/..%5c%5cevil.example',
+  '/leads/%252e%252e%252f%252fevil.example',
+  '/leads/..%09//evil.example',
+  '/leads/%0d%0aLocation:%20evil.example',
+  '/leads/../sign-in',
+  '/leads/../api/v1/health',
+  '/leads/../../',
+  '/leads/%2e%2e/two-factor',
+  '/leads@evil.example',
+  '/leads:80',
+  '/%6ceads',
+  'javascript:alert(1)//leads',
+];
+
+/** Where a browser on our site goes when it is given this address. */
+const lands = (address: string) => new URL(address, 'https://bos.example/sign-in');
+
 describe('safeReturnPath', () => {
+  it.each(ELSEWHERE)('answers /home for %j, which a browser takes elsewhere', (raw) => {
+    expect(safeReturnPath(raw)).toBe('/home');
+  });
+
+  it('judges and answers the folded path, which folds to itself', () => {
+    for (const [raw, path] of [
+      ['/leads/../calling', '/calling'],
+      ['/leads/./3', '/leads/3'],
+      ['/leads/new/..', '/leads/'],
+      ['/admin/agents/agent:copilot', '/admin/agents/agent:copilot'],
+      ['/admin/agents/agent%3Acopilot', '/admin/agents/agent%3Acopilot'],
+    ] as const) {
+      expect(safeReturnPath(raw)).toBe(path);
+      expect(safeReturnPath(path)).toBe(path);
+      expect(lands(path).origin).toBe('https://bos.example');
+      expect(lands(path).pathname).toBe(path);
+    }
+  });
+
+  it('answers /home for what is no text: an address that names the screen twice (S3)', () => {
+    for (const raw of [['/leads', '/home'], ['//evil.example'], null, 3, {}]) {
+      expect(safeReturnPath(raw)).toBe('/home');
+      expect(safeReturnAddress(raw)).toBe('/home');
+    }
+  });
+
   it('keeps a BOS screen on this site', () => {
     expect(safeReturnPath('/leads')).toBe('/leads');
     expect(safeReturnPath('/admin/users?q=1#top')).toBe('/admin/users');
@@ -89,6 +159,20 @@ describe('safeReturnPath', () => {
 });
 
 describe('safeReturnAddress', () => {
+  it.each(ELSEWHERE)('answers /home for %j, with a query or without', (raw) => {
+    expect(safeReturnAddress(raw)).toBe('/home');
+    expect(safeReturnAddress(`${raw}?q=pump`)).toBe('/home');
+  });
+
+  it('keeps the query with the folded path', () => {
+    expect(safeReturnAddress('/leads/../calling?view=mine&view=late')).toBe(
+      '/calling?view=mine&view=late',
+    );
+    expect(safeReturnAddress('/leads?q=a%20b%26c&from=..//evil.example')).toBe(
+      '/leads?q=a+b%26c&from=..%2F%2Fevil.example',
+    );
+  });
+
   it('keeps the query of a BOS screen, as fields and nothing more', () => {
     expect(safeReturnAddress('/leads/board?pipeline=farmer_pumps&show=won#top')).toBe(
       '/leads/board?pipeline=farmer_pumps&show=won',

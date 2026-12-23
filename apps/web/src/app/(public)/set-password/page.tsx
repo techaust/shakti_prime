@@ -6,12 +6,12 @@ import { FormWords } from '../../../components/public/form-words';
 
 export const dynamic = 'force-dynamic';
 
-type Search = Promise<{ token?: string; error?: string }>;
+type Search = Promise<Record<'token' | 'error', string | string[] | undefined>>;
 
 /** The link's token, or nothing for a link that is dead already (the auth module sends `error`). */
 async function tokenOf(searchParams: Search): Promise<string | undefined> {
   const { token, error } = await searchParams;
-  return token === '' || error !== undefined ? undefined : token;
+  return typeof token !== 'string' || token === '' || error !== undefined ? undefined : token;
 }
 
 export async function generateMetadata({

@@ -11,7 +11,8 @@ import { safeReturnPath } from '../../../session-gate';
 
 export const dynamic = 'force-dynamic';
 
-type Search = Promise<{ returnTo?: string; use?: string }>;
+/** An address can name a field twice, which gives a list; none of these is read as one. */
+type Search = Promise<Record<'returnTo' | 'use', string | string[] | undefined>>;
 
 export async function generateMetadata({
   searchParams,
