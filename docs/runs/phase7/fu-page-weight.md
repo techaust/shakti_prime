@@ -176,3 +176,43 @@ New tests: `first-load.test.ts` 8, `precompile.test.ts` 6, `cn-classes.test.ts` 
 - `js-budget.json` changes, so the pull request waits for the owner's `checks-ok`.
 
 ## Review
+
+### Review, 23-12-2026, seat 6, lane 523 (Opus 5.6 at high)
+**Verdict:** no critical and no high finding, so nothing here blocks the merge. Two medium findings are about a slow connection, and both can be fixed in `deferred-menu.tsx`; I advise fixing 1, 2 and 4 together before the merge. No limit rose.
+
+**How I tested the menus:** I built the branch with one temporary public page that holds the real `GridViewsPreview` (the grid, Columns and Views), the toasts and one text field, and drove it with Chromium 1248. The page was then deleted. *Confirmed* below means I saw it happen or, where it says so, read the whole path.
+
+| # | Severity | Where | What is wrong, and when a person meets it | Fix |
+|---|---|---|---|---|
+| 1 | Medium, confirmed | `packages/ui/src/deferred-menu.tsx:111`, `packages/ui/src/button.tsx:74` | **The button shows nothing while its menu loads.** `DeferredMenu` sets `aria-busy`, but `Button` writes its own `aria-busy` after the props it is given, so it is lost. With the download held for 3 seconds the button had no `aria-busy` and looked as if it was only hovered. The Views dialogs have no waiting state either: `useDeferredPart` returns `pending` and `views-menu.tsx` does not use it. On a weak phone signal Columns, Views and a row's Actions look dead. Point 3 of the brief asks for a waiting state. | Give the trigger the kit's own `pending` look, and the Views button too while a dialog loads |
+| 2 | Medium, confirmed | `deferred-menu.tsx:101`, `views-menu.tsx:88` | **A menu or dialog that arrives late takes the keyboard from the person.** I pressed Columns, clicked into the text field and typed "abc"; the menu opened 3 seconds later and the next letters, "def", did not reach the field. With Save as a new view, the dialog opened in the same way and took the focus. Before this slice both opened at once. The shell's two menus already behave this way, by reading. | When the code arrives, open only if the focus is still on the trigger or on the page body |
+| 3 | Low, confirmed for the 404; plausible for a release | `messages/en.json:1779` | **The sentence can give advice that never works.** A file that answers 404 shows the same "Check your connection and try again." If a new release removes the old files while a page is open, every press fails until the page is reloaded. I do not know whether the new hosting keeps old files. | Add the reload: "This did not open. Check your connection, then try again or reload the page." Change the constant in `deferred-menus.spec.ts` with it |
+| 4 | Low, confirmed | `deferred-menu.tsx:23` | **Presses while it loads or fails add up.** Three presses with no connection gave three equal toasts. Two presses on Views before the menu arrives also ask for the saved views twice (by reading). | Ignore a request while one is running |
+| 5 | Low, confirmed | `deferred-menu.tsx:93` | **The first opening decides all later ones.** After a first opening by keyboard, opening by mouse also puts the focus on the first item, which is then highlighted. Radix does that for the keyboard only. | Use `focusFirstItem` for the first opening only |
+| 6 | Low, confirmed by reading | `e2e/deferred-menus.spec.ts:34` | **One check cannot fail:** `not.toHaveAttribute('aria-busy', 'true')`, because of finding 1. No journey covers a slow download, so 1 and 2 were not seen. | Add a journey with a delayed download: the button is busy, and the focus stays where the person went |
+| 7 | Low, confirmed | `next.config.ts`, `precompile.test.ts` | **The compiled messages are stricter than the parsed ones, and nothing says so.** A count given as text (`"3"`) used to read "3 leads"; now the sentence is empty. An empty value (`null`) used to show nothing; now it shows the word "null". The test compares well-typed values only. **No call in the app does this today** (see below). | One line in the comment of `next.config.ts`: a count must be a number, and a value is never empty |
+
+**Watch, not a finding:** the HTML of `/sign-in` weighs 5.94 kB against its limit of 6 kB in this build. I did not measure it on `main`.
+
+**A small correction to the report:** `cn-classes.test.ts` has 5 tests, not 7.
+
+#### Confirmed by running it
+- **`pnpm test:security` in full, on this slot's empty database: passed.** db 3,554, domain 2,742, web 750 with 3 skipped. This answers the first of the two checks the builder could not run. The database is no longer empty.
+- **The limits:** all 137 pages have the same names as on `main`, every limit is lower (the least cut is 3 kB), each is today's size plus 5 % rounded up, and the `documents` limits are unchanged. `pnpm build` and `js-budget` on a clean build: every page within its budget.
+- **Unit tests:** `web` 1,761 passed, 1 skipped; `@shakti/ui` passed; `pnpm copy-lint` clean.
+- **A menu that cannot be fetched** (connection cut, or a 404): the toast shows, the button stays usable, and once the connection is back the next press opens the menu. If the connection drops before the toast's own code has loaded, no sentence shows, as the builder reported; the next press still works.
+- **Keyboard and focus:** Enter and the down arrow open on the first item that is on; Escape gives the focus back to the button; Save, Rename and Delete open, take the focus and give it back. A tap on a phone-sized screen opens Columns, which looks right.
+- **The first frame:** no layout shift on the test page, and the Columns button keeps its place and size after its menu has loaded. With a dark theme saved on a light device, 20 loads of two pages never drew content before the theme was set. The theme's script and the root layout are unchanged.
+- **Compiled against parsed messages with odd values:** I ran 8 kinds of message with 18 values, which gave finding 7. I then had TypeScript check all 8,639 translator calls, 1,345 of them with values, for a count that is not a number, a date in a plain place, or an empty value: none. The few calls whose message the script could not find by name I looked through by hand only in part.
+- **The guards work:** a class of an unknown kind, a static menu import and an import of `audit.ts` put in by hand each failed the right test.
+- **`contract-values.ts`:** all 236 values have the same names and contents as on `main`.
+
+#### Checked by reading only
+- The moved row menus of Team members, Dealer credit, Hubs and the board keep the same items, conditions and order. The Views dialogs keep the same forms and actions.
+- The `?` key, the bell's interval, `theme-sync.tsx`, the notices' agent line and the recording's names do what they did. No permission, command, policy or query changed.
+- Counts read from the database: the queries I looked at turn them into numbers before they reach a sentence.
+
+#### Not checked
+- **No journey was run,** since I cannot sign in here. I read `deferred-menus.spec.ts`; I did not run it, `leads.spec.ts`, `purchase-orders.spec.ts` or any other. The builder's three red journeys still need their run on a fresh database.
+- Real pages with their data, the row menus and the board in a browser, a real screen reader, axe, other browsers than Chromium, the Linux screenshots, dark and phone pictures, and Lighthouse.
+- `pnpm typecheck` and lint on their own; the build's type check passed.
