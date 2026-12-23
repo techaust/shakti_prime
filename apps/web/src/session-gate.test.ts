@@ -104,6 +104,14 @@ const ELSEWHERE = [
   '/leads:80',
   '/%6ceads',
   'javascript:alert(1)//leads',
+  '/leads/\uff0f\uff0fevil.example',
+  '/leads/\uff0e\uff0e//evil.example',
+  '/leads/\u2025//evil.example',
+  '/leads/..\u2215\u2215evil.example',
+  '/leads/%ef%bc%8f%ef%bc%8fevil.example',
+  '/leads/%c0%af%c0%afevil.example',
+  `/leads/${'x'.repeat(3_000)}`,
+  `/leads/${'../'.repeat(900)}/evil.example`,
 ];
 
 /** Where a browser on our site goes when it is given this address. */
@@ -164,18 +172,18 @@ describe('safeReturnAddress', () => {
     expect(safeReturnAddress(`${raw}?q=pump`)).toBe('/home');
   });
 
-  it('keeps the query with the folded path', () => {
-    expect(safeReturnAddress('/leads/../calling?view=mine&view=late')).toBe(
-      '/calling?view=mine&view=late',
+  it('keeps the query and the fragment with the folded path', () => {
+    expect(safeReturnAddress('/leads/../calling?view=mine&view=late#//evil.example')).toBe(
+      '/calling?view=mine&view=late#//evil.example',
     );
     expect(safeReturnAddress('/leads?q=a%20b%26c&from=..//evil.example')).toBe(
       '/leads?q=a+b%26c&from=..%2F%2Fevil.example',
     );
   });
 
-  it('keeps the query of a BOS screen, as fields and nothing more', () => {
+  it('keeps the query of a BOS screen, as fields, and its place on the page', () => {
     expect(safeReturnAddress('/leads/board?pipeline=farmer_pumps&show=won#top')).toBe(
-      '/leads/board?pipeline=farmer_pumps&show=won',
+      '/leads/board?pipeline=farmer_pumps&show=won#top',
     );
     expect(safeReturnAddress('/leads')).toBe('/leads');
     expect(safeReturnAddress('/leads?next=//evil.example')).toBe('/leads?next=%2F%2Fevil.example');

@@ -118,10 +118,14 @@ export function signInPath(from: string, reason?: 'session_ended'): string {
 const OWN_SITE = 'http://bos.invalid';
 
 /**
- * Coded slashes, backslashes, dots, percent signs and control characters. No screen of the BOS has
- * one in its path, and a server on the way may read it as the character it stands for.
+ * Characters no screen of the BOS has in its path, as the folded address writes them: coded
+ * slashes, backslashes, dots, percent signs and control characters, and everything past plain
+ * English letters, where some signs look or are read like a slash or a dot. A server on the way may
+ * read each as the character it stands for.
  */
-const CODED_AGAIN = /%(?:2f|5c|2e|25|[01][0-9a-f]|7f)/i;
+const NEVER_IN_A_PATH = /%(?:2f|5c|2e|25|[01][0-9a-f]|7f|[89a-f][0-9a-f])/i;
+/** Longer than any address of a screen with its filters; browsers and servers cut longer ones. */
+const LONGEST_ADDRESS = 2_000;
 
 /**
  * A BOS screen's address as a browser reads it, or nothing. A browser does not go where the text
@@ -131,29 +135,30 @@ const CODED_AGAIN = /%(?:2f|5c|2e|25|[01][0-9a-f]|7f)/i;
  */
 function returnUrl(raw: unknown): URL | undefined {
   if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) return undefined;
-  if (/[\\\s]/.test(raw)) return undefined;
+  if (raw.length > LONGEST_ADDRESS || /[\\\s]/.test(raw)) return undefined;
   const url = new URL(raw, OWN_SITE);
   if (url.origin !== OWN_SITE || url.pathname.includes('//')) return undefined;
-  if (CODED_AGAIN.test(url.pathname) || !isBosPath(url.pathname)) return undefined;
+  if (NEVER_IN_A_PATH.test(url.pathname) || !isBosPath(url.pathname)) return undefined;
   return url;
 }
 
 /**
- * A path a form may return to after a change such as signing in: a BOS screen on this site, never
- * another site or a public page. Anything else answers `/home`, also what is no text: an address
- * that names the screen twice gives a list.
+ * The BOS screen an address from outside names, without its query, for an address this app writes
+ * itself (`signInPath`): never another site or a public page. Anything else answers `/home`, also
+ * what is no text: an address that names the screen twice gives a list.
  */
 export function safeReturnPath(raw: unknown): string {
   return returnUrl(raw)?.pathname ?? '/home';
 }
 
 /**
- * `safeReturnPath()` with the screen's own query, for the company switch: a list comes back with
- * its filters. The query is read and written again as fields, so nothing else rides along.
+ * Where a person is sent back to: `safeReturnPath()` with the screen's own query and fragment,
+ * after signing in and after the company switch, so that a list comes back with its filters. The
+ * query is read and written again as fields, so nothing else rides along.
  */
 export function safeReturnAddress(raw: unknown): string {
   const url = returnUrl(raw);
   if (url === undefined) return '/home';
   const query = new URLSearchParams(url.search).toString();
-  return query === '' ? url.pathname : `${url.pathname}?${query}`;
+  return `${url.pathname}${query === '' ? '' : `?${query}`}${url.hash}`;
 }

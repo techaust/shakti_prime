@@ -9,7 +9,7 @@ import { Column, ColumnHeading } from '../../../components/public/column';
 import { FormWords } from '../../../components/public/form-words';
 import { SMALL_APART } from '../../../components/public/looks';
 import { requestNonce } from '../../../nonce';
-import { safeReturnPath } from '../../../session-gate';
+import { safeReturnAddress } from '../../../session-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +26,7 @@ export default async function SignInPage({
 }) {
   const { reason, returnTo } = await searchParams;
   // The BOS screen the person was on when their sign-in ended (WEB-7); never another site.
-  const back = safeReturnPath(returnTo);
+  const back = safeReturnAddress(returnTo);
   const returning = back === '/home' ? undefined : back;
   const session = await currentSession();
   if (session && session.blocked === undefined) {

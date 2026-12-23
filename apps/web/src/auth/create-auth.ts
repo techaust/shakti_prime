@@ -779,11 +779,7 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
         // password, so the lock does not reveal which accounts are inactive (AUDIT L21).
         const user = await userByEmail(email);
         if (user && !ACTIVE_STATUSES.has(user.status)) {
-          // The two reads of the account a wrong password takes on its way (the library's, and the
-          // one for the trail), made here for their time alone: nothing looks at what they answer.
-          await ctx.context.internalAdapter.findUserByEmail(email, { includeAccounts: true });
           await spendPasswordVerify(body.password);
-          await userByEmail(email);
           await recordSignInFailure(email);
           await audit({
             event: 'auth.sign_in',

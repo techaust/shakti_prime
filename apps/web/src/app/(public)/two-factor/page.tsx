@@ -8,7 +8,7 @@ import { EnrolForm } from '../../../components/auth/enrol-form';
 import { LightOnPaper } from '../../../components/light-on-paper';
 import { Column } from '../../../components/public/column';
 import { FormWords } from '../../../components/public/form-words';
-import { safeReturnPath } from '../../../session-gate';
+import { safeReturnAddress } from '../../../session-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +39,7 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Se
   const { returnTo, use } = await searchParams;
   const session = await currentSession();
   // The BOS screen the sign-in started from (WEB-7); never another site.
-  const back = safeReturnPath(returnTo);
+  const back = safeReturnAddress(returnTo);
   const returning = back === '/home' ? undefined : back;
   if (session?.blocked !== undefined) redirect('/sign-in?reason=no_access');
   if (session?.principal) redirect(back);

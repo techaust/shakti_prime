@@ -248,17 +248,17 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 
 ### The fix round, 23-12-2026, seat 12 (lane 743), cloud
 
-**State, being filled in as the checks end:** `main` merged and pushed; the slot's new database migrated and seeded. S1 and S3: 83 of 83 cases of `session-gate.test.ts` pass (45 failed before the fix). S5: the new case failed before the fix and passes after it. The typecheck of `web` and the lint of the folders changed first were clean; both are running again on the later edits. S2, S4 and P1 to P9 are written, not yet proven in a browser. Unit tests in full, the build, the security suite and the journeys are still to come.
+**State, being filled in as the checks end:** `main` merged and pushed; the slot's new database migrated and seeded. S1 and S3: 99 of 99 cases of `session-gate.test.ts` pass (45 failed before the fix). The typecheck of `web` and the lint of the folders changed first were clean; both are running again on the later edits. S2, S4 and P1 to P9 are written, not yet proven in a browser. Unit tests in full, the build, the security suite and the journeys are still to come.
 
 `main` is in by a merge commit (two conflicts, both sides kept; no other clash found in `actions/auth.ts`, `en.json` or the tests). Every finding of the review below, and the lead's two points:
 
 | # | Result | Where, and its test |
 |---|---|---|
-| S1 | Fixed | `session-gate.ts`, `returnUrl()`: the address is folded as a browser folds it, and the folded path is what is judged and what is returned. Refused: another site, `//` left after folding, a path that folds out of the BOS, a backslash, a space, tab or line break, and a coded slash, backslash, dot, percent sign or control character. `safeReturnPath()` and `safeReturnAddress()` both stand on it, so every caller does: signing in, the code, the backup code, the set-up, the company switch, `signInPath()`. The query of the company switch works as before. `session-gate.test.ts`: 33 spellings through both functions, 45 cases failing before the fix; `auth-actions.test.ts`: four through signing in and one through a backup code; `public.spec.ts`: a person signs in with one of them in the address and in the form, and lands on Home |
+| S1 | Fixed | `session-gate.ts`, `returnUrl()`: the address is resolved against an origin of our own, as a browser resolves it, and only the resolved one is judged and handed on, never the text given. Refused: another site; `//` left after folding; a path that folds out of the BOS; a backslash, a space, a tab, a line break; a coded slash, backslash, dot, percent sign or control character; any sign past plain English letters, such as a full-width slash or dot; more than 2,000 characters. `safeReturnPath()` and `safeReturnAddress()` both stand on it. A sign-in, a code, a backup code, the set-up and the company switch now go back with the screen's query (as fields) and fragment, as the lead words it; an address the app writes itself (`signInPath()`) still carries the path alone, so nothing searched for goes into it. `session-gate.test.ts`: 41 spellings through both functions; 45 cases failed before the fix; `auth-actions.test.ts`: four through signing in, one through a backup code; `public.spec.ts`: on the sign-in page, in its form put back by hand, on the code page, in the set-up and for a person already signed in, each ending on Home |
 | S2 | Fixed | `components/auth/use-checked-form.ts` (new), for the three forms with the check: the wait is over before the action starts. A link or the browser's way back stops it and nothing is sent; pressed often, a form goes once; one sent before the scripts arrive waits too and goes once. The server's check is as it was. `robot-check-wait.test.ts` (stopped, it looks no more); three journeys in `public.spec.ts` |
 | S3 | Fixed | The two functions take anything and answer `/home` for what is no text; the pages' types say that a field may come twice, and `/set-password` reads such a token as none. `session-gate.test.ts`, and the journey of S1 |
 | S4 | Fixed | `enrol-form.tsx`, `KeepStep`: Sign out stands on step 3 as on the other two. The set-up's journey |
-| S5 | Fixed | `auth/create-auth.ts`, the branch of a person who is not active: the two reads of the account that a wrong password takes are made there too, and nothing looks at what they answer. What passes, what is recorded and the words are unchanged. `auth.test.ts`: the statements of both refusals, compared one by one, are the same (they were 2 against 5) |
+| S5 | Left, by the lead's answer | A follow-up for production's security round. I had written it with its test before that answer came, and took it out again; it is in the branch's history as `acb2abcfa` (four lines: the refusal makes the same two reads and nothing looks at them) |
 | P1 | Fixed | `forgot-password-form.tsx`. The journey measures the page at twice the text size after Send it again |
 | P2 | Fixed | `set-password-form.tsx`: the first box, unless the second is the one named. The invited person's journey |
 | P3 | Fixed | `landing.day.hour` is "{hour}", as drawn |
@@ -271,6 +271,21 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 | P10 | Left, as asked: no word is changed | For the client's list, below |
 | Lead 1 | Done | `(public)/page.tsx` and `grievance-contact-list.tsx`. `(public)/landing.test.tsx`: none, three and four officers named |
 | Lead 2 | Left | The kit's day line writes each mark's state under it on a phone (`TallLine`) and has no line for a half; an empty state would leave the "Done" sign with no word and take the state from a screen reader. It needs a change in `packages/ui/src/day-line.tsx`, which is not this slice's |
+
+**Every other place that takes an address and goes there** (looked for in `apps/web`, `apps/field` and `apps/tally-connector`)
+
+| Place | What it does | Result |
+|---|---|---|
+| The way to sign-in: `proxy.ts`, `(bos)/layout.tsx`, `use-command.ts`, Ask, Talk to Shakti | `signInPath()`, on the path the browser is at | Holds, on the same rule |
+| The company switch | `safeReturnAddress()` in `switchEntity()` | Holds, on the same rule |
+| Notices, in the bell and in an alert | `noticeHref()` builds a path from the notice's kind and ids; no address is stored | Holds |
+| A pressed alert (`public/push-sw.js`, `sitePath()`) | Looks at the text: a leading `/` and not `//`, then resolves it to a whole address. A backslash (`/\\other.site`) would pass | The text comes only from our own server's `noticeHref()`, signed with our push key, so nobody outside can reach it. **A follow-up:** compare the origin after resolving, one line; the file is not this slice's |
+| Ask's and Talk to Shakti's sources | `sourceHref()` builds a path from the record's kind and id; the model gives neither | Holds |
+| The link in a set-password email | `callbackURL` is judged by Better Auth, which lets `/leads/..//other.site` pass, but answers with a whole address on our own origin | Holds: it opens our own "not found" page. Tried on the installed library's own function |
+| A file, a document, a recording, a privacy copy | The address comes from our own server's answer to a command, made by the file store | Holds |
+| The field app: directions, the update | A `geo:` link or a fixed Google Maps address with the place coded into it; a fixed store address. An alert carries ids, never an address | Holds |
+| The Tally connector's update | Only the one address `tallyConnectorReleaseUrl()` makes from the version | Holds |
+| An advert's address in a WhatsApp message | Kept as text with the lead; no page makes a link of it | Holds |
 
 **For the client's list (P10).** When some companies have named their grievance officer and one has not, the notice says "Write to or call the grievance officer of the company you deal with, named below", and that company is not below. Either all four officers are named together, or the adviser gives the sentence for a company that has none yet.
 

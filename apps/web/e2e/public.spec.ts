@@ -21,6 +21,9 @@ async function expectHeadingInFocus(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
 }
 
+/** It starts like a screen of ours, and a browser folds it to another site. */
+const ELSEWHERE = '/leads/..//elsewhere.example/sign-in';
+
 async function expectHeadingShown(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
@@ -217,13 +220,14 @@ test('a form sent before the page has its scripts is kept, and goes once', async
 });
 
 test('no address leads a person who signs in to another site', async ({ page }) => {
-  // It starts like a screen of ours, and a browser folds it to another site.
-  const elsewhere = '/leads/..//elsewhere.example/sign-in';
+  // An address that names the screen twice opens the page all the same.
+  await page.goto('/sign-in?returnTo=/leads&returnTo=/home');
+  await expectHeadingShown(page, 'Sign in');
   await submitSignIn(
     page,
     emailFor('teleCaller'),
     'not the right password at all',
-    `/sign-in?returnTo=${encodeURIComponent(elsewhere)}`,
+    `/sign-in?returnTo=${encodeURIComponent(ELSEWHERE)}`,
   );
   await expect(page.getByRole('alert').filter({ hasText: 'That email' })).toBeVisible();
   // The page has dropped it; put back by hand, the server does not take it either.
@@ -231,15 +235,15 @@ test('no address leads a person who signs in to another site', async ({ page }) 
     const field = document.createElement('input');
     Object.assign(field, { type: 'hidden', name: 'returnTo', value });
     form.append(field);
-  }, elsewhere);
+  }, ELSEWHERE);
   await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL('**/home');
-  // An address that names the screen twice opens the page all the same.
-  const twice = await page.request.get('/sign-in?returnTo=/leads&returnTo=/home', {
-    maxRedirects: 0,
-  });
-  expect(twice.status()).toBeLessThan(400);
+  // Both pages send a person who is signed in already straight on: to Home as well.
+  for (const path of ['/sign-in', '/two-factor']) {
+    await page.goto(`${path}?returnTo=${encodeURIComponent(ELSEWHERE)}`);
+    await expect(page).toHaveURL(/\/home$/);
+  }
 });
 
 test('with no connection the form says so and keeps the email', async ({ page, context }) => {
@@ -373,6 +377,8 @@ test.describe('single-use steps', () => {
   test('a role that needs an authenticator app sets one up at first sign-in', async ({ page }) => {
     await submitSignIn(page, seededUsers().enrolEmails[projectName()]);
     await page.waitForURL('**/two-factor');
+    // An address that leads to another site is dropped here too: the end of this journey is Home.
+    await page.goto(`/two-factor?returnTo=${encodeURIComponent(ELSEWHERE)}`);
     await expect(
       page.getByRole('heading', { name: 'Add a second check to your sign-in' }),
     ).toBeVisible();
@@ -419,7 +425,7 @@ test.describe('single-use steps', () => {
     await code.fill(totpCode(secret));
     await page.getByRole('button', { name: 'Finish' }).click();
     await expect(tick).toBeFocused();
-    await expect(page).toHaveURL(/\/two-factor$/);
+    await expect(page).toHaveURL(/\/two-factor\?/);
     // A wrong code leaves the codes and the tick where they were.
     await tick.check();
     await code.fill('000000');
@@ -443,6 +449,8 @@ test.describe('single-use steps', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'two-factor-verify');
 
+    // An address that leads to another site is dropped here too, and Home is where this ends.
+    await page.goto(`/two-factor?returnTo=${encodeURIComponent(ELSEWHERE)}`);
     // A backup code has a page of its own, and the way back to the app's code.
     await page.getByRole('link', { name: 'Use a backup code' }).click();
     await expect(page).toHaveURL(/\/two-factor\?use=backup$/);

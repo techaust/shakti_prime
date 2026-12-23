@@ -360,9 +360,8 @@ describe('signIn and signOut', () => {
           returnTo,
         }),
       );
-    // The screen alone is kept: `safeReturnPath` takes the search off.
     await expect(signInWith('/leads?q=pump')).rejects.toThrow(
-      /redirect \/two-factor\?returnTo=%2Fleads$/,
+      /redirect \/two-factor\?returnTo=%2Fleads%3Fq%3Dpump$/,
     );
     for (const elsewhere of ELSEWHERE) {
       await expect(signInWith(elsewhere)).rejects.toThrow(/redirect \/home$/);

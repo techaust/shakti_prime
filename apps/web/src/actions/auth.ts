@@ -19,7 +19,7 @@ import { errorKey, toDomainError } from '../auth/errors';
 import { reportUnexpected } from '../log';
 import { finishEnrolment } from '../auth/session-principal';
 import { TURNSTILE_HEADER } from '../auth/turnstile';
-import { safeReturnAddress, safeReturnPath } from '../session-gate';
+import { safeReturnAddress } from '../session-gate';
 
 /**
  * State of a form action: a catalogue key under `errors`, or nothing when it succeeded. An
@@ -88,7 +88,7 @@ async function requestHeaders(turnstileToken?: string): Promise<Headers> {
 
 /** The BOS screen a sign-in form returns to (`returnTo`), or home; never another site. */
 function returnPath(formData: FormData): string {
-  return safeReturnPath(field(formData, 'returnTo') || undefined);
+  return safeReturnAddress(field(formData, 'returnTo') || undefined);
 }
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -303,5 +303,5 @@ export async function switchEntity(formData: FormData): Promise<FormState> {
     return failure('switchEntity', e);
   }
   if (!signedIn) redirect('/sign-in');
-  redirect(safeReturnAddress(field(formData, 'returnTo') || undefined));
+  redirect(returnPath(formData));
 }

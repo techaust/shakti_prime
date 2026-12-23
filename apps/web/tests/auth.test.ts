@@ -1,4 +1,4 @@
-import { authDb, closeAuthDb } from '@shakti/db/auth';
+import { closeAuthDb } from '@shakti/db/auth';
 import { asMigrator, closeDb, createTestPrincipal, createTestUser } from '@shakti/db/testing';
 import {
   createSignInGuard,
@@ -749,31 +749,6 @@ describe('sign-in lock policy (AUDIT M6, L21)', () => {
     await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.1' })).rejects.toSatisfy(
       (e) => code(e) === 'account_locked',
     );
-  });
-
-  it('a suspended account is refused after the same calls to the database as any wrong password', async () => {
-    // The time of an answer must not tell the two apart, and the calls are most of what differs
-    // in it. The auth module's own connection is watched, statement by statement.
-    const { session } = authDb() as unknown as {
-      session: { prepareQuery: (query: { sql: string }, ...rest: unknown[]) => unknown };
-    };
-    const watch = vi.spyOn(session, 'prepareQuery');
-    const callsOf = async (email: string, ip: string) => {
-      watch.mockClear();
-      await expect(signIn(email, 'wrong password here', { ip })).rejects.toSatisfy(
-        (e) => code(e) === 'sign_in_failed',
-      );
-      return watch.mock.calls.map(([query]) => query.sql);
-    };
-    const active = await inviteAndSetPassword([{ entityId: 4, roleKey: 'hr_admin' }]);
-    const suspended = await inviteAndSetPassword([{ entityId: 4, roleKey: 'hr_admin' }]);
-    await asMigrator((m) => m`update users set status = 'suspended' where id = ${suspended.id}`);
-    // The first refusal of a run also makes the stand-in password's hash; it is not counted.
-    await callsOf(suspended.email, '10.0.8.20');
-    const usual = await callsOf(active.email, '10.0.8.21');
-    expect(usual.filter((q) => q.startsWith('select')).length).toBeGreaterThan(1);
-    expect(await callsOf(suspended.email, '10.0.8.22')).toEqual(usual);
-    watch.mockRestore();
   });
 
   it('tells the owner after ten wrong passwords from anywhere, and an administrator can lift the lock', async () => {
