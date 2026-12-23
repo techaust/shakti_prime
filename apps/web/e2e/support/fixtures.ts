@@ -81,6 +81,20 @@ export async function hydrated(locator: Locator): Promise<Locator> {
 }
 
 /**
+ * Opens `/voice` with a talk to be had. The stop-switch journey (`agents.spec.ts`) stops talks for
+ * everyone while it opens one page, and another journey may open `/voice` in that moment, so the
+ * page is loaded again until it offers the start.
+ */
+export async function openVoice(page: Page): Promise<Locator> {
+  const start = page.getByRole('button', { name: 'Start talking' });
+  await expect(async () => {
+    await page.goto('/voice');
+    await expect(start).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 45_000 });
+  return hydrated(start);
+}
+
+/**
  * Narrows the screen to one company through the company switcher, as a person with several
  * companies does, and waits until the screen shows it.
  */

@@ -9,14 +9,16 @@ import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { moneyFromPaise } from '../../money/paise';
+import { readVoiceSpend } from '../voice/spend';
 
-type Ctx = Pick<RequestContext, 'tx' | 'entityIds'>;
+type Ctx = Pick<RequestContext, 'tx' | 'entityIds' | 'principal'>;
 
 // AI spend per agent for Integration health (docs/03-roadmap-appendix/phase1.md §9, A1; the PRD's
 // Integration health criterion "AI spend per agent joins it with the Triage agent"): for each agent and company
 // of the request, today's and this month's spend and runs (IST) from `agent_runs`, beside the
 // caps `agent_configs` sets for the agent there and for the group. Read under the viewer's
-// policies: the runs with the agent controls (`agent_runs_read`).
+// policies: the runs with the agent controls (`agent_runs_read`). Talk to Shakti's own spend stands
+// beside them (`readVoiceSpend`), with the same controls and outside the totals.
 
 const rupees = (paise: bigint | number | string): string => moneyFromPaise(BigInt(paise));
 
@@ -93,5 +95,10 @@ export async function readAgentSpend(
   }
   const total = (key: 'today' | 'month') =>
     rupees(runs.reduce((sum, r) => sum + BigInt(r[key]), 0n));
-  return { today: total('today'), monthToDate: total('month'), byAgent };
+  return {
+    today: total('today'),
+    monthToDate: total('month'),
+    byAgent,
+    voice: await readVoiceSpend(ctx, now),
+  };
 }
