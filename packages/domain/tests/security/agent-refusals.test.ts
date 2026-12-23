@@ -225,6 +225,12 @@ const CUSTOMER = { entityId: 1, accountId: newId() };
 const CUSTOMER_INPUTS: Record<string, unknown> = {
   'crm.account.update': { ...CUSTOMER, name: 'Refused customer name' },
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.contact.add': {
+    ...CUSTOMER,
+    name: 'Refused second person',
+    role: 'family',
+    phone: '9800000000',
+  },
   'crm.contact.update': { ...CUSTOMER, contactId: newId(), name: 'Refused contact name' },
   'crm.consent.record': {
     ...CUSTOMER,
@@ -355,6 +361,7 @@ const TIMELINE_COMMANDS = [
   'crm.lead.untag',
   'crm.note.add',
   'crm.account.update',
+  'crm.contact.add',
   'crm.contact.update',
   'crm.site.upsert',
   'crm.consent.record',

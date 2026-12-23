@@ -32,7 +32,7 @@ import { fieldStamps, fieldsNewerOnServer } from '../../sync/conflicts';
  */
 
 /** The customer, as the caller reads it in the page's company; a customer they cannot is missing. */
-async function readableAccount(ctx: CommandContext, accountId: string, entityId: number) {
+export async function readableAccount(ctx: CommandContext, accountId: string, entityId: number) {
   requireEntity(ctx, entityId);
   // Before the read: a merge of the customer that commits first leaves it archived (CRM-03).
   await holdCustomer(ctx, accountId);
@@ -75,7 +75,7 @@ function pick<T extends object>(row: T, keys: readonly (keyof T)[]): Partial<T> 
 }
 
 /** The customer's timeline row for an edit, in the page's company. */
-function recordEdit(
+export function recordEdit(
   ctx: CommandContext,
   input: { accountId: string; entityId: number },
   type: 'customer_updated' | 'site_updated',
@@ -182,6 +182,26 @@ export const updateAccount = defineCommand({
 });
 
 /**
+ * Refuses a number that belongs to a colleague's customer: it is that customer, not a number of
+ * this one, and is routed as the lead form routes it (AUDIT M25). The lead form's number lock is
+ * held in each company of the request first, so a lead typed at the same moment with the number
+ * waits for this change, or this change for it.
+ */
+export async function holdFreeNumber(
+  ctx: CommandContext,
+  accountId: string,
+  phone: string,
+): Promise<void> {
+  for (const entityId of [...ctx.entityIds].sort((a, b) => a - b)) {
+    await lockNewNumber(ctx.tx, phone, entityId);
+  }
+  const rows = (await ctx.tx.execute(
+    sql`select app.contact_phone_status(${phone}::text, ${accountId}::uuid) as status`,
+  )) as unknown as { status: 'clear' | 'held_by_other' }[];
+  if (rows[0]?.status === 'held_by_other') throw heldByColleague();
+}
+
+/**
  * `crm.contact.update`: a contact of the customer, with its numbers. Numbers are added (E.164
  * through the phone normaliser of the input), one becomes the main number, and numbers are taken
  * off while at least one stays; when the main number is taken off and no other is named, the
@@ -250,19 +270,9 @@ export const updateContact = defineCommand({
       });
     }
 
-    // A number that belongs to a colleague's customer is that customer, not a second number of
-    // this one: refused and routed as the lead form refuses it (AUDIT M25). The lead form's number
-    // lock is held in each company of the request first, so a lead typed at the same moment with
-    // the number waits for this change, or this change for it.
     for (const p of added) {
       if (phones.some((q) => q.e164 === p.phone)) continue;
-      for (const entityId of [...ctx.entityIds].sort((a, b) => a - b)) {
-        await lockNewNumber(ctx.tx, p.phone, entityId);
-      }
-      const rows = (await ctx.tx.execute(
-        sql`select app.contact_phone_status(${p.phone}::text, ${input.accountId}::uuid) as status`,
-      )) as unknown as { status: 'clear' | 'held_by_other' }[];
-      if (rows[0]?.status === 'held_by_other') throw heldByColleague();
+      await holdFreeNumber(ctx, input.accountId, p.phone);
     }
 
     const currentFields = {

@@ -212,6 +212,7 @@ export { scoreLead } from './crm/score';
 export { createTask, completeTask, rescheduleTask, cancelTask } from './commands/crm/tasks';
 export { createTag, archiveTag, tagLead, untagLead } from './commands/crm/tags';
 export { updateAccount, updateContact, upsertSite, addNote } from './commands/crm/customer';
+export { addContact } from './commands/crm/add-contact';
 export { recordConsent, withdrawConsent } from './commands/crm/consent';
 export { logCall } from './commands/calls/log-call';
 export {
