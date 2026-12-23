@@ -174,7 +174,12 @@ describe('every yes-or-no function of app that only reads', () => {
     const answered = new Set(
       answers.filter((a) => /^(true|false|null)$/.test(a.answer)).map((a) => a.fn),
     );
-    expect(shapes.filter((s) => !answered.has(s.fn)).map((s) => s.fn)).toEqual(REFUSES_A_STRANGER);
+    expect(
+      shapes
+        .filter((s) => !answered.has(s.fn))
+        .map((s) => s.fn)
+        .sort(),
+    ).toEqual(REFUSES_A_STRANGER);
     const errors = answers
       .filter((a) => !/^(true|false|null|42501)$/.test(a.answer))
       .map((a) => `${a.fn}: ${a.answer}`);

@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { hasGrant, newId, PERMISSION_KEYS, type Principal } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withRequestContext } from '../../src/index';
@@ -8,6 +8,8 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  principalFor,
+  ROLE_SEED,
   stageId,
   testPhone,
 } from '../../src/testing/index';
@@ -153,6 +155,46 @@ describe('app.scope_ok() for a caller whose team is not known', () => {
       }),
     );
     expect(nobody?.ok).toBe(false);
+  });
+});
+
+describe('app.scope_ok() for every role', () => {
+  it('says yes to what each role holds over the row and no to the rest, in one company and in all', async () => {
+    const wrong: string[] = [];
+    for (const { key: role } of ROLE_SEED) {
+      const who = principalFor(role, [1, 2], { entityTeams: [{ entityId: 1, teamId: teamOne }] });
+      const rows = [who.id, colleague.id, null].flatMap((owner) =>
+        [teamOne, teamTwo, null].map((team) => ({ owner, team })),
+      );
+      for (const entityIds of [[1], [1, 2]]) {
+        const acting = entityIds.length === 1 ? teamOne : undefined;
+        const answers = await ask<{
+          perm: (typeof PERMISSION_KEYS)[number];
+          owner: string | null;
+          team: string | null;
+          ok: boolean | null;
+        }>(
+          who,
+          sql`select p.perm, r.owner, r.team, app.scope_ok(p.perm, r.owner, r.team) as ok
+                from unnest(${`{${PERMISSION_KEYS.join(',')}}`}::text[]) as p(perm),
+                     jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as r(owner uuid, team uuid)`,
+          entityIds,
+        );
+        expect(answers).toHaveLength(PERMISSION_KEYS.length * rows.length);
+        for (const a of answers) {
+          const holds = (scope: 'own' | 'team' | 'entity') =>
+            hasGrant(who.permissions, a.perm, scope);
+          const may =
+            holds('entity') ||
+            (holds('team') && acting !== undefined && a.team === acting) ||
+            (holds('own') && a.owner === who.id);
+          if (a.ok !== may) {
+            wrong.push(`${role} in ${entityIds.join(' and ')}, ${a.perm}: ${String(a.ok)}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });
 

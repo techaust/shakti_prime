@@ -2906,6 +2906,13 @@
       "when": 1797937863238,
       "tag": "0414_sr1_second_factor_at",
       "breakpoints": true
+    },
+    {
+      "idx": 415,
+      "version": "7",
+      "when": 1798015048085,
+      "tag": "0415_fu_scope_never_null",
+      "breakpoints": true
     }
   ]
 }
