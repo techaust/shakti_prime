@@ -114,6 +114,31 @@ test.describe('the help panel', () => {
     const samePdf = await page.request.get(again);
     expect(await samePdf.body()).toEqual(await pdf.body());
   });
+
+  test('offers the guide again when the file it had ready no longer opens', async ({ page }) => {
+    await page.goto('/home');
+    const panel = await openHelp(page, 'Home');
+    const get = panel.getByRole('button', { name: 'Get your guide' });
+    const open = panel.getByRole('button', { name: 'Open guide' });
+    await get.click();
+    await expect(open).toBeVisible({ timeout: 45_000 });
+
+    // The opening is refused, as when a colleague's print of a changed guide replaced this file.
+    await page.route('**/home', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.fallback(),
+    );
+    await open.click();
+    await expect(get).toBeVisible();
+    await expect(open).toHaveCount(0);
+    await expect(panel.getByText('Your guide is ready.')).toHaveCount(0);
+    await expect(panel.getByRole('alert')).toBeVisible();
+
+    // Asked for again, it is ready and the old failure is no longer shown.
+    await page.unroute('**/home');
+    await get.click();
+    await expect(open).toBeVisible({ timeout: 45_000 });
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+  });
 });
 
 test.describe('the top bar on a phone', () => {
