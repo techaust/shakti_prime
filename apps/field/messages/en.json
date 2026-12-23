@@ -12,6 +12,13 @@
     "submit": "Sign in",
     "pending": "Signing in…"
   },
+  "codeAgain": {
+    "title": "Type your authenticator code",
+    "intro": "For your safety, the app asks for the code from your authenticator app every 12 hours. Your changes and photos stay on this phone.",
+    "submit": "Continue",
+    "pending": "Checking…",
+    "sixDigits": "Type the 6 digits of the code from your authenticator app."
+  },
   "unlock": {
     "chooseTitle": "Choose a PIN",
     "chooseIntro": "You'll use these 4 digits to open the app. Pick numbers that are easy for you to remember and hard for others to guess.",
@@ -75,12 +82,14 @@
     "totp_invalid": "That code didn't work. Wait for a new code in your authenticator app and type it.",
     "totp_setup_required": "Your role needs an authenticator app. Set it up on the website first, then sign in here.",
     "account_locked": "Too many tries. Wait a few minutes before you try again.",
+    "account_locked_wait": "Too many tries. Wait {minutes, plural, one {# minute} other {# minutes}} before you try again.",
     "account_suspended": "This account is not active. Ask your manager to check it.",
     "refresh_expired": "You've been away for a while. Please sign in again.",
     "refresh_reused": "For your safety this phone was signed out. Please sign in again.",
     "device_revoked": "This phone was signed out. Please sign in again.",
     "unauthorized": "Your sign-in on this phone has ended. Please sign in again.",
     "rate_limited": "Too many tries. Wait a few minutes before you try again.",
+    "rate_limited_wait": "Too many tries. Wait {minutes, plural, one {# minute} other {# minutes}} before you try again.",
     "offline": "No internet connection. Check your signal and try again.",
     "integration_unavailable": "Signing in isn't working right now. Try again in a few minutes.",
     "validation_failed": "Check the email and password and try again.",

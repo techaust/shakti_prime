@@ -1,5 +1,5 @@
 {
-  "id": "ba16b4d9-67b0-4b7f-a423-91d7ff9f1fa5",
+  "id": "bb2a5440-bdd1-4aad-a4e5-0b797aa463cf",
   "prevId": "7fad4fab-612d-4e10-9405-f582c42d61ca",
   "version": "7",
   "dialect": "postgresql",
@@ -2534,19 +2534,19 @@
           "name": "lat",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "lng": {
           "name": "lng",
           "type": "numeric(9, 6)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "accuracy_m": {
           "name": "accuracy_m",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "attendance_site_id": {
           "name": "attendance_site_id",
@@ -2850,10 +2850,6 @@
         "attendance_events_accuracy_check": {
           "name": "attendance_events_accuracy_check",
           "value": "\"attendance_events\".\"accuracy_m\" between 0 and 10000"
-        },
-        "attendance_events_geo_check": {
-          "name": "attendance_events_geo_check",
-          "value": "(\"attendance_events\".\"lat\" is not null and \"attendance_events\".\"lng\" is not null and \"attendance_events\".\"accuracy_m\" is not null)\n          or (\"attendance_events\".\"lat\" is null and \"attendance_events\".\"lng\" is null and \"attendance_events\".\"accuracy_m\" is null\n              and \"attendance_events\".\"distance_m\" is null and \"attendance_events\".\"attendance_site_id\" is null)"
         },
         "attendance_events_distance_check": {
           "name": "attendance_events_distance_check",
@@ -20482,6 +20478,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "second_factor_at": {
+          "name": "second_factor_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "push_token": {
           "name": "push_token",

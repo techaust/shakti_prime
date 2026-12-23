@@ -5,7 +5,7 @@ import {
   type MobileDevice,
   type MobileDeviceRevokeReason,
 } from '@shakti/contracts';
-import { authDb, mobileDevices } from '@shakti/db/auth';
+import { authDb, authSchema, mobileDevices, type AuthDb } from '@shakti/db/auth';
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 
 /**
@@ -25,6 +25,12 @@ export const RETRY_SECONDS = 120;
 export type RotateOutcome =
   | { kind: 'rotated'; userId: string; deviceId: string }
   /**
+   * SR1-M1: the installation's live token, but its person has an authenticator app and last gave
+   * a code on this phone at or before `secondFactorDueBefore` (or never on it). Nothing changes:
+   * the token stays live, and the code is asked for (`/auth/mobile/second-factor`).
+   */
+  | { kind: 'codeDue'; userId: string; deviceId: string }
+  /**
    * The token the last rotation replaced, presented again within `RETRY_SECONDS` of it: a retry
    * whose answer was lost. Nothing changes; the route answers that rotation's pair again.
    */
@@ -41,12 +47,28 @@ export type RotateOutcome =
   /** Nothing is known of the token or the installation. */
   | { kind: 'unknown' };
 
+/** What `rotate` answers for a token that is not the installation's live one. */
+type NotLive = Exclude<RotateOutcome, { kind: 'rotated' } | { kind: 'codeDue' }>;
+
+/** Where a presented refresh token stands, read without rotating it (SR1-M1). */
+export type PresentedOutcome =
+  | {
+      kind: 'live';
+      userId: string;
+      deviceId: string;
+      /** Whether the person has an authenticator app: a person with none has no code to give. */
+      twoFactorEnabled: boolean;
+    }
+  | NotLive;
+
 export interface DeviceSignIn {
   userId: string;
   device: MobileDevice;
   refreshHash: string;
   expiresAt: Date;
   now: Date;
+  /** When the sign-in verified an authenticator or backup code; null when it asked for none. */
+  secondFactorAt?: Date | null;
 }
 
 export interface DeviceRotation {
@@ -56,7 +78,20 @@ export interface DeviceRotation {
   expiresAt: Date;
   appVersion: string;
   now: Date;
+  /**
+   * SR1-M1, the refresh: a person with an authenticator app whose phone last gave a code at or
+   * before this moment (or never) gets `codeDue`, and nothing rotates.
+   */
+  secondFactorDueBefore?: Date;
+  /** SR1-M1, the code given again: recorded on the row in the same rotation. */
+  secondFactorAt?: Date;
 }
+
+/** A presented token, to classify without rotating (`presented`). */
+export type DevicePresentation = Pick<
+  DeviceRotation,
+  'deviceId' | 'presentedHash' | 'newHash' | 'now'
+>;
 
 /**
  * G4: what a sync call's answer says of the phone's sync, and what the phone reported waiting on it
@@ -79,6 +114,11 @@ export interface DeviceStore {
   signIn(input: DeviceSignIn): Promise<string>;
   /** Rotates the installation's refresh token when the presented one is its live token. */
   rotate(input: DeviceRotation): Promise<RotateOutcome>;
+  /**
+   * SR1-M1: where a presented token stands, as `rotate` would find it, without rotating a live
+   * one; a token that is not the installation's own ends its family exactly as `rotate` does.
+   */
+  presented(input: DevicePresentation): Promise<PresentedOutcome>;
   /** Signs the person's phone out; false when it was not signed in. */
   signOut(
     userId: string,
@@ -109,6 +149,97 @@ export interface DeviceStore {
 }
 
 const d = mobileDevices;
+type Tx = Parameters<Parameters<AuthDb['transaction']>[0]>[0];
+
+/** The installation's live row, as `rotate` reads it. */
+interface LiveRow {
+  id: string;
+  userId: string;
+  hash: string;
+  expiresAt: Date;
+  previousHash: string | null;
+  rotatedAt: Date | null;
+  secondFactorAt: Date | null;
+  twoFactorEnabled: boolean;
+}
+
+/**
+ * Where a presented token stands: the installation's live token (its row, locked), or the
+ * outcome `rotate` answers for any other. A token that is not the installation's own (one already
+ * rotated away, or a live one sent with another installation's id) ends its family here.
+ */
+async function classify(
+  tx: Tx,
+  input: DevicePresentation,
+): Promise<{ kind: 'live'; live: LiveRow } | { kind: 'other'; outcome: NotLive }> {
+  const u = authSchema.users;
+  // The installation's live row, locked (not its person's): a second refresh with the same token
+  // waits here and then finds the token rotated away, so only one of them ever gets a new pair.
+  const [live] = await tx
+    .select({
+      id: d.id,
+      userId: d.userId,
+      hash: d.refreshTokenHash,
+      expiresAt: d.refreshExpiresAt,
+      previousHash: d.previousRefreshTokenHash,
+      rotatedAt: d.refreshRotatedAt,
+      secondFactorAt: d.secondFactorAt,
+      twoFactorEnabled: u.twoFactorEnabled,
+    })
+    .from(d)
+    .innerJoin(u, eq(u.id, d.userId))
+    .where(and(eq(d.deviceId, input.deviceId), isNull(d.revokedAt)))
+    .limit(1)
+    .for('update', { of: d });
+  if (live?.hash === input.presentedHash) return { kind: 'live', live };
+  // The token the last rotation replaced, again, soon after: its answer was lost on the way.
+  // The rotation's token is derived from this one, so the same new hash proves it is that
+  // rotation's retry; the pair is answered again and the row stays as it is.
+  if (
+    live?.previousHash === input.presentedHash &&
+    live.rotatedAt !== null &&
+    input.now.getTime() - live.rotatedAt.getTime() <= RETRY_SECONDS * 1000 &&
+    live.hash === input.newHash
+  ) {
+    return {
+      kind: 'other',
+      outcome: {
+        kind: 'retried',
+        userId: live.userId,
+        deviceId: input.deviceId,
+        expiresAt: live.expiresAt,
+      },
+    };
+  }
+  const [holder] = await tx
+    .select({ id: d.id, userId: d.userId, revokedAt: d.revokedAt })
+    .from(d)
+    .where(eq(d.refreshTokenHash, input.presentedHash))
+    .limit(1)
+    .for('update');
+  if (holder !== undefined && holder.revokedAt !== null) {
+    return { kind: 'other', outcome: { kind: 'revoked' } };
+  }
+  // A live token sent from another installation, or a retired token of this one: either way
+  // someone else may hold it, so the family it belongs to ends.
+  const target = holder ?? live;
+  if (target !== undefined) {
+    await tx
+      .update(d)
+      .set({ revokedAt: input.now, revokedReason: 'refresh_reused' })
+      .where(and(eq(d.id, target.id), isNull(d.revokedAt)));
+    return { kind: 'other', outcome: { kind: 'reused', userId: target.userId } };
+  }
+  const [signedOut] = await tx
+    .select({ id: d.id })
+    .from(d)
+    .where(eq(d.deviceId, input.deviceId))
+    .limit(1);
+  return {
+    kind: 'other',
+    outcome: signedOut === undefined ? { kind: 'unknown' } : { kind: 'revoked' },
+  };
+}
 
 export const authDeviceStore: DeviceStore = {
   async signIn(input) {
@@ -136,6 +267,7 @@ export const authDeviceStore: DeviceStore = {
         refreshRotatedAt: null,
         refreshExpiresAt: input.expiresAt,
         signedInAt: input.now,
+        secondFactorAt: input.secondFactorAt ?? null,
         pushToken: input.device.pushToken ?? null,
         lastSeenAt: input.now,
         revokedAt: null,
@@ -154,75 +286,45 @@ export const authDeviceStore: DeviceStore = {
 
   async rotate(input) {
     return authDb().transaction(async (tx) => {
-      // The installation's live row, locked: a second refresh with the same token waits here and
-      // then finds the token rotated away, so only one of them ever gets a new pair.
-      const [live] = await tx
-        .select({
-          id: d.id,
-          userId: d.userId,
-          hash: d.refreshTokenHash,
-          expiresAt: d.refreshExpiresAt,
-          previousHash: d.previousRefreshTokenHash,
-          rotatedAt: d.refreshRotatedAt,
-        })
-        .from(d)
-        .where(and(eq(d.deviceId, input.deviceId), isNull(d.revokedAt)))
-        .limit(1)
-        .for('update');
-      if (live?.hash === input.presentedHash) {
-        if (live.expiresAt.getTime() <= input.now.getTime()) return { kind: 'expired' };
-        await tx
-          .update(d)
-          .set({
-            refreshTokenHash: input.newHash,
-            refreshExpiresAt: input.expiresAt,
-            previousRefreshTokenHash: live.hash,
-            refreshRotatedAt: input.now,
-            appVersion: input.appVersion,
-            lastSeenAt: input.now,
-          })
-          .where(eq(d.id, live.id));
-        return { kind: 'rotated', userId: live.userId, deviceId: input.deviceId };
-      }
-      // The token the last rotation replaced, again, soon after: its answer was lost on the way.
-      // The rotation's token is derived from this one, so the same new hash proves it is that
-      // rotation's retry; the pair is answered again and the row stays as it is.
+      const found = await classify(tx, input);
+      if (found.kind !== 'live') return found.outcome;
+      const { live } = found;
+      if (live.expiresAt.getTime() <= input.now.getTime()) return { kind: 'expired' };
       if (
-        live?.previousHash === input.presentedHash &&
-        live.rotatedAt !== null &&
-        input.now.getTime() - live.rotatedAt.getTime() <= RETRY_SECONDS * 1000 &&
-        live.hash === input.newHash
+        input.secondFactorDueBefore !== undefined &&
+        live.twoFactorEnabled &&
+        (live.secondFactorAt === null ||
+          live.secondFactorAt.getTime() <= input.secondFactorDueBefore.getTime())
       ) {
-        return {
-          kind: 'retried',
-          userId: live.userId,
-          deviceId: input.deviceId,
-          expiresAt: live.expiresAt,
-        };
+        return { kind: 'codeDue', userId: live.userId, deviceId: input.deviceId };
       }
-      const [holder] = await tx
-        .select({ id: d.id, userId: d.userId, revokedAt: d.revokedAt })
-        .from(d)
-        .where(eq(d.refreshTokenHash, input.presentedHash))
-        .limit(1)
-        .for('update');
-      if (holder !== undefined && holder.revokedAt !== null) return { kind: 'revoked' };
-      // A live token sent from another installation, or a retired token of this one: either way
-      // someone else may hold it, so the family it belongs to ends.
-      const target = holder ?? live;
-      if (target !== undefined) {
-        await tx
-          .update(d)
-          .set({ revokedAt: input.now, revokedReason: 'refresh_reused' })
-          .where(and(eq(d.id, target.id), isNull(d.revokedAt)));
-        return { kind: 'reused', userId: target.userId };
-      }
-      const [signedOut] = await tx
-        .select({ id: d.id })
-        .from(d)
-        .where(eq(d.deviceId, input.deviceId))
-        .limit(1);
-      return signedOut === undefined ? { kind: 'unknown' } : { kind: 'revoked' };
+      await tx
+        .update(d)
+        .set({
+          refreshTokenHash: input.newHash,
+          refreshExpiresAt: input.expiresAt,
+          previousRefreshTokenHash: live.hash,
+          refreshRotatedAt: input.now,
+          appVersion: input.appVersion,
+          lastSeenAt: input.now,
+          ...(input.secondFactorAt === undefined ? {} : { secondFactorAt: input.secondFactorAt }),
+        })
+        .where(eq(d.id, live.id));
+      return { kind: 'rotated', userId: live.userId, deviceId: input.deviceId };
+    });
+  },
+
+  async presented(input) {
+    return authDb().transaction(async (tx) => {
+      const found = await classify(tx, input);
+      if (found.kind !== 'live') return found.outcome;
+      if (found.live.expiresAt.getTime() <= input.now.getTime()) return { kind: 'expired' };
+      return {
+        kind: 'live',
+        userId: found.live.userId,
+        deviceId: input.deviceId,
+        twoFactorEnabled: found.live.twoFactorEnabled,
+      };
     });
   },
 
