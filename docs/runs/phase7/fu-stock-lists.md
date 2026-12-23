@@ -156,4 +156,8 @@ Three small faults, found by reviews on 23-12-2026; each older than the slice th
 
 ## Report
 
+### 23-12-2026, the lead's answers
+
+1. Point 1: **A**. 2. Point 2: the field as drafted, and both sentences stand as final copy. 3. Point 3: **A**, delivered goods with it. Every mark (lead to confirm) of the brief stands as proposed. The build opens once `fix/fu-stock-truth` and `fix/fu-orders-without-prices` are on `main`.
+
 ## Review
