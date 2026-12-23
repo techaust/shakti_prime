@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SearchReach } from '../../screens/palette';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
 import type { ScreenPopSettings } from '../calls/screen-pop';
@@ -174,7 +174,7 @@ export function AppShell({
 
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
   const [menuPath, setMenuPath] = useState(pathname);
-  const menuButton = useRef<HTMLButtonElement>(null);
+  const [menuButton, setMenuButton] = useState<HTMLButtonElement | null>(null);
   const sheet = useShellPart('menu', loadPhoneMenu);
   const palette = useShellPart('search', loadPalette);
   const shellMenu = useMemo(() => ({ menu, settings }), [menu, settings]);
@@ -294,7 +294,7 @@ export function AppShell({
         menu={menu}
         iconSprite={iconSprite}
         menuOpen={sheet.open}
-        menuButton={menuButton}
+        menuButton={setMenuButton}
         onMenu={sheet.show}
       />
       {sheet.draw({
@@ -302,7 +302,7 @@ export function AppShell({
         onOpenChange: sheet.setOpen,
         title: t('phoneBar.menu'),
         closeLabel: t('closeMenu'),
-        returnFocusTo: () => [menuButton.current],
+        returnFocusTo: () => [menuButton],
         children: (
           <>
             <SideMenu menu={menu} iconSprite={iconSprite} onNavigate={closeSheet} />
