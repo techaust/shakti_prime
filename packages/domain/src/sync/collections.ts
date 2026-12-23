@@ -49,10 +49,9 @@ import { isoText, memberProjects } from './source';
  * - the commands the app may push for it, each run through `executeCommand()` as the person.
  *
  * F2 registers `reference`, `projects`, `project_milestones` and `customer_sites`; F4
- * `attendance_sites`, `attendance_events` and `expense_claims`; F3 `schedule_slots`, `checklists`, `qc_inspections`,
- * `surveys`, `survey_photos` and `material_issues`. A later slice
- * adds its collection with one entry here and its record in `@shakti/contracts`
- * (`sync-records.ts`). The order is the pull's: reference data first, then each record after the
+ * `attendance_sites`, `attendance_events` and `expense_claims`; F3 `schedule_slots`, `checklists`,
+ * `qc_inspections`, `surveys`, `survey_photos` and `material_issues`. A later slice adds its
+ * collection with one entry here and its record in `@shakti/contracts` (`sync-records.ts`). The order is the pull's: reference data first, then each record after the
  * one it hangs from. A `code` names the collection in the cursor; a new shape of the record takes
  * a new code, so every phone reads that collection again from its start.
  */
@@ -706,8 +705,9 @@ const surveyMerge: FieldMerge = {
 
 /**
  * The surveys of the projects in the working set (`surveys_read`), with when each answer last
- * changed on the server and who changed it. Answers merge field by field (rule `fields`); the submit is a transition
- * (rule `state`), so a save or a submit after the survey was submitted is `state_changed`.
+ * changed on the server and who changed it. Answers merge field by field (rule `fields`); the
+ * submit is a transition (rule `state`), so a save or a submit after the survey was submitted is
+ * `state_changed`.
  */
 const surveys: SyncCollectionSpec = {
   collection: 'surveys',

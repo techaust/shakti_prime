@@ -104,7 +104,7 @@ describe('what is to be paid back', () => {
         claim('approved', '80.20'),
         claim('draft', '999.99'),
         claim('rejected', '500.00'),
-        claim('paid', '2500.00'),
+        claim('reimbursed', '2500.00'),
       ]),
     ).toBe('1960.80');
   });

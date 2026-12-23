@@ -19,6 +19,7 @@ import {
   testTag,
   tierId,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -35,6 +36,7 @@ import {
   setAttendanceSite,
 } from '../../src/commands/hr/attendance';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { SYNC_REGISTRY } from '../../src/sync/collections';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
 // F4 (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01 and FIN-07): HR's offices, a person's
@@ -473,6 +475,32 @@ describe('hr.attendance.check_in', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.after).toMatchObject({ needsReview: true, withinGeofence: false });
     expect(JSON.stringify(rows)).not.toMatch(/"(lat|lng|geo|accuracyM)"/);
+  });
+
+  it('goes back to the phone of the person who made it, never to HR’s, an Executive’s or an agent’s', async () => {
+    const spec = SYNC_REGISTRY.find((c) => c.collection === 'attendance_events');
+    if (spec === undefined) throw new Error('no check-ins in the pull');
+    const pulled = (who: Principal) =>
+      asPrincipal(who, async ({ tx }) => {
+        const rows = await tx.execute<{ id: string }>(sql`select s.id from (${spec.source()}) s`);
+        return rows.map((r) => r.id);
+      });
+    const { id } = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id)),
+    );
+    expect(await pulled(engineer)).toContain(id);
+    for (const who of [hr, executive, stranger, principalFor('agent:triage', [E])]) {
+      expect(await pulled(who)).not.toContain(id);
+    }
+    // HR and an Executive do read it at the office: it is the pull that keeps to their own.
+    for (const who of [hr, executive]) {
+      const seen = await asPrincipal(who, ({ tx }) =>
+        tx.execute<{ id: string }>(sql`select id from attendance_events where id = ${id}`),
+      );
+      expect(seen).toHaveLength(1);
+    }
   });
 
   it('audits the check-in with no position', async () => {
