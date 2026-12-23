@@ -29,11 +29,9 @@ export function formatDateTime(value: Date | string): string {
  * after the country's code, since its area code can be two, three or four digits long.
  */
 export function formatPhone(e164: string): string {
-  const [, national] = /^\+91([1-9]\d{9})$/.exec(e164) ?? [];
-  if (national === undefined) return e164;
-  return /^([6-9]|1[46]0)/.test(national)
-    ? `+91 ${national.slice(0, 5)} ${national.slice(5)}`
-    : `+91 ${national}`;
+  return e164.replace(/^\+91(\d{5})(\d{5})$/, (_, first: string, last: string) =>
+    /^([6-9]|1[46]0)/.test(first) ? `+91 ${first} ${last}` : `+91 ${first}${last}`,
+  );
 }
 
 const MONEY_TYPED = /^(\d{1,12})(?:\.(\d{1,2}))?$/;

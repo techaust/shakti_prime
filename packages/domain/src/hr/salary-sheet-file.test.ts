@@ -181,7 +181,7 @@ describe('salarySheetWorkbook', () => {
       sheetOf(book, sheet)
         .getColumn(1)
         .eachCell((cell) => {
-          if (cell.alignment?.wrapText === true) wrapped.push(cell.value);
+          if (cell.style.alignment?.wrapText === true) wrapped.push(cell.value);
         });
       expect(wrapped).toEqual(expect.arrayContaining([...texts]));
     }

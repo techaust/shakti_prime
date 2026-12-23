@@ -1660,7 +1660,8 @@ export const FIELD_NOTICES_JOURNEY = {
  */
 export const HANDOVER_JOURNEY = {
   entityId: 1,
-  // 0191 to 0193: F3's field job journeys hold 0161 to 0163.
+  // 0191 to 0193: F3's field job journeys hold 0161 to 0163. 0221 and 0222: the dispatch gate
+  // journeys hold 0181 to 0183.
   completed: {
     'desktop-light': 'JRN/PRJ/2098-99/0191',
     'desktop-dark': 'JRN/PRJ/2098-99/0192',
@@ -1691,10 +1692,10 @@ export const HANDOVER_JOURNEY = {
   },
   endedCustomer: 'Journey rooftop, ended',
   /** At the net meter's approval, sent by the Project Manager: only ever shown. */
-  netMeter: 'JRN/PRJ/2098-99/0181',
+  netMeter: 'JRN/PRJ/2098-99/0221',
   netMeterId: '01990000-0000-7000-8000-0000e2eb0130',
   /** Past the net meter's approval, waiting for the subsidy: only ever shown. */
-  creditWaits: 'JRN/PRJ/2098-99/0182',
+  creditWaits: 'JRN/PRJ/2098-99/0222',
   creditWaitsId: '01990000-0000-7000-8000-0000e2eb0131',
   village: 'Journey village',
 } as const;
