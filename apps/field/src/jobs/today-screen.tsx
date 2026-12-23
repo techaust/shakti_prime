@@ -128,7 +128,7 @@ export function TodayScreen({
       sub={namedDay(time)}
       actions={
         next === undefined ? undefined : (
-          <NextVisitActions {...{ records, next, onOpenJob }} now={time} />
+          <NextVisitActions records={records} next={next} onOpenJob={onOpenJob} />
         )
       }
     >
@@ -213,37 +213,25 @@ function NoSignal({ waiting, onOpen }: { waiting: number; onOpen: () => void }) 
 }
 
 /**
- * The next visit's two buttons: the way there while it has not started and the phone knows where it
- * is, and its job; once the person should be at the site, the job comes first.
+ * The next visit's two buttons: the way there, and its job. Where the phone does not know the way,
+ * the job is the main one.
  */
 function NextVisitActions({
   records,
   next,
-  now,
   onOpenJob,
 }: {
   records: JobRecords;
   next: Visit;
-  now: Date;
   onOpenJob: (projectId: string) => void;
 }) {
   const { slot, project } = next;
   const site = records.sites.find((s) => s.id === project?.siteId);
-  const onTheWayThere = Date.parse(slot.startsAt) > now.getTime();
   const known = site !== undefined && hasDirections(site);
   const place = jobName(project);
-  const directions = known ? (
-    <Button
-      variant={onTheWayThere ? 'primary' : 'secondary'}
-      icon="directions"
-      label={t('jobs.directions')}
-      name={t('today.directionsTo', { place })}
-      onPress={() => void openDirections(site)}
-    />
-  ) : undefined;
   const job = (
     <Button
-      variant={known && onTheWayThere ? 'secondary' : 'primary'}
+      variant={known ? 'secondary' : 'primary'}
       label={t('today.open')}
       name={t('today.openJobOf', { place })}
       onPress={() => {
@@ -251,10 +239,19 @@ function NextVisitActions({
       }}
     />
   );
-  return known && onTheWayThere ? (
-    <Actions main={directions} other={job} />
-  ) : (
-    <Actions main={job} other={directions} />
+  if (!known) return <Actions main={job} />;
+  return (
+    <Actions
+      main={
+        <Button
+          icon="directions"
+          label={t('jobs.directions')}
+          name={t('today.directionsTo', { place })}
+          onPress={() => void openDirections(site)}
+        />
+      }
+      other={job}
+    />
   );
 }
 
