@@ -1,12 +1,12 @@
 seat: 11
 max_agents: 2
-updated: 22-12-2026 22:46 UTC
+updated: 23-12-2026 06:37 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 508
-role: build
-branch: fix/fu-projects-truth
-run_file: docs/runs/phase7/fu-projects-truth.md
+lane: 526
+role: review
+branch: fix/fu-messaging-controls
+run_file: docs/runs/phase7/fu-messaging-controls.md
 wait_for: none
-done_when: report: fu-projects-truth done
-note: continue. The early check is accepted: a visit names a step or a stage, and your four assumptions hold, the change in candidates.ts too. A second visit for a stage already visited can be booked from the project's page (point 2), not from the queue. The WhatsApp assistant offering times for these projects stays out; name it in the report. Go on to points 2 to 7, each its own commit, and to the journeys, with one for a PM Surya Ghar visit from the queue to done. fu-hr-leave also changes app.unavailability_guard and the schedule's contracts and merges before you.
+done_when: review: fu-messaging-controls done
+note: Tier B, one review. Your time on: nothing passing consent, hours or DND by a switch or a rating; a held message neither lost nor sent twice; the restore and the new-number refusal between companies; the recordings' and stickers' checks fed hostile files; what a person hears, sees and may open; INCIDENTS' lines followed step by step.

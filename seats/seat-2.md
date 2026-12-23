@@ -1,12 +1,20 @@
 seat: 2
 max_agents: 2
-updated: 22-12-2026 21:06 UTC
+updated: 23-12-2026 06:37 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 470
+lane: 521
+role: review
+branch: fix/fu-sales-assistants
+run_file: docs/runs/phase7/fu-sales-assistants.md
+wait_for: none
+done_when: review: fu-sales-assistants done
+note: Tier B, one review. Your time on: sent_at's guard and every way a quote is sent; the report's figures against the lists for each role; the call bar staying with its own lead through every change of lead, tab and a slow load, and an outcome never saved on another; the filter still passing ordinary names while refusing look-alike words.
+
+lane: 531
 role: build
 branch: fix/fu-shell-search
 run_file: docs/runs/phase7/fu-shell-search.md
 wait_for: none
-done_when: report: fu-shell-search early check
-note: Stop at the early check; the lead answers with a new lane. The audits are on the docs/audit-* branches, read with git show as the brief says; do not merge them.
+done_when: report: fu-shell-search done
+note: continue. The early check is accepted, its assumptions too. Go on to the box and points 2 to 8. One addition: a Sales Team Lead of several companies finds their teams' leads' customers with All companies chosen, the way fu-sales-truth reads the lists (one read per company, on fix/fu-sales-truth), without passing 300 ms. The top bar's look and the menu stay as they are.
