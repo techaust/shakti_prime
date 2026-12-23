@@ -61,8 +61,12 @@ function markHref(
 }
 
 /** The app's own link in the shape the kit's line asks for: an address that may be missing. */
-function MarkLink({ href = '', ref: _ref, ...rest }: ComponentProps<'a'>) {
-  return <Link href={href as Route} {...rest} />;
+function MarkLink({ href = '', className, title, children }: ComponentProps<'a'>) {
+  return (
+    <Link href={href} className={className} title={title}>
+      {children}
+    </Link>
+  );
 }
 
 /**
