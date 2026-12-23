@@ -69,6 +69,7 @@ import {
   withdrawConsent as withdrawConsentCommand,
   assignOpportunity as assignOpportunityCommand,
   createLead as createLeadCommand,
+  customerScope,
   takeEnquiry as takeEnquiryCommand,
   executeCommand,
   executeQuery,
@@ -375,7 +376,11 @@ export async function listCustomers(rawInput: unknown): Promise<ActionResult<Cus
   });
 }
 
-/** Account 360: one customer as a company of the request deals with them. */
+/**
+ * Account 360: one customer as a company of the request deals with them. A team lead viewing
+ * several companies reads the company the address names alone, so every customer their lists show
+ * opens (`customerScope()`).
+ */
 export async function loadAccount360(rawInput: unknown): Promise<ActionResult<Account360Dto>> {
   return toResult('loadAccount360', async () => {
     const principal = await signedIn();
@@ -383,7 +388,7 @@ export async function loadAccount360(rawInput: unknown): Promise<ActionResult<Ac
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { requestId },
+      { ...customerScope(principal, input.entityId), requestId },
       (context) => loadAccount360Query(context, input),
       {
         name: 'loadAccount360',

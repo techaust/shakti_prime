@@ -633,6 +633,7 @@ export {
 } from './queries/org/bank-details';
 export { loadCompanyForPrint } from './queries/org/company-print';
 export type { CompanyForPrint } from './queries/org/company-print';
+export { customerScope } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';

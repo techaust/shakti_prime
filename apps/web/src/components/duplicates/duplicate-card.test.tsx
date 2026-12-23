@@ -29,7 +29,7 @@ const side = (n: number, facts: Partial<DuplicateSideDto>): DuplicateSideDto => 
 });
 
 describe('the duplicate card', () => {
-  it('says when and by whom each customer was added, and what each holds', () => {
+  it('says when and by whom each customer was added, and what the reader sees of each', () => {
     const row = DuplicateRowDto.parse({
       id: '01990000-0000-7000-8000-00000000e010',
       entityId: 1,
@@ -63,11 +63,12 @@ describe('the duplicate card', () => {
       'Phone ending 4321',
       'Bagru',
       'Added on 01-12-2026 by Asha',
-      '2 leads, 1 quote, no orders',
+      // Whose count it is: what this reader may see, not all the customer has.
+      'You can see: 2 leads, 1 quote, no orders<',
       'No phone recorded',
       'No village recorded',
       'Added on 03-10-2026<',
-      'No leads, no quotes, no orders',
+      'You can see: no leads, no quotes, no orders<',
     ]) {
       expect(html).toContain(fact);
     }

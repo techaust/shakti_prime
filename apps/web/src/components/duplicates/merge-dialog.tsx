@@ -2,7 +2,7 @@
 
 import type {
   CustomerMergeDto,
-  CustomerMergeMovedDto,
+  CustomerMergePreviewDto,
   DuplicateRowDto,
   DuplicateSideDto,
 } from '@shakti/contracts';
@@ -33,6 +33,7 @@ export interface MergeOutcome {
 
 const COUNT_KEYS = [
   'leads',
+  'archivedLeads',
   'contacts',
   'sites',
   'relationships',
@@ -40,7 +41,12 @@ const COUNT_KEYS = [
   'tasks',
   'tags',
   'activities',
-] as const satisfies readonly (keyof CustomerMergeMovedDto)[];
+] as const satisfies readonly (keyof CustomerMergePreviewDto)[];
+
+/** What the merge question counts; archived leads only where there are any. */
+export function countsShown(moved: CustomerMergePreviewDto): (typeof COUNT_KEYS)[number][] {
+  return COUNT_KEYS.filter((key) => key !== 'archivedLeads' || moved.archivedLeads > 0);
+}
 
 /**
  * The lead a pair of an open lead and a lead in nurture must keep: the open one, being worked on
@@ -82,8 +88,8 @@ export function MergeDialog({
   const [chosen, setKeep] = useState<'first' | 'second'>('first');
   const keep = openLead ?? chosen;
   // The counts of one choice, named by it, so a choice changed meanwhile shows none until its own.
-  const [preview, setPreview] = useState<{ key: string; moved: CustomerMergeMovedDto }>();
-  const counting = useQuery<CustomerMergeMovedDto>();
+  const [preview, setPreview] = useState<{ key: string; moved: CustomerMergePreviewDto }>();
+  const counting = useQuery<CustomerMergePreviewDto>();
   const customers = useCommand(mergeCustomers);
   const leads = useCommand(mergeLeads);
   const kept = keep === 'first' ? row.first : row.second;
@@ -205,7 +211,7 @@ export function MergeDialog({
                 <Skeleton className="h-16 w-full" />
               ) : (
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                  {COUNT_KEYS.map((key) => (
+                  {countsShown(moved).map((key) => (
                     <div key={key} className="flex flex-col">
                       <dt className="text-text-muted">{t(`counts.${key}`)}</dt>
                       <dd className="tabular-nums">{moved[key]}</dd>

@@ -1,6 +1,7 @@
 import {
   AccountDuplicatesDto,
   CustomerMergeMovedDto,
+  CustomerMergePreviewDto,
   DomainError,
   DuplicatePageDto,
   DuplicateRowDto,
@@ -365,8 +366,12 @@ function countsOf(value: unknown): CustomerMergeMovedDto {
  * What folding `mergedAccountId` into `keptAccountId` would move, counted under the caller's own
  * policies, for the merge dialog to show before anyone confirms. The merge itself is refused when
  * anything it would move lies outside the caller's scope, so a person who may merge sees it all.
+ * An archived lead moves too, but no card counts it, so it is counted apart.
  */
-export async function countMergeMoves(ctx: Ctx, rawInput: unknown): Promise<CustomerMergeMovedDto> {
+export async function countMergeMoves(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<CustomerMergePreviewDto> {
   const input = parseQueryInput(PreviewCustomerMergeInput, rawInput, 'crm.duplicates.preview');
   checkPerson(ctx);
   checkPermission(ctx.principal, 'crm.lead.merge', 'team');
@@ -391,12 +396,15 @@ export async function countMergeMoves(ctx: Ctx, rawInput: unknown): Promise<Cust
           and not exists (select 1 from account_entities k
                            where k.account_id = ${kept}::uuid and k.entity_id = ae.entity_id))::int
         as relationships,
-      (select count(*) from opportunities o where o.account_id = ${from}::uuid)::int as leads,
+      (select count(*) from opportunities o
+        where o.account_id = ${from}::uuid and o.archived_at is null)::int as leads,
+      (select count(*) from opportunities o
+        where o.account_id = ${from}::uuid and o.archived_at is not null)::int as "archivedLeads",
       (select count(*) from tasks t where t.account_id = ${from}::uuid)::int as tasks,
       (select count(*) from opportunity_tags ot where ot.account_id = ${from}::uuid)::int as tags,
       (select count(*) from consents c
         where c.contact_id in (select contact_id from moving_contacts))::int as consents,
       (select count(*) from activities a where a.account_id = ${from}::uuid)::int as activities
   `)) as unknown as Record<string, number>[];
-  return CustomerMergeMovedDto.parse(row ?? {});
+  return CustomerMergePreviewDto.parse(row ?? {});
 }

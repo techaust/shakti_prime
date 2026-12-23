@@ -2,6 +2,8 @@
 
 import {
   HandOffWhatsAppThreadInput,
+  ListAccountThreadsInput,
+  ReadThreadInput,
   ReturnWhatsAppThreadInput,
   SendWhatsAppMessageInput,
   type Principal,
@@ -12,6 +14,7 @@ import {
   type WhatsAppThreadDto,
 } from '@shakti/contracts';
 import {
+  customerScope,
   executeCommand,
   executeQuery,
   handOffWhatsAppThread,
@@ -26,7 +29,9 @@ import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } fr
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
- * runs with the companies the caller is viewing; a chat is read under its customer's read rule.
+ * runs with the companies the caller is viewing; a chat is read under its customer's read rule, so
+ * a chat of one customer is read and answered in the customer's scope (`customerScope()`), as their
+ * page is.
  */
 
 /** `/messages`: the chats waiting for a reply that the caller may answer, newest first. */
@@ -61,11 +66,12 @@ export async function listAccountThreads(
 ): Promise<ActionResult<WaitingThreadDto[]>> {
   return toResult('listAccountThreads', async () => {
     const principal = await signedIn();
+    const input = parseInput(ListAccountThreadsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { requestId },
-      (context) => listAccountThreadsQuery(context, rawInput),
+      { ...customerScope(principal, input.entityId), requestId },
+      (context) => listAccountThreadsQuery(context, input),
       { name: 'listAccountThreads' },
     );
   });
@@ -75,11 +81,12 @@ export async function listAccountThreads(
 export async function loadThread(rawInput: unknown): Promise<ActionResult<ThreadViewDto>> {
   return toResult('loadThread', async () => {
     const principal = await signedIn();
+    const input = parseInput(ReadThreadInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
-      { requestId },
-      (context) => readWhatsAppThread(context, rawInput),
+      { ...customerScope(principal, input.entityId), requestId },
+      (context) => readWhatsAppThread(context, input),
       { name: 'loadThread' },
     );
   });
@@ -96,7 +103,7 @@ export async function sendWhatsAppMessage(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       sendWhatsAppMessageCommand,
       input,
       commandOptions(meta, idempotencyKey),
@@ -115,7 +122,7 @@ export async function takeOverThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       handOffWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),
@@ -134,7 +141,7 @@ export async function returnThread(
     const meta = await requestMeta();
     return executeCommand(
       principal,
-      { requestId: meta.requestId },
+      { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       returnWhatsAppThread,
       input,
       commandOptions(meta, idempotencyKey),

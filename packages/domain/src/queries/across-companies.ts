@@ -31,6 +31,24 @@ export async function readAcrossCompanies<T>(
   return Promise.all(principal.entityIds.map((id) => read({ entityIds: [id] }, fn)));
 }
 
+/**
+ * The scope of a read or a change of one customer in one company. A row of a list read company by
+ * company opens only in a request narrowed to its company, since the whole request carries no team;
+ * so the readers `readsTeamsApart()` picks out are narrowed to it. Everyone else keeps the whole
+ * request, which also shows the customer's other companies, and a company outside the request
+ * narrows nothing: the read answers that the customer is not there.
+ */
+export function customerScope(
+  principal: Principal,
+  entityId: number | undefined,
+): { entityIds?: readonly number[] } {
+  return entityId !== undefined &&
+    principal.entityIds.includes(entityId) &&
+    readsTeamsApart(principal, ['crm.account.read', 'crm.lead.read'])
+    ? { entityIds: [entityId] }
+    : {};
+}
+
 /** A team reader with a team in one or more of the several companies they act for. */
 function readsTeamsApart(principal: Principal, permissions: readonly PermissionKey[]): boolean {
   return (

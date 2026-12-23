@@ -16,6 +16,8 @@ import {
   settleOutbox,
   testPhone,
   testTag,
+  whatsappChannel,
+  whatsappCustomer,
 } from '@shakti/db/testing';
 import { createSignInGuard } from '@shakti/domain';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -86,6 +88,7 @@ const {
   listBoardLeads,
   listLeadAssignees,
   listLeads,
+  loadAccount360,
   loseOpportunity,
   nurtureOpportunity,
   moveOpportunityStage,
@@ -93,6 +96,11 @@ const {
   winOpportunity,
 } = await import('../src/actions/crm');
 const { listEntities, updateEntity } = await import('../src/actions/org');
+const {
+  listAccountThreads,
+  loadThread,
+  takeOverThread: takeOver,
+} = await import('../src/actions/messaging');
 const { listOrders } = await import('../src/actions/orders');
 const { listQuotes } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
@@ -154,6 +162,17 @@ const lead = (entityId: number) => ({
   contact: { name: 'Action test customer', phone: freshPhone() },
   account: { type: 'farm' },
 });
+
+/** Every customer the rows of a list link to opens for the caller, in the row's company. */
+async function expectCustomersOpen(rows: readonly { accountId: string; entityId: number }[]) {
+  const pages = [];
+  for (const { accountId, entityId } of rows) {
+    const page = ok(await loadAccount360({ accountId, entityId }));
+    expect(page).toMatchObject({ account: { id: accountId }, entityId });
+    pages.push(page);
+  }
+  return pages;
+}
 
 describe('server actions (AUDIT M41)', () => {
   it('ask who is calling before reading the input', async () => {
@@ -617,8 +636,10 @@ describe('command and query actions answer a result, never a thrown error (revie
         { entityId: 2, teamId: team2 },
       ],
     });
-    const listed = ok(await listLeads({ limit: 50 })).items.map((l) => l.id);
-    expect(listed).toEqual([...made].reverse());
+    const { items } = ok(await listLeads({ limit: 50 }));
+    expect(items.map((l) => l.id)).toEqual([...made].reverse());
+    // Each lead's name opens its customer, the teammate's as one's own (`customerHref()`).
+    await expectCustomersOpen(items.map((l) => ({ ...l, accountId: l.account.id })));
     const boards: string[] = [];
     for (const entityId of [1, 2]) {
       const board = await listBoardLeads({
@@ -669,8 +690,70 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
       entityTeams: teams,
     });
-    expect(ok(await listQuotes({ limit: 50 })).items.map((q) => q.id)).toEqual(quotes);
-    expect(ok(await listOrders({ limit: 50 })).items.map((o) => o.id)).toEqual(orders);
+    const quoteRows = ok(await listQuotes({ limit: 50 })).items;
+    const orderRows = ok(await listOrders({ limit: 50 })).items;
+    expect(quoteRows.map((q) => q.id)).toEqual(quotes);
+    expect(orderRows.map((o) => o.id)).toEqual(orders);
+    // Each quote and order names its customer, whose page opens and shows it.
+    await expectCustomersOpen(quoteRows);
+    const pages = await expectCustomersOpen(orderRows);
+    expect(pages.map((c) => c.orders.map((o) => o.id))).toEqual(orders.map((id) => [id]));
+    expect(pages.map((c) => c.quotes.map((q) => q.id))).toEqual(quotes.map((id) => [id]));
+  });
+
+  it('open a customer’s page and chats in the company named, for a team lead under All companies', async () => {
+    const customers = [await whatsappCustomer(1), await whatsappCustomer(2)];
+    const [one, two] = customers;
+    if (one === undefined || two === undefined) throw new Error('two customers were made');
+    const threads: string[] = [];
+    for (const c of customers) {
+      const { channelId } = await whatsappChannel(c.entityId);
+      const thread = newId();
+      threads.push(thread);
+      await asMigrator(
+        (m) => m`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                   contact_phone_id, opportunity_id, last_inbound_at, needs_reply, created_by)
+          values (${thread}, ${c.entityId}, ${channelId}, ${c.waId}, ${c.accountId}, ${c.phoneId},
+                  ${c.opportunityId}, now(), true, ${c.owner.id})`,
+      );
+    }
+    // The first customer is with the second company too, looked after by another team there.
+    const other = await whatsappCustomer(2);
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+        values (${newId()}, ${one.accountId}, 2, ${other.owner.id}, ${other.teamId}, ${other.owner.id})`,
+    );
+    const open = (c: { accountId: string }, entityId?: number) =>
+      loadAccount360({ accountId: c.accountId, ...(entityId === undefined ? {} : { entityId }) });
+
+    request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
+      entityTeams: customers.map(({ entityId, teamId }) => ({ entityId, teamId })),
+    });
+    await expectCustomersOpen(customers);
+    for (const [i, c] of customers.entries()) {
+      const chats = ok(await listAccountThreads({ entityId: c.entityId, accountId: c.accountId }));
+      expect(chats.map((t) => t.id)).toEqual([threads[i]]);
+      const thread = { entityId: c.entityId, threadId: threads[i] };
+      expect(ok(await loadThread(thread)).canSend).toBe(true);
+      // The chat's buttons act where it was read.
+      expect(ok(await takeOver({ ...thread, reason: 'request' }))).toMatchObject({
+        id: threads[i],
+      });
+    }
+    // Nothing more than the lists show: another team's customer, the first customer where another
+    // team looks after them, and a company the person does not work for.
+    const missing = { ok: false, error: 'account_missing' };
+    await expect(open(other, 2)).resolves.toMatchObject(missing);
+    await expect(open(one, 2)).resolves.toMatchObject(missing);
+    await expect(open(one, 3)).resolves.toMatchObject(missing);
+
+    // Everyone else keeps the one wide read, with the customer's other companies.
+    request.principal = await createTestPrincipal('general_manager', [1, 2]);
+    expect(ok(await open(one, 1))).toMatchObject({ entityId: 1, otherEntityIds: [2] });
+    expect(ok(await open(one, 2))).toMatchObject({ entityId: 2, otherEntityIds: [1] });
+    await expect(open(one, 3)).resolves.toMatchObject(missing);
   });
 
   it('says who may change the catalogue: the caller now, under All companies, or an Executive', async () => {
