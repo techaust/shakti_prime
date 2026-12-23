@@ -3,6 +3,7 @@ import {
   PdfRenderResult,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type DeliveredEvent,
+  type LabelKind,
   type LabelSheetDto,
   type LabelSize,
   type PdfRenderJob,
@@ -111,6 +112,10 @@ const f = {
   serialA: newId(),
   serialB: newId(),
   serialOther: newId(),
+  otherHub: newId(),
+  dispatch: newId(),
+  packageA: newId(),
+  packageB: newId(),
 };
 
 beforeAll(async () => {
@@ -136,6 +141,24 @@ beforeAll(async () => {
         (${f.serialA}, ${ENTITY}, ${f.item}, ${`LS-${tag}-1`}, 'in_stock', ${f.binA}, ${by}, ${by}),
         (${f.serialB}, ${ENTITY}, ${f.item}, ${`LS-${tag}-2`}, 'in_stock', ${f.binA}, ${by}, ${by}),
         (${f.serialOther}, ${OTHER}, ${f.item}, ${`LS-${tag}-3`}, 'in_stock', ${f.binA}, ${by}, ${by})`;
+      // A transfer packed in two, its challan numbered.
+      await tx`insert into warehouses (id, code, name, kind, address, state_code, pin_code, created_by)
+        values (${f.otherHub}, ${`M${tag}`}, ${`Receiving hub ${tag}`}, 'godown', 'Plot 9, Bagru', '08',
+                '303007', ${by})`;
+      const [last] = await tx<{ no: number }[]>`
+        select coalesce(max(dispatch_no), 0)::int as no from dispatches where entity_id = ${ENTITY}`;
+      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id, to_warehouse_id,
+                                       state, created_by, updated_by)
+        values (${f.dispatch}, ${ENTITY}, ${(last?.no ?? 0) + 1}, 'transfer', ${f.hub}, ${f.otherHub},
+                'ready', ${by}, ${by})`;
+      await tx`insert into delivery_challans (id, entity_id, dispatch_id, challan_no, fy, seq, created_by)
+        values (${newId()}, ${ENTITY}, ${f.dispatch}, ${`LC-${tag}`}, '2097-98',
+                ${1 + Math.floor(Math.random() * 2_000_000_000)}, ${by})`;
+      for (const [i, id] of [f.packageA, f.packageB].entries()) {
+        await tx`insert into dispatch_packages (id, entity_id, dispatch_id, package_no, lines, created_by)
+          values (${id}, ${ENTITY}, ${f.dispatch}, ${i + 1},
+                  ${tx.json([{ lineId: newId(), qty: '1.000' }])}, ${by})`;
+      }
     }),
   );
 });
@@ -190,11 +213,17 @@ function call(body: string): Promise<Response> {
   return POST(new Request(ROUTE, { method: 'POST', headers, body }));
 }
 
-function sheetJob(labelKind: 'serial' | 'bin', ids: string[]): PdfRenderJob {
+function sheetJob(labelKind: LabelKind, ids: string[]): PdfRenderJob {
   return {
     eventId: newId(),
     entityId: ENTITY,
-    target: { kind: 'labels', sheetId: newId(), labelKind, size: '50x25', ids },
+    target: {
+      kind: 'labels',
+      sheetId: newId(),
+      labelKind,
+      size: labelKind === 'package' ? '100x50' : '50x25',
+      ids,
+    },
   };
 }
 
@@ -256,6 +285,31 @@ describe('a sheet of labels through the render route', () => {
 
     await renderPdfJob(sheetJob('bin', [f.archived, f.binA]), renderDeps(worker, newId()));
     expect(state.sheets[1]?.html).not.toContain('R09-S09');
+  });
+
+  it('prints a dispatch’s packages on their own stock, and only for their company', async () => {
+    const job = sheetJob('package', [f.packageA, f.packageB]);
+    await renderPdfJob(job, renderDeps(worker, newId()));
+    const [sheet] = state.sheets;
+    expect(sheet?.size).toBe('100x50');
+    const html = sheet?.html ?? '';
+    for (const text of [
+      `LC-${tag}`,
+      '1 of 2',
+      '2 of 2',
+      `Receiving hub ${tag}`,
+      'Plot 9, Bagru, 303007',
+      `Label hub ${tag}`,
+    ]) {
+      expect(html).toContain(text);
+    }
+    const other = principalFor('system:workers', [OTHER], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+    await expect(
+      renderPdfJob(
+        { ...sheetJob('package', [f.packageA]), entityId: OTHER },
+        renderDeps(other, newId()),
+      ),
+    ).rejects.toMatchObject({ details: { reason: 'label_target_missing' } });
   });
 
   it('refuses, for good, a sheet with nothing the worker may print', async () => {

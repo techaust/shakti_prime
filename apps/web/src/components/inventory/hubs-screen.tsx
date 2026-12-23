@@ -57,8 +57,8 @@ const labelled = (hub: HubDto) => hub.bins.filter((b) => b.kind !== 'transit');
 
 /**
  * `/inventory/hubs` (docs/03-roadmap-appendix/phase3.md §5): the group's hubs and their bins. An
- * Executive (`inventory.stock.adjust` for every company) adds and edits hubs and bins and
- * archives one that holds no stock; everyone else reads them. A stock handler
+ * Executive (`inventory.stock.adjust` for every company, acting for all of them) adds and edits hubs
+ * and bins and archives one that holds no stock; everyone else reads them. A stock handler
  * (`inventory.stock.move` for the company, Q1) prints a hub's bin labels, and a bin's label, a
  * first one or one again with why. A bin's actions are in its row's menu, which fits a phone.
  */
@@ -537,7 +537,7 @@ function HubForm({
       <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" pending={pending}>
           {t('submit')}
@@ -620,7 +620,7 @@ function BinForm({
       <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" pending={pending}>
           {t('submit')}
@@ -671,7 +671,7 @@ function ArchiveForm({
       <FailureMessage failure={failure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
-          {common('cancel')}
+          {common('notNow')}
         </Button>
         <Button type="submit" variant="danger" pending={pending}>
           {t('archiveSubmit')}

@@ -30,6 +30,11 @@ export interface SendBudget {
   alreadyCounted: boolean;
 }
 
+/** The budget with the quality of the company's own number, as Meta last rated it. */
+export interface SendState extends SendBudget {
+  qualityLow: boolean;
+}
+
 export type SendDecision =
   | { kind: 'skip' }
   | { kind: 'refuse'; refusal: MessagingRefusal }
@@ -55,15 +60,17 @@ export const DEFAULT_SEND_RULES = {
  * 2. a number that opted out is refused, but for the one confirmation of its STOP;
  * 3. a free-text message outside the customer's 24-hour window is refused;
  * 4. a template Meta has not approved (or the company never registered) is refused;
- * 5. a business-initiated message (window closed) needs room in the portfolio's budget: a
+ * 5. a marketing template waits while the company's number is rated Low, whatever the window: more
+ *    offers would lower it further; replies and service messages go on;
+ * 6. a business-initiated message (window closed) needs room in the portfolio's budget: a
  *    marketing template waits once the hold share is used, any other is refused at the limit;
- * 6. the output filter (length, links, identity and bank numbers, phones but the company's);
- * 7. at most `messagesPerThreadHour` on a thread in an hour, or it waits and is tried again.
+ * 7. the output filter (length, links, identity and bank numbers, phones but the company's);
+ * 8. at most `messagesPerThreadHour` on a thread in an hour, or it waits and is tried again.
  * Pure: the worker reads the facts and the budget and acts on the answer.
  */
 export function decideSend(
   facts: SendFacts,
-  budget: SendBudget,
+  budget: SendState,
   now: Date,
   rules: SendRules,
 ): SendDecision {
@@ -76,9 +83,12 @@ export function decideSend(
   if (facts.kind !== 'text' && facts.templateStatus !== 'approved') {
     return { kind: 'refuse', refusal: 'template_not_approved' };
   }
+  const marketing = facts.templateCategory === 'marketing';
+  // The confirmation of a STOP (`system`) is no offer, whatever category its template has.
+  if (marketing && facts.kind !== 'system' && budget.qualityLow)
+    return { kind: 'wait', until: 'quality_held' };
   const businessInitiated = !windowOpen;
   if (businessInitiated && !budget.alreadyCounted) {
-    const marketing = facts.templateCategory === 'marketing';
     if (marketing && budget.used >= Math.floor(budget.limit * rules.marketingHoldShare)) {
       return { kind: 'wait', until: 'marketing_held' };
     }

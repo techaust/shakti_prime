@@ -478,6 +478,9 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   // HR3: the platform's month close and the incentive ledger's movements; no person's role holds
   // it (SECURITY §3.3).
   'hr.incentives.process': {},
+  // The platform's writing of approved leave on the visit schedule; no person's role holds it
+  // (SECURITY §3.3).
+  'projects.unavailability.process': {},
 };
 
 /** Agent principal permission sets (docs/07-security.md §3.3), from the contracts the runtime shares. */

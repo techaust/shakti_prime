@@ -692,6 +692,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // return and a leftover, read by the return source's screen.
       'app.customer_item_left(uuid,uuid,uuid)',
       'app.customer_search_ids(text,text,integer)',
+      // The record search's candidates, for people only: ids, by each table's read rule.
+      'app.customer_search_ranked(text,real,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',
       // TC3: whether a dealer's outstanding comes from its ledger in Tally.
@@ -700,12 +702,15 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dial_facts(uuid,uuid)',
       // J10: a pack for the electricity company, the render worker's print loader.
       'app.discom_pack_for_print(uuid)',
+      // What a pack would lack, before it is made, for a person who could open it (phase4.md §8.3).
+      'app.discom_pack_preview(uuid)',
       // J8: a dispatch's DCR serial check for its sheet, for its stock readers and dispatchers.
       'app.dispatch_dcr_problems(uuid)',
       // D2: whether a dispatch needs an e-way bill, never its value (a transfer's is a cost).
       'app.dispatch_needs_eway(uuid)',
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
       'app.dispatch_order_facts(uuid[])',
+      'app.dispatch_search_ids(text,integer,integer)',
       // J7: what the platform's worker reads of a document taken in, between its steps.
       'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.
@@ -736,6 +741,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // HR1: whether an employee's manager is the caller, for the employees policy.
       // J11: the handover kit's print loader of the render worker.
       'app.handover_kit_for_print(uuid)',
+      // What the kit would lack, asked by a person who could open it (phase4.md §9.1).
+      'app.handover_kit_gaps(uuid)',
       'app.hr_manages(uuid)',
       // HR1: a person's own manager's name, for their own page.
       'app.hr_own_manager_name(uuid)',
@@ -752,6 +759,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.ingest_source(text,text)',
       // F3: the deliveries of the caller's own jobs, with what was issued on each.
       'app.job_dispatches(uuid[])',
+      // Where a published vault file of the whole group is kept, signed as its page opens it.
+      'app.knowledge_group_upload(uuid)',
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
@@ -798,9 +807,11 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.project_missing_documents(uuid,text)',
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
+      'app.project_search_ids(text,real,integer)',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',
+      'app.purchase_order_search_ids(text,integer)',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).
@@ -862,10 +873,14 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.target_caller_in_team(uuid,smallint,uuid)',
       'app.target_caller_ok(uuid,smallint,uuid)',
       'app.user_is_active(uuid)',
+      // Whether every company of a person is being viewed, for Team members (ADR 0016).
+      'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
+      // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
+      'app.voice_spend(timestamp with time zone,timestamp with time zone)',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the

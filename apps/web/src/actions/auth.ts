@@ -19,7 +19,7 @@ import { errorKey, toDomainError } from '../auth/errors';
 import { reportUnexpected } from '../log';
 import { finishEnrolment } from '../auth/session-principal';
 import { TURNSTILE_HEADER } from '../auth/turnstile';
-import { safeReturnPath } from '../session-gate';
+import { safeReturnAddress, safeReturnPath } from '../session-gate';
 
 /**
  * State of a form action: a catalogue key under `errors`, or nothing when it succeeded. An
@@ -267,7 +267,8 @@ export async function changePassword(
 
 /**
  * The entity switcher: an entity the user holds a role in, or "All companies". The top bar sends
- * the screen it was on as `returnTo`, so the person stays where they were; only a BOS screen on
+ * the screen it was on as `returnTo`, with the filters that still make sense
+ * (`addressAfterSwitch()`), so the person stays where they were; only a BOS screen on
  * this site is accepted, anything else lands on Home. A failure is answered as a form state, which
  * the switcher shows as a toast, rather than thrown to a masked error screen.
  */
@@ -295,5 +296,5 @@ export async function switchEntity(formData: FormData): Promise<FormState> {
     return failure('switchEntity', e);
   }
   if (!signedIn) redirect('/sign-in');
-  redirect(safeReturnPath(field(formData, 'returnTo') || undefined));
+  redirect(safeReturnAddress(field(formData, 'returnTo') || undefined));
 }
