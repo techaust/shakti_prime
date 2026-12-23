@@ -206,7 +206,9 @@ export function CommandPalette({
             const { activeElement } = document;
             cameFrom.current = activeElement instanceof HTMLElement ? activeElement : null;
           }}
-          onCloseAutoFocus={returnFocusHandler(() => [cameFrom.current], undefined)}
+          onCloseAutoFocus={(event) => {
+            returnFocusHandler(() => [cameFrom.current], undefined)(event);
+          }}
           className={cn(
             'bg-surface text-text border-border-strong shadow-2 fixed top-[12vh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border',
             'data-[state=open]:animate-dialog-in focus:outline-none max-md:top-4',

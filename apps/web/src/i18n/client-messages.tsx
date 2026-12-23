@@ -20,7 +20,14 @@ export function keepMessages(
     const names = keep[place];
     if (typeof value === 'string') kept[key] = value;
     else if (names === undefined) kept[key] = keepMessages(value, keep, `${place}.`);
-    else kept[key] = Object.fromEntries(names.flatMap((n) => (n in value ? [[n, value[n]]] : [])));
+    else {
+      const group: AbstractIntlMessages = {};
+      for (const name of names) {
+        const word = value[name];
+        if (word !== undefined) group[name] = word;
+      }
+      kept[key] = group;
+    }
   }
   return kept;
 }
