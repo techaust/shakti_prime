@@ -8,8 +8,9 @@
 // statement the three queries send, as Accounts of company 1 on app_user and on app_reader, and
 // as the Executive of every company for the summary: the job list (a page, and filtered by
 // engineer), the job sheet (the order, its projects, its entries with their sources, its vouchers
-// and its engineers), and the summary by company, segment and engineer. The Executive's summary is
-// also timed over 20 runs (p50, p95, longest) on both pools against NFR-01's 300 ms. Then each writer's lookup
+// and its engineers), and the summary by company, segment and engineer. The Executive's summaries
+// are also timed over 100 runs each (p50, p95, longest) on both pools against NFR-01's 300 ms, a
+// number of runs whose p95 hardly moves from one reading to the next. Then each writer's lookup
 // inside its trigger, as the table owner runs it: the movement's dispatch and the serial's
 // dispatch. Removes what it made at the end. Local database only (prepareDatabase refuses any
 // other host). Not part of CI.
@@ -296,10 +297,12 @@ async function main(): Promise<void> {
     }
   }
   for (const reader of [false, true]) {
-    const summary = (ctx: RequestContext) => readJobCostSummary(ctx, { ...period, by: 'company' });
-    const label = 'the summary of every company by company (Executive)';
-    await explainQuery(label, exec, reader, summary);
-    await timed(label, exec, reader, summary);
+    for (const by of ['company', 'segment', 'engineer'] as const) {
+      const summary = (ctx: RequestContext) => readJobCostSummary(ctx, { ...period, by });
+      const label = `the summary of every company by ${by} (Executive)`;
+      await explainQuery(label, exec, reader, summary);
+      await timed(label, exec, reader, summary);
+    }
   }
 
   // The writers' lookups, as the table owner runs them inside their triggers.

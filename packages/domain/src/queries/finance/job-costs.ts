@@ -117,8 +117,9 @@ interface RevenueRow {
  * The revenue vouchers of the orders: the sales vouchers and credit notes whose link to the order
  * stands (no later row undoes it), neither tombstoned nor reversed, cancelled or optional in
  * Tally. A receipt is never revenue; a purchase or debit note is not in this table. `r.reverses_id
- * is not null` changes no row: it tells the planner how few links undo another, so it checks who
- * may read those few one by one instead of working out every readable order a second time.
+ * is not null` changes no row, and no time at the volume measured: it is a guard. It tells the
+ * planner how few links undo another, against a plan that works out every readable order a second
+ * time for them.
  */
 async function readRevenueVouchers(
   tx: RequestTx,
@@ -493,8 +494,10 @@ export async function readJobCostSummary(
   const entityIds = input.entityId === undefined ? [...ctx.entityIds] : [input.entityId];
   requireJobCostReader(ctx, entityIds, input.entityId === undefined ? 'all' : 'entity');
   const period = periodOf(input, at);
+  // The segment takes a look at each order's lead and projects, so only its own view asks for it.
+  const segment = input.by === 'segment' ? orderSegmentSql('so') : sql`null::text`;
   const rows = (await ctx.tx.execute(sql`
-    select so.id, so.entity_id, ${orderSegmentSql('so')} as segment,
+    select so.id, so.entity_id, ${segment} as segment,
            b.amount::text as budget_amount, b.uncosted_items, c.*
       from sales_orders so
       left join job_budgets b on b.sales_order_id = so.id and b.entity_id = so.entity_id

@@ -29,11 +29,27 @@ type Table = (typeof TABLES)[number];
 
 /** Whom an order's lead, or a dealer's relationship, belongs to. */
 type Holder = 'me' | 'other' | 'none';
+type Source =
+  | 'lead'
+  /** The order's lead belongs to another company: the lead still says who reads it. */
+  | 'lead_elsewhere'
+  | 'lead_archived'
+  /** The order names a lead that is gone: whoever reads the whole company reads it, no one else. */
+  | 'lead_gone'
+  | 'dealer'
+  /** Someone else's dealer here, and in another company mine (ADR 0008): only what is here counts. */
+  | 'dealer_shared'
+  /** A dealer with no relationship in the order's company, who is mine in another: nobody reads it. */
+  | 'dealer_elsewhere'
+  /** A dealer with no relationship in any company: nobody reads it. */
+  | 'dealer_unlinked';
+/** `owner` and `team` hold the lead, or the dealer's relationship in the order's company. */
 interface Shape {
-  source: 'lead' | 'dealer' | 'dealer_unlinked';
+  source: Source;
   owner: Holder;
   team: Holder;
 }
+const READ_BY_NOBODY: readonly Source[] = ['dealer_elsewhere', 'dealer_unlinked'];
 const HOLDERS: readonly [Holder, Holder][] = [
   ['me', 'me'],
   ['me', 'other'],
@@ -46,9 +62,15 @@ const HOLDERS: readonly [Holder, Holder][] = [
 const SHAPES: readonly Shape[] = [
   ...HOLDERS.map(([owner, team]): Shape => ({ source: 'lead', owner, team })),
   ...HOLDERS.map(([owner, team]): Shape => ({ source: 'dealer', owner, team })),
-  // A dealer's order whose dealer has no relationship in the order's company: nobody reads it.
+  { source: 'lead_elsewhere', owner: 'me', team: 'me' },
+  { source: 'lead_archived', owner: 'me', team: 'me' },
+  { source: 'lead_gone', owner: 'none', team: 'none' },
+  { source: 'dealer_shared', owner: 'other', team: 'other' },
+  { source: 'dealer_elsewhere', owner: 'none', team: 'none' },
   { source: 'dealer_unlinked', owner: 'none', team: 'none' },
 ];
+/** The orders of the shapes above that whoever reads a whole company reads in it. */
+const READABLE_SHAPES = SHAPES.filter((s) => !READ_BY_NOBODY.includes(s.source)).length;
 
 const ID = 'f19a0000-0000-7000-8000-';
 /** The fixture's ids: a company, a shape and a kind of row each have their own. */
@@ -62,6 +84,8 @@ const ME = `${ID}ffff00000001`;
 const OTHER = `${ID}ffff00000002`;
 const myTeam = (entity: number): string => id(entity, 0xfff, 1);
 const otherTeam = (entity: number): string => id(entity, 0xfff, 2);
+/** Another company than the order's, for what a lead or a dealer is there. */
+const elsewhere = (entity: number): number => (entity % ALL_ENTITY_IDS.length) + 1;
 
 async function removeOwn(): Promise<void> {
   const like = `${ID}%`;
@@ -100,19 +124,29 @@ async function writeOwn(): Promise<void> {
           const [order, lead, account] = [id(e, s, ORDER), id(e, s, LEAD), id(e, s, ACCOUNT)];
           const owner = { me: ME, other: OTHER, none: null }[shape.owner];
           const team = { me: myTeam(e), other: otherTeam(e), none: null }[shape.team];
-          const fromLead = shape.source === 'lead';
+          const fromLead = shape.source.startsWith('lead');
           await tx`insert into accounts (id, type, name, created_by)
             values (${account}, ${fromLead ? 'farm' : 'dealer'}, ${`FR ${e.toString()}/${s.toString()}`}, ${ME})`;
-          if (shape.source === 'dealer') {
+          if (shape.source === 'dealer' || shape.source === 'dealer_shared') {
             await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
               values (${id(e, s, 4)}, ${account}, ${e}, ${owner}, ${team}, ${ME})`;
+          }
+          if (shape.source === 'dealer_shared' || shape.source === 'dealer_elsewhere') {
+            // Mine there by owner and by the team I act in here, so either would show if it counted.
+            await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
+              values (${id(e, s, 7)}, ${account}, ${elsewhere(e)}, ${ME}, ${myTeam(e)}, ${ME})`;
           }
           if (fromLead) {
             // The customer's relationship is someone else's: a lead's order goes by its lead.
             await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
               values (${id(e, s, 4)}, ${account}, ${e}, ${OTHER}, ${otherTeam(e)}, ${ME})`;
-            await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, team_id, created_by)
-              values (${lead}, ${e}, ${account}, ${stage.pipeline_id}, ${stage.id}, ${owner}, ${team}, ${ME})`;
+            if (shape.source !== 'lead_gone') {
+              await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id, team_id,
+                  archived_at, created_by)
+                values (${lead}, ${shape.source === 'lead_elsewhere' ? elsewhere(e) : e}, ${account},
+                  ${stage.pipeline_id}, ${stage.id}, ${owner}, ${team},
+                  ${shape.source === 'lead_archived' ? new Date() : null}, ${ME})`;
+            }
           }
           await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
               account_type, tier_id, place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by,
@@ -195,7 +229,7 @@ function ownReadable(who: Principal, entity: number): string[] {
     const owned = shape.owner === 'me' && who.id === ME;
     const teams = shape.team === 'me' && who.teamId === myTeam(entity);
     const reads =
-      shape.source !== 'dealer_unlinked' &&
+      !READ_BY_NOBODY.includes(shape.source) &&
       (holds('entity') || (holds('team') && teams) || (holds('own') && owned));
     return reads ? [id(entity, s, ORDER)] : [];
   });
@@ -240,10 +274,12 @@ describe('the money of an order shows exactly where app.order_finance_readable()
       const { shown } = await withRequestContext(who, {}, observe);
       return shown.payments.filter((p) => p.startsWith(ID)).length;
     };
-    // Of the seven holders of a lead and of a dealer: all, the five of mine or my team, my three.
-    expect(await seen('accounts')).toBe(14);
-    expect(await seen('sales_team_lead')).toBe(10);
-    expect(await seen('tele_caller_lc')).toBe(6);
+    // Of the seven holders of a lead and of a dealer: all, the five of mine or my team, my three;
+    // and my leads of another company and archived, to all three. The company alone reads the order
+    // whose lead is gone and the shared dealer's, whom someone else holds here.
+    expect(await seen('accounts')).toBe(14 + 4);
+    expect(await seen('sales_team_lead')).toBe(10 + 2);
+    expect(await seen('tele_caller_lc')).toBe(6 + 2);
     expect(await seen('store_manager')).toBe(0);
   });
 
@@ -379,7 +415,7 @@ describe('it fails closed', () => {
         },
         { reader },
       );
-      expect(Math.min(...before)).toBeGreaterThanOrEqual(14 * ALL_ENTITY_IDS.length);
+      expect(Math.min(...before)).toBeGreaterThanOrEqual(READABLE_SHAPES * ALL_ENTITY_IDS.length);
       expect(after).toEqual([0, 0, 0, 0, 0]);
     }
   });

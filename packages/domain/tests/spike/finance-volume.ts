@@ -13,7 +13,7 @@ type Tx = Parameters<Parameters<Parameters<typeof asMigrator>[0]>[0]['begin']>[1
   : never;
 
 /** Runs of a timed read; the first statement plans printed before it are its warm-up. */
-export const RUNS = 20;
+export const RUNS = 100;
 
 /** Lead Converters of a company, five a team, whom the made-up leads and dealers belong to. */
 export async function seedOwners(entityId: number, teams: number): Promise<Principal[]> {

@@ -8,10 +8,11 @@
 // review queue beside 60,000 linked ones. First it times FN6's pure roll-up over 1,000 generated
 // jobs; then it prints `EXPLAIN (ANALYZE, BUFFERS)` of every statement of the ageing view
 // (`readAgeing`) as Accounts of company 1 and as the Executive, on app_user and on app_reader, and
-// on app_reader as a Sales Lead (their team's) and a Lead Converter (their own), of one order's
-// milestones as Accounts (a set worked out for a statement must not slow the read of one order),
+// on app_reader as a Sales Lead (their team's) and a Lead Converter (their own), of a Sales Lead's
+// first 20 milestones and of one order's milestones as Accounts (a set worked out for a statement
+// must not slow a short page or the read of one order),
 // and of the review queue's first page (`listReconQueue`) as Accounts on both pools, with each
-// read's times over 20 runs (p50, p95, longest) against NFR-01's 300 ms,
+// read's times over 100 runs (p50, p95, longest) against NFR-01's 300 ms,
 // and last the plan of the Phase 5 alert's count (`app.finance_alert_counts()`). Removes what it
 // made at the end. Local database only (prepareDatabase refuses any other host). Not part of CI.
 import type { Principal } from '@shakti/contracts';
@@ -213,6 +214,12 @@ async function main(): Promise<void> {
       await timed(`the ageing view as ${name}`, who, reader, (ctx) =>
         readAgeing(ctx, { entityId: 1 }),
       );
+    }
+    if (reader) {
+      const shortPage = (ctx: Parameters<typeof readAgeing>[0]) =>
+        ctx.tx.execute(sql`select id, state from payment_milestones order by id limit 20`);
+      await explainQuery('the first 20 milestones as a Sales Lead', lead, reader, shortPage);
+      await timed('the first 20 milestones as a Sales Lead', lead, reader, shortPage);
     }
     const orderMilestones = (ctx: Parameters<typeof readAgeing>[0]) =>
       ctx.tx.execute(sql`select id, state from payment_milestones
