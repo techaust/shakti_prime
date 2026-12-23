@@ -979,12 +979,13 @@ test.describe('changes nobody has saved, as an Executive', () => {
 
     const search = await hydrated(page.getByRole('button', { name: /^Search or go to/ }));
     await search.click();
-    await expect(page.getByRole('combobox')).toBeFocused();
+    const palette = page.getByRole('dialog', { name: 'Search or go to a page' });
+    await expect(palette.getByRole('combobox')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(search).toBeFocused();
     await search.click();
-    await page.getByRole('combobox').fill('payments due');
-    await page.getByRole('option', { name: 'Payments due' }).click();
+    await palette.getByRole('combobox').fill('payments due');
+    await palette.getByRole('option', { name: 'Payments due' }).click();
     await keep(search);
 
     // On a phone the menu's sheet closes for the question, and the focus goes to what opened it.
