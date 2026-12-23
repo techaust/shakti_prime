@@ -1,12 +1,12 @@
 seat: 3
 max_agents: 2
-updated: 23-12-2026 12:43 UTC
+updated: 23-12-2026 12:56 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 653
-role: review
-branch: review/fu-close-out-ci-3
+lane: 665
+role: fix
+branch: fix/fu-close-out-ci
 run_file: docs/runs/phase7/fu-close-out-ci.md
 wait_for: none
-done_when: review: fu-close-out-ci-3 done
-note: Short, the check of lane 632's fixes of both reviews (seat 4's and seat 10's are in the run file): the five ways of seat 4 tried again on the definitions as they stand, the keys of a package.json before and after the label, an ordinary pull request and a Dependabot group; then the one paragraph of docs/09-testing.md on Merge on green, which the lead joined with the queue's by hand: does it say what the workflow does, both sides' figures in it. Verdict: may the owner's label be asked for. Never push to fix/fu-close-out-ci.
+done_when: report: fu-close-out-ci ready
+note: Short, and the last push before the owner's label. Copy your check in from review/fu-close-out-ci-3. Then your findings 1 (parts.ts, and whatever else the Playwright config imports, found by reading its imports in a test, so that a new import fails until it is named), 3 and 4, each with its look seen to fail. Finding 2 is a slice of its own. The branch holds the queue's pull request 454; take main in if it has merged by then. The two test files, typecheck of web, ESLint and Prettier; one push, then nothing more on this branch.
