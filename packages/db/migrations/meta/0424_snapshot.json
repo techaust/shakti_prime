@@ -1,6 +1,6 @@
 {
-  "id": "0df912af-2cb4-43e0-a6ce-c8e23f1ac732",
-  "prevId": "acbc86a8-7271-449e-9224-9fea87a2cea3",
+  "id": "c89facb0-c57b-4733-8af8-ada4da916cbd",
+  "prevId": "41fe366c-fd45-45cc-84a9-2e6803aaeb60",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -30204,6 +30204,12 @@
           "notNull": true,
           "default": "now()"
         },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "subtotal": {
           "name": "subtotal",
           "type": "numeric(14, 2)",
@@ -30370,6 +30376,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "quotes_entity_sent_idx": {
+          "name": "quotes_entity_sent_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sent_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"quotes\".\"sent_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

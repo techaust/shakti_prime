@@ -1,16 +1,12 @@
-import {
-  ConfirmSalesOrderDto,
-  DomainError,
-  SalesOrderRefInput,
-  type AccountType,
-} from '@shakti/contracts';
+import { ConfirmSalesOrderDto, SalesOrderRefInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { readSalesOrder, salesOrderRecordOf } from '../../queries/sales/order-dto';
-import { accrueCommission, numericMoney } from '../../sales/commission-accrual';
-import { creditCheck, type CreditFacts } from '../../sales/credit-check';
+import { accrueCommission } from '../../sales/commission-accrual';
+import { creditCheck } from '../../sales/credit-check';
+import { creditFactsOf } from '../../sales/credit-facts';
 import { ORDER_AUDIT_FIELDS } from '../../sales/save-order';
 import { transition } from '../../state-machines/define-machine';
 import { reservationMachine } from '../../state-machines/machines/reservation';
@@ -21,58 +17,14 @@ import { winOpportunity } from '../crm/win-opportunity';
 import { lockSalesOrder, writeSalesOrder, type SalesOrderRow } from './order-shared';
 
 /**
- * The credit facts of the order's customer in the order's company (SAL-07): for a dealer, the
- * newest terms, the newest outstanding entry and the confirmed unpaid orders since that entry's
- * date (`app.dealer_credit_position()`, which reads every order of the dealer, not only those the
- * caller reads); a customer who is not a dealer is never checked.
+ * Two confirmations of one dealer's orders in one company queue here, so the second reads the
+ * first's order as confirmed: the lock is held to the end of the transaction.
  */
-async function creditFactsOf(
-  ctx: CommandContext,
-  row: SalesOrderRow,
-  accountType: AccountType,
-): Promise<CreditFacts> {
-  const facts: CreditFacts = {
-    accountType,
-    creditLimit: null,
-    creditDays: null,
-    outstanding: '0.00',
-    confirmedUnpaid: '0.00',
-    orderValue: row.grandTotal,
-    oldestUnpaidInvoiceDate: null,
-    oldestUnpaidInvoiceNo: null,
-  };
-  if (accountType !== 'dealer') return facts;
-  // Two confirmations of one dealer's orders in one company queue here, so the second reads the
-  // first's order as confirmed: the lock is held to the end of the transaction.
+async function lockDealerCredit(ctx: CommandContext, row: SalesOrderRow): Promise<void> {
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock(
           pg_catalog.hashtextextended('dealer-credit:' || ${row.entityId}::text || ':' || ${row.accountId}::text, 0))`,
   );
-  const [position] = (await ctx.tx.execute(
-    sql`select credit_limit::numeric(14, 2)::text as "creditLimit", credit_days as "creditDays",
-               outstanding::numeric(14, 2)::text as "outstanding",
-               oldest_unpaid_invoice_date::text as "oldestUnpaidInvoiceDate",
-               oldest_unpaid_invoice_no as "oldestUnpaidInvoiceNo",
-               confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid"
-          from app.dealer_credit_position(${row.entityId}::smallint, ${row.accountId}::uuid, ${row.id}::uuid)`,
-  )) as unknown as {
-    creditLimit: string | null;
-    creditDays: number | null;
-    outstanding: string;
-    oldestUnpaidInvoiceDate: string | null;
-    oldestUnpaidInvoiceNo: string | null;
-    confirmedUnpaid: string;
-  }[];
-  if (!position) throw new DomainError('internal', 'the dealer credit position answered nothing');
-  return {
-    ...facts,
-    creditLimit: numericMoney(position.creditLimit),
-    creditDays: position.creditDays,
-    outstanding: numericMoney(position.outstanding) ?? '0.00',
-    confirmedUnpaid: numericMoney(position.confirmedUnpaid) ?? '0.00',
-    oldestUnpaidInvoiceDate: position.oldestUnpaidInvoiceDate,
-    oldestUnpaidInvoiceNo: position.oldestUnpaidInvoiceNo,
-  };
 }
 
 /**
@@ -115,7 +67,8 @@ export const confirmSalesOrder = defineCommand({
   auditFields: [...ORDER_AUDIT_FIELDS, 'commissionBasis', 'commissionAmount'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
-    const credit = await creditFactsOf(ctx, row, accountType);
+    if (accountType === 'dealer') await lockDealerCredit(ctx, row);
+    const credit = await creditFactsOf(ctx.tx, row, accountType);
     const record = { ...salesOrderRecordOf(row, accountType), credit };
     const actor = { kind: 'principal' as const, principal: ctx.principal };
     const check = creditCheck(credit, record.creditRelease, ctx.now);
