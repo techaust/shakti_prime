@@ -2,19 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { HISTORY_MOVE } from './history-first';
 import type { LeaveQuestion } from './leave-question';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
-
-/** Sent to every guard for each Back or Forward; preventing it keeps the press from the router. */
-const HISTORY_MOVE = 'historymove';
-
-/** What the script of `history-first.ts` calls, before the router hears the press. */
-function askGuards(event: PopStateEvent) {
-  if (!window.dispatchEvent(new Event(HISTORY_MOVE, { cancelable: true }))) {
-    event.stopImmediatePropagation();
-  }
-}
 
 /** The part of the browser's Navigation API this uses; an older browser has no `navigation`. */
 interface BrowserNavigation {
@@ -68,7 +59,6 @@ export function useLeaveGuard(unsaved: boolean): {
       givenUp: false,
     };
     unsavedParts.add(part);
-    window.leaveGuard = askGuards;
 
     const { navigation } = window as { navigation?: BrowserNavigation };
     const place = () => navigation?.currentEntry?.index ?? 0;
