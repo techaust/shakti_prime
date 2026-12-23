@@ -239,6 +239,6 @@ Every read is tested for each role that holds its right, for one that does not, 
 
 **Checks so far** (final tree): typecheck of six workspaces, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`, `pnpm db:generate` (no change) and `db:docs`: pass. Unit tests: contracts 382, db 240, domain 4,426, web 2,768 passed and 1 skipped. `pnpm build` and `js-budget`: every page inside its budget (137). `check-doc-links.py`: one orphan, `vs-kit.md`, not of this slice. Journeys on this used database, light and phone, without comparing pictures: 154 passed, 2 failed, both "a qualified lead with no Lead Converter in its company": the suites left 12 active converters in that company, so the lead goes to one of them.
 
-**Not run yet:** the whole `pnpm test:security` and that journey. Each needs an empty database.
+**`pnpm test:security` on the empty database, with `main` (#472) in:** db 3,847 passed; domain 3,160 passed and 1 failed; web was not reached, and run alone afterwards passed 831 with 3 skipped. The failure was a test of this slice, not the read: the calling team names 200 people at most, by name (as on `main`), the suites before it leave over 500 callers in the four companies, and the test's caller came last in the alphabet. The test's people now come first by name. **Still to run:** the whole suite once more, then the journeys `handover` and `leads`, each on an empty database.
 
 ## Review
