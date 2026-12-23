@@ -578,7 +578,7 @@ test('a question takes the one thing it needs, and says all that is missing at o
   const first = await said.first().elementHandle();
   await weight.press('Enter');
   await expect(said).toHaveText(['Write the weight first.', 'Write the reason first.']);
-  expect(await first?.evaluate((el) => el.isConnected)).toBe(false);
+  expect(await first.evaluate((el) => el.isConnected)).toBe(false);
   await weight.fill('42');
   await expect(question.getByText('Write the weight first.')).toBeHidden();
   await weight.press('Enter');

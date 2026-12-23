@@ -146,9 +146,7 @@ async function LimitsAndFolds({ panel }: { panel: string }) {
  * state and in the four themes. They have a view beside the other parts because one page of all of
  * them is longer on a phone than a browser can picture.
  */
-export async function MoreView({
-  ...asked
-}: {
+export async function MoreView(asked: {
   /** As the address has them, which may be anything. */
   reply: string | undefined;
   sort: string | undefined;
