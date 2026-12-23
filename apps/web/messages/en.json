@@ -9029,7 +9029,8 @@
       "deleteForGood": "Delete for good",
       "keepIt": "Keep it",
       "question": "Delete this conversation and all its answers?",
-      "done": "Conversation deleted."
+      "done": "Conversation deleted.",
+      "doneNamed": "The conversation “{title}” is deleted."
     }
   },
   "whatsappTemplates": {
