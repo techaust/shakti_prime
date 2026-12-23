@@ -60,8 +60,9 @@ describe('attendance', () => {
     expect(CheckInRequest.safeParse(office).success).toBe(true);
   });
 
-  it('needs a position and a selfie', () => {
-    expect(CheckInRequest.safeParse({ ...checkIn, geo: undefined }).success).toBe(false);
+  it('needs a selfie, and takes a check-in with a whole position or none', () => {
+    expect(CheckInRequest.safeParse({ ...checkIn, geo: undefined }).success).toBe(true);
+    expect(CheckInRequest.safeParse({ ...checkIn, geo: { lat: 26.6 } }).success).toBe(false);
     expect(CheckInRequest.safeParse({ ...checkIn, selfieFileId: undefined }).success).toBe(false);
   });
 });

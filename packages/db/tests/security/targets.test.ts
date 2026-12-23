@@ -6,6 +6,7 @@ import { tierId } from '../../seeds/price-tiers';
 import {
   asMigrator,
   asPrincipal,
+  asReporter,
   closeDb,
   createTestTeam,
   createTestUser,
@@ -461,16 +462,13 @@ describe('app.target_actuals()', () => {
   });
 
   it('is not callable by the reporting role', async () => {
-    const message = await failure(
-      asMigrator(async (m) => {
-        await m`set role readonly_reporter`;
-        try {
-          await m`select * from app.target_actuals(1::smallint, now(), now(), '{}'::uuid[])`;
-        } finally {
-          await m`reset role`;
-        }
-      }),
-    );
-    expect(message).toMatch(/permission denied/);
+    await asReporter(async (reporter) => {
+      // The control: the role reads and calls a function it may execute.
+      expect(await reporter`select app.user_id() as id`).toEqual([{ id: null }]);
+      const message = await failure(
+        reporter`select * from app.target_actuals(1::smallint, now(), now(), '{}'::uuid[])`,
+      );
+      expect(message).toBe('permission denied for function target_actuals');
+    });
   });
 });

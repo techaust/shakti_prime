@@ -1,5 +1,3 @@
-import type { SyncOutcome } from './engine';
-
 /**
  * When the app syncs (docs/03-roadmap-appendix/phase4.md §7.4): on start, when the app comes back
  * to the screen, every 5 minutes while it is open, and every 30 seconds while the last try found
@@ -14,19 +12,26 @@ import type { SyncOutcome } from './engine';
 export const SYNC_EVERY_MS = 5 * 60 * 1000;
 export const OFFLINE_RETRY_MS = 30 * 1000;
 
+/** What a run came to, as the loop reads it (a sync's outcome, or a sign-out's on its way). */
+export type LoopOutcome =
+  | { kind: 'done' }
+  | { kind: 'offline' }
+  | { kind: 'refused'; reason: string; retryAfterMs?: number }
+  | { kind: 'busy' };
+
 export interface LoopDeps {
   /** Calls `listener` whenever the app comes to the foreground; answers how to stop. */
   onForeground(listener: () => void): () => void;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
   /** Each sync's outcome, for the session's update gate and sign-out. */
-  onOutcome?: (outcome: SyncOutcome) => void;
+  onOutcome?: (outcome: LoopOutcome) => void;
   /** Whether a refusal ends the session (`endsSession` of `auth/session.ts`): the loop stops. */
   endsSession(reason: string): boolean;
 }
 
 export function startSyncLoop(
-  engine: { syncOnce(): Promise<SyncOutcome> },
+  engine: { syncOnce(): Promise<LoopOutcome> },
   deps: LoopDeps,
 ): () => void {
   const setTimer =
@@ -52,7 +57,7 @@ export function startSyncLoop(
 
   async function run(): Promise<void> {
     if (stopped) return;
-    let outcome: SyncOutcome;
+    let outcome: LoopOutcome;
     try {
       outcome = await engine.syncOnce();
     } catch {

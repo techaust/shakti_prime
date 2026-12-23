@@ -23,9 +23,9 @@ function PrintFrame({
   scale: number;
 }) {
   return (
-    <figure className="flex flex-col gap-2">
+    <figure className="flex max-w-full flex-col gap-2">
       <div
-        className="border-border-strong shadow-1 overflow-hidden rounded-sm border"
+        className="border-border-strong shadow-1 max-w-full overflow-hidden rounded-sm border"
         style={{ width: size.width * scale, height: size.height * scale }}
       >
         <iframe
@@ -38,7 +38,7 @@ function PrintFrame({
           style={{ width: size.width, height: size.height, transform: `scale(${String(scale)})` }}
         />
       </div>
-      <figcaption className="text-text-muted text-xs">{title}</figcaption>
+      <figcaption className="text-text-muted text-caption">{title}</figcaption>
     </figure>
   );
 }
@@ -66,7 +66,7 @@ export function PrintPreview({
         <h2 id="design-print" className="text-h2 tracking-[-0.01em]">
           {copy.print}
         </h2>
-        <p className="text-text-muted text-sm">{copy.printIntro}</p>
+        <p className="text-text-muted text-body">{copy.printIntro}</p>
       </div>
       <div className="flex flex-wrap items-start gap-6">
         <PrintFrame title={copy.printQuote} srcDoc={quoteHtml} size={A4} scale={0.38} />

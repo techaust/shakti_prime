@@ -180,17 +180,25 @@ function escapeForPattern(word: string): string {
   return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Whether a ledger's name holds one of the words, each as a whole word, in any case. */
-export function isGstLedger(
-  ledgerName: string,
-  words: readonly string[] = WORKSHOP_DEFAULTS.finance.gstLedgerWords,
-): boolean {
-  if (words.length === 0) return false;
-  const pattern = new RegExp(
+/** A name that holds one of the words, each as a whole word, in any case. */
+function wholeWords(words: readonly string[]): RegExp {
+  return new RegExp(
     `(^|[^\\p{L}\\p{N}])(${words.map(escapeForPattern).join('|')})(?=$|[^\\p{L}\\p{N}])`,
     'iu',
   );
-  return pattern.test(ledgerName);
+}
+
+const GST_LEDGER_WORDS = WORKSHOP_DEFAULTS.finance.gstLedgerWords;
+/** Built once: the job-cost summary tests every ledger entry of a period's vouchers against it. */
+const GST_LEDGER = wholeWords(GST_LEDGER_WORDS);
+
+/** Whether a ledger's name holds one of the words, each as a whole word, in any case. */
+export function isGstLedger(
+  ledgerName: string,
+  words: readonly string[] = GST_LEDGER_WORDS,
+): boolean {
+  if (words.length === 0) return false;
+  return (words === GST_LEDGER_WORDS ? GST_LEDGER : wholeWords(words)).test(ledgerName);
 }
 
 /**
@@ -201,7 +209,7 @@ export function isGstLedger(
  */
 export function voucherTaxableValue(
   voucher: VoucherForTaxableValue,
-  words: readonly string[] = WORKSHOP_DEFAULTS.finance.gstLedgerWords,
+  words: readonly string[] = GST_LEDGER_WORDS,
 ): bigint {
   let gst = 0n;
   for (const entry of voucher.ledgerEntries) {

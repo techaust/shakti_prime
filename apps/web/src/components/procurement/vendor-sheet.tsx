@@ -548,7 +548,7 @@ function ArchiveVendorDialog({
         <FailureMessage failure={failure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
-            {common('cancel')}
+            {common('notNow')}
           </Button>
           <Button
             variant="danger"
@@ -597,7 +597,7 @@ function WithdrawQuoteDialog({
         <FailureMessage failure={failure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
-            {common('cancel')}
+            {common('notNow')}
           </Button>
           <Button
             variant="danger"

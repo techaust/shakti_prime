@@ -472,6 +472,8 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       brand_name: 'a company’s name',
       gstin: 'a company’s GSTIN',
       pin: 'a company’s address',
+      phone: 'a company’s own phone number',
+      email: 'a company’s own email address',
     },
   },
   { table: 'entity_channels', holds: 'a company’s own phone numbers and channels' },
@@ -698,7 +700,14 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       out('no_personal_value'),
       'its recording and transcript files are erased',
     ),
-    checked: { transcript_file_id: 'the transcript file, which follows its purpose' },
+    checked: {
+      transcript_file_id: 'the transcript file, which follows its purpose',
+      transcript_failure: 'a code: why the recording has no transcript, never its words',
+      transcript_failed_at: 'when the transcription failed',
+      transcript_requested_at: 'when a transcript was asked for again, never by whom',
+      summary_claim_id: 'the summary run holding the call for a moment, no person',
+      summary_claimed_until: 'when that hold ends by itself',
+    },
   },
   { table: 'pump_curves', holds: STOCK },
   { table: 'purchase_orders', holds: STOCK },
@@ -996,10 +1005,19 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     customer: kept('consents', 'consent_proof', out('no_personal_value')),
   },
   { purpose: 'call_recording', customer: erased('files', 'rows', out('no_personal_value')) },
+  // Read with the chat, a voice note among them, which the person's copy holds as they sent it. A
+  // voice note goes sooner than the rest, when a call recording would (docs/05-database.md §7); a
+  // video is not kept while `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off.
   { purpose: 'whatsapp_media', customer: erased('files', 'rows', part('media')) },
   { purpose: 'call_transcript', customer: erased('files', 'rows', out('no_personal_value')) },
   { purpose: 'vendor_quote', holds: 'a supplier’s quote (cost data)' },
-  { purpose: 'label_sheet', holds: 'a sheet of product labels' },
+  {
+    purpose: 'label_sheet',
+    // A package's label names the customer and the place, as the challan it travels with does.
+    customer: kept('dispatches', 'tax_records', out('no_personal_value'), {
+      note: 'only a dispatch’s package labels name anyone; never the sheet',
+    }),
+  },
   { purpose: 'purchase_order_pdf', holds: 'a purchase order to a supplier (cost data)' },
   {
     purpose: 'proforma_pdf',

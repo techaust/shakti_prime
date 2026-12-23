@@ -4,12 +4,17 @@ import type { KnowledgeFileDetailDto } from '@shakti/contracts';
 import { Button, Field, StatusBadge, Textarea, type StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import { openFile } from '../../actions/files';
-import { correctKnowledgeTranscript, recheckKnowledgeFile } from '../../actions/knowledge';
+import {
+  correctKnowledgeTranscript,
+  openKnowledgeFile,
+  playKnowledgeRecording,
+  recheckKnowledgeFile,
+} from '../../actions/knowledge';
+import { useOpenFile } from '../files/use-open-file';
 import { settle } from '../screens/settle';
 import { formatDate } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { useCommand, useQuery } from '../screens/use-command';
 
 /** How often the file is read again while it is being transcribed and read. */
 const REFRESH_MS = 4_000;
@@ -54,6 +59,7 @@ export function KnowledgeFileScreen({
   entityId,
   canCorrect,
   audioUrl,
+  audioArchived = false,
 }: {
   initial: KnowledgeFileDetailDto;
   /** The company's name; undefined for a file of every company. */
@@ -63,6 +69,8 @@ export function KnowledgeFileScreen({
   canCorrect: boolean;
   /** The recording's short-lived address; undefined when it cannot be played here. */
   audioUrl?: string;
+  /** Whether that is because it is archived and kept under a company outside the request. */
+  audioArchived?: boolean;
 }) {
   const t = useTranslations('knowledge');
   const errors = useTranslations('errors');
@@ -70,6 +78,11 @@ export function KnowledgeFileScreen({
   const read = useQuery<KnowledgeFileDetailDto>();
   const reload = read.load;
   const waiting = file.state === 'waiting';
+  // As the server answers (`openVaultFile()`): an archived file's contents, a recording's player and
+  // transcript included, are only for who may add files; an upload its checks refused does not open.
+  const readable = file.state !== 'archived' || canCorrect;
+  const opens =
+    readable && file.sourceType !== 'audio' && file.errorReason !== 'knowledge_file_rejected';
 
   // The player's address lapses after 15 minutes: it is signed again when the player fails on it,
   // or when the page reads the file and the address is getting old, and resumes where it was. A
@@ -89,10 +102,10 @@ export function KnowledgeFileScreen({
     if (Date.now() - signedAt.current < RESIGN_MIN_MS) return;
     signedAt.current = Date.now();
     resumeAt.current = player.current?.currentTime;
-    void settle(() => openFile(file.fileId)).then((result) => {
+    void settle(() => playKnowledgeRecording(file.id)).then((result) => {
       if (result.ok) setPlayUrl(result.data.url);
     });
-  }, [file.fileId]);
+  }, [file.id]);
 
   const onPlayerError = useCallback(() => {
     if (signedAgainForFailure.current || Date.now() - signedAt.current < RESIGN_MIN_MS) {
@@ -153,9 +166,10 @@ export function KnowledgeFileScreen({
           </div>
         </dl>
         {file.errorReason === null ? null : <p className="text-sm">{errors(file.errorReason)}</p>}
+        {opens ? <VaultFileOpener file={file} /> : null}
         <FailureMessage failure={read.failure} />
       </section>
-      {file.sourceType === 'audio' ? (
+      {file.sourceType === 'audio' && readable ? (
         <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <section
             aria-labelledby="knowledge-file-recording"
@@ -165,9 +179,11 @@ export function KnowledgeFileScreen({
               {t('file.recording')}
             </h2>
             {playUrl === undefined ? (
-              <p className="text-text-muted text-sm">{t('file.cannotPlay')}</p>
+              <p className="text-text-muted text-sm">
+                {audioArchived ? errors('knowledge_file_archived') : t('file.cannotPlay')}
+              </p>
             ) : unplayable ? (
-              <RecordingDownload fileId={file.fileId} />
+              <RecordingDownload id={file.id} />
             ) : (
               // A spoken recording has no captions; its transcript beside it is its text
               // alternative (WCAG 1.2.1), named to the player by `aria-describedby`.
@@ -306,10 +322,9 @@ function TranscriptPanel({
 }
 
 /** A recording this browser cannot play: said, with a download to play it on the device. */
-function RecordingDownload({ fileId }: { fileId: string }) {
+function RecordingDownload({ id }: { id: string }) {
   const t = useTranslations('knowledge');
-  const [opening, setOpening] = useState(false);
-  const [failure, setFailure] = useState<CommandFailure | undefined>();
+  const { save, opening, failure } = useOpenFile(openKnowledgeFile);
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-text-muted text-sm" role="status">
@@ -320,23 +335,36 @@ function RecordingDownload({ fileId }: { fileId: string }) {
         size="sm"
         pending={opening}
         onClick={() => {
-          setOpening(true);
-          void settle(() => openFile(fileId, true)).then((result) => {
-            setOpening(false);
-            if (result.ok) {
-              setFailure(undefined);
-              window.location.assign(result.data.url);
-              return;
-            }
-            setFailure((previous) => ({
-              error: result.error,
-              reference: result.reference,
-              attempt: (previous?.attempt ?? 0) + 1,
-            }));
-          });
+          save(id);
         }}
       >
         {t('file.downloadRecording')}
+      </Button>
+      <FailureMessage failure={failure} />
+    </div>
+  );
+}
+
+/**
+ * The file itself: a PDF or a photo opens in a new tab, and a Word document or a workbook, which a
+ * browser cannot show, is downloaded.
+ */
+function VaultFileOpener({ file }: { file: KnowledgeFileDetailDto }) {
+  const t = useTranslations('knowledge');
+  const { open, save, opening, failure } = useOpenFile(openKnowledgeFile);
+  const shown = file.sourceType === 'pdf' || file.sourceType === 'photo';
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button
+        variant="secondary"
+        size="sm"
+        pending={opening}
+        onClick={() => {
+          if (shown) open(file.id);
+          else save(file.id);
+        }}
+      >
+        {shown ? t('file.open') : t('file.download')}
       </Button>
       <FailureMessage failure={failure} />
     </div>

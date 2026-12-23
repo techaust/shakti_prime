@@ -1,6 +1,7 @@
 import {
   ListSessionsInput,
   ListUsersInput,
+  SESSION_ABSOLUTE_SECONDS,
   SessionListDto,
   StaffRoleKeySchema,
   ThemeSchema,
@@ -21,6 +22,7 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
+import { canChangeAccess } from './user-dto';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -52,7 +54,7 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
   });
 
   const rows = await ctx.tx
-    .select({ user: u, sortValue: sortText(order) })
+    .select({ user: u, sortValue: sortText(order), canChangeAccess })
     .from(u)
     .where(
       and(
@@ -62,13 +64,14 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
             .from(uer)
             .where(and(eq(uer.userId, u.id), inArray(uer.entityId, [...ctx.entityIds]))),
         ),
+        input.userId === undefined ? undefined : eq(u.id, input.userId),
         afterCursor(order, input.cursor),
       ),
     )
     .orderBy(...orderTerms(order))
     .limit(input.limit + 1);
 
-  const page = rows.map((r) => r.user).slice(0, input.limit);
+  const page = rows.slice(0, input.limit);
   const roles =
     page.length === 0
       ? []
@@ -84,13 +87,13 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
           .where(
             inArray(
               uer.userId,
-              page.map((r) => r.id),
+              page.map((r) => r.user.id),
             ),
           )
           .orderBy(asc(uer.entityId));
   const last = rows.slice(0, input.limit).at(-1);
   return UserPageDto.parse({
-    items: page.map((user) =>
+    items: page.map(({ user, canChangeAccess }) =>
       UserDto.parse({
         id: user.id,
         email: user.email,
@@ -107,6 +110,7 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
             roleKey: StaffRoleKeySchema.parse(r.roleKey),
             teamId: r.teamId,
           })),
+        canChangeAccess,
         updatedAt: user.updatedAt.toISOString(),
       }),
     ),
@@ -121,10 +125,13 @@ export async function listUsers(ctx: AdminContext, rawInput: unknown): Promise<U
 /**
  * One person's sign-ins, newest first, for Admin › Team members, so an Executive can end one
  * (`admin.session.revoke`). The token column is never selected; `app_user` has no grant on it.
+ * A sign-in ends 12 hours after it began whatever its use (SR1-M1), so its end is the earlier of
+ * the idle limit and that; one past it that no request has ended yet reads as ended by it.
  */
 export async function listUserSessions(
   ctx: AdminContext,
   rawInput: unknown,
+  now: Date = new Date(),
 ): Promise<SessionListDto> {
   const input = parseQueryInput(ListSessionsInput, rawInput, 'admin.sessions.list');
   checkPermission(ctx.principal, 'admin.users.write', 'all');
@@ -146,12 +153,19 @@ export async function listUserSessions(
     .orderBy(desc(s.createdAt), desc(s.id))
     .limit(50);
   return SessionListDto.parse(
-    rows.map((r) => ({
-      ...r,
-      createdAt: r.createdAt.toISOString(),
-      lastSeenAt: r.lastSeenAt?.toISOString() ?? null,
-      expiresAt: r.expiresAt.toISOString(),
-      revokedAt: r.revokedAt?.toISOString() ?? null,
-    })),
+    rows.map((r) => {
+      const absoluteEnd = new Date(r.createdAt.getTime() + SESSION_ABSOLUTE_SECONDS * 1000);
+      const endsAbsolute = absoluteEnd.getTime() < r.expiresAt.getTime();
+      return {
+        ...r,
+        createdAt: r.createdAt.toISOString(),
+        lastSeenAt: r.lastSeenAt?.toISOString() ?? null,
+        expiresAt: (endsAbsolute ? absoluteEnd : r.expiresAt).toISOString(),
+        revokedAt: r.revokedAt?.toISOString() ?? null,
+        revokedReason:
+          r.revokedReason ??
+          (endsAbsolute && absoluteEnd.getTime() <= now.getTime() ? 'absolute_expiry' : null),
+      };
+    }),
   );
 }

@@ -1,23 +1,31 @@
 import {
-  aliases,
+  chartColors,
   colorsFor,
   contrastRatio,
   resolve,
   scale,
   shadows,
+  type AliasToken,
   type Contrast,
   type Theme,
 } from '@shakti/tokens';
+import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata } from 'next';
 import { getMessages, getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
+import { MoreView } from '../../../components/design/more-gallery';
+import { PartsView } from '../../../components/design/parts-view';
 import { PrintPreview } from '../../../components/design/print-preview';
+import { menuIconsHref } from '../../../components/shell/menu-icons';
+import { shellNav } from '../../../components/shell/nav-entries';
+import type { ShellNavEntry } from '../../../components/shell/nav-entry';
+import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
-import { visibleNav } from '../../../screens/menu-access';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { spikeLabels, spikeQuote } from '../../../print/fixtures/spike-documents';
 import { renderLabelsHtml } from '../../../print/label-template';
@@ -30,15 +38,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('design'), t('title'));
 }
 
-/** The standard themes, then their high-contrast variants for field phones (docs/08-design-system.md §2.1). */
-const PANELS: readonly { theme: Theme; contrast: Contrast }[] = [
-  { theme: 'light', contrast: 'standard' },
-  { theme: 'dark', contrast: 'standard' },
-  { theme: 'light', contrast: 'high' },
-  { theme: 'dark', contrast: 'high' },
-];
 const TYPE_ROLES = [
   'display',
+  'figure',
   'h1',
   'h2',
   'h3',
@@ -55,7 +57,7 @@ const STAGES = [
   'stage-quoted',
   'stage-won',
   'stage-lost',
-] as const satisfies readonly (keyof typeof aliases)[];
+] as const satisfies readonly AliasToken[];
 /** The status scales of docs/08-design-system.md §2.4 other than the lead stages, each with its meaning. */
 const ALIAS_GROUPS = [
   { group: 'sla', names: ['sla-ok', 'sla-warn', 'sla-breach'] },
@@ -63,7 +65,6 @@ const ALIAS_GROUPS = [
   { group: 'auto', names: ['auto-suggest', 'auto-approve', 'auto-automatic'] },
 ] as const;
 const ENTITY_DOTS = ['entity-1', 'entity-2', 'entity-3', 'entity-4'] as const;
-const CHARTS = Object.keys(aliases).filter((name) => name.startsWith('chart-'));
 const SPACES = Object.entries(scale.space);
 const RADII = Object.entries(scale.radius);
 const MOTIONS = Object.entries(scale.motion);
@@ -73,12 +74,46 @@ const MOTIONS = Object.entries(scale.motion);
  * high-contrast variants (docs/08-design-system.md §2.1, §8, §10), for the design review: each colour with its
  * contrast on a card, the status scales, type sizes, spacing, corners, shadows, motion and focus,
  * the §2.5 contrast pairs, the kanban column and card, and the print preview, which is light only.
+ * `?view=parts` and `?view=more` show the shared parts of §6 instead (`parts-view.tsx`,
+ * `more-gallery.tsx`).
  */
-export default async function DesignPage() {
+export default async function DesignPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { principal } = await screenAccess(navRequires('design'));
   const t = await getTranslations('design');
   const copy: DesignCopy = (await getMessages()).design;
-  const navIds = visibleNav(principal.permissions).map((item) => item.id);
+  const { view, reply, sort } = await searchParams;
+  const one = (value: typeof reply) => (typeof value === 'string' ? value : undefined);
+  const shown = view === 'parts' || view === 'more' ? view : 'tokens';
+  const screens = shellNav(principal.permissions);
+  const tabs = (
+    <PageTabs label={t('views')}>
+      <PageTab current={shown === 'tokens'} asChild>
+        <Link href="/design">{t('viewTokens')}</Link>
+      </PageTab>
+      <PageTab current={shown === 'parts'} asChild>
+        <Link href="/design?view=parts">{t('viewParts')}</Link>
+      </PageTab>
+      <PageTab current={shown === 'more'} asChild>
+        <Link href="/design?view=more">{t('viewMore')}</Link>
+      </PageTab>
+    </PageTabs>
+  );
+  if (shown !== 'tokens') {
+    return (
+      <Page title={t('title')} description={t('parts.intro')}>
+        {tabs}
+        {shown === 'parts' ? (
+          <PartsView copy={copy.controls} />
+        ) : (
+          <MoreView reply={one(reply)} sort={one(sort)} />
+        )}
+      </Page>
+    );
+  }
   // The print spike's quotation lines and label, rendered by the real templates, with no invented
   // person, phone number or company identifier (docs/08-design-system.md §11.1 rule 3): the customer is a place,
   // and company details the workshop has not supplied read as not recorded. The screen's own font
@@ -108,6 +143,7 @@ export default async function DesignPage() {
   const card = { customerName: fill.customer, village: fill.cardDetail, ownerName: fill.cardOwner };
   return (
     <Page title={t('title')} description={t('intro')}>
+      {tabs}
       <div className="grid gap-6 xl:grid-cols-2">
         {PANELS.map(({ theme, contrast }) => (
           <ThemePanel
@@ -115,7 +151,7 @@ export default async function DesignPage() {
             theme={theme}
             contrast={contrast}
             copy={copy}
-            navIds={navIds}
+            screens={screens}
             card={card}
           />
         ))}
@@ -129,29 +165,21 @@ async function ThemePanel({
   theme,
   contrast,
   copy,
-  navIds,
+  screens,
   card,
 }: {
   theme: Theme;
   contrast: Contrast;
   copy: DesignCopy;
-  navIds: readonly string[];
+  screens: readonly ShellNavEntry[];
   card: { customerName: string; village: string; ownerName: string };
 }) {
   const t = await getTranslations('design');
   const colors = colorsFor(contrast);
   const surface = colors.surface[theme];
   const resolved = resolve(theme, contrast);
-  const panel = contrast === 'high' ? `${theme}-high` : theme;
   return (
-    <section
-      aria-labelledby={`design-${panel}`}
-      className={`theme-${panel} bg-bg text-text border-border flex min-w-0 flex-col gap-8 rounded-xl border p-4 sm:p-6`}
-    >
-      <h2 id={`design-${panel}`} className="text-h2 tracking-[-0.01em]">
-        {contrast === 'high' ? t(theme === 'light' ? 'lightHigh' : 'darkHigh') : t(theme)}
-      </h2>
-
+    <ThemeFrame theme={theme} contrast={contrast}>
       <Section title={t('colours')}>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {Object.entries(colors).map(([name, value]) => (
@@ -165,8 +193,8 @@ async function ThemePanel({
                 style={{ background: `var(--${name})` }}
               />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-sm font-medium">{name}</span>
-                <span className="text-text-muted text-xs tabular-nums">
+                <span className="truncate text-body font-medium">{name}</span>
+                <span className="text-text-muted text-caption tabular-nums">
                   {t('ratio', {
                     hex: value[theme],
                     ratio: contrastRatio(value[theme], surface).toFixed(2),
@@ -214,7 +242,7 @@ async function ThemePanel({
 
       <Section title={t('charts')}>
         <div className="flex h-24 items-end gap-2">
-          {CHARTS.map((chart, i) => (
+          {chartColors.map((chart, i) => (
             <span
               key={chart}
               aria-hidden
@@ -231,7 +259,7 @@ async function ThemePanel({
             const font = scale.font[role];
             return (
               <li key={role} className="flex flex-col">
-                <span className="text-text-subtle text-xs">
+                <span className="text-text-subtle text-caption">
                   {t('typeRole', { role, size: font.size, line: font.line, weight: font.weight })}
                 </span>
                 <span
@@ -240,9 +268,13 @@ async function ThemePanel({
                     lineHeight: `var(--font-${role}-line)`,
                     fontWeight: font.weight,
                   }}
-                  className={role === 'numeric' ? 'tabular-nums' : undefined}
+                  className={
+                    role === 'numeric' || role === 'figure'
+                      ? 'break-words tabular-nums'
+                      : 'break-words'
+                  }
                 >
-                  {role === 'numeric' ? t('numericSample') : t('typeSample')}
+                  {role === 'numeric' || role === 'figure' ? t('numericSample') : t('typeSample')}
                 </span>
               </li>
             );
@@ -251,7 +283,7 @@ async function ThemePanel({
       </Section>
 
       <Section title={t('measures')}>
-        <h4 className="text-text-subtle text-xs font-medium">{t('spacing')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('spacing')}</h4>
         <ul className="flex flex-col gap-1.5">
           {SPACES.map(([step, px]) => (
             <li key={step} className="flex items-center gap-3">
@@ -260,14 +292,14 @@ async function ThemePanel({
                 className="bg-accent h-3 shrink-0 rounded-sm"
                 style={{ width: `var(--space-${step})` }}
               />
-              <span className="text-text-muted text-xs tabular-nums">
+              <span className="text-text-muted text-caption tabular-nums">
                 {t('pxValue', { name: `space-${step}`, px })}
               </span>
             </li>
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('radius')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('radius')}</h4>
         <ul className="flex flex-wrap gap-4">
           {RADII.map(([name, px]) => (
             <li key={name} className="flex flex-col items-center gap-1.5">
@@ -276,19 +308,19 @@ async function ThemePanel({
                 className="bg-surface-2 border-border-strong size-12 border"
                 style={{ borderRadius: `var(--radius-${name})` }}
               />
-              <span className="text-text-muted text-xs tabular-nums">
+              <span className="text-text-muted text-caption tabular-nums">
                 {t('pxValue', { name: `radius-${name}`, px })}
               </span>
             </li>
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('shadows')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('shadows')}</h4>
         <ul className="flex flex-wrap gap-4">
           {Object.keys(shadows).map((name) => (
             <li
               key={name}
-              className="bg-surface border-border flex h-16 w-32 items-center justify-center rounded-lg border text-xs"
+              className="bg-surface border-border flex h-16 w-32 items-center justify-center rounded-lg border text-caption"
               style={{ boxShadow: `var(--${name})` }}
             >
               {name}
@@ -296,8 +328,8 @@ async function ThemePanel({
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('motion')}</h4>
-        <p className="text-text-muted text-xs">{t('motionHint')}</p>
+        <h4 className="text-text-subtle text-caption font-medium">{t('motion')}</h4>
+        <p className="text-text-muted text-caption">{t('motionHint')}</p>
         <ul className="flex flex-wrap gap-4">
           {MOTIONS.map(([name, ms]) => (
             <li key={name} className="flex flex-col items-start gap-1.5">
@@ -306,20 +338,20 @@ async function ThemePanel({
                 className="bg-surface-2 border-border hover:bg-accent-soft size-12 rounded-md border transition-[translate,background-color] ease-out hover:translate-x-4"
                 style={{ transitionDuration: `var(--motion-${name})` }}
               />
-              <span className="text-text-muted text-xs tabular-nums">
+              <span className="text-text-muted text-caption tabular-nums">
                 {t('msValue', { name: `motion-${name}`, ms })}
               </span>
             </li>
           ))}
         </ul>
 
-        <h4 className="text-text-subtle text-xs font-medium">{t('focus')}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{t('focus')}</h4>
         <div className="flex items-center gap-4">
           <span
             aria-hidden
             className="bg-surface border-border-strong outline-focus h-9 w-32 rounded-md border outline-2 outline-offset-2"
           />
-          <span className="text-text-muted text-xs">
+          <span className="text-text-muted text-caption">
             {t('focusValue', { width: scale.focusRing.width, offset: scale.focusRing.offset })}
           </span>
         </div>
@@ -329,19 +361,20 @@ async function ThemePanel({
         theme={theme}
         contrast={contrast}
         copy={copy}
-        navIds={navIds}
+        screens={screens}
+        iconSprite={menuIconsHref()}
         rows={contrastRows(theme, contrast)}
       />
 
       <BoardPreview copy={copy} card={card} />
-    </section>
+    </ThemeFrame>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-text-muted text-sm font-semibold">{title}</h3>
+      <h3 className="text-text-muted text-body font-semibold">{title}</h3>
       {children}
     </div>
   );
@@ -350,7 +383,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function AliasList({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h4 className="text-text-subtle text-xs font-medium">{title}</h4>
+      <h4 className="text-text-subtle text-caption font-medium">{title}</h4>
       <ul className="flex flex-wrap gap-x-4 gap-y-1.5">{children}</ul>
     </div>
   );
@@ -358,14 +391,14 @@ function AliasList({ title, children }: { title: string; children: ReactNode }) 
 
 function AliasItem({ name, label, value }: { name: string; label?: string; value: string }) {
   return (
-    <li className="inline-flex items-center gap-1.5 text-sm">
+    <li className="text-body inline-flex min-w-0 flex-wrap items-center gap-1.5">
       <span
         aria-hidden
         className="size-2.5 rounded-full"
         style={{ background: `var(--${name})` }}
       />
       {label === undefined ? null : <span>{label}</span>}
-      <span className="text-text-subtle text-xs tabular-nums">{value}</span>
+      <span className="text-text-subtle text-caption tabular-nums">{value}</span>
     </li>
   );
 }

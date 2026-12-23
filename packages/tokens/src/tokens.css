@@ -2,6 +2,7 @@
 
 :root {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F6F6F8;
   --surface-3: #EDECEF;
@@ -25,6 +26,12 @@
   --info: #0369A1;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #E07A1F;
+  --chart-3: #0E9384;
+  --chart-4: #A67C00;
+  --chart-5: #C4407F;
+  --sun: #F2A61C;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -46,12 +53,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -78,6 +79,9 @@
   --font-display-size: 1.875rem;
   --font-display-line: 2.25rem;
   --font-display-weight: 590;
+  --font-figure-size: 1.625rem;
+  --font-figure-line: 2rem;
+  --font-figure-weight: 590;
   --font-h1-size: 1.5rem;
   --font-h1-line: 2rem;
   --font-h1-weight: 590;
@@ -122,6 +126,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #08090A;
+    --ground: #08090A;
     --surface: #111014;
     --surface-2: #18171B;
     --surface-3: #1E1E21;
@@ -145,6 +150,12 @@
     --info: #38BDF8;
     --info-soft: #0C2A3D;
     --rose: #F472B6;
+    --chart-1: #7C86EA;
+    --chart-2: #D97B22;
+    --chart-3: #1FA08F;
+    --chart-4: #B98B14;
+    --chart-5: #D65A95;
+    --sun: #F2A61C;
     --brand: #8A91F6;
     --brand-deep: #5E6AD2;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -155,6 +166,7 @@
 
 :root[data-theme="dark"] {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #111014;
   --surface-2: #18171B;
   --surface-3: #1E1E21;
@@ -178,6 +190,12 @@
   --info: #38BDF8;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #5E6AD2;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -188,6 +206,7 @@
 /* Scoped themes, so one page can show both side by side (the /design preview). */
 .theme-light {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F6F6F8;
   --surface-3: #EDECEF;
@@ -211,6 +230,12 @@
   --info: #0369A1;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #E07A1F;
+  --chart-3: #0E9384;
+  --chart-4: #A67C00;
+  --chart-5: #C4407F;
+  --sun: #F2A61C;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -232,12 +257,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -246,6 +265,7 @@
 
 .theme-dark {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #111014;
   --surface-2: #18171B;
   --surface-3: #1E1E21;
@@ -269,6 +289,12 @@
   --info: #38BDF8;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #5E6AD2;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -290,12 +316,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -305,6 +325,7 @@
 /* The high-contrast variant for field phones in daylight: 7:1 for text, 4.5:1 for outlines. */
 :root[data-contrast="high"] {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F0EFF2;
   --surface-3: #E0E0E3;
@@ -328,6 +349,12 @@
   --info: #005382;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #B75C00;
+  --chart-3: #008476;
+  --chart-4: #956F00;
+  --chart-5: #C4407F;
+  --sun: #A06A00;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -338,6 +365,7 @@
 @media (prefers-color-scheme: dark) {
   :root[data-contrast="high"]:not([data-theme="light"]) {
     --bg: #08090A;
+    --ground: #08090A;
     --surface: #151418;
     --surface-2: #1F1F22;
     --surface-3: #2A2A2E;
@@ -361,6 +389,12 @@
     --info: #3CC0FB;
     --info-soft: #0C2A3D;
     --rose: #F472B6;
+    --chart-1: #7C86EA;
+    --chart-2: #D97B22;
+    --chart-3: #1FA08F;
+    --chart-4: #B98B14;
+    --chart-5: #D65A95;
+    --sun: #F2A61C;
     --brand: #8A91F6;
     --brand-deep: #6C76DF;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -371,6 +405,7 @@
 
 :root[data-contrast="high"][data-theme="dark"] {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #151418;
   --surface-2: #1F1F22;
   --surface-3: #2A2A2E;
@@ -394,6 +429,12 @@
   --info: #3CC0FB;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #6C76DF;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -403,6 +444,7 @@
 
 .theme-light-high {
   --bg: #FFFFFF;
+  --ground: #F4F4F7;
   --surface: #FFFFFF;
   --surface-2: #F0EFF2;
   --surface-3: #E0E0E3;
@@ -426,6 +468,12 @@
   --info: #005382;
   --info-soft: #E0F2FE;
   --rose: #BE185D;
+  --chart-1: #5E6AD2;
+  --chart-2: #B75C00;
+  --chart-3: #008476;
+  --chart-4: #956F00;
+  --chart-5: #C4407F;
+  --sun: #A06A00;
   --brand: #5E6AD2;
   --brand-deep: #323C9C;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
@@ -447,12 +495,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);
@@ -461,6 +503,7 @@
 
 .theme-dark-high {
   --bg: #08090A;
+  --ground: #08090A;
   --surface: #151418;
   --surface-2: #1F1F22;
   --surface-3: #2A2A2E;
@@ -484,6 +527,12 @@
   --info: #3CC0FB;
   --info-soft: #0C2A3D;
   --rose: #F472B6;
+  --chart-1: #7C86EA;
+  --chart-2: #D97B22;
+  --chart-3: #1FA08F;
+  --chart-4: #B98B14;
+  --chart-5: #D65A95;
+  --sun: #F2A61C;
   --brand: #8A91F6;
   --brand-deep: #6C76DF;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
@@ -505,12 +554,6 @@
   --auto-suggest: var(--info);
   --auto-approve: var(--warning);
   --auto-automatic: var(--success);
-  --chart-1: var(--accent);
-  --chart-2: var(--info);
-  --chart-3: var(--success);
-  --chart-4: var(--warning);
-  --chart-5: var(--rose);
-  --chart-6: var(--text-subtle);
   --entity-1: var(--accent);
   --entity-2: var(--info);
   --entity-3: var(--success);

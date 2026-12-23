@@ -1,60 +1,78 @@
 'use client';
 
 import type { Theme } from '@shakti/contracts';
-import { useState, type ComponentType, type KeyboardEvent } from 'react';
-import type { CompanySwitcher as CompanySwitcherType } from './company-switcher';
+import { DeferredMenu } from '@shakti/ui';
+import {
+  useRef,
+  useState,
+  useTransition,
+  type ComponentType,
+  type ReactElement,
+  type RefObject,
+} from 'react';
+import { signOut } from '../../actions/auth';
 import {
   CompanyTriggerButton,
   Dot,
   ProfileTriggerButton,
   type CompanyOption,
 } from './menu-triggers';
-import type { ProfileMenu as ProfileMenuType } from './profile-menu';
+import { PartBoundary, usePartFailure, type ShellPartName } from './shell-part';
+import { useCompanySwitch, useFocusAfterSwitch } from './use-company-switch';
 
 /**
- * The company switcher and the profile menu are Radix dropdown menus, about a sixth of every staff
- * page's first load. The top bar draws their buttons at once and fetches a menu when the pointer
- * reaches its button or the button takes focus; a press opens it as soon as it has arrived, with
- * the button in place until then. Enter, Space and the down arrow open it from the keyboard, as
- * they do on the menu's own trigger, and the open menu takes focus as it always does.
+ * The company switcher and the profile menu: the top bar draws their buttons at once, and the menu
+ * and its items load on first use, as every menu does (`DeferredMenu`), so one that arrives after
+ * the person went elsewhere stays shut. What a choice starts is kept here, since the items are gone
+ * once the menu closes, and the button shows that it is on its way.
  */
-const loadCompanySwitcher = () => import('./company-switcher').then((m) => m.CompanySwitcher);
-const loadProfileMenu = () => import('./profile-menu').then((m) => m.ProfileMenu);
+const loadCompanyChoices = () => import('./company-switcher').then((m) => m.CompanyChoices);
+const loadProfileItems = () => import('./profile-menu').then((m) => m.ProfileItems);
 
-/** Opens on the keys a menu button answers to (WAI-ARIA menu button pattern). */
-function opensMenu(event: KeyboardEvent): boolean {
-  return event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ';
-}
-
-/** The loaded menu once asked for; `open` fetches it (again from the cache) and shows it. */
-function useDeferredMenu<P>(load: () => Promise<ComponentType<P>>) {
-  const [Menu, setMenu] = useState<ComponentType<P> | undefined>(undefined);
-  // Opened from the keyboard: the menu then starts on its first item, as Radix's own trigger does.
-  const [fromKeyboard, setFromKeyboard] = useState(false);
-  const preload = () => {
-    void load();
-  };
-  const open = (viaKeyboard: boolean) => {
-    void load().then((component) => {
-      setFromKeyboard(viaKeyboard);
-      setMenu(() => component);
-    });
-  };
-  const handlers = {
-    'aria-haspopup': 'menu' as const,
-    'aria-expanded': false,
-    onPointerEnter: preload,
-    onFocus: preload,
-    onClick: () => {
-      open(false);
-    },
-    onKeyDown: (event: KeyboardEvent) => {
-      if (!opensMenu(event)) return;
-      event.preventDefault();
-      open(true);
-    },
-  };
-  return { Menu, fromKeyboard, handlers };
+/** A menu of the top bar, which says like any part of the shell that it could not be opened. */
+function TopBarMenu<P extends object>({
+  name,
+  trigger,
+  button,
+  load,
+  items,
+  ...menu
+}: {
+  name: ShellPartName;
+  trigger: ReactElement<{ pending?: boolean }>;
+  /** The `trigger`'s button on the page, which Try again presses. */
+  button: RefObject<HTMLButtonElement | null>;
+  load: () => Promise<ComponentType<P>>;
+  /** What the menu's items are given. */
+  items: P;
+  pending: boolean;
+  align: 'start' | 'end';
+  className?: string;
+}) {
+  const failure = usePartFailure(name, () => button.current?.click());
+  // A menu that failed while drawn starts afresh, with its button back in place.
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <PartBoundary
+      key={attempt}
+      onFail={() => {
+        setAttempt(attempt + 1);
+        failure.say();
+      }}
+    >
+      <DeferredMenu
+        {...menu}
+        trigger={trigger}
+        load={load}
+        failed={failure.say}
+        onOpenChange={(open) => {
+          if (open) failure.clear();
+        }}
+      >
+        {(_, Items) => <Items {...items} />}
+      </DeferredMenu>
+    </PartBoundary>
+  );
 }
 
 export function DeferredCompanySwitcher({
@@ -64,8 +82,9 @@ export function DeferredCompanySwitcher({
   companies: readonly CompanyOption[];
   active: number | undefined;
 }) {
-  const { Menu, fromKeyboard, handlers } =
-    useDeferredMenu<Parameters<typeof CompanySwitcherType>[0]>(loadCompanySwitcher);
+  const { pending, switchTo } = useCompanySwitch();
+  const button = useRef<HTMLButtonElement>(null);
+  useFocusAfterSwitch(active, button);
   const only = companies.length === 1 ? companies[0] : undefined;
   if (only !== undefined) {
     return (
@@ -75,11 +94,17 @@ export function DeferredCompanySwitcher({
       </span>
     );
   }
-  if (Menu !== undefined) {
-    return <Menu companies={companies} active={active} defaultOpen focusFirstItem={fromKeyboard} />;
-  }
+  const current = companies.find((c) => c.entityId === active);
   return (
-    <CompanyTriggerButton current={companies.find((c) => c.entityId === active)} {...handlers} />
+    <TopBarMenu
+      name="companies"
+      trigger={<CompanyTriggerButton ref={button} current={current} />}
+      button={button}
+      load={loadCompanyChoices}
+      items={{ companies, current, switchTo }}
+      pending={pending}
+      align="start"
+    />
   );
 }
 
@@ -92,10 +117,23 @@ export function DeferredProfileMenu({
   role: string;
   theme: Theme;
 }) {
-  const { Menu, fromKeyboard, handlers } =
-    useDeferredMenu<Parameters<typeof ProfileMenuType>[0]>(loadProfileMenu);
-  if (Menu !== undefined) {
-    return <Menu name={name} role={role} theme={theme} defaultOpen focusFirstItem={fromKeyboard} />;
-  }
-  return <ProfileTriggerButton {...handlers} />;
+  const [signingOut, startSignOut] = useTransition();
+  const button = useRef<HTMLButtonElement>(null);
+  const leave = () => {
+    startSignOut(async () => {
+      await signOut();
+    });
+  };
+  return (
+    <TopBarMenu
+      name="account"
+      trigger={<ProfileTriggerButton ref={button} />}
+      button={button}
+      load={loadProfileItems}
+      items={{ name, role, theme, onSignOut: leave }}
+      pending={signingOut}
+      align="end"
+      className="w-64"
+    />
+  );
 }

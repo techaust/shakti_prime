@@ -6,6 +6,7 @@ import type { Api } from '../auth/api';
 import type { Session } from '../auth/session';
 import { tokenStore } from '../auth/token-store';
 import type { SyncEngine } from '../sync/engine';
+import { OFFLINE_RETRY_MS } from '../sync/loop';
 import { SYNC_TABLES } from '../sync/schema';
 import { onPendingAlert, takePendingAlert } from './alert-taps';
 import {
@@ -28,11 +29,12 @@ const AlertsContext = createContext<AlertsHandle>({
   turnOn: () => undefined,
 });
 
-/** The office's push-token route through the person's session. */
-export function sessionAlertsDeps(api: Api, session: Pick<Session, 'withBearer'>) {
+/** The office's push-token route through the person's session, while this sign-in lasts. */
+export function sessionAlertsDeps(api: Api, session: Pick<Session, 'bearerOfThisSignIn'>) {
+  const withBearer = session.bearerOfThisSignIn();
   return {
     sendToken: (pushToken: string | null) =>
-      session.withBearer((token) => api.setPushToken(token, pushToken)),
+      withBearer((token) => api.setPushToken(token, pushToken)),
   };
 }
 
@@ -73,14 +75,21 @@ export function AlertsProvider({
   useEffect(() => {
     let stop: () => void = () => undefined;
     let live = true;
-    void startAlerts(deps, { ask: asks > 0 }).then((started) => {
+    const start = async (ask: boolean): Promise<void> => {
+      const started = await startAlerts(deps, { ask });
       if (!live) {
         started.stop();
         return;
       }
       stop = started.stop;
       setState(started.state);
-    });
+      if (started.again !== true) return;
+      const timer = setTimeout(() => void start(false), OFFLINE_RETRY_MS);
+      stop = () => {
+        clearTimeout(timer);
+      };
+    };
+    void start(asks > 0);
     return () => {
       live = false;
       stop();
