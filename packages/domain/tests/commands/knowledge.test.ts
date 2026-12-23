@@ -44,7 +44,7 @@ import {
   knowledgeReadKey,
   type IndexKnowledgeDeps,
 } from '../../src/knowledge/index-file';
-import { knowledgeQueryVector } from '../../src/knowledge/search';
+import { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from '../../src/knowledge/search';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue, type KeyValue } from '../../src/ports/key-value';
@@ -668,7 +668,7 @@ describe('knowledge.file.view', () => {
   it('opens a file for a reader of its sensitivity, each opening on the Activity log', async () => {
     const fileId = await upload(gm);
     const vault = await add(gm, fileId);
-    expect(await view(caller, vault.id)).toEqual({ knowledgeFileId: vault.id, fileId });
+    expect(await view(caller, vault.id)).toEqual({ knowledgeFileId: vault.id });
     await view(caller, vault.id);
     const opened = {
       actor: caller.id,
@@ -713,20 +713,31 @@ describe('knowledge.file.view', () => {
     expect((await openings(executives.id)).length).toBe(0);
   });
 
-  it('opens no file of another company, and the group’s only with its upload’s company', async () => {
+  it('opens no file of another company, and the whole group’s in every company', async () => {
     const elsewhere = await createTestPrincipal('tele_caller_cc', [2]);
     const vault = await add(gm, await upload(gm));
     await expect(view(elsewhere, vault.id)).rejects.toMatchObject(missing);
     const whole = await add(executive, await upload(executive), { wholeGroup: true });
     try {
-      // The upload stays the company's it was stored under (`files_knowledge_read`).
-      await expect(view(elsewhere, whole.id)).rejects.toMatchObject({
-        code: 'not_found',
-        details: { reason: 'file_missing' },
-      });
-      const both = await createTestPrincipal('tele_caller_cc', [1, 2]);
-      expect(await view(both, whole.id)).toMatchObject({ knowledgeFileId: whole.id });
-      expect(await openings(whole.id)).toMatchObject([{ actor: both.id, entity_id: null }]);
+      // Its upload is stored under company 1, which a person of company 2 does not work in.
+      expect(await view(elsewhere, whole.id)).toEqual({ knowledgeFileId: whole.id });
+      expect(await openings(whole.id)).toMatchObject([{ actor: elsewhere.id, entity_id: null }]);
+    } finally {
+      await run(executive, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: whole.id });
+    }
+    await expect(view(elsewhere, whole.id)).rejects.toMatchObject(missing);
+  });
+
+  it('a file of the whole group for management opens for management alone, in every company', async () => {
+    const whole = await add(executive, await upload(executive), {
+      wholeGroup: true,
+      sensitivity: 'management',
+    });
+    try {
+      const staff = await createTestPrincipal('tele_caller_cc', [2]);
+      await expect(view(staff, whole.id)).rejects.toMatchObject(missing);
+      const accounts = await createTestPrincipal('accounts', [2]);
+      expect(await view(accounts, whole.id)).toEqual({ knowledgeFileId: whole.id });
     } finally {
       await run(executive, archiveKnowledgeFile, { entityId: 1, knowledgeFileId: whole.id });
     }
@@ -795,6 +806,24 @@ describe('the vault list and the search', () => {
       ).some((h) => h.knowledgeFileId === managementOnly.id);
     expect(await found(gm)).toBe(true);
     expect(await found(caller)).toBe(false);
+  });
+
+  it('finds nothing when no passage is near enough', async () => {
+    const vault = await add(gm, await upload(gm, { contentType: WORD }));
+    await index(vault.id, provider().provider, () => Promise.resolve(`Foot valve ${RUN} notes`));
+    const search = (question: string, farthest?: number) =>
+      executeQuery(
+        caller,
+        { entityIds: [1] },
+        (ctx) => searchKnowledge(ctx, fakeEmbedding(question), undefined, farthest),
+        { name: 'test.searchKnowledge' },
+      );
+    const near = await search(`foot valve ${RUN}`, KNOWLEDGE_FARTHEST_MATCH);
+    expect(near.some((h) => h.knowledgeFileId === vault.id)).toBe(true);
+    const nonsense = `xqzv${RUN} blorptang${RUN}`;
+    expect(await search(nonsense, KNOWLEDGE_FARTHEST_MATCH)).toEqual([]);
+    // Without the limit, as Ask's lookup calls it, the nearest passages come back whatever they say.
+    expect((await search(nonsense)).length).toBeGreaterThan(0);
   });
 
   it('pages the list newest first', async () => {

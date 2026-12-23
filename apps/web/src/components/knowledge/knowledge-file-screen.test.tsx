@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { KnowledgeFileScreen } from './knowledge-file-screen';
 
-vi.mock('../../actions/files', () => ({ openFile: vi.fn() }));
 vi.mock('../../actions/knowledge', () => ({
   correctKnowledgeTranscript: vi.fn(),
   openKnowledgeFile: vi.fn(),
+  playKnowledgeRecording: vi.fn(),
   recheckKnowledgeFile: vi.fn(),
 }));
 
@@ -66,5 +66,15 @@ describe('a vault file’s page', () => {
       expect(html).not.toContain(download);
     }
     expect(render({ state: 'archived' }, true)).toContain(open);
+  });
+
+  it('shows an archived recording’s player and transcript only to whoever may add files', () => {
+    const recording = {
+      sourceType: 'audio',
+      state: 'archived',
+      transcript: 'Pump ki service har chhe mahine.',
+    } as const;
+    expect(render(recording)).not.toContain('Pump ki service');
+    expect(render(recording, true)).toContain('Pump ki service');
   });
 });

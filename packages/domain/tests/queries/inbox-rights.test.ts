@@ -312,6 +312,61 @@ describe('what each role is offered', () => {
     expect(await listed(caller)).toEqual([]);
     await write((tx) => tx`delete from account_entities where entity_id = ${COMPANY}`);
   });
+
+  it('a drafted reply shows the message it answers, to whoever reads the chat', async () => {
+    const caller = await person('tele_caller_cc', team);
+    const opportunityId = await lead(caller);
+    const [threadId, accountId] = [newId(), newId()];
+    const message = (direction: string, body: string | null, at: string) =>
+      write(
+        (
+          tx,
+        ) => tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id, created_at)
+          values (${newId()}, ${COMPANY}, ${threadId}, ${direction}, ${body === null ? 'media' : 'text'},
+                  ${body}, ${`inbox-rights-${newId()}`}, now() + ${at}::interval)`,
+      );
+    await write(async (tx) => {
+      await tx`insert into whatsapp_threads (id, entity_id, channel_id, account_id, opportunity_id, created_by)
+        values (${threadId}, ${COMPANY}, ${newId()}, ${accountId}, ${opportunityId}, ${author.id})`;
+      await tx`update opportunities set account_id = ${accountId} where id = ${opportunityId}`;
+      await tx`insert into account_entities (id, account_id, entity_id, created_by)
+        values (${newId()}, ${accountId}, ${COMPANY}, ${author.id})`;
+    });
+    try {
+      await message('inbound', 'Is the pump in stock?', '-3 hours');
+      await message('inbound', 'And <b>what</b> does it cost?', '-2 hours');
+      await message('outbound', 'Let me check.', '-1 hour');
+      const item = await suggestion(REPLY, {
+        subjectId: accountId,
+        assignee: caller,
+        input: { threadId, body: 'It is in stock.' },
+      });
+      // Written after the draft, so it is not what the draft answers.
+      await message('inbound', 'Hello?', '1 hour');
+      const task = await suggestion(TASK, { subjectId: opportunityId, assignee: caller });
+      const answers = async () => {
+        const page = await asPrincipal(caller, (ctx) => listInbox(ctx, { limit: 100 }));
+        return new Map(page.items.map((i) => [i.id, i.answers]));
+      };
+      const shown = await answers();
+      expect(shown.get(item)?.body).toBe('And <b>what</b> does it cost?');
+      // Another kind of suggestion answers no message.
+      expect(shown.get(task)).toBeNull();
+
+      // A picture without words is still a message.
+      await message('inbound', null, '-1 minute');
+      expect((await answers()).get(item)).toMatchObject({ body: null });
+
+      // A chat whose messages the person may not read shows none of its words.
+      await write(
+        (tx) => tx`update whatsapp_messages set entity_id = 1 where thread_id = ${threadId}`,
+      );
+      expect((await answers()).get(item)).toBeNull();
+    } finally {
+      await write((tx) => tx`delete from whatsapp_messages where thread_id = ${threadId}`);
+      await write((tx) => tx`delete from account_entities where entity_id = ${COMPANY}`);
+    }
+  });
 });
 
 describe('deciding what is not offered', () => {

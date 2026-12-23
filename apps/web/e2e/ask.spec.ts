@@ -61,11 +61,31 @@ test.describe('as a General Manager', () => {
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect(open.getByRole('article')).toHaveCount(2, { timeout: 45_000 });
 
+    // The address keeps the open conversation: Back from a source returns to it, and Ask is ready.
+    await expect(page).toHaveURL(/\/ask\?conversation=[0-9a-f-]{36}$/);
+    const sources = open.getByRole('region', { name: 'Where this comes from' }).first();
+    await sources.getByRole('link').first().click();
+    await expect(page).not.toHaveURL(/\/ask/);
+    await page.goBack();
+    await expect(open.getByRole('article')).toHaveCount(2);
+    await page.reload();
+    await expect(open.getByRole('article')).toHaveCount(2);
+    await (await hydrated(box)).fill('And once more?');
+    await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeEnabled();
+
     // Deleting asks first, then removes it from the list.
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Delete for good' }).click();
     await expect(page.getByText('Conversation deleted.')).toBeVisible();
     await expect(listed.getByRole('button', { name: question })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/ask$/);
+  });
+
+  test('says so when the address names a conversation that is not theirs', async ({ page }) => {
+    await page.goto('/ask?conversation=01990000-0000-7000-8000-00000000d001');
+    await expect(page.getByRole('heading', { name: 'Ask the Business', level: 1 })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    await expect(page.getByLabel('Your question')).toBeVisible();
   });
 });
 
