@@ -35,10 +35,11 @@ const standsAlone = (text: string, number: string): boolean =>
 
 /**
  * A field of money with a figure in it, in an answer or in the data a page carries, where its quotes
- * are escaped. A screen's own words may hold the same key ("grandTotal":"Total"), with no figure.
+ * are escaped. A screen's own words may hold the same key with no figure ("grandTotal":"Total"), or
+ * begin with a number, as the hint for a GST number does.
  */
 const MONEY_FIELD =
-  /(\w*(?:total|price|amount|taxable|gst|roundOff|paid|cost|margin)\w*)\\*":\\*"?-?\d/gi;
+  /(\w*(?:total|price|amount|taxable|gst|roundOff|paid|cost|margin)\w*)\\*":\\*"?-?\d[\d,]*(?:\.\d+)?(?:\\*"|[,}\]])/gi;
 
 /** What of the order's price, its quote or its lead a text holds. */
 function leaks(text: string): string[] {
@@ -206,6 +207,7 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
       rowOf(dataGrid(page, 'Items on this order'), j.dealer.item[project].name),
     ).toBeVisible();
     await expect(main).not.toContainText(/₹|HSN|GST/);
+    await expect(page.getByRole('region', { name: 'What this order waits for' })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();

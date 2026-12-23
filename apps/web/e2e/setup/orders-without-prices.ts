@@ -138,6 +138,11 @@ export async function ensurePlainOrderJourneys(people: {
                    sgst, igst, line_total)
           values (${line}, ${e}, ${orderId}, 1, ${item.id}, ${item.sku}, ${item.name}, 'nos', 1,
                   ${d.total}, '8413', ${rate}, 12.00, ${d.total}, 0, 0, 0, ${d.total})`;
+        // Paid whole: an order with no payment plan waits for one.
+        await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+                   paid_amount, due_rule, state, created_by)
+          values (${newId()}, ${e}, ${orderId}, 1, 'full', 'Full payment', ${d.total}, ${d.total},
+                  'before_dispatch', 'paid', ${people.executive})`;
         await tx`insert into reservation_needs (id, entity_id, sales_order_id, sales_order_line_id,
                    item_id, qty_needed, qty_backordered, queued_at)
           values (${newId()}, ${e}, ${orderId}, ${line}, ${item.id}, 1, 0, now())`;
