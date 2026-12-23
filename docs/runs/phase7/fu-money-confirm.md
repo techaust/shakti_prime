@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): payments, Tally checks and claims |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12, Opus 5.6 at high |
-| State | built, reviewed, the review's fixes made, and prepared (its migrations are 0417 and 0418) |
-| Next step | the lead opens the pull request; findings 6 to 10 are open, as the Integration prep says |
+| State | built, reviewed, the review's fixes made, and prepared, and on the queue after fix/fu-imports-truth `a75669fcd` (its migrations are 0425 and 0426 there) |
+| Next step | the queue has moved since: take its new tip and renumber, then the pull request; findings 6 to 10 are open, as the Integration prep says |
 
 ## Brief
 One press does large things, and a person cannot reopen what they sent. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-finance-hr:docs/14-reviews/2026-12-ux-audit/finance-hr.md`. **Needs:** nothing unmerged.
@@ -324,3 +324,51 @@ They are the same six in each project, exactly the `done` report's lists. All 18
 - **`check-doc-links.py`:** one finding, this run file linked from no document; its line in `docs/runs/phase7/readme.md` is the lead's.
 
 **Database:** the slot now holds the phone run's rows.
+
+### 23-12-2026, seat 9, lane 668: on the queue (Postgres 54331, app 3031; the integration database on 54340)
+**This slice now sits on `fix/fu-imports-truth` at `a75669fcd`, and every check and journey passes there.** Nothing in the code was changed: no page had to be made lighter, and no limit was touched.
+
+**For the lead**
+- **The queue has moved since.** `fix/fu-imports-truth` now holds fu-papers too, its last migration is 0429, and its tip was `b17099fb1` when the last journey ended. As told, I did not chase it. The next merge moves this slice's migrations after 0429. Both sides changed only `en.json`, `05-database.md`, `07-security.md` and the generated files.
+- **The masks over `tally-check-confirm` are settled.** With the queue's `snap.ts` the whole question can be read in all three pictures, and nothing of the page behind is drawn over it, so the page's scroll no longer matters.
+- **Open from the review:** still 6 to 10, as the entry above says. fu-settings-safety is not in `a75669fcd`.
+
+**The merge**
+- Premerge `ed6eb4ab1`, merge commit `3d1400739`. The queue at `a75669fcd` holds `main` `fcae5097c` and pull request 454, sales assistants, sales and imports.
+- **Conflicts:** `docs/data`, the 0417 and 0418 snapshots and the journal were made again by the tools. The copy-lint button keys were joined by `merge-copylint.py`: this slice's `copyClaim` with the queue's `addAnyway` and `correctRows`, 471 keys. The helper looks for `origin/main` in the conflict marker, so the marker was renamed for it first.
+- **Migrations:** now **`0425_fu_money_expense_receipts`** and **`0426_fu_money_expense_receipts_rls`**, after `0424_fu_import_vendors_undo`, with later journal times and the SQL byte for byte the slice's. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` run; `05-database.md` corrected in its two places.
+- **Redefinitions against the queue:** its 0417 to 0424 name neither `expense_lines` nor `expense_claims`, so the entry above still holds for the policy, the index, the function and its trigger. The queue's new sweep deletes only files refused as `file_replaced`, never a receipt.
+- **Shared files that merged by themselves:** `en.json` holds every change of both sides (70 and 94 keys, none changed by both) and no key twice. `command-inputs.ts`, the testing lists and `seed.ts` name nothing twice. In `hr.spec.ts`, `05-database.md` and `07-security.md` the two sides changed different lines.
+- **The run file** is linked from `phase5.md`, on the line of the expense screens. `check-doc-links.py`: 0 findings.
+
+**Checks**
+- **Typecheck** right after the merge: 12 of 12, none cached. ESLint on every TypeScript file this slice adds or changes: clean. The whole-repository lint was not run again.
+- `=== INTEGRATION PARTIAL (format copylint generated unit)`: every step rc=0, no unit task cached. tokens 146, copy-lint 20, voice 51, voice-agent 62, ui 122, contracts 378, db 208, tally-connector 148 and 1 skipped, field 250, domain 4,292, web 2,032 and 1 skipped.
+- `=== INTEGRATION PARTIAL (security dbverify gitleaks)`: every step rc=0. db 3,595 (111 files), domain 2,820 (182 files), web 800 and 3 skipped (71 files); the one cached task is the tokens build. `db:verify`: "every migration is applied as it is on disk". gitleaks: 198 commits scanned, no leaks found.
+- **Build,** forced, with no `.env`, and **`js-budget`:** "Every page is within its budget (137 pages)". `js-budget.json` is the queue's, byte for byte.
+
+| Page | Size, kB | Limit |
+|---|---|---|
+| `/hr/holidays` | 199.5 | 209 |
+| `/hr/offices` | 198.7 | 208 |
+| `/tally-checks` | 182.5 | 191 |
+| `/finance/reconciliation` | 184.5 | 209 |
+| `/expenses` | 183.0 | 198 |
+| `/finance/expenses` | 181.9 | 191 |
+| `/hr/people` | 183.3 | 192 |
+
+- **Findings 4 and 12 still hold.** The leave question is still part of the claim form's own code, and the journey "leaving asks with no signal too, and the claim stays" passes in all three projects. The six fetched questions keep `loading: () => null`. `confirm-questions.test.ts` passes (9).
+
+**Journeys and pictures:** `e2e:snap` with `--update-snapshots=changed`, the two parts of each project (`E2E_PART`), each part whole, once, on a fresh database. The pictures of claims and holidays are in part 1, the Tally ones in part 2. No journey failed or was retried. The comparing run is CI's.
+
+| Project | Part 1 | Part 2 | Pictures written |
+|---|---|---|---|
+| desktop-light | 235 passed, 2 skipped (8.3 min) | 233 passed (8.2 min) | 1 |
+| desktop-dark | 228 passed, 9 skipped (8.6 min) | 218 passed, 15 skipped (7.4 min) | 1 |
+| phone | 228 passed, 9 skipped (7.2 min) | 218 passed, 15 skipped (7.3 min) | 1 |
+
+- **Changed:** `tally-check-confirm` alone, in each project, for the masks. All three were opened.
+- **The other five of the six** match what this slice committed on `main`, so their files are the ones opened in the entry above.
+- **No other picture changed.**
+
+**Database:** the slot holds the rows of the phone's part 2.
