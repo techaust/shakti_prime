@@ -376,12 +376,11 @@ export const PurchaseOrderTotalsDto = z
 export type PurchaseOrderTotalsDto = z.infer<typeof PurchaseOrderTotalsDto>;
 
 /**
- * What may keep the reader from approving a draft, in the order the approval asks: no line, a line
- * without its rate or GST rate, their own draft, a total above their limit. Each is the reason the
- * approval itself refuses with.
+ * What may keep the reader from approving a draft, in the order the approval asks: a line without its
+ * rate or GST rate (or no line), their own draft, a total at or above their limit. Each is the
+ * reason the approval itself refuses with.
  */
 export const PURCHASE_ORDER_APPROVAL_HOLDS = [
-  'po_lines_missing',
   'po_lines_incomplete',
   'po_self_approval',
   'po_approval_limit',

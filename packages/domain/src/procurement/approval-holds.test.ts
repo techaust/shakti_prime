@@ -48,6 +48,6 @@ describe('approvalHolds()', () => {
       'po_lines_incomplete',
       'po_self_approval',
     ]);
-    expect(holds({ ...unpriced, lineCount: 0 })).toEqual(['po_lines_missing']);
+    expect(holds({ ...unpriced, lineCount: 0 })).toEqual(['po_lines_incomplete']);
   });
 });

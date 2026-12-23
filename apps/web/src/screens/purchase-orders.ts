@@ -90,9 +90,7 @@ export function approvalNotes(
   if (state !== 'draft') return [];
   if (!powers.canApprove) return powers.canWrite ? ['needsApprover'] : [];
   const notes: ApprovalNote[] = [];
-  if (holds.includes('po_lines_missing') || holds.includes('po_lines_incomplete')) {
-    notes.push('needsRates');
-  }
+  if (holds.includes('po_lines_incomplete')) notes.push('needsRates');
   // Above the limit only an Executive approves, whoever drafted it.
   if (holds.includes('po_approval_limit')) notes.push('needsExecutive');
   else if (holds.includes('po_self_approval')) notes.push('needsOther');
