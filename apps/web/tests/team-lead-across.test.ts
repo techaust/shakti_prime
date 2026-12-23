@@ -10,6 +10,7 @@ import {
   type TeamLeadAcross,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import en from '../messages/en.json';
 
 // What the screens of a team lead of two companies ask with All companies chosen (AUDIT M24), at
 // the server actions themselves: each picks the scope its query is read or its change is made in.
@@ -38,8 +39,10 @@ vi.mock('../src/files/store', () => ({
 
 const { inboxCount, listInbox } = await import('../src/actions/agents');
 const { readAskConversation } = await import('../src/actions/ask');
-const { listTeamQueues, searchCallLeads } = await import('../src/actions/calling');
-const { listCustomers, listMyTasks } = await import('../src/actions/crm');
+const { listCallQueue, listTeamQueues, searchCallLeads } = await import('../src/actions/calling');
+const { loadConvertingBoard } = await import('../src/actions/converting');
+const { archiveTag, createTag, listCustomers, listMyTasks, loadAccount360 } =
+  await import('../src/actions/crm');
 const {
   dismissDuplicate,
   listAccountDuplicates,
@@ -129,6 +132,43 @@ describe('a team lead of two companies with All companies chosen', () => {
     expect(await views(found)).toEqual([7, 5, 2]);
     const tasks = async () => ok(await listMyTasks({})).items.map((t) => t.id);
     expect(await views(tasks)).toEqual([[f.task], [f.task], []]);
+  });
+
+  it('opens a member’s queue and board in their company, and says where to open them otherwise', async () => {
+    request.principal = f.lead;
+    const callerId = f.callers.one.id;
+    const [queue, board] = [
+      async (input: object) => ok(await listCallQueue({ callerId, ...input })).items.length,
+      async (input: object) =>
+        ok(await loadConvertingBoard({ ownerId: callerId, ...input })).leads.length,
+    ];
+    expect([await queue({ entityId: 1 }), await board({ entityId: 1 })]).toEqual([4, 4]);
+    const refused = { ok: false, error: 'member_needs_company' };
+    expect(await listCallQueue({ callerId })).toMatchObject(refused);
+    expect(await loadConvertingBoard({ ownerId: callerId })).toMatchObject(refused);
+    // Their own, in all companies and in the one of their row of the team.
+    expect(ok(await listCallQueue({})).items.map((l) => l.opportunityId)).toEqual([f.leads.M]);
+    const row = { callerId: f.lead.id, entityId: 2 };
+    expect(ok(await listCallQueue(row)).items).toEqual([]);
+  });
+
+  it('offers a group tag to take off the list as the command allows it', async () => {
+    const everywhere = (await createTestPrincipal('executive')).entityIds;
+    const canArchive = async (who: Principal) => {
+      request.principal = who;
+      const page = await loadAccount360({ accountId: f.customers.A, entityId: 1 });
+      return ok(page).canArchiveGroupTags;
+    };
+    const ofAll = { ...f.lead, entityIds: everywhere };
+    expect(await canArchive(ofAll)).toBe(true);
+    const tag = ok(await createTag({ entityId: null, name: `T ${f.tag}` }, crypto.randomUUID()));
+    // Some of the companies, or one, are not the group: neither offered nor allowed.
+    for (const who of [f.lead, inCompany(1)]) {
+      expect(await canArchive(who)).toBe(false);
+      expect(await archiveTag({ tagId: tag.id }, crypto.randomUUID())).toMatchObject({ ok: false });
+    }
+    request.principal = ofAll;
+    expect(ok(await archiveTag({ tagId: tag.id }, crypto.randomUUID())).archivedAt).not.toBeNull();
   });
 
   it('opens a teammate’s quote, and names the customer, the quote and the order in a notice', async () => {
@@ -252,11 +292,16 @@ describe('the duplicates of a team lead of two companies with All companies chos
       const result = await mergeCustomers(pair(kept, merged), crypto.randomUUID());
       expect(result, `${kept} and ${merged}`).toMatchObject(askManager);
     }
-    // With company 1 chosen the shared pair is in another company too, which is what they read.
+    // From the card, as the screen sends it, which the whole request does not show the lead.
+    const carded = { ...pair('A', 'S'), candidateId: f.cards.as };
+    expect(await mergeCustomers(carded, crypto.randomUUID())).toMatchObject(askManager);
+    // With company 1 chosen the shared pair is in another company too, which is what they read: all
+    // companies help with a customer of their own there, and a manager with any other.
     request.principal = inCompany(1);
     expect(await mergeCustomers(pair('A', 'S'), crypto.randomUUID())).toMatchObject({
-      error: 'merge_other_company',
+      error: 'merge_other_company_lead',
     });
+    expect(en.errors.merge_other_company_lead).toMatch(/ask a General Manager or an Executive/);
     expect(await mergeCustomers(pair('A', 'X'), crypto.randomUUID())).toMatchObject(askManager);
     for (const [lead, customer] of [
       ['A', 'A'],

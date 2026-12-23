@@ -89,8 +89,9 @@ describe('the duplicate card', () => {
   });
 
   // A team lead viewing several companies cannot merge a customer who is with another company too:
-  // the card says who can, where Merge would be, and does not offer what will be refused.
-  const askManager = en.errors.merge_ask_manager;
+  // the card says who can, where Merge would be, and does not offer what will be refused. It names
+  // the merge, since the one button beside it is "Not the same".
+  const askManager = en.duplicates.mergeByManager;
 
   it('offers Merge to a person who may merge the pair, and nothing about a manager', () => {
     const html = card(pair());
@@ -102,6 +103,7 @@ describe('the duplicate card', () => {
     const html = card(pair({ mergeByManager: true }));
     expect(buttons(html)).toEqual([en.duplicates.notSame]);
     expect(html).toContain(askManager);
+    expect(askManager).toMatch(/Ask a General Manager or an Executive to merge them\.$/);
   });
 
   it('offers neither, and says nothing of it, to a person who merges nothing', () => {

@@ -1,4 +1,10 @@
-import { newId, type PermissionKey, type Principal, type Scope } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  type PermissionKey,
+  type Principal,
+  type Scope,
+} from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
 import {
   ACROSS_ORDER,
@@ -20,7 +26,12 @@ import {
   listInbox,
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
-import { listTeamQueues, listTeamQueuesAcross } from '../../src/queries/calls/call-queue';
+import {
+  listCallQueue,
+  listTeamQueues,
+  listTeamQueuesAcross,
+} from '../../src/queries/calls/call-queue';
+import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
 import {
   listCustomers,
   listCustomersAcross,
@@ -473,6 +484,48 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     }
   });
 
+  it('the inbox and its count hold the suggestions whose work the person does for a team', async () => {
+    // An inbox of the whole company, and the work of a suggestion only for a team's leads.
+    const gm = await manager();
+    const edited = withScope(gm, 'crm.lead.write', 'team');
+    const [run, action, item] = [newId(), newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        const by = AGENT_PRINCIPAL_IDS['agent:copilot'];
+        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, duration_ms, request_id)
+          values (${run}, 1, 'agent:copilot', ${by}, 'team_lead_across', 'crm.task.create', 'proposed', 1, ${newId()})`;
+        await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, created_by)
+          values (${action}, 1, ${run}, 'agent:copilot', 'crm.task.create',
+                  ${tx.json({ entityId: 1, opportunityId: f.leads.A })}, 'needs_approval', 'proposed', ${by})`;
+        await tx`insert into inbox_items (id, entity_id, kind, subject_type, subject_id, agent_action_id, created_by)
+          values (${item}, 1, 'agent_suggestion', 'opportunity', ${f.leads.A}, ${action}, ${by})`;
+      }),
+    );
+    try {
+      const holds = async (who: Principal) =>
+        (await listInboxAcross(who, readOf(who), { limit: 100 })).items.some((i) => i.id === item);
+      expect([await holds(gm), await holds(inCompany(edited, 1)), await holds(edited)]).toEqual([
+        true,
+        true,
+        true,
+      ]);
+      // The number in the top bar is the list's.
+      const open = async (who: Principal) => (await countInboxAcross(who, readOf(who))).open;
+      const [both, one, two] = await views(edited, open);
+      expect(both).toBe((one ?? 0) + (two ?? 0));
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from inbox_items where id = ${item}`;
+          await tx`delete from agent_actions where id = ${action}`;
+          await tx`delete from agent_runs where id = ${run}`;
+        }),
+      );
+    }
+  });
+
   it('the chats waiting for a reply are the teams’', async () => {
     const chats = async (who: Principal, input: object = {}) =>
       (await listWaitingThreadsAcross(who, readOf(who), input)).items.map((t) => t.id);
@@ -515,6 +568,31 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     await expect(listTeamQueuesAcross(caller, readOf(caller))).rejects.toMatchObject({
       code: 'forbidden',
     });
+  });
+
+  it('a member’s queue and board are read in one company, and refused in several at once', async () => {
+    const theirs = f.callers.one.id;
+    const queue = (who: Principal, scope: object, callerId?: string) =>
+      withRequestContext(who, scope, async (ctx) => {
+        const asked = callerId === undefined ? {} : { callerId };
+        return (await listCallQueue(ctx, { limit: 50, ...asked })).items.length;
+      });
+    const board = (who: Principal, scope: object, ownerId?: string) =>
+      withRequestContext(who, scope, async (ctx) => {
+        const asked = ownerId === undefined ? {} : { ownerId };
+        return (await loadConvertingBoard(ctx, asked)).leads.length;
+      });
+    const refused = { code: 'validation_failed', details: { reason: 'member_needs_company' } };
+    for (const read of [queue, board]) {
+      expect(await read(f.lead, { entityIds: [1] }, theirs)).toBe(4);
+      await expect(read(f.lead, {}, theirs)).rejects.toMatchObject(refused);
+      // One's own leads need no team, a company-wide reader none, and one company is one company.
+      expect(await read(f.lead, {})).toBe(1);
+      expect(await read(await manager(), {}, theirs)).toBe(4);
+      expect(await read(inCompany(f.lead, 1), {}, theirs)).toBe(4);
+      const caller = callerOfBoth(f.callers.two);
+      await expect(read(caller, {}, theirs)).rejects.toMatchObject({ code: 'forbidden' });
+    }
   });
 
   it('the calling workspace finds the teams’ leads', async () => {
@@ -583,6 +661,37 @@ describe('the other reads of a team lead of two companies (All companies)', () =
       [f.notices.quote, null, null, null],
       [f.notices.order, null, null, null],
     ]);
+  });
+
+  it('a notice of one company names a customer who is the lead’s own in the other', async () => {
+    // N is the lead's in company 2, X another team's of company 1: neither is read in company 2's
+    // or company 1's place of the other, and only the lead's own is named by the whole request.
+    const [own, foreign] = [newId(), newId()];
+    await asMigrator(async (m) => {
+      for (const [id, account] of [
+        [own, f.customers.N],
+        [foreign, f.customers.X],
+      ] as const) {
+        await m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, payload_json, dedupe_key, created_at)
+          values (${id}, ${f.lead.id}, 1, 'order_credit_held', 'sales_order', ${newId()},
+                  ${m.json({ accountId: account })}, ${`across-${id}`}, now() - interval '1 hour')`;
+      }
+    });
+    try {
+      const { read, scopes } = reading(f.lead);
+      const { items } = await listNoticesAcross(f.lead, read, { limit: 20 });
+      const nameIn = (id: string) => items.find((n) => n.id === id)?.customerName;
+      expect(nameIn(own)).toBe(`O Brien ${f.tag}`);
+      expect(nameIn(foreign)).toBeNull();
+      expect(nameIn(f.notices.quote)).toBe(`de Souza ${f.tag}`);
+      // One read more, and only while a name is missing.
+      expect(scopes).toEqual([[1], [2], undefined]);
+      const named = reading(f.lead);
+      await listNoticesAcross(f.lead, named.read, { limit: 2 });
+      expect(named.scopes).toEqual([[1], [2]]);
+    } finally {
+      await asMigrator((m) => m`delete from notifications where id in (${own}, ${foreign})`);
+    }
   });
 
   it('the person’s own task on a teammate’s lead is among their tasks', async () => {

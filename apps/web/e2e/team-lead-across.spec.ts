@@ -27,7 +27,7 @@ const PAGE = 50;
 const [mine, second] = ACROSS_PAIRS.theirs;
 const [theirs, shared] = ACROSS_PAIRS.managers;
 const ASK_MANAGER =
-  'One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.';
+  'One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to merge them.';
 
 test.beforeEach(async ({ page }) => {
   await signInThroughScreens(page, emailFor(ACROSS_LEAD.key));
@@ -82,7 +82,10 @@ test('opens a caller’s queue from the team, loads more of it and refreshes it'
 
   await team.getByRole('link', { name: `Open queue of ${ACROSS_CALLERS.two.name}` }).click();
   await expect(
-    page.getByRole('heading', { name: `${ACROSS_CALLERS.two.name}'s queue`, level: 1 }),
+    page.getByRole('heading', {
+      name: `${ACROSS_CALLERS.two.name}'s queue in ${ACROSS_COMPANIES.two.name}`,
+      level: 1,
+    }),
   ).toBeVisible();
   await queueCount(page, PAGE);
   const queue = page.getByRole('region', { name: 'Queue' });
@@ -94,6 +97,35 @@ test('opens a caller’s queue from the team, loads more of it and refreshes it'
   await expect(queue.getByRole('button', { name: /Yuvraj farm/ })).toHaveCount(PAGE);
   await expectNoAxeViolations(page);
 });
+
+for (const workspace of [
+  { name: 'Calling', address: '/calling' },
+  { name: 'Converting', address: '/converting' },
+]) {
+  test(`tells the leads of a shared customer apart in the search of ${workspace.name}`, async ({
+    page,
+  }) => {
+    await page.goto(workspace.address);
+    const name = acrossCustomer(shared);
+    const search = async () => {
+      await page.getByRole('searchbox', { name: 'Find a lead' }).fill(name);
+      await page.keyboard.press('Enter');
+    };
+    for (const { name: company } of Object.values(ACROSS_COMPANIES)) {
+      await search();
+      const hits = page.getByRole('list', { name: 'Leads found' });
+      await expect(hits.getByRole('button')).toHaveCount(2);
+      await expectNoAxeViolations(page);
+      await hits.getByRole('button', { name: company }).click();
+      // The lead that opens says whose it is, before a number is asked for or a call saved.
+      const lead = page.getByRole('region', { name });
+      await expect(lead).toContainText(company);
+      const others = Object.values(ACROSS_COMPANIES).filter((c) => c.name !== company);
+      for (const other of others) await expect(lead).not.toContainText(other.name);
+    }
+    await expectNoAxeViolations(page);
+  });
+}
 
 test('may merge a pair of their team, and reads whose work it is for a shared customer', async ({
   page,

@@ -60,7 +60,7 @@ At the 50th / 95th percentile: Account 360 at 70.2 / 124.7 ms (team lead), 52.1 
 | Team lead, one company | 24 / 28 | 32 / 34 | 3 / 4 |
 | Team lead, four companies | 41 / 50 | 43 / 50 | 5 / 8 |
 
-One company's page reads 52 customers off `accounts_name_id_idx` in name order: 1.8 ms planning and 7.2 ms execution. A page holds up to four of the reader pool's connections while it is read.
+One company's page reads 52 customers off `accounts_name_id_idx` in name order: 1.8 ms planning and 7.2 ms execution. A page of four companies holds up to nine of the reader pool's ten connections at once: four for its own list, four for the inbox count in the page's frame when its 10-second cache is empty, and one for the notice count. Each running instance of the web app has a pool of its own, so many such people at once ask the hosted pooler for about twice what a General Manager's pages do; its size is set with that when the deployment is set up, and if it is tight one statement can count the inbox of all the companies in turn.
 
 ## Still to measure
 The customers list and its search are measured again by the lead engineer on a quiet machine at integration, on the hosted stack, and on the client's imported customers.
