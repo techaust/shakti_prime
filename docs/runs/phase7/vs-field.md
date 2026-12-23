@@ -5,9 +5,9 @@
 | Branch | `feat/vs-field` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B for part one, A for part two ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 6, Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead reads the brief, confirms the marked choices and makes the run file of part two |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 6, Opus 5.6 at high, 23-12-2026; the early check built by seat 13, Opus 5.6 at high, 23-12-2026 |
+| State | early check built and pushed; stopped for the lead's look at the pictures |
+| Next step | the lead looks at the pictures and answers the questions of the report; then points 4, 6 and 8 to 12 |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice makes the field app read as the drawing does: the day as a line, a job that opens on its next work, one main button under the thumb, a bar with icons that is dark at night, and letters that hold in the sun and at twice their size. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `field-system` in `docs/14-reviews/2026-12-ux-audit/` (F1 to F29), the drawing's `pages/field.js` and `pages/field.css`, the report of the lane `field` (`git show origin/design/field:docs/runs/phase7/design-proposal.md`), [the Phase 4 design §7.4, §8.4 and §8.5](../../03-roadmap-appendix/phase4.md) and [the design system](../../08-design-system.md). Load the skills `vercel-react-native-skills` and `vercel-composition-patterns` where the session lists them.
@@ -104,5 +104,69 @@ Points 13 to 17, with their files, early check and journeys, are in [their own r
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 13: early check
+
+Built in the cloud worktree `/home/user/shakti-wt/vs-field` on `feat/vs-field`, from `origin/fix/fu-phone-signout`. Opus 5.6 at high. Skills loaded: `vercel-react-native-skills`, `vercel-composition-patterns`. It holds points 1, 2, 3, 5 and 7 and `nextWork()`. No server code, no migration, no package, no hosted service. Points 8 to 12, the rest of points 4 and 6, and the journeys of the job wait for the lead's answer.
+
+**Built** (`apps/field`)
+- **Point 1, the parts:** `src/components`, one file each, with `ui.ts` as their index: `page` (`Page`, `Actions`, `Door`, and `Screen` for the screens not rebuilt yet), `overlay`, `question`, `more-sheet`, `band` (`Band`, `Notice`), `section`, `facts`, `state-label`, `rows` (`OpenRow`, `ActionRow`), `empty-state`, `bones`, `choice` (`Choice` moved out of `check-in-screen.tsx`, `ChoiceGroup`, `Tick`), `field` (`Field`, `PasswordField`), `button` (with `missing`), `icon`, `logo`, `day-line`, `text-size`. `src/dates.ts` is the one way to write a day and an hour; the screens not rebuilt yet still write theirs the old way.
+- **Icons:** 23 icons and the logo's two halves in `assets/icons`, 75 PNG files at three densities, 60,895 bytes in all, drawn from the shapes the kit's table names.
+- **Point 2, the look:** `src/theme.tsx`, `src/look-store.ts` (kept on the phone in `expo-sqlite/kv-store`, installed already, and read before the first screen draws), `src/screens/look-panel.tsx`, shown in Settings.
+- **Point 3, the bar:** `src/components/bar.tsx`, `src/navigation/tab-bar.tsx`, `app/_layout.tsx`. It goes while the camera is open, while the customer signs and while the keyboard is up, for that screen only.
+- **Point 5, the way in:** sign in, choose, confirm and type the PIN, the code asked again, Update the app.
+- **Point 7, Today:** `src/jobs/today-screen.tsx`, `src/jobs/names.ts`, `src/jobs/open-work.ts`, `app/index.tsx`.
+- **`nextWork()`:** `src/jobs/next-work.ts`.
+- **Documents:** `phase4.md` §8.4's line on Today, and its line on where the app's colours come from; `vs-field-2.md` holds part two whole.
+
+**The pictures** are in `docs/14-reviews/2026-12-vs-field`, 20 sheets, the largest 170 KB. They are for the lead's look only and are removed before the slice's prep. Each shows light, dark, both with higher contrast and text at twice its size, with the drawing beside it where the drawing has that page; every record in them is invented.
+- Today: [today-looks](../../14-reviews/2026-12-vs-field/today-looks.png), [today-large-text](../../14-reviews/2026-12-vs-field/today-large-text.png), [today-no-signal](../../14-reviews/2026-12-vs-field/today-no-signal.png), [today-no-visits](../../14-reviews/2026-12-vs-field/today-no-visits.png), [today-reading](../../14-reviews/2026-12-vs-field/today-reading.png)
+- The way in: [way-in-sign-in](../../14-reviews/2026-12-vs-field/way-in-sign-in.png), [way-in-pin](../../14-reviews/2026-12-vs-field/way-in-pin.png), [way-in-choose-pin](../../14-reviews/2026-12-vs-field/way-in-choose-pin.png), [way-in-code](../../14-reviews/2026-12-vs-field/way-in-code.png), [way-in-update](../../14-reviews/2026-12-vs-field/way-in-update.png), [way-in-no-signal](../../14-reviews/2026-12-vs-field/way-in-no-signal.png)
+- The parts, with the bar under each: [parts-page-band-rows](../../14-reviews/2026-12-vs-field/parts-page-band-rows.png), [parts-boxes-choices](../../14-reviews/2026-12-vs-field/parts-boxes-choices.png), [parts-states-messages](../../14-reviews/2026-12-vs-field/parts-states-messages.png), [parts-more](../../14-reviews/2026-12-vs-field/parts-more.png), [parts-question](../../14-reviews/2026-12-vs-field/parts-question.png), [parts-serious-question](../../14-reviews/2026-12-vs-field/parts-serious-question.png), [parts-ends](../../14-reviews/2026-12-vs-field/parts-ends.png), [large-text-ends](../../14-reviews/2026-12-vs-field/large-text-ends.png), [look-chooser](../../14-reviews/2026-12-vs-field/look-chooser.png)
+
+**How they were made:** a stand-in outside the repository (scratch, `pic/`) bundles the app's own screens and parts with esbuild, puts plain HTML elements in place of React Native's, compiles the class names from `tailwind.config.js`, and feeds the screens invented records through the real `useJobRecords`. One script draws every look in the installed Chromium at 360 by 780, and the drawing's pages in the same browser. The script also names any text cut or off the screen and any button under 44 px: it named none on its last run. I opened all 20 sheets, and mended an hour broken over two lines, a date broken at its hyphens, "Directions" broken beside More, the gaps in the day's line, the count over the bar's edge and the PIN's small dots.
+
+**What a browser cannot show:** it is not a phone. The font is Inter, not the phone's own; the room for the phone's bars is a fixed 28 and 20 px; there is no keyboard, TalkBack, camera, fingerprint, sunlight or Android's Back, and `Modal`, `KeyboardAvoidingView`, the status bar and the launch window are stand-ins. None of these has been tried on a phone. Not drawn: confirming the PIN (the same screen as choosing it, with other words), and no signal for the PIN and Update the app, which look the same without it; the parts have no look of their own with no signal beyond Today's strip.
+
+**What still differs from the drawing, and why**
+- The bar has a line over the place the person is in and heavier letters: colour alone must not say it. The icons are the kit's for Today and Check in, where the drawing has another calendar and a map pin.
+- Sizes are the tokens': the title 24 px for 22, and their corners. Outlines of buttons use `border-strong`, darker than drawn. In higher contrast the sun is the token's darker one. What lies behind a question fades to the page's colour, as in the web kit, where the drawing darkens it.
+- Today does not say "Checked in at 09:12": the phone reads no check-in until part two. It names no pump size (point 17). It adds Your other jobs, as the brief asks, and the manager's name before the reason.
+- The PIN screen does not name the person: the session does not give the name while it is locked, and `src/auth` is not this slice's. It has no "Sign in with email", because `fu-phone-signout` built none; the sentence there says only what is true, that five wrong PINs sign the phone out.
+- "Forgot your password?" is a link of its own, as point 5 asks, where the drawing has a sentence. The reading sentence promises "a few minutes", not one.
+- In Settings only the choice of look is new; the rest of that screen is not drawn yet.
+
+**Tests:** 44 suites, 481 tests; 38 and 300 before. New: `next-work.test.ts` 36, `parts.test.tsx` and `tab-bar.test.tsx` 30, `today-screen.test.tsx`, `theme.test.tsx` (every pair of colours in the four looks; the look kept across a restart), `dates.test.ts`, and two cases in `screens.test.tsx`. `class-names.test.ts` also fails now on anything pressable under 44 px. `session-random.test.ts` and its seeds are untouched and pass.
+
+**Existing tests changed, where the look changed what they read** (none removed, none skipped)
+- `src/test/open-app.tsx`, `sign-out-app.test.tsx` and `screens.test.tsx` (two unlock tests): no press of Continue after the fourth digit; "PIN too short" is now reached by the keyboard's own key.
+- `open-app.tsx`, `job-routes.test.tsx` (three places) and `unsaved-work.test.tsx` (two): they wait for "Your other jobs", since the heading "Today's visits" is no longer on the screen.
+- `job-screens.test.tsx`: the day is found by its label; a visit reads "Survey, Kishangarh" with the customer under it, so the customer with the village appears once and not twice; the job is opened by its button's name and not as the first button of the page.
+
+**Checks** (each on the whole of what it covers, the first three through the lock)
+
+| Check | Exit | Summary |
+|---|---|---|
+| `pnpm --filter @shakti/field test` | 0 | 44 suites, 481 tests passed |
+| `pnpm --filter @shakti/field typecheck` | 0 | |
+| `pnpm lint` | 0 | whole repository |
+| `pnpm format:check` | 0 | |
+| `pnpm copy-lint` | 0 | clean |
+| `check-doc-links.py` | 1 | one orphan, the run file of `vs-kit`, there before this slice; every link of this slice holds |
+| `expo export --platform android` | 1 | see the first item under Uncertain; 0 with one line of set-up added outside the repository |
+
+Not run: the security suite (no server code; the slot's Postgres is stopped) and the whole repository's typecheck (only `apps/field` changed). No list or search reads a database here, so there is no `EXPLAIN`.
+
+**Assumptions, for the lead to accept or turn**
+- `nextWork()` is stricter than the brief twice: a step is not offered as done while a visit for it is still ahead, nor the material's step before anything has left the store.
+- On Today, Directions is the main button until the visit starts; then Open the job is, with Directions beside it. The drawing leaves Directions out at that hour; the brief names it always the main one.
+- From 1.3 times the text the foot's buttons stand one above the other, and from 1.6 they go under the title. The bar's words stop at 1.25 times, titles at 1.6.
+- A date carries an unseen joiner after each hyphen, so that a line never breaks inside it.
+- `unlock.submit` is unused in the catalogue and left there, since the list is append-only.
+
+**Uncertain**
+- Metro cannot bundle the app from this install: `react-native-css-interop/jsx-runtime`, which NativeWind's Babel preset writes into every file, is not where `apps/field` can find it. The file it stops on, `app/expenses.tsx`, is not one I changed, so I expect the same without this slice, but I did not run it there. With pnpm's hidden folder added to Metro's paths by a file outside the repository, the bundle is made, with every icon. A development build of CI may not show it, because it does not bundle the code.
+- Until the code runs, the launch window follows the phone's light or dark and not the choice made in the app, so a phone in light with the app set to dark may open with a light moment.
+- The rule that no question stands above the authenticator code is tested on the part, not yet in the whole app: no screen asks a question until point 8.
 
 ## Review
