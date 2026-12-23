@@ -178,6 +178,49 @@ Small gaps in how files are stored, printed and packed. Read the G1, J3, HP1 and
 
 **Skills loaded:** none; the brief names none.
 
+### 23-12-2026, seat 5 (lane 577): Integration prep
+
+**In progress: desktop-dark is running and phone is still to run.**
+
+**R1 to R7 checked first** against the code and the tests of lane 516: all seven are closed.
+
+**Main taken:** `56f66893a` (pull request #444), as merge commit `e6b4459fc`. `main` has moved since (#446); this entry is for the `main` named here. Only generated files conflicted (`data-dictionary.md`, `erd.md`, the 0414 snapshot, the journal), and they were made again.
+
+**Migrations, now 0415 to 0417** after `main`'s last, 0414 (`sr1_second_factor_at`), each file's SQL byte for byte as before:
+
+| Was | Now |
+|---|---|
+| 0414 | `0415_fu_retired_files` |
+| 0415 | `0416_fu_retired_files_rls` |
+| 0416 | `0417_fu_files_original_key` |
+
+fu-field-jobs and fu-finance-speed also carry a migration: whichever merges second is renumbered again. `pnpm db:generate` reported no changes, and `pnpm db:docs` was run.
+
+**Redefinitions checked: none.** The three migrations create two functions (`app.retired_files_due`, `app.retired_files_gone`) and two indexes (`files_retired_kept_idx`, `files_original_key_idx`); no other migration names any of the four. They change no existing function, check, key, policy or trigger. No key is repeated in `en.json`, and none of the slice's new names in the command registry, the exports, the audit labels or the reader's grant list was on `main`.
+
+**On a database made from empty** (the slot's, before the journeys): both indexes and both definers are there, the due definer with the edited order.
+
+**`integrate.sh`, on the merge commit:**
+
+| Part | Verdict line |
+|---|---|
+| 1 | `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)` |
+| 2 | `=== INTEGRATION PARTIAL (unit)` |
+| 3 | `=== INTEGRATION PARTIAL (security dbverify)` |
+| 4 | `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)` |
+
+- Unit tests: tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, field 185, domain 4,270, web 1,760 and 1 skipped; none failed.
+- Security suite: db 3,556, domain 2,754, web 791 and 3 skipped; none failed.
+- Build: 137 pages within the JavaScript budget. Secret scan: 15 commits, no leaks.
+
+**Journeys and Linux pictures**, one run a project with `--update-snapshots=changed` on a fresh database; the comparing run is CI's:
+
+| Project | Journeys | Pictures changed or new |
+|---|---|---|
+| desktop-light | 417 passed, 2 skipped | 0 |
+| desktop-dark | running | |
+| phone | not started | |
+
 ## Review
 
 ### 22-12-2026, seat 8 (lane 512), Opus 5.6 at high: reviewed at `15960a5a2`
