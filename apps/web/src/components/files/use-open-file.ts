@@ -14,7 +14,8 @@ export function useOpenFile() {
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
-  function open(fileId: string) {
+  /** `onFailed` runs when the file cannot be opened, for a screen that then offers another way. */
+  function open(fileId: string, onFailed?: () => void) {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
     setOpening(true);
@@ -27,6 +28,7 @@ export function useOpenFile() {
         return;
       }
       tab?.close();
+      onFailed?.();
       setFailure((previous) => ({
         error: result.error,
         reference: result.reference,

@@ -879,11 +879,13 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
   listCompanyFiles,
+  retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
 export type { StoredFile } from './queries/files/file-queries';
@@ -1529,6 +1531,7 @@ export { projectVisits, projectVisitsQuery, visitContact } from './queries/proje
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';
+export { guideFileIds } from './help/guide-file';
 // DP1 privacy rights requests, incidents and the grievance contact
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {

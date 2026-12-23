@@ -210,6 +210,7 @@ const ACTIONS = {
   'files.upload.sweep': 'uploadsSweep',
   'files.document.record': 'fileRendered',
   'files.document.retire': 'fileRetired',
+  'files.document.record_deleted': 'retiredFilesDeleted',
   'print.proof.request': 'printProofRequest',
   'integrations.dlq.replay': 'deadLetterReplay',
   'platform.probe.run': 'deliveryCheck',

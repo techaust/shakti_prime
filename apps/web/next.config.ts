@@ -63,6 +63,9 @@ const SECURITY_HEADERS = [
  */
 const BUILD_COMMIT = process.env.BOS_COMMIT_SHA;
 
+/** The folder of pnpm's store that holds tesseract.js with the packages it loads beside it. */
+const TESSERACT = '../../node_modules/.pnpm/tesseract.js@*/node_modules';
+
 const config: NextConfig = {
   typedRoutes: true,
   env: BUILD_COMMIT === undefined || BUILD_COMMIT === '' ? {} : { BOS_COMMIT_SHA: BUILD_COMMIT },
@@ -87,20 +90,31 @@ const config: NextConfig = {
     '@hyzyla/pdfium',
     'tesseract.js',
   ],
-  // The serverless Chromium (`bin/*.br`, unpacked on a cold start) and the print fonts go only with
-  // the render route, the one function that prints on a hosted runtime (docs/runbooks/deploy.md).
+  // The serverless Chromium (`bin/*.br`, unpacked on a cold start) goes only with the render route,
+  // the one function that prints on a hosted runtime (docs/runbooks/deploy.md).
   // The package finds `bin` beside its own real path in pnpm's store, so that path is the one
   // traced: the link under the app's node_modules would not be followed if the function's files
   // were copied as plain files.
+  // The packages the masking worker loads are named through the folder beside tesseract.js, which is
+  // where its own `require()` looks for them (e2e/ocr-trace.spec.ts runs them from the trace).
   outputFileTracingIncludes: {
     '/api/v1/workers/pdf/render': [
       '../../node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
       './src/print/fonts/**',
-      // HP1: the render worker prints a role's one-page guide from its Markdown.
-      './help/guides/*.md',
     ],
-    // HP1: the help panel reads the help of the screen it opens on, from any staff screen.
-    '/**': ['./help/*.md'],
+    // The file checks mask a customer's document in the one route the queue delivers events to. The
+    // OCR step starts a worker thread from a script no import reaches, and that script loads one of
+    // the WebAssembly builds by what the processor supports.
+    '/api/v1/workers/outbox/\\[type\\]': [
+      `${TESSERACT}/tesseract.js/src/**`,
+      `${TESSERACT}/bmp-js/{index.js,package.json,lib/**}`,
+      `${TESSERACT}/wasm-feature-detect/{package.json,dist/**}`,
+      `${TESSERACT}/tesseract.js-core/package.json`,
+      `${TESSERACT}/tesseract.js-core/tesseract-core{,-simd,-relaxedsimd}{,-lstm}.{js,wasm}`,
+    ],
+    // HP1: the help panel reads the help of the screen it opens on, from any staff screen, and asks
+    // for the role's guide by a hash of its words, its template and the fonts it embeds.
+    '/**': ['./help/*.md', './help/guides/*.md', './src/print/fonts/*.woff2'],
   },
   // No body limit is raised: every file, an import file included, goes straight to the file store
   // on a pre-signed address (docs/06-api.md §3.2), so server actions keep Next.js's default.
