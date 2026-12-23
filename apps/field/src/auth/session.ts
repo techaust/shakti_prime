@@ -163,6 +163,8 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   let openingAfterCode: Promise<void> | undefined;
   /** The sign-out on its way to the office; one at a time, however many ask. */
   let sendingSignOut: Promise<LoopOutcome> | undefined;
+  /** While the phone signs out and its store still holds the token: nothing uses it any more. */
+  let leaving = false;
   /** Counts the phone's sign-ins and sign-outs, so a late answer is known for an earlier one's. */
   let signIn = 0;
   /** Counts the times the app closed (locked or signed out), so a late answer never opens it. */
@@ -201,14 +203,19 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     access = undefined;
     signIn += 1;
     closed += 1;
-    if (office === 'owed') {
-      const refreshToken = await store.refreshToken();
-      if (refreshToken !== null) {
-        const until = (await store.refreshTokenEnds()) ?? endOf(now());
-        await store.saveOwedSignOut({ refreshToken, until });
+    leaving = true;
+    try {
+      if (office === 'owed') {
+        const refreshToken = await store.refreshToken();
+        if (refreshToken !== null) {
+          const until = (await store.refreshTokenEnds()) ?? endOf(now());
+          await store.saveOwedSignOut({ refreshToken, until });
+        }
       }
+      await store.clear();
+    } finally {
+      leaving = false;
     }
-    await store.clear();
     setState(notice === undefined ? { status: 'signedOut' } : { status: 'signedOut', notice });
   }
 
@@ -328,6 +335,7 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
    * the code was accepted (which hands out a pair of its own) gives way to that pair.
    */
   async function rotate(): Promise<Bearer> {
+    if (leaving) return SIGN_IN_GONE;
     const at = signIn;
     const token = await store.refreshToken();
     if (token === null) return { ok: false, reason: 'unauthorized' };

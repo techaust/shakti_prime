@@ -226,6 +226,19 @@ describe('a sign-out the office has not heard of', () => {
     expect(office.row).toEqual({ live: false, told: 1 });
   });
 
+  it('lets no call use the token while the store is being emptied', async () => {
+    const clock = { at: START };
+    const api = fakeApi();
+    const s = await open(api, { now: () => clock.at });
+    clock.at += 20 * 60 * 1000;
+    const leaving = s.signOut();
+    // The sync loop asks for a token in the same moment.
+    expect(await s.withBearer((token) => ok(token))).toEqual({ ok: false, reason: 'sign_in_gone' });
+    await leaving;
+    expect(api.refresh).not.toHaveBeenCalled();
+    expect(await tokenStore.refreshToken()).toBeNull();
+  });
+
   it('goes before the next person’s sign-in, which forgets it once the office has taken them', async () => {
     const order: string[] = [];
     const api = fakeApi({ revoke: jest.fn(() => no('offline')) });
