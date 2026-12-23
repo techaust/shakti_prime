@@ -1,12 +1,20 @@
 seat: 11
 max_agents: 2
-updated: 23-12-2026 11:57 UTC
+updated: 23-12-2026 12:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 643
-role: review
+lane: 658
+role: fix
 branch: fix/fu-settings-safety
 run_file: docs/runs/phase7/fu-settings-safety.md
 wait_for: none
-done_when: review: fu-settings-safety done
-note: Tier B, one review. Start with what its builder could not show: the whole security suite in one run on a fresh database that the seat session makes. Then: every strong action, pressed twice, on a slow line, and refused; the leave guard, which is the one the whole app keeps (use-leave-guard.ts, leaving.ts), by a link, Back twice, a reload and a phone, against findings 4, 7 and 8 of fu-money-confirm's review (its run file on fix/fu-money-confirm); what a person of one company may still press on the shared Tally connector with fix/fu-test-suites taken in on a scratch branch; a changed tick and an unchanged save; the settings on a phone.
+done_when: report: fu-settings-safety fixes
+note: Every finding of your review, 1 to 6 first, each with its test seen to fail; this guard is the one the whole app keeps, so 1, 2 and 6 matter most. 3: a way for a screen to say 'unsaved' that the shell can ask (a small module both can import), used here by the guard; vs-shell then asks it before the company switch, the palette, voice and Sign out. 5: the command takes the key the person was shown, and refuses another. The prep takes in origin/fix/fu-money-confirm's and fu-stock-truth's guards when they are on main: this one stays, theirs go.
+
+lane: 659
+role: prep
+branch: fix/fu-settings-safety
+run_file: docs/runs/phase7/fu-settings-safety.md
+wait_for: report: fu-settings-safety fixes
+done_when: report: fu-settings-safety prepped
+note: Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.

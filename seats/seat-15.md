@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 23-12-2026 11:56 UTC
+updated: 23-12-2026 12:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 595
-role: prep
-branch: fix/fu-imports-truth
-run_file: docs/runs/phase7/fu-imports-truth.md
-wait_for: none
-done_when: report: fu-imports-truth prepped
-note: NEWS 17:30: the queue is one pull request, 454: origin/fix/fu-ci-journeys holds it all (projects, files, lighter pages and the journeys in two parts). Take that branch in before your journeys, also if you had taken fix/fu-page-weight; pictures of a dialog are made with its snap.ts, one project and one part at a time. The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (it holds main, fu-projects-truth, fu-files-guides and the lighter pages; pull request 453, about to merge) and renumber after 0421, if you carry a migration. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
 
 lane: 641
 role: fix
@@ -18,3 +10,11 @@ run_file: docs/runs/phase7/fu-inbox-knowledge.md
 wait_for: none
 done_when: report: fu-inbox-knowledge fixes
 note: Every finding of your review, high and medium first, each with its test seen to fail; a low one that is more than a few lines is reported instead. The keys act on the card that has the focus, whatever the list does meanwhile.
+
+lane: 657
+role: prep
+branch: fix/fu-imports-truth
+run_file: docs/runs/phase7/fu-imports-truth.md
+wait_for: none
+done_when: report: fu-imports-truth on the queue
+note: Short, beside your inbox fixes. Very good prep. The lead has taken the queue in (origin/fix/fu-sales-truth, which holds sales assistants and pull request 454) and joined docs/05-database.md; the migration is 0424. Prove the tree: typecheck, web, domain and db unit tests, lint of the folders you touched, build, js-budget (lower limits; none is raised). Your four pictures: 454 brought a snap.ts and two parts. imports-row-counts must not depend on where the last click left the page, as you say: the journey goes to the page's top before it (projects.spec.ts does so before its hold question), and the picture is made again in the three projects, each part whole on a fresh database; see that no other picture changed. A few lines of report, one push.
