@@ -152,10 +152,10 @@ describe('a key on the inbox acts on the card in focus', () => {
   it('when the key falls as the list changes', async () => {
     await mount(screen([ASHA, BINA, CHETAN]));
     await click(button(words.approve, card('Asha')));
-    await focus('Bina');
+    await focus('Chetan');
     await approve.answer(0, done);
     // At once, before any frame in which a screen could move the focus.
-    expect((await ask('a')).textContent).toContain('For Bina');
+    expect((await ask('a')).textContent).toContain('For Chetan');
   });
 
   it('when another decision is answered while its question is open', async () => {
