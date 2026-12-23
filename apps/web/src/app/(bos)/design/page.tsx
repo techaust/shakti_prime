@@ -96,7 +96,7 @@ export default async function DesignPage({
     return (
       <Page title={t('title')} description={t('parts.intro')}>
         {tabs}
-        <PartsView />
+        <PartsView copy={copy.controls} />
       </Page>
     );
   }
