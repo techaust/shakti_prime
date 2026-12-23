@@ -271,7 +271,10 @@ The letter says the same words in the same order, with the address behind one bu
 - `pnpm typecheck` 12 of 12; unit tests web 2,795 passed and 1 skipped, domain 4,402 passed; `copy-lint`, `format:check` and `pnpm build` pass; `js-budget` 137 pages within budget; ESLint with no warning on `apps/web/src/print`, `src/mail`, `src/auth`, `src/workers`, `apps/web/tests`, `apps/web/e2e`, and in `packages/domain` on `src/ports`, `src/queries/admin` and `tests/queries`.
 - **The two bin journeys that failed in the first lane pass** on the fresh database, before any suite filled it: the whole of `labels.spec.ts`, 24 passed. After `main` came in: `mail`, `labels`, `print` and `public.spec.ts`, desktop light, pictures not compared, 80 passed.
 - `main` brought a rule that reads `src/` for classes no token makes; it took the token's name `accent-fg` in `letter.ts` for a class. The rule is as it was; the letter now asks for the colour by its ground. The picture of email 4 is the same to the byte at both widths; unit tests, typecheck, lint and `mail.spec.ts` (47 passed) were run again after it.
-SECURITY
+- **`pnpm test:security` did not come out clean: three tests failed, of which none reads anything of this slice.** db 3,846 passed and 1 failed; domain 3,080 passed and 2 failed; web 831 passed and 3 skipped. The run stopped at the db's failure, so I ran the domain and web suites by themselves after it. The cause is the order I was given: the journeys first and the suites after them on the same database, where CI gives each its own. Both rows were read in the database:
+  - `alert-counts.test.ts` ("counts failed and waiting rows…") adds a setting of the Caller Co-pilot for company 3, and the journeys' seed had put one there (`e2e/setup/seed.ts`): `agent_configs_scope_unique`.
+  - `attendance-review.test.ts` ("reads the caller's own month…", "a team lead reads their team…") expects 06-10-2026 to be a working day of company 2, and the journeys' seed had made it the "Salary sheet journeys holiday" (`e2e/setup/salary-sheet.ts`).
+  - I have not seen these three pass on this branch as it is now: that takes a database without the journeys' seed. I removed no row and changed no test. The lines of db and domain that this slice changes are the mailer's port and the invitation's read, whose tests pass.
 - `check-doc-links.py` names one thing, not of this slice: `vs-kit.md` is linked from nowhere.
 
 **Decisions taken, for the lead to read**
@@ -280,7 +283,7 @@ SECURITY
 3. `twoFactorResetMail()` takes the time by itself when none is given, so that `actions/admin.ts`, which is not this slice's, did not change.
 4. A vendor's person is greeted by the whole recorded name ("Hello Sales desk,"); a first name would make "Sales" of it.
 
-**Unfinished:** the two lines of the journey above, and the paper trial (row Q1).
+**Unfinished:** the two lines of the journey above; the three tests above on a database of their own (CI, or the prep); the paper trial (row Q1).
 
 **Skills loaded:** none; the brief names none.
 
