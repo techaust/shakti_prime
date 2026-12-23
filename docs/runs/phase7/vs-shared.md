@@ -442,20 +442,40 @@ On 54331, made fresh by the seat's lead before this part.
 
 ## Review
 
-### 23-12-2026 (UTC), seat 7, lane 707: the second review (in progress)
-Of `9f2228e1a`, on the branch `review/vs-shared-2`, in the worktree `vs-shared-2`, Postgres on 54332. The first review was not read. Not finished: the browser probes and the reader's plans follow.
-
-**Findings so far**
+### 23-12-2026 (UTC), seat 7, lane 707: the second review
+Of `9f2228e1a`, on the branch `review/vs-shared-2`, in the worktree `vs-shared-2`, Postgres on 54332. The first review was not read. **No critical or high finding: nothing here blocks the merge.** Findings 1 to 3 are best mended before `leads` and `projects` build on these names.
 
 | # | Severity | Where | What is wrong, and what a person would see | Fix | Evidence |
 |---|---|---|---|---|---|
-| 1 | medium | `apps/web/src/components/screens/held-action.ts:17`, `:61`, `:189`; `use-held.ts:18` | The time of the press reaches the callbacks and never `send(input, key)`, so a screen has to put its own time into `input`, as the brief of `leads` does with `startedAt`. Built again after a lost answer, that input differs by its time alone and gets a new key. A caller presses No answer, the line drops after the call was saved, they press No answer again: the call is recorded twice and one more attempt is used up | Hand `send` the whole press, or its `pressedAt`; and say at `again` that the input given back is the one to send | Ran: keys `k1`, `k2` for one outcome. The same with the fields in another order |
-| 2 | low, one line | `held-action.ts:214` | What is left is worked out from the device's clock with no upper bound. If that clock is set back an hour while a press is held and the pointer crosses the notice, the timer is set to 3,608 seconds: the notice counts an hour and nothing is sent until the page is left | `left = Math.min(left, Math.max(0, view.endsAt - clock.now()))` | Ran |
-| 3 | low | `packages/domain/src/sales/ready-to-quote.ts:18`, `:65` | `closed` also stands for a lead set to Follow up later, and no comment at the type says so. A screen that words it "This lead is closed" would be wrong about a lead that waits for its next call | Say it at the type, or name the state apart | Read |
-| 4 | low | `apps/web/src/components/files/picture.ts:144` | A picture whose kind nobody gave, already drawn, that then fails in the dialog is called "It may be a document". It was on the screen a moment before | Remember that it was drawn, and say `notDrawn` | Ran on the logic |
-| 5 | low, one line | `packages/domain/src/queries/sales/quote-readiness.ts:121` | The comment names `converting-explain.ts` for the plans; they are in `open-leads-explain.ts` | Name that file | Read |
+| 1 | medium | `apps/web/src/components/screens/held-action.ts:17`, `:61`, `:189`; `use-held.ts:18` | The time of the press reaches the callbacks and never `send(input, key)`, so a screen has to put its own time into `input`, as the brief of `leads` does with `startedAt`. Built again after a lost answer, that input differs by its time alone and gets a new key. A caller presses No answer, the line drops after the call was saved, they press No answer again: the call is recorded twice and one more attempt is used up | Hand `send` the whole press, or its `pressedAt`; and say at `again` that the input given back is the one to send | Confirmed: ran `createHold()` with a second time in the input, keys `k1` and `k2` for one outcome. The same with the fields in another order. No screen uses it yet |
+| 2 | medium, one test | `apps/web/src/actions/files.ts:125`; `picture-viewer.tsx:61`, `:79` | The viewer opens by `openFile` unless told otherwise, and what keeps an identity paper from opening there without its record is one line of `openFile`. No test asks for a ready customer's document through it: with that line lost in a merge (`main` has just changed the same condition) every suite stays green, and a screen that forgets `sign` shows an Aadhaar copy with no record | One case in `apps/web/tests/files.test.ts`: a ready `customer_document` its reader may see answers `file_missing` | Confirmed by reading: no test names both. The line itself is right today |
+| 3 | low, one line | `held-action.ts:214` | What is left is worked out from the device's clock with no upper bound. If that clock is set back an hour while a press is held and the pointer crosses the notice, the timer is set to 3,608 seconds: the notice counts an hour, and nothing is sent until the page is left | `left = Math.min(left, Math.max(0, view.endsAt - clock.now()))`, with a case | Confirmed: ran. A clock that is wrong but steady does no harm |
+| 4 | low | `use-held.ts`, `pauseProps`; `held-action.ts` `sendHeld()` | A new press forgets that the pointer or the keyboard is on the notice, and only a new entry tells of it. If a screen keeps one notice for press after press, a person who decides by a key with the pointer resting on the notice has a clock that runs under it | Say at `pauseProps` that the notice is drawn anew for each press (`key={held.key}`) | Confirmed in Chromium with the pointer there before the press: the clock ran. Whether a screen meets it depends on its notice |
+| 5 | low | `packages/domain/src/sales/ready-to-quote.ts:18`, `:65` | `closed` also stands for a lead set to Follow up later, and nothing at the type says so. A screen that words it "This lead is closed" would be wrong about a lead that waits for its next call | Say it at the type | Confirmed by reading, and the slice's own test has it so |
+| 6 | low, one line | `packages/domain/src/queries/sales/quote-readiness.ts:121` | The comment names `converting-explain.ts` for the plans; they are in `open-leads-explain.ts` | Name that file | Confirmed by reading |
+| 7 | low | `apps/web/src/components/files/picture.ts:144` | A picture whose kind nobody gave, already drawn, that then fails in the dialog is called "It may be a document" | Remember that it was drawn, and say `notDrawn` | Plausible: ran on the logic alone. In Chromium the dialog drew it from memory with the store cut off, so it should be rare |
 
-**Ran so far:** `pnpm test:security`, whole, on the empty database: 4 of 4 tasks, no failure, web 799 passed and 3 skipped, 32 min 35 s. Then `open-leads-explain.ts` with its 50,000 leads.
+**The content policy, in Chromium.** `content-policy.spec.ts` passed (run alone, with no app). My own probe, with a made-up bucket answered inside the browser:
+- With the bucket set, drawn: the bucket, the page's own address, `http:` to the bucket (sent as `https:`). Refused: another bucket, a name below the bucket's, another port, the shared and the dual-stack address, the bucket's name put before an `@`, a redirect from the bucket to elsewhere, `blob:`, and a picture asked for through CSS, `srcset`, `poster`, SVG, an image button, an icon, a preload or a prefetch. A frame, an object and an embed of the bucket stay refused.
+- With none set, only the page's own address is drawn, and nothing was asked of the bucket.
+- `fetch` and `sendBeacon` to elsewhere are refused in both. The app itself, started with the made-up bucket and without it, sent the same two `img-src` lines.
+
+**The viewer, on a page of my own in the development server** (removed again), light, dark and 400 px, each picture looked at: nothing cut off, out of line or overflowing.
+- Only the file shown was signed; See it larger signed nothing more, each Right one more, and Right at the end none. Escape gave the focus back.
+- After the viewer went, the signed address was in no markup, address bar, history state, cookie, storage or console line, and no `Referer` left. The browser's own list of loaded resources keeps it until the page is loaded again, and nothing in the app reads that list. Error reports lose every query string (`sentry-scrub.ts`), and an action logs a failure alone, never its answer (`actions/result.ts`); both read, not run, since the addresses here were made up on the page.
+- **As today with `useOpenFile()`, and not a finding:** Open the file puts the address in the new tab's address bar and the browser's history, and in this page's own when the browser blocks the tab. It lapses after 15 minutes.
+- **An identity paper:** `openDocument` records the opening before it signs (`apps/web/src/actions/documents.ts:137`, `packages/domain/src/commands/documents/documents.ts:322`), so no address exists without its record. A second look within ten minutes at the picture already on the page adds none, which is right.
+
+**The hold, with a real server action in Chromium**
+| Way | What the server got |
+|---|---|
+| Left by a link | once, and the page was told |
+| Undo | nothing, also after 11 seconds |
+| Tab closed, Stay and Leave | one question, once each |
+| Hidden, and put away at the same moment | once |
+| The network gone for the whole hold | nothing; the press came back as `internal`, whose sentence blames our side and not the connection, as everywhere in the app |
+| A second press behind a slow first one, tab closed at once | **the first alone.** The builder says so in point 14; the words of each screen must not say "sent" |
+| The same press in two tabs side by side | twice, with two keys. The hold cannot know. `leads` and `assistants` need the server's own refusal, or must accept it |
 
 **The readiness of 200 leads, measured here:** 51,515 leads, 33,453 quotes and 100,214 sizes in the tables, under row security, `EXPLAIN (ANALYZE, BUFFERS)`, the middle of 5 runs; "all four" is the middle (longest) of 20 runs of `quoteReadinessOf()` without it.
 
@@ -471,3 +491,18 @@ Of `9f2228e1a`, on the branch `review/vs-shared-2`, in the worktree `vs-shared-2
 | Lead Converter, `app_reader` | 3.6 ms, 1,669 | 5.6 ms, 1,314 | 5.6 ms, 1,546 | 0.1 ms, 3 | 27.1 (28.8) ms |
 
 The quotes and the sizes each read the whole of `opportunities` once (about 1,300 buffers) for their read policy, for a converter too, so the cost follows the leads table and not the 200 asked. Under the brief's 100 ms today.
+
+**Sentences:** each of the ten in `pictureViewer` read as the staff would: plain, true, with what to do next, and within their limits.
+
+**Found sound:** the header differs from `main` in `img-src` alone; `openFile` gains one field from a row it had read; the counts and the readiness ask their permissions before they read, refuse a company outside the request and an assistant (the readiness), and use no definer; the rule agrees with the guards of `sales.quote.create`, and picks the size, the tier and the list as that command does; the board counts under the same filter as before. No migration, policy, limit, agent file or baseline changed. The tests assert what they name; I found none that cannot fail.
+
+**Checks run**
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, on the empty database, before the 50,000 leads | db 3,594, domain 2,846, web 799 (3 skipped); 32 min 35 s |
+| Web unit tests of `csp`, `components/files`, `components/screens`, `i18n`; `ready-to-quote.test.ts` | 195 and 87 passed |
+| `pnpm typecheck`; `pnpm copy-lint`; ESLint on the folders touched | 12 of 12; clean; clean |
+
+**Not run:** the journeys `leads` and `converting`, which need signing in (their specs are unchanged, and neither draws a part of this slice); the baselines in the Linux image; `pnpm build` and `js-budget`; axe on the viewer, which no page draws yet: the first slice that does should run it. `main` has moved to `1d9eade01`; against `0bbcc1b48` a trial merge finds the one conflict the builder names, in `copy-lint.config.json`.
+
+**The database on 54332 now holds the 50,000 made-up leads: make it fresh before any suite or journey.**
