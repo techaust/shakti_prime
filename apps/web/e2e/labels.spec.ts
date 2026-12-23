@@ -11,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import type { LabelPrint } from '../src/print/label-template';
 import { loadCatalogueAsModule } from './support/quote-pdf';
 import { LABEL_JOURNEY, STOCK_JOURNEY } from './support/users';
 
@@ -189,7 +190,8 @@ async function labelModules() {
  * runner in the Linux image loads nothing native.
  */
 async function dotsOf(page: Page, png: Buffer) {
-  return page.evaluate(async (base64) => {
+  // One letter to a dot: a label's 320,000 dots as numbers take seconds to leave the browser.
+  const { dots, width, height } = await page.evaluate(async (base64) => {
     const picture = new Image();
     picture.src = `data:image/png;base64,${base64}`;
     await picture.decode();
@@ -200,23 +202,29 @@ async function dotsOf(page: Page, png: Buffer) {
     if (context === null) throw new Error('no canvas');
     context.drawImage(picture, 0, 0);
     const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const letters: string[] = [];
     for (let at = 0; at < data.length; at += 4) {
-      const dot = (data[at] ?? 0) + (data[at + 1] ?? 0) + (data[at + 2] ?? 0) < 384 ? 0 : 255;
-      data[at] = data[at + 1] = data[at + 2] = dot;
+      const light = (data[at] ?? 0) + (data[at + 1] ?? 0) + (data[at + 2] ?? 0);
+      letters.push(light < 384 ? '#' : ' ');
     }
-    return { data: Array.from(data), width, height };
+    return { dots: letters.join(''), width, height };
   }, png.toString('base64'));
+  const pixels = new Uint8ClampedArray(dots.length * 4).fill(255);
+  for (let i = 0; i < dots.length; i += 1) {
+    if (dots[i] === '#') pixels.fill(0, i * 4, i * 4 + 3);
+  }
+  return { dots, pixels, width, height };
 }
 
 type Dots = Awaited<ReturnType<typeof dotsOf>>;
 
 /** The black dots in the outer `band` dots of a label's top, right and bottom edges. */
-function dotsAtTheEdge({ data, width, height }: Dots, band: number): number {
+function dotsAtTheEdge({ dots, width, height }: Dots, band: number): number {
   let count = 0;
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const outer = y < band || y >= height - band || x >= width - band;
-      if (outer && data[(y * width + x) * 4] === 0) count += 1;
+      if (outer && dots[y * width + x] === '#') count += 1;
     }
   }
   return count;
@@ -235,47 +243,35 @@ test.describe('labels as Chromium prints them (INV-07)', () => {
     const renderer = await m.createPrintRenderer(await m.chromiumForRuntime());
     try {
       const [longest, widest] = [m.longestLabels(false), m.longestLabels(true)];
-      const sheets = [
+      const sheets: { words: string; labels: LabelPrint[] }[] = [
         {
-          size: '50x25',
-          // 4 dots of the printer to a module of the code; the package's has 10 (1.24 mm).
-          module: 4,
-          labels: {
-            ordinary: [...m.spikeLabels(2), ...m.spikeBinLabels(2)],
-            longest: [...longest.serial, ...longest.bin],
-            widest: [...widest.serial, ...widest.bin],
-          },
+          words: 'ordinary',
+          labels: [...m.spikeLabels(2), ...m.spikeBinLabels(2), ...m.spikePackageLabels(2)],
         },
-        {
-          size: '100x50',
-          module: 9.9,
-          labels: {
-            ordinary: m.spikePackageLabels(2),
-            longest: longest.package,
-            widest: widest.package,
-          },
-        },
-      ] as const;
-      for (const { size, module, labels } of sheets) {
-        for (const [words, list] of Object.entries(labels)) {
-          for (const [i, label] of list.entries()) {
-            const name = `${label.kind}-${words}-${String(i + 1)}`;
-            const png = await renderer.renderImage(
-              await m.renderLabelsHtml([label], size),
-              '.label',
-              203,
-            );
-            // Kept with the run, to be looked at in its real size.
-            await test.info().attach(`${name}-203dpi.png`, { body: png, contentType: 'image/png' });
-            const dots = await dotsOf(page, png);
-            const read = jsQR(Uint8ClampedArray.from(dots.data), dots.width, dots.height);
-            expect.soft(read?.data, name).toBe(label.qrPayload);
-            const { topLeftCorner: from, topRightCorner: to } = read?.location ?? {};
-            const across = (to?.x ?? 0) - (from?.x ?? 0);
-            expect.soft(Math.abs(across / 29 - module), `${name}, its module`).toBeLessThan(0.1);
-            // Half a millimetre stays white, so nothing was cut at the paper's edge.
-            expect.soft(dotsAtTheEdge(dots, 4), `${name}, at its edge`).toBe(0);
-          }
+        { words: 'longest', labels: Object.values(longest).flat() },
+        { words: 'widest', labels: Object.values(widest).flat() },
+      ];
+      for (const { words, labels } of sheets) {
+        for (const [i, label] of labels.entries()) {
+          const name = `${label.kind}-${words}-${String(i + 1)}`;
+          const size = label.kind === 'package' ? '100x50' : '50x25';
+          const png = await renderer.renderImage(
+            await m.renderLabelsHtml([label], size),
+            '.label',
+            203,
+          );
+          // Kept with the run, to be looked at in its real size.
+          await test.info().attach(`${name}-203dpi.png`, { body: png, contentType: 'image/png' });
+          const dots = await dotsOf(page, png);
+          const read = jsQR(dots.pixels, dots.width, dots.height);
+          expect.soft(read?.data, name).toBe(label.qrPayload);
+          // 4 dots of the printer to a module of the code; a package's has 9.9 (1.24 mm).
+          const module = label.kind === 'package' ? 9.9 : 4;
+          const { topLeftCorner: from, topRightCorner: to } = read?.location ?? {};
+          const across = (to?.x ?? 0) - (from?.x ?? 0);
+          expect.soft(Math.abs(across / 29 - module), `${name}, its module`).toBeLessThan(0.1);
+          // Half a millimetre stays white, so nothing was cut at the paper's edge.
+          expect.soft(dotsAtTheEdge(dots, 4), `${name}, at its edge`).toBe(0);
         }
       }
     } finally {
