@@ -55,8 +55,8 @@ function Notice({ children, alert = false }: { children: ReactNode; alert?: bool
 }
 
 /** The sentence of a picture that failed without a refusal. */
-function whyNot({ lost = false, mayBeDocument }: Extract<PictureView, { step: 'failed' }>) {
-  if (lost) return 'noAnswer';
+function whyNot({ lost, mayBeDocument }: Extract<PictureView, { step: 'failed' }>) {
+  if (lost === true) return 'noAnswer';
   return mayBeDocument ? 'mayBeDocument' : 'notDrawn';
 }
 

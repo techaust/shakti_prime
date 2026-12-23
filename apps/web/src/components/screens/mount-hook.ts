@@ -39,7 +39,7 @@ export function stubBrowser() {
  * without a browser, and what is drawn on the server alone runs no effect. Mounted twice first, as
  * React does in development.
  */
-export async function mountHook<P, R>(hook: (props: P) => R, first: P) {
+export async function mountHook<P, R>(hook: (props: P) => R, first: NoInfer<P>) {
   const { document } = stubBrowser();
   const container = Object.assign(new EventTarget(), {
     nodeType: 1,
