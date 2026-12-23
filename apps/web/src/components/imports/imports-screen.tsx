@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import { listImportJobs } from '../../actions/imports';
 import { IMPORT_JOB_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { formatCount, jobHref, JOB_STATE_TONE } from '../../screens/import-wizard';
+import { formatCount, jobHref, JOB_STATE_TONE, screenKind } from '../../screens/import-wizard';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
@@ -19,7 +19,7 @@ const PAGE_SIZE = 25;
 
 /**
  * Imports: the files added before, newest first, each opening at the step it waits at. Sorted
- * on the server over every job (`IMPORT_JOB_SORT_COLUMNS`); the status and the company are not,
+ * on the server over every job (`IMPORT_JOB_SORT_COLUMNS`); the kind, the status and the company are not,
  * because their shown names do not come from the jobs.
  */
 export function ImportsScreen({
@@ -85,6 +85,11 @@ export function ImportsScreen({
           {j.file.name}
         </Link>
       ),
+    },
+    {
+      id: 'kind',
+      header: t('columns.kind'),
+      cell: (j) => t(`upload.kinds.${screenKind(j.kind)}`),
     },
     {
       id: 'status',

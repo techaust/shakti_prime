@@ -1,7 +1,9 @@
 import {
+  IMPLEMENTED_IMPORT_KINDS,
   IMPORT_LIMITS,
   ImportJobStateSchema,
   LeadImportFieldSchema,
+  ListImportRowsInput,
   MapImportJobInput,
   newId,
   type ImportTemplateDto,
@@ -17,15 +19,20 @@ import {
   fileSize,
   formatCount,
   guessColumns,
+  IMPORT_FIELDS_BY_KIND,
   initialDraft,
   initialRowView,
   isStalled,
   LEAD_IMPORT_FIELDS,
   limitsInWords,
   mappingProblems,
+  ROW_NAMING,
+  ROW_VIEWS,
+  rowFilterOf,
   rowFindings,
-  rowStateOf,
+  rowProblemKey,
   rowValue,
+  rowViews,
   STALL_AFTER_MS,
   stepOf,
   stepStatus,
@@ -210,9 +217,56 @@ describe('the matching form', () => {
 
 describe('the rows of the check step', () => {
   it('maps each view to the rows query’s filter', () => {
-    expect(rowStateOf('attention')).toBe('invalid');
-    expect(rowStateOf('all')).toBeUndefined();
-    expect(rowStateOf('skipped')).toBe('skipped');
+    expect(rowFilterOf('attention')).toEqual({ state: 'invalid' });
+    expect(rowFilterOf('all')).toEqual({});
+    expect(rowFilterOf('skipped')).toEqual({ state: 'skipped' });
+    expect(rowFilterOf('suggested')).toEqual({ suggested: true });
+    for (const view of ROW_VIEWS) {
+      const input = { entityId: 1, jobId, ...rowFilterOf(view) };
+      expect(ListImportRowsInput.safeParse(input).success, view).toBe(true);
+    }
+  });
+
+  it('offers the rows that may already be on the list only when there are some', () => {
+    expect(rowViews(0)).toEqual(['attention', 'valid', 'skipped', 'committed', 'all']);
+    expect(rowViews(2)).toEqual(ROW_VIEWS);
+  });
+
+  it('names every kind of row by two fields its file can hold', () => {
+    for (const kind of IMPLEMENTED_IMPORT_KINDS) {
+      const { first, second } = ROW_NAMING[kind];
+      expect(IMPORT_FIELDS_BY_KIND[kind], kind).toEqual(expect.arrayContaining([first, second]));
+    }
+  });
+
+  it('offers a value for every row only where the matching step has one (P28)', () => {
+    expect(rowProblemKey('leads', 'accountType', 'required')).toBe('rowErrors.required');
+    expect(rowProblemKey('leads', 'accountType', 'invalid')).toBe('rowErrors.invalid');
+    expect(rowProblemKey('vendors', 'vendorName', 'required')).toBe('fileErrors.required');
+    expect(rowProblemKey('leads', 'contactName', 'required')).toBe('fileErrors.required');
+    expect(rowProblemKey('vendors', 'gstin', 'invalid')).toBe('fileErrors.invalid');
+    expect(rowProblemKey('items', 'isDcr', 'invalid')).toBe('fileErrors.yesNo');
+    expect(rowProblemKey('leads', 'row', 'required')).toBe('fileErrors.required');
+    expect(rowProblemKey('vendors', 'gstin', 'vendor_archived')).toBe('rowErrors.vendor_archived');
+  });
+
+  it('names the vendors and the other row a vendor may already be (P45)', () => {
+    const seen = { id: newId(), name: 'Balaji Pipes', gstin: null, city: 'Ajmer' };
+    const hidden = newId();
+    expect(
+      rowFindings(
+        {
+          errors: [],
+          dedupe: { inFileRowNo: null, existing: [], vendors: [seen.id, hidden], sameNameRowNo: 4 },
+        },
+        {},
+        { [seen.id]: seen },
+      ),
+    ).toEqual([
+      { kind: 'vendor', vendor: seen },
+      { kind: 'vendor', vendor: undefined },
+      { kind: 'sameNameRow', rowNo: 4 },
+    ]);
   });
 
   it('opens on the rows worth looking at first', () => {
