@@ -37,6 +37,8 @@ export interface DayCheckIn {
   occurredAt: Date;
   needsReview: boolean;
   withinGeofence: boolean;
+  /** Sent with no place (the phone's location was off), so nobody knows where it was made. */
+  noPlace: boolean;
   review: CheckInReviewDecision | null;
 }
 
@@ -178,7 +180,8 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
 
   const marks = new Set<AttendanceDayMark>();
   if (regularisation !== null) marks.add('regularised');
-  if (ofDay.some((c) => !c.withinGeofence)) marks.add('outside_geofence');
+  if (ofDay.some((c) => c.noPlace)) marks.add('no_place');
+  if (ofDay.some((c) => !c.withinGeofence && !c.noPlace)) marks.add('outside_geofence');
 
   const day = (status: AttendanceDayStatus): AttendanceDay => ({
     date: input.date,

@@ -17,6 +17,8 @@ export interface CaptureRecords {
     siteId: string;
     entityId: number;
     label: string;
+    /** The job's number, which tells two jobs of one customer apart. */
+    projectNo: string;
     place: Place | null;
   }[];
   /** The person's claims as the office last sent them, newest first. */
@@ -74,6 +76,7 @@ async function readAll(engine: SyncEngine) {
         label: [record.customerName, record.village]
           .filter((v) => typeof v === 'string')
           .join(', '),
+        projectNo: String(record.projectNo),
         place:
           typeof lat === 'number' && typeof lng === 'number'
             ? { id: siteId, name: String(record.projectNo), lat, lng, radiusM: VISIT_RADIUS_M }

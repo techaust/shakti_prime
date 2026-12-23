@@ -37,6 +37,8 @@ export function CustomersScreen({
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [truncated, setTruncated] = useState(initial.truncated);
   const [query, setQuery] = useState<string | undefined>(undefined);
+  // A search of fewer letters than a search needs is refused with the reason (not run unseen).
+  const [tooShort, setTooShort] = useState(false);
   const { load, pending, failure } = useQuery<CustomerPageDto>();
   // The order and search the rows on screen were read with; an older answer is dropped.
   const readWith = useRef<{ sort: CustomerSort | undefined; q: string | undefined }>({
@@ -48,6 +50,7 @@ export function CustomersScreen({
     readWith.current = next;
     setRows([]);
     setNextCursor(null);
+    setTruncated(false);
     load(
       () =>
         listCustomers({
@@ -93,7 +96,12 @@ export function CustomersScreen({
   function search(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     const text = formText(new FormData(e.currentTarget), 'q').trim();
-    const q = text.length >= CUSTOMER_SEARCH_MIN_CHARS ? text : undefined;
+    if (text.length > 0 && text.length < CUSTOMER_SEARCH_MIN_CHARS) {
+      setTooShort(true);
+      return;
+    }
+    setTooShort(false);
+    const q = text === '' ? undefined : text;
     setQuery(q);
     readFirst({ sort: readWith.current.sort, q });
   }
@@ -164,6 +172,7 @@ export function CustomersScreen({
           id="customers-search"
           label={t('searchLabel')}
           helper={t('searchHelper')}
+          error={tooShort ? t('searchTooShort') : undefined}
           className="min-w-0 flex-1 sm:max-w-xl"
           actions={
             <>
@@ -176,6 +185,7 @@ export function CustomersScreen({
                   variant="secondary"
                   onClick={() => {
                     setQuery(undefined);
+                    setTooShort(false);
                     readFirst({ sort: readWith.current.sort, q: undefined });
                   }}
                 >
@@ -209,7 +219,11 @@ export function CustomersScreen({
             onApply={view.apply}
           />
         }
-        empty={<EmptyState message={query === undefined ? t('empty') : t('emptySearch')} />}
+        empty={
+          failure === undefined ? (
+            <EmptyState message={query === undefined ? t('empty') : t('emptySearch')} />
+          ) : null
+        }
         loadMore={
           nextCursor === null
             ? undefined
