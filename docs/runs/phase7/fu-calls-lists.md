@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`) |
+| Branch | `fix/fu-calls-lists` on GitHub. Taken in by merge commits (lane 695): `fix/fu-money-confirm` at `16adcd644` (merge `ffe612220`), then `fix/fu-calling-lead` at `031bb6856` (merge `2f615ca85`); lane 724: `main` at `1d9eade01`, `809114a64` and `e5d2ea37d` |
 | Tier | B: the call log, the import worker and its undo |
-| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built to the early check by seat 15 (lane 695), Opus 5.6 at high |
-| State | early check: points 3 to 7 built and tested, below the screens |
-| Next step | the lead reads this diff; then points 8 to 10, the screens and the journeys (note "continue") |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 15 (lanes 695 and 724), Opus 5.6 at high |
+| State | built, screens and journeys done; the last full security run is to come |
+| Next step | the full `pnpm test:security` on this tree; then the review |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -195,5 +195,37 @@ The failure was this slice's, on a list that came with `main`: `shared-writes.te
 - It redefines nothing this slice redefines. This slice's migrations moved to `0447` to `0449`. By the lane's rule the new migration and definer ask for the full suite again.
 
 **Checks on this last merged tree:** typecheck 12 of 12; whole-repository lint by the JSON output 3,934 files, 0 errors, 0 warnings, all seven parts complete, empty error log; `format:check`, `copy-lint`; `db:generate` no changes; build, with 0 trace files naming a `.env`; `js-budget`, 137 pages within budget; unit tests db 240, contracts 382, domain 4,400, ui 253, web 2,766 and 1 skipped, the other packages green. `check-doc-links.py` names one orphan, `vs-kit.md`, which came with `main`.
+
+**Journeys** (empty database, seeded; the build of the merged tree; `--trace off`, pictures not compared): 109 passed, none failed, none skipped, none run twice. 19 of them sign people in; the rest, for each project:
+
+| File | desktop-light | desktop-dark | phone |
+|---|---|---|---|
+| `calling` | 6 | 6 | 6 |
+| `converting` | 7 | 7 | 7 |
+| `copilot` | 4 | 4 | 4 |
+| `imports` | 7 | 7 | 7 |
+| `messages` | 6 | 6 | 6 |
+
+Then, on the same database, `ocr-trace`, `uat`, `catalogue`, `help` and `procurement`, which show or read what this slice changed: 110 passed, 8 skipped by the specs' own conditions.
+
+**Pictures for the prep: none expected to need making again.** I read each picture's step in the files above: none shows a kept row, the new box, or the changed words. The new count line stands below the edge of `imports-row-counts`. I also compared `imports`, `messages`, `catalogue` and `uat` here: 11 pictures differ in all three projects, each with its size unchanged and by 1 to 2 % of its pixels, `catalogue` and `tax-rates` among them, which this slice does not touch. This VM draws text differently; the one difference picture I opened (`imports-row-counts`, phone) shows letter edges only. The comparison in the Linux image is the prep's.
+
+That comparison ran without seeding again, and four other cases failed in it. All passed before it on the fresh seed, and each fails on what the first pass left: the chat it waits for was answered then (`messages`, three projects), and the dealer's order was counted twice, ₹26,880 for ₹13,440 (`uat`, phone). Neither is this slice's.
+
+**The two new screens were looked at,** in desktop-light and on a phone: the box after Add, and a kept row beside one taken back.
+
+**Not run:** the pictures in the Linux image; the rest of the journeys; the whole repository's secret scan.
+
+**Assumptions**
+1. The box after Add is kept by the page, not stored: a reload drops it, and the count of rows that may already be on the list still says it.
+2. The box names one vendor or one customer, however many came.
+3. A chat opened after it was answered elsewhere leaves the list too, since the read of the chat says no reply is waited for.
+4. A build leaves out every file named `.env*` in the repository's root and in `apps/web`, not `.env` alone.
+
+**Follow-ups**
+1. Two people who press Add at the same moment can still both add a twin.
+2. A corrected items file that gives an undone item's barcode to a new code is refused `barcode_taken`, by the existing rule.
+
+**For the prep:** this branch holds `main` at `e5d2ea37d`.
 
 ## Review
