@@ -2357,7 +2357,7 @@
   },
   "users": {
     "title": "Team members",
-    "intro": "Everyone who can sign in, their role in each company and how they sign in.",
+    "intro": "Everyone who can sign in, their role and team in each company and how they sign in.",
     "invite": "Invite a person",
     "caption": "Team members",
     "empty": "No one else is on the team yet. Invite the first person.",

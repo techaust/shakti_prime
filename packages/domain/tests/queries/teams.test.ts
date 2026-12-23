@@ -30,7 +30,7 @@ import {
   teamsScreen,
 } from '../../src/queries/admin/teams';
 
-// Admin › Teams and the choice of a team (docs/03-roadmap-appendix/phase1.md §6.1): the teams, who
+// Admin › Teams and the choice of a team (docs/07-security.md §3.1): the teams, who
 // leads and fills them, who should be in one and is not, and the open leads a move takes along.
 // The rows are this file's own, in companies 2 and 3.
 

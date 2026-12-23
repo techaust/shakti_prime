@@ -50,7 +50,7 @@ function teamChanged(
 }
 
 /**
- * What the form says under a company's team (docs/03-roadmap-appendix/phase1.md §6.1): what the
+ * What the form says under a company's team (docs/07-security.md §3.1): what the
  * change does to a person who already works there, before it is saved, or that their role is of
  * little use without a team. `openLeads` is undefined while they are being counted.
  */

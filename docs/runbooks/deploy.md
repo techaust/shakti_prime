@@ -267,6 +267,10 @@ Who: the lead session runs these commands; the owner types any secret value into
 
    It refuses when an Executive exists already (`--force` adds another, with access to every company). It prints the set-password link to this terminal; the link lasts 24 hours.
 4. Close the terminal, so the values leave the machine's memory. The Executive opens the link, sets a password, then enrols an authenticator app at first sign-in.
+5. **The teams, before the first caller signs in.** A team lead with no team sees only their own work, and no target can be set for a caller with none. The Executive, on the site:
+   - Admin › **Teams** › **Add a team**, for each team of each company the client named;
+   - Admin › **Team members** › **Invite a person**, the team leads and the callers, each with their role and their team.
+6. **Check:** with **All companies** chosen at the top, Admin › **Teams** lists each team with its team lead, and nobody under "needs a team".
 
 ## 5. Rotating a secret
 **Deploy again**, below: an instance reads the environment's secret only when it starts ([design §3](../03-roadmap-appendix/new-deployment.md#3-names-the-slices-share)), so a changed value takes effect when the environment is next deployed: preview by §2 step 3; production by a release (§2 step 10), which also ships what `main` holds, or by starting its current deployment again in the Amplify console, as the trial records (ND5).

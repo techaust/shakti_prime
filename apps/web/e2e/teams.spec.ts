@@ -18,7 +18,7 @@ import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
 import { E2E_PASSWORD, SNAPSHOT_COMPANY, SNAPSHOT_TEAM } from './support/users';
 
-// Admin › Teams and the first set-up of a company (docs/03-roadmap-appendix/phase1.md §6.1). The
+// Admin › Teams and the first set-up of a company (docs/07-security.md §3.1). The
 // team, its people and their leads are made through the screens alone, as on the first day of a
 // real company: the seed writes nothing of them, and each person opens the link their invitation
 // mailed. They work in RCREF, where no journey counts leads or team leads.
