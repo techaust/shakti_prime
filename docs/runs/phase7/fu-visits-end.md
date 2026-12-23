@@ -217,3 +217,7 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 - Skills: none loaded with the Skill tool (the brief names none).
 
 ## Review
+### 23-12-2026, seat 10 (lane 703): the second review, in progress
+Reviewed at `8d2cac4ba` against `a75669fcd` (the queue as the branch took it in). Opus 5.6 at high, in the cloud. First finding, the rest to follow:
+
+- **Medium, confirmed (read).** `apps/web/help/projects-subsidy.md:15`: the in-app guide still says of Cancel project "Its booked visits stay until you cancel them on Visit schedule". They are cancelled now.
