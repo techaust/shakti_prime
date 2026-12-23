@@ -22,6 +22,13 @@ const words = (screen: ReactNode) => (
   </NextIntlClientProvider>
 );
 
+/** Does something as React expects a test to: whatever it sets off has been shown when it ends. */
+export const acted = (work: () => void): Promise<void> =>
+  act(() => {
+    work();
+    return Promise.resolve();
+  });
+
 /** Lets React and the pending answers settle, the frame and the timer that move focus included. */
 export async function settled(): Promise<void> {
   await act(() => new Promise((resolve) => setTimeout(resolve, 40)));
@@ -30,7 +37,7 @@ export async function settled(): Promise<void> {
 /** Shows the screen as the browser does after the page is ready. */
 export async function mount(screen: ReactNode): Promise<void> {
   const page = document.body.appendChild(document.createElement('div'));
-  await act(() => {
+  await acted(() => {
     root = createRoot(page);
     root.render(words(screen));
   });
@@ -41,21 +48,21 @@ export async function mountAfter(screen: ReactNode, early: () => void): Promise<
   const page = document.body.appendChild(document.createElement('div'));
   page.innerHTML = renderToString(words(screen));
   early();
-  await act(() => {
+  await acted(() => {
     root = hydrateRoot(page, words(screen));
   });
 }
 
 /** Takes the screen away, as going to another page does. */
 export async function unmount(): Promise<void> {
-  await act(() => root?.unmount());
+  await acted(() => root?.unmount());
   root = undefined;
   document.body.replaceChildren();
 }
 
 /** Presses a key on whatever holds the focus. */
 export async function press(key: string): Promise<void> {
-  await act(() => {
+  await acted(() => {
     (document.activeElement ?? document.body).dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
     );
@@ -64,7 +71,7 @@ export async function press(key: string): Promise<void> {
 
 /** Focuses and clicks, as a pointer does. */
 export async function click(element: HTMLElement): Promise<void> {
-  await act(() => {
+  await acted(() => {
     element.focus();
     element.click();
   });
@@ -80,14 +87,14 @@ export function button(name: string, within: ParentNode = document): HTMLButtonE
 /** A server action whose answers the test gives when it chooses, in the order they were asked. */
 export function heldAction<T>() {
   const waiting: ((answer: T) => void)[] = [];
-  const action = vi.fn(
-    (..._sent: unknown[]) => new Promise<T>((resolve) => void waiting.push(resolve)),
+  const action = vi.fn<(...sent: unknown[]) => Promise<T>>(
+    () => new Promise((resolve) => void waiting.push(resolve)),
   );
   return {
     action,
     /** Answers the call with this place in the order, from 0. */
     async answer(call: number, answer: T): Promise<void> {
-      await act(() => {
+      await acted(() => {
         waiting[call]?.(answer);
       });
     },

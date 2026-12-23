@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import type { InboxItemDto } from '@shakti/contracts';
-import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import {
+  acted,
   button,
   click,
   heldAction,
@@ -72,11 +72,14 @@ function card(text: string): HTMLElement {
   return found;
 }
 
+/** The customers of the cards, in the order shown. */
 const customers = () =>
-  [...document.querySelectorAll('li')].map((li) => /For (\w+)/.exec(li.textContent)?.[1]);
+  [...document.querySelectorAll('li')].map((li) =>
+    ['Asha', 'Bina', 'Chetan'].find((name) => li.textContent.includes(`For ${name}`)),
+  );
 
 async function focus(text: string): Promise<void> {
-  await act(() => {
+  await acted(() => {
     card(text).focus();
   });
 }

@@ -5,10 +5,9 @@ import type {
   AskMessageDto,
   AskStreamEvent,
 } from '@shakti/contracts';
-import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
+import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
 import { AskScreen } from './ask-screen';
 
 // The open conversation, the page's address and an answer that comes late (F6): what is shown and
@@ -76,7 +75,7 @@ function screen(open?: AskConversationDetailDto, conversations = list) {
 }
 
 async function type(words: string): Promise<void> {
-  await act(() => {
+  await acted(() => {
     const value = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
     value?.set?.call(box(), words);
     box().dispatchEvent(new Event('input', { bubbles: true }));

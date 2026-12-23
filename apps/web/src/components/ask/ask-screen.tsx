@@ -40,12 +40,15 @@ interface Open {
   sources: Map<string, AskSourceLabelDto>;
 }
 
-/** A conversation as it was read. */
-const opened = (detail: AskConversationDetailDto): Open => ({
-  conversation: detail.conversation,
-  messages: detail.messages,
-  sources: byId(detail.sources),
-});
+/** A conversation as it was read, or a new one. */
+const opened = (detail: AskConversationDetailDto | undefined): Open | undefined =>
+  detail === undefined
+    ? undefined
+    : {
+        conversation: detail.conversation,
+        messages: detail.messages,
+        sources: byId(detail.sources),
+      };
 
 /**
  * Keeps the open conversation in the page's address, so Back from a source, a refresh or a saved
@@ -90,9 +93,7 @@ export function AskScreen({
   const t = useTranslations('ask');
   const [conversations, setConversations] = useState(initial.conversations);
   const [cursor, setCursor] = useState(initial.nextCursor);
-  const [open, setOpen] = useState<Open | undefined>(
-    initialOpen === undefined ? undefined : opened(initialOpen),
-  );
+  const [open, setOpen] = useState(() => opened(initialOpen));
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [lookups, setLookups] = useState<AskLookup[]>([]);
@@ -100,7 +101,7 @@ export function AskScreen({
   const [notOpened, setNotOpened] = useState(initialFailure);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState('');
-  const read = useQuery<AskConversationDetailDto>();
+  const read = useQuery<AskConversationDetailDto | undefined>();
   const more = useQuery<AskConversationPageDto>();
   const remove = useCommand(deleteAskConversation);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -129,17 +130,17 @@ export function AskScreen({
   useEffect(() => {
     const named = namedInAddress();
     if (named === asked) return;
-    setNotOpened(undefined);
-    if (named === undefined) {
-      setOpen(undefined);
-      return;
-    }
     load(
-      () => readAskConversation({ conversationId: named }),
+      () =>
+        named === undefined
+          ? Promise.resolve({ ok: true, data: undefined })
+          : readAskConversation({ conversationId: named }),
       (detail) => {
         if (view.current !== 0) return;
         view.current = 1;
+        setNotOpened(undefined);
         setOpen(opened(detail));
+        if (detail === undefined) return;
         setConversations((all) =>
           all.some((c) => c.id === named) ? all : [detail.conversation, ...all],
         );
