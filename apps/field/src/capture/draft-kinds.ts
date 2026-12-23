@@ -87,9 +87,11 @@ export function leftUnsaved(
         {},
         ...own.filter((w) => w.name === 'projects.survey.save').map((w) => w.input.answers),
       ) as Record<string, unknown>;
-      const left = Object.entries(draft.value as SurveyDraft).filter(
-        ([field, typed]) => surveyAnswer(field, typed.text) !== answers[field],
-      );
+      const left = Object.entries(draft.value as SurveyDraft).filter(([field, typed]) => {
+        const answer = surveyAnswer(field, typed.text);
+        // The survey saves nothing while a box is no number: what it holds is in no command.
+        return answer === undefined || answer !== answers[field];
+      });
       return left.length === 0 ? undefined : Object.fromEntries(left);
     }
     // A step whose checklist waits to be sent cannot be filled: the draft is the one sent.

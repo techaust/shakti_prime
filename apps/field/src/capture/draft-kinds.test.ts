@@ -32,6 +32,26 @@ describe('what is left of a draft beside the waiting commands', () => {
     expect(left('survey', typed, saves, 'job-b')).toEqual(typed);
   });
 
+  it('keeps what a number box holds that is no number, as typed, whatever waits', () => {
+    const at = 1;
+    const typed = {
+      staticLevelM: { text: '40-45', at },
+      drawdownM: { text: '12.5.3', at },
+      // Emptied: no save can hold that, so the old number does not come back in the box.
+      flowLph: { text: '', at },
+    };
+    const saved = { deliveryHeightM: { text: '30', at }, remarks: { text: 'Gate', at } };
+    expect(left('survey', typed, [])).toEqual(typed);
+    // A save of other fields, and one of an earlier number in the same box.
+    const others = command('projects.survey.save', {
+      answers: { deliveryHeightM: 30, remarks: 'Gate' },
+    });
+    const earlier = command('projects.survey.save', { answers: { staticLevelM: 40, flowLph: 9 } });
+    expect(left('survey', { ...typed, ...saved }, [others])).toEqual(typed);
+    expect(left('survey', { ...typed, ...saved }, [others, earlier])).toEqual(typed);
+    expect(left('survey', saved, [others])).toBeUndefined();
+  });
+
   it('drops the checklist of a step that waits to be sent, and of no other', () => {
     const value = { answers: { earthing: true }, typed: {} };
     const sent = [command('projects.qc.submit', { milestoneKey: 'install' })];

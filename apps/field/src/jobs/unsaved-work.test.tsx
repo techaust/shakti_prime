@@ -131,6 +131,19 @@ describe('work typed and not saved', () => {
     COLD_START_MS,
   );
 
+  it('is there as typed when it is no number, and still named before a sign-out', async () => {
+    const { database, a, open } = phone();
+    const first = await render(survey(await open(), a));
+    await typeLevel(database, '40-45');
+    await first.unmount();
+    closeDrafts(database);
+    const engine = await open();
+    await render(survey(engine, a));
+    expect(await screen.findByDisplayValue('40-45')).toBeTruthy();
+    expect(screen.getByText(t('survey.notSaved'))).toBeTruthy();
+    expect(await unsavedWork(engine)).toEqual([`${t('survey.title')}, SS/PRJ/2026-27/0001`]);
+  });
+
   it('is never shown to another person on the same phone, and leaves it with the records', async () => {
     const { database, a, open } = phone();
     const first = await render(survey(await open(), a));
