@@ -625,9 +625,26 @@ describe('the completeness check asked with a project answers only for that cust
       expect(await ask(reader, { account, project: otherCustomers })).toEqual(REFUSAL);
       expect(await ask(reader, { account, project: newId() })).toEqual(REFUSAL);
     }
-    // Documents at own scope open nothing of a customer someone else owns.
-    const stranger = holding([{ key: 'documents.read', scope: 'own' }]);
+    // Documents at own scope open nothing of a customer someone else owns, whatever other customer
+    // is theirs, and owning the customer opens nothing without them.
+    await customer(colleague.id);
+    const stranger = holding([{ key: 'documents.read', scope: 'own' }], { id: colleague.id });
     expect(await ask(stranger, { account, project: theirs })).toEqual(REFUSAL);
+    expect(await ask(holding([], { id: seller.id }), { account, project: theirs })).toEqual(
+      REFUSAL,
+    );
+    // Owned by the engineer in company 2 alone, the customer is not theirs in company 1.
+    const shared = await customer(seller.id, [1]);
+    await asMigrator(
+      (m) => m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${shared}, 2, ${engineer.id}, ${seller.id})`,
+    );
+    const ownerInTwo = holding([{ key: 'documents.read', scope: 'own' }], {
+      id: engineer.id,
+      entityIds: [1, 2],
+    });
+    expect(await ask(ownerInTwo, { account: shared, project: null, entityId: 2 })).toEqual(SURVEY);
+    expect(await ask(ownerInTwo, { account: shared, project: null, entityId: 1 })).toEqual(REFUSAL);
   });
 
   it.each(STAFF_ROLE_KEYS)(
