@@ -34,7 +34,7 @@ export const FILE_PURPOSES = [
   // A provider call's recording, copied from the provider by the platform (T3); played only through
   // `calls.recording.play`, never opened as a file.
   'call_recording',
-  // A photo or PDF a customer sent on WhatsApp, read with its thread (docs/03-roadmap-appendix/phase2.md §6.1).
+  // A photo, PDF, voice note, video or sticker a customer sent on WhatsApp, read with its thread (docs/03-roadmap-appendix/phase2.md §6.1).
   'whatsapp_media',
   // A recorded call's transcript, masked before it is stored by the Caller Co-pilot's worker and
   // read with its call's lead (docs/03-roadmap-appendix/phase2.md §7.3).
@@ -42,8 +42,12 @@ export const FILE_PURPOSES = [
   // U1: a supplier's quote document, read only with procurement.rate.read
   // (docs/03-roadmap-appendix/phase3.md §6.3).
   'vendor_quote',
-  // Q1: a sheet of QR labels the render worker printed (docs/03-roadmap-appendix/phase3.md §7.4).
+  // Q1: a sheet of serials' or bins' QR labels the render worker printed
+  // (docs/03-roadmap-appendix/phase3.md §7.4).
   'label_sheet',
+  // The labels of a dispatch's packages, which name the customer and the place: stored under a
+  // purpose of their own because their files are deleted 30 days after they were printed.
+  'package_label_sheet',
   // U2: a purchase order's PDF the render worker printed with its rates, read only with
   // procurement.rate.read (docs/03-roadmap-appendix/phase3.md §7.2).
   'purchase_order_pdf',
@@ -105,6 +109,35 @@ export const MAX_AUDIO_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 /** The longest vault recording, checked when it is uploaded and again when it is read. */
 export const MAX_AUDIO_MS = 30 * 60 * 1000;
+
+/**
+ * The sounds and videos the WhatsApp Cloud API delivers (a voice note is an Ogg of Opus), beside the
+ * photos, stickers and PDFs above: kept from a customer's message by the platform and never taken as
+ * an upload, so `UPLOAD_CONTENT_TYPES` leaves them out.
+ */
+export const WHATSAPP_SOUND_TYPES = [
+  'audio/aac',
+  'audio/amr',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/ogg',
+] as const;
+export const WHATSAPP_RECORDING_TYPES = [
+  ...WHATSAPP_SOUND_TYPES,
+  'video/mp4',
+  'video/3gpp',
+] as const;
+export type WhatsAppRecordingType = (typeof WHATSAPP_RECORDING_TYPES)[number];
+
+/** 16 MB: the most WhatsApp carries as a sound or a video. */
+export const MAX_WHATSAPP_RECORDING_BYTES = 16 * 1024 * 1024;
+
+/** The type of a file the store keeps through the checks: an upload's, or a customer's recording. */
+export const StoredContentTypeSchema = z.enum([
+  ...UPLOAD_CONTENT_TYPES,
+  ...WHATSAPP_RECORDING_TYPES,
+]);
+export type StoredContentType = z.infer<typeof StoredContentTypeSchema>;
 
 /** A file's SHA-256 as lowercase hex, as `files.sha256` stores it. */
 export const FileSha256Schema = z.string().regex(/^[0-9a-f]{64}$/);

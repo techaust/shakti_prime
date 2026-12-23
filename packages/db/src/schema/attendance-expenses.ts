@@ -272,6 +272,9 @@ export const expenseLines = pgTable(
     // FN5: the policy limit that applied to the line when it was submitted (null: no limit), kept
     // so the approver sees it whatever the defaults become; `over_limit` is the amount above it.
     policyLimit: money('policy_limit'),
+    // Set only when the claim is turned down (`app.expense_receipts_release()`): the line keeps its
+    // receipt to be read, and the person may claim that receipt again on a new claim.
+    receiptReleased: boolean('receipt_released').notNull().default(false),
     ...timestamps,
     ...actorsRequired,
   },
@@ -291,8 +294,12 @@ export const expenseLines = pgTable(
       columns: [t.projectId, t.entityId],
       foreignColumns: [projects.id, projects.entityId],
     }),
-    // A receipt belongs to one line.
-    uniqueIndex('expense_lines_receipt_unique').on(t.receiptFileId),
+    // A receipt is claimed by one line at a time, whatever claim it is on; only a claim turned
+    // down, which is never paid, lets its receipts go. The plain index serves the reads by receipt.
+    uniqueIndex('expense_lines_receipt_unique')
+      .on(t.receiptFileId)
+      .where(sql`not ${t.receiptReleased}`),
+    index('expense_lines_receipt_idx').on(t.receiptFileId),
     index('expense_lines_claim_idx').on(t.claimId, t.spentOn, t.id),
     index('expense_lines_project_idx').on(t.projectId),
     check(

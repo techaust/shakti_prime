@@ -4,7 +4,7 @@ import { readReviewLines } from '../../queries/inventory/counts';
 import { transition } from '../../state-machines/define-machine';
 import { serialMachine } from '../../state-machines/machines/serial';
 import { postStockMoves } from '../../stock/post';
-import { planCountMoves } from './counts-plan';
+import { planCountMoves, varianceMilli } from './counts-plan';
 import {
   COUNT_AUDIT_FIELDS,
   COUNT_CONSTRAINTS,
@@ -41,7 +41,8 @@ function reservedRefusal(e: unknown): DomainError | undefined {
  * `app.stock_move()` in one batch, so the ledger then equals what was counted plus what moved
  * after each count. The variances are read in one statement of `app.stock_count_review()`: a
  * movement committing meanwhile changes the balance and the movements since by the same amount, so
- * what posts does not change. Each movement's audit row carries its quantity, never a cost.
+ * what posts does not change. A count sent back and recounted since the person read how many lines
+ * change stock can change another number, and is refused. Each movement's audit row carries its quantity, never a cost.
  */
 export const postStockCount = defineCommand({
   name: 'inventory.count.post',
@@ -61,6 +62,12 @@ export const postStockCount = defineCommand({
     const record = await countRecord(ctx, row);
     const to = fireCount(ctx, record, 'post');
     const lines = await viaDefiner(() => readReviewLines(ctx.tx, row.id));
+    const changes = lines.filter((l) => (varianceMilli(l) ?? 0) !== 0).length;
+    if (changes !== input.seenChanges) {
+      throw new DomainError('conflict', `count ${row.id} changed since it was read`, {
+        reason: 'concurrent_change',
+      });
+    }
     const notes = new Map(input.serialNotes.map((n) => [n.lineId, n.note]));
     const plan = planCountMoves(
       row.entityId,

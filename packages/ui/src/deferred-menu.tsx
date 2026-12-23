@@ -36,60 +36,74 @@ function focusFirstItem(event: Event): void {
  * load. Its button is drawn at once; the menu is fetched when the pointer reaches the button, or
  * the button takes focus or is pressed, and opens as soon as it has arrived, unless the person has
  * gone elsewhere by then. A pressed button shows the kit's waiting look meanwhile. When the menu
- * cannot be fetched, `failed` is shown as a toast, and the next press tries again.
+ * cannot be fetched, `failed` says so, and the next press tries again.
  */
-export function DeferredMenu({
+export function DeferredMenu<Own = undefined>({
   trigger,
   failed,
+  load,
   pending = false,
   onOpenChange,
+  align = 'end',
   modal = true,
   className,
   children,
 }: {
   /** The button that opens the menu: the kit's `Button`, or one that takes its `pending`. */
   trigger: ReactElement<{ pending?: boolean }>;
-  /** The sentence for a menu that could not be fetched, from the catalogue. */
-  failed: string;
+  /**
+   * For a menu that could not be fetched: the sentence of a toast, from the catalogue, or what the
+   * caller does to say so itself.
+   */
+  failed: string | (() => void);
+  /** Code only this menu's items need, fetched together with the menu; `children` is handed it. */
+  load?: () => Promise<Own>;
   /** What an item of the menu opens is on its way: the button waits, and the menu stays shut. */
   pending?: boolean;
   /** Told of every opening, the first one included, and every closing. */
   onOpenChange?: (open: boolean) => void;
+  /** The side of the button the menu lines up with. */
+  align?: 'start' | 'end';
   /** As Radix's `modal`: false for a menu whose items open a dialog. */
   modal?: boolean;
   /** The menu's own classes. */
   className?: string;
   /** The menu's items, drawn with the loaded parts. */
-  children: (menu: DropdownMenuParts) => ReactNode;
+  children: (menu: DropdownMenuParts, own: Own) => ReactNode;
 }) {
   const [loaded, setLoaded] = useState<{
     menu: DropdownMenuParts;
+    own: Own;
     open: boolean;
     /** This opening is the first one, by a key: Radix, not there yet, did not see the key. */
     firstByKey: boolean;
   }>();
-  const code = useDeferredPart(loadMenu);
+  const code = useDeferredPart(async () => {
+    const [menu, own] = await Promise.all([loadMenu(), load?.()]);
+    // Without `load`, `Own` is `undefined`, and so is what was fetched.
+    return { menu, own: own as Own };
+  });
   const button = cloneElement(trigger, { pending: pending || code.pending });
 
   if (loaded !== undefined) {
-    const { menu, open, firstByKey } = loaded;
+    const { menu, own, open, firstByKey } = loaded;
     return (
       <menu.DropdownMenu
         open={open}
         onOpenChange={(next) => {
           if (next && pending) return;
-          setLoaded({ menu, open: next, firstByKey: false });
+          setLoaded({ menu, own, open: next, firstByKey: false });
           onOpenChange?.(next);
         }}
         modal={modal}
       >
         <menu.DropdownMenuTrigger asChild>{button}</menu.DropdownMenuTrigger>
         <menu.DropdownMenuContent
-          align="end"
+          align={align}
           {...(className === undefined ? {} : { className })}
           {...(firstByKey ? { onOpenAutoFocus: focusFirstItem } : {})}
         >
-          {children(menu)}
+          {children(menu, own)}
         </menu.DropdownMenuContent>
       </menu.DropdownMenu>
     );
@@ -98,12 +112,13 @@ export function DeferredMenu({
   const open = (pressed: HTMLElement, byKey: boolean) => {
     code.request(
       [pressed],
-      (menu) => {
-        setLoaded({ menu, open: true, firstByKey: byKey });
+      (parts) => {
+        setLoaded({ ...parts, open: true, firstByKey: byKey });
         onOpenChange?.(true);
       },
       () => {
-        toast.error(failed);
+        if (typeof failed === 'string') toast.error(failed);
+        else failed();
       },
     );
   };

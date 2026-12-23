@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Sonner itself, as the region's module sees it; the test watches what reaches it.
 const sonner = vi.hoisted(() => ({
-  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock('sonner', () => ({ toast: sonner.toast, Toaster: () => null }));
 
@@ -39,6 +39,14 @@ describe('toast before and after the region', () => {
     toast('Undone.');
     await settle();
     expect(sonner.toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes back a toast by its id', async () => {
+    const { toast, regionMounted } = await import('./toast');
+    regionMounted();
+    toast.dismiss('search');
+    await settle();
+    expect(sonner.toast.dismiss).toHaveBeenCalledWith('search');
   });
 
   it('waits again after the region leaves, and shows once it is back', async () => {

@@ -25,6 +25,8 @@ export interface StoredFile {
   originalKey: string | undefined;
   /** What the checks did to the bytes (`masked` for a vault photo or PDF), once they are done. */
   sanitising?: string | undefined;
+  /** The customer sent it as a WhatsApp sticker. */
+  sticker?: boolean | undefined;
   /** Pages of a vault PDF the worker has sent the checks on from; absent before the first. */
   maskedPagesSent?: number | undefined;
   /** When the bytes were deleted from the store (an import file its job no longer needs). */
@@ -48,6 +50,7 @@ function toStoredFile(row: FileRow): StoredFile {
     createdBy: row.createdBy,
     originalKey: scanResultOf(row).originalKey,
     sanitising: scanResultOf(row).sanitising,
+    sticker: scanResultOf(row).sticker,
     maskedPagesSent: scanResultOf(row).maskedPagesSent,
     deletedAt: row.deletedAt,
     rejectReason: row.status === 'rejected' ? scanResultOf(row).rejectReason : undefined,
@@ -144,5 +147,25 @@ export async function retiredFilesDue(
     select file_id as "fileId", entity_id as "entityId", bucket, key
       from app.retired_files_due(${bucket}::text, ${before.toISOString()}::timestamptz,
                                  ${limit}::integer)`);
+  return rows.map((row) => RetiredFileDueDto.parse(row));
+}
+
+/**
+ * At most `limit` package label files (`package_label_sheet`) of the request's companies kept in
+ * `bucket`, stored before `before` and at least 30 days ago by the database's clock, whose bytes
+ * are not yet recorded deleted, in an order that changes with the hour of `before`. Through
+ * `app.package_labels_due()` (`files.process`, the worker's): what the hourly files sweep deletes
+ * after the replaced files.
+ */
+export async function packageLabelsDue(
+  ctx: Pick<RequestContext, 'tx'>,
+  bucket: string,
+  before: Date,
+  limit: number,
+): Promise<RetiredFileDueDto[]> {
+  const rows = await ctx.tx.execute(sql`
+    select file_id as "fileId", entity_id as "entityId", bucket, key
+      from app.package_labels_due(${bucket}::text, ${before.toISOString()}::timestamptz,
+                                  ${limit}::integer)`);
   return rows.map((row) => RetiredFileDueDto.parse(row));
 }

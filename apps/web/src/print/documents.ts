@@ -53,6 +53,7 @@ import {
 import { guideHelp } from '../help/content';
 import { renderChallan } from './challan-template';
 import type { CompanyPrint, PrintImage } from './company';
+import { formatCompanyPhone } from './company-phone';
 import {
   renderHandoverKit,
   type HandoverKitCertificate,
@@ -142,13 +143,16 @@ async function inlineImage(
  * then the bank account opened and the images fetched outside the read's transaction.
  */
 export async function loadCompanyPrint(ctx: LoadContext): Promise<CompanyPrint> {
-  const read: CompanyForPrint = await executeQuery(
+  return companyPrintOf(await readCompanyForPrint(ctx), ctx);
+}
+
+function readCompanyForPrint(ctx: LoadContext): Promise<CompanyForPrint> {
+  return executeQuery(
     ctx.principal,
     { entityIds: [ctx.entityId], requestId: ctx.requestId },
     (q) => loadCompanyForPrint(q, ctx.entityId),
     { name: 'print.company.load' },
   );
-  return companyPrintOf(read, ctx);
 }
 
 /**
@@ -202,6 +206,9 @@ export async function companyPrintOf(
       (line): line is string => line !== null && line !== '',
     ),
     gstin: entity.gstin,
+    phone: entity.phone === null ? null : formatCompanyPhone(entity.phone),
+    email: entity.email,
+    website: entity.website,
     logo: await inlineImage(read.logo, ctx.store),
     letterhead: await inlineImage(read.letterhead, ctx.store),
     bank,
@@ -243,7 +250,14 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
   // The proof's id is its file's id: the screen that asked for it waits for that file.
   fileId: (_job, target) => target.documentId,
   fileName: (data) => printCopy()('proof.fileName', { name: data.company.brandName }),
-  load: async (_target, ctx) => ({ company: await loadCompanyPrint(ctx), printedOn: ctx.today }),
+  load: async (_target, ctx) => {
+    const read = await readCompanyForPrint(ctx);
+    return {
+      company: await companyPrintOf(read, ctx),
+      upiId: read.entity.upiId,
+      printedOn: ctx.today,
+    };
+  },
   render: (data) => renderLetterheadProof(data),
   // Each proof page prints the bank account in full, so the company's earlier pages are retired
   // once this one is recorded (P4 review L10); a replaced account is then readable nowhere.
@@ -789,6 +803,18 @@ export function labelPrintsOf(sheet: LabelsForPrintDto): LabelPrint[] {
       serialNo: l.serialNo,
     }));
   }
+  if (sheet.labelKind === 'package') {
+    return sheet.labels.map((l) => ({
+      kind: 'package',
+      qrPayload: labelPayload('package', l.id),
+      hubName: l.hubName,
+      challanNo: l.challanNo,
+      packageNo: l.packageNo,
+      packageCount: l.packageCount,
+      toName: l.toName,
+      place: l.place,
+    }));
+  }
   return sheet.labels.map((l) => ({
     kind: 'bin',
     qrPayload: labelPayload('bin', l.id),
@@ -798,7 +824,7 @@ export function labelPrintsOf(sheet: LabelsForPrintDto): LabelPrint[] {
   }));
 }
 
-function labelType(kind: 'serial' | 'bin'): LabelType {
+function labelType(kind: LabelKind): LabelType {
   return {
     load: async (ids, ctx) =>
       labelPrintsOf(
@@ -813,33 +839,26 @@ function labelType(kind: 'serial' | 'bin'): LabelType {
 }
 
 /**
- * The label kinds the worker prints (docs/03-roadmap-appendix/phase3.md §7.4): serials and bins.
- * A package's label has its template (`PackageLabelPrint`) and is registered by dispatch (D2),
- * whose packages it reads; until then a package sheet is refused for good.
+ * The label kinds the worker prints (docs/03-roadmap-appendix/phase3.md §7.4): serials, bins
+ * and the packages of a dispatch.
  */
-export const LABEL_TYPES: Partial<Record<LabelKind, LabelType>> = {
+export const LABEL_TYPES: Record<LabelKind, LabelType> = {
   serial: labelType('serial'),
   bin: labelType('bin'),
+  package: labelType('package'),
 };
 
 /**
- * A sheet of labels as the worker prints it: its PDF is stored as a `label_sheet` file under the
- * sheet's id, which the screen that asked for it waits for. A label the worker may no longer
- * print (a bin archived since) is left out; a sheet left with none is refused for good.
+ * A sheet of labels as the worker prints it: its PDF is stored as a `label_sheet` file (a
+ * `package_label_sheet` for a dispatch's packages) under the sheet's id, which the screen that asked
+ * for it waits for. A label the worker may no longer print (a bin archived or a dispatch cancelled
+ * since) is left out; a sheet left with none is refused for good.
  */
 export async function printLabelSheet(
   target: LabelsTarget,
   ctx: LoadContext,
 ): Promise<{ html: string; size: LabelSize; fileName: string; count: number }> {
-  const type = Object.hasOwn(LABEL_TYPES, target.labelKind)
-    ? LABEL_TYPES[target.labelKind]
-    : undefined;
-  if (type === undefined) {
-    throw new DomainError('not_found', `no loader prints ${target.labelKind} labels`, {
-      reason: 'document_type_unknown',
-    });
-  }
-  const labels = await type.load(target.ids, ctx);
+  const labels = await LABEL_TYPES[target.labelKind].load(target.ids, ctx);
   if (labels.length === 0) {
     throw new DomainError('not_found', 'no label of the sheet can be printed', {
       reason: 'label_target_missing',

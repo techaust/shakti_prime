@@ -4,6 +4,7 @@ import type {
   AskSourceLabelDto,
   VoiceCommandDto,
   VoiceDraft,
+  VoiceFault,
   VoiceRoomMessage,
   VoiceSessionResponse,
   VoiceState,
@@ -16,6 +17,7 @@ import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
 import { sourceHref } from '../../screens/ask';
 import { FailureMessage } from '../screens/failure';
 import { signInAfter, useCommand, type CommandFailure } from '../screens/use-command';
+import { TypedQuestion } from './typed-question';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
 import { VoiceCommands, withCommands } from './voice-commands';
 
@@ -36,6 +38,8 @@ interface Live {
   room: VoiceRoom;
   mode: Mode;
   state: VoiceState;
+  /** What is wrong now, as the worker says: each has its own sentence. */
+  faults: readonly VoiceFault[];
   /** The room is finding its way back after the network dropped. */
   reconnecting: boolean;
   /** The browser holds Shakti's voice until the person turns sound on. */
@@ -63,19 +67,28 @@ export function dayMinutesLeft(
 /**
  * `/voice` (docs/03-roadmap-appendix/phase2.md §7.5): the recording question before each talk,
  * then the listening light, the captions, the cited records of an answer, Teach's drafts with a
- * Save on each, push-to-talk and a text box when the connection is weak. The minutes left today
- * and the minutes left in the talk are kept apart: the worker reports the talk's, and the day's
+ * Save on each, push-to-talk and a text box when speech does not work, with a sentence for what is
+ * wrong (the person's connection, or which service). In a Command talk that box says that what is
+ * typed is a request like a spoken one, waiting for the person's Confirm. When a talk cannot be held at all (not set up,
+ * stopped for everyone, no minutes left today, a start that failed, a talk that broke off), a text
+ * box asks Ask the Business instead (`TypedQuestion`). The minutes left today and the minutes left in the talk are kept apart: the worker reports the talk's, and the day's
  * come from the server again after every talk. The recording answer is cleared after every talk
  * and every failed start, so it is asked before each one.
  */
 export function VoiceScreen({
   setUp,
+  stopped: stoppedAtFirst = false,
+  canAsk,
   minutesLeft,
   sessionMaxMinutes,
   companies,
   openCommands = [],
 }: {
   setUp: boolean;
+  /** An Executive stopped Talk to Shakti for everyone (`voice.stop.set`). */
+  stopped?: boolean;
+  /** The person may use Ask the Business, which answers a typed question. */
+  canAsk: boolean;
   minutesLeft: number;
   sessionMaxMinutes: number;
   companies: readonly { id: number; name: string }[];
@@ -89,6 +102,9 @@ export function VoiceScreen({
   const [failure, setFailure] = useState<CommandFailure | undefined>();
   const [live, setLive] = useState<Live | undefined>();
   const [ended, setEnded] = useState<EndReason | undefined>();
+  const [stopped, setStopped] = useState(stoppedAtFirst);
+  /** A talk could not be held: the text box shows until one is. */
+  const [typing, setTyping] = useState(false);
   const [left, setLeft] = useState(minutesLeft);
   const [talkLength, setTalkLength] = useState(sessionMaxMinutes);
   const [commands, setCommands] = useState<VoiceCommandDto[]>([...openCommands]);
@@ -116,11 +132,13 @@ export function VoiceScreen({
     if (today?.ok !== true) return;
     setLeft(today.data.minutesLeft);
     setTalkLength(today.data.sessionMaxMinutes);
+    setStopped(today.data.stopped);
   }
 
-  /** A start that did not become a talk: the recording question is asked again. */
+  /** A start that did not become a talk: the recording question is asked again, or typing helps. */
   function failStart(error: string) {
     setRecord(undefined);
+    setTyping(true);
     fail(error);
   }
 
@@ -131,6 +149,7 @@ export function VoiceScreen({
     void room.leave();
     setLive(undefined);
     setEnded(reason);
+    if (reason === 'failed' || reason === 'lost') setTyping(true);
     // Asked again before the next talk; the day's minutes as the server now counts them.
     setRecord(undefined);
     void refreshToday();
@@ -162,6 +181,8 @@ export function VoiceScreen({
       switch (message.type) {
         case 'state':
           return { ...current, state: message.state };
+        case 'faults':
+          return { ...current, faults: message.faults };
         case 'minutes':
           return { ...current, minutesLeft: message.minutesLeft };
         case 'caption':
@@ -233,10 +254,12 @@ export function VoiceScreen({
       }
       roomRef.current = room;
       setLeft(session.limits.minutesRemainingToday);
+      setTyping(false);
       setLive({
         room,
         mode,
         state: 'listening',
+        faults: [],
         reconnecting: false,
         soundBlocked: false,
         minutesLeft: session.limits.maxSessionMinutes,
@@ -252,6 +275,11 @@ export function VoiceScreen({
       });
       room.onConnection((connection) => {
         onConnection(room, connection);
+      });
+      // The worker hears the person through the same connection, so it is told, and goes on with the
+      // button and typed questions.
+      room.onWeakConnection(() => {
+        if (roomRef.current === room) void room.send({ type: 'weak_connection' });
       });
       room.onSoundBlocked((blocked) => {
         onSoundBlocked(room, blocked);
@@ -285,9 +313,12 @@ export function VoiceScreen({
       <p className="text-text-muted text-sm" role="status">
         {t('minutesLeft', { minutes: live === undefined ? left : dayMinutesLeft(live) })}
       </p>
-      {live === undefined ? (
+      {live !== undefined ? (
+        <LiveTalk live={live} companies={companies} onEnd={end} />
+      ) : !setUp || stopped ? (
+        <p role="status">{t(setUp ? 'stopped' : 'notSetUp')}</p>
+      ) : (
         <StartForm
-          setUp={setUp}
           mode={mode}
           record={record}
           starting={starting}
@@ -299,16 +330,16 @@ export function VoiceScreen({
           onRecord={setRecord}
           onStart={(e) => void start(e)}
         />
-      ) : (
-        <LiveTalk live={live} companies={companies} onEnd={end} />
       )}
+      {live === undefined && canAsk && (typing || stopped || !setUp || left === 0) ? (
+        <TypedQuestion />
+      ) : null}
       <VoiceCommands commands={commands} onChange={setCommands} />
     </div>
   );
 }
 
 function StartForm({
-  setUp,
   mode,
   record,
   starting,
@@ -320,7 +351,6 @@ function StartForm({
   onRecord,
   onStart,
 }: {
-  setUp: boolean;
   mode: Mode;
   record: 'yes' | 'no' | undefined;
   starting: boolean;
@@ -333,7 +363,6 @@ function StartForm({
   onStart: (e: SyntheticEvent<HTMLFormElement>) => void;
 }) {
   const t = useTranslations('voice');
-  if (!setUp) return <p>{t('notSetUp')}</p>;
   return (
     <form
       onSubmit={onStart}
@@ -407,7 +436,7 @@ function StartForm({
   );
 }
 
-function LiveTalk({
+export function LiveTalk({
   live,
   companies,
   onEnd,
@@ -464,6 +493,13 @@ function LiveTalk({
       <p role="status" className="text-sm empty:hidden">
         {live.reconnecting ? t('live.reconnecting') : ''}
       </p>
+      <div role="status" className="flex flex-col gap-1 empty:hidden">
+        {live.faults.map((fault) => (
+          <p key={fault} className="text-sm">
+            {t(`live.fault.${fault}`)}
+          </p>
+        ))}
+      </div>
       {live.soundBlocked ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm">{t('live.soundBlocked')}</p>
@@ -488,7 +524,7 @@ function LiveTalk({
                 key={c.id}
                 className={cn(
                   'max-w-prose rounded-md px-3 py-2 break-words',
-                  c.speaker === 'person' ? 'bg-surface-muted self-end' : 'border-border border',
+                  c.speaker === 'person' ? 'bg-surface-2 self-end' : 'border-border border',
                 )}
               >
                 <span className="text-text-muted block text-xs">
@@ -505,7 +541,7 @@ function LiveTalk({
 
       {pushToTalk ? (
         <div className="flex flex-col gap-3">
-          <p className="text-sm">{t('live.weakConnection')}</p>
+          <p className="text-sm">{t('live.holdOrType')}</p>
           <div>
             <Button
               onPointerDown={() => {
@@ -528,7 +564,13 @@ function LiveTalk({
             </Button>
           </div>
           <form onSubmit={send} className="flex max-w-2xl flex-col gap-3">
-            <Field id="voice-text" label={t('live.typeLabel')}>
+            <Field
+              id="voice-text"
+              // In a Command talk typed words are filed like spoken ones, so the box says so.
+              {...(live.mode === 'command'
+                ? { label: t('live.typeRequest'), helper: t('live.typeRequestHint') }
+                : { label: t('live.typeLabel') })}
+            >
               <Textarea
                 rows={2}
                 maxLength={TEXT_MAX}

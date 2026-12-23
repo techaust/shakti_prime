@@ -113,5 +113,13 @@ test.describe('the leads of the snapshot company', () => {
     }
     await expectNoAxeViolations(page);
     await snap(page, 'leads-board');
+    // No quote of this lead is accepted and none of its orders confirmed, so it cannot be won yet.
+    const [lead] = SNAPSHOT_LEADS;
+    await page
+      .getByRole('button', { name: new RegExp(lead.name) })
+      .first()
+      .click();
+    await expect(page.getByRole('menuitem', { name: 'Mark as lost' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Mark as won' })).toHaveCount(0);
   });
 });

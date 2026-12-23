@@ -65,6 +65,9 @@ test.describe('duplicates as a sales team lead', () => {
     await expect(card).toHaveCount(1);
     await expect(card.getByText('95% match')).toBeVisible();
     await expect(card.getByText('Same phone number')).toBeVisible();
+    // Two customers of one name are told apart by when and by whom each was added, and its records.
+    await expect(card.getByText(/^Added on \d{2}-\d{2}-\d{4} by /)).toHaveCount(2);
+    await expect(card.getByText('You can see: 1 lead, no quotes, no orders')).toHaveCount(2);
     await expectNoAxeViolations(page);
     const kept = await card.getByRole('link', { name }).first().getAttribute('href');
     expect(kept).not.toBeNull();
@@ -72,8 +75,19 @@ test.describe('duplicates as a sales team lead', () => {
     await card.getByRole('button', { name: 'Merge', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Merge customers' });
     await expect(dialog).toBeVisible();
+    const choices = dialog.getByRole('group', { name: 'Which one to keep' });
+    await expect(
+      choices.getByText(/Phone ending \d{4} · .* · Added on .* · You can see: 1 lead/),
+    ).toHaveCount(2);
     // What moves is counted before anyone confirms: the other customer's one lead.
     await expect(dialog.getByText('History entries')).toBeVisible();
+    // It names what else moves, and says whose numbers these are.
+    await expect(
+      dialog.getByText(/leads, orders, payments, projects, documents and products move to it/),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText("These numbers count what you can see. Anything you can't see moves too."),
+    ).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Merge customers' }).click();
     await expect(page.getByText('Customers merged.')).toBeVisible();
