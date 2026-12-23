@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -21,6 +21,9 @@ import {
 // The shell's search box, a change of company and a part of the shell that fails
 // (docs/08-design-system.md §5, §6). The records are the snapshot company's own dealer and order.
 
+/** A customer of a tele-caller in the Sales Team Lead's team of company 1 (seed.ts). */
+const teammateCustomer = () => `Leaver customer team ${projectName()} 1`;
+
 const isPhone = () => projectName() === 'phone';
 
 /** Opens the search box and gives back its dialog. */
@@ -40,6 +43,45 @@ async function loseScripts(page: Page): Promise<() => Promise<void>> {
   const scripts = '**/_next/static/chunks/**';
   await page.route(scripts, (route) => route.abort());
   return () => page.unroute(scripts);
+}
+
+/** Holds every server action of the page until the returned function is called. */
+async function holdActions(page: Page): Promise<() => void> {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/*', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.fallback();
+  });
+  return () => {
+    release();
+  };
+}
+
+/**
+ * The search box as the browser hands it to a screen reader (its accessibility tree): the item the
+ * box says is chosen, and the item that is, by name.
+ */
+async function readBox(page: Page): Promise<{ says: string; chosen: string[] }> {
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    const names = new Map(nodes.map((n) => [n.backendDOMNodeId, String(n.name?.value)]));
+    const property = (node: (typeof nodes)[number], name: string) =>
+      node.properties?.find((p) => p.name === name)?.value;
+    const box = nodes.find((n) => n.role?.value === 'combobox');
+    const active = box && property(box, 'activedescendant')?.relatedNodes?.[0]?.backendDOMNodeId;
+    return {
+      says: active === undefined ? 'nothing' : (names.get(active) ?? 'an item that is gone'),
+      chosen: nodes
+        .filter((n) => n.role?.value === 'option' && property(n, 'selected')?.value === true)
+        .map((n) => String(n.name?.value)),
+    };
+  } finally {
+    await session.detach();
+  }
 }
 
 test.describe('the search box, as an Executive', () => {
@@ -79,7 +121,25 @@ test.describe('the search box, as an Executive', () => {
     await expect(hit).toBeVisible({ timeout: 15_000 });
     await hit.click();
     await expect(page).toHaveURL(/\/procurement\/vendors\?vendor=/);
-    await expect(page.getByRole('dialog', { name: SNAPSHOT_VENDORS.solar })).toBeVisible();
+    const sheet = page.getByRole('dialog', { name: SNAPSHOT_VENDORS.solar });
+    await expect(sheet).toBeVisible();
+    // Closed, and found again: the sheet opens again, and the list keeps what was typed in it.
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/procurement\/vendors$/);
+    const list = page.getByRole('main').getByRole('searchbox');
+    await list.fill(SNAPSHOT_VENDORS.search);
+    for (const again of [1, 2]) {
+      const box = await openPalette(page);
+      await box.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
+      const found = box.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
+      await expect(found).toBeVisible({ timeout: 15_000 });
+      await found.click();
+      await expect(sheet, `time ${String(again)}`).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      await expect(list).toHaveValue(SNAPSHOT_VENDORS.search);
+    }
   });
 
   test('offers no page for letters that only sit inside its name', async ({ page }) => {
@@ -101,6 +161,112 @@ test.describe('the search box, as an Executive', () => {
     await expect(second).toHaveAttribute('aria-selected', 'true');
     await expect(palette.getByRole('status')).toHaveText(/found$/, { timeout: 15_000 });
     await expect(second).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('tells a screen reader the item that Enter opens, at every press', async ({ page }) => {
+    await page.goto('/home');
+    const palette = await openPalette(page);
+    // Where the two still differ a second after a press, every one of them named at the end.
+    const wrong: string[] = [];
+    const agrees = async (after: string) => {
+      const until = Date.now() + 1_000;
+      for (;;) {
+        const { says, chosen } = await readBox(page);
+        if (chosen.length === 1 && says === chosen[0]) return;
+        if (Date.now() > until) {
+          wrong.push(`${after}: it says ${says}, and ${chosen.join() || 'nothing'} is chosen`);
+          return;
+        }
+      }
+    };
+    await agrees('opened');
+    for (const text of ['stock', 'marudhar']) {
+      await palette.getByRole('combobox').fill(text);
+      await agrees(`${text}, before the records`);
+      await expect(palette.getByRole('status')).toHaveText(/found$/, { timeout: 15_000 });
+      await agrees(`${text}, with the records`);
+      const heard = new Set<string>();
+      for (const key of [
+        'ArrowDown',
+        'ArrowDown',
+        'ArrowUp',
+        'End',
+        'ArrowDown',
+        'ArrowUp',
+        'Home',
+        'ArrowDown',
+      ]) {
+        await page.keyboard.press(key);
+        await agrees(`${text}, ${key}`);
+        heard.add((await readBox(page)).says);
+      }
+      expect(heard.size).toBeGreaterThan(1);
+    }
+    expect(wrong).toEqual([]);
+    const { says } = await readBox(page);
+    const chosen = palette.getByRole('option', { selected: true });
+    expect(says.replace(/\s+/g, '')).toBe((await chosen.innerText()).replace(/\s+/g, ''));
+  });
+
+  test('the choice stays in view while the arrow keys move it', async ({ page }) => {
+    await page.goto('/home');
+    const palette = await openPalette(page);
+    await expect(palette.getByRole('option').first()).toBeVisible();
+    for (let press = 0; press < 15; press += 1) {
+      await page.keyboard.press('ArrowDown');
+      await expect(palette.getByRole('option', { selected: true })).toBeInViewport({ ratio: 0.9 });
+    }
+  });
+
+  for (const [hand, move] of [
+    [
+      'the mouse moves over the box',
+      async (page: Page, box: Locator) => {
+        await box.hover({ position: { x: 20, y: 10 } });
+        await box.hover({ position: { x: 60, y: 20 } });
+      },
+    ],
+    ['an arrow key is pressed', (page: Page) => page.keyboard.press('ArrowDown')],
+  ] as const) {
+    test(`Enter opens the customer though ${hand} before they are found`, async ({ page }) => {
+      await page.goto('/home');
+      const palette = await openPalette(page);
+      const answer = await holdActions(page);
+      await palette.getByRole('combobox').fill(SNAPSHOT_DEALER.slice(0, 12));
+      await expect(palette.getByRole('option')).toHaveCount(0);
+      await move(page, palette.getByRole('combobox'));
+      answer();
+      const best = palette.getByRole('option').first();
+      await expect(best).toContainText(SNAPSHOT_DEALER, { timeout: 15_000 });
+      await expect(best).toHaveAttribute('aria-selected', 'true');
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(
+        new RegExp(`/customers/${seededUsers().orders.snapshotDealerId}`),
+      );
+    });
+  }
+
+  test('on a phone a number is shown whole, however long the words beside it', async ({ page }) => {
+    test.skip(!isPhone());
+    await page.goto('/home');
+    const palette = await openPalette(page);
+    await palette.getByRole('combobox').fill('/PO/');
+    const orders = palette.getByRole('option').filter({ hasText: 'Purchase order to' });
+    await expect(orders.first()).toBeVisible({ timeout: 15_000 });
+    /** How much of the name of an item, its first words, is cut off, in pixels. */
+    const cut = (item: Element) => {
+      const name = item.querySelector('span');
+      return name === null ? NaN : name.scrollWidth - name.clientWidth;
+    };
+    for (const order of await orders.all()) expect(await order.evaluate(cut)).toBe(0);
+    // The same with words as long as a village's name can make them.
+    const order = orders.first();
+    await order.evaluate((item) => {
+      const words = item.querySelectorAll('span')[1];
+      if (words) words.textContent = 'Purchase order to '.repeat(8);
+    });
+    expect(await order.evaluate(cut)).toBe(0);
+    expect(await order.evaluate((item) => item.scrollWidth - item.clientWidth)).toBe(0);
   });
 
   test('a team member found opens on their own row', async ({ page }) => {
@@ -132,6 +298,26 @@ test.describe('the search box, as an Executive', () => {
     await expect(palette.getByRole('paragraph').filter({ hasText: sentence })).toBeVisible();
     await expect(palette.getByRole('option', { name: 'Hubs and bins' })).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('the search box, as a Sales Team Lead of two companies', () => {
+  test.use(signedInAs('teamLead'));
+
+  test('Enter opens a teammate’s customer with All companies chosen', async ({ page }) => {
+    const customer = teammateCustomer();
+    await page.goto('/home');
+    await expect(
+      page.getByRole('button', { name: 'Showing All companies. Choose a company' }),
+    ).toBeVisible();
+    const palette = await openPalette(page);
+    await palette.getByRole('combobox').fill(customer);
+    await expect(palette.getByRole('option').first()).toContainText(customer, {
+      timeout: 15_000,
+    });
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/customers\/[0-9a-f-]+\?company=1$/);
+    await expect(page.getByRole('heading', { name: customer, level: 1 })).toBeVisible();
   });
 });
 
@@ -191,6 +377,45 @@ test.describe('changing company', () => {
     await page.getByRole('link', { name: 'Go to Orders' }).click();
     await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
     await expect(page.getByRole('main')).not.toContainText(snapshotOrderNo);
+  });
+
+  test('leaves the keyboard on the company list, on a list and on a record', async ({ page }) => {
+    const switcher = (company: string) =>
+      page.getByRole('button', { name: `Showing ${company}. Choose a company` });
+    await page.goto('/leads/board');
+    await showCompany(page, QUOTE_JOURNEY_COMPANY.name);
+    await expect(switcher(QUOTE_JOURNEY_COMPANY.name)).toBeFocused();
+
+    const { snapshotOrderId, snapshotOrderNo } = seededUsers().orders;
+    await page.goto(`/orders/${String(SNAPSHOT_COMPANY.entityId)}/${snapshotOrderId}`);
+    await page.getByRole('button', { name: `Back to ${SNAPSHOT_COMPANY.name}` }).press('Enter');
+    await expect(page.getByRole('heading', { name: snapshotOrderNo, level: 1 })).toBeVisible();
+    await expect(switcher(SNAPSHOT_COMPANY.name)).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitemradio', { name: 'All companies' }).press('Enter');
+    await expect(switcher('All companies')).toBeFocused();
+  });
+
+  test('one region says that a page is looked for and then what was found', async ({ page }) => {
+    const { snapshotDealerId } = seededUsers().orders;
+    const title = `This customer belongs to ${SNAPSHOT_COMPANY.name}`;
+    for (const [address, says] of [
+      [`/customers/${snapshotDealerId}?company=1`, title],
+      ['/customers/01990000-0000-7000-8000-00000000dead', "We couldn't find this screen"],
+    ] as const) {
+      const answer = await holdActions(page);
+      await page.goto(address);
+      const region = page.getByRole('main').getByRole('status');
+      await expect(region).toHaveText('Looking for this page');
+      const spoken = await region.elementHandle();
+      answer();
+      await expect(page.getByRole('heading', { name: says, level: 1 })).toBeVisible();
+      expect(await spoken?.evaluate((el) => (el.isConnected ? el.textContent : 'gone'))).toContain(
+        says,
+      );
+      await expectNoAxeViolations(page);
+    }
   });
 
   test('keeps the business line of the leads board', async ({ page }) => {

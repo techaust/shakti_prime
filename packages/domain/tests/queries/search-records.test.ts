@@ -31,8 +31,8 @@ import { customerSearchQuery } from '../../src/queries/crm/search-customers';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { NAME_SIMILARITY } from '../../src/queries/name-match';
 import { projectSearchQuery } from '../../src/queries/projects/search-projects';
-import { searchSalesOrders } from '../../src/queries/sales/list-orders';
-import { searchQuotes } from '../../src/queries/sales/list-quotes';
+import { getSalesOrder, searchSalesOrders } from '../../src/queries/sales/list-orders';
+import { getQuote, searchQuotes } from '../../src/queries/sales/list-quotes';
 import {
   mergeSearches,
   searchRecords,
@@ -307,6 +307,18 @@ describe('searchRecords: what each role finds in each company', () => {
     }
   });
 
+  it('no order to a role that reads leads but not customers, whose page would refuse it', async () => {
+    const reads = principalFor('executive', [2], { id: matrix.ownerId });
+    const leadsOnly: Principal = {
+      ...reads,
+      permissions: reads.permissions.filter((g) => g.key !== 'crm.account.read'),
+    };
+    expect((await search(reads, 'MX2')).orders).not.toEqual([]);
+    const found = await search(leadsOnly, 'MX2');
+    expect(found.quotes).not.toEqual([]);
+    expect(found.orders).toEqual([]);
+  });
+
   it('answers quotes, orders and serials as each search alone does', async () => {
     const who = principalFor('executive', ALL_ENTITY_IDS, { id: matrix.ownerId });
     const found = await search(who, 'MX2/Q/2098');
@@ -488,6 +500,68 @@ describe('searchRecords: a customer of several companies (ADR 0008)', () => {
     expect(await company([1, 2])).toEqual([[account, 1]]);
     expect(await company([2])).toEqual([[account, 2]]);
     expect(await company([4])).toEqual([]);
+  });
+});
+
+describe('searchRecords: an order and a quote of a lead since archived', () => {
+  it('are found only where their own company still shows the customer, as their pages do', async () => {
+    const name = `Left ${testTag(18)}`;
+    const account = await newCustomer({ entityId: 1, name });
+    const [lead, quote, order] = [newId(), newId(), newId()];
+    const no = `l${testTag(20)}`;
+    const caller = (entityIds: number[]) =>
+      principalFor('tele_caller_cc', entityIds, { id: stranger });
+    // The caller had the archived lead in company 1, where the customer is another's, and looks
+    // after the same customer in company 2.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+          values (${newId()}, ${account}, 2, ${stranger}, ${owner})`;
+        await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id,
+                                            created_by, archived_at)
+          values (${lead}, 1, ${account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${stranger},
+                  ${owner}, now())`;
+        await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
+                   price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal,
+                   cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          values (${quote}, 1, ${`${no}/Q`}, '2098-99', ${lead}, ${account}, ${tierId('dealer')},
+                  ${newId()}, 'none', '08', 'intra', now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0,
+                  ${owner})`;
+        await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
+                   account_type, tier_id, price_list_id, place_of_supply_state, supply_kind, subtotal,
+                   cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+          values (${order}, 1, ${`${no}/SO`}, '2098-99', ${quote}, ${lead}, ${account}, 'farm', ${tierId('dealer')},
+                  ${newId()}, '08', 'intra', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
+      }),
+    );
+    try {
+      const found = async (entityIds: number[]) => {
+        const hits = await search(caller(entityIds), no);
+        return [...hits.quotes, ...hits.orders].map((h) => h.id);
+      };
+      // Their pages read company 1 alone, where this caller no longer reads the customer.
+      await expect(
+        asPrincipal(caller([1]), (ctx) => getSalesOrder(ctx, { entityId: 1, orderId: order })),
+      ).rejects.toMatchObject({ code: 'not_found' });
+      await expect(
+        asPrincipal(caller([1]), (ctx) => getQuote(ctx, { entityId: 1, quoteId: quote })),
+      ).rejects.toMatchObject({ code: 'not_found' });
+      expect(await found([1])).toEqual([]);
+      expect(await found([1, 2])).toEqual([]);
+      // Back in use, the lead shows its customer in company 1, and both are found again.
+      await asMigrator((m) => m`update opportunities set archived_at = null where id = ${lead}`);
+      expect(await found([1, 2])).toEqual([quote, order]);
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from sales_orders where id = ${order}`;
+          await tx`delete from quotes where id = ${quote}`;
+          await tx`delete from opportunities where id = ${lead}`;
+        }),
+      );
+    }
   });
 });
 

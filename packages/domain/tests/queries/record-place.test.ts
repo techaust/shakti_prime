@@ -91,6 +91,23 @@ describe('recordIsHere', () => {
     },
   );
 
+  it.each([
+    ['customer', 'accounts'],
+    ['lead', 'opportunities'],
+  ] as const)('an archived %s is nowhere, as on its own page', async (kind, table) => {
+    const id = await recordIn(kind, 2);
+    const who = principalFor('executive', [1, 2], { id: matrix.ownerId });
+    expect(await here(who, kind, id)).toBe(true);
+    const archive = (at: Date | null) =>
+      asMigrator((m) => m`update ${m(table)} set archived_at = ${at} where id = ${id}`);
+    await archive(new Date());
+    try {
+      expect(await here(who, kind, id)).toBe(false);
+    } finally {
+      await archive(null);
+    }
+  });
+
   it('is for people: an agent is refused, whatever it reads', async () => {
     const agent = principalFor('agent:chief', [2], { id: AGENT_PRINCIPAL_IDS['agent:chief'] });
     await expect(here(agent, 'customer', newId())).rejects.toMatchObject({ code: 'forbidden' });

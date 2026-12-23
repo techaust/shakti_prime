@@ -1,4 +1,5 @@
 import {
+  PaletteSearchInput,
   STAFF_ROLE_KEYS,
   type PermissionGrant,
   type RecordSearchDto,
@@ -158,6 +159,12 @@ describe('the palette search', () => {
     expect(searchText('')).toBeUndefined();
     expect(searchText(' r ')).toBeUndefined();
     expect(searchText(' ra ')).toBe('ra');
+    // A name pasted with its address is longer than a search takes: its start is searched for.
+    const pasted = `Ramesh Patil, ${'Ward 4, near the bus stand, '.repeat(4)}`;
+    const text = searchText(pasted);
+    expect(text).toMatch(/^Ramesh Patil, Ward 4/);
+    expect(PaletteSearchInput.safeParse({ q: text }).success).toBe(true);
+    expect(PaletteSearchInput.parse({ q: text }).q).toBe(text);
   });
 
   it('is offered to a caller who can read customers, other records or team members', () => {
