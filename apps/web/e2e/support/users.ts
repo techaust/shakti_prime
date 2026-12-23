@@ -769,6 +769,8 @@ export const HR_JOURNEY = {
   entityId: 1,
   asker: { name: 'Neha Saini', office: 'Journey office', joinedOn: '2025-04-01' },
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
+  /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
+  noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -845,7 +847,11 @@ export interface SeededUsers {
    */
   recordings: { snapshot: string; reader: string };
   /** HR1: per project, the first day its leave journey may ask for (`e2e/setup/hr.ts`). */
-  hr: { leaveDays: Record<ProjectName, string> };
+  hr: {
+    leaveDays: Record<ProjectName, string>;
+    /** The same for the person with no sign-in, for whom HR asks. */
+    noSignInLeaveDays: Record<ProjectName, string>;
+  };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;
 }
@@ -1532,6 +1538,8 @@ export interface VoiceCommandJourneySeed {
 export const RETURNS_JOURNEY = {
   entityId: 1,
   customer: 'Journey returns farm',
+  /** Cancelled returns long past, more than one page of the Returns list. */
+  historyReturns: 51,
   quarantineBin: 'JQ-01',
   surplusBin: 'JS-01',
   pump: {
@@ -1595,6 +1603,9 @@ export const RETURNS_IDS = {
   site: returnsId(0x003),
   project: (project: ProjectName, n: number): string =>
     returnsId(0x040 * (PROJECTS.indexOf(project) + 1) + n),
+  /** A cancelled transfer and its cancelled returns, more than one page of the list. */
+  history: returnsId(0x200),
+  historyReturn: (n: number): string => returnsId(0x201 + n),
 } as const;
 
 /**

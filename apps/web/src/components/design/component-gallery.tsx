@@ -43,7 +43,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import type en from '../../../messages/en.json';
 import type { ContrastRow } from '../../design/contrast-pairs';
-import { NAV_ITEMS } from '../../nav';
+import { MenuIcon } from '../shell/menu-icon';
+import type { ShellNavEntry } from '../shell/nav-entry';
 import { GridViewsPreview } from './grid-views-preview';
 import { DateInputPreview, UndoToastButton } from './pattern-previews';
 
@@ -97,7 +98,8 @@ export function ComponentGallery({
   theme,
   contrast = 'standard',
   copy,
-  navIds,
+  screens,
+  iconSprite,
   rows,
 }: {
   theme: Theme;
@@ -105,7 +107,9 @@ export function ComponentGallery({
   contrast?: Contrast;
   copy: DesignCopy;
   /** The screens this person may open: the palette lists them as it does in the top bar. */
-  navIds: readonly string[];
+  screens: readonly ShellNavEntry[];
+  /** The versioned address of the menu's icon sprite, from `menuIconsHref()`. */
+  iconSprite: string;
   /**
    * The §2.5 pairs measured in this panel's theme and contrast, worked out on the server
    * (`contrastRows`), so the token generator stays out of the page's JavaScript.
@@ -161,12 +165,11 @@ export function ComponentGallery({
     {
       id: 'goto',
       heading: shell('paletteGoto'),
-      items: NAV_ITEMS.filter((item) => navIds.includes(item.id)).map((item) => {
-        const Icon = item.icon;
+      items: screens.map((item) => {
         return {
           id: item.id,
           label: nav(item.label),
-          icon: <Icon aria-hidden />,
+          icon: <MenuIcon sprite={iconSprite} id={item.id} />,
           onSelect: () => {
             router.push(item.href);
           },

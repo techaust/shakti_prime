@@ -6,8 +6,8 @@ export type VoiceConnection = 'connected' | 'reconnecting' | 'lost';
 /**
  * The session's room as `/voice` needs it (docs/03-roadmap-appendix/phase2.md §7.5): the person's
  * microphone on or off, the worker's messages in (captions, the light, cards, drafts, minutes,
- * the end), the page's out (typed questions, push-to-talk, the drafts ask), the connection's
- * state, whether the browser holds Shakti's voice until the person allows sound, and leaving.
+ * what is wrong, the end), the page's out (typed questions, push-to-talk, a weak connection, the
+ * drafts ask), the connection's state and whether it stays weak, whether the browser holds Shakti's voice until the person allows sound, and leaving.
  *
  * The page talks only to this port. `voiceRoomConnector()` gives the LiveKit room
  * (`livekit-room.ts` over `livekit-client`, both loaded when a talk starts), or the room a test
@@ -16,6 +16,8 @@ export type VoiceConnection = 'connected' | 'reconnecting' | 'lost';
 export interface VoiceRoom {
   onMessage(handler: (message: VoiceRoomMessage) => void): void;
   onConnection(handler: (connection: VoiceConnection) => void): void;
+  /** Called once when the person's own connection has stayed weak for a while. */
+  onWeakConnection(handler: () => void): void;
   /** True while the browser holds Shakti's voice until the person turns sound on. */
   onSoundBlocked(handler: (blocked: boolean) => void): void;
   /** Turns sound on after the browser held it; called from the person's tap. */

@@ -54,7 +54,14 @@ export default async function PurchaseOrdersPage({
       actions={
         can('procurement.po.write', 'entity') ? (
           <Button asChild>
-            <Link href={`/procurement/orders/new?company=${String(entityId)}` as Route}>
+            {/* The first company of several was not chosen by anyone, so the form asks for it. */}
+            <Link
+              href={
+                asked === undefined
+                  ? '/procurement/orders/new'
+                  : (`/procurement/orders/new?company=${String(entityId)}` as Route)
+              }
+            >
               {t('orders.create')}
             </Link>
           </Button>

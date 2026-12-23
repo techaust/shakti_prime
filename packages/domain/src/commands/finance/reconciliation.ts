@@ -776,7 +776,9 @@ export const linkVoucher = defineCommand({
 /**
  * `finance.recon.unlink` (docs/03-roadmap-appendix/phase5.md §7.1): Accounts undo a voucher's link,
  * whoever made it; what it paid is taken back from the order's milestones, the order moves back as
- * its vouchers now say, and the voucher waits in the review queue. Audited; people only.
+ * its vouchers now say, and the voucher waits in the review queue. Only the link the person was
+ * shown is undone: with another live by then, or none, the answer is `concurrent_change`, since
+ * the order they were asked about is not the one that would change. Audited; people only.
  */
 export const unlinkVoucher = defineCommand({
   name: 'finance.recon.unlink',
@@ -789,6 +791,11 @@ export const unlinkVoucher = defineCommand({
   constraintReasons: { reconciliation_voucher_not_waiting: 'concurrent_change' },
   async handler(ctx, input) {
     const voucher = await personsVoucher(ctx, input.entityId, input.voucherId);
+    if (voucher.link?.id !== input.linkId) {
+      throw new DomainError('conflict', `link ${input.linkId} is not voucher ${voucher.id}'s now`, {
+        reason: 'concurrent_change',
+      });
+    }
     const actor: Actor = { kind: 'principal', principal: ctx.principal };
     transition(
       tallyVoucherMachine,

@@ -417,6 +417,7 @@ export async function listUnavailability(
       endsAt: r.endsAt.toISOString(),
       kind: r.kind,
       note: r.note,
+      approvedLeave: r.leaveRequestId !== null,
       createdBy: r.createdBy,
       createdAt: r.createdAt.toISOString(),
     })),
