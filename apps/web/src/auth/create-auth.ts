@@ -621,16 +621,21 @@ export function createAuth(deps: AuthDeps, options: CreateAuthOptions = {}) {
             ),
           );
         const invited = (user as { status?: unknown }).status === 'invited';
+        // Better Auth checks link expiry against the real clock, so this does too.
+        const until = new Date(
+          Date.now() + (invited ? INVITE_LINK_SECONDS : RESET_LINK_SECONDS) * 1000,
+        );
         if (invited) {
-          // Better Auth checks link expiry against the real clock, so this does too.
-          await authDb()
-            .update(v)
-            .set({ expiresAt: new Date(Date.now() + INVITE_LINK_SECONDS * 1000) })
-            .where(eq(v.identifier, identifier));
+          await authDb().update(v).set({ expiresAt: until }).where(eq(v.identifier, identifier));
         }
         const kind = invited ? 'setPassword' : 'resetPassword';
         const message = passwordLinkMail(
-          { user, url, site: new URL(url).origin },
+          {
+            user,
+            url,
+            until,
+            site: new URL(options.baseURL ?? process.env.BETTER_AUTH_URL ?? url).origin,
+          },
           invited ? 'invited' : 'reset',
           sentInvitation.getStore(),
         );
@@ -1043,10 +1048,10 @@ export async function openFieldAppSecondFactor(auth: Auth, headers: Headers): Pr
   return opened.headers;
 }
 
-/** Who invited the person and to which companies, for the mail of an invitation being sent. */
+/** Who invited the person, to which companies and as what, for the mail of an invitation being sent. */
 const sentInvitation = new AsyncLocalStorage<InvitationFacts>();
 
-/** Asks for an invited person's set-password link, its mail naming the inviter and the companies. */
+/** Asks for an invited person's set-password link, its mail naming the inviter, companies and roles. */
 export function withInvitation<T>(facts: InvitationFacts, work: () => Promise<T>): Promise<T> {
   return sentInvitation.run(facts, work);
 }

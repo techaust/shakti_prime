@@ -35,6 +35,22 @@ describe('the SES mailer', () => {
     });
   });
 
+  it('sends a message’s two forms together, the text and the letter', async () => {
+    ses.on(SendEmailCommand).resolves({ MessageId: 'm-3' });
+    const mailer = sesMailer({ from: 'no-reply@shakti.example.in', region: 'ap-south-1', client });
+    await mailer.send({
+      to: 'staff@shakti.example.in',
+      subject: 'Set your password',
+      text: 'Set your password.',
+      html: '<p>Set your password.</p>',
+    });
+    const [call] = ses.commandCalls(SendEmailCommand);
+    expect(call?.args[0].input.Content?.Simple?.Body).toEqual({
+      Text: { Data: 'Set your password.', Charset: 'UTF-8' },
+      Html: { Data: '<p>Set your password.</p>', Charset: 'UTF-8' },
+    });
+  });
+
   it('sends a reply-to address and a PDF attached (a purchase order to its vendor)', async () => {
     ses.on(SendEmailCommand).resolves({ MessageId: 'm-2' });
     const mailer = sesMailer({ from: 'no-reply@shakti.example.in', region: 'ap-south-1', client });

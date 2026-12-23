@@ -982,12 +982,12 @@ describe('command and query actions answer a result, never a thrown error (revie
     try {
       const invited = ok(await inviteUser(invite, crypto.randomUUID()));
       expect(invited).toMatchObject({ email, status: 'invited' });
-      // The mail says who invited the person and for which company, and only theirs.
+      // The mail says who invited the person, for which company and as what, and only theirs.
       const mail = send.mock.calls[0]?.[0];
       expect(mail?.to).toBe(email);
       expect(mail?.subject).toBe(`${inviter?.name ?? ''} invited you to Shakti Prime`);
       expect(mail?.text).toContain(
-        `the daily work of ${company?.brand_name ?? ''}. Open this link`,
+        `the daily work of ${company?.brand_name ?? ''}.\n\nYour role is Accounts.\n\nChoose your password:\n`,
       );
     } finally {
       send.mockRestore();
