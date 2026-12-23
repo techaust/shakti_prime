@@ -91,7 +91,13 @@ export const LowStockNeedSchema = z.enum(LOW_STOCK_NEEDS);
 export type LowStockNeed = z.infer<typeof LowStockNeedSchema>;
 
 /** Running low: below a reorder level at a hub, or waited for by an order. */
-export const ListRunningLowInput = z.object(stockFilters).strict();
+export const ListRunningLowInput = z
+  .object({
+    ...stockFilters,
+    /** One item, for its own page: a row when it runs low, else none. */
+    itemId: IdSchema.optional(),
+  })
+  .strict();
 export type ListRunningLowInput = z.input<typeof ListRunningLowInput>;
 
 const OrderRef = z
@@ -105,6 +111,8 @@ export const ItemSupplyDto = z
     dueIn: StockTotalSchema,
     /** The next day some of it is expected, from today on; null when no order says. */
     nextDueOn: z.iso.date().nullable(),
+    /** The order that brings some of it next, of those not late; one without a day comes last. */
+    nextOrder: OrderRef.nullable(),
     /** The order that is late the longest, by the workshop's days. */
     lateOrder: OrderRef.nullable(),
     /** The newest drafted order, which brings nothing until it is approved. */

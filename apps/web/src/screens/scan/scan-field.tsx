@@ -13,7 +13,7 @@ import {
 } from '@shakti/ui';
 import { Camera, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { scanOnce, type ScanOutcome, type ScanResolve } from './scan-state';
 
 /**
@@ -45,7 +45,7 @@ export function ScanField({
   resolve: ScanResolve;
   /** How many codes the screen expects; the field refuses more and counts towards it. */
   expected?: number;
-  error?: string | undefined;
+  error?: ReactNode;
   disabled?: boolean;
   /**
    * The screen's own sentence for a code of the wrong shape, when its codes are not an item's

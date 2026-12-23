@@ -46,9 +46,14 @@ const QTY = (value: SQL): SQL => sql`coalesce(${value}, 0)::numeric(15, 3)::text
 const NONE = '0.000';
 
 /** The item filters both lists share, over `i` (items). */
-function itemFilters(input: { category?: string | undefined; search?: string | undefined }): SQL {
-  const { category, search } = input;
-  return sql`${category === undefined ? sql`` : sql`and i.category = ${category}`}
+function itemFilters(input: {
+  itemId?: string | undefined;
+  category?: string | undefined;
+  search?: string | undefined;
+}): SQL {
+  const { itemId, category, search } = input;
+  return sql`${itemId === undefined ? sql`` : sql`and i.id = ${itemId}`}
+    ${category === undefined ? sql`` : sql`and i.category = ${category}`}
     ${
       search === undefined
         ? sql``

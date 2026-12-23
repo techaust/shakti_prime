@@ -20,21 +20,6 @@ export function quantityFromTyped(typed: string): string | undefined {
 }
 
 /**
- * Serial numbers typed or scanned one per line: trimmed, blank lines dropped. Undefined when a
- * number repeats (in any case) or one is longer than 100 characters, or more than 100 are given.
- */
-export function serialsFromTyped(typed: string): string[] | undefined {
-  const lines = typed
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l !== '');
-  if (lines.length === 0 || lines.length > 100 || lines.some((l) => l.length > 100)) {
-    return undefined;
-  }
-  return new Set(lines.map((l) => l.toLowerCase())).size === lines.length ? lines : undefined;
-}
-
-/**
  * A unit cost of four decimals (`42.3456`) as rupees and paise, rounded half up (`42.35`), for
  * `formatRupees`. Works on the digits, so no float rounding creeps in.
  */

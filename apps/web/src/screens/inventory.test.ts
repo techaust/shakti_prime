@@ -5,7 +5,6 @@ import {
   quantityFromTyped,
   rupeesOfRate,
   serialHref,
-  serialsFromTyped,
   stockCardHref,
 } from './inventory';
 
@@ -23,13 +22,6 @@ describe('stock screens', () => {
     expect(quantityFromTyped('1.2345')).toBeUndefined();
     expect(quantityFromTyped('-1')).toBeUndefined();
     expect(quantityFromTyped('ten')).toBeUndefined();
-  });
-
-  it('take serials one per line, each once in any case', () => {
-    expect(serialsFromTyped(' A1 \n\nb2\r\n')).toEqual(['A1', 'b2']);
-    expect(serialsFromTyped('A1\na1')).toBeUndefined();
-    expect(serialsFromTyped('  \n ')).toBeUndefined();
-    expect(serialsFromTyped('x'.repeat(101))).toBeUndefined();
   });
 
   it('round a unit cost to paise, half up', () => {

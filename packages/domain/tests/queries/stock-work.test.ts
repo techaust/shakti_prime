@@ -231,6 +231,7 @@ describe('Running low', () => {
     expect(delta?.supply).toMatchObject({
       dueIn: '4.000',
       nextDueOn: null,
+      nextOrder: null,
       lateOrder: { id: late.id, poNo: late.poNo },
       draftOrder: null,
     });
@@ -238,6 +239,7 @@ describe('Running low', () => {
     expect(echo?.supply).toEqual({
       dueIn: '0.000',
       nextDueOn: null,
+      nextOrder: null,
       lateOrder: null,
       draftOrder: { id: draft.id, poNo: draft.poNo, expectedAt: null },
     });
@@ -246,6 +248,17 @@ describe('Running low', () => {
     expect(foxtrot?.supply.nextDueOn).toBe(
       istCalendarDate(new Date(Date.now() + 3 * 24 * 3_600_000)),
     );
+    expect(foxtrot?.supply.nextOrder).toMatchObject({ expectedAt: foxtrot?.supply.nextDueOn });
+  });
+
+  it('answers for one item, on its own page: its row when it runs low, else none', async () => {
+    const { items } = await lowOf(manager);
+    const [first] = items;
+    expect((await lowOf(manager, { itemId: first?.itemId })).items).toEqual([first]);
+    const all = (await itemsOf(manager)).items;
+    const well = all.find((r) => !r.runningLow);
+    expect(well).toBeDefined();
+    expect((await lowOf(manager, { itemId: well?.itemId })).items).toEqual([]);
   });
 
   it('covers every company of the request, each with its own levels and orders', async () => {

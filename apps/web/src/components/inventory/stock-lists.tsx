@@ -8,8 +8,8 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { formatDate } from '../../screens/format';
 import { formatQty, stockCardHref } from '../../screens/inventory';
+import { supplyWords } from './supply-words';
 
 /** The companies' names by id, given while a person looks at several. */
 export type CompanyNames = Readonly<Record<number, string>> | undefined;
@@ -43,38 +43,15 @@ const NEED_TONE = {
 /** What an item that runs low needs, and the one fact that goes with it. */
 async function needCell(row: RunningLowRowDto) {
   const t = await getTranslations('inventory.lowList');
-  const { supply, waiting } = row;
-  const due = () =>
-    supply.nextDueOn === null
-      ? t('dueNoDay', { qty: formatQty(supply.dueIn) })
-      : t('dueOn', { qty: formatQty(supply.dueIn), date: formatDate(supply.nextDueOn) });
-  /** What is on its way for an item an order waits for, or that nothing is. */
-  const coming = () => {
-    if (supply.lateOrder !== null) return lateLine(supply.lateOrder);
-    if (Number(supply.dueIn) > 0) return due();
-    if (supply.draftOrder !== null) return t('drafted', { number: supply.draftOrder.poNo });
-    return t('nothingComes');
-  };
-  const lateLine = (order: { poNo: string; expectedAt: string | null }) =>
-    order.expectedAt === null
-      ? t('lateNoDay', { number: order.poNo })
-      : t('lateSince', { number: order.poNo, date: formatDate(order.expectedAt) });
+  const words = await supplyWords();
   const badge = t(`needs.${row.need}`, {
-    orders: waiting.orders,
-    qty: formatQty(waiting.qty),
+    orders: row.waiting.orders,
+    qty: formatQty(row.waiting.qty),
   });
-  const line = {
-    order_waiting: coming,
-    nothing_ordered: () => (row.hasPreferredVendor ? t('belowLevel') : t('noVendor')),
-    order_late: () => (supply.lateOrder === null ? '' : lateLine(supply.lateOrder)),
-    order_drafted: () =>
-      supply.draftOrder === null ? '' : t('drafted', { number: supply.draftOrder.poNo }),
-    due_in: due,
-  }[row.need]();
   return (
     <span className="flex flex-col items-start gap-0.5">
       <StatusBadge tone={NEED_TONE[row.need]}>{badge}</StatusBadge>
-      <span className="text-text-muted text-body-dense">{line}</span>
+      <span className="text-text-muted text-body-dense">{words.forNeed(row)}</span>
       {row.hiddenByCount ? (
         <span className="text-text-muted text-body-dense">{t('partCounted')}</span>
       ) : null}

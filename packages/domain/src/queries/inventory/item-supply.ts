@@ -9,14 +9,15 @@ import { companyItemKey, companyItems, type CompanyItem } from './work-scope';
 export const NO_SUPPLY: ItemSupplyDto = {
   dueIn: '0.000',
   nextDueOn: null,
+  nextOrder: null,
   lateOrder: null,
   draftOrder: null,
 };
 
 /**
  * What open purchase orders bring of these items (vs-stock), each company's own, to one hub when it
- * is named: how much is still to come and by when, the order that is late the longest and the
- * newest draft. A draft brings nothing until it is approved, so it is never counted as due in.
+ * is named: how much is still to come and by when, the order that comes next, the one that is late the
+ * longest and the newest draft. A draft brings nothing until it is approved, so it is never counted as due in.
  * Quantities and days only: `po_line_rates` is not read.
  */
 export async function itemSupplyOf(
@@ -42,6 +43,8 @@ export async function itemSupplyOf(
            coalesce(sum(x.qty) filter (where x.is_open), 0)::numeric(15, 3)::text as "dueIn",
            (min(x.expected_at) filter (where x.is_open
               and x.expected_at >= ${istCalendarDate(now)}::date))::text as "nextDueOn",
+           (array_agg(${order} order by x.expected_at nulls last, x.id)
+              filter (where x.is_open and not x.is_late))[1] as "nextOrder",
            (array_agg(${order} order by x.expected_at, x.id) filter (where x.is_late))[1] as "lateOrder",
            (array_agg(${order} order by x.created_at desc, x.id desc)
               filter (where not x.is_open))[1] as "draftOrder"
