@@ -1,4 +1,4 @@
-import type { Page, Response } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
 import {
   dataGrid,
@@ -29,35 +29,51 @@ const written = (figure: string): string[] => [
   figure.slice(0, -3),
 ];
 
+/**
+ * A field of money with a figure in it, in an answer or in the data a page carries, where its quotes
+ * are escaped. A screen's own words may hold the same key ("grandTotal":"Total"), with no figure.
+ */
+const MONEY_FIELD =
+  /(\w*(?:total|price|amount|taxable|gst|roundOff|paid|cost|margin)\w*)\\*":\\*"?-?\d/gi;
+
 /** What of the order's price, its quote or its lead a text holds. */
 function leaks(text: string): string[] {
   const project = projectName();
-  return [
+  const secrets = [
     ...[j.total, j.unitPrice, j.due].flatMap(written),
-    'grandTotal',
     j.quotes[project],
     j.quoteNo[project],
     j.leads[project],
   ].filter((secret) => text.includes(secret));
+  return [...secrets, ...[...text.matchAll(MONEY_FIELD)].map(([, field]) => field ?? '')];
 }
 
-/** Every page, page part and action answer of `/orders` the server sends from now on. */
-function answersOf(page: Page): () => Promise<{ kind: string; text: string }[]> {
-  const seen: Promise<{ kind: string; text: string }>[] = [];
-  page.on('response', (response: Response) => {
-    const { pathname } = new URL(response.url());
-    if (!/^\/orders(\/|$)/.test(pathname)) return;
-    const request = response.request();
-    const kind = request.method() === 'POST' ? 'action' : request.resourceType();
-    // A part the browser gave up on has no body, and never reached the page.
-    seen.push(
-      response.text().then(
-        (text) => ({ kind, text }),
-        () => ({ kind, text: '' }),
-      ),
-    );
-  });
-  return () => Promise.all(seen);
+interface Answer {
+  kind: string;
+  text: string;
+}
+
+/**
+ * Every page, page part and action answer of `/orders` the server sends from now on, read before the
+ * browser has it: a streamed answer's text is lost to a listener once the page moves on.
+ */
+async function answersOf(page: Page): Promise<Answer[]> {
+  const seen: Answer[] = [];
+  await page.route(
+    ({ pathname }) => /^\/orders(\/|$)/.test(pathname),
+    async (route) => {
+      const request = route.request();
+      const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
+      // The page closed or gave the part up: it never reached the browser.
+      if (response === undefined) return;
+      seen.push({
+        kind: request.method() === 'POST' ? 'action' : request.resourceType(),
+        text: await response.text(),
+      });
+      await route.fulfill({ response }).catch(() => undefined);
+    },
+  );
+  return seen;
 }
 
 test.describe('as the Inventory Manager', () => {
@@ -66,12 +82,12 @@ test.describe('as the Inventory Manager', () => {
   test('finds the order in the list and the search, and opens it with no price anywhere', async ({
     page,
   }) => {
-    const answers = answersOf(page);
+    const answers = await answersOf(page);
     const soNo = j.orderNo[projectName()];
     await page.goto('/orders');
     const list = dataGrid(page, 'Orders');
     await expect(list).toBeVisible();
-    await (await hydrated(page.getByLabel('Find an order'))).fill(soNo);
+    await (await hydrated(page.getByRole('searchbox', { name: 'Find an order' }))).fill(soNo);
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(rowOf(list, soNo)).toContainText(j.customer[projectName()]);
     await expect(page.locator('main')).not.toContainText(/₹|Total|Made from/);
@@ -107,14 +123,13 @@ test.describe('as the Inventory Manager', () => {
     await page.goto(orderPath());
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     expect(leaks(await page.content())).toEqual([]);
-    const all = await answers();
     for (const kind of ['document', 'fetch', 'action']) {
       expect(
-        all.some((a) => a.kind === kind && a.text.includes(soNo)),
+        answers.some((a) => a.kind === kind && a.text.includes(soNo)),
         `an answer of kind ${kind} names the order`,
       ).toBe(true);
     }
-    expect(all.flatMap((a) => leaks(a.text))).toEqual([]);
+    expect(answers.flatMap((a) => leaks(a.text))).toEqual([]);
   });
 
   test('opens it from the item’s stock card, by its hold and as an order waiting', async ({

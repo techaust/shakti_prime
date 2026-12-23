@@ -6,14 +6,14 @@ import { PROJECTS, STOCK_JOURNEY, type ProjectName } from './support/users';
 
 const byProject = <T>(make: (n: string) => T): Record<ProjectName, T> =>
   Object.fromEntries(PROJECTS.map((p, i) => [p, make(String(i + 1))])) as Record<ProjectName, T>;
-const id = (kind: string) => (n: string) => `01990000-0000-7000-8000-0000e2eb${kind}0${n}`;
+const id = (kind: string) => (n: string) => `01990000-0000-7000-8000-0000e2c7${kind}0${n}`;
 
 export const PLAIN_ORDER_JOURNEY = {
   entityId: STOCK_JOURNEY.entityId,
   customer: byProject((n) => `Journey canal farm ${n}`),
   site: { address: 'Plot 7, canal road', village: 'Journey canal village', pin: '303703' },
   item: byProject((n) => ({
-    id: `01990000-0000-7000-8000-0000e2eb010${n}`,
+    id: `01990000-0000-7000-8000-0000e2c7010${n}`,
     sku: `JRN-CNL-${n}`,
     name: `Journey canal pump ${n}`,
   })),
