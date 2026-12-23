@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): row-level security on payments, proformas and reconciliation, and two money jobs' locks |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 10, Opus 5.6 at high |
-| State | fixes reported |
-| Next step | the lead's reading of the fixes, then integration |
+| State | prepped |
+| Next step | the lead's integration: the pull request |
 
 ## Brief
 Two finance reads miss NFR-01's 300 ms, and two nightly jobs can deadlock. Read [finance](../../04-architecture-appendix/finance.md) and the FN1, FN3, TC3 and HR3 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -233,3 +233,44 @@ Ageing is met with room to spare; this is the fresh-database reading `finance.md
 - The journeys (this session cannot sign in to them). I read which screens they open: `collections.spec.ts` (the ageing view and its download), `job-costs.spec.ts` (the list, the sheet, the totals, the project's Costs tab) and `margins.spec.ts` (the Executive's home and the variance) show what these two queries answer. The slice changes no screen, and their answers are the same as `main`'s above.
 - Typecheck, lint, format and build: left to the builder's run and CI.
 - The view's own conditions, by agreement; and nothing on a hosted database.
+
+## Integration prep
+
+### 23-12-2026 (IST), seat 13, lane 574 (Postgres 54332, app 3032; the integration database on 54340)
+- **The reviews' findings:** each one marked to fix is closed in the code, read before the merge: the five kinds of order in `finance-readable-orders.test.ts`, the sweep over `OWNER_RIGHTS_VIEWS` in `phase3-isolation.test.ts`, ageing's zeros and its totals past the cap in `collections.test.ts`, the comment in `job-costs.ts`, and the job-cost summary under 300 ms in `finance.md`. Seat 3's finding 4 is for the record. Nothing is left open. The figures were not measured again here.
+- **`main`:** `56f66893a` (pull request 444, SR1 sessions and lockout). Premerge `99c7a378a`, merge commit `2b7cee92b`. Conflicts only in generated files (the journal, the 0414 snapshot, `data-dictionary.md`, `erd.md`): `main`'s were taken and made again by the tools. No list or code file conflicted, so no merge helper was needed.
+- **Install:** `pnpm install --offline --frozen-lockfile` stopped (`ERR_PNPM_NO_OFFLINE_META`), so `pnpm install --frozen-lockfile` ran, as `integrate.sh` falls back to; the lockfile did not change. The renumbering had run once before that install, so it was run again after it, with the same result.
+- **Migrations:** `0414_fu_finance_speed_rls` is now **`0415_fu_finance_speed_rls`**, after `main`'s `0414_sr1_second_factor_at`; its SQL is byte for byte the slice's. `pnpm db:generate`: "No schema changes, nothing to migrate"; `pnpm db:docs` run. DATABASE §4's line on the view now cites 0415 (`57d18d9b9`). The 0414 in the Report and Review above is this migration's number before the merge.
+- **Redefinitions checked against `main`'s latest** (every migration of `main` searched for each name):
+
+  | Redefined | `main`'s latest, and only, definition | Result |
+  |---|---|---|
+  | `app.incentive_orders_paid(smallint, uuid[])` | 0357 | differs by the one added lock line; `security definer`, the empty `search_path` and the revoked execute as there |
+  | `app.incentive_close_record(jsonb)` | 0357 | the same: the one added lock line |
+  | `payment_milestones_read`, `proformas_read` | 0264 | the company condition kept; only the function call becomes the view |
+  | `reconciliation_links_read`, `payments_read` | 0325 | the same |
+  | `app.finance_readable_orders` (new) | none | the name is not on `main` |
+
+  The slice redefines no check constraint and no foreign key. `app.order_finance_readable()` (0264) and `app.recon_waiting()` (0325), which it relies on, are as they were, and the lock's key is the same text. `main`'s 0414 only adds `mobile_devices.second_factor_at`.
+- **Shared lists:** no key twice in `restricted-reads.ts`, the permissions or the event catalogue. `main` has no other view without `security_invoker`, so `OWNER_RIGHTS_VIEWS` stays complete.
+- **Typecheck after the merge:** the first try stopped before it read any code (`Exec format error`: pnpm's switch to 12.10.1 was cut short). `repair_pnpm_self_install` of `lib.sh` mended it, and the typecheck then ran as a step of the first part below.
+- **`integrate.sh`, in parts, through the lock, without e2e:**
+  - `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: every step rc=0; typecheck 12 of 12, none cached.
+  - `=== INTEGRATION PARTIAL (unit)`: rc=0. tokens 146, copy-lint 20, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 and 1 skipped, field 185, domain 4,266, web 1,757 and 1 skipped.
+  - `=== INTEGRATION PARTIAL (security dbverify)`: both rc=0. db 3,585 (111 files), domain 2,746 (180 files), web 779 and 3 skipped (70 files); `db:verify`: "every migration is applied as it is on disk". The race in `visits.test.ts` did not show.
+  - `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: every step rc=0. Audit: 7 ignored (5 moderate, 2 high), all already reviewed; build 2 of 2, none cached; "Every page is within its budget (137 pages)"; gitleaks: 13 commits scanned, no leaks found.
+- **Fixed:** nothing in the code; the merge broke nothing, and Prettier found nothing.
+- **Journeys** (`e2e:snap` with `--update-snapshots=changed`, one run a project, each on a fresh database, on the build above; no journey failed or was retried):
+
+  | Project | Result | Pictures written |
+  |---|---|---|
+  | desktop-light | 415 passed, 2 skipped (16.0 min) | 0 |
+  | desktop-dark | 394 passed, 23 skipped (16.2 min) | 0 |
+  | phone | 395 passed, 22 skipped (13.9 min) | 0 |
+
+  The journeys of the two changed reads (`collections`, `job-costs`, `margins`) are among those passed in each project.
+- **Pictures:** none is new or changed, as the lane's note expects, so there was none to look at and there is no baselines commit. The comparing run is CI's, on the pull request.
+- **For the lead:**
+  - `main` moved during the prep to `5500b49a2` (446, fu-visits-race, and 448, documents). It is not taken in. It has no migration, and `git merge-tree` finds no conflict; it changes two visit commands, `visits.test.ts` and `07-security.md`.
+  - `check-doc-links.py` finds this run file linked from no document: its line in `docs/runs/phase7/readme.md` is the lead's.
+  - The prep ran `docker ps` and `docker images` by hand, once each, against its rule never to run docker. Both only read; nothing was changed by them.
