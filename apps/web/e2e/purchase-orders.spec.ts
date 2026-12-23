@@ -38,7 +38,8 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('drafts a purchase order with its rate and sees the tax split', async ({ page }) => {
     await page.goto('/procurement/orders');
     await expect(page.getByRole('heading', { name: 'Purchase orders', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Purchase orders' })).toHaveAttribute(
+    const tabs = page.getByRole('navigation', { name: 'Procurement pages' });
+    await expect(tabs.getByRole('link', { name: 'Purchase orders' })).toHaveAttribute(
       'aria-current',
       'page',
     );

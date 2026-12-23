@@ -11,6 +11,9 @@ export interface ScopeValue {
   segment: string;
 }
 
+/** The shared scope, which both lists open at. */
+export const EVERY_SCOPE: ScopeValue = { company: 'group', segment: 'all' };
+
 /** The company and business line a list of call outcomes or score rules belongs to. */
 export function ScopePicker({
   idPrefix,

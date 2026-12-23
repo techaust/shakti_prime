@@ -80,6 +80,7 @@ test.describe('reading a Tally company again, as an Executive', () => {
     await expect(open).toBeFocused();
 
     await card.getByRole('button', { name: `Turn off ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
     await expect(page.getByText(`${name} is turned off.`)).toBeVisible();
   });
 });

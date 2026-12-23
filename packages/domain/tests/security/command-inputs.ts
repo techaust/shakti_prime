@@ -28,7 +28,7 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
   'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
-  'tally.connector.retire_key': { connectorId: newId() },
+  'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
   'tally.release.publish': {
@@ -810,6 +810,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'documents.requirement.set': {
     entityId: 1,
+    mode: 'change',
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',

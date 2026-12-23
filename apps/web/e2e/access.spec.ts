@@ -1,4 +1,5 @@
 import {
+  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -33,17 +34,18 @@ test.describe('as a tele-caller', () => {
   // Enter, Space and the down arrow open a menu button and start on its first item (WAI-ARIA
   // menu button pattern); Escape closes it and gives focus back to the button.
   for (const key of ['Enter', 'Space', 'ArrowDown']) {
-    test(`the profile menu opens with ${key} and gives focus back`, async ({ page }) => {
+    test(`the person's menu opens with ${key} and gives focus back`, async ({ page }) => {
       await page.goto('/home');
-      await page.getByRole('button', { name: 'Your account' }).focus();
+      const account = await accountButton(page);
+      await account.focus();
       await page.keyboard.press(key);
       const menu = page.getByRole('menu');
-      await expect(menu.getByRole('menuitem', { name: 'Your profile' })).toBeVisible();
-      await expect(menu.getByRole('menuitemradio').first()).toBeFocused();
+      await expect(menu.getByRole('menuitem', { name: 'Password and devices' })).toBeVisible();
+      await expect(menu.getByRole('menuitemcheckbox', { name: /^Taking new leads/ })).toBeFocused();
       await expectNoAxeViolations(page, { include: '[role="menu"]' });
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Your account' })).toBeFocused();
+      await expect(account).toBeFocused();
     });
   }
 });

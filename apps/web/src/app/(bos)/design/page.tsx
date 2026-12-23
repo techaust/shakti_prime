@@ -17,6 +17,7 @@ import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
+import { FormPreview } from '../../../components/design/form-preview';
 import { PartsView } from '../../../components/design/parts-view';
 import { PrintPreview } from '../../../components/design/print-preview';
 import { menuIconsHref } from '../../../components/shell/menu-icons';
@@ -24,7 +25,6 @@ import { shellNav } from '../../../components/shell/nav-entries';
 import type { ShellNavEntry } from '../../../components/shell/nav-entry';
 import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
-import { navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { spikeLabels, spikeQuote } from '../../../print/fixtures/spike-documents';
 import { renderLabelsHtml } from '../../../print/label-template';
@@ -34,7 +34,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('design');
-  return screenTitle(navRequires('design'), t('title'));
+  return screenTitle(undefined, t('title'));
 }
 
 const TYPE_ROLES = [
@@ -42,6 +42,7 @@ const TYPE_ROLES = [
   'figure',
   'h1',
   'h2',
+  'question',
   'h3',
   'body',
   'body-dense',
@@ -73,28 +74,34 @@ const MOTIONS = Object.entries(scale.motion);
  * high-contrast variants (docs/08-design-system.md §2.1, §8, §10), for the design review: each colour with its
  * contrast on a card, the status scales, type sizes, spacing, corners, shadows, motion and focus,
  * the §2.5 contrast pairs, the kanban column and card, and the print preview, which is light only.
- * `?view=parts` shows the shared parts of §6 instead (`parts-view.tsx`).
+ * `?view=parts` shows the shared parts of §6 instead (`parts-view.tsx`), and `?view=form` the page of
+ * a form (`form-preview.tsx`).
  */
 export default async function DesignPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal } = await screenAccess(navRequires('design'));
+  const { principal } = await screenAccess();
   const t = await getTranslations('design');
   const copy: DesignCopy = (await getMessages()).design;
-  const screens = shellNav(principal.permissions);
-  const parts = (await searchParams).view === 'parts';
+  const { view } = await searchParams;
+  const parts = view === 'parts';
+  const form = view === 'form';
   const tabs = (
     <PageTabs label={t('views')}>
-      <PageTab current={!parts} asChild>
+      <PageTab current={!parts && !form} asChild>
         <Link href="/design">{t('viewTokens')}</Link>
       </PageTab>
       <PageTab current={parts} asChild>
         <Link href="/design?view=parts">{t('viewParts')}</Link>
       </PageTab>
+      <PageTab current={form} asChild>
+        <Link href="/design?view=form">{t('viewForm')}</Link>
+      </PageTab>
     </PageTabs>
   );
+  if (form) return <FormPreview tabs={tabs} />;
   if (parts) {
     return (
       <Page title={t('title')} description={t('parts.intro')}>
@@ -103,6 +110,7 @@ export default async function DesignPage({
       </Page>
     );
   }
+  const screens = shellNav(principal.permissions);
   // The print spike's quotation lines and label, rendered by the real templates, with no invented
   // person, phone number or company identifier (docs/08-design-system.md §11.1 rule 3): the customer is a place,
   // and company details the workshop has not supplied read as not recorded. The screen's own font
