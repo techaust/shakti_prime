@@ -1351,6 +1351,8 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
     intakeId: newId(),
     answer: { kind: 'electricity_bill', confidence: 0.9 },
   },
+  // Approved leave written on the visit schedule, the platform's alone.
+  'projects.unavailability.record_leave': { entityId: 1, leaveRequestId: newId() },
   // J9: the visit reminders the day before, the platform's alone.
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.

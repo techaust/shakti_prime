@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { tokenBypasses } from './class-rules';
+import { sunUses, tailwindSizes, tokenBypasses } from './class-rules';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sources = readdirSync(here)
@@ -86,6 +86,21 @@ describe('component source rules', () => {
       );
       expect({ name, found }).toEqual({ name, found: [] });
     }
+  });
+
+  it("names a type role for every size, never one of Tailwind's own (docs/08-design-system.md §3)", () => {
+    for (const { name, text } of sources) {
+      expect({ name, found: tailwindSizes(text) }).toEqual({ name, found: [] });
+    }
+  });
+
+  it('keeps the sun for the day line (docs/08-design-system.md §2.4)', () => {
+    // class-rules.ts spells the name in the rule itself.
+    const allowed = ['day-line.tsx', 'class-rules.ts'];
+    const offenders = sources
+      .filter(({ name, text }) => !allowed.includes(name) && sunUses(text).length > 0)
+      .map(({ name }) => name);
+    expect(offenders).toEqual([]);
   });
 
   it('lists only exceptions that are still in use', () => {

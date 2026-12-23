@@ -457,6 +457,7 @@ const ACTIONS = {
   'projects.slot.done': 'slotDone',
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
+  'projects.unavailability.record_leave': 'unavailabilityRecordLeave',
   'projects.unavailability.remove': 'unavailabilityRemove',
   // F3 field jobs in the app
   'projects.survey.save': 'surveySave',

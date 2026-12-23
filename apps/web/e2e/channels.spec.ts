@@ -44,6 +44,9 @@ async function openInWorkspace(page: Page, name: string): Promise<void> {
 
 test.describe('company numbers as an Executive', () => {
   test.use(signedInAs('executive'));
+  // One after another: two of these change the one sales calls number of RCREF, and with it out of
+  // use the other's caller is offered no call from the screen.
+  test.describe.configure({ mode: 'default' });
 
   test('sets a sales calls number, says when it is not of its series, and takes it out of use', async ({
     page,
