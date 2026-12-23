@@ -13,3 +13,17 @@ export function namesakeWords(
     .filter((part) => part !== null && part !== '')
     .join(', ');
 }
+
+/**
+ * Whether a new vendor's name is looked up before it is added. A GSTIN is unique on the list, so
+ * only a vendor without one can be there unnoticed; a name too short to look up is refused by the
+ * command, in its own words; and once the vendors of this very name were shown (`shownFor`), the
+ * person adds it anyway.
+ */
+export function lookUpFirst(
+  name: string,
+  gstin: string | undefined,
+  shownFor: string | undefined,
+): boolean {
+  return gstin === undefined && name.length >= 2 && shownFor !== name;
+}

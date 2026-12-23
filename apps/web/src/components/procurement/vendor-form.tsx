@@ -19,7 +19,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { createVendor, findVendorsNamed, updateVendor } from '../../actions/procurement';
 import { VENDOR_KINDS } from '../../screens/contract-values';
-import { namesakeWords } from '../../screens/vendor-namesakes';
+import { lookUpFirst, namesakeWords } from '../../screens/vendor-namesakes';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -127,9 +127,7 @@ export function VendorFormDialog({
       return;
     }
     const name = input.name.trim();
-    // A GSTIN is unique on the list, so only a vendor without one can be there unnoticed. A name too
-    // short to look up is refused by the command, in its own words.
-    if (gstin !== undefined || name.length < 2 || namesakes?.name === name) {
+    if (!lookUpFirst(name, gstin, namesakes?.name)) {
       create.run(input, done);
       return;
     }
