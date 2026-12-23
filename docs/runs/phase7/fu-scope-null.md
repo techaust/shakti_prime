@@ -227,3 +227,6 @@ It needs rows that have a team, and nothing in the product makes a team yet, onl
 **The merge.** `origin/fix/fu-ci-journeys` at `40371372c` (pull request 454, which holds `main` at `fcae5097c`) taken in as `383efa225`. The migration moves from 0415 to **0422** (`0422_fu_scope_never_null.sql`, its SQL byte for byte the same); `pnpm db:generate` reports no changes and `pnpm db:docs` changed the migration's name alone. One conflict by hand, `docs/07-security.md` §4: the queue's own line kept, this slice's added after it.
 
 **Redefinitions.** The migration redefines `app.scope_ok()` and nothing else, no check and no foreign key. The queue's text of it is still the one of migration 0003, the text this slice started from. No key is used twice: the slice adds none to a shared list.
+
+**The checks**, `integrate.sh` in parts on the merged tree, each on a fresh database on 54340:
+- `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: the six steps rc=0 (typecheck 12 of 12).
