@@ -201,12 +201,14 @@ async function shared(tx: Tx): Promise<Shared> {
  * signature, papers, visits, subsidy, inspection and costs, a dispatch, a payment from Tally, a
  * reminder, a loan, a warranty claim, the person's chat and calls. With `secondPerson`, a second
  * person of the same customer with their own phone, chat, paper sent and visit times offered.
+ * Without `partner`, the customer is no referral partner and has no commission: such a customer is
+ * never merged into another.
  */
 async function customer(
   tx: Tx,
   s: Shared,
   label: string,
-  options: { secondPerson?: boolean } = {},
+  options: { secondPerson?: boolean; partner?: boolean } = {},
 ): Promise<
   PrivacyCustomer & {
     second?: { contactId: string; threadId: string; rows: Record<string, string[]> };
@@ -612,23 +614,25 @@ async function customer(
   add(rows, 'warranty_claims', ids.claim);
 
   // A referral partner's terms and commission, and a dealer's credit.
-  await tx`insert into referral_partners (account_id, code, created_by)
-    values (${ids.account}, ${`P${String(n)}${s.tag.slice(0, 4)}`.toUpperCase()}, ${o})`;
-  add(rows, 'referral_partners', ids.account);
-  await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
-    values (${ids.commissionRule}, ${ids.account}, 'fixed', 1.00, '2098-04-01', ${o})`;
-  add(rows, 'commission_rules', ids.commissionRule);
-  await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
-                                            commission_rule_id, basis, rate, measure, amount, created_by)
-    values (${ids.commission}, 1, ${ids.account}, ${ids.lead}, ${ids.order}, ${ids.commissionRule}, 'fixed',
-            1.00, 1, 1.00, ${o})`;
-  add(rows, 'commission_accruals', ids.commission);
-  const partnerIncentive = newId();
-  await tx`insert into incentive_accruals (id, entity_id, seq, kind, state, outcome, partner_id,
-                                           commission_accrual_id, month, sales_order_id, amount, created_by)
-    values (${partnerIncentive}, 1, 0, 'accrue', 'accrued', 'earned', ${ids.account}, ${ids.commission},
-            '2098-04-01', ${ids.order}, 1.00, ${o})`;
-  add(rows, 'incentive_accruals', partnerIncentive);
+  if (options.partner !== false) {
+    await tx`insert into referral_partners (account_id, code, created_by)
+      values (${ids.account}, ${`P${String(n)}${s.tag.slice(0, 4)}`.toUpperCase()}, ${o})`;
+    add(rows, 'referral_partners', ids.account);
+    await tx`insert into commission_rules (id, partner_id, basis, amount, effective_from, created_by)
+      values (${ids.commissionRule}, ${ids.account}, 'fixed', 1.00, '2098-04-01', ${o})`;
+    add(rows, 'commission_rules', ids.commissionRule);
+    await tx`insert into commission_accruals (id, entity_id, partner_id, opportunity_id, sales_order_id,
+                                              commission_rule_id, basis, rate, measure, amount, created_by)
+      values (${ids.commission}, 1, ${ids.account}, ${ids.lead}, ${ids.order}, ${ids.commissionRule}, 'fixed',
+              1.00, 1, 1.00, ${o})`;
+    add(rows, 'commission_accruals', ids.commission);
+    const partnerIncentive = newId();
+    await tx`insert into incentive_accruals (id, entity_id, seq, kind, state, outcome, partner_id,
+                                             commission_accrual_id, month, sales_order_id, amount, created_by)
+      values (${partnerIncentive}, 1, 0, 'accrue', 'accrued', 'earned', ${ids.account}, ${ids.commission},
+              '2098-04-01', ${ids.order}, 1.00, ${o})`;
+    add(rows, 'incentive_accruals', partnerIncentive);
+  }
   const terms = newId();
   await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
     values (${terms}, 1, ${ids.account}, 1.00, 1, ${o})`;
@@ -1020,6 +1024,28 @@ export async function seedPrivacySubjects(): Promise<PrivacySubjectsFixture> {
         controlEmployee: controlStaff,
         customerRows: merge(subject.rows, control.rows),
         staffRows: merge(staff.rows, controlStaff.rows),
+      };
+    }),
+  );
+}
+
+/**
+ * Two customers with a row in every customer-side table, neither a referral partner, for a merge of
+ * one into the other (`customer-merge-coverage.test.ts`): a table that gets its row above is in the
+ * pair without another line.
+ */
+export async function seedCustomerPair(): Promise<{
+  owner: string;
+  kept: PrivacyCustomer;
+  merged: PrivacyCustomer;
+}> {
+  return asMigrator((m) =>
+    m.begin(async (tx) => {
+      const s = await shared(tx);
+      return {
+        owner: s.owner,
+        kept: await customer(tx, s, 'subject', { partner: false }),
+        merged: await customer(tx, s, 'control', { partner: false }),
       };
     }),
   );
