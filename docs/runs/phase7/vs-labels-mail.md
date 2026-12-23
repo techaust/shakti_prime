@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), confirmed by the lead (`visual-borders.md` §2, *print*, 1 and 3) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; the early check built on seat 5 (lane 700), Opus 5.6 at high |
-| State | building, seat 5: the early check (the labels, the invitation) |
-| Next step | the early check, then the lead reads it |
+| State | early check done (the labels, the invitation), waiting for the lead's read |
+| Next step | the lead reads the early check, then the second lane: the nine other emails and point 14 |
 
 ## Brief
 **This slice is points 11 to 14 of the brief of `vs-print`,** which keep their numbers. Points 1 to 10 are part A's, on `feat/vs-print` (its run file is `vs-print.md`), and were taken out here with what only they lean on. The marks *(lead to confirm)* are confirmed by `visual-borders.md` §2, row *print*. What it needs is on `main`: `vs-kit` (#465), `fu-papers` (#463), `fu-field-jobs`, SR1. Point 14 reads the words of `vs-public`, so it comes last.
@@ -188,7 +188,12 @@ The letter says the same words in the same order, with the address behind one bu
 - Changed because the words changed: the captions "Item code" and "Package" (now gone) in `labels.test.ts`, and the invitation's sentence in `apps/web/tests/actions.test.ts`.
 
 **Checks**
-@@CHECKS@@
+- On the branch with `main` at 454de48a4 (its #466 and #467 included): `pnpm typecheck` 12 of 12; unit tests web 2,382 passed and 1 skipped, domain 4,302 passed; `copy-lint`, `format:check` and `pnpm build` pass; `js-budget` 137 pages within budget.
+- `pnpm test:security` in full: db 3,639 passed; domain 2,892 passed; web 815 passed and 3 skipped (none this slice's).
+- ESLint with no warning on `apps/web/src/print`, `src/mail`, `src/auth`, `apps/web/tests`, `apps/web/e2e`, and in `packages/domain` on `src/ports`, `src/queries/admin` and `tests/queries`.
+- Journeys, desktop light, pictures not compared: the label tests of `print.spec.ts`, the read-back and the 500 labels of `labels.spec.ts`, and `mail.spec.ts`: 19 passed. In `labels.spec.ts` a serial's first label and its reprint pass too, printed by the worker and opened.
+- **Two journeys of `labels.spec.ts` did not pass here:** "prints the bin labels of a hub" and "prints one bin's label from its row's menu". They stop before any label: `/inventory/hubs` does not open within a minute, because they ran on the database the security suite had just filled, with 199,636 bins in it. This slice changes nothing on that page. They are to be run on a fresh database at the prep; I have not seen them pass with the new labels.
+- `check-doc-links.py` names one thing, not of this slice: `vs-kit.md` is linked from nowhere.
 
 **Where this meets `fu-label-files`:** no file it owns was touched. It owns `apps/web/tests/label-render.test.ts`, which reads the page this template writes; it passes unchanged. Two files are changed by both, in lines apart: `en.json` (its two entries are not under `print.label` or `mail`), and section 7.4 of phase 3's design, if its second lane writes there (this slice changed the line "The label template").
 
@@ -211,7 +216,7 @@ The letter says the same words in the same order, with the address behind one bu
 - The wrong password's button cannot land on the box as the brief says: `safeReturnPath()` (`apps/web/src/session-gate.ts:121`) drops everything after `#` at the sign-in, so the person arrives at `/settings/profile`. The file is not this slice's. Either the lead gives that one line to a slice, or the letter says "open Change password on the page that opens".
 - The widest package in `spike-documents.ts` (part A's) has names in ordinary letters, so "widest" equals "longest" for a package. I drew that case apart: a name of 120 and a place of 551, both in capitals. The name ends in "…" after its second line, everything else is whole and inside the label. A real firm and address in capitals print whole at 8 to 9 pt.
 
-**Unfinished:** the nine other emails, their pictures, and point 14, which waits for `vs-public`.
+**Unfinished:** the nine other emails (password asked for, wrong password, the authenticator reset, the five notices of a change, the purchase order), their pictures, and point 14, which waits for `vs-public`.
 
 **Skills loaded:** none; the brief names none.
 
