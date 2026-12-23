@@ -65,8 +65,9 @@ export function VendorFormDialog({
   const update = useCommand(updateVendor);
   const { pending, failure } = vendor === undefined ? create : update;
   const look = useQuery<VendorsNamedDto>();
-  // The vendors found under the name typed, until the name or the GSTIN changes.
-  const [namesakes, setNamesakes] = useState<VendorNamesakeDto[]>();
+  // The vendors found under a name, until the name or the GSTIN changes. The name is kept with them,
+  // so a name typed while the answer was on its way is looked up again before it is added.
+  const [namesakes, setNamesakes] = useState<{ name: string; vendors: VendorNamesakeDto[] }>();
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [daysWrong, setDaysWrong] = useState<'paymentTermsDays' | 'leadTimeDays' | undefined>();
 
@@ -128,14 +129,14 @@ export function VendorFormDialog({
     const name = input.name.trim();
     // A GSTIN is unique on the list, so only a vendor without one can be there unnoticed. A name too
     // short to look up is refused by the command, in its own words.
-    if (gstin !== undefined || name.length < 2 || namesakes !== undefined) {
+    if (gstin !== undefined || name.length < 2 || namesakes?.name === name) {
       create.run(input, done);
       return;
     }
     look.load(
       () => findVendorsNamed({ name }),
       ({ vendors }) => {
-        if (vendors.length > 0) setNamesakes(vendors);
+        if (vendors.length > 0) setNamesakes({ name, vendors });
         else create.run(input, done);
       },
     );
@@ -291,9 +292,9 @@ export function VendorFormDialog({
           <FailureMessage failure={look.failure} />
           {namesakes === undefined ? null : (
             <div role="alert" className="flex flex-col gap-1 text-sm">
-              <p>{t('namesakes', { count: namesakes.length })}</p>
+              <p>{t('namesakes', { count: namesakes.vendors.length })}</p>
               <ul className="flex list-disc flex-col gap-1 pl-5">
-                {namesakes.map((v) => (
+                {namesakes.vendors.map((v) => (
                   <li key={v.id}>{namesakeWords(v, (gstin) => t('namesakeGstin', { gstin }))}</li>
                 ))}
               </ul>
