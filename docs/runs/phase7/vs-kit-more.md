@@ -173,6 +173,9 @@ After the whole typecheck, one line of `theme-frame.tsx` changed; the build, `js
 
 **Not run:** the whole-repository lint; the security suite (no schema, command or query changed); the other areas' journeys; pictures were not made or compared; a real screen reader, phone, Safari or Firefox.
 
+### Integration prep, 23-12-2026, seat 5 (lane 675), in the cloud
+Under way: feat/vs-kit 607dd4b17 and main 9c6bf2371 are in and the typecheck passes; part 1 of integrate.sh runs
+
 ## Review
 
 ### Review, 23-12-2026, seat 8 (lane 667), in the cloud
