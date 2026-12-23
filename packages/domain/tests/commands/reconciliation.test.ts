@@ -1022,25 +1022,36 @@ describe('the review queue (finance.recon.write)', () => {
   it('says when Tally was last read, to whoever matches its records and nobody else', async () => {
     const read = (who: Principal, entityId = E) =>
       asPrincipal(who, (ctx) => readTallyLastRead(ctx, { entityId }));
-    const report = (at: string, reachable: boolean, problem: string | null) =>
+    const report = (at: string | null, reachable: boolean | null, problem: string | null) =>
       asMigrator(
         (m) => m`update tally_connector_companies
                     set reported_at = ${at}, reachable = ${reachable}, problem = ${problem}
                   where tally_company = ${COMPANY}`,
       );
-    // Later than any batch of this run.
-    await report('2098-11-20T06:00:00Z', true, null);
-    expect(await read(accounts)).toEqual({ entityId: E, lastReadAt: '2098-11-20T06:00:00.000Z' });
-    expect(await read(exec)).toEqual(await read(accounts));
-    // A look that could not read Tally is no reading: the last records sent are.
-    for (const [reachable, problem] of [
-      [false, null],
-      [true, 'tally_behind_bos'],
-    ] as const) {
-      await report('2098-11-21T06:00:00Z', reachable, problem);
-      const { lastReadAt } = await read(accounts);
-      expect(lastReadAt).not.toBeNull();
-      expect(Date.parse(lastReadAt ?? '')).toBeLessThan(Date.parse('2098-01-01'));
+    const [before] = await asMigrator(
+      (m) => m<{ at: string | null; reachable: boolean | null; problem: string | null }[]>`
+        select reported_at::text as at, reachable, problem from tally_connector_companies
+         where tally_company = ${COMPANY}`,
+    );
+    if (before === undefined) throw new Error('the book is missing');
+    try {
+      // Later than any batch of this run.
+      await report('2098-11-20T06:00:00Z', true, null);
+      expect(await read(accounts)).toEqual({ entityId: E, lastReadAt: '2098-11-20T06:00:00.000Z' });
+      expect(await read(exec)).toEqual(await read(accounts));
+      // A look that could not read Tally is no reading: the last records sent are.
+      for (const [reachable, problem] of [
+        [false, null],
+        [true, 'tally_behind_bos'],
+      ] as const) {
+        await report('2098-11-21T06:00:00Z', reachable, problem);
+        const { lastReadAt } = await read(accounts);
+        expect(lastReadAt).not.toBeNull();
+        expect(Date.parse(lastReadAt ?? '')).toBeLessThan(Date.parse('2098-01-01'));
+      }
+    } finally {
+      // Left as it was: the hourly check would raise a book that went back, in the web suite too.
+      await report(before.at, before.reachable, before.problem);
     }
     await expect(read(salesLead)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(read(accountsOther)).rejects.toMatchObject({ code: 'forbidden' });
