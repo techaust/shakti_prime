@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes personal data, by a worker and its definers |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high |
-| State | brief drafted |
-| Next step | the lead reads the brief and answers its questions 1 to 3; the build lane starts once `fu-files-guides` and `fu-papers` are on `main` |
+| State | briefed; every choice and question confirmed as advised by the lead, 23-12-2026 |
+| Next step | the build lane, once fu-files-guides and fu-papers are on `main`: take `main` in first |
 
 ## Brief
 `fu-papers` lets a person print the labels of a dispatch's packages. Each print stores a PDF that names the customer and the place, and nothing ever deletes it (its report: "Label sheets are never deleted"). This slice deletes that PDF 30 days after it was printed, in the hourly files sweep `fu-files-guides` built.
@@ -21,34 +21,34 @@
 **Where the code is cited from:** FG is `origin/fix/fu-files-guides` at `e6b4459fc`, FP is `origin/fix/fu-papers` at `6297d4908`, and no mark is `main` at `5500b49a2`. Lines and migration numbers will move, so find a function by its name.
 
 ### What to build
-1. **Package labels get a file purpose of their own, `package_label_sheet`** (lead to confirm).
+1. **Package labels get a file purpose of their own, `package_label_sheet`** (the lead confirms it).
    - **Today:** the render worker stores every sheet as `label_sheet`, whatever it labels (FP `apps/web/src/workers/pdf/render-job.ts:118`). The file's row does not say which kind it is. Only the audit row (`labelKind`) and the job do.
    - **After:** `labelsPlan()` takes the purpose from a `Record<LabelKind, RenderedFilePurpose>`, so a new kind of label does not compile until someone chooses. `package` gives `package_label_sheet`; `serial` and `bin` keep `label_sheet`.
    - **The same rights as today:** written with `files.process:entity`, read with `inventory.stock.move`. `app.file_purpose_grant()` is redefined from `main`'s latest text with one line in each half.
    - **Why the purpose:** no request role can change it once the row is written (the update grant in `packages/db/migrations/0066_files_uploads_rls.sql:76` leaves it out), and a check constraint closes its list. A kind kept in `scan_result` would be weaker: the worker may rewrite that column, and retiring a file replaces it whole.
-   - **Every package sheet counts,** a delivery's, a collection's and a transfer's, though a transfer's names no customer. The rule goes by the kind, never by reading the paper (lead to confirm).
+   - **Every package sheet counts,** a delivery's, a collection's and a transfer's, though a transfer's names no customer. The rule goes by the kind, never by reading the paper (the lead confirms it).
    - **Test:** through the real commands and the render route, a sheet of each kind is stored under its own purpose; a serial sheet and a bin sheet stay `label_sheet`.
-2. **The database ties such a row to its own bytes** (lead to confirm). A check constraint: a `package_label_sheet` file's `key` is `<company>/package_label_sheet/<its id>.pdf`, as `uploadKey()` makes it.
+2. **The database ties such a row to its own bytes** (the lead confirms it). A check constraint: a `package_label_sheet` file's `key` is `<company>/package_label_sheet/<its id>.pdf`, as `uploadKey()` makes it.
    - **Today:** only `files.document.record` checks the key. The worker may update `files.key`, so a fault there could point a label's row at another paper's bytes.
    - **After:** no row can offer the sweep a key outside its own, so the two checks for a shared key in `app.retired_files_due()` are not needed here.
    - Suites that insert one file of each purpose must give this one its real key (`packages/db/tests/security/files.test.ts` loops over `FILE_PURPOSES`).
    - **Test:** an insert and an update with a challan's key, another company's key or another file's id are refused.
-3. **The 30 days run from the moment the file was stored,** `files.created_at` (lead to confirm).
+3. **The 30 days run from the moment the file was stored,** `files.created_at` (the lead confirms it).
    - It is written once by the database's clock, and no request role may update it. `updated_at`, which the retired files use, moves with every change to the row, so it would start the days again.
    - The dispatch's dates are not read: not when it was made ready, sent, delivered or cancelled. Each file has its own 30 days.
    - The figure is `WORKSHOP_DEFAULTS.retention.packageLabelDays: 30`, with a comment that names the owner's decision.
-   - **The database holds the floor too** (lead to confirm): both definers use the earlier of the caller's cut-off and 30 days before `now()`. A wrong clock or default can then never delete a younger file, as W2's definers refuse a period under three years. A test keeps the two figures equal.
+   - **The database holds the floor too** (the lead confirms it): both definers use the earlier of the caller's cut-off and 30 days before `now()`. A wrong clock or default can then never delete a younger file, as W2's definers refuse a period under three years. A test keeps the two figures equal.
    - **Test:** a file of 29 days and 23 hours is not due, one a minute past 30 days is, and a caller that passes `now()` still gets only the second.
-4. **Two definers of their own,** `app.package_labels_due(bucket, before, limit)` and `app.package_labels_gone(entity_id, file_ids, before)`, shaped as `app.retired_files_due()` and `app.retired_files_gone()` are. Those two do not change (lead to confirm).
+4. **Two definers of their own,** `app.package_labels_due(bucket, before, limit)` and `app.package_labels_gone(entity_id, file_ids, before)`, shaped as `app.retired_files_due()` and `app.retired_files_gone()` are. Those two do not change (the lead confirms it).
    - **Why not one shared definer:** the replaced files are chosen by `scan_result`, these by purpose and age. Apart, each has one closed rule, and the proof that nothing else is offered reads one short function.
    - **Both** ask for `files.process:entity`, act only for the request's companies, set an empty `search_path`, take at most 500 files, and are closed to `public` and `readonly_reporter`. `app_reader` may run the first only.
    - **The first** answers the files of that purpose, in that bucket, past the days and with no `deleted_at`, whatever their status, in the order by hour the retired files use. **The second** checks the same rule again and sets `deleted_at`. The row stays.
    - A partial index on (`entity_id`, `created_at`) for this purpose with `deleted_at` null serves both.
-5. **One command,** `files.package_label.expire` (name: lead to confirm): the worker's alone, `files.process` at entity scope, one audit row a file with ids and `deletedAt` only. Its Activity log label: "Package label file removed from storage". The file purpose's label: "Package labels to print".
+5. **One command,** `files.package_label.expire` (the lead confirms the name): the worker's alone, `files.process` at entity scope, one audit row a file with ids and `deletedAt` only. Its Activity log label: "Package label file removed from storage". The file purpose's label: "Package labels to print".
 6. **The same sweep, no second worker.** `sweepRetiredFiles()` (FG `apps/web/src/workers/files/sweep-retired.ts:74`) runs its loop over two sources: the replaced files, then the package labels.
    - Both share the listing of companies, the start at the next company each hour, and the route's present budget of 5 seconds. No budget is added: the route's budgets already fill 50 of its 60 seconds.
-   - **The replaced files go first in every company, then the labels** in the time left (lead to confirm), because a proof page prints a bank account in full.
-   - **Each source has its own three refusals a company** (lead to confirm). With one count, three proof pages the store keeps refusing would hold a company's labels back for ever.
+   - **The replaced files go first in every company, then the labels** in the time left (the lead confirms it), because a proof page prints a bank account in full.
+   - **Each source has its own three refusals a company** (the lead confirms it). With one count, three proof pages the store keeps refusing would hold a company's labels back for ever.
    - The route's answer gains the labels' counts beside `retired`. The log line of a refused file holds ids only, never its name or key.
    - **Test:** each of these four, with a store that refuses by key and a clock the test moves. The floor of point 3 reads the database's clock, so a test ages a file by changing `created_at` as the migrator, not with the sweep's `now`.
 7. **A deleted label never comes back by itself.**
@@ -59,7 +59,7 @@
 9. **The dispatch's page does not change.**
    - It never lists or links an earlier sheet: `DispatchActionsBar` offers "Print labels" and "Print labels again" while the dispatch is ready or in transit (FP `apps/web/src/screens/dispatch.ts:63`), and the sheet's id lives only in the open dialog. On day 31 both buttons are there and print a new sheet.
    - The challan and the arrival photo open as before.
-   - No message is added for a deleted sheet (lead to confirm). Someone who kept its id gets `file_missing`, "We could not find this file. It may have been removed, …", because `openFile` refuses a file with `deleted_at` (`apps/web/src/actions/files.ts:123`).
+   - No message is added for a deleted sheet (the lead confirms it). Someone who kept its id gets `file_missing`, "We could not find this file. It may have been removed, …", because `openFile` refuses a file with `deleted_at` (`apps/web/src/actions/files.ts:123`).
 10. **The privacy register and the documents say it.**
     - `packages/contracts/src/privacy/coverage.ts`: `label_sheet` goes back to a file that holds no person's data (serial and bin labels). `package_label_sheet` gets a rule of its own, `package_label_sweep` in `PRIVACY_OWN_RULES`, with the function `package_labels_gone`. `fu-papers` lists it as kept with the dispatch's tax records, which will be untrue. The coverage fixture follows.
     - SECURITY: the Labels (Q1) line says how long the file is kept and what deletes it; the `files.process` row names the command and the two definers. DATABASE: §4.1 (two rows), §6.10 (the purpose, the key's rule, `deleted_at`), §7 (a bullet beside Check-in selfies). API: the sweep's row. Phase 3's design §7.4: the purpose. `docs/data` is generated again.
