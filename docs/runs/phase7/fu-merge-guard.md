@@ -335,3 +335,43 @@ How it was run: the step and the definitions as they stand in `automerge.yml` at
 - No workflow was started, so the first real look is the first proof on GitHub. Whether the token may re-run a held run (point 7) stays open: I found no record that settles it either.
 - The whole web suite, typecheck and build were not run again (the builder's counts stand on this code). `pnpm test:security` and the journeys were not run: nothing they cover changed, and there is no journey spec in this slice.
 - Whether a push can reach `main` unread was the other review's question; I looked at it only where it met mine.
+
+### 23-12-2026, seat 12 (lane 576): the check of the fixes
+**Verdict: the owner's `checks-ok` may be asked for.** All ten of my findings are fixed, and the fixes broke nothing I could find in the daily path. One new low finding (below) can follow later.
+
+Opus 5.6 at high, on the workflow at `63e8fdb4c`, unchanged at the branch's tip `e7bb920e9`. I ran the step taken out of `automerge.yml` against my stand-in `gh`, which now also keeps the times of runs and pushes, `main`'s pushes and who added a label.
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | Fixed | Each of the 47 calls of a look at three pull requests answered 502 in turn. 44 times all three were looked at. The other three are `main` or the list unreadable at the start, and `main` unreadable after a merge; the look then stops and says why. No label was lost, nothing merged on an untested `main`, and all three had merged within three more looks. A branch with no commit in common with `main` is named and the others go on |
+| 2 | Fixed | Red, labelled, on an eval path, `main` moved five times: five CI runs, no evals run (five before). Evals start once CI passes, and it then merges |
+| 3 | Fixed | A red run made after `main`'s last push: nothing, at each look; one try when `main` moves. The reviewed code took `main` in at once. GitHub does list `main`'s merges in `activity` (`pr_merge`, newest first, read by GET), which the builder had assumed |
+| 4 | Fixed | `CLAUDE.md`, TESTING §6 and slice-integration §8 say GitHub often starts the schedule hours late, and that the lead starts a look by hand after the label or a re-run held run |
+| 5 | Fixed | "Could not start CI on main; start it by hand (slice-integration, section 8)."; a pull request's branch keeps the other sentence, which is true there |
+| 6 | Fixed | My six faults and six more, each a fix taken out: the two test files caught 12 of 12 (one of my six before) |
+| 7 | Fixed | A red Dependabot group behind `main` is left alone; green groups and minor bumps still merge, majors still wait |
+| 8 | Fixed, by skipping | A 502 on the events, the pushes, either comparison or a file, and the REST limit reached at that moment: the label stays, nothing merges, the run is red. The next look merges it |
+| 9 | Fixed | With the passed started run listed first: a failed `pull_request` run gives a skip, a running one waits, a passed one merges |
+| 10 | Fixed | 35 open, 35 looked at |
+
+**New**
+
+| # | Rank | Where | What is wrong, and what happens | Fix |
+|---|---|---|---|---|
+| 11 | low, confirmed | `MERGE_RULE`, "a failed Dependabot pull request is left to Dependabot" | A **green** Dependabot pull request behind `main` still takes `main` in. If its new run fails, every look says it is left to Dependabot, but Dependabot stopped rebasing it at this workflow's push (slice-integration §8). Nobody moves it until someone comments `@dependabot recreate`. Nothing merges wrongly | Say it in the summary and in slice-integration §8: "comment `@dependabot recreate` if this workflow took `main` into it" |
+
+**The daily path with the other review's fixes in it**
+- One green, three green together, `main` moved, a merge answered with an error, a held run, eval paths, `hold`, a draft, a fork and a conflict: as at the first review.
+- One label lasts the day: a labelled pull request took `main` in four times and merged, with no second label.
+- The 15 minutes: a label 14 minutes 59 seconds after the push comes off, one at 15 minutes counts. The time the summary names is right in India's time, and a label added at that time is accepted. A label by `github-actions[bot]` comes off with its reason.
+- 12 random days of nine looks (mixed pull requests, failed reads, red and green runs): 40 merges, each on the `main` it was tested with; none under `hold`, without a needed label, or of a major; no evals on a red run; every day came to rest. One label came off, rightly: `main` had changed the same `turbo.json`.
+- Requests a look: 61 REST calls for fifteen plain pull requests, as before; one more for each red one.
+- The repository holds no link or submodule, so the new rule stops nothing today. The step holds no `${{`.
+
+**When the label is asked for**
+- `main` is over 100 commits ahead and merges into this branch without a conflict; neither the merge workflow nor its tests changed there. Take it in and let CI pass first. After the label push nothing: the workflow on `main` still counts the label alone.
+- Once this merges, `main` has a changed workflow file, so every other open pull request needs `main` taken in by hand once.
+
+**Checks:** the two test files, 83 passed; ESLint on both, Prettier on them and the workflow: clean; `check-doc-links.py`: this run file is the one orphan, as before.
+
+**Not run:** no workflow on GitHub, so the first real look is still the first proof there. Seat 10's attacks were not repeated, since that is the other review's part. The whole web suite, typecheck and build (the builder's figures), `pnpm test:security` and the journeys (nothing they cover changed, and the slice has no journey spec).
