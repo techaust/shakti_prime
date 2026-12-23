@@ -6,14 +6,11 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/notices';
-import { ShellPart } from '../shell/shell-part';
+import { preload, useShellPart } from '../shell/shell-part';
 
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */
 const loadPanel = () => import('./notification-panel').then((m) => m.NotificationPanel);
-
-function preloadPanel(): void {
-  loadPanel().catch(() => undefined);
-}
+const preloadPanel = preload(loadPanel);
 
 /**
  * The bell in the top bar (docs/03-roadmap-appendix/phase1.md §8.1) with the unread count, asked for again
@@ -30,9 +27,7 @@ export function NotificationBell({
 }) {
   const t = useTranslations('notifications');
   const [count, setCount] = useState(initial);
-  const [open, setOpen] = useState(false);
-  // Mounted from the first opening on, so the centre keeps its list like any dialog.
-  const [wanted, setWanted] = useState(false);
+  const { open, setOpen, show, draw } = useShellPart('notices', loadPanel);
 
   useEffect(() => {
     let alive = true;
@@ -75,10 +70,7 @@ export function NotificationBell({
         aria-expanded={open}
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
-        onClick={() => {
-          setWanted(true);
-          setOpen(true);
-        }}
+        onClick={show}
       >
         <Bell aria-hidden />
         {count === null || count === 0 ? null : (
@@ -93,20 +85,14 @@ export function NotificationBell({
           </span>
         )}
       </Button>
-      {wanted ? (
-        <ShellPart
-          name="notices"
-          load={loadPanel}
-          props={{
-            open,
-            pushKey,
-            onOpenChange: setOpen,
-            onUnreadChange: (change: (count: number) => number) => {
-              setCount((current) => (current === null ? current : change(current)));
-            },
-          }}
-        />
-      ) : null}
+      {draw({
+        open,
+        pushKey,
+        onOpenChange: setOpen,
+        onUnreadChange: (change) => {
+          setCount((current) => (current === null ? current : change(current)));
+        },
+      })}
     </>
   );
 }

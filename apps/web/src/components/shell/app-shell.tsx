@@ -5,17 +5,9 @@ import { Button, cn, Toaster, usePaletteShortcut } from '@shakti/ui';
 import { Inbox, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  useCallback,
-  useState,
-  useSyncExternalStore,
-  type ComponentType,
-  type ReactNode,
-} from 'react';
-import type { NotificationBell as NotificationBellType } from '../notifications/notification-bell';
+import { lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DeferredScreenPop } from '../calls/deferred-screen-pop';
 import { HelpButton } from '../help/help-button';
 import type { ScreenPopSettings } from '../calls/screen-pop';
@@ -23,11 +15,9 @@ import { DeferredCompanySwitcher, DeferredProfileMenu } from './deferred-menus';
 import type { CompanyOption } from './menu-triggers';
 import type { SearchReach } from '../../screens/palette';
 import type { ShellNavEntry } from './nav-entry';
-import { PartBoundary, ShellPart } from './shell-part';
+import { PartBoundary, preload, useShellPart } from './shell-part';
 import { rememberSidebar } from './sidebar-state';
 import { SidebarNav } from './sidebar-nav';
-
-type BellProps = Parameters<typeof NotificationBellType>[0];
 
 const noSubscribe = () => () => undefined;
 
@@ -37,10 +27,7 @@ const noSubscribe = () => () => undefined;
  * download a moment earlier. The shortcut itself is always listening.
  */
 const loadPalette = () => import('./shell-palette').then((m) => m.ShellPalette);
-
-function preloadPalette(): void {
-  loadPalette().catch(() => undefined);
-}
+const preloadPalette = preload(loadPalette);
 
 /** The phone menu's sheet, likewise fetched when the menu is first opened. */
 const loadPhoneMenu = () => import('./phone-menu').then((m) => m.PhoneMenu);
@@ -52,7 +39,7 @@ const loadPhoneMenu = () => import('./phone-menu').then((m) => m.PhoneMenu);
  */
 const loadBell = () => import('../notifications/notification-bell').then((m) => m.NotificationBell);
 const bellBox = <span aria-hidden className="size-control max-md:size-control-phone shrink-0" />;
-const NotificationBell = dynamic(loadBell, { loading: () => bellBox });
+const NotificationBell = lazy(() => loadBell().then((bell) => ({ default: bell })));
 
 /** ⌘K on a Mac, Ctrl K elsewhere; the server draws Ctrl K and the browser corrects it. */
 function useIsMac(): boolean {
@@ -163,26 +150,23 @@ export function AppShell({
   const isMac = useIsMac();
 
   const [collapsed, setCollapsed] = useState(sidebarCollapsed);
-  const [menuOpen, setMenuOpen] = useState(false);
-  // Mounted from the first opening on, so the menu then behaves like any sheet.
-  const [menuWanted, setMenuWanted] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  // Mounted from the first opening on, so the palette keeps its state like any dialog.
-  const [paletteWanted, setPaletteWanted] = useState(false);
-  // `dynamic()` remembers a failed fetch, so trying again puts the fetched bell in its place.
-  const [Bell, setBell] = useState<ComponentType<BellProps>>(() => NotificationBell);
+  const menu = useShellPart('menu', loadPhoneMenu);
+  const palette = useShellPart('search', loadPalette);
+  // `lazy()` remembers a failed fetch, so trying again puts the fetched bell in its place.
+  const bell = useShellPart('notices', loadBell);
+  const bellProps = { initial: noticeCount, pushKey };
 
   // A followed link closes the phone menu, including the browser's back and forward buttons.
   if (menuPath !== pathname) {
     setMenuPath(pathname);
-    setMenuOpen(false);
+    menu.setOpen(false);
   }
 
-  const togglePalette = useCallback(() => {
-    setPaletteWanted(true);
-    setPaletteOpen((open) => !open);
-  }, []);
+  const togglePalette = () => {
+    if (palette.open) palette.setOpen(false);
+    else palette.show();
+  };
   usePaletteShortcut(togglePalette);
 
   function toggleSidebar() {
@@ -233,39 +217,30 @@ export function AppShell({
             variant="ghost"
             size="icon"
             aria-label={t('openMenu')}
-            aria-expanded={menuOpen}
-            onClick={() => {
-              setMenuWanted(true);
-              setMenuOpen(true);
-            }}
+            aria-expanded={menu.open}
+            onClick={menu.show}
             className="-ml-2 md:hidden"
           >
             <Menu aria-hidden />
           </Button>
-          {menuWanted ? (
-            <ShellPart
-              name="menu"
-              load={loadPhoneMenu}
-              props={{
-                open: menuOpen,
-                onOpenChange: setMenuOpen,
-                title: t('mainMenu'),
-                closeLabel: t('closeMenu'),
-                children: (
-                  <>
-                    <Brand collapsed={false} />
-                    <SidebarNav
-                      items={nav}
-                      iconSprite={iconSprite}
-                      onNavigate={() => {
-                        setMenuOpen(false);
-                      }}
-                    />
-                  </>
-                ),
-              }}
-            />
-          ) : null}
+          {menu.draw({
+            open: menu.open,
+            onOpenChange: menu.setOpen,
+            title: t('mainMenu'),
+            closeLabel: t('closeMenu'),
+            children: (
+              <>
+                <Brand collapsed={false} />
+                <SidebarNav
+                  items={nav}
+                  iconSprite={iconSprite}
+                  onNavigate={() => {
+                    menu.setOpen(false);
+                  }}
+                />
+              </>
+            ),
+          })}
 
           <DeferredCompanySwitcher companies={companies} active={activeCompany} />
 
@@ -293,17 +268,13 @@ export function AppShell({
 
           {/* HP1: the help of this screen, its feedback form and the role's guide. */}
           <HelpButton />
-          <PartBoundary
-            name="notices"
-            inPlace={bellBox}
-            retry={() =>
-              loadBell().then((loaded) => {
-                setBell(() => loaded);
-              })
-            }
-          >
-            <Bell initial={noticeCount} pushKey={pushKey} />
-          </PartBoundary>
+          {bell.draw(bellProps) ?? (
+            <PartBoundary onFail={bell.fail} fallback={bellBox}>
+              <Suspense fallback={bellBox}>
+                <NotificationBell {...bellProps} />
+              </Suspense>
+            </PartBoundary>
+          )}
           {inboxCount === undefined ? null : <InboxLink count={inboxCount} />}
           <DeferredProfileMenu name={user.name} role={user.role} theme={theme} />
         </header>
@@ -317,20 +288,14 @@ export function AppShell({
         </main>
       </div>
 
-      {paletteWanted ? (
-        <ShellPart
-          name="search"
-          load={loadPalette}
-          props={{
-            open: paletteOpen,
-            onOpenChange: setPaletteOpen,
-            nav,
-            iconSprite,
-            actionIds,
-            reach,
-          }}
-        />
-      ) : null}
+      {palette.draw({
+        open: palette.open,
+        onOpenChange: palette.setOpen,
+        nav,
+        iconSprite,
+        actionIds,
+        reach,
+      })}
       {/* The screen-pop of a person who places calls (T4), loaded once the page has come to life. */}
       {screenPop === undefined ? null : (
         <DeferredScreenPop settings={screenPop} companies={companies} />

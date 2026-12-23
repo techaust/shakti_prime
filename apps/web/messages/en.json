@@ -2325,7 +2325,7 @@
     "invite": "Invite a person",
     "caption": "Team members",
     "empty": "No one else is on the team yet. Invite the first person.",
-    "onlyEmpty": "This person has no role in the company you are viewing. Show everyone, or change the company in the top bar.",
+    "onlyEmpty": "This person has no role in the company you are viewing. Show everyone, or change the company at the top of the screen.",
     "everyone": "Show everyone",
     "columns": {
       "name": "Name",

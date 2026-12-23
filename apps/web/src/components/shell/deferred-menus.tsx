@@ -2,15 +2,13 @@
 
 import type { Theme } from '@shakti/contracts';
 import { useState, type ComponentType, type KeyboardEvent } from 'react';
-import type { CompanySwitcher as CompanySwitcherType } from './company-switcher';
 import {
   CompanyTriggerButton,
   Dot,
   ProfileTriggerButton,
   type CompanyOption,
 } from './menu-triggers';
-import type { ProfileMenu as ProfileMenuType } from './profile-menu';
-import { PartBoundary, PartFailed, type ShellPartName } from './shell-part';
+import { preload, useShellPart, type ShellPartName } from './shell-part';
 
 /**
  * The company switcher and the profile menu are Radix dropdown menus, about a sixth of every staff
@@ -27,56 +25,31 @@ function opensMenu(event: KeyboardEvent): boolean {
   return event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ';
 }
 
-/**
- * The loaded menu once asked for; `open` fetches it (again from the cache) and shows it. When it
- * cannot be fetched the button stays and `failure` says so, with another try.
- */
-function useDeferredMenu<P>(name: ShellPartName, load: () => Promise<ComponentType<P>>) {
-  const [Menu, setMenu] = useState<ComponentType<P> | undefined>(undefined);
+/** A menu fetched when it is first asked for; its button stays in place until it is here. */
+function useDeferredMenu<P extends object>(
+  name: ShellPartName,
+  load: () => Promise<ComponentType<P>>,
+) {
+  const { show, draw } = useShellPart(name, load);
   // Opened from the keyboard: the menu then starts on its first item, as Radix's own trigger does.
-  const [fromKeyboard, setFromKeyboard] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const preload = () => {
-    load().catch(() => undefined);
-  };
-  const open = (viaKeyboard: boolean) => {
-    setFromKeyboard(viaKeyboard);
-    load().then(
-      (component) => {
-        setFailed(false);
-        setMenu(() => component);
-      },
-      () => {
-        setFailed(true);
-      },
-    );
-  };
-  const failure = failed ? (
-    <PartFailed
-      name={name}
-      onRetry={() => {
-        open(fromKeyboard);
-      }}
-      onClose={() => {
-        setFailed(false);
-      }}
-    />
-  ) : null;
+  const [focusFirstItem, setFromKeyboard] = useState(false);
   const handlers = {
     'aria-haspopup': 'menu' as const,
     'aria-expanded': false,
-    onPointerEnter: preload,
-    onFocus: preload,
+    onPointerEnter: preload(load),
+    onFocus: preload(load),
     onClick: () => {
-      open(false);
+      setFromKeyboard(false);
+      show();
     },
     onKeyDown: (event: KeyboardEvent) => {
       if (!opensMenu(event)) return;
       event.preventDefault();
-      open(true);
+      setFromKeyboard(true);
+      show();
     },
   };
-  return { Menu, fromKeyboard, handlers, failure };
+  return { draw, handlers, opened: { defaultOpen: true, focusFirstItem } };
 }
 
 export function DeferredCompanySwitcher({
@@ -86,9 +59,7 @@ export function DeferredCompanySwitcher({
   companies: readonly CompanyOption[];
   active: number | undefined;
 }) {
-  const { Menu, fromKeyboard, handlers, failure } = useDeferredMenu<
-    Parameters<typeof CompanySwitcherType>[0]
-  >('companies', loadCompanySwitcher);
+  const { draw, handlers, opened } = useDeferredMenu('companies', loadCompanySwitcher);
   const only = companies.length === 1 ? companies[0] : undefined;
   if (only !== undefined) {
     return (
@@ -98,21 +69,10 @@ export function DeferredCompanySwitcher({
       </span>
     );
   }
-  const button = (
-    <CompanyTriggerButton current={companies.find((c) => c.entityId === active)} {...handlers} />
-  );
-  if (Menu !== undefined) {
-    return (
-      <PartBoundary name="companies" inPlace={button}>
-        <Menu companies={companies} active={active} defaultOpen focusFirstItem={fromKeyboard} />
-      </PartBoundary>
-    );
-  }
   return (
-    <>
-      {button}
-      {failure}
-    </>
+    draw({ companies, active, ...opened }) ?? (
+      <CompanyTriggerButton current={companies.find((c) => c.entityId === active)} {...handlers} />
+    )
   );
 }
 
@@ -125,21 +85,6 @@ export function DeferredProfileMenu({
   role: string;
   theme: Theme;
 }) {
-  const { Menu, fromKeyboard, handlers, failure } = useDeferredMenu<
-    Parameters<typeof ProfileMenuType>[0]
-  >('account', loadProfileMenu);
-  const button = <ProfileTriggerButton {...handlers} />;
-  if (Menu !== undefined) {
-    return (
-      <PartBoundary name="account" inPlace={button}>
-        <Menu name={name} role={role} theme={theme} defaultOpen focusFirstItem={fromKeyboard} />
-      </PartBoundary>
-    );
-  }
-  return (
-    <>
-      {button}
-      {failure}
-    </>
-  );
+  const { draw, handlers, opened } = useDeferredMenu('account', loadProfileMenu);
+  return draw({ name, role, theme, ...opened }) ?? <ProfileTriggerButton {...handlers} />;
 }

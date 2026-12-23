@@ -111,7 +111,9 @@ test.describe('the search box says what it finds', () => {
     test('pages only, by name or by an everyday word', async ({ page }) => {
       await page.goto('/home');
       const palette = await openPalette(page);
-      await expect(palette.getByRole('combobox', { name: 'Type the name of a page' })).toBeVisible();
+      await expect(
+        palette.getByRole('combobox', { name: 'Type the name of a page' }),
+      ).toBeVisible();
       await palette.getByRole('combobox').fill('password');
       await expect(palette.getByRole('option').first()).toContainText('Change password');
       await page.keyboard.press('Enter');
