@@ -9648,7 +9648,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### unavailability
 
-**Catalogue entry** (05-database.md §6.6; created in 0285): `entity_id`, `person_id` (a person of the company), `starts_at`, `ends_at` (after the start, at most 90 days), `kind` (`leave`, `training`, `other`), `note`, `leave_request_id null` (0414: composite foreign key, the approved leave of the same company the platform wrote it for, kind `leave` only, unique with `starts_at` so a leave is written once); read by the company's schedulers and by the person, recorded and removed by the schedulers, and written by the platform for approved leave (`app.record_leave_unavailability()`), never edited
+**Catalogue entry** (05-database.md §6.6; created in 0285): `entity_id`, `person_id` (a person of the company), `starts_at`, `ends_at` (after the start, at most 90 days), `kind` (`leave`, `training`, `other`), `note`, `leave_request_id null` (0414: composite foreign key, the approved leave of the same company the platform wrote it for, kind `leave` only, unique with `starts_at` so a leave is written once); read by the company's schedulers and by the person, recorded and removed by the schedulers, never edited; the platform writes that of an approved leave (`app.record_leave_unavailability()`), which no scheduler removes
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|

@@ -145,6 +145,46 @@ Opus 5.6 at high. No skill loaded in this lane. Points 1 and 2 are built and poi
 - The new picture `leave-ask-for-person-dialog` has no baseline yet (three projects).
 - The person who asks may also decide, when they hold `hr.leave.approve`: only a person's own leave is barred. So HR can ask for someone and approve it. It was so before; the button makes it easier.
 
+### Fixes, 23-12-2026 (VM clock), seat 19, lane 566
+Opus 5.6 at high. No skill loaded in this lane. Of the nine findings, six are fixed (1, 2, 3, 6, 8, 9) and three are left (4, 5, 7).
+
+| # | Outcome | What changed, or why not | Test |
+|---|---|---|---|
+| 1 | fixed | The guard refuses a person's removal of a leave's time away (`unavailability_approved_leave`), with a sentence of its own; the list names it Approved leave and offers no Remove | `schedule.test.ts` in domain and in db; `away-panel.test.tsx` |
+| 2 | fixed | SECURITY's scheduling board paragraph names the exception | none: a document |
+| 3 | fixed in the list | An end at midnight in India reads 23:59 the day before (`lastMinuteAway()`). **The board has the same fault, not fixed: see below** | `schedule.test.ts` and `away-panel.test.tsx` in web |
+| 4 | left | More than a few lines: `hr.employee.update` would have to write and remove rows of another module, through a new definer and an event of its own | none |
+| 5 | left | More than a few lines: `hr.leave.cancel` takes the request back only for the person who asked or whose leave it is, so the page must learn who the caller is; and it has 0.9 kB of its budget left | none |
+| 6 | fixed | The schedule's help says that approved leave arrives by itself; the label of finding 1 tells the two rows apart | the label, in `away-panel.test.tsx` |
+| 7 | left, **the owner's to decide** | Should schedulers see the leave dates of everyone in the company, or only of people who go on visits? | none |
+| 8 | fixed | The dialog's frame is in the lazy module with its form (`AskLeaveForPersonDialog`) | `hr.spec.ts`: the focus is in Leave type |
+| 9 | fixed | One line in each of the two help pages | the help registry's own tests |
+
+**Finding 1, the choice.** The review offered the guard or the list, and noted that removal is today the only way out of a leave approved in error. I did both, for these reasons:
+- Removal never undid such a leave. HR's record stayed approved and the days stayed off the balance; only the board said otherwise.
+- The way to work around it stays: a person books over any time away by giving a reason, which the visit keeps. The new domain test proves it for approved leave, and the refusal's sentence says so.
+- Hiding the button alone would leave the rule to the screen.
+- What it costs: until approved leave can be cancelled, a leave approved in error shows as a clash on every visit in those days, and the customer's own pick of a time cannot use them. The slice that cancels leave lets the platform remove the rows.
+
+**Files of the brief's "Do not touch" list:** `schedule-unavailability.ts` gained one line, `constraintReasons` on the remove command, and its comment. Finding 1 names the refusal "with a plain reason", and this line gives it. Nothing else on the list changed.
+
+**The board shows one day too many (finding 3's cause, in a file this slice may not touch).** In the week view, `awayIn()` in `board-grid.tsx` counts the day an absence ends on, and a leave ends at the midnight after its last day. Tried in a throwaway test: leave of 07-04-2036 to 08-04-2036 marks three days as Away, the 9th included; an end at 23:59 marks two. The clash check is right, so a visit on the 9th is not refused. The fix is `istDay(new Date(lastMinuteAway(a.endsAt)))` there, with a test. It matters more than the list, since every approved leave shows it: it belongs before the merge, on the lead's word.
+
+**Finding 4 weighs more now.** After HR corrects a wrong sign-in, a scheduler can no longer take the row off the wrong person, only book over it.
+
+**Tests added (6):** 1 in `packages/db/tests/security/schedule.test.ts`; 1 in `packages/domain/tests/commands/schedule.test.ts`; 2 in the new `apps/web/src/components/schedule/away-panel.test.tsx`; 2 in `apps/web/src/screens/schedule.test.ts`; and one more check in the journey of `hr.spec.ts`.
+
+**Checks run (Postgres on 54332):**
+- `pnpm test:security`, whole, once, on a database that three single test files had used: db 3559 passed (110 files); domain 2754 passed (181 files); web 752 passed, 3 skipped (71 files). None of the skips is this slice's.
+- Unit tests, all 12 tasks run again without the cache: contracts 377, db 209, domain 4252 passed; web 1754 passed, 1 skipped.
+- `pnpm typecheck`, whole-repository `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`, `pnpm db:docs`, `machines:docs`: clean. `db:docs` changed one line of the data dictionary, committed.
+- `pnpm build` passed; `js-budget`: every page within its budget (137), `/hr/people/[id]` 246.1 of 247 kB and `/projects/schedule` 230.6 of 231 kB. No limit raised.
+- `check-doc-links.py`: the one finding of the early check, this file's `ORPHAN`.
+- `EXPLAIN (ANALYZE)`: none; no list or search was added, and the list's query is the same.
+- **Not run yet:** the journeys (`hr`, `schedule`, `help`), which wait for a fresh database of their own.
+
+**For the merge with `fix/fu-projects-truth`:** `away-panel.tsx` conflicts at the Remove button only. Keep that branch's button, which opens its question, inside this branch's `item.approvedLeave ? null : (...)`. Its question prints the end with `formatDateTime(item.endsAt)`; use `lastMinuteAway()` there too. The migrations and the generated documents clash as well, as with any two slices.
+
 ## Review
 
 ### Review, 23-12-2026 (VM clock), seat 14, lane 528
