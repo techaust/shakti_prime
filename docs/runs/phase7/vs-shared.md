@@ -530,8 +530,8 @@ By reading Next.js 16.5.3 I agree with the builder on point 14: a navigation ove
 #### Checked and sound
 - **Rights:** the three reads ask for their rights before they read, run under the caller's policies with no definer, and write nothing. The readiness answers a state and gaps, with no price, name or number; its facts, with the ids of the tier and list, are not exported to the web app.
 - **`main`:** a trial merge gives the one conflict the builder names. In the merged `openFile` both refusals of `main` stand before the new field.
-- **Tests I ran, all passed:** `quote-readiness`, `open-leads` and `lead-board` (53), `reader-parity` (8), and the web tests of the policy, the files parts and `components/screens` (138). `pnpm build` passed.
+- **Tests I ran, all passed:** `quote-readiness`, `open-leads` and `lead-board` (53), `reader-parity` (8), the unit cases of `ready-to-quote.test.ts` (87), and the web tests of the policy, the files parts and `components/screens` (138). `pnpm build` and `pnpm copy-lint` passed.
 
 #### Resting on the builder's report
-- The whole of `test:security`, typecheck, lint, `js-budget`, copy-lint, the unit cases of `ready-to-quote.test.ts`, and the plans at 50,000 leads. The readiness takes 38 to 66 ms for 200 leads against an estimate of 15 to 30, and grows with the table: fair to watch, no finding under the brief's limit of 100 ms.
+- The whole of `test:security`, typecheck, lint, `js-budget`, and the plans at 50,000 leads. The readiness takes 38 to 66 ms for 200 leads against an estimate of 15 to 30, and grows with the table: fair to watch, no finding under the brief's limit of 100 ms.
 - **Not run: the journeys `leads` and `converting`** (they sign in). By their text, the only step near this slice is `leads.spec.ts:109`, which looks for the leads on the board and compares its picture. The builder had no clean run of all three journeys in one go, so **the prep has to have one**, with the baselines compared in the Linux image.
