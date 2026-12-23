@@ -3,7 +3,9 @@
  * ADR 0008, docs/07-security.md §3.2). `packages/db/tests/security/shared-writes.test.ts` finds the
  * tables and the definers in the database's own catalogue and fails until each stands here with its
  * rule and its reason, then holds each table's policies to its rule.
- * `packages/domain/tests/security/shared-writes.test.ts` does the same for the commands.
+ * `packages/domain/tests/security/shared-writes.test.ts` does the same for the commands. Triggers that
+ * write and foreign keys that change other rows run past every policy, so they have lists of their
+ * own below.
  *
  * - `group`: a record of the whole group. Only a request for every active company writes it.
  * - `group_or_company`: a company's own row needs that company in the request; the group's row (no
@@ -30,7 +32,7 @@ export interface SharedWrite {
   rule: SharedWriteRule;
   reason: string;
   /**
-   * A table whose insert policy asks for the permission alone, and why a new row reaches nobody.
+   * A table whose insert policy does not ask for the rule, and why a new row reaches nobody.
    */
   newRow?: string;
   /**
@@ -51,6 +53,8 @@ const SUPPLIERS =
 const GROUP_SETTING =
   "The group's row shapes every company's work; a company's own row wins there.";
 const TALLY = 'A Tally connector and its releases serve every company.';
+const ERASED =
+  "An erasure or the retention of old leads covers the customer's leads in every company, though asked for from one (docs/05-database.md §4.1).";
 const RETENTION = 'The record of a retention job, filed under the company it ran for, or none.';
 
 /**
@@ -108,11 +112,6 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
     reason: 'A team belongs to its company; one of no company is offered in all of them.',
   },
   vendor_quotes: { rule: 'group_or_company', reason: "A supplier's rate for the group, or one." },
-  // One company's, reached through its parent.
-  project_milestones: {
-    rule: 'company',
-    reason: 'A milestone is written through its project, which the reader sees in its company.',
-  },
   // People.
   mobile_devices: {
     rule: 'person',
@@ -122,6 +121,7 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
     rule: 'person',
     reason:
       "A person's identity follows their users row; an agent's, a job's or a connector's is the group's.",
+    newRow: 'The name of a person just invited, who holds no role yet: their users row says more.',
   },
   sessions: { rule: 'person', reason: 'A sign-in reaches every company its person works in.' },
   users: {
@@ -155,7 +155,7 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
 };
 
 /**
- * Every security definer a request role may call that writes a table with no company of its own, or
+ * Every function a request role may call that runs with its owner's rights and that writes a table with no company of its own, or
  * writes without looking, itself or through what it calls, at the companies of the request.
  */
 export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
@@ -180,7 +180,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   set_own_theme: { rule: 'own', reason: "A person's own display setting." },
   voice_session_open: { rule: 'own', reason: 'A voice session of the caller, in its companies.' },
   // Customers.
-  erase_privacy_subject: { rule: 'customer', reason: CUSTOMER },
+  erase_privacy_subject: { rule: 'customer', reason: ERASED },
   merge_customers: { rule: 'customer', reason: CUSTOMER },
   record_routed_consent: { rule: 'customer', reason: CUSTOMER },
   unmerge_customers: { rule: 'customer', reason: CUSTOMER },
@@ -188,7 +188,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   import_vendors_undo: { rule: 'supplier', reason: SUPPLIERS },
   // Jobs and connectors.
   agent_demotion_check: { rule: 'platform', reason: "Demotes one company's own agent settings." },
-  anonymise_stale_leads: { rule: 'platform', reason: CUSTOMER },
+  anonymise_stale_leads: { rule: 'platform', reason: ERASED },
   forget_phone_push_tokens: { rule: 'platform', reason: 'Phones of people of the company named.' },
   ingest_lead_write: { rule: 'platform', reason: CUSTOMER },
   purge_import_rows: { rule: 'platform', reason: RETENTION },
@@ -213,4 +213,69 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   whatsapp_expire_media: { rule: 'platform', reason: RETENTION },
   whatsapp_media_orphans_record: { rule: 'platform', reason: RETENTION },
   whatsapp_record_opt_out: { rule: 'platform', reason: CUSTOMER },
+};
+
+/** A trigger that writes: the tables it may write, in the order of the alphabet, and why it may. */
+export interface SharedWriteTrigger {
+  writes: readonly string[];
+  reason: string;
+}
+
+const JOB_COST = 'A cost of a job, filed under the company of the row that caused it.';
+
+/** Every trigger function that writes a table, itself or through what it calls. */
+export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
+  // Records of the group, or of a company the row does not name.
+  log_price_change: {
+    writes: ['price_change_log'],
+    reason: 'The history of a price, which has no company of its own, as its price list item.',
+  },
+  knowledge_files_archived: {
+    writes: ['knowledge_chunks'],
+    reason: 'The search text of the vault file just archived, of the group or of its company.',
+  },
+  // Leads of every company a shared customer has.
+  retention_kept_lapse_merge: {
+    writes: ['opportunities'],
+    reason:
+      'Undoing a merge ends the reason the leads of both customers were kept, in every company.',
+  },
+  retention_kept_lapse_type: {
+    writes: ['opportunities'],
+    reason:
+      'A dealer who becomes a household is one customer everywhere: no company keeps the leads as a dealer.',
+  },
+  drop_anonymised_agent_traces: { writes: ['agent_run_traces'], reason: ERASED },
+  drop_anonymised_voice_commands: { writes: ['voice_commands'], reason: ERASED },
+  // The company of the row that set it off.
+  job_budget_on_confirm: { writes: ['job_budgets'], reason: "The budget of the order's own job." },
+  job_cost_from_charge: { writes: ['job_cost_entries'], reason: JOB_COST },
+  job_cost_from_movement: { writes: ['job_cost_entries'], reason: JOB_COST },
+  job_cost_from_warranty: { writes: ['job_cost_entries'], reason: JOB_COST },
+  subsidy_gates_history: {
+    writes: ['subsidy_gate_events'],
+    reason: 'The history of the gate just moved, under its company.',
+  },
+  surplus_pool_mirror: {
+    writes: ['surplus_pool'],
+    reason: "The surplus lots of the movement's own company and item.",
+  },
+};
+
+const ONE_NUMBER =
+  'A number belongs to a shared customer: taking it off empties the link in the chats and calls of every company, which keep the number itself.';
+const SAME_PARENT = 'The parent is of one company, and its rows are written with that company.';
+
+/**
+ * Every foreign key that deletes or changes rows when the row they point to goes or changes, unless
+ * the key holds the company on both sides, which keeps the change inside it.
+ */
+export const SHARED_WRITE_KEYS: Record<string, string> = {
+  ask_messages_conversation_fk: "A conversation takes its own messages with it: its asker's.",
+  dispatch_picks_line_fk: SAME_PARENT,
+  dispatch_serials_line_fk: SAME_PARENT,
+  provider_calls_contact_phone_id_contact_phones_id_fk: ONE_NUMBER,
+  reservation_needs_sales_order_line_id_sales_order_lines_id_fk: SAME_PARENT,
+  reservations_need_fk: SAME_PARENT,
+  whatsapp_threads_contact_phone_id_contact_phones_id_fk: ONE_NUMBER,
 };
