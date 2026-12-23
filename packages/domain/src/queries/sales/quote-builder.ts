@@ -2,20 +2,24 @@ import {
   CreateQuoteInput,
   DomainError,
   isStaleSizing,
-  ItemUnitSchema,
+  PRICED_SEARCH_LIMIT,
+  PricedSearchDto,
   QuoteBuilderDto,
   QuoteBuilderInput,
+  QuoteFormInput,
   QuotePreviewDto,
+  SearchQuoteItemsInput,
   type QuoteChoiceDto,
+  type Segment,
   type SizingKind,
 } from '@shakti/contracts';
-import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, isNull } from 'drizzle-orm';
-import { checkPermission } from '../../command/run-command';
+import type { RequestContext } from '@shakti/db';
+import { checkPermission, checkPerson } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { latestSizing } from '../crm/latest-sizing';
 import { parseQueryInput } from '../parse-input';
+import { listedChoices, matchingChoices, namedChoices } from './price-choices';
 import { buildQuote, livePriceList, loadQuoteLead, quoteTier } from './quote-facts';
 
 type BuilderContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -42,12 +46,78 @@ export async function loadQuoteBuilder(
 ): Promise<QuoteBuilderDto> {
   const input = parseQueryInput(QuoteBuilderInput, rawInput, 'sales.quote.builder');
   checkPermission(ctx.principal, 'sales.quote.create', 'own');
+  return formOf(ctx, input, now, async (priceListId) =>
+    (await listedChoices(ctx, priceListId, MAX_CHOICES, true)).slice(0, MAX_CHOICES),
+  );
+}
+
+/**
+ * The quote form a person fills in: `loadQuoteBuilder()` with the choices of the filled lines
+ * alone, since every other is searched for (`searchQuoteItems`).
+ */
+export async function loadQuoteForm(
+  ctx: BuilderContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<QuoteBuilderDto> {
+  const input = parseQueryInput(QuoteFormInput, rawInput, 'sales.quote.form');
+  checkPerson(ctx.principal, 'sales.quote.form');
+  checkPermission(ctx.principal, 'sales.quote.create', 'own');
+  return formOf(ctx, input, now, (priceListId) => namedChoices(ctx, priceListId, input));
+}
+
+/**
+ * The quote form's search: at most `PRICED_SEARCH_LIMIT` items and kits whose name or code holds the
+ * text, of those on sale with a price on the customer's list in use today, the closest first. Kits
+ * are left out of work a kit line is refused for (`quote_kit_tax_missing`). A customer with no list
+ * finds nothing; the form says why.
+ */
+export async function searchQuoteItems(
+  ctx: BuilderContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<PricedSearchDto> {
+  const input = parseQueryInput(SearchQuoteItemsInput, rawInput, 'sales.quote.items');
+  checkPerson(ctx.principal, 'sales.quote.items');
+  checkPermission(ctx.principal, 'sales.quote.create', 'own');
+  const { lead, priceListId } = await leadPricing(ctx, input, now);
+  const kitsOffered = kitsOfferedFor(lead.segment);
+  return PricedSearchDto.parse({
+    choices:
+      priceListId === null
+        ? []
+        : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, kitsOffered),
+    kitsOffered,
+  });
+}
+
+/** A kit has no rate of its own, so it is sold only where composite supply applies (PRICE-4). */
+const kitsOfferedFor = (segment: Segment) =>
+  WORKSHOP_DEFAULTS.tax.compositeSegments.includes(segment);
+
+/** The lead, its customer's tier and the list a quote would be priced from today. */
+async function leadPricing(
+  ctx: BuilderContext,
+  input: { entityId: number; opportunityId: string },
+  now: Date,
+) {
   const read = { ...ctx, now };
   const lead = await loadQuoteLead(read, input.entityId, input.opportunityId);
   const tier = await quoteTier(read, lead);
   const today = istCalendarDate(now);
   const priceListId =
     tier === null ? null : await livePriceList(read, tier.id, lead.entityId, today);
+  return { lead, tier, priceListId, today };
+}
+
+/** The form's facts, with the choices `choicesOn` takes from the customer's list. */
+async function formOf(
+  ctx: BuilderContext,
+  input: { entityId: number; opportunityId: string },
+  now: Date,
+  choicesOn: (priceListId: string) => Promise<QuoteChoiceDto[]>,
+): Promise<QuoteBuilderDto> {
+  const { lead, tier, priceListId, today } = await leadPricing(ctx, input, now);
   const kind = SIZED_KIND[lead.segment];
   const sizing = await latestSizing(ctx, {
     entityId: lead.entityId,
@@ -55,30 +125,7 @@ export async function loadQuoteBuilder(
     ...(kind === undefined ? {} : { kind }),
   });
 
-  const choices: QuoteChoiceDto[] = [];
-  if (priceListId !== null) {
-    const pli = schema.priceListItems;
-    const i = schema.items;
-    const k = schema.kits;
-    const items = await ctx.tx
-      .select({ id: i.id, sku: i.sku, name: i.name, unit: i.unit, price: pli.price })
-      .from(pli)
-      .innerJoin(i, eq(i.id, pli.itemId))
-      .where(and(eq(pli.priceListId, priceListId), eq(i.isActive, true), isNull(i.archivedAt)))
-      .orderBy(asc(i.name), asc(i.id))
-      .limit(MAX_CHOICES);
-    const kits = await ctx.tx
-      .select({ id: k.id, sku: k.sku, name: k.name, price: pli.price })
-      .from(pli)
-      .innerJoin(k, eq(k.id, pli.kitId))
-      .where(and(eq(pli.priceListId, priceListId), eq(k.isActive, true), isNull(k.archivedAt)))
-      .orderBy(asc(k.name), asc(k.id))
-      .limit(MAX_CHOICES);
-    for (const kit of kits) choices.push({ kind: 'kit', ...kit, unit: 'set' });
-    for (const item of items) {
-      choices.push({ kind: 'item', ...item, unit: ItemUnitSchema.parse(item.unit) });
-    }
-  }
+  const choices = priceListId === null ? [] : await choicesOn(priceListId);
 
   let summary: QuoteBuilderDto['sizing'] = null;
   if (sizing !== null) {
@@ -113,8 +160,8 @@ export async function loadQuoteBuilder(
     tierName: tier?.name ?? null,
     priceListId,
     sizing: summary,
-    worksContractOffered: WORKSHOP_DEFAULTS.tax.compositeSegments.includes(lead.segment),
-    choices: choices.slice(0, MAX_CHOICES),
+    worksContractOffered: kitsOfferedFor(lead.segment),
+    choices,
     today,
   });
 }

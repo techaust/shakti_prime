@@ -4,11 +4,12 @@
 // `EXPLO/`): 2,000 orders of accepted quotes and 18,000 orders of 200 dealers, each dealer with
 // terms and an outstanding entry. Then prints `EXPLAIN (ANALYZE, BUFFERS)` for `/orders`, its
 // status filter and number search, the ⌘K order search (RPT-03), Account 360's orders,
-// `/dealer-credit` and the confirmation's credit position,
+// `/dealer-credit` and the confirmation's credit position, and, with 1,600 orders still to send, the
+// views of `/orders` and their counts and what one opened order reads,
 // run under the policies as an Executive, a General Manager, a Lead Converter and Accounts, as the
 // screens run them. Everything it made is removed at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI; it lives under tests/ for the helpers.
-import { newId, type Principal } from '@shakti/contracts';
+import { ListOrderViewInput, newId, ORDER_VIEWS, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
@@ -23,6 +24,12 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { leadSoldSql } from '../../src/queries/crm/lead-sold';
 import { dealerCreditQuery } from '../../src/queries/sales/dealer-credit';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
+import {
+  orderHistoryQuery,
+  orderPaidQuery,
+  orderPapersQuery,
+} from '../../src/queries/sales/order-record';
+import { orderViewCountsQuery, orderViewQuery } from '../../src/queries/sales/order-views';
 
 const ENTITY = 2;
 const LEADS = 2000;
@@ -90,11 +97,66 @@ async function cleanUp(): Promise<void> {
       await tx`delete from dealer_outstanding where account_id in (${customers})`;
       await tx`alter table dealer_terms enable trigger dealer_terms_append_only`;
       await tx`alter table dealer_outstanding enable trigger dealer_outstanding_append_only`;
+      await tx`set local session_replication_role = replica`;
+      const orders = tx`select id from sales_orders where so_no like 'EXPLO/%'`;
+      await tx`delete from dispatches where sales_order_id in (${orders})`;
+      await tx`delete from customer_loans where sales_order_id in (${orders})`;
+      await tx`delete from payment_milestones where sales_order_id in (${orders})`;
+      await tx`delete from sales_order_lines where sales_order_id in (${orders})`;
       await tx`delete from sales_orders where so_no like 'EXPLO/%'`;
       await tx`delete from quotes where quote_no like 'EXPLO/%'`;
       await tx`delete from opportunities where account_id in (${customers})`;
       await tx`delete from account_entities where account_id in (${customers})`;
       await tx`delete from accounts where name like 'EXPLO %'`;
+    }),
+  );
+}
+
+/** How many confirmed orders still have goods to send, for the views; the rest are closed. */
+const SENDING = 1600;
+
+/**
+ * What the views of `/orders` read beside the orders: three lines each, and for the orders still to
+ * send a payment before dispatch (open in one of five), a loan (one of eight, half of them not
+ * sanctioned), stock short in one of ten and a dispatch ready in one of ten.
+ */
+async function fillForViews(by: string): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update sales_orders set state = 'closed'
+                where so_no like 'EXPLO/%' and state = 'confirmed'
+                  and id not in (select id from sales_orders where so_no like 'EXPLO/%' and state = 'confirmed'
+                                  order by right(so_no, 2), id limit ${SENDING})`;
+      await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku, description,
+                 unit, qty, unit_price, taxable_value, cgst, sgst, igst, tax_rate_id, tax_rate_pct, line_total, qty_backordered)
+               select app.uuid_v7(), so.entity_id, so.id, g, app.uuid_v7(), 'SKU', 'EXPLO line ' || g, 'nos', 2,
+                      0, 0, 0, 0, 0, app.uuid_v7(), 0, 0,
+                      case when g = 1 and so.state = 'confirmed' and so.rn % 10 = 0 then 1 else 0 end
+                 from (select *, row_number() over (order by id) as rn from sales_orders where so_no like 'EXPLO/%') so,
+                      generate_series(1, 3) g`;
+      const sending = tx`(select *, row_number() over (order by id) as rn from sales_orders
+                           where so_no like 'EXPLO/%' and state = 'confirmed') so`;
+      await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount, paid_amount,
+                 due_rule, state, created_by)
+               select app.uuid_v7(), so.entity_id, so.id, 1, 'before', 'Before dispatch', 100,
+                      case when so.rn % 5 = 0 then 0 else 100 end, 'before_dispatch',
+                      case when so.rn % 5 = 0 then 'pending' else 'paid' end, ${by} from ${sending}`;
+      await tx`insert into customer_loans (id, entity_id, account_id, sales_order_id, lender_name, amount, state,
+                 gates_json, sanctioned_amount, sanctioned_at, created_by)
+               select app.uuid_v7(), so.entity_id, so.account_id, so.id, 'EXPLO lender', 100,
+                      case when so.rn % 16 = 0 then 'applied' else 'sanctioned' end, '{"dispatch": "sanctioned"}',
+                      case when so.rn % 16 = 0 then null else 100 end, case when so.rn % 16 = 0 then null else now() end,
+                      ${by} from ${sending} where so.rn % 8 = 0`;
+      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state,
+                 consignment_value, created_by)
+               select app.uuid_v7(), so.entity_id, 800000 + so.rn, 'delivery', so.id, app.uuid_v7(), 'ready', 100, ${by}
+                 from ${sending} where so.rn % 10 = 3`;
+      await tx`analyze sales_orders`;
+      await tx`analyze sales_order_lines`;
+      await tx`analyze payment_milestones`;
+      await tx`analyze customer_loans`;
+      await tx`analyze dispatches`;
     }),
   );
 }
@@ -256,6 +318,51 @@ async function main(): Promise<void> {
     accounts,
     `select * from app.dealer_credit_position(${String(ENTITY)}::smallint, '${dealer?.id ?? ''}'::uuid, null)`,
   );
+  await fillForViews(exec.id);
+  for (const [who, principal, entityIds] of [
+    ['Executive', exec, [1, 2, 3, 4]],
+    ['Sales Team Lead', lead, [ENTITY]],
+    ['Lead Converter', lc, [ENTITY]],
+  ] as const) {
+    const scoped = (ctx: RequestContext) => ({ ...ctx, entityIds: [...entityIds] });
+    for (const view of ORDER_VIEWS) {
+      await explain(`/orders?view=${view}, ${who}`, principal, (ctx) =>
+        orderViewQuery(scoped(ctx), ListOrderViewInput.parse({ view }), null),
+      );
+    }
+    await explain(`/orders?show=held, ${who}`, principal, (ctx) =>
+      orderViewQuery(scoped(ctx), ListOrderViewInput.parse({ heldForCredit: true }), null),
+    );
+    const found = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from accounts where name like 'EXPLO customer %' order by id limit 200`,
+    );
+    await explain(`/orders?view=all, 200 customers found, ${who}`, principal, (ctx) =>
+      orderViewQuery(scoped(ctx), ListOrderViewInput.parse({ view: 'all' }), {
+        accounts: found.map((f) => f.id),
+        numbers: [],
+      }),
+    );
+    await explainSql(`the counts of the four views, ${who}`, principal, (ctx) =>
+      orderViewCountsQuery(scoped(ctx), ListOrderViewInput.parse({}), null),
+    );
+  }
+  // One order opened: its History, what is paid and its Papers.
+  const [sent] = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select d.sales_order_id as id from dispatches d join sales_orders so on so.id = d.sales_order_id
+       where so.so_no like 'EXPLO/L/%' limit 1`,
+  );
+  const opened = { entityId: ENTITY, orderId: sent?.id ?? '' };
+  for (const [who, principal] of [
+    ['Executive', exec],
+    ['Accounts', accounts],
+    ['Lead Converter', lc],
+  ] as const) {
+    await explainSql(`an order's history, ${who}`, principal, () => orderHistoryQuery(opened));
+    await explainSql(`an order's paid sum, ${who}`, principal, () => orderPaidQuery(opened));
+    await explainSql(`an order's papers, ${who}`, principal, () => orderPapersQuery(opened));
+  }
   await cleanUp();
   await asMigrator((m) => m`update price_lists set archived_at = now() where id = ${list}`);
 }

@@ -678,7 +678,16 @@ export {
   listQuotesAcross,
   searchQuotes,
 } from './queries/sales/list-quotes';
-export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export { readOrderHistory, readOrderPaid, readOrderPapers } from './queries/sales/order-record';
+export { listOrderView } from './queries/sales/order-views';
+export { listQuoteLeads } from './queries/sales/quote-leads';
+export { listQuoteView } from './queries/sales/quote-views';
+export {
+  loadQuoteBuilder,
+  loadQuoteForm,
+  previewQuote,
+  searchQuoteItems,
+} from './queries/sales/quote-builder';
 export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
@@ -689,7 +698,13 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
-export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
+export {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from './queries/sales/order-facts';
+export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,
   dealerCreditQuery,
