@@ -40,12 +40,18 @@ import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/documen
 import { projectHref } from '../../screens/projects';
 import { quoteSuggestionHref } from '../../screens/quotes';
 import { DateTime, momentValues } from '../date-time';
+import type { DecisionQuestion } from '../screens/decision-dialog';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** The edit dialog loads when first opened, so the list itself stays light. */
 const EditSuggestionDialog = dynamic(() =>
   import('./edit-suggestion-dialog').then((m) => m.EditSuggestionDialog),
+);
+
+/** The question a deciding key asks loads when a key first asks it. */
+const DecisionDialog = dynamic(() =>
+  import('../screens/decision-dialog').then((m) => m.DecisionDialog),
 );
 
 /** AG1: a suggested quote's panel reads its figures when the card renders, so it loads with it. */
@@ -88,11 +94,38 @@ const actYourself = (item: InboxItemDto): boolean =>
 const fits = (item: InboxItemDto, decision: Decision): boolean =>
   actYourself(item) === (decision === 'dismiss');
 
+/** Whom or what a suggestion is for, in one line: its project, or its customer. */
+function useSubjectLine(): (item: InboxItemDto) => string {
+  const t = useTranslations('agents');
+  return (item) => {
+    if (item.subjectType === 'project') {
+      return item.project === null
+        ? t('inbox.forUnknownProject')
+        : t('inbox.forProject', { project: item.project.projectNo });
+    }
+    return item.subjectName === null
+      ? t('inbox.forUnknown')
+      : t('inbox.forCustomer', { customer: item.subjectName });
+  };
+}
+
+/** Routed work's heading: a qualified lead names the lead, an enquiry names the customer. */
+function useRoutedTitle(): (item: InboxItemDto) => string {
+  const t = useTranslations('agents');
+  return (item) =>
+    item.subjectName === null
+      ? t('inbox.routedUnknown')
+      : t(item.subjectType === 'opportunity' ? 'inbox.handoverFor' : 'inbox.routedFor', {
+          customer: item.subjectName,
+        });
+}
+
 /**
  * The Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1): the caller's open suggestions, newest first.
  * Keyboard first: J and K (or the arrow keys) move between suggestions; on one that needs approval
- * A approves, E opens Edit and R rejects; on one for the person to act on themselves (Suggest) O
- * opens the customer and D dismisses it. A decision runs as the caller, then the suggestion leaves
+ * A asks to approve, E opens Edit and R asks to reject; on one for the person to act on themselves
+ * (Suggest) O opens the customer and D asks to dismiss it. A key never decides: it opens the question,
+ * which a second press answers (WCAG 2.2, 2.1.4), while a card's own button decides at once. A decision runs as the caller, then the suggestion leaves
  * the list and the count in the top bar is read again. Each card keeps its own idempotency keys.
  */
 export function InboxScreen({
@@ -109,12 +142,15 @@ export function InboxScreen({
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [active, setActive] = useState(0);
   const [editing, setEditing] = useState<InboxItemDto | undefined>();
+  const [asking, setAsking] = useState<{ item: InboxItemDto; decision: Decision } | undefined>();
   const more = useQuery<InboxPageDto>();
   const cards = useFocusTargets<string>();
   const editButtons = useFocusTargets<string>();
   const decisions = useRef(new Map<string, (decision: Decision) => void>());
   const heading = useRef<HTMLHeadingElement>(null);
   const severalCompanies = Object.keys(companies).length > 1;
+  const subjectLine = useSubjectLine();
+  const routedTitle = useRoutedTitle();
 
   function focusAt(index: number) {
     const item = items[index];
@@ -138,6 +174,26 @@ export function InboxScreen({
     });
   }
 
+  /** What a deciding key asks: the decision, on which suggestion and for whom. */
+  function questionOf(item: InboxItemDto, decision: Decision): DecisionQuestion {
+    if (item.kind === 'routed_work') {
+      return {
+        title: t('inbox.ask.doneTitle'),
+        intro: t('inbox.ask.doneIntro', { work: routedTitle(item) }),
+        confirm: t('inbox.routedComplete'),
+      };
+    }
+    const action = actionTypeName(item.actionType);
+    const suggestion = `${
+      action === undefined ? t('outcome.proposed') : t(`actionTypes.${action}`)
+    }. ${subjectLine(item)}`;
+    return {
+      title: t(`inbox.ask.${decision}Title`),
+      intro: t(`inbox.ask.${decision}Intro`, { suggestion }),
+      confirm: t(`inbox.${decision}`),
+    };
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLUListElement>) {
     if (typing(event.target)) return;
     const action = inboxKeyAction(event);
@@ -154,7 +210,7 @@ export function InboxScreen({
       // AG2: an Orchestrator suggestion opens its project.
       if (item.project !== null) router.push(projectHref(item.entityId, item.project.projectId));
       else if (item.accountId !== null) router.push(customerHref(item.accountId, item.entityId));
-    } else if (fits(item, action)) decisions.current.get(item.id)?.(action);
+    } else if (fits(item, action)) setAsking({ item, decision: action });
   }
 
   return (
@@ -229,6 +285,19 @@ export function InboxScreen({
         </Button>
       )}
       <FailureMessage failure={more.failure} />
+      {asking === undefined ? null : (
+        <DecisionDialog
+          question={questionOf(asking.item, asking.decision)}
+          returnFocusTo={() => [cards.get(asking.item.id), heading.current]}
+          onConfirm={() => {
+            setAsking(undefined);
+            decisions.current.get(asking.item.id)?.(asking.decision);
+          }}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+        />
+      )}
       {editing === undefined ? null : (
         <EditSuggestionDialog
           item={editing}
@@ -293,6 +362,7 @@ export function InboxCard({
   const titleId = `inbox-item-${item.id}`;
   const yourself = actYourself(item);
   const quote = suggestedQuote(item);
+  const subjectLine = useSubjectLine();
 
   function run(decision: Decision) {
     if (pending || !fits(item, decision)) return;
@@ -363,15 +433,7 @@ export function InboxCard({
         </div>
       )}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span>
-          {item.subjectType === 'project'
-            ? project === null
-              ? t('inbox.forUnknownProject')
-              : t('inbox.forProject', { project: project.projectNo })
-            : item.subjectName === null
-              ? t('inbox.forUnknown')
-              : t('inbox.forCustomer', { customer: item.subjectName })}
-        </span>
+        <span>{subjectLine(item)}</span>
         {yourself ? null : openCustomer}
       </p>
       {quote ? <QuoteSuggestionPanel item={item} /> : null}
@@ -400,6 +462,15 @@ export function InboxCard({
           );
         })}
         {project === null ? null : <ProjectFacts project={project} />}
+        {/* The customer's own words, shown as text and never as markup. */}
+        {item.answers === null ? null : (
+          <div className="contents">
+            <dt className="text-text-muted">{t('inbox.answers')}</dt>
+            <dd className="break-words whitespace-pre-line">
+              {item.answers.body ?? t('inbox.answersFile')}
+            </dd>
+          </div>
+        )}
         {item.fields.map((field) => {
           const name = agentFieldName(field.name);
           return (
@@ -579,6 +650,7 @@ export function RoutedCard({
   const t = useTranslations('agents');
   const segments = useTranslations('activity.values.segment');
   const complete = useCommand(completeRoutedWork);
+  const routedTitle = useRoutedTitle();
   const titleId = `inbox-item-${item.id}`;
 
   function run(decision: Decision) {
@@ -605,16 +677,11 @@ export function RoutedCard({
       className="border-border bg-surface focus-visible:outline-focus flex flex-col gap-3 rounded-lg border p-4 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <div className="flex flex-col gap-1">
-        {/* A qualified lead no Lead Converter could take names the lead; an enquiry names the customer. */}
         <p className="text-text-muted text-sm">
           {item.subjectType === 'opportunity' ? t('inbox.handoverFrom') : t('inbox.routedFrom')}
         </p>
         <h3 id={titleId} className="text-h3">
-          {item.subjectName === null
-            ? t('inbox.routedUnknown')
-            : t(item.subjectType === 'opportunity' ? 'inbox.handoverFor' : 'inbox.routedFor', {
-                customer: item.subjectName,
-              })}
+          {routedTitle(item)}
         </h3>
       </div>
       {segment === undefined && item.note === null ? null : (

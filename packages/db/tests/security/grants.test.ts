@@ -753,6 +753,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // F3: the deliveries of the caller's own jobs, with what was issued on each.
       'app.job_dispatches(uuid[])',
       // Q1: what a sheet of QR labels prints, read by the render worker.
+      // Where a published vault file of the whole group is kept, signed as its page opens it.
+      'app.knowledge_group_upload(uuid)',
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
       // A quote's or an order's availability per line, status only without inventory.stock.read

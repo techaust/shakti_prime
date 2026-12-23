@@ -3,8 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { openFile } from '../../../../../actions/files';
-import { getKnowledgeFile } from '../../../../../actions/knowledge';
+import { getKnowledgeFile, playKnowledgeRecording } from '../../../../../actions/knowledge';
 import { KnowledgeFileScreen } from '../../../../../components/knowledge/knowledge-file-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
@@ -51,7 +50,7 @@ export default async function KnowledgeFilePage({
   }
   const vault = file.data;
   // A recording is played from its checked upload; one the store cannot sign shows a sentence.
-  const played = vault.sourceType === 'audio' ? await openFile(vault.fileId) : undefined;
+  const played = vault.sourceType === 'audio' ? await playKnowledgeRecording(vault.id) : undefined;
   const names = companyNames(access);
   return (
     <Page title={vault.title} width="detail" actions={back}>

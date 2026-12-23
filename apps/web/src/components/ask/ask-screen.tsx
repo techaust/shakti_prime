@@ -20,6 +20,7 @@ import {
 import {
   answerFigures,
   answerParts,
+  askHref,
   citationNumbers,
   sourceHref,
   type AnswerPart,
@@ -38,28 +39,53 @@ interface Open {
   sources: Map<string, AskSourceLabelDto>;
 }
 
+/** A conversation as it was read. */
+const opened = (detail: AskConversationDetailDto): Open => ({
+  conversation: detail.conversation,
+  messages: detail.messages,
+  sources: byId(detail.sources),
+});
+
+/**
+ * Keeps the open conversation in the page's address, so Back from a source, a refresh or a saved
+ * link returns to it. The address is replaced, not added to: Back leaves Ask, as it did.
+ */
+function keepInAddress(conversationId: string | undefined): void {
+  window.history.replaceState(null, '', askHref(conversationId));
+}
+
 const byId = (sources: readonly AskSourceLabelDto[]) => new Map(sources.map((s) => [s.id, s]));
 
 /**
  * `/ask` (docs/03-roadmap-appendix/phase2.md §6.5): the person's conversations, the one open, and
  * the question box. A question goes to `POST /api/v1/ask`, whose lines name each lookup as it
- * runs and end with the answer once the grounding filter has passed it.
+ * runs and end with the answer once the grounding filter has passed it. The address names the open
+ * conversation.
  */
 export function AskScreen({
   initial,
+  initialOpen,
+  initialFailure,
   companyNames,
 }: {
   initial: AskConversationPageDto;
+  /** The conversation the address names, as the server read it for this person. */
+  initialOpen?: AskConversationDetailDto | undefined;
+  /** Why the conversation the address names could not be opened. */
+  initialFailure?: CommandFailure | undefined;
   companyNames: Readonly<Record<number, string>>;
 }) {
   const t = useTranslations('ask');
   const [conversations, setConversations] = useState(initial.conversations);
   const [cursor, setCursor] = useState(initial.nextCursor);
-  const [open, setOpen] = useState<Open | undefined>();
+  const [open, setOpen] = useState<Open | undefined>(
+    initialOpen === undefined ? undefined : opened(initialOpen),
+  );
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [lookups, setLookups] = useState<AskLookup[]>([]);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
+  const [notOpened, setNotOpened] = useState(initialFailure);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState('');
   const read = useQuery<AskConversationDetailDto>();
@@ -77,14 +103,12 @@ export function AskScreen({
     setNotice('');
     setConfirming(false);
     setFailure(undefined);
+    setNotOpened(undefined);
     read.load(
       () => readAskConversation({ conversationId: conversation.id }),
       (detail) => {
-        setOpen({
-          conversation: detail.conversation,
-          messages: detail.messages,
-          sources: byId(detail.sources),
-        });
+        setOpen(opened(detail));
+        keepInAddress(detail.conversation.id);
         box.current?.focus();
       },
     );
@@ -92,8 +116,10 @@ export function AskScreen({
 
   function startNew() {
     setOpen(undefined);
+    keepInAddress(undefined);
     setConfirming(false);
     setFailure(undefined);
+    setNotOpened(undefined);
     setNotice('');
     box.current?.focus();
   }
@@ -107,6 +133,7 @@ export function AskScreen({
       sources: new Map([...(current?.sources ?? []), ...byId(event.sources)]),
     }));
     setConversations((all) => [conversation, ...all.filter((c) => c.id !== conversation.id)]);
+    keepInAddress(conversation.id);
     setQuestion('');
   }
 
@@ -117,6 +144,7 @@ export function AskScreen({
     setAsking(true);
     setLookups([]);
     setFailure(undefined);
+    setNotOpened(undefined);
     setNotice('');
     try {
       const response = await fetch('/api/v1/ask', {
@@ -169,6 +197,7 @@ export function AskScreen({
     remove.run({ conversationId: id }, () => {
       setConversations((all) => all.filter((c) => c.id !== id));
       setOpen(undefined);
+      keepInAddress(undefined);
       setConfirming(false);
       setNotice(t('delete.done'));
     });
@@ -281,7 +310,7 @@ export function AskScreen({
         <p role="status" className="text-text-muted text-sm empty:hidden">
           {notice}
         </p>
-        <FailureMessage failure={read.failure ?? remove.failure} />
+        <FailureMessage failure={notOpened ?? read.failure ?? remove.failure} />
 
         {open === undefined ? null : (
           <ol className="flex flex-col gap-6">
@@ -342,7 +371,7 @@ function Turn({
   const cited = [...numbers.keys()];
   return (
     <article className="flex flex-col gap-3">
-      <div className="bg-surface-muted self-end rounded-md px-4 py-2">
+      <div className="bg-surface-2 self-end rounded-md px-4 py-2">
         <p className="sr-only">{t('answer.you')}</p>
         <p className="break-words whitespace-pre-line">{message.question}</p>
       </div>
@@ -369,7 +398,7 @@ function Turn({
                 return (
                   <li
                     key={f.value}
-                    className="border-border bg-surface-muted flex min-w-32 flex-col rounded-md border px-3 py-2"
+                    className="border-border bg-surface-2 flex min-w-32 flex-col rounded-md border px-3 py-2"
                   >
                     <span className="text-lg font-semibold tabular-nums">{f.value}</span>
                     {source?.label === undefined || source.label === null ? null : (

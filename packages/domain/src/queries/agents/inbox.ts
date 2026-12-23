@@ -1,11 +1,13 @@
 import {
   AgentRoleKeySchema,
+  CONCIERGE_ACTION_TYPES,
   DomainError,
   hasGrant,
   IdSchema,
   INBOX_COUNT_LIMIT,
   InboxItemDto,
   ListInboxInput,
+  type InboxAnsweredMessageDto,
   type InboxCountDto,
   type InboxPageDto,
 } from '@shakti/contracts';
@@ -171,6 +173,12 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         input: proposed,
       })),
   );
+  const answered = await answeredMessages(
+    ctx,
+    typed
+      .filter(({ row }) => row.actionType === CONCIERGE_ACTION_TYPES.reply)
+      .map(({ row, proposed }) => ({ item: row.item, threadId: proposed.threadId })),
+  );
   return {
     items: typed.map(({ row: r, type, proposed }) => {
       return InboxItemDto.parse({
@@ -187,6 +195,7 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         assigneeId: r.item.assigneeId,
         refusalReason: r.refusalReason,
         project: projects.get(r.item.id) ?? null,
+        answers: answered.get(r.item.id) ?? null,
         summary: type === undefined ? [] : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),
@@ -201,6 +210,40 @@ export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageD
         ? encodeCursor({ t: last.createdText, id: last.item.id })
         : null,
   };
+}
+
+/**
+ * The customer's message each drafted reply of a page answers, by item: the newest inbound one on
+ * its chat when the draft was filed, as `replyLaterals()` finds it for the reports. Read under the
+ * caller's own policies, so a chat they may not read shows none; by the chat's
+ * `(thread_id, created_at)` index, one row a draft.
+ */
+async function answeredMessages(
+  ctx: Ctx,
+  drafts: readonly { item: { id: string; entityId: number }; threadId: unknown }[],
+): Promise<Map<string, InboxAnsweredMessageDto>> {
+  const wanted = drafts.flatMap(({ item, threadId }) => {
+    const thread = IdSchema.safeParse(threadId);
+    return thread.success ? [{ item: item.id, entity: item.entityId, thread: thread.data }] : [];
+  });
+  if (wanted.length === 0) return new Map();
+  const rows = (await ctx.tx.execute(sql`
+    select w.item, asked.body_masked as body, asked.created_at as sent_at
+      from jsonb_to_recordset(${JSON.stringify(wanted)}::jsonb)
+             as w(item uuid, entity smallint, thread uuid)
+      join inbox_items i on i.id = w.item
+      cross join lateral (
+        select m.body_masked, m.created_at from whatsapp_messages m
+         where m.thread_id = w.thread and m.entity_id = w.entity
+           and m.direction = 'inbound' and m.created_at <= i.created_at
+         order by m.created_at desc, m.id desc limit 1) asked`)) as unknown as {
+    item: string;
+    body: string | null;
+    sent_at: Date | string;
+  }[];
+  return new Map(
+    rows.map((r) => [r.item, { body: r.body, sentAt: new Date(r.sent_at).toISOString() }]),
+  );
 }
 
 /** The labels of the WhatsApp templates a page of suggestions names, by `templateLabelKey()`. */

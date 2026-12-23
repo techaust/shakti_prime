@@ -6885,7 +6885,7 @@
       "intro": "Suggestions from the agents and enquiries passed to you, waiting for you. Nothing changes until you act on one.",
       "caption": "Suggestions waiting for a decision",
       "empty": "Nothing is waiting for you.",
-      "keys": "Keys: J and K move between suggestions. A approves, E opens Edit and R rejects a suggestion that needs approval. O opens the customer and D dismisses a suggestion for you to act on yourself or marks an enquiry passed to you as done.",
+      "keys": "Keys: J and K move between suggestions. On a suggestion that needs approval, A approves, E opens Edit and R rejects. On one for you to act on yourself, O opens the customer and D dismisses it. On an enquiry passed to you, D marks it as done. A, R and D ask you first.",
       "actYourself": "For you to act on yourself. Nothing is carried out from here.",
       "summary": {
         "assigneeId": "Task for",
@@ -6919,6 +6919,19 @@
       "noValue": "Not set",
       "dueHelper": "Date and time in India.",
       "titleHelper": "Up to {max} characters. Leave it empty for no note.",
+      "bodyHelper": "The customer gets these words on WhatsApp. Up to {max} characters.",
+      "answers": "Customer wrote",
+      "answersFile": "A picture or file",
+      "ask": {
+        "approveTitle": "Approve this suggestion?",
+        "approveIntro": "{suggestion}. It is carried out as soon as you approve.",
+        "rejectTitle": "Reject this suggestion?",
+        "rejectIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
+        "dismissTitle": "Dismiss this suggestion?",
+        "dismissIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
+        "doneTitle": "Mark this as done?",
+        "doneIntro": "{work}. It leaves your inbox."
+      },
       "routedFrom": "Enquiry passed to you",
       "routedFor": "{customer} asked again",
       "routedUnknown": "A customer you look after asked again",
@@ -8273,7 +8286,7 @@
     "review": {
       "heading": "Review",
       "nothingChosen": "Choose a rule to review it.",
-      "keys": "Keys: J for the next rule, K for the one before, A to approve.",
+      "keys": "Keys: J for the next rule, K for the one before, A to approve. A asks you first.",
       "source": "Where it comes from",
       "sourceFile": "From the Knowledge Vault file {title}",
       "sourceGone": "This part of the file is no longer in the Knowledge Vault.",
@@ -8320,6 +8333,10 @@
       "everyCompany": "Every company",
       "save": "Save",
       "cancel": "Cancel"
+    },
+    "approveDialog": {
+      "title": "Approve this rule?",
+      "intro": "Staff and the assistants follow {title} as soon as you approve."
     },
     "retireDialog": {
       "title": "Retire this rule",

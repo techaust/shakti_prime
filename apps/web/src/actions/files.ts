@@ -22,7 +22,7 @@ import {
 import { countRequest } from '../auth/request-cap';
 import { defaultAuthDeps } from '../auth/deps';
 import { FILE_ROUTE_CAP } from '../files/routes';
-import { completeUploadFor, presignUpload, signedAddress } from '../files/uploads';
+import { completeUploadFor, presignUpload, signUpload } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -117,13 +117,17 @@ export async function openFile(
       name: 'openFile',
     });
     // A customer document opens only through its document (`documents.document.view`), so the opening of
-    // an identity or bank paper is audited (J3, DATABASE §4.3); a vault file only through
-    // `openKnowledgeFile`, which audits every opening, but for the player of a recording.
-    const played = file?.contentType === 'audio/wav' && !download;
-    if (file?.purpose === 'customer_document' || (file?.purpose === 'knowledge' && !played)) {
-      throw new DomainError('not_found', 'file not opened here', { reason: 'file_missing' });
+    // an identity or bank paper is audited (J3, DATABASE §4.3), and a vault file only through its
+    // page's actions (`openKnowledgeFile`, `playKnowledgeRecording`), which keep the vault's rules.
+    if (
+      file?.status !== 'ready' ||
+      file.deletedAt !== null ||
+      file.purpose === 'customer_document' ||
+      file.purpose === 'knowledge'
+    ) {
+      throw new DomainError('not_found', 'file not visible', { reason: 'file_missing' });
     }
-    return signedAddress(file, download);
+    return signUpload(file, download);
   });
 }
 

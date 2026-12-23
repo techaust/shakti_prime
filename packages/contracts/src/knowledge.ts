@@ -99,10 +99,8 @@ export type KnowledgeFileRefInput = z.input<typeof KnowledgeFileRefInput>;
 export const ViewKnowledgeFileInput = z.object({ knowledgeFileId: IdSchema }).strict();
 export type ViewKnowledgeFileInput = z.infer<typeof ViewKnowledgeFileInput>;
 
-/** The upload behind an opened vault file, for the server to sign its address. */
-export const KnowledgeFileViewDto = z
-  .object({ knowledgeFileId: IdSchema, fileId: IdSchema })
-  .strict();
+/** The vault file whose opening was recorded; the server then signs its upload's address. */
+export const KnowledgeFileViewDto = z.object({ knowledgeFileId: IdSchema }).strict();
 export type KnowledgeFileViewDto = z.infer<typeof KnowledgeFileViewDto>;
 
 /** One chunk the index job read and embedded, in the order it stands in the file. */

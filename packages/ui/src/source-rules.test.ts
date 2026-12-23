@@ -2,9 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { tokenBypasses } from './class-rules';
+import { tokenBypasses, tokenNames, unknownTokenClasses } from './class-rules';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const tokens = tokenNames(readFileSync(join(here, '../../tokens/src/tailwind.css'), 'utf8'));
 const sources = readdirSync(here)
   .filter((name) => /\.(tsx?|css)$/.test(name) && !name.includes('.test.'))
   .map((name) => ({ name, text: readFileSync(join(here, name), 'utf8') }));
@@ -85,6 +86,12 @@ describe('component source rules', () => {
         (value) => !EXCEPTIONS.some((e) => e.name === name && e.value === value),
       );
       expect({ name, found }).toEqual({ name, found: [] });
+    }
+  });
+
+  it('names no colour or type class a token does not make, which Tailwind drops without a word', () => {
+    for (const { name, text } of sources) {
+      expect({ name, found: unknownTokenClasses(text, tokens) }).toEqual({ name, found: [] });
     }
   });
 

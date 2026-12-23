@@ -1094,6 +1094,11 @@ export {
   reindexKnowledgeFile,
 } from './commands/knowledge/files';
 export { viewKnowledgeFile } from './commands/knowledge/view-file';
+export {
+  openVaultFile,
+  type OpenVaultFile,
+  type UploadPlace,
+} from './queries/knowledge/vault-upload';
 export { recordKnowledgeIndex } from './commands/knowledge/record-index';
 export {
   correctKnowledgeTranscript,
@@ -1126,7 +1131,7 @@ export type {
   IndexKnowledgeOutcome,
   RecordingTranscriber,
 } from './knowledge/index-file';
-export { knowledgeQueryVector } from './knowledge/search';
+export { KNOWLEDGE_FARTHEST_MATCH, knowledgeQueryVector } from './knowledge/search';
 export {
   bumpPlaybookVersion,
   PLAYBOOK_VERSION_KEY,

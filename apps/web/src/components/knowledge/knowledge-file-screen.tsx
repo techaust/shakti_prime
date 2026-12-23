@@ -4,10 +4,10 @@ import type { KnowledgeFileDetailDto } from '@shakti/contracts';
 import { Button, Field, StatusBadge, Textarea, type StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import { openFile } from '../../actions/files';
 import {
   correctKnowledgeTranscript,
   openKnowledgeFile,
+  playKnowledgeRecording,
   recheckKnowledgeFile,
 } from '../../actions/knowledge';
 import { useOpenFile } from '../files/use-open-file';
@@ -75,12 +75,11 @@ export function KnowledgeFileScreen({
   const read = useQuery<KnowledgeFileDetailDto>();
   const reload = read.load;
   const waiting = file.state === 'waiting';
-  // As `knowledge.file.view` answers: a recording is played below, an upload its checks refused
-  // does not open, and an archived file opens only for who may add files.
+  // As the server answers (`openVaultFile()`): an archived file's contents, a recording's player and
+  // transcript included, are only for who may add files; an upload its checks refused does not open.
+  const readable = file.state !== 'archived' || canCorrect;
   const opens =
-    file.sourceType !== 'audio' &&
-    file.errorReason !== 'knowledge_file_rejected' &&
-    (file.state !== 'archived' || canCorrect);
+    readable && file.sourceType !== 'audio' && file.errorReason !== 'knowledge_file_rejected';
 
   // The player's address lapses after 15 minutes: it is signed again when the player fails on it,
   // or when the page reads the file and the address is getting old, and resumes where it was. A
@@ -100,10 +99,10 @@ export function KnowledgeFileScreen({
     if (Date.now() - signedAt.current < RESIGN_MIN_MS) return;
     signedAt.current = Date.now();
     resumeAt.current = player.current?.currentTime;
-    void settle(() => openFile(file.fileId)).then((result) => {
+    void settle(() => playKnowledgeRecording(file.id)).then((result) => {
       if (result.ok) setPlayUrl(result.data.url);
     });
-  }, [file.fileId]);
+  }, [file.id]);
 
   const onPlayerError = useCallback(() => {
     if (signedAgainForFailure.current || Date.now() - signedAt.current < RESIGN_MIN_MS) {
@@ -167,7 +166,7 @@ export function KnowledgeFileScreen({
         {opens ? <VaultFileOpener file={file} /> : null}
         <FailureMessage failure={read.failure} />
       </section>
-      {file.sourceType === 'audio' ? (
+      {file.sourceType === 'audio' && readable ? (
         <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <section
             aria-labelledby="knowledge-file-recording"

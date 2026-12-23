@@ -15,7 +15,7 @@ import {
   getStoredFile,
   type ExecuteOptions,
   type FileStore,
-  type StoredFile,
+  type UploadPlace,
 } from '@shakti/domain';
 import { fileStore } from './store';
 
@@ -36,23 +36,16 @@ export function requireFileStore(store: FileStore | undefined = fileStore()): Fi
 }
 
 /**
- * A short-lived address for a checked file the caller read: shown in the browser, or saved with
- * `download`. A file not through its checks, or whose bytes are gone, has none, and neither has one
- * kept in another store than this runtime's.
+ * A short-lived address of a checked upload: shown in the browser, or saved with `download`. Bytes
+ * kept in another store than this runtime's have none.
  */
-export async function signedAddress(
-  file: StoredFile | undefined,
-  download: boolean,
-): Promise<{ url: string }> {
-  if (file?.status !== 'ready' || file.deletedAt !== null) {
-    throw new DomainError('not_found', 'file not visible', { reason: 'file_missing' });
-  }
+export async function signUpload(upload: UploadPlace, download: boolean): Promise<{ url: string }> {
   const store = requireFileStore();
-  if (store.bucket !== file.bucket) {
+  if (store.bucket !== upload.bucket) {
     throw new DomainError('not_found', 'file kept in another store', { reason: 'file_missing' });
   }
-  const get = await store.presignGet(file.key, {
-    filename: file.name,
+  const get = await store.presignGet(upload.key, {
+    filename: upload.name,
     disposition: download ? 'attachment' : 'inline',
   });
   return { url: get.url };

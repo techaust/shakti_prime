@@ -5,6 +5,7 @@ import {
   CorrectKnowledgeTranscriptInput,
   DomainError,
   IdSchema,
+  KNOWLEDGE_SEARCH_LIMIT,
   KnowledgeFileRefInput,
   ListKnowledgeFilesInput,
   SearchKnowledgeInput,
@@ -23,17 +24,18 @@ import {
   executeCommand,
   executeQuery,
   getKnowledgeFile as getKnowledgeFileQuery,
+  KNOWLEDGE_FARTHEST_MATCH,
   knowledgeQueryVector,
   listKnowledgeFiles as listKnowledgeFilesQuery,
   reindexKnowledgeFile as reindexKnowledgeFileCommand,
   searchKnowledge as searchKnowledgeQuery,
-  getStoredFile,
+  openVaultFile,
   viewKnowledgeFile,
 } from '@shakti/domain';
 import { countRequest, type CapRule } from '../auth/request-cap';
 import { defaultAuthDeps } from '../auth/deps';
 import { aiProvider } from '../integrations/ai';
-import { signedAddress } from '../files/uploads';
+import { signUpload } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
 
@@ -107,17 +109,39 @@ export async function openKnowledgeFile(
     const download = rawDownload === true;
     const meta = await requestMeta();
     const scope = { requestId: meta.requestId };
-    const view = await executeCommand(
+    await executeCommand(principal, scope, viewKnowledgeFile, input, commandOptions(meta));
+    const file = await executeQuery(
       principal,
       scope,
-      viewKnowledgeFile,
-      input,
-      commandOptions(meta),
+      (ctx) => openVaultFile(ctx, input.knowledgeFileId),
+      { name: 'openKnowledgeFile' },
     );
-    const file = await executeQuery(principal, scope, (ctx) => getStoredFile(ctx, view.fileId), {
-      name: 'openKnowledgeFile',
-    });
-    return signedAddress(file, download);
+    return signUpload(file.upload, download);
+  });
+}
+
+/**
+ * The address the player of a vault recording plays, for whoever may open the recording
+ * (`openVaultFile()`). Not an opening on the Activity log: the page asks for it as it is shown and
+ * again when the address lapses.
+ */
+export async function playKnowledgeRecording(
+  rawId: unknown,
+): Promise<ActionResult<{ url: string }>> {
+  return toResult('playKnowledgeRecording', async () => {
+    const principal = await signedIn();
+    const { knowledgeFileId } = parseInput(ViewKnowledgeFileInput, { knowledgeFileId: rawId });
+    const { requestId } = await requestMeta();
+    const file = await executeQuery(
+      principal,
+      { requestId },
+      (ctx) => openVaultFile(ctx, knowledgeFileId),
+      { name: 'playKnowledgeRecording' },
+    );
+    if (file.sourceType !== 'audio') {
+      throw new DomainError('not_found', 'not a recording', { reason: 'file_missing' });
+    }
+    return signUpload(file.upload, false);
   });
 }
 
@@ -167,7 +191,8 @@ export async function searchKnowledge(
     const hits = await executeQuery(
       principal,
       { requestId },
-      (context) => searchKnowledgeQuery(context, vector),
+      (context) =>
+        searchKnowledgeQuery(context, vector, KNOWLEDGE_SEARCH_LIMIT, KNOWLEDGE_FARTHEST_MATCH),
       { name: 'searchKnowledge' },
     );
     return { available: true, hits };
