@@ -570,14 +570,17 @@ async function backorderRows(ctx: Ctx, entityId: number, page: Page): Promise<Ba
   return BackordersDto.parse({
     report: 'backorders',
     entityId,
-    // The cursor's key, and the id of an order the viewer may not know of, stay out of the row.
-    rows: shown.map(({ queuedKey: _key, orderId, ...r }) => {
-      const named = r.soNo === null ? names.get(orderId) : undefined;
-      return {
+    rows: shown.map((r) => {
+      const named = r.soNo === null ? names.get(r.orderId) : undefined;
+      const row: Record<string, unknown> = {
         ...r,
         queuedAt: new Date(r.queuedAt).toISOString(),
-        ...(named === undefined ? {} : { salesOrderId: orderId, soNo: named.soNo }),
+        ...(named === undefined ? {} : { salesOrderId: r.orderId, soNo: named.soNo }),
       };
+      // The cursor's key, and the id of an order the viewer may not know of, stay out of the row.
+      delete row.queuedKey;
+      delete row.orderId;
+      return row;
     }),
     nextCursor:
       rows.length > page.limit && last !== undefined

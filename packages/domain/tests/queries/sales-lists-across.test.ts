@@ -2,6 +2,7 @@ import { newId, type Principal } from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
 import {
   asMigrator,
+  asPrincipal,
   closeDb,
   createTestPrincipal,
   createTestTeam,

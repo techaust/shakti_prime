@@ -305,6 +305,15 @@ async function main(): Promise<void> {
       where so.account_id = '${dealer?.id ?? ''}' and so.entity_id = ${String(ENTITY)}
       order by so.created_at desc, so.id desc limit 20`,
   );
+  // The same page for whoever sends the goods, without a price.
+  await explainDefiner("a dealer's newest orders without prices", 'account_orders_without_prices', {
+    p_account: `'${dealer?.id ?? ''}'::uuid`,
+    p_entity: `${String(ENTITY)}::smallint`,
+    v_entities: four,
+    p_limit: '20',
+    // The caller's scope, asked of no request here, so it is written in as held.
+    "app\\.scope_ok\\('crm\\.account\\.read', ae\\.owner_id, ae\\.team_id": '(true',
+  });
   await explainSql(
     "the board's leads that can be won, 200 cards, General Manager",
     gm,
