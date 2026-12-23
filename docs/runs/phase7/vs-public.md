@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
 | Built by | seat 12 (lane 699; the fix round, lane 743), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed; the fix round is under way |
-| Next step | the review by another seat; then the prep lane: `main` again, 10 baselines to remake and 5 to add |
+| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason |
+| Next step | the prep lane: `main` again (it has moved since this round took it), 10 baselines to remake and 5 to add |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.
@@ -252,8 +252,8 @@ Every finding is mended in this round, S1 first; S5 stays a follow-up (another f
 
 | Check | Result |
 |---|---|
-| `pnpm typecheck`, `pnpm lint`, `format:check`, `copy-lint`, document links | LAST |
-| Unit tests | UNITS |
+| `pnpm typecheck`, `pnpm lint`, `format:check`, `copy-lint`, document links | 12 of 12 workspaces; the rest clean |
+| Unit tests | web 284 files, 2,666 passed and 1 skipped; domain 165 files, 4,302 passed; copy lint 20 passed |
 | `pnpm build`, `js-budget` | passes; `/` and `/privacy` 153.7 kB of 160, `/sign-in` 161.7 of 170, `/forgot-password` 161.1 of 167, `/set-password` 159.6 of 168, `/two-factor` 161.8 of 169; the sign-in page itself 5.8 kB of 6. No limit raised |
 | `pnpm test:security`, before any `e2e:seed` | db 117 files, 3,799 passed; domain 189 files, 2,992 passed; web 74 files, 823 passed and 3 skipped; 4 of 4 tasks. After it only the place of Sign out on step 3, the journeys and this document changed |
 | The eight journey files on the fresh database, pictures not compared: `public`, `privacy`, `session`, `sign-ins`, `profile`, `copilot`, `converting`, `screen-pop` | desktop light 63 passed, desktop dark 63, phone 63 (44 journeys and the 19 of the set-up in each), none retried |
@@ -265,22 +265,22 @@ A first run of the new journeys failed twice on one of them, "a form pressed aga
 
 | # | Result | Where, and its test |
 |---|---|---|
-| S1 | Fixed | `session-gate.ts`, `returnUrl()`: the address is resolved against an origin of our own, as a browser resolves it, and only the resolved one is judged and handed on, never the text given. Refused: another site; `//` left after folding; a path that folds out of the BOS; a backslash, a space, a tab, a line break; a coded slash, backslash, dot, percent sign or control character; any sign past plain English letters, such as a full-width slash or dot; more than 2,000 characters. `safeReturnPath()` and `safeReturnAddress()` both stand on it. A sign-in, a code, a backup code, the set-up and the company switch now go back with the screen's query (as fields) and fragment, as the lead words it; an address the app writes itself (`signInPath()`) still carries the path alone, so nothing searched for goes into it. `session-gate.test.ts`: 41 spellings through both functions; 45 cases failed before the fix; `auth-actions.test.ts`: four through signing in, one through a backup code; `public.spec.ts`: on the sign-in page, in its form put back by hand, on the code page, in the set-up and for a person already signed in, each ending on Home |
-| S2 | Fixed | `components/auth/use-checked-form.ts` (new), for the three forms with the check: the wait is over before the action starts. A link or the browser's way back stops it and nothing is sent; pressed often, a form goes once; one sent before the scripts arrive waits too and goes once. The server's check is as it was. `robot-check-wait.test.ts` (stopped, it looks no more); three journeys in `public.spec.ts` |
-| S3 | Fixed | The two functions take anything and answer `/home` for what is no text; the pages' types say that a field may come twice, and `/set-password` reads such a token as none. `session-gate.test.ts`, and the journey of S1 |
-| S4 | Fixed | `enrol-form.tsx`, `KeepStep`: Sign out stands on step 3 as on the other two. The set-up's journey |
+| S1 | Fixed | `session-gate.ts:136`, `returnUrl()`: the address is resolved against an origin of our own, as a browser resolves it, and only the resolved one is judged and handed on, never the text given. Refused: another site; `//` left after folding; a path that folds out of the BOS; a backslash, a space, a tab, a line break; a coded slash, backslash, dot, percent sign or control character; any sign past plain English letters, such as a full-width slash or dot; more than 2,000 characters. `safeReturnPath()` and `safeReturnAddress()` both stand on it. A sign-in, a code, a backup code, the set-up and the company switch now go back with the screen's query (as fields) and fragment, as the lead words it; an address the app writes itself (`signInPath()`) still carries the path alone, so nothing searched for goes into it. `session-gate.test.ts`: 41 spellings through both functions; 45 cases failed before the fix; `auth-actions.test.ts`: four through signing in, one through a backup code; `public.spec.ts`: on the sign-in page, in its form put back by hand, on the code page, in the set-up and for a person already signed in, each ending on Home |
+| S2 | Fixed | `components/auth/use-checked-form.ts:46` (new), for the three forms with the check: the wait is over before the action starts. A link or the browser's way back stops it and nothing is sent; pressed often, a form goes once; one sent before the scripts arrive waits too and goes once. The server's check is as it was. `robot-check-wait.test.ts` (stopped, it looks no more); three journeys in `public.spec.ts` |
+| S3 | Fixed | `session-gate.ts:136`, `(public)/sign-in/page.tsx`, `(public)/two-factor/page.tsx`: the two functions take anything and answer `/home` for what is no text; the pages' types say that a field may come twice, and `/set-password` reads such a token as none. `session-gate.test.ts`, and the journey of S1 |
+| S4 | Fixed | `enrol-form.tsx:316`, `KeepStep`: Sign out stands on step 3 as on the other two. The set-up's journey |
 | S5 | Left, by the lead's answer | A follow-up for production's security round. I had written it with its test before that answer came, and took it out again; it is in the branch's history as `acb2abcfa` (four lines: the refusal makes the same two reads and nothing looks at them) |
-| P1 | Fixed | `forgot-password-form.tsx`. The journey measures the page at twice the text size after Send it again |
-| P2 | Fixed | `set-password-form.tsx`: the first box, unless the second is the one named. The invited person's journey |
-| P3 | Fixed | `landing.day.hour` is "{hour}", as drawn |
-| P4 | Fixed | `forgot-password-form.tsx`: 16 px, and the three ways on in one group |
-| P5 | Fixed, both places | `(public)/layout.tsx`, and one class in `shell/app-shell.tsx`; `feat/vs-shell` leaves that line as `main` has it. The keyboard's journey measures it on the public page |
-| P6 | Fixed | `privacy-notice.tsx`: one officer in a row below 1024 px |
-| P7 | Fixed | `components/light-on-paper.tsx` (new): in print the whole page takes the light theme, from the same tokens as `print-sheet.tsx`, which now reads them from there. It stands on the notice and the set-up. Its test, and a journey that compares the notice on paper from the dark theme with the light one |
-| P8 | Fixed | `(public)/page.tsx`, `LINK_IN_TEXT`: as high as its line, and underlined |
-| P9 | Fixed | `forgot-password-form.tsx`: the region is on the page before it speaks. `public-forms.test.tsx` |
+| P1 | Fixed | `forgot-password-form.tsx:156`. The journey measures the page at twice the text size after Send it again |
+| P2 | Fixed | `set-password-form.tsx:88`: the first box, unless the second is the one named. The invited person's journey |
+| P3 | Fixed | `en.json`, `landing.day.hour` is "{hour}", as drawn. Seen on a tablet in both themes; the baseline `landing` holds it |
+| P4 | Fixed | `forgot-password-form.tsx`, `SendAgainForm`: 16 px, and the three ways on in one group. Seen at every size; the baseline `forgot-password-sent` holds it. The same was put right for Back and Sign out in the set-up |
+| P5 | Fixed, both places | `(public)/layout.tsx:21`, and one class in `shell/app-shell.tsx:171`; `feat/vs-shell` leaves that line as `main` has it. The keyboard's journey measures it on the public page |
+| P6 | Fixed | `privacy-notice.tsx:112`: one officer in a row below 1024 px. By the classes alone, as the seed names one officer; no test |
+| P7 | Fixed | `components/light-on-paper.tsx:21` (new): in print the whole page takes the light theme, from the same tokens as `print-sheet.tsx`, which now reads them from there. It stands on the notice and the set-up. Its test, and a journey that compares the notice on paper from the dark theme with the light one; the notice and the codes printed from the dark theme with backgrounds on and off, four PDFs, all dark on white |
+| P8 | Fixed | `(public)/page.tsx:143`, `LINK_IN_TEXT`: as high as its line, and underlined. Seen; the baseline `landing` holds it |
+| P9 | Fixed | `forgot-password-form.tsx:156`: the region is on the page before it speaks. `public-forms.test.tsx` |
 | P10 | Left, as asked: no word is changed | For the client's list, below |
-| Lead 1 | Done | `(public)/page.tsx` and `grievance-contact-list.tsx`. `(public)/landing.test.tsx`: none, three and four officers named |
+| Lead 1 | Done | `(public)/page.tsx:79` and `grievance-contact-list.tsx`. `(public)/landing.test.tsx`: none, three and four officers named; seen with RCREF's officer, whom the seed names |
 | Lead 2 | Left | The kit's day line writes each mark's state under it on a phone (`TallLine`) and has no line for a half; an empty state would leave the "Done" sign with no word and take the state from a screen reader. It needs a change in `packages/ui/src/day-line.tsx`, which is not this slice's |
 
 **Every other place that takes an address and goes there** (looked for in `apps/web`, `apps/field` and `apps/tally-connector`)
@@ -324,6 +324,14 @@ A first run of the new journeys failed twice on one of them, "a form pressed aga
 | 9 Beside the drawing, differences named | y | y | y | y | y | y | y |
 | 10 Design critique, mine | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
 | What keeps it from 10 | The state of each mark said nine times on a phone (the lead's point 2, the kit's); no officer named yet | The robot check's look on the real widget is not proven | The first step is longer than drawn, as it names both emails | A leaked password is told only after sending | A lost phone with lost codes needs an Executive | Three things on step 3, the price of never losing the codes | P10; the wording and its day wait for the adviser |
+
+**Assumptions**
+- The robot check's wait also ends when the app's own link is pressed or the browser goes back, not only when the page is gone: on a slow line the next page takes a moment to come, and the check could have answered in it.
+- A form sent before the scripts arrive leaves its boxes empty while it waits; what was typed is kept and goes.
+- The company switch now hands on the fragment too, which `main` dropped; its test says so.
+- The baselines to remake and to add are the ones named above; no other picture changes.
+
+**For the lead:** the push alert's `sitePath()` and S5 are the two follow-ups; the state on the phone's day line is one for the kit.
 
 ## Review
 
