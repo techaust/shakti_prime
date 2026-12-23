@@ -219,8 +219,53 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 ## Review
 
 ### 23-12-2026, seat 8 (lane 713), of `6752770ac`
-**In progress:** the full security suite is still running; the verdict is written once it ends.
+**Verdict: ready for its prep.** No critical or high finding. No way of ending a project leaves a visit still to come, in either order of any pair I made meet, and there was no deadlock. One medium point is one line of the in-app help and should be fixed on the way; the low ones do not hold the merge.
 
 | # | Severity | Where | What is wrong | How it fails | Fix | Mark |
 |---|---|---|---|---|---|---|
-| 1 | Medium (one line, fix it before the merge) | `apps/web/help/projects-subsidy.md:15` | The in-app help of Subsidy approvals still says of Cancel project: "Its booked visits stay until you cancel them on Visit schedule." | A Project Manager reads the help, cancels the project expecting the visits to stay (or goes to the schedule to cancel them one by one), and the engineers have already been told. The question they answer says the opposite of its own help. | "Its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told." | Confirmed |
+| 1 | Medium (one line, in the prep) | `apps/web/help/projects-subsidy.md:15` | The in-app help of Subsidy approvals still says of Cancel project: "Its booked visits stay until you cancel them on Visit schedule." `main` has the same line, so the merge does not mend it. | A Project Manager reads the help and cancels the project, expecting to deal with the visits afterwards. The visits are gone and the engineers told. The help contradicts the question it explains. | "Its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told." | Confirmed |
+| 2 | Low | `packages/contracts/src/projects/enums.ts:50` (comment); `packages/domain/src/projects/end-visits.ts` (the audit row) | The comment says the screens show each reason in words from the catalogue. No screen does and the catalogue has no such words (the builder says so). The visit's audit row, unlike the row of a cancel by hand, leaves `cancelReason` out. | Someone looking for the sentence does not find it. The Activity log still names the command that ended the project, so nothing is lost to its reader. | Correct the comment. The row needs no change. | Confirmed by reading |
+| 3 | Low | `docs/03-roadmap-appendix/phase4.md:467` | It still names `projects.slot.cancel` as what emits `projects.visit.cancelled`; five more commands do now (the catalogue and `docs/data/events.md` are right). | The design and the code differ. | Add "and every command that ends a project". | Confirmed by reading |
+| 4 | Low (follow-up) | `apps/web/messages/en.json:7915`, the question before an order is cancelled | It says what becomes of the commission and the lead, not that the project and its visits go too and the engineers are told. The brief does not name it; the builder left it over. | A person cancels an order to make it again and does not expect the engineer's visit of tomorrow to go. | One sentence in a slice of its own. | Confirmed by reading |
+
+**Every way a project ends.** I searched every write of `projects`, in SQL and in the domain, here and on `main` (`454de48a4`). The state is written in two places only: `writeProject()`, from `moveProject()` (complete, cancel, hold, resume) and `moveStage()` (credited, cancelled), and `app.cancel_order_project()`. That is five commands, and each calls `cancelVisitsToCome()`. The other writes set the owner, the handover's time, or only the time of change. Nothing deletes a project.
+
+**When they meet** (two real connections, the first transaction held open, the second seen waiting in `pg_blocking_pids()`):
+
+| Tried | Result |
+|---|---|
+| Six ends (cancel; hold, then cancel; complete; the flow cancelled; the subsidy credited; the order cancelled) against seven moves (propose, book, confirm, move a proposed one, move a confirmed one, cancel by hand, record done), both orders: 84 | No visit still to come left. The visit first: the end waits and cancels it. The end first: the visit is refused (`slot_project_not_active`, `schedule_slot_transition_not_allowed`). Where the project or its step already takes no visit (on hold, every step done, the last stage), the move is refused before it meets the end. The people of a visit that was confirmed when it was cancelled are told once, nobody else |
+| Five ends against the same seven, 30 rounds each at once, the start of each varied: 1,050 | Every end went through. 0 wrong ends, 0 deadlocks, 0 serialisation errors |
+| The platform's cancel against a person's cancel or completion of the same project: 50 | One end each, one cancellation, one event |
+| Two projects sharing two engineers, 10 to 11 commands on each from three schedulers with both ends among them: 80 rounds | 0 left behind, 0 told twice, one audit row per cancelled visit, 0 deadlocks |
+| The customer's pick, the approval of a suggestion, a booking, a confirmation, a cancel by hand and the end, at once: 30 rounds | 0 left behind, 0 deadlocks |
+| A confirmation holding the project and the engineer, the end waiting, then the pick (which holds the engineer first and the project last; the builder had only read this one) | No circle: the end cancels the visit, the pick is refused (`visit_project_missing`) |
+
+The probes can fail: with the `for share` taken out of `app.hold_visit_project()`, 62 rounds went wrong with 42 deadlocks. With it taken out of `app.visit_offer_choose()`, the slice's own test of the pick fails.
+
+**By data.** For each of the six ends, by the slice's own tests: visits proposed and confirmed are cancelled; done, cancelled, passed, under way and of another project are untouched. By my probe: a visit under way when the project ends can still be recorded done by its engineer, in both orders; a passed one moved to a later day at that moment is cancelled too.
+
+**The definers**, called as every role, every agent, the workers and without a context:
+- `cancel_visits_of_ended_project()` answers only an Executive, a General Manager and a Project Manager, and the workers only for a project cancelled with its cancelled order; a project active, on hold or of another company is refused, and so is a completed one for the workers.
+- `hold_visit_project()` answers those three and the Orchestrator, gives nothing back, and holds nothing for a project of another company.
+- Both have an empty `search_path` and can be run by `app_user` only (not `public`, `app_reader` or `readonly_reporter`).
+- The guard's new branch gives nothing by a direct write: an engineer and the Orchestrator are refused, and the workers reach no row.
+
+**The two functions redefined, against the line's latest text.** `fix/fu-money-confirm` is in `main` now. In both, the last definition of `app.schedule_slots_guard()` is 0418 and of `app.visit_offer_choose()` 0330. Compared by script: no line removed, 22 and 5 added, all this slice's. Nothing to carry over in either.
+
+**For the prep**
+- The migration moves after `main`'s last (0440), with a later journal time. `main` has another 0425 and its snapshot. The number stands in two rows of `docs/05-database.md`; `db:docs` is run again.
+- Conflicts today: `project-actions.tsx`, `docs/05-database.md`, `docs/07-security.md`, `docs/data/data-dictionary.md`, `docs/data/erd.md`, `meta/0425_snapshot.json`.
+- In `project-actions.tsx` the Complete question keeps **both** lines: `main`'s `<PaperGaps>` and this slice's `<VisitsToComeLine>`. No picture is taken of that question, so look at it once at phone width.
+- `main` redefines `app.platform_only_permissions()` (0434); this slice does not touch it. The approved leave's time away (0434) locks neither projects nor visits.
+
+**Read and sound**
+- Point 2: the number is read when the question opens, compared in the ending transaction, and the end is rolled back when it differs. The number and the definer use one rule. Whoever may end a project may read the number, by the seeded roles.
+- Point 3: a refused pick, no free time and words that fail the check record no reply; a second delivery hands the chat over and does not try the pick again. A repeat of a run that rightly said nothing now hands the chat to people too: the safe side, and only when a first answer was lost.
+- Point 4: the approval names the agent's action, so the rule holds although a person runs it. No prompt, agent setting or eval path changed.
+- The pictures (cancel and hold questions, light, dark and phone): nothing cut off, out of line or overlapping.
+- The four older tests that changed describe what the brief changes; none is weakened. The race tests wait on the lock, not on a timer.
+
+**Full security suite** on a fresh database: db 112 files, 3,602 passed; domain 183 files, 2,880 passed; the web part still running.
+
+**Not run:** the journeys (this session cannot sign in to them). I read `project-visits`, `projects`, `subsidy` and `project-handover`: they assert the new sentences, the refusal and the kept reason, the empty board and the crew's two notices. Nor the build, the page budget, lint, typecheck, the unit suites and the plans of the queries, which rest on the builder's report. My probes ran in a database of their own in the slot's Postgres (`pg_cron` stood in for), dropped at the end.
