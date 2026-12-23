@@ -39,3 +39,6 @@ Each run file is on its slice's branch until the slice merges.
 - [The stock audit rehearsal's test, and a count's review](fu-rehearsal-flake.md) (#466).
 - [A right that cannot be decided is refused](fu-scope-null.md) (#466).
 - [Talk to Shakti and call transcripts when a service is down](fu-voice-fallbacks.md) (#467).
+- [fu-dev-scripts](fu-dev-scripts.md): the integration, drill, watcher, renumbering and load scripts, and the client's progress page.
+- [fu-visits-race](fu-visits-race.md): two picks of a visit at once.
+- [sr1-sessions-lockout](sr1-sessions-lockout.md): SR1 part three, 12-hour sessions and the account-wide sign-in cap.
