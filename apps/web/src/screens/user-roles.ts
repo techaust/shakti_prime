@@ -55,8 +55,9 @@ function teamChanged(
  * little use without a team. `openLeads` is undefined while they are being counted.
  */
 export type TeamNote =
-  | { kind: 'joins' | 'moves' | 'leaves'; openLeads: number | undefined }
-  | { kind: 'needs_team' | 'no_team' | 'in_team' };
+  | { kind: 'joins' | 'moves'; openLeads: number | undefined }
+  | { kind: 'leaves'; openLeads: number | undefined; needsTeam: boolean }
+  | { kind: 'needs_team' | 'no_team' | 'reaches_team' | 'in_team' };
 
 export function teamNote(
   choice: RoleChoice,
@@ -66,12 +67,15 @@ export function teamNote(
   openLeads: number | undefined,
 ): TeamNote {
   const row = current.find((r) => r.entityId === entityId);
-  if (row !== undefined && teamChanged(choice, entityId, current)) {
-    if (choice.teamId === '') return { kind: 'leaves', openLeads };
-    return { kind: row.teamId === null ? 'joins' : 'moves', openLeads };
+  const needsTeam = rolesNeedingTeam.includes(choice.roleKey);
+  // Somebody back in a company they left can still own leads there, which go along too.
+  const worksThere = row !== undefined || (openLeads ?? 0) > 0;
+  if (worksThere && teamChanged(choice, entityId, current)) {
+    if (choice.teamId === '') return { kind: 'leaves', openLeads, needsTeam };
+    return { kind: (row?.teamId ?? null) === null ? 'joins' : 'moves', openLeads };
   }
-  if (choice.teamId !== '') return { kind: 'in_team' };
-  return { kind: rolesNeedingTeam.includes(choice.roleKey) ? 'needs_team' : 'no_team' };
+  if (choice.teamId !== '') return { kind: needsTeam ? 'reaches_team' : 'in_team' };
+  return { kind: needsTeam ? 'needs_team' : 'no_team' };
 }
 
 /** The address that opens Team members with a person's row first. */

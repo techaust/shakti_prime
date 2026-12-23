@@ -128,15 +128,33 @@ function TeamNoteText({ note, noTeams }: { note: TeamNote; noTeams: boolean }) {
   switch (note.kind) {
     case 'joins':
     case 'moves':
+      return <MovedWork kind={note.kind} openLeads={note.openLeads} />;
     case 'leaves':
-      return note.openLeads === undefined
-        ? t(`uncounted.${note.kind}`)
-        : t(note.kind, { count: note.openLeads });
+      return (
+        <>
+          <MovedWork kind={note.kind} openLeads={note.openLeads} />
+          {note.needsTeam ? ` ${t('needsTeam')}` : null}
+        </>
+      );
     case 'needs_team':
       return noTeams ? `${t('needsTeam')} ${t('noTeams')}` : t('needsTeam');
     case 'no_team':
       return noTeams ? t('noTeams') : t('noTeam');
+    case 'reaches_team':
+      return t('reachesTeam');
     case 'in_team':
       return t('inTeam');
   }
+}
+
+/** What goes along with a change of team, with the number of open leads once it is known. */
+function MovedWork({
+  kind,
+  openLeads,
+}: {
+  kind: 'joins' | 'moves' | 'leaves';
+  openLeads: number | undefined;
+}) {
+  const t = useTranslations('users.rolesField.note');
+  return openLeads === undefined ? t(`uncounted.${kind}`) : t(kind, { count: openLeads });
 }

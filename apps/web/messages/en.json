@@ -2398,6 +2398,7 @@
       "team": "Team in {company}",
       "noTeam": "No team",
       "note": {
+        "reachesTeam": "This person sees the leads, customers and calls of this team.",
         "inTeam": "The team lead of this team sees this person's leads, customers and calls.",
         "noTeam": "Choose a team if this person works in one.",
         "noTeams": "This company has no team yet. Add one on the Teams page first.",

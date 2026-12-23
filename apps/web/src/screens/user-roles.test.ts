@@ -74,6 +74,7 @@ describe('what the form says under a team', () => {
     expect(teamNote(lead(''), 1, at(team), needing, undefined)).toEqual({
       kind: 'leaves',
       openLeads: undefined,
+      needsTeam: true,
     });
   });
 
@@ -82,7 +83,14 @@ describe('what the form says under a team', () => {
     expect(teamNote({ roleKey: 'accounts', teamId: '' }, 1, [], needing, undefined)).toEqual({
       kind: 'no_team',
     });
-    expect(teamNote(lead(team), 1, [], needing, undefined)).toEqual({ kind: 'in_team' });
+    expect(teamNote(lead(team), 1, [], needing, undefined)).toEqual({ kind: 'reaches_team' });
+    expect(teamNote({ roleKey: 'accounts', teamId: team }, 1, [], needing, 0)).toEqual({
+      kind: 'in_team',
+    });
+  });
+
+  it('counts the leads of somebody who comes back to a company they had left', () => {
+    expect(teamNote(lead(team), 1, [], needing, 2)).toEqual({ kind: 'joins', openLeads: 2 });
   });
 });
 
