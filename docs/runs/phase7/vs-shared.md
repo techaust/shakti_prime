@@ -5,9 +5,9 @@
 | Branch | `feat/vs-shared` on GitHub, from `main` once `fix/fu-sales-truth` has merged. It adds no migration |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as the lead confirmed: it loosens a security header, and two of its reads cross companies |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice confirmed by the lead, 23-12-2026 |
-| Next step | the build lane, once fu-sales-truth is on `main`: take `main` in first |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026; built to the early check by seat 6 (lane 648), Opus 5.6 at high |
+| State | built to the early check, 23-12-2026; every choice of the brief confirmed by the lead |
+| Next step | the lead reads the early check; then a build lane with the note `continue`, on a fresh database |
 
 ## Brief
 Four small things that several area slices would otherwise each build: pictures from the file store drawn on a page, the rule for a lead that is ready to quote, an action that waits ten seconds before it is sent, and the count of open leads. **No screen, menu, word on a screen or right changes here.** Each user takes its part by the names below.
@@ -259,5 +259,82 @@ After the merge, `list-board-leads.ts` is `customers`', the four older files of 
 | fu-inbox-knowledge, fu-messaging-controls, fu-files-guides, fu-settings-safety, fu-papers | built or in review | the first two change `openFile`; the first and third change `use-open-file.ts`, which is only used here; fu-papers adds another file to `components/files` |
 
 ## Report
+### 23-12-2026 (UTC), seat 6, lane 648: early check
+In a cloud VM, in the worktree `vs-shared`, Postgres on 54331. Skills loaded: `vercel-react-best-practices`; `web-design-guidelines` too, but the guidelines it fetches from the web were not read, since no site beyond the registries may be reached.
+
+**Taken in,** each by a merge commit, no migration moved:
+
+| Branch | Commit | Conflicts |
+|---|---|---|
+| `fix/fu-ci-journeys` d3f2efb0a (`main`, #451 to #453) | `02f417521` | none |
+| `fix/fu-sales-truth` | `95bb74490` | two, both with the queue's page-weight work: `lead-board-screen.tsx` (the late-loaded menu parts stay, and the actions are asked of the whole lead) and `list-dialogs.tsx` (both sides' imports; `istToday` comes from `screens/ist`) |
+
+`main` is still to be taken in once both have merged.
+
+**Built**
+
+| Part | Files | Proof |
+|---|---|---|
+| (a) the policy, `contentType` in `openFile`, SECURITY §8 | `apps/web/src/csp.ts`, `actions/files.ts`, `docs/07-security.md` | `csp.test.ts`, 11 new cases (18 in all): the whole header to the letter with no store; an address signed by `s3FileStore` has its origin in the policy; one line more in an existing case of `tests/files.test.ts` |
+| (b) the rule | `packages/domain/src/sales/ready-to-quote.ts`; `needsQuote` of the converters' board through `atQualified()` | 87 unit cases, 76 of them the rule against `quoteMachine`'s `create` guards |
+| (b) its read | `packages/domain/src/queries/sales/quote-readiness.ts` | 19 cases on Postgres; a lead of each kind of work it calls ready is quoted by `sales.quote.create`, one of each gap is refused for that reason; tier and list equal `loadQuoteBuilder()`'s |
+| (d) the counts, and the board on the first | `packages/domain/src/queries/crm/open-leads.ts`, `list-board-leads.ts` | 17 cases on Postgres; `lead-board.test.ts` unchanged and green |
+| The types of the viewer and the hook | `components/files/picture-viewer.tsx`, `components/screens/use-held.ts` | types and `HOLD_MS` alone, no component or hook yet |
+
+The denied, wrong-company and happy-path tests were run first against reads that answered nothing, and failed (19 of 19, and 16 of 17: the board's own count passed, as it should). The three reads and `readAcrossCompanies()` are in `reader-parity.test.ts`.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, on a fresh database | db 3,588, domain 2,831, web 798 (3 skipped); 4 of 4 tasks, 30 min 53 s |
+| `pnpm typecheck` | 12 of 12 |
+| Unit tests | domain 4,366; web 1,968 (1 skipped) |
+| ESLint on each folder touched; `pnpm format:check`; `pnpm copy-lint` | clean |
+| `pnpm build`; `js-budget` | passed; 137 pages within budget |
+| `pnpm db:docs`, `machines:docs` | no file changed |
+| `check-doc-links.py` | two findings: no page links to this run file or to fu-sales-truth's |
+
+A first whole run failed one db test (`fail-closed.test.ts`: 9 assistants for 6). The fault was in this slice's test, not in the product: the readiness suite made an assistant of its own and left it behind, once in each of three single runs. It would have failed any second suite run on one database. It names the seeded assistant now. The run above came after that fix; the lead had made the database fresh for it. The unfinished first run counts for nothing.
+
+**Not run:** the journeys (`leads`, `converting`, `content-policy`) and the whole-repository lint, which belong to the last stage.
+
+**Plans,** `tests/spike/open-leads-explain.ts`: 50,000 leads in four companies, a tenth closed, 80 people, a size of each kind per lead, two quotes for three leads, 100 price lists. "Plan" is `EXPLAIN (ANALYZE, BUFFERS)`'s execution time; "read" is the middle of 20 runs without it, and the longest.
+
+| Count | Executive, 4 companies | General Manager | Team lead | Lead Converter |
+|---|---|---|---|---|
+| By stage, plan | 28.7 ms | 4.6 ms | 3.2 ms | 0.6 ms |
+| By stage, read | 21.8 (64.8) ms | 5.7 (14.1) ms | 4.2 (10.5) ms | 2.1 (4.4) ms |
+| By person, plan | 16.4 ms (50 people) | 4.1 ms (20) | 3.6 ms (10) | 0.3 ms (1) |
+| By person, read | 17.1 (21.2) ms | 5.4 (11.2) ms | 5.5 (38.8) ms | 2.1 (4.1) ms |
+
+The board's one pipeline, as the Executive: 8.6 ms by plan, 9.4 (33.1) ms by read. By stage, the Executive's plan reads the table through, a General Manager's uses `opportunities_open_created_idx`, a team lead's `opportunities_entity_team_idx` with `_entity_owner_idx`; a converter's count by person uses `opportunities_entity_owner_idx`.
+
+| Readiness of 200 leads | Executive | General Manager | Team lead | Lead Converter |
+|---|---|---|---|---|
+| Place and tier | 9.2 ms | 7.9 ms | 5.2 ms | 5.2 ms |
+| Quotes | 25.2 ms | 29.4 ms | 11.3 ms | 11.6 ms |
+| Sizes | 27.3 ms | 13.5 ms | 10.1 ms | 7.7 ms |
+| Lists | 0.1 ms | 0.1 ms | 0.1 ms | 0.1 ms |
+| All four, read | 65.6 (91.8) ms | 46.2 (76.2) ms | 44.0 (63.3) ms | 38.1 (53.3) ms |
+
+**Every read is under 100 ms, but the readiness takes two to four times the brief's estimate of 15 to 30 ms.** Quotes and sizes come off their own indexes (`quotes_opportunity_idx`, `sizings_opportunity_kind_latest_idx`). The time goes to their read policies, for which the planner reads `opportunities` through once per statement, so it grows with the leads table and not with the 200 asked. No index or policy was changed.
+
+**Names, for `leads` and `sales`:** as "What each later slice takes" has them. `QuoteReadinessFacts` is written out, and `Hold`, `HoldOptions`, `PictureProps` and `PictureViewerProps` name the shapes given inline there.
+
+**Different from the brief**
+- **`converting-explain.ts` is not changed;** the plans of the readiness are in `open-leads-explain.ts`. The brief's volume (four companies) is not that script's (20,000 leads in one).
+- **`open-leads-explain.ts` leaves its rows behind.** The session's safety check refused the command that wrote and ran a first version, whose clean-up deleted rows; the version here deletes nothing, says so at its top, and stops when it finds its own rows.
+- **The database on 54331 now holds those 50,000 leads: make it fresh before any suite or journey.**
+
+**Assumptions**
+- A lead's size has one gap at a time, in the order of the table: sizing it again answers whichever it is. "Two gaps" are one of the size and one of the price.
+- A lead set to follow up later is `closed`: the rule asks for `state = 'open'`.
+- `readAcrossCompanies()` is exported from the domain, one word in `index.ts`: a page cannot count for a team lead of two companies without it.
+- The counts answer in order of company, then stage or person, so two calls compare.
+- An id that is no id is refused as `validation_failed`, like a 201st lead; a lead named twice is answered once.
+- Beyond point 9, the rule does not promise that the sized pump is still on sale or has a price and a tax rate; the comment says so.
+
+**Next lane:** the hold, the viewer with its words, `content-policy.spec.ts`, point 14's check in the installed Next.js, and the last whole run.
 
 ## Review
