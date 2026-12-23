@@ -21,6 +21,8 @@ const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
 const STEPS = ['survey', 'dispatch', 'install', 'commission', 'handover'];
 /** Dispatch numbers well above any a journey reaches; the next one a journey makes follows. */
 const DISPATCH_NO = 960_100;
+/** Before every other journey's rows, as the visit journeys' projects are (`project-visits.ts`). */
+const SEEDED_AT = '2026-04-01T04:30:00Z';
 
 /** Makes the handover fixtures again. */
 export async function ensureHandoverJourneys(people: {
@@ -170,7 +172,10 @@ export async function ensureHandoverJourneys(people: {
         'expired',
       );
 
-      /** A PM Surya Ghar project whose flow is at `stage`, its earlier gates approved. */
+      /**
+       * A PM Surya Ghar project whose flow is at `stage`, its earlier gates approved. It is dated
+       * long ago, so it pushes no other journey's project off the first page of the Projects list.
+       */
       const applied = async (
         n: number,
         projectId: string,
@@ -184,9 +189,10 @@ export async function ensureHandoverJourneys(people: {
           projectNo.replace('/PRJ/', '/SO/'),
         );
         await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
-                   segment, scheme, flow, state, owner_id, created_by)
+                   segment, scheme, flow, state, owner_id, created_by, created_at, updated_at)
           values (${projectId}, ${e}, ${projectNo}, '2098-99', ${c.order}, ${c.account}, ${c.site},
-                  'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', 'active', ${by}, ${by})`;
+                  'residential_rooftop', 'pm_surya_ghar', 'surya_ghar', 'active', ${by}, ${by},
+                  ${SEEDED_AT}, ${SEEDED_AT})`;
         const application = id(n + 6);
         await tx`insert into subsidy_applications (id, entity_id, project_id, state, portal_application_no,
                    consumer_no, discom, sanctioned_load_kw, sanctioned_load_locked_at, registered_on, created_by)
