@@ -27,6 +27,7 @@ Items marked *proposed* are not named in the governing documents; they were chos
 | `move` *(proposed)* | `proposed` → `proposed` | `projects.schedule.write` at entity scope or wider | the visit starts now or later | `check_conflicts`: name the conflicts; save over them only with a reason |
 | `move` *(proposed)* | `confirmed` → `confirmed` | `projects.schedule.write` at entity scope or wider | the visit starts now or later | `check_conflicts`: name the conflicts; save over them only with a reason |
 | `cancel` *(proposed)* | `proposed`, `confirmed` → `cancelled` | `projects.schedule.write` at entity scope or wider | a reason is given | – |
+| `project_end` | `proposed`, `confirmed` → `cancelled` | `projects.write` at entity scope or wider or the platform | the visit is still to come; a reason is given | `tell_people`: tell the engineer or crew of a confirmed visit; a proposed one tells nobody |
 | `done` *(proposed)* | `confirmed` → `done` | `projects.write` | the visit has started | `set_done`: record who did the visit, when, and their note |
 
 Any other event, or an event from a state not listed for it, answers `conflict` with reason `schedule_slot_transition_not_allowed`. A guard that refuses answers its own reason; the permission check answers `forbidden`. The command writes the new state to `schedule_slots.state` and the time to `schedule_slots.state_changed_at` when the state changes, applies the effects and calls `ctx.audit()`; it emits no event.
@@ -39,6 +40,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 - `move`: Another time, engineer or crew: dragged on the board, or moved with the keyboard. People only.
 - `move`: A confirmed visit moved by a person stays confirmed. People only.
 - `cancel`: People only.
+- `project_end`: The visit’s project was completed or cancelled: whoever ends the project ends its visits still to come in the same change, a person or, when the project’s order was cancelled, the platform. A visit whose time has come stays as it is. Putting a project on hold keeps its visits.
 - `done`: The person on the visit (its engineer or a member of its crew) or a scheduler records it; the step itself is completed by `projects.milestone.complete`. People only.
 
 ## Diagram
@@ -52,6 +54,8 @@ stateDiagram-v2
   confirmed --> confirmed : move
   proposed --> cancelled : cancel
   confirmed --> cancelled : cancel
+  proposed --> cancelled : project_end
+  confirmed --> cancelled : project_end
   confirmed --> done : done
   done --> [*]
   cancelled --> [*]

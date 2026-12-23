@@ -12,13 +12,16 @@ import { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { isAgent } from '../../command/run-command';
 import { transition } from '../../state-machines/define-machine';
 import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot';
 import { recordReversal } from '../agents/demotion';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
   checkVisit,
+  holdVisitProject,
   lockSlot,
+  lockSlotOfHeldProject,
   overrideFor,
   requireOpenStep,
   SLOT_AUDIT_FIELDS,
@@ -26,8 +29,10 @@ import {
   slotAudit,
   slotDto,
   slotState,
+  stepHasVisit,
   writeSlot,
 } from './schedule-shared';
+import { lockVisitPicks } from './visit-shared';
 
 /**
  * The visits of the scheduling board through the `schedule_slot` machine (J5,
@@ -69,6 +74,12 @@ async function assignVisitPeople(
  * `projects.slot.propose`: a visit to an open step of a project in progress (for a PM Surya Ghar
  * project, a stage of its subsidy flow with work at the site), by an engineer of the company or
  * one of its crews. Nothing is booked until a person confirms it.
+ *
+ * An agent proposes no visit for a step that has one, also when a person approves its suggestion
+ * later (the approval names the agent's action, `agentActionId`), since a visit may have been
+ * booked or picked by the customer in between. A person may: some work takes two days. The
+ * project's picks are held first (`lockVisitPicks()`), so a proposal and a customer's pick at the
+ * same moment are read one after the other.
  */
 export const proposeSlot = defineCommand({
   name: 'projects.slot.propose',
@@ -79,6 +90,7 @@ export const proposeSlot = defineCommand({
   auditFields: [...SLOT_AUDIT_FIELDS],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
+    await lockVisitPicks(ctx.tx, input.projectId);
     const startsAt = new Date(input.startsAt);
     const endsAt = new Date(input.endsAt);
     transition(scheduleSlotMachine, { state: null, startsAt: null }, 'propose', {
@@ -86,7 +98,12 @@ export const proposeSlot = defineCommand({
       now: ctx.now,
       params: { startsAt },
     });
+    await holdVisitProject(ctx.tx, input.entityId, input.projectId);
     await requireOpenStep(ctx.tx, input.entityId, input.projectId, input);
+    const fromAgent = isAgent(ctx.principal) || input.agentActionId !== null;
+    if (fromAgent && (await stepHasVisit(ctx.tx, input.entityId, input.projectId, input))) {
+      throw new DomainError('conflict', 'the step has a visit', { reason: 'slot_step_has_visit' });
+    }
     const id = newId();
     const { conflicts, travelMin } = await checkVisit(ctx, {
       slotId: id,
@@ -147,7 +164,7 @@ export const confirmSlot = defineCommand({
   output: ScheduleSlotDto,
   auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
-    const row = await lockSlot(ctx, input.entityId, input.slotId);
+    const row = await lockSlotOfHeldProject(ctx, input.entityId, input.slotId);
     const moved = transition(
       scheduleSlotMachine,
       { state: slotState(row), startsAt: row.startsAt },
@@ -200,7 +217,7 @@ export const moveSlot = defineCommand({
   output: ScheduleSlotDto,
   auditFields: [...SLOT_AUDIT_FIELDS, 'assigneeIds'],
   async handler(ctx, input) {
-    const row = await lockSlot(ctx, input.entityId, input.slotId);
+    const row = await lockSlotOfHeldProject(ctx, input.entityId, input.slotId);
     const startsAt = new Date(input.startsAt);
     const endsAt = new Date(input.endsAt);
     const moved = transition(

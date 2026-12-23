@@ -704,9 +704,12 @@
     "schedule_conflict": "This visit clashes with another booking or someone's time away. Give a reason to book it anyway, or choose another time.",
     "slot_missing": "We couldn't find this visit. It may have been cancelled, or belong to another company.",
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
-    "slot_project_not_active": "Visits can only be booked for a project in progress. Resume the project first.",
+    "slot_project_not_active": "Visits can only be booked for a project in progress.",
+    "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
+    "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
+    "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
     "slot_not_started": "A visit can be marked done only once it has started.",
     "schedule_slot_transition_not_allowed": "This visit can't do that in its current status. Refresh the board to see where it stands.",
     "schedule_slot_person_outside": "The engineer must work for this project's company. Choose someone from this company.",
@@ -860,6 +863,7 @@
     "visit_offer_missing": "We couldn't find the visit times offered in this chat. Offer new times.",
     "visit_offer_taken": "The customer already picked one of these visit times. Check the scheduling board.",
     "visit_offer_lapsed": "These visit times are no longer open. Offer the customer new times.",
+    "visit_reply_project_ended": "This reply is about a visit to a project that has ended, so it was not sent. Write to the customer yourself if they still wait for an answer.",
     "visit_offer_unsent": "The visit times were never sent to the customer. Send them first, then the customer can pick one.",
     "milestone_slot_mismatch": "A message about a site visit must name the visit, and no other message may.",
     "reconciliation_voucher_missing": "We couldn't find this Tally entry. It may belong to another company.",
@@ -7568,6 +7572,7 @@
         "quote_expiry": "Reminder before the quote expires"
       },
       "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:",
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Write to the customer yourself if they still wait for an answer.",
       "forProject": "For project {project}",
       "forUnknownProject": "For a project you cannot open",
       "openProject": "Open project",
@@ -8317,7 +8322,8 @@
       "discarded": "The draft was set aside. Write your own reply if the customer needs one.",
       "drafted": "Drafted {when}",
       "suggestHelper": "The assistant only suggests this reply. Nothing goes to the customer from here. Decide on it in your Agent Inbox.",
-      "openInbox": "Open the Agent Inbox"
+      "openInbox": "Open the Agent Inbox",
+      "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Discard it, and write to the customer yourself if they still wait for an answer."
     },
     "visitOffers": {
       "label": "Visit times offered by the assistant",
@@ -8541,7 +8547,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If no step of its project is done, the project and its visits still to come are cancelled too, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -10743,7 +10749,7 @@
       "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
       "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
       "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
-      "visitEnded": "This project has ended, but its visits stay until they are cancelled on the visit schedule.",
+      "visitEnded": "{count, plural, one {This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going.} other {This project has ended, but these visits are still on the visit schedule. Cancel them there if nobody is going.}}",
       "visitNone": "No visit is booked.",
       "visitSomeone": "someone"
     },
@@ -10786,13 +10792,13 @@
     },
     "dialogs": {
       "holdTitle": "Put {projectNo} on hold",
-      "holdIntro": "Say why the work is waiting. Everyone on the project sees it.",
+      "holdIntro": "Say why the work is waiting. Everyone on the project sees it. The project keeps its visits while it is on hold.",
       "reason": "Reason",
       "reasonHelper": "Up to 300 characters.",
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project, unless the order is cancelled too.",
       "cancelSubmit": "Cancel project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
@@ -10804,6 +10810,14 @@
       "people": "People on the project",
       "assignSubmit": "Save people",
       "keep": "Keep the project"
+    },
+    "endVisits": {
+      "reading": "Checking which visits are still to come.",
+      "none": "The project has no visits still to come.",
+      "allTold": "{count, plural, one {The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.} other {The # visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.}}",
+      "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
+      "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
+      "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
     },
     "account": {
       "sectionTitle": "Projects",
@@ -13244,7 +13258,7 @@
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again. Visits already booked stay until you cancel them on the visit schedule.",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again.",
       "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },
