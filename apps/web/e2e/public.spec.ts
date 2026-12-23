@@ -190,7 +190,8 @@ test('a form pressed again and again while it waits goes once', async ({ page, c
   await password.fill(E2E_PASSWORD);
   await password.press('Enter');
   await password.press('Enter');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  // The busy button is still there to press, as a person does; `click()` alone would wait for it.
+  await page.getByRole('button', { name: 'Sign in' }).click({ force: true });
   await password.press('Enter');
   await answerTurnstile(page);
   await page.waitForURL('**/home');
