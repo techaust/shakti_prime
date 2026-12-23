@@ -1742,7 +1742,11 @@
       "cardOwner": "Sales team",
       "terms": "The terms of sale are not recorded yet."
     },
+    "toParts": "The shared parts",
     "parts": {
+      "title": "Shared parts",
+      "intro": "The parts that screens are built from, each in every state it has, in the light and dark themes and their higher-contrast versions. Figures, places and numbers on this page show formats; none of them is a record.",
+      "toDesign": "Design preview",
       "wide": "With the width of a page",
       "icons": "Icons",
       "iconsNote": "Each stands beside its word. One picture means one thing on every screen.",

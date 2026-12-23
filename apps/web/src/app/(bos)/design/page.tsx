@@ -9,15 +9,16 @@ import {
   type Contrast,
   type Theme,
 } from '@shakti/tokens';
+import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getMessages, getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
-import { ControlsPreview } from '../../../components/design/controls-preview';
-import { PartsGallery, WideParts } from '../../../components/design/parts-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
 import { PrintPreview } from '../../../components/design/print-preview';
+import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { visibleNav } from '../../../screens/menu-access';
@@ -33,13 +34,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('design'), t('title'));
 }
 
-/** The standard themes, then their high-contrast variants for field phones (docs/08-design-system.md §2.1). */
-const PANELS: readonly { theme: Theme; contrast: Contrast }[] = [
-  { theme: 'light', contrast: 'standard' },
-  { theme: 'dark', contrast: 'standard' },
-  { theme: 'light', contrast: 'high' },
-  { theme: 'dark', contrast: 'high' },
-];
 const TYPE_ROLES = [
   'display',
   'figure',
@@ -110,7 +104,15 @@ export default async function DesignPage() {
   ]);
   const card = { customerName: fill.customer, village: fill.cardDetail, ownerName: fill.cardOwner };
   return (
-    <Page title={t('title')} description={t('intro')}>
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      actions={
+        <Button asChild variant="secondary">
+          <Link href="/design/parts">{t('toParts')}</Link>
+        </Button>
+      }
+    >
       <div className="grid gap-6 xl:grid-cols-2">
         {PANELS.map(({ theme, contrast }) => (
           <ThemePanel
@@ -123,7 +125,6 @@ export default async function DesignPage() {
           />
         ))}
       </div>
-      <WideParts />
       <PrintPreview copy={copy} quoteHtml={quoteDoc.html} labelHtml={labelHtml} />
     </Page>
   );
@@ -146,16 +147,8 @@ async function ThemePanel({
   const colors = colorsFor(contrast);
   const surface = colors.surface[theme];
   const resolved = resolve(theme, contrast);
-  const panel = contrast === 'high' ? `${theme}-high` : theme;
   return (
-    <section
-      aria-labelledby={`design-${panel}`}
-      className={`theme-${panel} bg-bg text-text border-border flex min-w-0 flex-col gap-8 rounded-xl border p-4 sm:p-6`}
-    >
-      <h2 id={`design-${panel}`} className="text-h2 tracking-[-0.01em]">
-        {contrast === 'high' ? t(theme === 'light' ? 'lightHigh' : 'darkHigh') : t(theme)}
-      </h2>
-
+    <ThemeFrame theme={theme} contrast={contrast}>
       <Section title={t('colours')}>
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {Object.entries(colors).map(([name, value]) => (
@@ -342,9 +335,7 @@ async function ThemePanel({
       />
 
       <BoardPreview copy={copy} card={card} />
-      <PartsGallery panel={panel} />
-      <ControlsPreview panel={panel} copy={copy.controls} />
-    </section>
+    </ThemeFrame>
   );
 }
 

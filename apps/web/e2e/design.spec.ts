@@ -12,8 +12,8 @@ test.use(signedInAs('executive'));
 const light = (page: Page) => page.getByRole('region', { name: 'Light', exact: true });
 
 /** Opens the page and waits until its parts answer: their code comes after the page itself. */
-async function openDesign(page: Page): Promise<void> {
-  await page.goto('/design');
+async function openParts(page: Page): Promise<void> {
+  await page.goto('/design/parts');
   const mine = light(page).getByRole('button', { name: 'Mine' });
   await expect(async () => {
     await mine.press('Enter');
@@ -22,7 +22,7 @@ async function openDesign(page: Page): Promise<void> {
 }
 
 test('a question is asked, answered and left by the keyboard', async ({ page }) => {
-  await openDesign(page);
+  await openParts(page);
   const cancel = light(page).getByRole('button', { name: 'Cancel the order' });
   await cancel.focus();
   await page.keyboard.press('Enter');
@@ -46,7 +46,7 @@ test('a question is asked, answered and left by the keyboard', async ({ page }) 
 test('More opens by the keyboard, says why an action is not there, and gives the focus back', async ({
   page,
 }) => {
-  await openDesign(page);
+  await openParts(page);
   const more = light(page).getByRole('button', { name: 'More actions for SO-1184' });
   await more.focus();
   await page.keyboard.press('ArrowDown');
@@ -69,7 +69,7 @@ test('More opens by the keyboard, says why an action is not there, and gives the
 });
 
 test('the choices answer to the keys the browser gives them', async ({ page }) => {
-  await openDesign(page);
+  await openParts(page);
   const panel = light(page);
   const leads = panel.getByRole('switch', { name: 'Taking new leads' });
   await leads.press('Space');
@@ -95,7 +95,7 @@ test('the choices answer to the keys the browser gives them', async ({ page }) =
 });
 
 test('no part runs off the smallest phone, with text at twice its size too', async ({ page }) => {
-  await openDesign(page);
+  await openParts(page);
   await page.setViewportSize({ width: 320, height: 700 });
   // The page's own part of the screen: the bar above it is the shell's.
   const tooWide = () =>
