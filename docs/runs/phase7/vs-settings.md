@@ -340,4 +340,19 @@ The guard, the question, the waiting lists and what is offered from one company 
 
 ## Report
 
+### 23-12-2026, the lead's answers to the twelve open points
+
+1. **Phones** is a page of its own, `/admin/phones`, for whoever holds `field.device.revoke`. `fu-phone-empty` builds it. An Executive reaches it from a person's page and from the list of settings; a General Manager and a Project Manager from their list of settings, where it is a line named Phones under People. A Project Manager gets Settings for that one line (14 lines then, the most a menu may have).
+2. **Yes:** `?person=` opens the person's own page; an id the reader may not open shows the list with a sentence.
+3. **Yes:** Let them try again is offered only where the command accepts it (`canChangeAccess`), and the note says what to do from one company.
+4. **`vs-shell` builds it** (border 30). The lead gives it to that slice's next lane; part A starts once it is there.
+5. **Yes:** two counts, two wordings.
+6. **Yes:** both may stand until `vs-people` merges. The menu says Staff from `vs-shell` on.
+7. **The catalogue's words stand:** Tele-Caller (Lead Calling) and Tele-Caller (Cold Calling). People know them, and no screen changes.
+8. **Yes:** saved views and columns of this list go. The four views and the filters in the address take their place. Views saved on other lists stay.
+9. **Each line comes with its own slice;** part B adds its two. `vs-shell` adds none.
+10. **This slice holds `/settings/profile`;** `vs-shell` leaves it alone.
+11. **Yes:** Team members is drawn here; the notice over a row's menu is `vs-shell`'s.
+12. Part B is `feat/vs-settings-work` with `docs/runs/phase7/vs-settings-work.md`, part C `feat/vs-settings-systems` with `docs/runs/phase7/vs-settings-systems.md`. A brief lane cuts them out. The owner's `checks-ok` is asked at each pull request.
+
 ## Review
