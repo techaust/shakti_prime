@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the checks every slice merges on |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 6, Opus 5.6 at high |
-| State | done: points 1 to 8 built and checked; no journey needed mending for the split |
-| Next step | two reviews, then the prep remakes 38 pictures in the Linux image |
+| State | both reviews' findings fixed (seat 6, 23-12-2026); `main` `ae5d8a047` is in |
+| Next step | the prep, on a fresh database, remakes 38 pictures in the Linux image, one project and one part (`E2E_PART`) at a time |
 
 ## Brief
 The journeys are the push's slowest check and fail a run on one flake. Read [TESTING §5 and §6](../../09-testing.md#5-end-to-end-and-later-layers) and [slice-integration §10](../../runbooks/slice-integration.md#10-lessons) first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -158,6 +158,47 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 - `apps/web/tests/orchestrator-scan.test.ts` is outside the brief's files too; the split needs it. Run twice on one database, its last test still finds the first run's project before its own, as on `main`; left alone.
 - The time limits of point 1 stay at 30, 31 and 35 minutes for the halves.
 - "Quotes accepted this month" on the same home page still turns to 0 when a month ends between the seed and the picture; the brief names the day alone.
+
+### 23-12-2026, seat 6: the fix round for both reviews (lane 556)
+`main` `ae5d8a047` is in by a merge commit, without a conflict; neither side has a migration to move. Every finding of both reviews held when I checked it, and all eight are fixed; none is left.
+
+| Finding | What was done |
+|---|---|
+| Seat 3's 1, seat 12's 1: `LOAD_PATHS` misses the outbox worker | The workers line is `^apps/web/src/workers/(outbox\|events/system-principal\|files/handle-file-uploaded)\.ts$` |
+| Seat 12's 2: the limits do not hold in time | `globalTimeout` 25, the step 26, the job 35. The longest measured set-up, 7.4 minutes, and the step make 33.4, so Playwright always ends first, with its report. The test asks for that order, at least 8 minutes between the step and the job, and at least 20 for the run. This replaces point 1's 30 and 31 |
+| Seat 12's 3: `LOAD_PATHS` misses what the job is made of | It names `ci.yml`, `pnpm-lock.yaml` and `apps/web/src/test-clock.ts`, and a test holds the list. Another test holds the clock's cookie name equal in `calling-hours.js` and `test-clock.ts`. Of the last 58 merges on `main`, the job would have run on 23, where the list without these three gives 16 |
+| Seat 12's 4: one dropped connection fails the job | By the lead's rule: every action, the ingest route, the upload and the import must be answered as expected at least once, and no more than one answer in a hundred may be unexpected. An answer let pass is a warning on the run. `ci.yml` and TESTING say that a failure still stops the merge |
+| Seat 3's 2: a spec under another name runs in no part | The test reads the folder by Playwright's own rule and expects the parts' list. **It found a slip of mine:** `specFiles()` also listed the screenshot folders, which are named after the specs. It lists files only now; the parts' tests are the same 194 and 206 |
+| Seat 3's 3, seat 12's 5: `slice-integration.md` says one job per project | Both lines say one project and one part at a time, each on a fresh database |
+| Seat 3's fault in `node_modules` | Not in this worktree: `playwright-core` 1.64.1, `typescript-eslint` 8.76.0 and `@sentry/nextjs` 11.28.0 are the only copies and are the lockfile's, and `.modules.yaml` is of 22-12-2026. `pnpm install --frozen-lockfile` with `main`'s pnpm 12.10.1 had nothing to do, and the typecheck passes. A worktree of this branch on seat 3's own machine may still need the repair |
+
+**The smallest load data, with `main`'s `drain.ts`,** run here as the job runs it, on a fresh database after `e2e:seed`: `prepare` 6.6 s, `volume` 7.5 s (of which it delivered the waiting events in 0.9 s), `accounts` 5.3 s. The step's 3 minutes are ample.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `pnpm typecheck`; `tsc -p tools/load --noEmit` | 12 of 12 tasks; clean. `web`'s again after the last edit: clean |
+| `pnpm lint` | clean, before the last edit (`parts.ts`); `eslint --max-warnings 0` on `apps/web/e2e`, `tools/load` and `playwright.config.ts` after it: clean |
+| `pnpm format:check`; `pnpm db:generate` | clean; no schema changes |
+| `web` unit tests | 230 files, 1,762 passed, 1 skipped |
+| `node --test tools/load/lib/*.test.mjs tools/load/seed/*.test.mjs` | 49 passed |
+| Each new test with its fault put back (a spec under another name, the step at 31, each of the four `LOAD_PATHS` entries left out, another cookie name) | 7 of 7 failed as they should, on the one test each |
+| `playwright test --list`, parts 1 and 2, desktop-light | 194 and 206 journeys, with 19 sign-ins each |
+
+**Tests added:** `ci-journeys.test.ts` 3 (14 in all) and the limits' test rewritten; `harness.test.mjs` 3 (one runs `check-harness.mjs` itself).
+
+**Not verified**
+- The CI jobs themselves, the *Load harness* job with real k6 above all (no k6 here), gitleaks (`docker`), and part 1 alone and the full journey set with pictures (the prep's). No journey was run in this round: `parts.ts` changes no test's part, and the limits act in CI alone.
+- Seat 12's run closes one line of the entry above: the mended web security part passes on an empty database (750 passed, 3 skipped).
+
+**Decisions the brief did not settle**
+- **The job imports two lists (`LOAD_IMPORTS: '2'`), not one.** With one import each of its calls is made once, so a connection dropped there would leave a call "never answered" and fail the job, against the lead's intent. No scenario changed.
+- **What a dropped connection can still fail:** the reads of the pages in the run's `setup()`, a handful, where k6 stops the run (exit 107). Mending that means changing the harness's own code for k6, which the brief leaves alone.
+
+**For the lead**
+- `CLAUDE.md` (Tests) still says baselines are made "one project at a time"; with the parts it is one project and one part. I left it, since it is not a builder's file.
+- `check-doc-links.py` names this run file as an orphan until the phase 7 index links it, as it links fu-dev-scripts.
+- Slot 54332 holds the journeys' seed and the load data: it needs a fresh database before any picture.
 
 ## Review
 
