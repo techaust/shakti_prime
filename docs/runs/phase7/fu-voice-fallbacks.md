@@ -41,8 +41,8 @@ When live voice, speech or transcription fails, the screen blames the network or
 
 ## Report
 
-### 23-12-2026, seat 10, lane 639: fixes, the journeys still to run
-All nine findings are fixed and the spoken line is in. The journeys wait for a fresh database.
+### 23-12-2026, seat 10, lane 639: fixes
+All nine findings are fixed and the spoken line is in. Two things are left for the lead to rule on before the prep lane (below).
 
 | # | What changed | Its test |
 |---|---|---|
@@ -68,6 +68,13 @@ All nine findings are fixed and the spoken line is in. The journeys wait for a f
 - `pnpm db:docs` changed nothing. `check-doc-links.py`: one finding, this run file linked from nowhere, as before.
 - **Plan** of the changed read (`EXPLAIN (ANALYZE, BUFFERS)` as the tables' owner, 200 calls of 50,157, rolled back): bitmap scan on `provider_calls_pkey`, 0.38 ms.
 
+**Journeys** (pictures ignored)
+- The whole suite in the three projects, one after another on one fresh database: 1,174 passed, 49 skipped, 2 failed, none flaky. Every journey of this slice passed, the new one and the stop switch included.
+- The 2 failures are one journey, `leads.spec.ts` "within its weight", in `desktop-dark` and `phone`: the tele-caller's `/leads` page was 58.9 kB against a budget of 55. Each project adds leads to her list, so the later projects meet a longer one; CI gives each project its own database.
+- **Part of it was this slice's.** The three leads its seed gave her added 0.7 kB to a page already at its limit (54.9 kB without them, 55.6 with them, on the list as `desktop-light` met it). They now belong to the Lead Converter, whose calls are the ones transcribed. No budget was raised.
+- After that change: `call-transcript` in the three projects, then `voice`, `voice-command`, `agents` and the converter's own (`converting`, `finance`, `help`, `incentives`, `reservations`, `sizing-agent`) passed. Typecheck, the lint of `apps/web/e2e` and Prettier passed. Only journey files changed, so no suite was run again.
+- LEADSLINE
+
 **Pictures to make again (prep lane):** `admin-agents` and `integration-health`, in all three projects, as named before; both are taken at one company, so both also gain the new sentence. No other picture should change: no picture shows a Command talk's text box.
 
 **Migrations:** this branch's `0415_fu_voice_fallbacks_rls` was edited in place, since it is not on `main`; the numbers are as they were. All migrations applied to an empty database.
@@ -76,9 +83,9 @@ All nine findings are fixed and the spoken line is in. The journeys wait for a f
 - The one-hour rule is safe against QStash's later tries: one that still comes finds the call held or done, and pays nothing.
 - The brief's checklist line on typed commands was corrected to the ruling, as the review asked.
 
-**Left open**
-- The stop switch can still meet a talk's journey in the moment that journey ends a talk and reads its minutes again. The window is one page load. Not seen; not tested.
-- The cards' heading still says "from what you said" for typed words too. Changing it alters the `voice-command` pictures, so I left it.
+**Left open, for the lead to rule on before the prep lane**
+1. **The stop switch can still meet another talk's journey.** It is on for one page load. A talk's journey that ends a talk in that moment reads its minutes again and would be told that talks are stopped, so its next start would be missing. Not seen in two runs. To close it, the stop-switch journey would have to run apart from the others. The other choice is to accept it.
+2. **The Command cards' heading says "from what you said" for typed words too** ("Shakti set these up from what you said. Nothing is done until you tap Confirm."). "From what you said or typed" would be exact. It changes the three `voice-command` pictures in each project, so it is best settled before the pictures are made.
 
 ### 23-12-2026, seat 15: done (lane 536)
 Points 1, 3 and 4 are built, and point 2 except one spoken line. This adds to the early check below and settles its first two "Uncertain" items.
