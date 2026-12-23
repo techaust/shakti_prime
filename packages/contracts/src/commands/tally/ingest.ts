@@ -184,7 +184,8 @@ export type HeldTallyVouchersQuery = z.input<typeof HeldTallyVouchersQuery>;
 
 /**
  * A record a held snapshot would mark removed, as Accounts check it in Tally: its number, date,
- * party and type. Never an amount: a purchase's is a supplier rate.
+ * party and type, and the order it is matched to, which a confirmation changes. Never an amount: a
+ * purchase's is a supplier rate.
  */
 export const HeldTallyVoucherDto = z
   .object({
@@ -193,6 +194,12 @@ export const HeldTallyVoucherDto = z
     voucherNo: z.string(),
     voucherDate: z.iso.date(),
     partyName: z.string().nullable(),
+    /**
+     * The order marking the record removed changes; null when it changes none (matched to no order,
+     * or left as it is because it is gone already or Tally sent it again). The order's number is
+     * null when the caller does not read the order.
+     */
+    order: z.object({ id: IdSchema, soNo: z.string().nullable() }).strict().nullable(),
   })
   .strict();
 export type HeldTallyVoucherDto = z.infer<typeof HeldTallyVoucherDto>;

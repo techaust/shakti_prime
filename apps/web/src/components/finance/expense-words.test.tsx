@@ -19,7 +19,9 @@ const row = (n: number, state: ExpenseApprovalRowDto['state']): ExpenseApprovalR
   state,
   submittedAt: '2026-12-21T20:30:00.000Z',
   total: '640.50',
+  categories: ['fuel'],
   overLimitLines: 0,
+  withinLimits: false,
   mine: false,
 });
 

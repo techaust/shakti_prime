@@ -27,9 +27,11 @@ import { encodeCursor } from '../../src/queries/parse-input';
 import {
   listStockValuationChecks,
   monthEndOf,
+  readMonthStockValue,
   readStockValuationHistory,
 } from '../../src/queries/finance/stock-valuation';
 import { readStockValuation } from '../../src/queries/inventory/stock';
+import { readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { stockMove } from '../../src/stock/move';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
@@ -117,6 +119,90 @@ beforeAll(async () => {
 afterAll(async () => {
   await removeChecks();
   await closeDb();
+});
+
+describe('readMonthStockValue (the form’s value before a month is recorded)', () => {
+  const value = (who: Principal, month: string, entityId = E, at?: Date) =>
+    asPrincipal(who, (ctx) => readMonthStockValue(ctx, { entityId, month }, at));
+
+  it('is the value the record then keeps, and says a month is recorded once it is', async () => {
+    const march = '1995-03';
+    const shown = await value(accounts, march);
+    expect(shown).toEqual({
+      entityId: E,
+      month: march,
+      monthEnd: '1995-03-31',
+      bosValue: await bosValue('1995-03-31'),
+      recorded: false,
+    });
+    const kept = await run<StockValuationCheckDto>(accounts, recordStockValuation, {
+      entityId: E,
+      month: march,
+      tallyValue: '1.00',
+    });
+    expect(kept.bosValue).toBe(shown.bosValue);
+    expect(await value(accounts, march)).toMatchObject({ recorded: true });
+    await removeChecks();
+  });
+
+  it('answers no month still running, as the record does', async () => {
+    // The last minute of April 1995 in India, and the first of May.
+    const [last, first] = [new Date('1995-04-30T18:29:00Z'), new Date('1995-04-30T18:30:00Z')];
+    await expect(value(accounts, '1995-04', E, last)).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'stock_check_month_open' },
+    });
+    expect(await value(accounts, '1995-04', E, first)).toMatchObject({ monthEnd: '1995-04-30' });
+  });
+
+  it('is refused without finance.cost.read or the company’s movements, and in another company', async () => {
+    expect((await value(exec, MAY)).bosValue).toBe(await bosValue(monthEndOf(MAY)));
+    for (const who of [gm, inventory, accountsOther]) {
+      await expect(value(who, MAY)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(value(accounts, MAY, 1)).rejects.toMatchObject({ code: 'forbidden' });
+    // The grants of the record are asked for here too, so no value is read short.
+    const without = {
+      ...accounts,
+      permissions: accounts.permissions.filter((g) => g.key !== 'inventory.stock.read'),
+    };
+    await expect(value(without, MAY)).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('the months still to record (Tally work)', () => {
+  const months = async (who: Principal, at: string) =>
+    (
+      await asPrincipal(who, (ctx) =>
+        readTallyWorkCounts(ctx, { entityId: E }, new Date(`${at}T06:00:00Z`)),
+      )
+    ).monthsToRecord;
+
+  it('names the last month until the first is recorded, then every one missing since', async () => {
+    const [other] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from stock_valuation_checks where entity_id = ${E}`,
+    );
+    // Only this file writes company 3's checks; another's would move the first month.
+    expect(other?.n).toBe(0);
+    expect(await months(accounts, '1995-06-10')).toEqual({ months: 1, oldest: '1995-05' });
+    expect(await months(accounts, '1995-01-01')).toEqual({ months: 1, oldest: '1994-12' });
+    for (const month of ['1995-02', '1995-04']) {
+      await run(accounts, recordStockValuation, { entityId: E, month, tallyValue: '1.00' });
+    }
+    // March and May are missing; June is still running.
+    expect(await months(accounts, '1995-06-10')).toEqual({ months: 2, oldest: '1995-03' });
+    expect(await months(accounts, '1995-03-05')).toEqual({ months: 0, oldest: null });
+    await removeChecks();
+  });
+
+  it('is null for a person who may not read stock values', async () => {
+    const without = {
+      ...accounts,
+      permissions: accounts.permissions.filter((g) => g.key !== 'finance.cost.read'),
+    };
+    expect(await months(without, '1995-06-10')).toBeNull();
+  });
 });
 
 describe('finance.stock_valuation.record', () => {

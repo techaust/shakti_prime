@@ -1669,10 +1669,14 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   HeldTallyVoucherPageDto: {
     slice: 'TC2',
-    fields: words(
-      'guid items nextCursor partyName paymentsUndone recordsMarked total type voucherDate voucherNo',
-    ),
+    fields: words(`guid id items nextCursor order partyName paymentsUndone recordsMarked soNo total
+      type voucherDate voucherNo`),
   },
+  TallyWorkCountsDto: {
+    slice: 'TC3',
+    fields: words('entityId heldChecks matched months monthsToRecord oldest toMatch'),
+  },
+  TallyLastReadDto: { slice: 'TC3', fields: words('entityId lastReadAt') },
   ReconQueuePageDto: {
     slice: 'TC3',
     fields: words(`amount buyerOrderNo candidates customerName entityId items method nextCursor
@@ -1689,6 +1693,18 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   ReconCandidateDto: {
     slice: 'TC3',
     fields: words('customerName method number orderId orderState owed refId refType soNo'),
+  },
+  ReconOrderSearchDto: {
+    slice: 'TC3',
+    fields: words(`customerName dueNow items label more orderId orderState owed payment soNo
+      village`),
+  },
+  ReconVoucherDto: {
+    slice: 'TC3',
+    fields: words(`amount buyerOrderNo candidates customerName difference dueNow entityId label
+      method near number orderId orderState owed partyGstin partyName payment refId refType
+      restricted soNo state tallyCompany type village voucher voucherDate voucherId voucherNo`),
+    restricted: { rate: { keys: ['amount'], rows: (r) => r.type === 'purchase' } },
   },
   OrderPaymentsDto: {
     slice: 'FN1',
@@ -1718,11 +1734,32 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     fields: words(`accountId amounts asOf beyond bucketDays dealer entityId first kind name rows
       second third total totals truncated`),
   },
+  PaymentsDuePageDto: {
+    slice: 'FN3',
+    fields: words(`accountId all asOf beyond bucketDays customers daysLate dealer entityId first id
+      items kind lastReminderOn late long_late name newly_late nextCursor oldestDueOn order orders
+      owed second soNo sort third total totals type view views village`),
+  },
+  CustomerDuesDto: {
+    slice: 'FN3',
+    fields: words(`accountId amount amountDue asOf daysAfterDue daysLate dueOn entityId id label
+      name oldestDueOn orderId orders owed payments remindedOn reminderDays reminders remindersOver
+      soNo soldByName type village withUpi`),
+  },
+  CustomerReachDto: {
+    slice: 'FN3',
+    fields: words('accountId contactName e164 phone threadId'),
+  },
   StockValuationCheckPageDto: {
     slice: 'FN4',
     fields: words(`bosValue difference entityId id items month monthEnd nextCursor note recordedAt
       recordedByName reviseReason tallySource tallyValue version`),
     restricted: { cost: { keys: words('bosValue difference tallyValue') } },
+  },
+  MonthStockValueDto: {
+    slice: 'FN4',
+    fields: words('bosValue entityId month monthEnd recorded'),
+    restricted: { cost: { keys: ['bosValue'] } },
   },
   StockValuationHistoryDto: {
     slice: 'FN4',
@@ -1732,9 +1769,12 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   ExpenseApprovalPageDto: {
     slice: 'FN5',
-    fields: words(
-      'entityId id items mine nextCursor overLimitLines person state submittedAt total',
-    ),
+    fields: words(`categories entityId id items mine nextCursor overLimitLines person state
+      submittedAt total withinLimits`),
+  },
+  ExpenseClaimCountsDto: {
+    slice: 'FN5',
+    fields: words('claims entityId others toPay total waiting'),
   },
   ExpenseApprovalClaimDto: {
     slice: 'FN5',
@@ -1761,6 +1801,13 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       items labour margin marginShareBp material nextCursor noRevenue orderId other projectId
       projectNo revenue rollup segment soNo state to totalCost variance warranty`),
     restricted: { cost: { keys: JOB_COST_FIGURES } },
+  },
+  JobsOverBudgetPageDto: {
+    slice: 'FN6',
+    fields: words(`budget budgetIncomplete confirmedAt costs customerName entityId expense from
+      items jobs jobsOver labour margin marginShareBp material nextCursor noRevenue orderId other
+      projectId projectNo revenue rollup segment soNo state to totalCost variance warranty`),
+    restricted: { cost: { keys: [...JOB_COST_FIGURES, 'jobsOver'] } },
   },
   JobCostSheetDto: {
     slice: 'FN6',

@@ -50,10 +50,12 @@ import * as expenseApprovalQ from '../../src/queries/finance/expense-approval';
 import * as financeDtoQ from '../../src/queries/finance/finance-dto';
 import * as jobCostsQ from '../../src/queries/finance/job-costs';
 import * as orderPaymentsQ from '../../src/queries/finance/order-payments';
+import * as paymentsDueQ from '../../src/queries/finance/payments-due';
 import * as proformaPrintQ from '../../src/queries/finance/proforma-print';
 import * as reconciliationQ from '../../src/queries/finance/reconciliation';
 import * as remindersQ from '../../src/queries/finance/reminders';
 import * as stockValuationQ from '../../src/queries/finance/stock-valuation';
+import * as tallyWorkQ from '../../src/queries/finance/tally-work';
 import * as attendanceQ from '../../src/queries/hr/attendance';
 import * as hrQ from '../../src/queries/hr/hr';
 import * as incentivesQ from '../../src/queries/hr/incentives';
@@ -126,6 +128,9 @@ interface Query {
 
 const NOW = new Date('2098-03-01T06:00:00.000Z');
 
+/** A waiting purchase voucher in company 1, so the review queue has a supplier's rate to hide. */
+const waitingPurchase = newId();
+
 /** Every Phase 5 read of company 1, on the matrix's records. */
 const QUERIES: Readonly<Record<string, Query>> = {
   // TC2
@@ -170,6 +175,23 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'ReconCandidateDto',
     run: (ctx) => reconciliationQ.searchReconTargets(ctx, { entityId: 1, number: 'MX' }),
   },
+  searchReconOrders: {
+    dto: 'ReconOrderSearchDto',
+    run: (ctx) => reconciliationQ.searchReconOrders(ctx, { entityId: 1, q: 'matrix' }),
+  },
+  readReconVoucher: {
+    dto: 'ReconVoucherDto',
+    run: (ctx) =>
+      reconciliationQ.readReconVoucher(ctx, { entityId: 1, voucherId: waitingPurchase }),
+  },
+  readTallyWorkCounts: {
+    dto: 'TallyWorkCountsDto',
+    run: (ctx) => tallyWorkQ.readTallyWorkCounts(ctx, { entityId: 1 }, NOW),
+  },
+  readTallyLastRead: {
+    dto: 'TallyLastReadDto',
+    run: (ctx) => tallyWorkQ.readTallyLastRead(ctx, { entityId: 1 }),
+  },
   // FN1
   readOrderPayments: {
     dto: 'OrderPaymentsDto',
@@ -194,6 +216,18 @@ const QUERIES: Readonly<Record<string, Query>> = {
   },
   // FN3
   readAgeing: { dto: 'AgeingDto', run: (ctx) => ageingQ.readAgeing(ctx, { entityId: 1 }, NOW) },
+  listPaymentsDue: {
+    dto: 'PaymentsDuePageDto',
+    run: (ctx) => paymentsDueQ.listPaymentsDue(ctx, { entityId: 1, view: 'all' }, NOW),
+  },
+  readCustomerDues: {
+    dto: 'CustomerDuesDto',
+    run: (ctx) => paymentsDueQ.readCustomerDues(ctx, { entityId: 1, accountId: R.account }, NOW),
+  },
+  readCustomerReach: {
+    dto: 'CustomerReachDto',
+    run: (ctx) => paymentsDueQ.readCustomerReach(ctx, { entityId: 1, accountIds: [R.account] }),
+  },
   listOrderReminders: {
     dto: 'PaymentReminderDto',
     run: (ctx) => remindersQ.listOrderReminders(ctx, { entityId: 1, orderId: R.order }),
@@ -211,7 +245,15 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'StockValuationHistoryDto',
     run: (ctx) => stockValuationQ.readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   },
+  readMonthStockValue: {
+    dto: 'MonthStockValueDto',
+    run: (ctx) => stockValuationQ.readMonthStockValue(ctx, { entityId: 1, month: '2098-02' }, NOW),
+  },
   // FN5
+  countExpenseClaims: {
+    dto: 'ExpenseClaimCountsDto',
+    run: (ctx) => expenseApprovalQ.countExpenseClaims(ctx, { entityId: 1 }),
+  },
   listExpenseClaims: {
     dto: 'ExpenseApprovalPageDto',
     run: (ctx) => expenseApprovalQ.listExpenseClaims(ctx, { entityId: 1, view: 'submitted' }),
@@ -238,6 +280,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
   listJobCosts: {
     dto: 'JobCostPageDto',
     run: (ctx) => jobCostsQ.listJobCosts(ctx, { entityId: 1 }, NOW),
+  },
+  listJobsOverBudget: {
+    dto: 'JobsOverBudgetPageDto',
+    run: (ctx) => jobCostsQ.listJobsOverBudget(ctx, { entityId: 1 }, NOW),
   },
   getJobCost: {
     dto: 'JobCostSheetDto',
@@ -346,6 +392,8 @@ const NOT_QUERIES = [
   'monthAccrualsSql',
   'milestoneDto',
   'toReimbursementDto',
+  // The review queue's guard, which Tally work's counts ask too.
+  'requireQueue',
   'salarySheetGuard',
   // Parts of the reads above, given a transaction the read has opened and checked.
   'readClaimants',
@@ -361,10 +409,12 @@ const QUERY_MODULES = {
   financeDtoQ,
   jobCostsQ,
   orderPaymentsQ,
+  paymentsDueQ,
   proformaPrintQ,
   reconciliationQ,
   remindersQ,
   stockValuationQ,
+  tallyWorkQ,
   attendanceQ,
   hrQ,
   incentivesQ,
@@ -470,9 +520,6 @@ async function read(who: Principal, pool: SweepPool, name: string): Promise<Read
     (e: unknown) => ({ refused: refusalOf(e) }),
   );
 }
-
-/** A waiting purchase voucher in company 1, so the review queue has a supplier's rate to hide. */
-const waitingPurchase = newId();
 
 beforeAll(async () => {
   const fx = await entityMatrixFixture();
