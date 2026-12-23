@@ -841,7 +841,7 @@ test.describe('text at twice its size', () => {
 test.describe("the person's menu", () => {
   // One person to a project, so that no other project turns the same switch at the same time.
   const PEOPLE = [
-    { project: 'desktop-light', role: 'projectManager', several: true },
+    { project: 'desktop-light', role: 'gm', several: false },
     { project: 'desktop-dark', role: 'teamLead', several: true },
     { project: 'phone', role: 'storeManager', several: false },
   ] as const;
