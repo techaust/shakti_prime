@@ -102,4 +102,6 @@ export {
   ChevronDown as OpenDownIcon,
   ChevronRight as OpenIcon,
   ChevronLeft as BackIcon,
+  ChevronUp as RisingIcon,
+  ChevronsUpDown as SortableIcon,
 } from 'lucide-react';

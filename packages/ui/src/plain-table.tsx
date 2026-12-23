@@ -1,8 +1,24 @@
-import type { ReactNode } from 'react';
+import { cloneElement, type ReactElement, type ReactNode } from 'react';
 import { CardList, type CardField } from './card-list';
+import { ICON_SIZE, OpenDownIcon, RisingIcon, SortableIcon } from './icons';
 import { join } from './join';
 
-/** A column of a plain table: a `DataGrid` column without its sorting and hiding. */
+/** Sorting by a column. The table never sorts its rows itself: the caller gives them in order. */
+export interface ColumnSort {
+  /**
+   * The caller's own link or button that asks for this column's next order, without words: the
+   * table puts the column's heading in it.
+   */
+  by: ReactElement<{
+    className?: string;
+    children?: ReactNode;
+    'aria-current'?: 'true' | undefined;
+  }>;
+  /** Given while the table is sorted by this column: which way, and in words, "most first". */
+  now?: { order: 'asc' | 'desc'; text: string };
+}
+
+/** A column of a plain table: a `DataGrid` column, whose sorting is the caller's link or button. */
 export interface PlainTableColumn<T> {
   id: string;
   header: ReactNode;
@@ -15,6 +31,7 @@ export interface PlainTableColumn<T> {
   primary?: boolean;
   /** Left out of the phone card, for a column that repeats the title. */
   hideOnPhone?: boolean;
+  sort?: ColumnSort;
 }
 
 /** The line of totals: its name, and a value under each column that has one. */
@@ -23,10 +40,81 @@ export interface PlainTableFoot {
   values: Readonly<Record<string, ReactNode>>;
 }
 
+/** The caller's link or button with the heading's words and the sign of the order. */
+function SortHeading({ header, sort }: { header: ReactNode; sort: ColumnSort }) {
+  const { by, now } = sort;
+  const Sign = now === undefined ? SortableIcon : now.order === 'asc' ? RisingIcon : OpenDownIcon;
+  return cloneElement(by, {
+    className: join(
+      'hover:text-text inline-flex min-h-6 items-center gap-1 rounded-sm text-left',
+      now !== undefined && 'text-text font-semibold',
+    ),
+    children: (
+      <>
+        <span>{header}</span>
+        <Sign aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} />
+      </>
+    ),
+  });
+}
+
 /**
- * A small table (docs/08-design-system.md §6): a few columns that fit, no sorting, no paging and no
- * script, so a server component draws it. On a phone each row is a card (`CardList`). A list with
- * many columns, or one a person sorts, pages or ticks, is a `DataGrid`.
+ * The orders to choose from on a phone, whose cards have no headings: the same links or buttons,
+ * and the one in force says its order in words, since no heading carries `aria-sort` there.
+ */
+function PhoneOrders<T>({
+  label,
+  columns,
+}: {
+  label: string;
+  columns: readonly PlainTableColumn<T>[];
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap items-center gap-2 pb-2 md:hidden"
+    >
+      <span aria-hidden className="text-text-muted font-medium">
+        {label}
+      </span>
+      {columns.map(({ id, header, sort }) => {
+        if (sort === undefined) return null;
+        const { by, now } = sort;
+        const Sign = now?.order === 'asc' ? RisingIcon : OpenDownIcon;
+        return cloneElement(by, {
+          key: id,
+          'aria-current': now === undefined ? undefined : 'true',
+          className: join(
+            'min-h-control-phone inline-flex min-w-0 items-center gap-1 rounded-md border px-3 py-1.5 text-left',
+            now === undefined
+              ? 'border-border-strong bg-surface'
+              : 'border-accent bg-accent-soft text-accent-text font-medium',
+          ),
+          children: (
+            <>
+              <span className="min-w-0 break-words">
+                {header}
+                {now === undefined ? null : `, ${now.text}`}
+              </span>
+              {now === undefined ? null : (
+                <Sign aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} />
+              )}
+            </>
+          ),
+        });
+      })}
+    </div>
+  );
+}
+
+const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
+
+/**
+ * A small table (docs/08-design-system.md §6): a few columns that fit, no paging and no script, so
+ * a server component draws it. A heading that sorts is the caller's own link or button (`sort`);
+ * on a phone, where each row is a card (`CardList`), the same ones stand above the cards. A list
+ * with many columns, or one a person pages or ticks, is a `DataGrid`.
  */
 export function PlainTable<T>({
   caption,
@@ -35,6 +123,7 @@ export function PlainTable<T>({
   rowKey,
   actions,
   foot,
+  sortLabel,
 }: {
   /** What the table lists, for screen readers. */
   caption: string;
@@ -44,7 +133,10 @@ export function PlainTable<T>({
   /** The row's one button, with the column's name for screen readers. */
   actions?: { label: string; cell: (row: T) => ReactNode };
   foot?: PlainTableFoot;
+  /** Names the orders above a phone's cards, "Sort by"; needed when a column sorts. */
+  sortLabel?: string;
 }) {
+  const sorts = columns.some((c) => c.sort !== undefined);
   const title = columns.find((c) => c.primary === true) ?? columns[0];
   const lines = columns.filter((c) => c !== title && c.hideOnPhone !== true);
   const end = (c: PlainTableColumn<T>) => c.align === 'end' && 'text-right';
@@ -77,13 +169,24 @@ export function PlainTable<T>({
                 <th
                   key={c.id}
                   scope="col"
+                  aria-sort={
+                    c.sort === undefined
+                      ? undefined
+                      : c.sort.now === undefined
+                        ? 'none'
+                        : ARIA_SORT[c.sort.now.order]
+                  }
                   className={join(
                     'text-text-muted text-caption px-3 py-2 text-left align-bottom font-medium',
                     'first:pl-0 last:pr-0',
                     end(c),
                   )}
                 >
-                  {c.header}
+                  {c.sort === undefined ? (
+                    c.header
+                  ) : (
+                    <SortHeading header={c.header} sort={c.sort} />
+                  )}
                 </th>
               ))}
               {actions === undefined ? null : (
@@ -144,6 +247,7 @@ export function PlainTable<T>({
           )}
         </table>
       </div>
+      {sorts ? <PhoneOrders label={sortLabel ?? ''} columns={columns} /> : null}
       <CardList
         label={caption}
         items={[
