@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { OpportunityStateSchema, SegmentSchema, TaskKindSchema } from '../crm/enums';
 import { SizingKindSchema } from '../crm/sizing';
+import { CallerPresenceSchema } from '../commands/crm/handover';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { QuoteStateSchema } from './quote';
 
@@ -143,3 +144,45 @@ export const ConvertingBoardDto = z
   })
   .strict();
 export type ConvertingBoardDto = z.infer<typeof ConvertingBoardDto>;
+
+/** Converting's team, of the whole request or of one company. */
+export const ConvertingTeamInput = z.object({ entityId: EntityIdSchema.optional() }).strict();
+export type ConvertingTeamInput = z.input<typeof ConvertingTeamInput>;
+
+const Count = z.number().int().min(0);
+
+/**
+ * One converter of the team, counted as their own board counts them: a lead is in `late`, `held` or
+ * `unsized` when the board's list has a row of that rule for it, so it can be in more than one.
+ */
+export const ConverterDto = z
+  .object({
+    userId: IdSchema,
+    name: z.string(),
+    entityId: EntityIdSchema,
+    presence: CallerPresenceSchema,
+    /** Leads whose call back is due (`callback_due`). */
+    late: Count,
+    /** Since when the oldest of those calls is due; null with none. */
+    lateSince: z.iso.datetime().nullable(),
+    /** Leads with an order the credit check holds (`order_held`). */
+    held: Count,
+    /** Leads that need a size before their quote (`sizing_missing`). */
+    unsized: Count,
+    /** Leads whose live quote runs out within `QUOTES_ENDING_DAYS`. */
+    quotesEnding: Count,
+    /** The open leads they look after, of those the reader can see. */
+    openLeads: Count,
+    /** The most open leads they take from the handover; null where no limit is set. */
+    maxOpen: z.number().int().min(1).nullable(),
+  })
+  .strict();
+export type ConverterDto = z.infer<typeof ConverterDto>;
+
+/** How far ahead the team's view looks for quotes that run out, in days. */
+export const QUOTES_ENDING_DAYS = 7;
+
+export const ConvertingTeamDto = z
+  .object({ asOf: z.iso.datetime(), people: z.array(ConverterDto) })
+  .strict();
+export type ConvertingTeamDto = z.infer<typeof ConvertingTeamDto>;

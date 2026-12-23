@@ -154,6 +154,7 @@ import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
+import { loadConvertingTeam } from '../../src/queries/crm/converting-team';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import { openLeadsByPerson, openLeadsByStage } from '../../src/queries/crm/open-leads';
 import { countLeads, listLeads, listLeadsAcross } from '../../src/queries/crm/list-leads';
@@ -583,6 +584,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       QUOTES_AT,
     );
   },
+  loadConvertingTeam: (ctx) =>
+    loadConvertingTeam(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
   loadConvertingBoard: (ctx) => loadConvertingBoard(ctx, {}, new Date(NOW)),
   listLeadAssignees: (ctx) => listLeadAssignees(ctx, { entityId: 1 }),
   listLeads: (ctx) => listLeads(ctx, { limit: 20 }),
