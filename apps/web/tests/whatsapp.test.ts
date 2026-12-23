@@ -13,17 +13,22 @@ import {
   whatsappCustomer,
 } from '@shakti/db/testing';
 import {
+  activeWhatsAppNumber,
+  archiveEntityChannel,
   claimWhatsAppMessage,
   executeCommand,
   executeQuery,
   ingestIdempotencyKey,
   memoryFileStore,
   memoryKeyValue,
+  qualityIsLow,
   recordWhatsAppOptOut,
   readWhatsAppThread,
   recordInboundWhatsApp,
   recordQuality,
   recordWhatsAppSend,
+  restoreEntityChannel,
+  setEntityChannel,
   sendWhatsAppMessage,
   type KeyValue,
 } from '@shakti/domain';
@@ -186,6 +191,35 @@ async function messagesOf(threadId: string) {
           where thread_id = ${threadId} order by created_at, id`,
   );
 }
+
+/** The number of a company's channel, as Meta's quality events and the rating's key name it. */
+async function numberOf(channelId: string): Promise<string> {
+  const [row] = await asMigrator(
+    (m) =>
+      m<{ number_e164: string }[]>`select number_e164 from entity_channels where id = ${channelId}`,
+  );
+  return row?.number_e164 ?? '';
+}
+
+/** Meta's word on a number, as its quality events carry it. */
+const qualityEvent = (number: string, event: string, limit?: string): WhatsAppWebhook => ({
+  object: 'whatsapp_business_account',
+  entry: [
+    {
+      id: 'waba-test',
+      changes: [
+        {
+          field: 'phone_number_quality_update',
+          value: {
+            display_phone_number: number.slice(1),
+            event,
+            ...(limit === undefined ? {} : { current_limit: limit }),
+          },
+        },
+      ],
+    },
+  ],
+});
 
 describe('the meta_whatsapp handler', () => {
   it('records a message in the company of the number it was sent to, and never in another', async () => {
@@ -555,7 +589,8 @@ describe('the meta_whatsapp handler', () => {
     expect(voice.outcome).toEqual({ status: 'ready' });
     expect(voice.file).toMatchObject({ status: 'ready', content_type: 'audio/ogg' });
     expect(voice.fileKind).toBe('sound');
-    expect(voice.file?.key).toMatch(/^1\/whatsapp_media\/[0-9a-f-]+\.ogg$/);
+    // The copy with its comments taken out, under a key of its own.
+    expect(voice.file?.key).toMatch(/^1\/whatsapp_media\/[0-9a-f-]+-checked\.ogg$/);
     // No `messaging.media.checked`, the one event that may show a file to a model (J7).
     expect(voice.events).toEqual(['files.file.uploaded']);
 
@@ -856,37 +891,70 @@ describe('the meta_whatsapp handler', () => {
       (m) => m<{ status: string }[]>`select status from whatsapp_templates where name = ${name}`,
     );
     expect(statuses.map((s) => s.status)).toEqual(['approved', 'approved']);
-    const [channel] = await asMigrator(
-      (m) =>
-        m<
-          { number_e164: string }[]
-        >`select number_e164 from entity_channels where id = ${one.channelId}`,
-    );
-    await handle(
-      {
-        object: 'whatsapp_business_account',
-        entry: [
-          {
-            id: 'waba-test',
-            changes: [
-              {
-                field: 'phone_number_quality_update',
-                value: {
-                  display_phone_number: (channel?.number_e164 ?? '').slice(1),
-                  event: 'FLAGGED',
-                  current_limit: 'TIER_1K',
-                },
-              },
-            ],
-          },
-        ],
-      },
-      context(),
-    );
+    const number = await numberOf(one.channelId);
+    await handle(qualityEvent(number, 'FLAGGED', 'TIER_1K'), context());
     expect(await kv.get('whatsapp:limit')).toBe('1000');
-    expect(JSON.parse((await kv.get('whatsapp:quality:1')) ?? '{}')).toMatchObject({
-      event: 'FLAGGED',
+    expect(await qualityIsLow(kv, number)).toBe(true);
+    // Meta lowers the limit of a number that stays Low: the offers stay held.
+    await handle(qualityEvent(number, 'DOWNGRADE', 'TIER_250'), context());
+    expect(await kv.get('whatsapp:limit')).toBe('250');
+    expect(await qualityIsLow(kv, number)).toBe(true);
+    await handle(qualityEvent(number, 'UNFLAGGED'), context());
+    expect(await qualityIsLow(kv, number)).toBe(false);
+  });
+
+  it('keeps a rating by the number: it goes with it when it is changed, taken out or brought back', async () => {
+    const exec = await createTestPrincipal('executive', [3]);
+    const channel = await whatsappChannel(3);
+    const first = await numberOf(channel.channelId);
+    const second = `+91${testPhone()}`;
+    const kv: KeyValue = memoryKeyValue();
+    const handle = whatsappHandler(deps({ keyValue: kv }));
+    const low = async () => {
+      const inUse = await executeQuery(
+        exec,
+        { entityIds: [3] },
+        (ctx) => activeWhatsAppNumber(ctx, 3),
+        { name: 'number' },
+      );
+      return [inUse, await qualityIsLow(kv, inUse)];
+    };
+    const run = (command: Parameters<typeof executeCommand>[2], input: object) =>
+      executeCommand(exec, { entityIds: [3] }, command, { entityId: 3, ...input });
+    await handle(qualityEvent(first, 'FLAGGED'), context());
+    expect(await low()).toEqual([first, true]);
+    // Meta's word on a number no company has yet is kept for the day one has it; its limit is not.
+    expect(await handle(qualityEvent(second, 'UNFLAGGED', 'TIER_100K'), context())).toEqual({
+      entityId: null,
+      code: 'whatsapp_number_unknown',
     });
+    expect(await kv.get('whatsapp:limit')).toBeNull();
+    try {
+      // The company changes its Low number: the new one's offers go.
+      const changed = (await run(setEntityChannel, {
+        channel: 'whatsapp',
+        number: second,
+        verified: false,
+      })) as { id: string };
+      expect(await low()).toEqual([second, false]);
+      // Out of use, the first is rated better and the second Low; brought back, each has its own.
+      await handle(qualityEvent(first, 'UNFLAGGED'), context());
+      await run(archiveEntityChannel, { channelId: changed.id });
+      expect(await low()).toEqual([null, false]);
+      await handle(qualityEvent(second, 'FLAGGED'), context());
+      await run(restoreEntityChannel, { channelId: changed.id });
+      expect(await low()).toEqual([second, true]);
+      await run(archiveEntityChannel, { channelId: changed.id });
+      await run(restoreEntityChannel, { channelId: channel.channelId });
+      expect(await low()).toEqual([first, false]);
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update entity_channels set is_active = false
+                 where entity_id = 3 and channel = 'whatsapp' and number_e164 = ${second}`;
+        await m`update entity_channels set is_active = true where id = ${channel.channelId}
+                   and not is_active`;
+      });
+    }
   });
 });
 
@@ -1027,7 +1095,8 @@ describe('the messaging worker', () => {
     const chat = (store: KeyValue = kv) =>
       readThreadView(customer.owner, newId(), { entityId: 1, threadId: thread?.id }, store);
     expect(await chat()).toMatchObject({ offersHeld: false });
-    await recordQuality(kv, 1, 'FLAGGED', undefined, new Date());
+    const number = await numberOf(one.channelId);
+    await recordQuality(kv, number, 'FLAGGED', undefined, new Date());
     const held = await chat();
     expect(held.offersHeld).toBe(true);
     expect(held.messages.filter((m) => m.isOffer).map((m) => m.id)).toEqual([offer.id]);
@@ -1047,12 +1116,19 @@ describe('the messaging worker', () => {
     const statusOf = async (id: string) =>
       (await messagesOf(thread?.id ?? '')).find((m) => m.id === id)?.status;
     expect(await statusOf(offer.id)).toBe('queued');
+    const shown = async () => {
+      const view = await chat();
+      return [view.offersHeld, view.messages.filter((m) => m.isHeld).map((m) => m.id)];
+    };
+    expect(await shown()).toEqual([true, [offer.id]]);
     expect(await sendQueuedMessage(job(reply.id), workerDeps(fake, kv))).toMatchObject({
       status: 'sent',
     });
+    // The rating is better: the chat still says the offer was held, since nothing sends it later.
+    await recordQuality(kv, number, 'UNFLAGGED', undefined, new Date());
+    expect(await shown()).toEqual([false, [offer.id]]);
     // Another company's rating holds nothing here.
-    await recordQuality(kv, 1, 'UNFLAGGED', undefined, new Date());
-    await recordQuality(kv, 2, 'FLAGGED', undefined, new Date());
+    await recordQuality(kv, await numberOf(two.channelId), 'FLAGGED', undefined, new Date());
     expect(await sendQueuedMessage(job(offer.id), workerDeps(fake, kv))).toMatchObject({
       status: 'sent',
     });

@@ -406,6 +406,11 @@ export const WhatsAppMessageDto = z
     templateParams: z.array(z.string()).max(20).nullable(),
     /** Whether the template is an offer (Meta's marketing category), which a Low rating holds. */
     isOffer: z.boolean(),
+    /**
+     * Whether the messaging worker held it: it waits, and nothing sends it later. Noted in the
+     * key-value store, so the web app adds it; false from the query.
+     */
+    isHeld: z.boolean(),
     body: z.string().max(WHATSAPP_BODY_MAX).nullable(),
     fileId: IdSchema.nullable(),
     /** What the file is; null with no file, or one the reader may not open. */

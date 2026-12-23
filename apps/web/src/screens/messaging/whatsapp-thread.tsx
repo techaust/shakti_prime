@@ -295,8 +295,12 @@ function MessageItem({
             : ''}
         </p>
       )}
-      {offersHeld && message.isOffer && message.status === 'queued' ? (
-        <p className="text-sm">{t('offerHeld')}</p>
+      {message.isOffer && message.status === 'queued' && (offersHeld || message.isHeld) ? (
+        <p className="text-sm">
+          {t(
+            message.sentByName === null ? 'updateHeld' : offersHeld ? 'offerHeld' : 'offerWaiting',
+          )}
+        </p>
       ) : null}
     </li>
   );

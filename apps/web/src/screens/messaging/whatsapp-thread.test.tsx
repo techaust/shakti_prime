@@ -23,6 +23,7 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   templateLabel: 'Season offer',
   templateParams: [],
   isOffer: true,
+  isHeld: false,
   body: null,
   fileId: null,
   fileKind: null,
@@ -30,7 +31,7 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   status: 'queued',
   refusal: null,
   sentBy: null,
-  sentByName: null,
+  sentByName: 'Kiran Joshi',
   createdAt: NOW,
   statusAt: null,
   ...over,
@@ -71,7 +72,7 @@ function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
   ).replaceAll('&#x27;', "'");
 }
 
-const held = en.messaging.thread.offerHeld;
+const { offerHeld: held, offerWaiting, updateHeld } = en.messaging.thread;
 
 describe('a WhatsApp chat', () => {
   it('says why an offer waits while the number is rated Low, on that offer alone', () => {
@@ -83,6 +84,18 @@ describe('a WhatsApp chat', () => {
     expect(render([message(1, {}), ...rest], true).split(held)).toHaveLength(2);
     expect(render(rest, true)).not.toContain(held);
     expect(render([message(1, {}), ...rest])).not.toContain(held);
+  });
+
+  it('goes on saying a held offer does not go by itself once the rating is better', () => {
+    expect(render([message(1, { isHeld: true })])).toContain(offerWaiting);
+    expect(render([message(1, { isHeld: true })], true)).toContain(held);
+    expect(render([message(1, { isHeld: true, status: 'sent' })])).not.toContain(offerWaiting);
+    // One the system sent by itself, a quote or an order's update: staff cannot send it again.
+    for (const low of [true, false]) {
+      const update = render([message(1, { isHeld: true, sentByName: null })], low);
+      expect(update).toContain(updateHeld);
+      for (const other of [held, offerWaiting]) expect(update).not.toContain(other);
+    }
   });
 
   it('names what the customer sent, and plays a sound or a video where it opens a photo', () => {

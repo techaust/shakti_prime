@@ -7642,6 +7642,8 @@
         "sticker": "Sticker from the customer"
       },
       "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
+      "offerWaiting": "This offer was held back and does not go out by itself. Send it again if it still suits the customer.",
+      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way.",
       "removed": {
         "summary": "{type} · {size} · {verdict}",
         "notice": "This file was removed after {years, plural, one {# year} other {# years}}. The message stays.",

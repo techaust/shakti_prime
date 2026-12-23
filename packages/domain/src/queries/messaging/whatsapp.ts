@@ -280,6 +280,7 @@ function toMessage(row: MessageRow, files: Map<string, WhatsAppFileKind>): Whats
     templateLabel: row.template?.label ?? null,
     templateParams: params,
     isOffer: row.template?.category === 'marketing',
+    isHeld: false,
     body: row.body_masked,
     fileId: row.file_id,
     fileKind: row.file_id === null ? null : (files.get(row.file_id) ?? null),
@@ -391,13 +392,19 @@ export async function readWhatsAppThread(ctx: Ctx, rawInput: unknown): Promise<T
  * request's companies, as the caller reads them.
  */
 export async function readWhatsAppCounts(ctx: Ctx): Promise<{
-  numbers: { entityId: number; channelId: string; pending: number; rejected: number }[];
+  numbers: {
+    entityId: number;
+    channelId: string;
+    number: string;
+    pending: number;
+    rejected: number;
+  }[];
   refusals: { refusal: MessagingRefusal; count: number }[];
   failed: number;
 }> {
   const companies = entityList(ctx.entityIds);
   const numbers = (await ctx.tx.execute(sql`
-    select ec.entity_id, ec.id,
+    select ec.entity_id, ec.id, ec.number_e164,
            (select count(*)::int from whatsapp_templates wt
              where wt.entity_id = ec.entity_id and wt.status = 'pending') as pending,
            (select count(*)::int from whatsapp_templates wt
@@ -407,6 +414,7 @@ export async function readWhatsAppCounts(ctx: Ctx): Promise<{
      order by ec.entity_id`)) as unknown as {
     entity_id: number;
     id: string;
+    number_e164: string;
     pending: number;
     rejected: number;
   }[];
@@ -421,6 +429,7 @@ export async function readWhatsAppCounts(ctx: Ctx): Promise<{
     numbers: numbers.map((n) => ({
       entityId: n.entity_id,
       channelId: n.id,
+      number: n.number_e164,
       pending: n.pending,
       rejected: n.rejected,
     })),
@@ -455,6 +464,21 @@ export interface SendFactsRow {
   sentLastHour: number;
   /** The company's own numbers, the only ones a message may name. */
   companyNumbers: string[];
+  /** The WhatsApp number the company has in use, whose quality rating holds its offers. */
+  whatsappNumber: string | null;
+}
+
+/** The WhatsApp number a company has in use, as E.164; null when it has none. */
+export async function activeWhatsAppNumber(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+): Promise<string | null> {
+  const [row] = (await ctx.tx.execute(sql`
+    select number_e164 from entity_channels
+     where entity_id = ${entityId} and channel = 'whatsapp' and is_active`)) as unknown as {
+    number_e164: string;
+  }[];
+  return row?.number_e164 ?? null;
 }
 
 /** The facts the messaging worker checks a queued message against, as the platform reads them. */
@@ -467,9 +491,10 @@ export async function readSendFacts(ctx: Ctx, messageId: string): Promise<SendFa
     ? r.template_params.filter((p): p is string => typeof p === 'string')
     : [];
   const numbers = (await ctx.tx.execute(sql`
-    select number_e164 from entity_channels
+    select number_e164, channel from entity_channels
      where entity_id = ${Number(r.entity_id)} and is_active`)) as unknown as {
     number_e164: string;
+    channel: string;
   }[];
   return {
     messageId: String(r.message_id),
@@ -493,6 +518,7 @@ export async function readSendFacts(ctx: Ctx, messageId: string): Promise<SendFa
     templateStatus: (r.template_status as string | null) ?? null,
     sentLastHour: Number(r.sent_last_hour),
     companyNumbers: numbers.map((n) => n.number_e164),
+    whatsappNumber: numbers.find((n) => n.channel === 'whatsapp')?.number_e164 ?? null,
   };
 }
 

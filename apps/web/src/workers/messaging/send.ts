@@ -13,6 +13,7 @@ import {
   executeCommand,
   executeQuery,
   budgetFor,
+  noteHeld,
   notifyEvent,
   qualityIsLow,
   quoteButtonTokens,
@@ -137,11 +138,12 @@ type Outcome = Exclude<MessagingSendResult, { outcome: 'duplicate' }>;
 
 /**
  * A quote's `quote_sent` message refused after the quote was marked sent (the window, the
- * template, the number's STOP, the messaging limit, the filter): the person who sent the quote is
+ * template, the number's STOP, the messaging limit, the filter), or held (a marketing template
+ * while the number is rated Low or the limit is near), which nothing sends later: the person who sent the quote is
  * told through the notice a milestone that was never queued brings (`whatsapp_quote_not_sent`,
  * once a quote), so they share it another way. Any other message, or a milestone no person asked
  * for, tells no one. Run after the refusal is recorded; a failure here is logged and the refusal
- * stands, since a delivery again would find the message refused and skip it.
+ * or the hold stands, since a delivery again would find the message refused and skip it.
  */
 async function tellQuoteSender(job: MessagingSendJob, deps: SendDeps, log: Logger): Promise<void> {
   const scope = { entityIds: [job.entityId], requestId: deps.requestId };
@@ -184,7 +186,8 @@ async function tellQuoteSender(job: MessagingSendJob, deps: SendDeps, log: Logge
  * design's order. A refusal is recorded
  * on the message (`messaging.message.record_send`) and is final; a thread over its rate limit
  * throws `rate_limited`, so the queue delivers the message again later; a marketing template over
- * the hold share, or of a company whose number is rated Low, stays queued (`held`, with why). A message that may go is taken once
+ * the hold share, or of a company whose number is rated Low, stays queued (`held`, with why), its chat says so,
+ * and the sender of a quote is told. A message that may go is taken once
  * (`messaging.message.claim`) and handed to Meta once: a timeout or an error from Meta records it
  * `failed` and it is never sent again, since a timeout does not prove Meta did not deliver it. The
  * claim checks the opt-out again, so a STOP recorded meanwhile is still a refusal.
@@ -207,7 +210,7 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
   if (facts === null) return done('skipped');
   const now = deps.now();
   const budget = await budgetFor(deps.keyValue, facts.waId, now);
-  const qualityLow = await qualityIsLow(deps.keyValue, job.entityId);
+  const qualityLow = await qualityIsLow(deps.keyValue, facts.whatsappNumber);
   const decision = decideSend(facts, { ...budget, qualityLow }, now, {
     ...DEFAULT_SEND_RULES,
     companyNumbers: facts.companyNumbers,
@@ -234,11 +237,14 @@ export async function sendQueuedMessage(job: MessagingSendJob, deps: SendDeps): 
     if (decision.until === 'rate_limited') {
       throw new DomainError('rate_limited', `thread ${facts.threadId} is over its hourly limit`);
     }
+    await noteHeld(deps.keyValue, job.messageId);
     log.log('info', 'messaging.send_held', {
       requestId: deps.requestId,
       messageId: job.messageId,
       held: decision.until,
     });
+    // Nothing sends it later, so a quote held is a quote that did not reach its customer.
+    await tellQuoteSender(job, deps, log);
     return { eventId: job.eventId, outcome: 'done', status: 'held', held: decision.until };
   }
 

@@ -237,7 +237,7 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * Each change is first given its company, by the number Meta names (`app.whatsapp_channel_entity()`
  * as `system:workers` with no company), and every command then runs in a request scoped to that
  * one company, so a message for one company never writes in another; a change naming no active
- * number of any company records nothing and the row is processed with `whatsapp_number_unknown`.
+ * number of any company records no message and the row is processed with `whatsapp_number_unknown`.
  * For each message, in order: it is recorded once (a repeat changes nothing, and answers what the
  * first delivery recorded); a photo, PDF, voice note, video or sticker is downloaded with the system key,
  * stored and attached to the message for its checks, unless the message already has its file; a number no customer
@@ -251,8 +251,9 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * and the hand-off by their definers, the welcome once per thread and the confirmation once after
  * each STOP by `app.whatsapp_queue_message()`), so a delivery that failed after the record
  * finishes on its next try. Statuses move a message forward; template events record
- * a template's status in each company that registered it; a quality update is kept for Integration
- * Health. Customer text is untrusted and never logged.
+ * a template's status in each company that registered it; a quality update is kept by its number,
+ * in use or not, for the messaging worker's hold and Integration Health. Customer text is
+ * untrusted and never logged.
  */
 export function whatsappHandler(deps: WhatsAppHandlerDeps) {
   const log = deps.logger ?? appLogger;
@@ -337,20 +338,20 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
             event: string;
             current_limit?: string;
           };
-          const digits = value.display_phone_number.replace(/\D/g, '');
-          const entityId = await findCompany({ numberE164: `+${digits}` });
-          if (entityId === null) {
-            unknown = true;
-            continue;
-          }
-          companies.add(entityId);
+          const number = `+${value.display_phone_number.replace(/\D/g, '')}`;
+          const entityId = await findCompany({ numberE164: number });
+          // The rating is the number's own: kept for one out of use or not entered yet too, so it
+          // is there when a company brings the number back or changes to it. The limit is taken
+          // from a number a company has in use alone.
           await recordQuality(
             deps.keyValue,
-            entityId,
+            number,
             value.event,
-            value.current_limit,
+            entityId === null ? undefined : value.current_limit,
             deps.now(),
           );
+          if (entityId === null) unknown = true;
+          else companies.add(entityId);
         }
       }
     }

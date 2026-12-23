@@ -160,6 +160,7 @@ export async function queueWhatsAppMessage(
     templateLabel,
     templateParams,
     isOffer,
+    isHeld: false,
     body,
     fileId: null,
     fileKind: null,

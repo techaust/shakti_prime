@@ -1172,6 +1172,7 @@ export { checkZipArchive } from './imports/zip-guard';
 export {
   listAccountThreads,
   listWaitingThreads,
+  activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -1231,12 +1232,14 @@ export {
   type SendFacts,
   type SendState,
 } from './messaging/send-checks';
-export { qualityRating, type QualityRating } from './messaging/quality';
+export { qualityRating } from './messaging/quality';
 export {
   noteConversation,
   budgetFor,
   messagingHealth,
+  noteHeld,
   qualityIsLow,
+  wasHeld,
   recordQuality,
   tierLimit,
 } from './messaging/budget';

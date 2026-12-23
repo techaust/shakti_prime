@@ -97,11 +97,7 @@ export async function readIntegrationHealth(
     name: 'readWhatsAppCounts',
   });
   const messaging = await fromStore(requestId, () =>
-    messagingHealth(
-      keyValue,
-      whatsapp.numbers.map((n) => n.entityId),
-      now,
-    ),
+    messagingHealth(keyValue, whatsapp.numbers, now),
   );
   const [lastRun, check, refused] = await Promise.all([
     fromStore(requestId, () => lastPublisherRun(keyValue)),
