@@ -80,3 +80,6 @@ export const VOICE_COMMAND_STATE_VALUES = [
   'confirmed',
   'discarded',
 ] as const satisfies readonly VoiceCommandState[];
+
+/** The flag that turns calling from the screen on or off (`admin.flag.set`). */
+export const CLICK_TO_DIAL_FLAG = 'calls.click_to_dial';

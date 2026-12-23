@@ -134,6 +134,7 @@ describe('reportTable and reportCsv', () => {
         { key: 'farmer_pumps', name: null, quotes: 4, accepted: 3, orders: 2, ratePercent: 50 },
       ],
       totals: { quotes: 0, accepted: 0, orders: 0, ratePercent: null },
+      withoutSentTime: 0,
     };
     const csv = reportCsv(reportTable(report, words));
     expect(csv).toContain('segment farmer_pumps,4,3,2,50');

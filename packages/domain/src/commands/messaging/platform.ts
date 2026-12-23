@@ -542,6 +542,7 @@ export const attachWhatsAppMedia = defineCommand({
         size: input.size,
         sha256: input.sha256,
         status: 'scanning',
+        ...(input.sticker ? { scanResult: { sticker: true } } : {}),
         createdBy: ctx.principal.id,
       });
     } else if (

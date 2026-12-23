@@ -70,9 +70,13 @@ export const LinkVoucherInput = z
   .strict();
 export type LinkVoucherInput = z.input<typeof LinkVoucherInput>;
 
-/** `finance.recon.unlink`: Accounts undo a voucher's link; it waits in the review queue again. */
+/**
+ * `finance.recon.unlink`: Accounts undo the link `linkId` of a voucher, the one they were shown;
+ * the voucher waits in the review queue again. When its live link is another by then (a colleague
+ * moved it to another order), the call answers `concurrent_change` and nothing is undone.
+ */
 export const UnlinkVoucherInput = z
-  .object({ entityId: EntityIdSchema, voucherId: IdSchema })
+  .object({ entityId: EntityIdSchema, voucherId: IdSchema, linkId: IdSchema })
   .strict();
 export type UnlinkVoucherInput = z.input<typeof UnlinkVoucherInput>;
 
@@ -167,6 +171,8 @@ export const LinkedVoucherDto = z
     voucherDate: z.string(),
     partyName: z.string().nullable(),
     amount: MoneySchema,
+    /** Its live link, which an unlink names. */
+    linkId: IdSchema,
     orderId: IdSchema,
     /** The order's number, as the caller reads orders; null when they may not. */
     soNo: z.string().nullable(),

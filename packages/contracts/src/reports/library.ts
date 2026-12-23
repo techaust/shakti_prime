@@ -180,9 +180,9 @@ export const QuoteToOrderInput = QuoteToOrderFilters.extend({ entityId: EntityId
 export type QuoteToOrderInput = z.input<typeof QuoteToOrderInput>;
 
 /**
- * The quotes made in the period that went to the customer (not a draft still, and not replaced
- * by a re-quote), those accepted, and the orders confirmed from them; `ratePercent` is orders
- * per quote, to one decimal, null with no quote.
+ * The quotes sent to the customer in the period (not replaced by a re-quote), those accepted, and
+ * the orders confirmed from them; `ratePercent` is orders per quote, to one decimal, null with no
+ * quote.
  */
 export const QuoteToOrderFiguresDto = z
   .object({ quotes: count, accepted: count, orders: count, ratePercent: z.number().nullable() })
@@ -204,6 +204,11 @@ export const QuoteToOrderDto = z
     segment: SegmentSchema.nullable(),
     rows: z.array(QuoteToOrderRowDto).max(REPORT_ROWS_MAX.quote_to_order),
     totals: QuoteToOrderFiguresDto,
+    /**
+     * The quotes made in the period that were sent before the time of sending was kept: left out
+     * of every figure, since no other date says when they were sent.
+     */
+    withoutSentTime: count,
   })
   .strict();
 export type QuoteToOrderDto = z.infer<typeof QuoteToOrderDto>;

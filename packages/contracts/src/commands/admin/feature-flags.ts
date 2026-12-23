@@ -10,6 +10,12 @@ import { EntityIdSchema, IdSchema } from '../../ids';
 export const FeatureFlagKeySchema = z.string().regex(/^[a-z][a-z0-9_.]{1,63}$/);
 export type FeatureFlagKey = z.infer<typeof FeatureFlagKeySchema>;
 
+/**
+ * Calling from the screen (click-to-dial), on in every company until an Executive turns it off for
+ * one (or for the group, a company's own row winning): callers then dial by hand.
+ */
+export const CLICK_TO_DIAL_FLAG = 'calls.click_to_dial' satisfies FeatureFlagKey;
+
 /** `admin.flag.set`: switches a flag on or off for the group (`entityId` null) or one company. */
 export const SetFeatureFlagInput = z
   .object({
@@ -19,6 +25,12 @@ export const SetFeatureFlagInput = z
   })
   .strict();
 export type SetFeatureFlagInput = z.infer<typeof SetFeatureFlagInput>;
+
+/** Settings › Companies › Numbers: turns calling from the screen on or off for one company. */
+export const SetClickToDialInput = z
+  .object({ entityId: EntityIdSchema, enabled: z.boolean() })
+  .strict();
+export type SetClickToDialInput = z.infer<typeof SetClickToDialInput>;
 
 export const FeatureFlagDto = z
   .object({
