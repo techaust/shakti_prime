@@ -374,6 +374,15 @@ describe('the files an erasure removed', () => {
       keptAccountId: asks.accountId,
       mergedAccountId: merged.accountId,
     });
+    // The customer kept has a claim, so it stays; the one merged into it has nothing the law keeps.
+    const claim = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state,
+                                            created_by)
+        values (${claim}, 1, ${`PE/${claim}`}, ${asks.accountId}, 'No water flow', 'raised', ${exec.id})`,
+    );
     const event = await erase(asks.opportunityId, 'lead');
     expect(event.payload.files).toEqual([{ id: file, entityId: 1 }]);
     expect(await deleteErasedFiles(event, { requestId: newId(), store })).toMatchObject({

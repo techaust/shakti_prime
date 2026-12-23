@@ -795,7 +795,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### accounts
 
-**Catalogue entry** (05-database.md §6.2; created in 0004): `type` (`household`, `farm`, `business`, `dealer`, `referral_partner`), `name`, `tier_id`, `gstin`, `billing_state_code` (two-digit GST state code, nullable, place of supply after the site); one record for the group (ADR 0008); a change made from Account 360 (`crm.account.update`, `crm.contact.update`, `crm.site.upsert`, the consents) is audited and written to the timeline in the company whose page it is made from; `tier_id` (the price tier the customer's quotes are priced from, workshop PRICE-1) is set or changed only by a request holding `pricing.write:all` (`crm.account.tier.set`, audited and written to the timeline in the company of the page as the other changes are; the trigger `accounts_tier_guard`, 0110), whatever customer write scope the caller holds; a new `dealer` row, or a change of `type` to or from `dealer`, only by a request holding `sales.credit.write` at company scope (the trigger `accounts_type_guard`, DOM-1); `anonymised_at` (when the retention job removed the customer's personal details with those of its only, unqualified lead; the customer is archived with it; 0141)
+**Catalogue entry** (05-database.md §6.2; created in 0004): `type` (`household`, `farm`, `business`, `dealer`, `referral_partner`), `name`, `tier_id`, `gstin`, `billing_state_code` (two-digit GST state code, nullable, place of supply after the site); one record for the group (ADR 0008); a change made from Account 360 (`crm.account.update`, `crm.contact.update`, `crm.site.upsert`, the consents) is audited and written to the timeline in the company whose page it is made from; `tier_id` (the price tier the customer's quotes are priced from, workshop PRICE-1) is set or changed only by a request holding `pricing.write:all` (`crm.account.tier.set`, audited and written to the timeline in the company of the page as the other changes are; the trigger `accounts_tier_guard`, 0110), whatever customer write scope the caller holds; a new `dealer` row, or a change of `type` to or from `dealer`, only by a request holding `sales.credit.write` at company scope (the trigger `accounts_type_guard`, DOM-1); `anonymised_at` (when the retention job removed the customer's personal details with those of its only, unqualified lead; the customer is archived with it; 0141); `erasure_reached_at` (when a privacy erasure first reached the customer: erased, kept for a tax record, or left by the person who asked; never changed after, set by `app.erase_privacy_subject()` alone (the trigger `accounts_erasure_guard`), and no merge or undo touches such a customer again)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -806,6 +806,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `billing_state_code` | text | yes |  |  |
 | `tier_id` | uuid | yes |  | → `price_tiers.id` |
 | `anonymised_at` | timestamp with time zone | yes |  |  |
+| `erasure_reached_at` | timestamp with time zone | yes |  |  |
 | `archived_at` | timestamp with time zone | yes |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
@@ -1405,7 +1406,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### customer_merges
 
-**Catalogue entry** (05-database.md §6.2; created in 0112): `entity_id` (the company the merge was made from), `kept_account_id`, `merged_account_id`, `candidate_id` (the card it was made from), `moved_json` (the ids of the contacts with the role each had, sites, relationships, leads, tasks, tags, consents, timeline rows, dealer's orders and entries, chats, projects, document requests and intakes, files, papers, identity records, products, warranty claims, payment reminders and Agent Inbox items the merge moved; a kind an earlier merge did not record is absent), `undone_at`, `undone_by`; one live merge per merged customer; written only by `app.merge_customers()` and `app.unmerge_customers()` (§4.1); read with the kept customer, by `app_user` and `app_reader`
+**Catalogue entry** (05-database.md §6.2; created in 0112): `entity_id` (the company the merge was made from), `kept_account_id`, `merged_account_id`, `candidate_id` (the card it was made from), `moved_json` (the ids of the contacts with the role each had, sites, relationships, leads, tasks, tags, consents, timeline rows, dealer's orders and entries, every order, payment and loan that followed, chats, projects, document requests and intakes, files, papers, identity records, products, warranty claims, payment reminders and Agent Inbox items the merge moved; a kind an earlier merge did not record is absent), `undone_at`, `undone_by`; one live merge per merged customer; written only by `app.merge_customers()` and `app.unmerge_customers()` (§4.1); read with the kept customer, by `app_user` and `app_reader`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4899,6 +4900,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 **Triggers**
 
+- `customer_merge_follow`: before insert, runs `app.follow_customer_merge_inbox()`
 - `set_updated_at`: before update, runs `app.set_updated_at()`
 
 **Row-level security:** enabled and forced; 3 policies.

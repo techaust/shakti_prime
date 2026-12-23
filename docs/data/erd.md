@@ -242,6 +242,7 @@ erDiagram
     text billing_state_code "null"
     uuid tier_id FK "null"
     timestamptz anonymised_at "null"
+    timestamptz erasure_reached_at "null"
     timestamptz archived_at "null"
     timestamptz created_at
     timestamptz updated_at
