@@ -193,7 +193,7 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 #### Checks
 | Check | Result |
 |---|---|
-| Full security suite on its own database (54340) | running; its result follows in the last report |
+| Full security suite on its own database (54340) | the first run failed on one file that is not this slice's (below); the second is running |
 | Unit tests | domain 4,300, contracts 378, db 208, web 2,014 passed and 1 skipped, tally-connector 148 and 1 skipped, ui 122, tokens 146, voice 51, voice-agent 62, copy-lint 20 |
 | `pnpm typecheck`, `pnpm lint` (whole repository), `format:check`, `copy-lint`, the document links | passed |
 | `db:generate`, `db:docs`, `machines:docs` | no changes; nothing left to commit |
@@ -207,6 +207,10 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 - **Record the subsidy has the line too.** The brief names three questions, but this one completes the project and cancels its visits.
 - **`seenVisits` may be left out,** and then nothing is compared, as for a caller who was shown no number.
 - **Outside the owned list:** `apps/web/e2e/project-handover.spec.ts` (one line, the Complete question), the seed (the crews' people of this journey get a password), the ended project's sentence in `schedule.test.tsx`, and one line of `docs/03-roadmap-appendix/phase4.md` §7.2.
+
+#### Found on the way, not built
+- **Two tests of the queue make the full suite depend on the order of its files.** `dcr-loan-gates.test.ts:555` and `duplicates.test.ts:1204` give a quote whichever price list comes first (`select id from price_lists limit 1`) and leave the quote behind. When that is the shared fixture's list, `tax.test.ts` cannot make the fixture again (foreign key `quotes_price_list_id_price_lists_id_fk`) and fails before its first test. That is my reading of the tests and of the error: the database was gone before I could look at the quote itself. Both lines are still in the queue's newest state (`de20136b0`), where `94164a7a4` seems to mend the same fault for the sales lists; neither is on `main`, and neither file is this slice's, so I changed nothing. Each needs a price list of its own.
+- **The queue has moved since I took it in** (`a75669fcd`; now `de20136b0`, with migrations up to 0429). I did not take it in a second time: this slice's migration moves again at its prep, and the two functions are to be compared once more then.
 
 #### Not done
 - Cancelling an order also cancels its project's visits, through the worker. The order's own question says nothing of the project or its visits, today as before; the brief does not name it.
