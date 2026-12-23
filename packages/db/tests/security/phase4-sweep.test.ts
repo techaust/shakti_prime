@@ -1068,6 +1068,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
     { of: 'S3, J9, J11', control: { by: 'system:workers' } },
+  'app.whatsapp_send_extras(uuid)': {
+    of: 'S3, and the visit a message is about (fu-visit-cancelled)',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.outboundMessage) }),
+  },
 };
 
 /** The arguments a definer is called with: company 1's records of one of its projects. */
