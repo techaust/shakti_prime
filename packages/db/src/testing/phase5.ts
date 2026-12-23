@@ -528,11 +528,6 @@ export interface Phase5Function {
    */
   caller?: string;
   /**
-   * Why the sweep cannot show it answering those its rule names with the fixture's records (its
-   * own check of the record refuses them with `42501` too).
-   */
-  reach?: string;
-  /**
    * A record the sweep passes in place of the default for a parameter (`PHASE5_RECORDS`' keys).
    */
   with?: Readonly<Record<string, Phase5RecordKey>>;
@@ -655,7 +650,13 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: TALLY_ADMIN,
   },
-  'app.tally_require_admin()': { slice: 'TC2', kind: 'definer', pools: APP, callers: TALLY_ADMIN },
+  'app.tally_require_admin()': {
+    slice: 'TC2',
+    kind: 'definer',
+    pools: APP,
+    callers: TALLY_ADMIN,
+    caller: 'checks the caller’s own grant, names no company and has no answer',
+  },
   'app.tally_require_connector(smallint,text)': {
     slice: 'TC2',
     kind: 'definer',
@@ -962,7 +963,6 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     kind: 'definer',
     pools: APP,
     callers: grant('finance.expense.verify', 'entity'),
-    reach: 'the fixture’s claim is submitted, and only an approved claim is costed (42501)',
   },
   'app.expense_claimants(uuid[])': {
     slice: 'FN5',
