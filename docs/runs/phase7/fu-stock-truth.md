@@ -218,3 +218,12 @@ Earlier runs, not counted as the pass: dark and phone, 135 passed, on `27034d76a
 - A reader without supplier rates is told nothing of what holds an approval, only that an Executive or another approver must give it.
 
 ## Review
+
+### 23-12-2026, seat 16 (lane 649): the review so far
+
+Opus 5.6 at high. Under review: `430bc7372` against `main` `fcae5097c` (they merge without a conflict). Still to finish: the screens' behaviour on a double press and a switched company.
+
+- **Approve names one total and approves another** (confirmed on the real commands). The approver's page read ₹1,120.00; the drafter changed the draft; the approval went through at ₹4,480.00.
+- **Cancel count from the list also cancels a count under way** (confirmed). The list still read Not started; two lines were already counted; the count was cancelled.
+- **Another company chosen in the top bar while a new order is being written**: the form keeps the first company (read in the code, being reproduced).
+- **Sound so far:** the ledger, summed by hand, matches the balances, the stock list and the stock card after every step below; every command pressed twice moved stock once.
