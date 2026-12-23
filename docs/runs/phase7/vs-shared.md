@@ -441,10 +441,97 @@ On 54331, made fresh by the seat's lead before this part.
 - No agent file, migration, policy, limit or baseline changed.
 
 ## Review
-### 23-12-2026 (UTC), seat 16, lane 702: the review so far
-Of `9f2228e1a`, against `origin/main` 0bbcc1b48. Not finished: the policy on the built app and the slice's own suites wait for the heavy-command lock.
+### 23-12-2026 (UTC), seat 16, lane 702: the review
+Of `9f2228e1a`, against `origin/main` 0bbcc1b48. Opus 5.6 at high.
 
-- **No critical or high finding so far.**
-- Ready to quote, 576 leads made in four companies and four kinds of work, each asked and then quoted: one disagreement in the direction that matters. A farmer's lead whose sized pump is off sale, or has no price or no tax rate, is called ready, and no quote can be made of it (medium).
-- The counts equal the lists and the boards for every role a person holds, in each company and in several together.
-- The hold sends a double press on one button twice, with two keys, the first at once (medium).
+**No critical or high finding: nothing here blocks the merge.** Two medium findings and six low ones. The two medium ones are best settled before `leads`, `sales` and `insight` build on these parts, since each changes what those screens may rely on.
+
+**The tier:** the lead's note for this lane says Tier B, the header above says Tier A. It was reviewed to Tier A's depth, for the reason the header gives. For the lead: say which one holds, as it decides the prep's checks. Seat 7 has a second review of the same commit under way on `review/vs-shared-2` (lane 707); I have not read it.
+
+#### Findings
+| # | Severity | Where | What is wrong | What happens to a person | Fix |
+|---|---|---|---|---|---|
+| 1 | medium, confirmed | `packages/domain/src/sales/ready-to-quote.ts:80` (`sizeGap`); `queries/sales/quote-readiness.ts`, `newestSizesQuery` | **A farmer's lead is called `ready` when its sized pump is off sale, has no price on the list, or has no tax rate.** For a pump lead this is a matter of the lead and not of the lines: `sales.quote.create` accepts only the pump that was sized, so no other pump helps. The comment says so honestly and point 9 of the brief leaves the lines out, but the checklist asks that `ready` never lies | A converter opens a "ready" lead, builds the quote and is refused (`quote_item_missing`, `quote_price_missing` or `tax_rate_missing`). With the pump off sale the lead must be sized again, and nothing on the list says so | Read with the size whether its pump is still on sale, and answer `pump_not_chosen` when it is not. The missing price can be read from the list already found. Or the lead accepts it, and both users' briefs say it. A pump inside a kit may still be sold (by reading, not run) |
+| 2 | medium, confirmed | `apps/web/src/components/screens/held-action.ts`, `hold()` | **A double press on one button sends the action twice, with two keys, and the first goes at once.** The brief has it so, and the hook's comment tells the screen to take the button away. `useCommand` does the opposite: the same details twice act once (`runKeyFor`) | In Chromium a double click sent the first press at 0.2 s and the second at 10.2 s. Where a screen forgets the rule, or takes the press from a number key, a customer's history holds two calls, and Undo takes back only the second | One line: a press with the same input as the one held is the same press, ignored (`if (view.held !== null && sameInput(view.held.input, input)) return;`). The case "has a key of its own for the same details" then changes, so it needs the lead's word |
+| 3 | low, confirmed | `held-action.ts`, `closing`; `use-held.ts`, `beforeunload` | A press on a `tel:` or `mailto:` link counts as closing the page. A download does not | "Leave site?" appears, the held press is sent at once and Undo is gone. Such links stand on the leads list, a customer's page and the visit form (`leads-screen.tsx:126`, `account-screen.tsx:368`, `slot-dialog.tsx:190`) | Say it in the hook's comment; a page that holds a press has no `tel:` link, or opens it in a new window |
+| 4 | low, confirmed | `held-action.ts`, `paused.clear()` in `sendHeld()` | With the pointer resting on the notice, a second press by the keyboard starts a clock that runs: the browser tells of no new entry. The brief says the clock stops while the pointer is on the notice | The second press goes after ten seconds although the person is pointing at Undo. The number keys of `leads` make this likely | Keep `pointer` in `paused` when one press takes the place of another in the same notice, or give each notice a React `key` of its press and say so |
+| 5 | low, confirmed | `picture-frame.tsx`, `en.json` `pictureViewer.notDrawn` | The two sentences are the wrong way round. A file gone from the store, or damaged, says "Check your connection, then try again." No signal says "Something went wrong on our side." (the catalogue's `internal`, as everywhere) | A person with a missing photo checks their network and tries again without end | "This picture did not open. It may be damaged or removed. Try again, or tell your manager." |
+| 6 | low, confirmed | `actions/documents.ts:131` (not this slice's file); `picture.ts`, `broken()` | `openDocument` gives no kind, so a customer's PDF is first tried as a picture and then opened: two signings | The history of an identity paper shows two openings where the person saw it once | `projects` lets `openDocument` answer `contentType` too, as `openFile` does here |
+| 7 | low, confirmed | `use-held.test.tsx`, `picture-viewer.test.tsx` | No committed test mounts either hook: both are drawn on the server only. Take away the effect that sends on leaving, `follow`, or the picture's clean-up, and every test still passes. The rules themselves are well tested | None today: I ran the real parts in a browser and they are right. A later change could break them unseen | The first journey of `leads` and of `projects` proves leaving, Undo and Escape |
+| 8 | low, confirmed | `quote-readiness.ts:121`; SECURITY §8, first line | The comment points to `tests/spike/converting-explain.ts`; the plans are in `open-leads-explain.ts`. SECURITY says "from its own address and from the environment's file bucket alone"; `data:` is allowed too, for the second factor's code | None | A word in each |
+
+#### Ready to quote, by data
+576 leads, made by the real commands on my own database: 36 cases (two of them asked twice), each in the four companies and the four kinds of work. For each one the rule was asked, then `sales.quote.create` was run on the same lead. The four companies answered alike in every case. A Lead Converter, their team lead, a General Manager and an Executive got the same answer wherever they may quote the lead.
+
+| The rule says | The command | Cases | Verdict |
+|---|---|---|---|
+| `ready` | makes the quote | sized and priced; the group's list alone; a good size with a newer one of the other kind; a quote that ran out or was withdrawn; no site; a site in another state; a customer put away; commercial and dealer work with any size or none | agree |
+| `ready` | **refuses** | farmer pumps alone: the sized pump off sale, with no price, or with no tax rate | **finding 1** |
+| `missing` | refuses, for the reason of that gap | no size; an old engine; out of bounds; no pump chosen; a pump without a curve; a roof too small; only the other kind of size; no tier; a tier out of use; a tier without a list | agree |
+| `too_early` | makes it | before Qualified | the rule is stricter, as the brief's table has it |
+| `closed` | makes it | follow up later, won, lost | the same. `closed` with an archived lead: refused (`lead_missing`) |
+| `quoted` | makes a second one | a draft, a sent or an accepted quote stands | the same |
+| absent | refuses the person asked | a lead of another team | agree. A colleague's lead, or one with no owner, is absent for the converter, and `ready` and quoted for the team lead |
+
+So the rule never says "missing" where a quote could be made. **For the lead:** the command itself quotes a lead that is won, lost or already has an accepted quote. That is `main`'s, and not changed here.
+
+#### The open leads, by data
+680 leads in the database, 526 of them open, some without an owner. For each person I read the leads list to its last page and compared it with both counts, stage by stage and person by person, and with the boards of the four kinds of work.
+
+- **Equal in all 67 comparisons for people:** Executive, General Manager, Project Manager, Accounts, team lead, both kinds of caller and Store Manager, in each company alone, in 1 and 2, in 3 and 4, and in all four. For example an Executive in all four companies: list 526, by stage 526, boards 526; by person 514, and the 12 others have no owner.
+- **A team lead of two companies under All companies:** list 40, by stage 40, boards one by one 40, through `readAcrossCompanies()`. One read of the whole request gives 8, their own alone, as the comment warns.
+- Inventory, Field and HR are refused, in every company.
+- The converters' board of each converter holds as many leads as `openLeadsByPerson` counts.
+- Two assistants (Triage, Copilot) count leads whose customers they may not read, so their list is empty and their count is not. The board counted the same for them before this slice, and no assistant's tool calls these functions.
+
+#### The policy, in the browser
+The built app on 3032, with a made-up bucket named, in the installed Chromium. I signed in nowhere.
+
+- **As sent:** `/`, `/privacy`, `/sign-in`, `/forgot-password`, `/set-password`, `/two-factor`, an unknown page, and a signed-in address asked for with a cookie of no session all carry `img-src 'self' data: https://shakti-prime-review-files.s3.ap-south-1.amazonaws.com`. JSON routes keep their own policy.
+- **On `/`, `/sign-in` and `/privacy`:** drawn are the allowed bucket, `data:` and the app's own picture. **Refused by the policy, and never asked for:** another bucket, our own bucket of another environment, the same name in another region, the global S3 name, the path form, another account's access point, the allowed host on another port, with a longer end, with a longer start and with a near name, the bucket's name before an `@`, any other site, and `blob:`.
+- **With no bucket named** the header is `main`'s to the letter; with one, `img-src` is the only line that differs from what `main` writes.
+- `content-policy.spec.ts` passed (`--no-deps`).
+- **What a signed-in page still needs:** its own header seen on a live session (the proxy writes one policy for every page, so I expect the same), and a real signed address from a real bucket, which waits for the new deployment.
+
+#### The picture viewer and the hold
+The real components, in Chromium with the policy's own header, a clock the test moves, and the actions stood in for. Not the app's own server actions.
+
+| The viewer | Result |
+|---|---|
+| A file gone from the store; a damaged one | signed again once, then the sentence and Try again (finding 5) |
+| Not the person's | the refusal's sentence, one signing, no address in the page |
+| A PDF | never tried as a picture; opens in a tab with no way back to this page |
+| A kind nobody gave | tried once, then both ways offered, with one signing |
+| No signal | the sentence; Try again works once the signal is back, and the focus stays in the frame |
+| Past its time | larger at 9 minutes signs nothing; at 16 minutes signs once more and draws the new address in both places |
+| Leaving, closing | no address left in the markup, storage or address bar; Escape gives the focus back; Left stops at the first picture |
+
+| The hold | Result |
+|---|---|
+| Ten seconds, also under React's double mount; a minute more | sent once |
+| Undo; Undo, then a minute | nothing sent |
+| The tab closed | sent once, and the browser asks its question |
+| Hidden, put away and the clock together; left by a link | sent once; a refusal after leaving is told with `gone: true` |
+| Two holds | the first at once, the second after its own ten seconds, each answer with its own press |
+| A press twice | finding 2 |
+| A lost answer | the same input goes with the same key, a changed one with its own |
+| Sign-in ended, a second one held | both given back, then sign-in |
+
+By reading Next.js 16.5.3 I agree with the builder on point 14: a navigation overtakes an action that runs and does not stop its request.
+
+**Layout:** drawn with the built app's own styles at 1,100 and 360 px, light and dark. Nothing is cut off or overlaps, the viewer's own buttons are 44 px high, and the dark theme dims the picture by 6 %. A page has to give the viewer its width: at 1,100 px the picture is 800 px tall and its buttons stand below the fold.
+
+#### "No screen, word or right changes here"
+**True for every screen that exists.** The diff touches no page, screen component, menu, right, seed, table, policy, migration, definer, kit part, token, picture baseline, limit, assistant's file or check of CI. Three things to know:
+- `en.json` gains one group, `pictureViewer`, of ten sentences. No sentence on a screen changes, and no page loads the group.
+- `openFile` answers one field more, the file's kind, after the same refusals as before.
+- The one screen whose code changed is the board, through its count: equal to the list's above, and `lead-board.test.ts` passes unchanged.
+
+#### Checked and sound
+- **Rights:** the three reads ask for their rights before they read, run under the caller's policies with no definer, and write nothing. The readiness answers a state and gaps, with no price, name or number; its facts, with the ids of the tier and list, are not exported to the web app.
+- **`main`:** a trial merge gives the one conflict the builder names. In the merged `openFile` both refusals of `main` stand before the new field.
+- **Tests I ran, all passed:** `quote-readiness`, `open-leads` and `lead-board` (53), `reader-parity` (8), and the web tests of the policy, the files parts and `components/screens` (138). `pnpm build` passed.
+
+#### Resting on the builder's report
+- The whole of `test:security`, typecheck, lint, `js-budget`, copy-lint, the unit cases of `ready-to-quote.test.ts`, and the plans at 50,000 leads. The readiness takes 38 to 66 ms for 200 leads against an estimate of 15 to 30, and grows with the table: fair to watch, no finding under the brief's limit of 100 ms.
+- **Not run: the journeys `leads` and `converting`** (they sign in). By their text, the only step near this slice is `leads.spec.ts:109`, which looks for the leads on the board and compares its picture. The builder had no clean run of all three journeys in one go, so **the prep has to have one**, with the baselines compared in the Linux image.
