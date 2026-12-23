@@ -126,7 +126,17 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await away.getByLabel('First day').fill(SCHEDULE_JOURNEY.awayDay[project]);
     await away.getByLabel('Last day').fill(SCHEDULE_JOURNEY.awayDay[project]);
     await expectNoAxeViolations(page);
-    await snap(page, 'schedule-time-away', { element: away });
+    // The list behind the dialog also holds the time away of other journeys (the leave hr.spec.ts
+    // approves), whose masked times would be drawn over the picture: its rows are hidden meanwhile.
+    // A fixed screen, so where the dialog sits does not follow the length of the page behind it.
+    const rowsBehind = page.locator('main tbody tr');
+    const hideRows = (hidden: boolean) =>
+      rowsBehind.evaluateAll((rows, hide) => {
+        for (const row of rows) row.toggleAttribute('hidden', hide);
+      }, hidden);
+    await hideRows(true);
+    await snap(page, 'schedule-time-away', { element: away, screenHeight: 1400 });
+    await hideRows(false);
     await away.getByRole('button', { name: 'Record time away' }).click();
     await expect(page.getByText('Time away recorded.')).toBeVisible();
     const list = page.getByRole('table', { name: /Time away from now on/ });
