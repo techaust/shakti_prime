@@ -4361,7 +4361,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### agent_actions
 
-**Catalogue entry** (05-database.md §6.9; created in 0107; append-only but its decision): `entity_id`, `run_id` (composite key with `entity_id`), `agent`, `action_type`, `input_json`, `autonomy`, `state` (`proposed`, `shadowed`, `executed`, `approved`, `rejected`, `dismissed`, the `agent_action` machine), `edited`, `decided_input_json`, `decided_by`, `decided_at`, `result_id`, `refusal_reason`, `reversed_at`, `reversed_by` (AU1, §4.4); `agent_actions_opportunity_idx` on `input_json ->> 'opportunityId'`, by which the retention job finds a lead's proposals (0141)
+**Catalogue entry** (05-database.md §6.9; created in 0107, 0444; append-only but its decision): `entity_id`, `run_id` (composite key with `entity_id`), `agent`, `action_type`, `input_json`, `autonomy`, `state` (`proposed`, `shadowed`, `executed`, `approved`, `rejected`, `dismissed`, the `agent_action` machine), `edited`, `decided_input_json`, `decided_by`, `decided_at`, `result_id`, `refusal_reason`, `reversed_at`, `reversed_by` (AU1, §4.4), `overtaken_by` (on a rejection only: `step_visit` or `project_end`, what had the suggestion's approval refused; left out of the agent's record); `agent_actions_opportunity_idx` on `input_json ->> 'opportunityId'`, by which the retention job finds a lead's proposals (0141)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4379,6 +4379,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `decided_at` | timestamp with time zone | yes |  |  |
 | `result_id` | uuid | yes |  |  |
 | `refusal_reason` | text | yes |  |  |
+| `overtaken_by` | text | yes |  |  |
 | `reversed_at` | timestamp with time zone | yes |  |  |
 | `reversed_by` | uuid | yes |  | → `principals.id` |
 | `created_at` | timestamp with time zone | no | `now()` |  |
@@ -4408,6 +4409,8 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `agent_actions_decided_check`: `("agent_actions"."decided_at" is null and "agent_actions"."decided_by" is null) = ("agent_actions"."state" <> 'approved' and "agent_actions"."state" <> 'rejected' and "agent_actions"."state" <> 'dismissed')`
 - `agent_actions_dismissed_check`: `"agent_actions"."state" <> 'dismissed' or ("agent_actions"."autonomy" <> 'needs_approval' and "agent_actions"."autonomy" <> 'automatic')`
 - `agent_actions_input_size_check`: `pg_column_size("agent_actions"."input_json") <= 4000 and ("agent_actions"."decided_input_json" is null or pg_column_size("agent_actions"."decided_input_json") <= 4000)`
+- `agent_actions_overtaken_by_check`: `"agent_actions"."overtaken_by" in ('step_visit', 'project_end')`
+- `agent_actions_overtaken_check`: `"agent_actions"."overtaken_by" is null or ("agent_actions"."autonomy" <> 'suggest' and "agent_actions"."state" <> 'proposed' and "agent_actions"."state" <> 'shadowed' and "agent_actions"."state" <> 'executed' and "agent_actions"."state" <> 'approved' and "agent_actions"."state" <> 'dismissed')`
 - `agent_actions_refusal_check`: `"agent_actions"."refusal_reason" is null or ("agent_actions"."autonomy" <> 'shadow' and "agent_actions"."autonomy" <> 'suggest' and "agent_actions"."autonomy" <> 'automatic' and "agent_actions"."refusal_reason" ~ '^[a-z_]{1,64}$')`
 - `agent_actions_result_check`: `"agent_actions"."result_id" is null or ("agent_actions"."state" <> 'proposed' and "agent_actions"."state" <> 'shadowed' and "agent_actions"."state" <> 'approved' and "agent_actions"."state" <> 'rejected' and "agent_actions"."state" <> 'dismissed')`
 - `agent_actions_reversed_check`: `("agent_actions"."reversed_at" is null) = ("agent_actions"."reversed_by" is null) and ("agent_actions"."reversed_at" is null or "agent_actions"."result_id" is not null)`
@@ -9722,7 +9725,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### visit_offers
 
-**Catalogue entry** (05-database.md §6.6; created in 0327, 0328, 0329, 0330): `entity_id`, `thread_id` (the chat, composite foreign key), `project_id` (composite foreign key), `milestone_id` (the step waiting for the visit), `batch_id` (the times of one answer), `position` (1 to 3, unique in its batch), `engineer_id` (a person of the company), `starts_at`, `ends_at`, `expires_at`, `chosen_at`/`slot_id` (together: the proposed visit the customer's pick made; one per offer, `visit_offers_batch_chosen_unique`), `action_id` (the assistant's reply that carries the times, bound by `app.visit_offer_bind()`; a time is picked only once that reply was sent); made only by the WhatsApp Concierge's tool for the chat its run is bound to, about its customer's project waiting for a visit (`app.visit_project_open()`), picked only through `app.visit_offer_choose()`, never updated otherwise or deleted; read by whoever reads the chat and by the company's schedulers and project readers; `(thread_id, created_at)` for the run's open offer
+**Catalogue entry** (05-database.md §6.6; created in 0327, 0328, 0329, 0330, 0444): `entity_id`, `thread_id` (the chat, composite foreign key), `project_id` (composite foreign key), `milestone_id` (the step waiting for the visit), `batch_id` (the times of one answer), `position` (1 to 3, unique in its batch), `engineer_id` (a person of the company), `starts_at`, `ends_at`, `expires_at`, `chosen_at`/`slot_id` (together: the proposed visit the customer's pick made; one per offer, `visit_offers_batch_chosen_unique`), `action_id` (the assistant's reply that carries the times, bound by `app.visit_offer_bind()`; a time is picked only once that reply was sent), `thanks_action_id` (on the time picked: the reply that gives thanks for it, bound by `app.visit_pick_bind()`; neither reply is sent once the project has ended); made only by the WhatsApp Concierge's tool for the chat its run is bound to, about its customer's project waiting for a visit (`app.visit_project_open()`), picked only through `app.visit_offer_choose()`, never updated otherwise or deleted; read by whoever reads the chat and by the company's schedulers and project readers; `(thread_id, created_at)` for the run's open offer
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -9740,6 +9743,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `chosen_at` | timestamp with time zone | yes |  |  |
 | `slot_id` | uuid | yes |  | → `schedule_slots.id` |
 | `action_id` | uuid | yes |  | → `agent_actions.id` |
+| `thanks_action_id` | uuid | yes |  | → `agent_actions.id` |
 | `created_by` | uuid | no |  | → `principals.id` |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 
@@ -9760,6 +9764,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `visit_offers_milestone_id_project_milestones_id_fk`: (`milestone_id`) → `project_milestones` (`id`)
 - `visit_offers_project_fk`: (`project_id`, `entity_id`) → `projects` (`id`, `entity_id`)
 - `visit_offers_slot_id_schedule_slots_id_fk`: (`slot_id`) → `schedule_slots` (`id`)
+- `visit_offers_thanks_action_id_agent_actions_id_fk`: (`thanks_action_id`) → `agent_actions` (`id`)
 - `visit_offers_thread_fk`: (`thread_id`, `entity_id`) → `whatsapp_threads` (`id`, `entity_id`)
 
 **Check constraints**
@@ -9767,6 +9772,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `visit_offers_chosen_check`: `("visit_offers"."chosen_at" is null) = ("visit_offers"."slot_id" is null)`
 - `visit_offers_expiry_check`: `"visit_offers"."expires_at" > "visit_offers"."created_at"`
 - `visit_offers_position_check`: `"visit_offers"."position" between 1 and 3`
+- `visit_offers_thanks_check`: `"visit_offers"."thanks_action_id" is null or "visit_offers"."chosen_at" is not null`
 - `visit_offers_time_check`: `"visit_offers"."ends_at" > "visit_offers"."starts_at"`
 
 **Indexes**
@@ -9777,6 +9783,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 - `visit_offers_milestone_idx` (btree): `milestone_id`
 - `visit_offers_project_idx` (btree): `project_id`
 - `visit_offers_slot_idx` (btree): `slot_id`
+- `visit_offers_thanks_action_idx` (btree): `thanks_action_id`
 - `visit_offers_thread_created_idx` (btree): `thread_id, created_at`
 
 **Triggers**

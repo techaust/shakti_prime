@@ -329,9 +329,9 @@ create or replace function app.visit_replies_of_ended_projects(p_actions uuid[])
   returns table (action_id uuid)
   language plpgsql stable security definer set search_path = '' as $$
 begin
-  if app.user_id() is null or not app.request_is_person()
+  if app.user_id() is null or app.is_agent_request()
      or not app.has_perm('agents.inbox.act:own') then
-    raise exception 'agents.inbox.act, by a person, is required' using errcode = '42501';
+    raise exception 'agents.inbox.act is required, and no agent reads an inbox' using errcode = '42501';
   end if;
   return query
     select asked.id from pg_catalog.unnest(p_actions) asked(id)

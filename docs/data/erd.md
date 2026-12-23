@@ -1312,6 +1312,7 @@ erDiagram
     timestamptz decided_at "null"
     uuid result_id "null"
     text refusal_reason "null"
+    text overtaken_by "null"
     timestamptz reversed_at "null"
     uuid reversed_by FK "null"
     timestamptz created_at
@@ -2898,6 +2899,7 @@ erDiagram
     timestamptz chosen_at "null"
     uuid slot_id FK "null"
     uuid action_id FK "null"
+    uuid thanks_action_id FK "null"
     timestamptz created_at
   }
   checklists }o--|| entities : "entity_id"
@@ -3013,6 +3015,7 @@ erDiagram
   visit_offers }o--|| project_milestones : "milestone_id"
   visit_offers }o--|| projects : "project_id, entity_id"
   visit_offers }o--o| schedule_slots : "slot_id"
+  visit_offers }o--o| agent_actions : "thanks_action_id"
   visit_offers }o--|| whatsapp_threads : "thread_id, entity_id"
 ```
 

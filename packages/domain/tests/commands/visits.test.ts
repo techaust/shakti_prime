@@ -1132,10 +1132,14 @@ describe('a pick stands only on the offer’s own reply, sent to the customer (t
     const offers = await offered(customer, 'shadow');
     const [first] = offers;
     if (first === undefined) throw new Error('no time offered');
-    // The run's facts hold no open offer, so a customer's "1" asks the tool nothing.
+    // The run's facts hold no open offer, so a customer's "1" asks the tool nothing: no thanks are
+    // drafted for a time nobody keeps, and people answer the chat (fu-visits-end).
     const picked = await say(customer, '1 wala theek hai');
     const result = await runWith(customer, picked, answerOf({ pick: 1 }, 'visit_pick', THANKS));
-    expect(result.handoff).toBeUndefined();
+    expect(result).toMatchObject({
+      handoff: 'other',
+      runs: { reply: { outcome: 'nothing_to_do', actionId: null } },
+    });
     // Nor does the tool itself accept it: the draft was never sent.
     expect(await failed(pick(customer, first.id))).toMatchObject({
       code: 'validation_failed',
