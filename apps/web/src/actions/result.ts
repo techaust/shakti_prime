@@ -7,7 +7,9 @@ import { reportUnexpected } from '../log';
  * What a command or query action answers (review 3, `docs/14-reviews/2026-09-review3-audit.md`):
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
- * how many people stand in the way when the refusal counted them (`details.people`), and, for an unexpected failure, the reference the person reads to support (docs/08-design-system.md §11).
+ * how many people, leads or tasks stand in the way when the refusal counted them
+ * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
+ * (docs/08-design-system.md §11).
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -54,12 +56,12 @@ export function actionFailure(
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };
   }
   const field = domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined;
-  const people = domain.details?.people;
+  const inTheWay = domain.details?.inTheWay;
   return {
     ok: false,
     error,
     ...(field === undefined ? {} : { field }),
-    ...(typeof people === 'number' ? { count: people } : {}),
+    ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
   };
 }
 

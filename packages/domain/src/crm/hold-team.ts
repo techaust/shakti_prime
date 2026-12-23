@@ -1,4 +1,5 @@
-import { sql } from 'drizzle-orm';
+import { schema } from '@shakti/db';
+import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 
 /**
@@ -16,4 +17,24 @@ export async function holdPersonsTeam(
   await ctx.tx.execute(
     sql`select pg_advisory_xact_lock_shared(hashtextextended(${`team-of:${String(entityId)}:${userId}`}, 0))`,
   );
+}
+
+/**
+ * The caller's own team in the company as their role names it now, held until the command commits:
+ * for work they give themselves. A request that began before their team was changed still carries
+ * the old one (`principal.teamId`), and the change has already moved what it found. Somebody with no
+ * role row there keeps the team of the request.
+ */
+export async function holdOwnTeam(
+  ctx: Pick<CommandContext, 'tx' | 'principal'>,
+  entityId: number,
+): Promise<string | null> {
+  await holdPersonsTeam(ctx, entityId, ctx.principal.id);
+  const uer = schema.userEntityRoles;
+  const [role] = await ctx.tx
+    .select({ teamId: uer.teamId })
+    .from(uer)
+    .where(and(eq(uer.userId, ctx.principal.id), eq(uer.entityId, entityId)))
+    .limit(1);
+  return role === undefined ? (ctx.principal.teamId ?? null) : role.teamId;
 }

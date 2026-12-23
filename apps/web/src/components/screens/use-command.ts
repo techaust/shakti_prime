@@ -10,7 +10,7 @@ export interface CommandFailure {
   error: string;
   reference?: string | undefined;
   field?: string | undefined;
-  /** How many people stand in the way, when the refusal counted them. */
+  /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;

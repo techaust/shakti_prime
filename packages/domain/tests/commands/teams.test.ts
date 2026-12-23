@@ -270,11 +270,11 @@ describe('admin.team.create, rename and archive', () => {
     await run(exec, suspendUser, { userId: two.id });
     await expect(run(exec, archiveTeam, { teamId: team.id })).rejects.toMatchObject({
       code: 'conflict',
-      details: { reason: 'team_has_people', people: 2 },
+      details: { reason: 'team_has_people', inTheWay: 2 },
     });
     await giveRole(one.id, 'tele_caller_cc', null);
     await expect(run(exec, archiveTeam, { teamId: team.id })).rejects.toMatchObject({
-      details: { reason: 'team_has_people', people: 1 },
+      details: { reason: 'team_has_people', inTheWay: 1 },
     });
     // Somebody who has left takes no role again, so they cannot be moved and hold no team back.
     await asMigrator((m) => m`update users set status = 'offboarded' where id = ${two.id}`);
@@ -566,13 +566,27 @@ describe("a person's work follows them into their team", () => {
     expect(lines).toEqual({ n: 0 });
   });
 
-  it('is mended by saving the roles again when some was written without the team', async () => {
+  it('is written on the new team by a request that began before the change', async () => {
     const team = await newTeam();
     const user = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
     const before = await signedIn(user.id);
     await giveRole(user.id, 'tele_caller_cc', team.id);
-    // A request that was already on its way still writes no team.
     const work = await workOf(before);
+    const { doneItem, openItem, ...made } = teamsOf(await standing(work));
+    expect(new Set(Object.values(made))).toEqual(new Set([team.id]));
+    // The two items are written past the triggers, with the team the request carried.
+    expect([doneItem, openItem]).toEqual([null, null]);
+  });
+
+  it('is mended by saving the roles again when some stands on another team', async () => {
+    const team = await newTeam();
+    const user = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    const work = await workOf(await signedIn(user.id));
+    await giveRole(user.id, 'tele_caller_cc', team.id);
+    await asMigrator(async (m) => {
+      await m`update opportunities set team_id = null where owner_id = ${user.id}`;
+      await m`update account_entities set team_id = null where owner_id = ${user.id}`;
+    });
     expect(teamsOf(await standing(work))).toEqual(standsOn(null, null));
     await giveRole(user.id, 'tele_caller_cc');
     expect(teamsOf(await standing(work))).toEqual(standsOn(team.id, null));

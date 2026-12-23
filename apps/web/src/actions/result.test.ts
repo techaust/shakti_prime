@@ -40,10 +40,10 @@ describe('action results (review 3)', () => {
     });
   });
 
-  it('carry how many people a refusal counted, and no other detail', () => {
+  it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
     const e = new DomainError('conflict', '2 people are still in the team', {
       reason: 'team_has_people',
-      people: 2,
+      inTheWay: 2,
       userId: 'someone',
     });
     expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });

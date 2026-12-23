@@ -64,15 +64,10 @@ function fireTask(
 
 /**
  * The person a task is for, when it is not the caller: someone whose role in the company works on
- * leads, active there (`app.user_is_active()`), with their team there. The caller needs
- * `crm.lead.assign` at the scope that covers them: team scope for someone of the caller's own team,
- * company scope for anyone else.
+ * leads, active there (`app.user_is_active()`). The caller needs `crm.lead.assign` at the scope that
+ * covers them: team scope for someone of the caller's own team, company scope for anyone else.
  */
-async function colleague(
-  ctx: CommandContext,
-  assigneeId: string,
-  entityId: number,
-): Promise<{ teamId: string | null }> {
+async function colleague(ctx: CommandContext, assigneeId: string, entityId: number): Promise<void> {
   checkPermission(ctx.principal, 'crm.lead.assign', 'own');
   await holdPersonsTeam(ctx, entityId, assigneeId);
   const uer = schema.userEntityRoles;
@@ -102,14 +97,14 @@ async function colleague(
     found.teamId === ctx.principal.teamId;
   const needed: Scope = sameTeam ? 'team' : 'entity';
   checkPermission(ctx.principal, 'crm.lead.assign', needed);
-  return found;
 }
 
 /**
  * `crm.task.create` (docs/03-roadmap-appendix/phase1.md §6.5): a callback, follow-up, nurture or review on a lead
  * the caller may work on, due now or later, for the caller or for a colleague who works on leads
  * in that company (`colleague`). The row's write policy asks the caller's lead write scope to
- * cover the lead and the person the task is for.
+ * cover the lead and the person the task is for. The task is on its lead's team, whoever holds it
+ * (the trigger `app.team_of_the_lead()`), so whoever reads the lead for the team reads it too.
  */
 export const createTask = defineCommand({
   name: 'crm.task.create',
@@ -139,10 +134,7 @@ export const createTask = defineCommand({
     fireTask(ctx, { state: null }, 'create', { dueAt });
 
     const assigneeId = input.assigneeId ?? ctx.principal.id;
-    const teamId =
-      assigneeId === ctx.principal.id
-        ? (ctx.principal.teamId ?? null)
-        : (await colleague(ctx, assigneeId, input.entityId)).teamId;
+    if (assigneeId !== ctx.principal.id) await colleague(ctx, assigneeId, input.entityId);
 
     const [row] = await ctx.tx
       .insert(schema.tasks)
@@ -152,7 +144,6 @@ export const createTask = defineCommand({
         opportunityId: lead.id,
         accountId: lead.accountId,
         assigneeId,
-        teamId,
         kind: input.kind,
         title: input.title ?? null,
         dueAt,
@@ -168,7 +159,7 @@ export const createTask = defineCommand({
       after: {
         opportunityId: row.opportunityId,
         assigneeId,
-        teamId,
+        teamId: row.teamId,
         taskKind: row.kind,
         title: row.title,
         dueAt: row.dueAt.toISOString(),

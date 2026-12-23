@@ -570,10 +570,19 @@ describe('crm.sizing.record on the timeline and for review', () => {
   let teamLeadId: string;
   let managerId: string;
 
-  /** The one review of the lead went to the manager, and says why. */
+  /** The one review of the lead went to the manager, on the lead's team, and says why. */
   const wentToTheManager = async (opportunityId: string) => {
+    const [lead] = await asMigrator(
+      (m) => m<{ team_id: string | null }[]>`
+        select team_id from opportunities where id = ${opportunityId}`,
+    );
     expect(await reviewTasks(opportunityId)).toMatchObject([
-      { assignee_id: managerId, team_id: null, state: 'open', routed_reason: 'no_team_lead' },
+      {
+        assignee_id: managerId,
+        team_id: lead?.team_id,
+        state: 'open',
+        routed_reason: 'no_team_lead',
+      },
     ]);
   };
 

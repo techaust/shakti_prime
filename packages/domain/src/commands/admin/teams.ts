@@ -136,8 +136,10 @@ export const renameTeam = defineCommand({
 
 /**
  * `admin.team.archive`: refused while anybody is in the team, suspended people included, with how
- * many, so no person and no lead loses its team by a side effect; the Executive moves them first.
- * Somebody who has left holds no team back. An archived team is offered nowhere, takes nobody and
+ * many; then while an open lead is on it, since somebody taken out of the company or who has left
+ * leaves their leads behind (Move all leads gives them on); then while a task or an inbox item is
+ * still open on it. So no person, no lead and nothing to do is left where no team lead reads it. An
+ * archived team is offered nowhere, takes nobody and
  * no new target, still names its past targets, and frees its name. There is no undo: a new team can
  * take the name.
  */
@@ -149,8 +151,12 @@ export const archiveTeam = defineCommand({
   input: ArchiveTeamInput,
   output: TeamDto,
   auditFields: ['name', 'archivedAt'],
-  // The trigger holds the same rule, for a person put in between the count and the write.
-  constraintReasons: { teams_archive_empty: 'team_has_people' },
+  // The triggers hold the same rules, for a person put in between the count and the write.
+  constraintReasons: {
+    teams_archive_empty: 'team_has_people',
+    teams_archive_no_leads: 'team_has_leads',
+    teams_archive_no_work: 'team_has_work',
+  },
   async handler(ctx, input) {
     const team = await lockTeam(ctx, input.teamId);
     const uer = schema.userEntityRoles;
@@ -164,7 +170,23 @@ export const archiveTeam = defineCommand({
     if (people > 0) {
       throw new DomainError('conflict', `${String(people)} people are still in the team`, {
         reason: 'team_has_people',
-        people,
+        inTheWay: people,
+      });
+    }
+    const [left] = (await ctx.tx.execute(
+      sql`select leads, other_work as "otherWork" from app.team_work_left(${team.id}::uuid)`,
+    )) as unknown as { leads: number; otherWork: number }[];
+    if (left === undefined) throw new DomainError('internal', 'the work of a team was not counted');
+    if (left.leads > 0) {
+      throw new DomainError('conflict', `${String(left.leads)} open leads are still on the team`, {
+        reason: 'team_has_leads',
+        inTheWay: left.leads,
+      });
+    }
+    if (left.otherWork > 0) {
+      throw new DomainError('conflict', `${String(left.otherWork)} tasks or items are still open`, {
+        reason: 'team_has_work',
+        inTheWay: left.otherWork,
       });
     }
     const [row] = await ctx.tx
