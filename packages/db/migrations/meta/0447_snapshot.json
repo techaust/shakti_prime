@@ -1,6 +1,6 @@
 {
-  "id": "9e9ac355-dfde-403d-b903-2014bde19bb9",
-  "prevId": "15304d88-bcb3-494f-90e9-e5de4b0a2ab6",
+  "id": "8b729720-189d-40c9-94f9-4c4d28105588",
+  "prevId": "2a61331f-39f7-499d-a798-d0de37061b96",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -408,12 +408,6 @@
         },
         "anonymised_at": {
           "name": "anonymised_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erasure_reached_at": {
-          "name": "erasure_reached_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -23213,7 +23207,7 @@
             "account_id"
           ],
           "onDelete": "no action",
-          "onUpdate": "cascade"
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

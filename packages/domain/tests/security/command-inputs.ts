@@ -51,7 +51,11 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
  * for people only.
  */
 const U2_APPROVE_INPUTS: Record<string, unknown> = {
-  'procurement.po.approve': { purchaseOrderId: newId() },
+  'procurement.po.approve': {
+    purchaseOrderId: newId(),
+    seenTotal: '1180.00',
+    seenUpdatedAt: '2026-12-23T06:00:00.000Z',
+  },
   'procurement.po.pdf.request': { purchaseOrderId: newId() },
 };
 
@@ -468,7 +472,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.count.record': { countId: newId(), binId: newId(), itemId: newId(), qty: '1' },
   'inventory.count.recount': { countId: newId(), binId: newId(), itemId: newId() },
   'inventory.count.submit': { countId: newId() },
-  'inventory.count.post': { countId: newId(), note: 'Refused count' },
+  'inventory.count.post': { countId: newId(), seenChanges: 0, note: 'Refused count' },
   'inventory.count.cancel': { countId: newId(), cancelReason: 'Refused count' },
   // R3 warranty claims
   'inventory.warranty.raise': {
@@ -723,6 +727,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     sensitivity: 'staff_ai_ok',
   },
   'knowledge.file.reindex': { entityId: 1, knowledgeFileId: newId() },
+  'knowledge.file.view': { knowledgeFileId: newId() },
   'knowledge.file.archive': { entityId: 1, knowledgeFileId: newId() },
   // A recording's transcript is corrected by a person (K3).
   'knowledge.transcript.correct': {

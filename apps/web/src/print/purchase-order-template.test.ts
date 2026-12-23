@@ -50,6 +50,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
     placeOfSupplyStateCode: '08',
     notes: null,
     createdAt: '2026-11-01T05:00:00.000Z',
+    updatedAt: null,
     lines: [
       {
         id: ID,
@@ -81,6 +82,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
       roundOff: '0.00',
       grandTotal: '145679.00',
     },
+    approvalHolds: [],
   };
   return order;
 }

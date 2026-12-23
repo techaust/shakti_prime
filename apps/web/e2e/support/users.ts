@@ -1541,6 +1541,8 @@ export interface VoiceCommandJourneySeed {
 export const RETURNS_JOURNEY = {
   entityId: 1,
   customer: 'Journey returns farm',
+  /** Cancelled returns long past, more than one page of the Returns list. */
+  historyReturns: 51,
   quarantineBin: 'JQ-01',
   surplusBin: 'JS-01',
   pump: {
@@ -1604,6 +1606,9 @@ export const RETURNS_IDS = {
   site: returnsId(0x003),
   project: (project: ProjectName, n: number): string =>
     returnsId(0x040 * (PROJECTS.indexOf(project) + 1) + n),
+  /** A cancelled transfer and its cancelled returns, more than one page of the list. */
+  history: returnsId(0x200),
+  historyReturn: (n: number): string => returnsId(0x201 + n),
 } as const;
 
 /**

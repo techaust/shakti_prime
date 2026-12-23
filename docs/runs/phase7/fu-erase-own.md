@@ -76,7 +76,7 @@ By seat 1, on `db7c83ae4`, the code of `3df098126`: `pnpm typecheck`, lint of th
 **Still to come:** `fix/fu-joined-customers` stood at `f5d7ff248` with no "prepped" report, so it has to be taken in again once it has one. `main` has moved on, to `e5d2ea37d`, with a migration numbered 0446 of its own; the joins' and this slice's migrations move after it then.
 
 ### 23-12-2026, seat 1 (cloud worktree): the early check, what is built and proven
-**Migrations:** 0448 and 0449, the next two places after the base's. The journal check wants each number to be its place, so "after 0450" was not possible.
+**Migrations:** 0452 and 0453, the next two places after the base's. The journal check wants each number to be its place, so "after 0450" was not possible.
 
 **Skills loaded:** `add-table`, `add-command`.
 

@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
 import { assertEntityInScope } from '../imports/shared';
-import { toFileDto } from './shared';
+import { toFileDto, writeFile } from './shared';
 
 /**
  * `files.document.record` (ADR 0009, docs/03-roadmap-appendix/phase1.md §6.4): the render worker records a PDF
@@ -15,7 +15,9 @@ import { toFileDto } from './shared';
  * from the job, so a delivery that runs again finds the file it recorded and answers it unchanged;
  * an id already used for another file of another purpose, key or company is refused. Two deliveries
  * that print one file at the same moment (two people asking for one guide) record it once: the
- * second waits for the first and answers its file.
+ * second waits for the first and answers its file. With `awaitingBytes` it writes the row alone,
+ * `pending`, before the worker stores the bytes; the same call without it then records the file
+ * `ready`, unless the sweep of abandoned uploads has refused it since.
  */
 export const recordRenderedFile = defineCommand({
   name: 'files.document.record',
@@ -44,7 +46,18 @@ export const recordRenderedFile = defineCommand({
       });
     }
     const f = schema.files;
-    const to = 'ready';
+    const to = input.awaitingBytes === true ? 'pending' : 'ready';
+    const scanResult = {
+      scanner: 'none',
+      sanitising: 'rendered',
+      ...(input.documentVersion === undefined ? {} : { documentVersion: input.documentVersion }),
+    };
+    const after = {
+      fileStatus: to,
+      purpose: input.purpose,
+      contentType: 'application/pdf',
+      size: input.size,
+    };
     const [row] = await ctx.tx
       .insert(f)
       .values({
@@ -58,41 +71,45 @@ export const recordRenderedFile = defineCommand({
         size: input.size,
         sha256: input.sha256,
         status: to,
-        scanResult: {
-          scanner: 'none',
-          sanitising: 'rendered',
-          ...(input.documentVersion === undefined
-            ? {}
-            : { documentVersion: input.documentVersion }),
-        },
+        scanResult,
         createdBy: ctx.principal.id,
       })
       .onConflictDoNothing()
       .returning();
     if (row === undefined) {
-      const [existing] = await ctx.tx.select().from(f).where(eq(f.id, input.fileId)).limit(1);
+      const [existing] = await ctx.tx
+        .select()
+        .from(f)
+        .where(eq(f.id, input.fileId))
+        .limit(1)
+        .for('update');
       const same =
         existing?.entityId === input.entityId &&
         existing.purpose === input.purpose &&
         existing.key === key &&
-        existing.status === 'ready';
+        (existing.status === 'ready' || existing.status === 'pending');
       if (!same) {
         throw new DomainError('conflict', `file ${input.fileId} is another file`, {
           reason: 'file_upload_mismatch',
         });
       }
-      return toFileDto(existing);
+      if (existing.status === 'ready' || to === 'pending') return toFileDto(existing);
+      const { size, sha256 } = input;
+      const ready = await writeFile(ctx, existing, { status: to, scanResult, size, sha256 });
+      ctx.audit({
+        aggregateType: 'file',
+        aggregateId: ready.id,
+        entityId: ready.entityId,
+        before: { fileStatus: existing.status },
+        after,
+      });
+      return toFileDto(ready);
     }
     ctx.audit({
       aggregateType: 'file',
       aggregateId: row.id,
       entityId: row.entityId,
-      after: {
-        fileStatus: to,
-        purpose: input.purpose,
-        contentType: 'application/pdf',
-        size: input.size,
-      },
+      after,
     });
     return toFileDto(row);
   },
