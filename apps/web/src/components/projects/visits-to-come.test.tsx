@@ -52,7 +52,7 @@ describe('what the question before a project’s end says of its visits', () => 
     [
       'a number that could not be read',
       null,
-      'Visits still to come are cancelled, and the engineers and crews of the confirmed ones are told.',
+      'Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told.',
     ],
   ])('%s', (_name, seen, sentence) => {
     expect(said(seen)).toBe(sentence);

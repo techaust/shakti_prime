@@ -104,6 +104,7 @@ describe('the answer is one JSON object of the shape', () => {
         callback: { filtered: 'unreadable_answer' },
         handoff: null,
         visit: null,
+        visitUnkept: false,
       });
     }
   });
