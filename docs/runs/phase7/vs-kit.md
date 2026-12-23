@@ -73,7 +73,7 @@ Point 1 is built with its tests. The parts of point 2 are listed below and not b
 **For `vs-shell`:** on the ground a box needs a white fill of its own, since `border-strong` is 2.93:1 there, and `theme-color` in `app/layout.tsx` should follow the ground once the top bar stands on it.
 
 #### 2. The parts to build, with their props
-Every word comes from the caller, already final. "Loads" says whether a page gets it at once or only when used. All are plain files in `packages/ui/src`; the four that load when used get their own entry in the package's `exports`, as `password-input` has.
+Every word comes from the caller, already final. "Loads" says whether a page gets it at once or only when used. All are plain files in `packages/ui/src`; the two charts and the day line get their own entry in the package's `exports`, as `password-input` has.
 
 | Part (file) | Props | The kit today | Loads |
 |---|---|---|---|
