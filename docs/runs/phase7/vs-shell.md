@@ -411,4 +411,8 @@ Part one, points 2 to 9, is built: the frame of every staff page. The brief name
 - The company change and Sign out handled no lost answer; now a message says so and the page stays.
 - A message over the phone's sheet could not be pressed, and the phone's menu did not give the focus back.
 
+**Checks (being filled in)**
+- `pnpm lint`, whole, on `b92c5aeac`: clean.
+- `pnpm test:security`, whole, once, on a fresh database: db 3,799, domain 3,007, web 832 passed and 3 skipped (none of them mine).
+
 ## Review
