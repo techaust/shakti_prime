@@ -64,7 +64,7 @@ A slice built while others merged takes `main` by a merge commit, never a rebase
   - the branch on GitHub is then ahead of the lead's copy: pull it with a merge (`git pull --no-rebase`) before pushing a fix, since a rejected push is never forced;
   - a branch that conflicts with `main`, or that GitHub refuses to update because `main`'s new commits change `.github/workflows` (the workflow's token may not write workflow files), gets a failed merge run saying so at each look until the lead takes `main` into it by hand;
   - a pull request whose latest CI run failed takes `main` in the same way, once each time `main` moves after that run was made, in case `main` was the cause, and a failed Dependabot one never does; the `hold` label stops that, and a conflict is only named in the look's summary;
-  - Dependabot stops rebasing a pull request once another account has pushed to it; it still merges on green, and `@dependabot recreate` starts it afresh.
+  - Dependabot stops rebasing a pull request once another account has pushed to it; it still merges on green, and when its CI run then fails nobody moves it until a comment `@dependabot recreate` starts it afresh.
 
 ## 9. Hosted environments
 There are none: every deployment is deleted ([DECISIONS](../11-decisions.md), 17-12-2026). After a merge nothing hosted is migrated or checked, and a slice is finished once CI on `main` is green. The new deployment is stack A, with the environments `preview` and `production` ([DEPLOY](deploy.md)); once it exists, preview is migrated after a merge on the owner's go-ahead for each run (the `migrate-hosted` skill, [DEPLOY §2](deploy.md#2-every-deploy)), and production changes only by a release the owner approves.

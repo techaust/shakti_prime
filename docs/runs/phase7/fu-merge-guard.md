@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what decides that a change to the checks may merge |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 5 (lanes 452 and 474) and fixed by seat 5 (lane 514), Opus 5.6 at high |
-| State | built and reviewed twice; every finding the lead marked is fixed; point 7 left as documented |
-| Next step | the lead's reading of the fixes, then integration; the owner's word on seat 10's finding 3 (15 minutes) |
+| State | built; four reviews, the last two on the finished file: the label may be asked for |
+| Next step | the owner reads the change and adds `checks-ok`; `package.yaml` and `package.json5` as checks files (finding 10 of seat 10) go to a later slice |
 
 ## Brief
 **The guard is dead.** `checks-ok-lapse.yml` takes the owner's `checks-ok` label off when a later push changes the checks. It runs on `pull_request_target`, which GitHub refuses by default on public repositories: every run since 03-12-2026 ends in `startup_failure` (its page says so: "GitHub restricts `pull_request_target` on public repositories by default"). `automerge.yml` trusts the label alone, so a commit pushed after the owner's approval can merge a change to the checks that the owner never read. Merge this slice before every other follow-up that changes the checks. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -335,3 +335,88 @@ How it was run: the step and the definitions as they stand in `automerge.yml` at
 - No workflow was started, so the first real look is the first proof on GitHub. Whether the token may re-run a held run (point 7) stays open: I found no record that settles it either.
 - The whole web suite, typecheck and build were not run again (the builder's counts stand on this code). `pnpm test:security` and the journeys were not run: nothing they cover changed, and there is no journey spec in this slice.
 - Whether a push can reach `main` unread was the other review's question; I looked at it only where it met mine.
+
+### 23-12-2026, seat 12 (lane 576): the check of the fixes
+**Verdict: the owner's `checks-ok` may be asked for.** All ten of my findings are fixed, and the fixes broke nothing I could find in the daily path. One new low finding (below) can follow later.
+
+Opus 5.6 at high, on the workflow at `63e8fdb4c`, unchanged at the branch's tip `e7bb920e9`. I ran the step taken out of `automerge.yml` against my stand-in `gh`, which now also keeps the times of runs and pushes, `main`'s pushes and who added a label.
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 | Fixed | Each of the 47 calls of a look at three pull requests answered 502 in turn. 44 times all three were looked at. The other three are `main` or the list unreadable at the start, and `main` unreadable after a merge; the look then stops and says why. No label was lost, nothing merged on an untested `main`, and all three had merged within three more looks. A branch with no commit in common with `main` is named and the others go on |
+| 2 | Fixed | Red, labelled, on an eval path, `main` moved five times: five CI runs, no evals run (five before). Evals start once CI passes, and it then merges |
+| 3 | Fixed | A red run made after `main`'s last push: nothing, at each look; one try when `main` moves. The reviewed code took `main` in at once. GitHub does list `main`'s merges in `activity` (`pr_merge`, newest first, read by GET), which the builder had assumed |
+| 4 | Fixed | `CLAUDE.md`, TESTING §6 and slice-integration §8 say GitHub often starts the schedule hours late, and that the lead starts a look by hand after the label or a re-run held run |
+| 5 | Fixed | "Could not start CI on main; start it by hand (slice-integration, section 8)."; a pull request's branch keeps the other sentence, which is true there |
+| 6 | Fixed | My six faults and six more, each a fix taken out: the two test files caught 12 of 12 (one of my six before) |
+| 7 | Fixed | A red Dependabot group behind `main` is left alone; green groups and minor bumps still merge, majors still wait |
+| 8 | Fixed, by skipping | A 502 on the events, the pushes, either comparison or a file, and the REST limit reached at that moment: the label stays, nothing merges, the run is red. The next look merges it |
+| 9 | Fixed | With the passed started run listed first: a failed `pull_request` run gives a skip, a running one waits, a passed one merges |
+| 10 | Fixed | 35 open, 35 looked at |
+
+**New**
+
+| # | Rank | Where | What is wrong, and what happens | Fix |
+|---|---|---|---|---|
+| 11 | low, confirmed | `MERGE_RULE`, "a failed Dependabot pull request is left to Dependabot" | A **green** Dependabot pull request behind `main` still takes `main` in. If its new run fails, every look says it is left to Dependabot, but Dependabot stopped rebasing it at this workflow's push (slice-integration §8). Nobody moves it until someone comments `@dependabot recreate`. Nothing merges wrongly | Say it in the summary and in slice-integration §8: "comment `@dependabot recreate` if this workflow took `main` into it" |
+
+**The daily path with the other review's fixes in it**
+- One green, three green together, `main` moved, a merge answered with an error, a held run, eval paths, `hold`, a draft, a fork and a conflict: as at the first review.
+- One label lasts the day: a labelled pull request took `main` in four times and merged, with no second label.
+- The 15 minutes: a label 14 minutes 59 seconds after the push comes off, one at 15 minutes counts. The time the summary names is right in India's time, and a label added at that time is accepted. A label by `github-actions[bot]` comes off with its reason.
+- 12 random days of nine looks (mixed pull requests, failed reads, red and green runs): 40 merges, each on the `main` it was tested with; none under `hold`, without a needed label, or of a major; no evals on a red run; every day came to rest. One label came off, rightly: `main` had changed the same `turbo.json`.
+- Requests a look: 61 REST calls for fifteen plain pull requests, as before; one more for each red one.
+- The repository holds no link or submodule, so the new rule stops nothing today. The step holds no `${{`.
+
+**When the label is asked for**
+- `main` is over 100 commits ahead and merges into this branch without a conflict; neither the merge workflow nor its tests changed there. Take it in and let CI pass first. After the label push nothing: the workflow on `main` still counts the label alone.
+- Once this merges, `main` has a changed workflow file, so every other open pull request needs `main` taken in by hand once.
+
+**Checks:** the two test files, 83 passed; ESLint on both, Prettier on them and the workflow: clean; `check-doc-links.py`: this run file is the one orphan, as before.
+
+**Not run:** no workflow on GitHub, so the first real look is still the first proof there. Seat 10's attacks were not repeated, since that is the other review's part. The whole web suite, typecheck and build (the builder's figures), `pnpm test:security` and the journeys (nothing they cover changed, and the slice has no journey spec).
+
+### 23-12-2026, seat 10 (lane 575): the third review, the fixes of findings 1 to 9
+**Verdict: yes, the owner's label may be asked for.** Eight of my nine findings are fixed. Finding 3 is partly fixed: the 15 minutes hold, and what stays open is the owner's to accept. The fixes opened no new way that I found.
+
+Before the label, in this order:
+1. This branch lacks commits of `main` (112 on 23-12-2026; a trial merge has no conflict). Take `main` in first and let CI pass.
+2. Check that `automerge.yml` is still the file of `62761b13e`, which is the one reviewed here.
+3. Ask for the label with nothing left to push. `main`'s present workflow judges this pull request, and it counts the label alone, whatever is pushed after it.
+4. Tell the owner in the same message what finding 3 leaves open.
+
+Read: `git diff 488a1adc5 HEAD` at `bb6cc4eac`, Opus 5.6 at high. The step and definitions were run unchanged from this worktree's `automerge.yml`, with my own stand-in `gh` over a real git repository, not the fix lane's.
+
+| # | Answer | What I saw |
+|---|---|---|
+| 1 | Fixed | The `%64b`, `#`, `?` and newline folders: `skip: changes the checks (packages/%2564b/package.json (scripts)); waits for the owner's checks-ok label`, and the like |
+| 2 | Fixed | `skip: a link or a submodule in place of a file (packages/db/package.json); waits for a person`; the same for `vitest.config.ts` after the label |
+| 3 | Partly, as the lead settled it | A push less than 15 minutes before the label lapses, and the summary names the time to add it again. A push 901 seconds before it still merges, though the page was opened before that push. SECURITY §8 says so |
+| 4 | Fixed | `skip: checks-ok was added by github-actions[bot], not by the owner`, and the label comes off |
+| 5 | Fixed | With a stand-in that prefers the tag: `skip: the push changed .github/workflows/ci.yml beyond taking main into the branch`. Which one GitHub prefers no longer matters here |
+| 6 | Fixed | `hold`, the label's removal or a new base at any call before the merge call: nothing merged. At the merge call itself they come too late, and nothing in this workflow can close that |
+| 7 | Fixed | `skip: a file or branch name that cannot be read back; waits for a person`. The second guard, a file found at none of the four commits, I only read; the suite has its case |
+| 8 | Fixed | `victim#x` merges and `victim#x` is deleted; `victim` stays |
+| 9 | Fixed | `Pull request 2: skip: it could not be compared with main (…)`, then pull request 1 merges; the run ends red |
+
+**Looking for what the fixes opened**
+- **A failed read** now leaves the label on, so I failed each read of a look in turn, in four scenes: a bad push after the label, a clean one, changed `scripts` and a changed checks file without the label. Only the clean one ever merged.
+- **The merge call.** I made 20 kinds of change exactly there. A new head is refused by the commit the merge names. In every other case what merged was the commit that was read.
+- **A red CI run** takes `main` in and never merges: 48 random worlds, no merge.
+- **By reading:** a merge needs a branch level with `main` and a passed run. No text from a script's name or a path can turn `lapse` into `stands`. The `pull_request` run of CI that now decides first is the one the ruleset counts.
+
+**The random search**, made harder: the owner reads the page as it stood up to 890 seconds before the label, and labels by a bot, links, odd names, a tag `main`, `hold`, failed reads and a second look inside the first are in it.
+- **This file:** 855 worlds of up to three looks, 194 merged, 158 of them with the label in force. None left an unread checks file, a new link or a merge under `hold`. Five merges had something change at the merge call itself, and the search leaves those out: the 20 kinds above cover them.
+- **It still finds holes.** I broke eight copies, one fault each, and it caught all eight. The full mix caught four: no judging, no 15 minutes, any account's label, links allowed. The other four it missed in the full mix and caught when aimed at the fault: paths not encoded, the head alone read again, the bare name `main`, a failed read taken as approval. The real file, given the same aim, showed nothing.
+
+**One new finding, not from the fixes, and not in the label's way**
+
+| # | Severity | What | Status | Fix |
+|---|---|---|---|---|
+| 10 | Medium | A new package described by `package.yaml` (or `package.json5`) in place of `package.json` brings its `scripts` in with no label. pnpm reads both names, also under `packages/*`. `main` has the same gap, and the brief closed the list of checks paths to this slice | The merge is confirmed in the definitions (`packages/new/package.yaml` with a `postinstall`: `merge`); that pnpm reads the names is read in the installed pnpm's code, not run | A follow-up: count both names as checks files. The repository holds neither |
+
+**GitHub's behaviour**
+- **Confirmed** (my first review, by GET): how an address with `%`, `?` or `#` is read, that `compare` takes `refs/heads/main`, and that the label's events name their actor.
+- **Assumed:** that a name that is not UTF-8 is listed with U+FFFD; that `activity` lists `main`'s merges, newest first; the activity's kinds for a force push, a deletion and a rename; one look at a time through the concurrency group. The first real look on GitHub is the first proof of the whole.
+
+**Checks:** `merge-workflows.test.ts` and `merge-evals-gate.test.ts`: 83 passed (83), run by me. The changed document lines match the code. Not run: the journeys (no sign-in, and the slice changes no screen or journey spec), `pnpm test:security`, `pnpm build` and the whole-repository checks (the builder's figures, not repeated). Seat 12's findings were not my question; I read their fixes only where they touch mine.
