@@ -160,3 +160,43 @@ Built in a cloud VM (worktree slot 54332 and 3032). None of the four points was 
 - "Quotes accepted this month" on the same home page still turns to 0 when a month ends between the seed and the picture; the brief names the day alone.
 
 ## Review
+
+### 23-12-2026, seat 3: first review (of `f6674c2e5`, Opus 5.6 at high)
+**Verdict: nothing is checked less. No critical or high finding.** Finding 1 must be fixed when `main` is taken in, or the *Unit tests* check fails. The pictures still have to be remade and compared.
+
+**A fault of this review, to repair before anyone works in this worktree.** I ran `pnpm exec` in a scratch copy of `main` that had no lockfile and whose `node_modules` were links into this worktree. pnpm installed on its own, against the rule that a lane installs nothing, and wrote into **this worktree's `node_modules`** at 06:40 UTC: about 168 new package folders, and 33 links moved. 14 packages are now newer than the lockfile, among them `playwright-core` 1.66.1 (locked 1.64.1), the AWS clients, `@anthropic-ai/sdk`, `@sentry/nextjs`, three Radix packages and `typescript-eslint`. No tracked file and no other worktree changed. I removed my links and did not reinstall. **The lead or the next lane should delete this worktree's `node_modules` folders and run `pnpm install --frozen-lockfile`**: pnpm's own state file still says all is up to date, so a plain install may do nothing. Do this before the prep builds or takes a picture.
+
+| # | Severity | Where | What is wrong, and when it bites | Fix |
+|---|---|---|---|---|
+| 1 | medium, *confirmed* | `.github/workflows/ci.yml`, `LOAD_PATHS` | `main` at `0bdb8d685` (fu-dev-scripts) added `tools/load/seed/drain.ts`, which imports `apps/web/src/workers/outbox.ts`. The merge has no conflict, but on the merged tree `ci-journeys.test.ts` "runs for every file of the app its seed imports" fails, 1 of 11. *Unit tests* is one of the ruleset's six, so the pull request would stop | With the merge of `main`, make the workers line `^apps/web/src/workers/(outbox\|events/system-principal\|files/handle-file-uploaded)\.ts$` |
+| 2 | low, *confirmed* | `apps/web/e2e/support/parts.ts` `specFiles`; `ci-journeys.test.ts` "together are every spec" | The parts take only `*.spec.ts`, while Playwright's own rule also takes `*.test.ts`, `.mjs`, `.tsx` and so on. The test compares `specFiles()` with itself, so it cannot see the gap. With `probe.test.ts` and `probe.spec.mjs` put in `e2e/`, the whole run lists both, parts 1 and 2 list neither, and the test passes. No such file exists today; a later one would never run in CI | In the test, read the folder for `/\.(test\|spec)\.[cm]?[jt]sx?$/` outside `support/` and expect the same list |
+| 3 | low, *confirmed* | `docs/runbooks/slice-integration.md:95` (and line 90) | It still says CI runs each project as one job on one database, and to verify baselines that way. A new picture in part 2 that holds a row made in part 1 passes there and fails in CI | Say that baselines are verified with `E2E_PART=1`, then `2`, each on a fresh database |
+
+**Proved by data**
+- **Every journey once, none twice.** Playwright's `--list`, compared by file and title:
+
+| Project | `main` (`59924ec2a`) | Branch, whole | Part 1 | Part 2 | In both | Of `main`'s, missing | New |
+|---|---|---|---|---|---|---|---|
+| desktop-light | 398 | 400 | 194 | 206 | 0 | 0 | 2 |
+| desktop-dark | 398 | 400 | 194 | 206 | 0 | 0 | 2 |
+| phone | 398 | 400 | 194 | 206 | 0 | 0 | 2 |
+
+  The two new ones are `webhooks.spec.ts`. The files are 92 on `main`, and 44 and 49 in the parts, none shared. The 19 sign-ins run in each part.
+- **The security suite once.** Turbo's dry run gives each part its own workspace's suite alone, and the three make the whole. The test files are 110, 180 and 70, as on `main`.
+- **The gathering job's own script,** taken from `ci.yml`: `success` exits 0; `failure`, `skipped`, `cancelled`, `timed_out`, an empty result and no result each exit 1. No job or step has `continue-on-error`. A failed *What changed* leaves `code` empty, so the job now runs and fails, where before the suite was skipped and counted as passed.
+- ***What changed*, run on three cases:** this branch gives `code` and `load` true; `main` gives `code` true and no `load`; a documents-only merge gives `code` false, the one case that skips the gathering job, as before.
+- **The ruleset,** read from GitHub, names six checks, and all six are job names here, once each. No journey job is among them, on `main` or here, so their new names lose nothing.
+- **`automerge.yml` is unchanged and reads the whole run.** Its own jq: `success` gives `passed`; `failure`, `cancelled`, `timed_out`, `startup_failure` and `skipped` give `failed`; a running one `running`. So a failed journey part or load job stops the merge.
+- **The masks hide no more.** The new list is the old one cut to what is inside the element. On a probe page the old masks took 7 places and the new the dialog's 4, all among the 7. A whole page's masks are unchanged.
+- **The contrast flake.** On a probe page whose notice fades at 16 different moments, `main`'s check failed 1 of 16 (contrast 3.19) and the branch's 0 of 16, and the branch's still fails a notice with truly low contrast. No wait was added.
+- **The `hr.spec.ts` flake.** The causes read true in the code: the same words on two notices, and a click before `hydrated()`. No retry and no fixed sleep. The first fix does wait, for the notice to be gone (30 seconds at most), as 12 specs on `main` do and slice-integration §10 asks. I count that as the condition itself and not a longer wait; the lead may see it otherwise.
+- **The web security part on this slot's database** (given to me as empty; my own look at it failed): 70 files, 750 passed, 3 skipped for want of the OCR model. It ran on the drifted packages above, so CI's run is still the proof for the locked ones.
+
+**Also read and found sound:** the time limits and their order; the webhook phrases, equal in both places, and a refusal test that can fail; India's day in the two seeds; the agents' runs dated tomorrow, which no bounded report of that company's asserts or pictures; the React Native line; the job counts, 17 and 19.
+
+**Checks:** ESLint on the touched folders and Prettier, clean (`typescript-eslint` was the drifted 8.77.0); 60 of 60 unit tests in `e2e/support`, `ci-images` and `merge-workflows`; the load harness's 40, on the branch. **`pnpm typecheck` failed in `web`** with one error, `e2e/support/axe.ts:134`, two versions of `playwright-core`: that is my drift, not the slice's, but I have no clean typecheck of my own. `check-doc-links.py` gives the one line the builder reported.
+
+**Not run**
+- **Any journey:** I cannot sign in here. I read `webhooks.spec.ts`, `hr.spec.ts`, `concierge.spec.ts`, `triage.spec.ts` and `agent-traces.spec.ts`, and ran none. So the builder's 20-in-a-row counts, part 2's 225, and part 2 on desktop-dark and phone are not confirmed by me.
+- The 38 pictures: not remade, and I opened none.
+- The db and domain security parts, the *Load harness* job with real k6, gitleaks, `pnpm build`, and the load harness's tests and types on the merged tree. The pinned commit of `setup-k6-action` was not looked up.
