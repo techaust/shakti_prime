@@ -175,7 +175,35 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 | The set-up | The code is asked for last, in step 3, not in step 2 (point 9). No "new set from your profile": no such screen. No lock on the button that opens the app. | 9: step 3 asks for three things at once, the price of never losing the codes |
 | Privacy notice | No dates (point 4). The periods are the kit's stacked facts, not a table of two columns. The bullets keep the full words. | 9: the wording and the day it is in force wait for the client's adviser |
 
-**The checklist's ten points:** 1 tokens and kit parts only, `style-rules.test.ts` now covers these folders; 2 and 3 one column or one reading page, one main action each; 4 the logo leads back, and every page has its way back; 5 copy lint clean, failed and waiting states drawn; 6 axe clean in every state of the journeys, targets of 44 px on a phone; 7 inside every limit (below), Lighthouse not run (below); 8 journeys in three looks; 9 the table above; 10 a critique by the audit's questions, since the design skill is not in this session: the scores above.
+**What I saw on each page**
+- **Landing:** the headline and Staff sign in are on the first screen of a computer and a phone; the day line lies sideways from a tablet up and runs downward on a phone and at twice the text size; with scripts off it reads the same in light and dark, with the logo.
+- **Sign in:** a refusal stands above the boxes, the email stays, the password is empty with the cursor in it, and no box is red. "You were signed out" is grey, not red. No room is kept for the robot check.
+- **Forgotten password:** the page changes to "Check your email" with the address typed, two steps and three ways on; sent again, one line says so above them.
+- **New password:** two that differ stay in their boxes, the second has the cursor and its sentence; a dead link gives a page with Get a new link, whether it was dead at the start or died with the form open.
+- **The code:** one large box, the refusal under it, and the backup page with the way back.
+- **The set-up:** the square from a tablet up, Open authenticator app first on a phone; the codes in two columns, one at 320 px; on paper only the codes, dark on white from the dark theme too.
+- **Privacy notice:** the parts stay beside the text and fold on a phone; two pages on A4 without the list of parts.
+
+**The checklist, point by point** (y: met; the notes stand below)
+
+| Point | Landing | Sign in | Forgotten | New password | Code | Set-up | Notice |
+|---|---|---|---|---|---|---|---|
+| 1 Tokens and shared parts | y | y | y | y | y | y (a) | y |
+| 2 The layout of its kind | y | y | y | y | y | y | y |
+| 3 One place for actions, one main one | y | y | y (b) | y | y | y | y |
+| 4 The way in and back | y | y | y | y | y | y | y |
+| 5 Plain words; waiting and failed states | y | y | y | y | y | y | y |
+| 6 axe, WCAG 2.2 AA, targets, focus | y | y | y | y | y | y | y |
+| 7 Inside its weight; Lighthouse | c | c | y | y | y | y | y |
+| 8 Journeys in three looks, pictures opened | d | d | d | d | d | d | d |
+| 9 Beside the drawing, differences named | y | y | y | y | y | y | y |
+| 10 Critique | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
+
+- **a.** The three small bars of the steps are drawn in the page; the kit has no part of that look.
+- **b.** After sending there is no main button, as drawn: the next step is in the email.
+- **c.** The weight is inside its limit. Lighthouse, which CI runs on these two pages, has not run here.
+- **d.** The journeys run in all three looks. I opened my own pictures of the pages, not the baselines: those are the prep lane's to make and open.
+- **10** is my own critique by the audit's questions, not a second person's; the design skill is not in this session.
 
 **The notice, old and new.** The words are the same but for one heading. "How to use them" is now "How to use your rights". "What we collect" was one sentence of eight parts joined by semicolons and is now eight lines with the same words. "How long we keep it" was six sentences of the form "X: Y." and is now six pairs, X above Y, with the two sentences on transcripts and messages kept whole. The officers were one line, "company: name, email, phone", and are now the name with an email and a phone link. New around the text: "Parts of this notice", and "In force since", shown only once `WORKSHOP_DEFAULTS.privacy.noticeInForceOn` holds a day.
 
@@ -190,11 +218,11 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 | Unit tests | web 2,266 passed, 1 skipped; domain 4,291 passed and 1 failed, the generated list of defaults, which lacked the new line; made again with `machines:docs`, that file then 38 of 38; copy lint 20 |
 | `pnpm build`, `js-budget` | `/` and `/privacy` 153.7 kB of 160, `/sign-in` 161.3 of 170, `/forgot-password` 160.7 of 167, `/set-password` 159.5 of 168, `/two-factor` 161.8 of 169, on the final build; the sign-in page itself 5.8 kB of 6 |
 | Journeys, three projects, pictures not compared | `public` and `privacy` 79 passed; then all eight specs that sign in, reset or use a code (`converting`, `copilot`, `privacy`, `profile`, `public`, `screen-pop`, `session`, `sign-ins`): 130 passed, 6 failed, all six in `session.spec.ts` on one text (the band's title has no full stop); the journey now reads both lines of the band, and `session` passes, 25 |
-| `pnpm test:security` | db 3,593 passed, 1 failed; domain 2,808 passed, 2 failed; web 799 passed, 1 failed, 3 skipped. Turbo stops at the first failure, so domain and web were started again on their own. The web failure was a wrong expectation in this slice's own new case, corrected: `auth-actions.test.ts` 15 of 15. The other three wait for a database without the journeys' seed (below) |
+| `pnpm test:security`, whole suite | run by the seat session on a database made fresh for it, at `f932951fe`: db 111 files, 3,594 passed; domain 181 files, 2,810 passed; web 71 files, 800 passed, 3 skipped; 4 of 4 tasks |
 | Lighthouse | not run: it is not installed here, and nothing may be fetched; CI runs it on `/` and `/sign-in` |
 
-- **Three failures of the suites are rows of the journeys' seed**, which ran on this database first; none is seen green here yet. `alert-counts.test.ts` adds a Co-pilot setting for company 3, which `e2e:seed` had made (16:10:21 UTC). Two cases of `attendance-review.test.ts` read 06-10-2026 as a working day of company 2, where the seed had put "Salary sheet journeys holiday" (17:05:35 UTC). This branch changes nothing in `packages/db`, and in `packages/domain` only the one default.
-- **The slot's database was empty when I first used it** (no role, no table), though the lane says it was running and ready. I ran `pnpm db:migrate`, `pnpm db:seed` and `e2e:seed` on it, and changed no row by hand. The journeys above ran on that database, seeded again before each round, not on one made by `fresh-db.sh`.
+- **My own first run of the suites** had four failures. One was a wrong expectation in this slice's own new case of `auth-actions.test.ts`, corrected. Three were rows of the journeys' seed, which had run on that database first: a Co-pilot setting for company 3 (`alert-counts.test.ts`) and "Salary sheet journeys holiday" on 06-10-2026 (two cases of `attendance-review.test.ts`). The run on the fresh database bears that out.
+- **The slot's database was empty when I first used it** (no role, no table), though the lane says it was running and ready. I ran `pnpm db:migrate`, `pnpm db:seed` and `e2e:seed` on it, and changed no row by hand. The rounds of journeys before the last ran on that database; the last ran on the fresh one.
 
 **Assumptions** (calls the brief left open)
 - "Send it again" counts under the same three in 15 minutes from one internet address; past it the band says "Too many attempts in a short time".
@@ -208,7 +236,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 - The kit could take a mail icon.
 - `docs/runs/phase7/vs-kit.md` was an orphan to `check-doc-links.py` on the `main` this branch took, until this report named it.
 - The stand-in for the robot check cannot prove the vendor's `interaction-only` look; DEPLOY step 7 asks for it on the real widget.
-- **Pictures for the prep lane,** in three looks each. Remake: `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`. New: `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`. They will be in `apps/web/e2e/__screenshots__`.
+- **Pictures for the prep lane,** in three looks each. Remake: `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`. New: `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`. That is 10 to remake and 5 to add, under `apps/web/e2e/__screenshots__`.
 - `tools/copy-lint/copy-lint.config.json` has five new button keys; no checks file of the `checks-ok` list was changed.
 
 ## Review
