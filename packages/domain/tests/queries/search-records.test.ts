@@ -57,7 +57,8 @@ import {
 const TAG = `q${testTag(22)}`;
 /** The tag with one character dropped: close in spelling, no longer contained. */
 const MISSPELT = `${TAG.slice(0, 10)}${TAG.slice(11)}`;
-const DIGITS = String(Math.floor(10_000 + Math.random() * 89_999));
+/** Five digits no phone of the database ends with before this run's own do. */
+let DIGITS: string;
 /** Dispatch numbers of this run alone, one per company. */
 const DISPATCH_NO = 100_000_000 + Math.floor(Math.random() * 800_000_000);
 
@@ -105,6 +106,20 @@ interface NewCustomer {
   lead?: boolean;
 }
 
+/** Five digits that end no customer's phone yet, another suite's or an earlier run's. */
+async function freeDigits(): Promise<string> {
+  const [free] = await asMigrator(
+    (m) => m<{ digits: string }[]>`
+      select n::text as digits from generate_series(10000, 99999) n
+       where not exists (select 1 from contact_phones p where right(p.e164, 5) = n::text)
+       order by random() limit 1`,
+  );
+  if (free === undefined) {
+    throw new Error('a phone ends with every five digits: this suite needs a fresh database');
+  }
+  return free.digits;
+}
+
 /** A customer as the commands leave one, written by the table owner. */
 async function newCustomer(input: NewCustomer): Promise<string> {
   const [account, contact, site] = [newId(), newId(), newId()];
@@ -140,6 +155,7 @@ async function newCustomer(input: NewCustomer): Promise<string> {
 let matrix: EntityMatrixFixture;
 
 beforeAll(async () => {
+  DIGITS = await freeDigits();
   owner = (await createTestPrincipal('executive')).id;
   stranger = (await createTestPrincipal('executive')).id;
   vendor = newId();
@@ -776,7 +792,7 @@ describe('the lookups find what a plain query over the policies finds, in its or
     ['a Lead Converter who owns nothing', () => as('tele_caller_lc', [3], stranger)],
     ['a Field Engineer, their own', () => as('field_engineer', [1])],
   ];
-  const TEXTS = [
+  const TEXTS = () => [
     TAG,
     TAG.toUpperCase(),
     MISSPELT,
@@ -793,7 +809,7 @@ describe('the lookups find what a plain query over the policies finds, in its or
   it.each(CALLERS)('for %s', { timeout: 120_000 }, async (_label, caller) => {
     const who = caller();
     let compared = 0;
-    for (const q of TEXTS) {
+    for (const q of TEXTS()) {
       for (const limit of [20, 8]) {
         await asPrincipal(who, async (ctx) => {
           const input = { q, limit };
