@@ -248,7 +248,11 @@ In the Linux image, at `6c91ae099`, before `main` was taken in the second time. 
 - **The Complete question at phone width** was looked at once, with a picture not kept: the visits' line stands above the papers' box, nothing cut off.
 
 #### Checks
-**Not finished when this was pushed:** copy-lint, the unit suites, build, the page budget and the full security suite. Done at `a0d37492a`: `db:generate` with no changes, typecheck (12 of 12), the whole lint and the format check, each clean.
+- At `a0d37492a`: `db:generate` without changes, typecheck 12 of 12, the whole lint, format, copy-lint, the unit suites (web 2,553 and 1 skipped, domain 4,311, contracts 382, db 240, ui 216, tokens 209, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20), build, and js-budget (137 pages within budget).
+- **The first full security suite, there, failed on two sweeps**, both for this slice's definers, and rightly. `main` had made `phase4-sweep` stricter with #470's line: a control must be answered a row or refused past its check, and three of the definers were only named. `right-deciders` had no line for `app.hold_visit_reply_project()`. db 116 files passed and 2 failed; domain and web did not run.
+- **What that changed:** the three have real controls (a cancelled project and the assistant's reply in `sweep-records.ts`). With them the sweep showed that `app.visit_replies_of_ended_projects()` answered **a person's voice session** which project-ended replies there were; it refuses one now. `app.hold_visit_project()` answers whether the company has the project, where it answered nothing.
+- After that change: `db:generate`, typecheck and the whole lint again, clean; the full security suite: running when this was pushed.
+- **Document links: one orphan**, `docs/runs/phase7/vs-kit.md`, which is `main`'s and not this slice's; left alone.
 
 #### Plans
 On 45,000 offers in a throwaway database, rolled back: the hold reads `visit_offers` by a bitmap of `visit_offers_action_idx` and `visit_offers_thanks_action_idx` (0.08 ms); a page of 50 cards the same way, then `projects_entity_state_updated_idx` (0.7 ms).

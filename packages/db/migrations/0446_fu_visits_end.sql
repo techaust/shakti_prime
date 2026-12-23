@@ -15,8 +15,9 @@ ALTER TABLE "visit_offers" ADD CONSTRAINT "visit_offers_thanks_check" CHECK ("vi
 --    against its end and its hold (both lock it for update) and never against another visit's
 --    save, so the state a visit's command reads next stands until its visit is saved. For whoever
 --    schedules visits in the company, the Orchestrator included: row security lets a caller lock
---    only a row they may change, and a scheduler need not write projects. Answers nothing.
-create or replace function app.hold_visit_project(p_entity smallint, p_project uuid) returns void
+--    only a row they may change, and a scheduler need not write projects. Answers whether the
+--    company has the project.
+create or replace function app.hold_visit_project(p_entity smallint, p_project uuid) returns boolean
   language plpgsql volatile security definer set search_path = '' as $$
 begin
   if app.user_id() is null or not app.has_perm('projects.schedule.write:entity') then
@@ -28,6 +29,7 @@ begin
   perform 1 from public.projects p
    where p.id = p_project and p.entity_id = p_entity
      for share;
+  return found;
 end
 $$;
 --> statement-breakpoint
@@ -329,9 +331,10 @@ create or replace function app.visit_replies_of_ended_projects(p_actions uuid[])
   returns table (action_id uuid)
   language plpgsql stable security definer set search_path = '' as $$
 begin
-  if app.user_id() is null or app.is_agent_request()
+  if app.user_id() is null or app.is_agent_request() or app.voice_session_id() is not null
      or not app.has_perm('agents.inbox.act:own') then
-    raise exception 'agents.inbox.act is required, and no agent reads an inbox' using errcode = '42501';
+    raise exception 'agents.inbox.act is required, and no agent or voice session reads an inbox'
+      using errcode = '42501';
   end if;
   return query
     select asked.id from pg_catalog.unnest(p_actions) asked(id)
