@@ -41,6 +41,13 @@ When live voice, speech or transcription fails, the screen blames the network or
 
 ## Report
 
+### 23-12-2026, seat 10: the prep (lane 640) waits for the lead
+Nothing of lane 640 is started. Its note says to stop when the fixes left something open, and two things are (the end of the fixes entry below). Any commit on this branch with the answers lets the lane start.
+
+1. **The stop-switch journey** can meet another talk's journey in the moment that one ends a talk. *Proposed: accept it.* It is on for one page load, it was not seen in three runs, and only a journey is concerned.
+2. **The Command cards' heading** says "from what you said" for typed words too. *Proposed: "Shakti set these up from what you said or typed. Nothing is done until you tap Confirm."*, changed by the prep before the pictures, which makes the `voice-command` pictures again.
+3. **What the prep takes in.** The lane's note names `fix/fu-sales-truth` and `fix/fu-imports-truth` as next in the queue. *Without another word the prep takes `main` as it is when the lane starts, and neither of them,* and numbers after `main`'s last migration.
+
 ### 23-12-2026, seat 10, lane 639: fixes
 All nine findings are fixed and the spoken line is in. Two things are left for the lead to rule on before the prep lane (below).
 
