@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes personal data, by a worker and its definers |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 9 (lane 588), Opus 5.6 at high; the early check (lane 676) and the rest (lane 683) and the fixes (lane 734) built on seat 17, Opus 5.6 at high |
-| State | the reviews' fixes built; `main` at `809114a64` taken in; the whole security suite passes on the final code; the journeys wait for a fresh database (Report, "the fixes") |
-| Next step | the three journeys on a fresh database, then the prep |
+| State | built, reviewed twice, corrected; in the merge queue (its migrations are 0447 to 0449 there) |
+| Next step | none |
 
 ## Brief
 `fu-papers` lets a person print the labels of a dispatch's packages. Each print stores a PDF that names the customer and the place, and nothing ever deletes it (its report: "Label sheets are never deleted"). This slice deletes that PDF 30 days after it was printed, in the hourly files sweep `fu-files-guides` built.

@@ -1,6 +1,6 @@
 {
-  "id": "f7cf413a-1293-4b52-9e89-d2adf2680f5e",
-  "prevId": "60b06ddb-0c91-4003-998b-7dd8d59478da",
+  "id": "8b729720-189d-40c9-94f9-4c4d28105588",
+  "prevId": "2a61331f-39f7-499d-a798-d0de37061b96",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13766,28 +13766,6 @@
           "method": "btree",
           "with": {}
         },
-        "files_package_label_kept_idx": {
-          "name": "files_package_label_kept_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"purpose\" = 'package_label_sheet' and \"files\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -13968,7 +13946,7 @@
       "checkConstraints": {
         "files_purpose_check": {
           "name": "files_purpose_check",
-          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'package_label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')"
+          "value": "\"files\".\"purpose\" in ('job_photo', 'survey_photo', 'qc_photo', 'receipt', 'signature', 'selfie', 'customer_document', 'import', 'quote_pdf', 'signed_quote', 'entity_logo', 'letterhead', 'print_proof', 'knowledge', 'consent_evidence', 'call_recording', 'whatsapp_media', 'call_transcript', 'vendor_quote', 'label_sheet', 'proforma_pdf', 'purchase_order_pdf', 'arrival_photo', 'challan_pdf', 'attendance_selfie', 'expense_receipt', 'discom_pack_pdf', 'privacy_export', 'role_guide', 'handover_kit_pdf', 'salary_sheet')"
         },
         "files_status_check": {
           "name": "files_status_check",
@@ -13981,10 +13959,6 @@
         "files_account_check": {
           "name": "files_account_check",
           "value": "(\"files\".\"purpose\" = 'customer_document') = (\"files\".\"account_id\" is not null)"
-        },
-        "files_package_label_key_check": {
-          "name": "files_package_label_key_check",
-          "value": "\"files\".\"purpose\" <> 'package_label_sheet' or \"files\".\"key\" = \"files\".\"entity_id\"::text || '/package_label_sheet/' || \"files\".\"id\"::text || '.pdf'"
         },
         "files_bytes_pending_check": {
           "name": "files_bytes_pending_check",

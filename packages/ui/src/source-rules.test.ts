@@ -2,9 +2,16 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { sunUses, tailwindSizes, tokenBypasses } from './class-rules';
+import {
+  sunUses,
+  tailwindSizes,
+  tokenBypasses,
+  tokenNames,
+  unknownTokenClasses,
+} from './class-rules';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const tokens = tokenNames(readFileSync(join(here, '../../tokens/src/tailwind.css'), 'utf8'));
 const sources = readdirSync(here)
   .filter((name) => /\.(tsx?|css)$/.test(name) && !name.includes('.test.'))
   .map((name) => ({ name, text: readFileSync(join(here, name), 'utf8') }));
@@ -59,6 +66,11 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     value: 'w-[min(24rem,calc(100%-3rem))]',
     why: 'a side sheet leaves a strip of the page visible on phones',
   },
+  {
+    name: 'list-beside.tsx',
+    value: 'max-h-[calc(100dvh-7rem)]',
+    why: 'the list scrolls inside the window, below the top bar, while a long item is read',
+  },
 ];
 
 describe('component source rules', () => {
@@ -85,6 +97,14 @@ describe('component source rules', () => {
         (value) => !EXCEPTIONS.some((e) => e.name === name && e.value === value),
       );
       expect({ name, found }).toEqual({ name, found: [] });
+    }
+  });
+
+  it('names no colour or type class a token does not make, which Tailwind drops without a word', () => {
+    for (const { name, text } of sources) {
+      // It names tailwind-merge's kinds of class (`outline-style`, `ring-w`), not classes.
+      if (name === 'cn-classes.ts') continue;
+      expect({ name, found: unknownTokenClasses(text, tokens) }).toEqual({ name, found: [] });
     }
   });
 

@@ -105,6 +105,7 @@ import {
   reindexKnowledgeFile,
 } from '../commands/knowledge/files';
 import { recordKnowledgeIndex } from '../commands/knowledge/record-index';
+import { viewKnowledgeFile } from '../commands/knowledge/view-file';
 import {
   correctKnowledgeTranscript,
   recordKnowledgeTranscript,
@@ -774,6 +775,7 @@ export const commands = Object.freeze({
   [addKnowledgeFile.name]: addKnowledgeFile,
   [reindexKnowledgeFile.name]: reindexKnowledgeFile,
   [archiveKnowledgeFile.name]: archiveKnowledgeFile,
+  [viewKnowledgeFile.name]: viewKnowledgeFile,
   [recordKnowledgeIndex.name]: recordKnowledgeIndex,
   [recordKnowledgeTranscript.name]: recordKnowledgeTranscript,
   [correctKnowledgeTranscript.name]: correctKnowledgeTranscript,
