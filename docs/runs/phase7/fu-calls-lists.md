@@ -236,22 +236,43 @@ That comparison ran without seeding again, and four other cases failed in it. Al
 
 ## Review
 
-**In progress, no verdict yet.** Reviewed code: `eebb2f48d` (only this file changed after it).
+**Verdict: finding 1 blocks the merge.** The rest are follow-ups. Reviewed 23-12-2026, code `eebb2f48d` (only this file changed after it), lane 784.
 
-**Confirmed so far**
+**Findings**
 
-| Rank | Where | What is wrong | Evidence | Fix |
-|---|---|---|---|---|
-| Low | `apps/web/messages/en.json:5374`, `:5379` (`rolledBackIntro`, `rollbackDialog`, leads) | The question, the message after it and the page say the leads "were taken back", with no exception, while a lead in use stays. The table under them says so ("Kept, because it is in use"), so the page disagrees with itself. | Three leads added in the browser, one worked on, then undone: "The leads from this file were taken back" above "Added, then taken back 2" and "Kept, because it is in use 1", on a computer and a phone. | Say "except any in use since", as the customers' and the serials' words do. |
-| Low | `apps/web/messages/en.json:5379` (`rollbackDialog`, items) | The question says "You can't reverse this", while the same file sent again puts the items back in sale. | Undone, sent again and undone again in the browser; the second file added both items back. | Say that the same file sent again puts them back. |
+| # | Rank | Where | What is wrong | Evidence | Fix |
+|---|---|---|---|---|---|
+| 1 | High, confirmed | `packages/db/migrations/0449_fu_calls_lists_vendor_archive.sql:40` to `:50`, `app.import_vendors_undo()` | A vendor a person archived comes back by a file. The undo deletes every vendor of the file that nothing refers to, without asking whether a person archived it. The archived vendor is gone, and the same file sent again adds it as a new vendor in use. The report says this line of the checklist "is met now"; both new tests give the vendor an item first, so they never reach the delete. | A file of three vendors; a person archived the first; the undo; the vendor was no longer in the table; the same file sent again: its row read ready, with no word, and the vendor was in use. | Leave a vendor that is not in use out of `v_free`, so it stays archived with no job named; a test with a vendor nothing refers to; the function's line in `docs/05-database.md:296`. |
+| 2 | Medium, confirmed | `packages/domain/src/commands/imports/commit-job.ts:194` | Point 6 looks only when adding starts. Two people who add at once both add the customer, with no word. "At once" is as long as the first file takes, not a moment: the builder's follow-up 1 says less than that. | 25 rounds each, on separate connections: same name and village, and same mobile number, for customers and for leads, and the same vendor name: two records in 25 of 25. A second person who pressed while 10,000 rows went in (11 s for customers, 15 s for leads) also added the twin. The same GSTIN and the same item code gave one record in 25 of 25. | Let one job of a company add at a time, or look again for each batch under a lock. Until then the Duplicates page is where the twins are found. |
+| 3 | Low, confirmed | `apps/web/messages/en.json:5374`, `:5381`, `:5383`, leads | The question, the message after it and the page say the leads "were taken back", with no exception, while a lead in use stays. The page disagrees with its own table. | Three leads, one worked on, then undone: "The leads from this file were taken back" above "Added, then taken back 2" and "Kept, because it is in use 1". | "except any in use since", as the customers' words have it. |
+| 4 | Low, confirmed | `apps/web/messages/en.json:5381`, items | "You can't reverse this", while the same file sent again puts the items back in sale. | Seen in the browser over three rounds. | Say that the same file sent again puts them back. |
+| 5 | Low, confirmed | `packages/domain/src/commands/catalogue/items.ts`, `imports/item-restore.ts`; vendors alike | Between the undo and the next file a person cannot say that an item or vendor is to stay out: it is out already, so taking it out is refused ("not found" for the item, "already archived" for the vendor), and the file then brings it back. | Tried for one item and one vendor. | The lead's choice: let the person's archive of an undone record take the undo's mark off. |
+| 6 | Low, confirmed | `packages/domain/src/queries/procurement/vendor-read.ts`, `activeVendorsNamed()` | A vendor with no GSTIN that a person archived is added again by a file with no warning, since only vendors in use are compared by name. The rule was there before this slice. | One vendor, checked: ready, with no match shown. | Show the archived namesake on the row. |
+| 7 | Low, confirmed | `packages/domain/src/imports/leads.ts`, `matchKey()` | A digit in Hindi and the same digit in Roman are two names (सेक्टर ५ and सेक्टर 5), so that twin gets no warning. Names that differ only by a sign such as ½ or ② are one, as before; it is a warning only and joins nothing. | Compared one by one. | Turn the digits of every script into 0 to 9 in both keys. |
+| 8 | Low, confirmed, older than this slice | Calling, the Co-pilot and Messages with no signal | The page says "Something went wrong on our side. Please try again in a minute.", twice on Calling and three times on Messages. It does not say there is no signal. | Pictures looked at. | For `vs-leads`. |
 
-**Suspected, being proved:** a vendor a person archived before the undo, which nothing refers to, looks to be deleted by `app.import_vendors_undo()` (`0449`, line 50), so the file sent again would add it back; two people who add at once (the builder's follow-up 1).
+**Sound**
+- **Items by data,** through the import worker, five items, three rounds of add and undo: one a person took out before the undo, and one taken out after a file brought it back, stayed out each time and were told as no longer sold. The item in a kit stayed in sale and was counted as kept. The rest came back and went out each round.
+- **Vendors by data:** one in use elsewhere is archived by the undo, brought back by the file and archived again. One a person archived after the check was refused at the adding. One a file updated and a person then archived stayed archived and was counted as kept.
+- **The new command** refused the eight roles tried, by hand and with the import's own flag passed from outside. No server action and no route calls it.
+- **Names:** 181,390 random strings in some 23 scripts gave one key in the code and in the database; 200,000 plain Roman names kept the key they had. Accents, joined letters, joiners, dots and dashes make no second name.
+- **10,000 rows:** customers checked in 2.9 s, added in 10.8 s, undone in 2.9 s; leads 2.6, 14.9 and 7.6 s; items 2.3, 80 and 1.6 s, and all 10,000 brought back by the second file; 5,000 vendors 6.0, 24 and 0.6 s, twice. The look when adding starts took 0.7 s at most. Every count added up to the rows.
+- **Calling, Converting and the Co-pilot,** on a computer and a phone, with 4 s of delay and with no signal: no key and no button saved anything on either lead while one was on its way. Two unsaved calls were each named and each saved once. An answer lost on the way back gave one call, not two.
+- **Messages with 60 chats:** the fifty-fifth left the list 2 s after its answer and the other 59 stayed; one answered in another window left at the next read; with no signal the typed reply stayed.
+- **The page that says why the list came back** reads plainly: what came, that nothing was added, what to do. It names one customer however many came.
+- **The build** was made with a `.env` in the repository: none of its 219 trace files lists one.
+- **By reading:** column grants, the definers' checks, `search_path` and revokes, the new check constraints, the command's place in the registry, the sweep and the audit words. No new table.
 
-**Sound so far**
-- Items by data, through the import worker, five items over three rounds of add and undo: what a person took out of sale before, between and after the undo stayed out; the item in a kit stayed in sale and was counted as kept; the rest came back and went out again.
-- Names: 181,390 random strings in some 23 scripts give the same key in the code and in the database; 200,000 plain Roman names keep the key they had.
-- Browser, by scripts of the review's own, on a computer and a phone, with a slow line and none: Calling, Converting and the Co-pilot saved nothing on either lead while one was on its way, and two unsaved calls were each named and each saved once.
+**Run**
+- Migrate, seed, build and the journeys' seed: passed.
+- Journeys calling, converting, copilot, imports, messages and click-to-dial, desktop-dark: 35 passed; the 2 of `ocr-trace` skip there and passed in desktop-light.
+- The review's own browser scripts: 8 passed on a computer, 7 on a phone and 1 skipped there (two calls placed from the screen). Some first tries stopped on mistakes in the scripts or their test data, not in the slice.
+- `import-names`, `import-vendors`, `item-import`, `import-counts`: 80 passed. Unit tests: `packages/domain/src/imports` 115, `apps/web/src/screens` and `components` 1,065. Copy lint clean.
+- The link check names one orphan, `docs/runs/phase7/vs-kit.md`, which came with `main`.
 
-**Run so far:** migrate, seed and build passed; the journeys calling, converting, copilot, imports, messages, click-to-dial in desktop-dark, 35 passed and 2 skipped, pictures not compared; `ocr-trace` in desktop-light, 2 passed.
+**Not run**
+- The full security run, not repeated: the builder's green one is on this same code. Mending finding 1 changes a definer, so it is due again after that.
+- The pictures in the Linux image; the journeys in the other projects; lint, typecheck and format for the whole repository. The time of the migration on full tables is the builder's figure. A file of 50,000 rows was not tried.
+- The undo question was pictured while it was still fading in, so its words were read and its layout was not judged.
 
-**Still to do:** vendors by data, the new command's refusals, two people at once, Messages with more than fifty chats, a file of 10,000 rows.
+**For the prep:** `main` is at `e3b147768`, and its migrations now go to 0451, so this slice's three move after it. A trial merge conflicts only in `docs/05-database.md`, `docs/data/`, the migration snapshots and the journal. `main`'s 0451 redefines nothing this slice does.
