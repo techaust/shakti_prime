@@ -1,42 +1,309 @@
-import type {
+import {
+  HOME_LANE_MARKS_MAX,
+  HOME_TEAM_LANES_MAX,
   HomeCallbacksDto,
   HomeFirstCallsDto,
   HomeTeamCallbacksDto,
-  HomeWaitingDto,
+  type HomeWaitingDto,
 } from '@shakti/contracts';
-import type { HomeCtx } from './waiting';
+import { sql, type SQL } from 'drizzle-orm';
+import { UNASSIGNED_LEAD } from '../../ai/chief/checks';
+import { checkPermission } from '../../command/run-command';
+import { lane, MARK, readLane, type LaneRow } from './lanes';
+import {
+  at,
+  byId,
+  homeToday,
+  isoOf,
+  oneCompany,
+  peopleById,
+  readSet,
+  waiting,
+  waitingPage,
+  waitingParts,
+  type HomeCtx,
+} from './waiting';
 
-export function homeCallbacks(_ctx: HomeCtx, _now: Date = new Date()): Promise<HomeCallbacksDto> {
-  return Promise.reject(new Error('homeCallbacks is not built'));
+// The callers' and the team lead's part of Home's day: callbacks, first calls, leads nobody owns
+// and chats. Row security decides the leads and the chats; each read adds the condition of its line.
+
+/** A lead's words: its customer, the village of its site and who owns it. */
+interface LeadWords {
+  id: string;
+  name: string | null;
+  place: string | null;
+  owner_id: string | null;
 }
 
-export function homeTeamCallbacks(
-  _ctx: HomeCtx,
-  _now: Date = new Date(),
+export function leadWords(ctx: HomeCtx, ids: readonly string[]): Promise<Map<string, LeadWords>> {
+  return byId<LeadWords>(
+    ctx,
+    ids,
+    (list) => sql`
+      select o.id, a.name, cs.village as place, o.owner_id
+        from opportunities o
+        left join accounts a on a.id = o.account_id
+        left join customer_sites cs on cs.id = o.site_id
+       where o.id = any(${list})`,
+  );
+}
+
+/** The waiting rows' words from their leads, with the owner named. */
+async function leadRows(ctx: HomeCtx, rows: readonly { id: string }[]) {
+  const words = await leadWords(
+    ctx,
+    rows.map((r) => r.id),
+  );
+  const people = await peopleById(
+    ctx,
+    [...words.values()].map((w) => w.owner_id),
+  );
+  return (r: { id: string }) => {
+    const w = words.get(r.id);
+    return {
+      name: w?.name ?? null,
+      place: w?.place ?? null,
+      person: people.get(w?.owner_id ?? '') ?? null,
+    };
+  };
+}
+
+/** The callbacks of one person on leads still in use, over the alias `t`. */
+const callbacksOf = (entityId: number, personId: string): SQL => sql`
+  from tasks t
+  join opportunities o on o.id = t.opportunity_id and o.archived_at is null
+ where t.entity_id = ${entityId} and t.kind = 'callback' and t.assignee_id = ${personId}::uuid`;
+
+/** The person's late callbacks, one entry a lead, by when the earliest was due. */
+export const lateCallbacksSql = (entityId: number, personId: string, now: Date): SQL => sql`
+  select t.opportunity_id as id, min(t.due_at) as at ${callbacksOf(entityId, personId)}
+     and t.state = 'open' and t.due_at <= ${at(now)}
+   group by t.opportunity_id`;
+
+interface CallbackMark extends LaneRow {
+  opportunity_id: string;
+}
+
+const callbackTone = (r: LaneRow, now: Date) =>
+  r.done ? 'done' : new Date(r.starts_at) <= now ? 'late' : 'to_come';
+
+/**
+ * The person's own callbacks (`calls.log`, own): those due today in India on the line, the done
+ * ones among them; every one whose time has passed; and the next still to come.
+ */
+export async function homeCallbacks(
+  ctx: HomeCtx,
+  now: Date = new Date(),
+): Promise<HomeCallbacksDto> {
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'calls.log', 'own');
+  const me = ctx.principal.id;
+  const today = homeToday(now);
+  const day = await readLane<CallbackMark>(
+    ctx,
+    sql`select t.id, t.opportunity_id, t.due_at as starts_at, t.state = 'done' as done
+          ${callbacksOf(entityId, me)} and t.state in ('open', 'done')
+           and t.due_at >= ${at(today.from)} and t.due_at < ${at(today.to)}`,
+  );
+  const late = await readSet(
+    ctx,
+    lateCallbacksSql(entityId, me, now),
+    waitingPage({}, 'home.callbacks'),
+  );
+  const [next] = (await ctx.tx.execute(sql`
+    select t.opportunity_id as id, t.due_at as at ${callbacksOf(entityId, me)}
+       and t.state = 'open' and t.due_at > ${at(now)}
+     order by t.due_at, t.id limit 1`)) as unknown as { id: string; at: Date | string }[];
+  const words = await leadRows(ctx, [
+    ...day.rows.map((r) => ({ id: r.opportunity_id })),
+    ...late.rows,
+    ...(next === undefined ? [] : [next]),
+  ]);
+  return HomeCallbacksDto.parse({
+    entityId,
+    lane: lane(
+      'callbacks',
+      entityId,
+      day.rows.map((r) => {
+        const { name, place } = words({ id: r.opportunity_id });
+        return {
+          ...MARK,
+          id: r.id,
+          opens: r.opportunity_id,
+          startsAt: isoOf(r.starts_at),
+          tone: callbackTone(r, now),
+          name,
+          place,
+        };
+      }),
+      day.total,
+    ),
+    late: waitingParts('callbacks_late', entityId, late, words),
+    next: next === undefined ? null : { id: next.id, at: isoOf(next.at), ...words(next) },
+  });
+}
+
+/**
+ * The callbacks still open today, a lane for each caller (`calls.log`, team): a team lead's team, a
+ * company-wide reader's every caller, as the tasks' row security answers them; by the callers'
+ * names, at most `HOME_TEAM_LANES_MAX` lanes.
+ */
+export async function homeTeamCallbacks(
+  ctx: HomeCtx,
+  now: Date = new Date(),
 ): Promise<HomeTeamCallbacksDto> {
-  return Promise.reject(new Error('homeTeamCallbacks is not built'));
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'calls.log', 'team');
+  const today = homeToday(now);
+  const rows = (await ctx.tx.execute(sql`
+    with r as (
+      select t.id, t.opportunity_id, t.assignee_id, t.due_at as starts_at, false as done,
+             row_number() over (partition by t.assignee_id order by t.due_at, t.id) as place_no,
+             (count(*) over (partition by t.assignee_id))::int as lane_total
+        from tasks t
+        join opportunities o on o.id = t.opportunity_id and o.archived_at is null
+       where t.entity_id = ${entityId} and t.kind = 'callback' and t.state = 'open'
+         and t.due_at >= ${at(today.from)} and t.due_at < ${at(today.to)}),
+    callers as (
+      select p.id, p.display_name as name,
+             row_number() over (order by lower(p.display_name), p.id) as lane_no,
+             (count(*) over ())::int as lanes
+        from principals p where p.id in (select r.assignee_id from r))
+    select r.*, c.name as caller_name, c.lanes
+      from callers c
+      join r on r.assignee_id = c.id
+     where c.lane_no <= ${HOME_TEAM_LANES_MAX} and r.place_no <= ${HOME_LANE_MARKS_MAX}
+     order by c.lane_no, r.starts_at, r.id`)) as unknown as (CallbackMark & {
+    assignee_id: string;
+    caller_name: string;
+    lane_total: number;
+    lanes: number;
+  })[];
+  const words = await leadWords(ctx, [...new Set(rows.map((r) => r.opportunity_id))]);
+  const callers = [...new Set(rows.map((r) => r.assignee_id))];
+  return HomeTeamCallbacksDto.parse({
+    entityId,
+    lanes: callers.map((id) => {
+      const own = rows.filter((r) => r.assignee_id === id);
+      return lane(
+        'callbacks',
+        entityId,
+        own.map((r) => ({
+          ...MARK,
+          id: r.id,
+          opens: r.opportunity_id,
+          startsAt: isoOf(r.starts_at),
+          tone: callbackTone(r, now),
+          name: words.get(r.opportunity_id)?.name ?? null,
+          place: words.get(r.opportunity_id)?.place ?? null,
+        })),
+        own[0]?.lane_total ?? 0,
+        { id, name: own[0]?.caller_name ?? '' },
+      );
+    }),
+    moreLanes: (rows[0]?.lanes ?? 0) - callers.length,
+  });
 }
 
-export function homeChatsWaiting(
-  _ctx: HomeCtx,
-  _rawInput: unknown = {},
-  _now: Date = new Date(),
+/**
+ * The chats waiting for a reply that the person may answer (`messaging.send`): the messages
+ * list's own condition (`listWaitingThreads`), so both hold the same chats.
+ */
+export const chatsWaitingSql = (entityId: number): SQL => sql`
+  select t.id, coalesce(t.last_inbound_at, t.created_at) as at
+    from whatsapp_threads t
+   where t.needs_reply and t.entity_id = ${entityId}
+     and app.whatsapp_send_scope_ok(t.entity_id, t.account_id, t.opportunity_id)`;
+
+export async function homeChatsWaiting(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
 ): Promise<HomeWaitingDto> {
-  return Promise.reject(new Error('homeChatsWaiting is not built'));
+  const page = waitingPage(rawInput, 'home.chats_waiting');
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'messaging.send', 'own');
+  const set = await readSet(ctx, chatsWaitingSql(entityId), page);
+  const words = await byId<{ id: string; name: string | null }>(
+    ctx,
+    set.rows.map((r) => r.id),
+    (list) => sql`
+      select t.id, a.name from whatsapp_threads t left join accounts a on a.id = t.account_id
+       where t.id = any(${list})`,
+  );
+  return waiting('chats_waiting', entityId, set, (r) => ({ name: words.get(r.id)?.name ?? null }));
 }
 
-export function homeLateFirstCalls(
-  _ctx: HomeCtx,
-  _rawInput: unknown = {},
-  _now: Date = new Date(),
+/**
+ * The open leads whose first call is late: past their pipeline's first-contact limit with no call
+ * at all, the rule of the response-time figure (`responseTimeSql`), by when each came in.
+ */
+export const lateFirstCallsSql = (entityId: number, now: Date): SQL => sql`
+  select o.id, o.created_at as at, o.owner_id
+    from opportunities o
+    join pipelines pl on pl.id = o.pipeline_id
+   where o.entity_id = ${entityId} and o.state = 'open' and o.archived_at is null
+     and o.created_at + make_interval(mins => pl.first_contact_sla_minutes) <= ${at(now)}
+     and not exists (select 1 from calls c where c.opportunity_id = o.id)`;
+
+/** Whether any pipeline the company uses sets a first-contact limit. */
+export async function firstCallLimitSet(ctx: HomeCtx, entityId: number): Promise<boolean> {
+  const [row] = (await ctx.tx.execute(sql`
+    select exists (select 1 from pipelines p
+                    where p.first_contact_sla_minutes is not null and p.archived_at is null
+                      and (p.entity_id is null or p.entity_id = ${entityId})) as limit_set`)) as unknown as {
+    limit_set: boolean;
+  }[];
+  return row?.limit_set ?? false;
+}
+
+/** The late first calls the reader covers and who holds them (`crm.lead.read`, team). */
+export async function homeLateFirstCalls(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
+  now: Date = new Date(),
 ): Promise<HomeFirstCallsDto> {
-  return Promise.reject(new Error('homeLateFirstCalls is not built'));
+  const page = waitingPage(rawInput, 'home.first_calls_late');
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'crm.lead.read', 'team');
+  const set = await readSet<
+    { id: string; at: Date | string },
+    { owner_id: string | null; n: number; at: string }[]
+  >(
+    ctx,
+    lateFirstCallsSql(entityId, now),
+    page,
+    sql`select coalesce(jsonb_agg(to_jsonb(g) order by g.n desc, g.at, g.owner_id), '[]'::jsonb)
+          from (select owner_id, count(*)::int as n, min(at) as at from s group by owner_id) g`,
+  );
+  const words = await leadRows(ctx, set.rows);
+  const people = await peopleById(
+    ctx,
+    set.also.map((g) => g.owner_id),
+  );
+  return HomeFirstCallsDto.parse({
+    ...waitingParts('first_calls_late', entityId, set, words, {
+      limitSet: await firstCallLimitSet(ctx, entityId),
+    }),
+    people: set.also.map((g) => ({
+      person: people.get(g.owner_id ?? '') ?? null,
+      count: g.n,
+      at: isoOf(g.at),
+    })),
+  });
 }
 
-export function homeLeadsWithoutOwner(
-  _ctx: HomeCtx,
-  _rawInput: unknown = {},
-  _now: Date = new Date(),
+/** The open leads nobody owns (`UNASSIGNED_LEAD`, the morning check's rule), by when each came in. */
+export const leadsWithoutOwnerSql = (entityId: number): SQL => sql`
+  select o.id, o.created_at as at from opportunities o
+   where o.entity_id = ${entityId} and ${UNASSIGNED_LEAD}`;
+
+export async function homeLeadsWithoutOwner(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
 ): Promise<HomeWaitingDto> {
-  return Promise.reject(new Error('homeLeadsWithoutOwner is not built'));
+  const page = waitingPage(rawInput, 'home.leads_without_owner');
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'crm.lead.read', 'team');
+  const set = await readSet(ctx, leadsWithoutOwnerSql(entityId), page);
+  return waiting('leads_without_owner', entityId, set, await leadRows(ctx, set.rows));
 }
