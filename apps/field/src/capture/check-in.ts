@@ -79,7 +79,13 @@ export async function recordCheckIn(
     changeDraft(engine, formOf(id), () => draft);
     // A place that cannot be read is no place: the check-in still goes.
     const place = await Promise.resolve(position).catch(() => undefined);
-    await send(engine, draft, place);
+    try {
+      await send(engine, draft, place);
+    } catch (error) {
+      // The screen still holds the selfie, for another press: this one is not sent beside it later.
+      changeDraft(engine, formOf(id), () => undefined);
+      throw error;
+    }
     return id;
   } finally {
     beingPlaced.delete(id);

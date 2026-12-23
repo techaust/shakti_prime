@@ -184,7 +184,7 @@ describe('the store’s version 5', () => {
     expect(five).toEqual([
       expect.objectContaining({
         type: 'create_table',
-        schema: expect.objectContaining({ name: ATTENDANCE_EVENTS_TABLE.name }) as unknown,
+        schema: expect.objectContaining({ name: ATTENDANCE_EVENTS_TABLE.name }),
       }),
     ]);
   });

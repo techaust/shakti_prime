@@ -341,7 +341,7 @@ export type Choice = 'mine' | 'theirs' | { mine: readonly string[] };
 /** The fields of an edit that the person keeps: those chosen, of the ones the office kept. */
 function chosenFields(row: OutboxModel, choice: Choice): readonly string[] {
   if (choice === 'theirs') return [];
-  const edited = Object.keys((row.input.editedAt ?? {}) as Record<string, unknown>);
+  const edited = Object.keys(row.input.editedAt ?? {});
   const asked = edited.filter((field) => row.kept.length === 0 || row.kept.includes(field));
   return choice === 'mine' ? asked : asked.filter((field) => choice.mine.includes(field));
 }

@@ -473,6 +473,110 @@ describe('pushing the outbox', () => {
   });
 });
 
+describe('the choice for each answer', () => {
+  const NORTH = '01a21d7b-ba63-77bb-afdc-c19e89ace56b';
+
+  /** North changed the village and the district after this phone did, which changed the PIN too. */
+  async function siteToCheck() {
+    const office = fakeOffice();
+    const j = job(office);
+    const mine = phone(office);
+    const north = phone(office, NORTH);
+    await mine.syncOnce();
+    await north.syncOnce();
+    office.setOnline(false);
+    await editSite(mine, j, { pin: '305802', village: 'Silora', district: 'Tonk' });
+    office.advance(60 * 60 * 1000);
+    await editSite(north, j, { village: 'Rupangarh', district: 'Nagaur' });
+    office.setOnline(true);
+    await north.syncOnce();
+    await mine.syncOnce();
+    const [row] = await mine.toCheck();
+    expect(row?.kept).toEqual(['district', 'village']);
+    office.advance(60 * 1000);
+    const site = () => office.records.get(j.siteId)?.record;
+    const waiting = async () => (await mine.waitingCommands()).map((c) => c.input);
+    return { office, j, mine, north, id: row?.id ?? '', site, waiting };
+  }
+
+  it('sends only the answer chosen, dated now, and leaves the office its others', async () => {
+    const { office, j, mine, id, site, waiting } = await siteToCheck();
+    await mine.resolve(id, { mine: ['village'] });
+    expect(await waiting()).toEqual([
+      {
+        entityId: ENTITY,
+        accountId: expect.any(String),
+        siteId: j.siteId,
+        type: 'borewell',
+        village: 'Silora',
+        editedAt: { village: new Date(office.now()).toISOString() },
+      },
+    ]);
+    await mine.syncOnce();
+    expect(site()).toMatchObject({ pin: '305802', village: 'Silora', district: 'Nagaur' });
+    expect(mine.getStatus()).toMatchObject({ waiting: 0, toCheck: 0 });
+  });
+
+  it('writes over no change the office made since to an answer that had gone in', async () => {
+    const { office, j, mine, north, id, site } = await siteToCheck();
+    await north.syncOnce();
+    await editSite(north, j, { pin: '305801' });
+    await north.syncOnce();
+    office.advance(60 * 1000);
+    await mine.resolve(id, 'mine');
+    await mine.syncOnce();
+    expect(site()).toMatchObject({ pin: '305801', village: 'Silora', district: 'Tonk' });
+  });
+
+  it('keeps the office’s when no answer is chosen, or one that was never in question', async () => {
+    for (const chosen of [[], ['pin']]) {
+      const { mine, id, site, waiting } = await siteToCheck();
+      await mine.resolve(id, { mine: chosen });
+      expect(await waiting()).toEqual([]);
+      expect(await mine.toCheck()).toEqual([]);
+      expect(site()).toMatchObject({ pin: '305802', village: 'Rupangarh', district: 'Nagaur' });
+    }
+  });
+
+  it('chooses among a survey’s answers', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const mine = phone(office);
+    const north = phone(office, NORTH);
+    const surveyId = officeId();
+    const save = (engine: SyncEngine, answers: Record<string, unknown>) =>
+      engine.enqueue({
+        recordId: surveyId,
+        collection: 'surveys',
+        name: 'projects.survey.save',
+        input: { entityId: ENTITY, projectId: j.projectId, surveyId, answers },
+        edited: Object.keys(answers),
+      });
+    await save(mine, { drawdownM: 6, staticLevelM: 40, remarks: 'Gate' });
+    office.advance(60 * 60 * 1000);
+    await save(north, { drawdownM: 7, staticLevelM: 41 });
+    await north.syncOnce();
+    await mine.syncOnce();
+    const [row] = await mine.toCheck();
+    expect(row?.kept).toEqual(['drawdownM', 'staticLevelM']);
+    // Who changed each is in the office's record.
+    expect(row?.server).toMatchObject({
+      answeredBy: { drawdownM: 'Sunita Devi', staticLevelM: 'Sunita Devi', remarks: 'Kishan Lal' },
+    });
+    office.advance(60 * 1000);
+    await mine.resolve(row?.id ?? '', { mine: ['staticLevelM'] });
+    const [again] = await mine.waitingCommands();
+    expect(again?.input).toMatchObject({ surveyId, projectId: j.projectId });
+    expect(again?.input.answers).toEqual({ staticLevelM: 40 });
+    await mine.syncOnce();
+    expect(office.records.get(surveyId)?.record.answers).toEqual({
+      drawdownM: 7,
+      staticLevelM: 40,
+      remarks: 'Gate',
+    });
+  });
+});
+
 describe('the update gate and the uploader (F5)', () => {
   it('keeps no new work while the gate is on, and tells the uploader when a photo is kept', async () => {
     const office = fakeOffice();

@@ -300,12 +300,12 @@ export interface Draft<T> {
 }
 
 /** Every draft of a form, as the claims being filled; empty until the phone has read them. */
-export function useDraftsOf<T>(engine: Store, form: string): { ready: boolean; values: T[] } {
+export function useDraftsOf(engine: Store, form: string): { ready: boolean; values: unknown[] } {
   const drafts = useMemo(() => draftsOf(engine), [engine]);
   const ready = useSyncExternalStore(drafts.subscribe, drafts.ready);
   const list = useSyncExternalStore(drafts.subscribe, drafts.list);
   const values = useMemo(
-    () => list.filter((d) => d.kind.split(':')[0] === form).map((d) => d.value as T),
+    () => list.filter((d) => d.kind.split(':')[0] === form).map((d) => d.value),
     [list, form],
   );
   return { ready, values };

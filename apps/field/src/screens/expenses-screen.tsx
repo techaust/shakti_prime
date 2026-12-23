@@ -58,7 +58,7 @@ export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture 
   const status = useSyncStatus(engine);
   // Each claim is kept under its own id; the one not left yet opens again after a lock.
   const [openId, setOpenId] = useState<string | undefined>(undefined);
-  const kept = useDraftsOf<ClaimWork>(engine, 'claim').values;
+  const kept = useDraftsOf(engine, 'claim').values as ClaimWork[];
   const work = useDraft(engine, claimKind(openId ?? kept[0]?.claim?.id ?? ''), null, NO_CLAIM);
   const { claim: draft, localPhotos } = work.value;
   const [leaving, setLeaving] = useState(false);

@@ -17,6 +17,7 @@ import {
   moneyText,
   keepReceipt,
   saveClaim,
+  toBePaidBack,
   type DraftClaim,
 } from './capture';
 import { recordCheckIn } from './check-in';
@@ -89,6 +90,33 @@ describe('a draft claim', () => {
     expect(draftProblem({ ...draft, lines: [{ ...line, amount: '0' }] }, false)).toBe(
       'amountInvalid',
     );
+  });
+});
+
+describe('what is to be paid back', () => {
+  const claim = (state: string, total: string) => ({ state, total });
+
+  it('adds the claims sent and neither paid back nor turned down, to the paisa', () => {
+    expect(
+      toBePaidBack([
+        claim('submitted', '640.50'),
+        claim('manager_approved', '1240.10'),
+        claim('approved', '80.20'),
+        claim('draft', '999.99'),
+        claim('rejected', '500.00'),
+        claim('paid', '2500.00'),
+      ]),
+    ).toBe('1960.80');
+  });
+
+  it('loses no paisa where adding rupees would, and is nothing without a claim', () => {
+    expect(0.1 + 0.2).not.toBe(0.3);
+    expect(toBePaidBack([claim('submitted', '0.10'), claim('submitted', '0.20')])).toBe('0.30');
+    expect(toBePaidBack([claim('approved', '99999999.99'), claim('approved', '0.01')])).toBe(
+      '100000000.00',
+    );
+    expect(toBePaidBack([claim('approved', '0.05')])).toBe('0.05');
+    expect(toBePaidBack([])).toBe('0.00');
   });
 });
 
