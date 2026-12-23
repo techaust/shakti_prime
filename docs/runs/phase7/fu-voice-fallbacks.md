@@ -5,9 +5,9 @@
 | Branch | `fix/fu-voice-fallbacks` on GitHub, from `main` `59924ec2a` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 15, Opus 5.6 at high (lanes 455 and 502) |
-| State | early check: points 3 and 4 without their screens |
-| Next step | the lead reads the diff, then a lane with the note "continue" |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 15, Opus 5.6 at high (lanes 455 and 502 to the early check, lane 536 to done) |
+| State | done: points 1, 3 and 4, and point 2 without one spoken line (see the report) |
+| Next step | review, then prep (the two pictures named in the report) |
 
 ## Brief
 When live voice, speech or transcription fails, the screen blames the network or says nothing. Read the V1, V2, VC1 and A2 run files and INCIDENTS §17 and §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -40,6 +40,60 @@ When live voice, speech or transcription fails, the screen blames the network or
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 15: done (lane 536)
+Points 1, 3 and 4 are built, and point 2 except one spoken line. This adds to the early check below and settles its first two "Uncertain" items.
+
+**What point 2 leaves out**
+- **Left out:** when the speech service fails, Shakti says nothing aloud. The page says it instead.
+- **Why:** a spoken line is a voice prompt, and the brief says to touch no prompt. The only existing line, `voice_network_weak`, blames the network.
+- **The change it needs:** a new file `packages/contracts/src/templates/voice/voice-speech-failed.json`, its entry `voice_speech_failed` in `TALK_PROMPTS` (`voice-prompts.ts`), and one line in `fallBack()` of `apps/voice-agent/src/session.ts` that says it when the cause is `speech`. Proposed words, for approval: "Abhi aapki awaaz sun nahi pa rahi hoon. Dikkat hamari taraf hai. Screen par likh dijiye." ("I cannot hear you right now. The problem is on our side. Please type on the screen.")
+
+**First, the claim and the wrong label**
+- One summary run at a time holds a call: `provider_calls.summary_claim_id` and `summary_claimed_until`, `app.hold_call_summary()` and `calls.summary.hold` (the platform's). The hold lasts 90 seconds and ends by itself. A run that finds the call held is delivered again later, and that wait is not recorded as a failure.
+- Tested with a redelivery and a try-again at the same moment on two connections: one paid. A dead worker's hold expires.
+- An error before the call was read, or on a call outside the coverage, no longer marks it as failed, unless a person had asked.
+
+**Point 1, typed questions** (`components/voice/typed-question.tsx`)
+- `/voice` shows a text box when a talk cannot start or breaks off, when talks are stopped or not set up, and when the day's minutes are used. Only holders of Ask's permission get it.
+- It sends the question and its conversation to `POST /api/v1/ask` and nothing else, whatever mode was chosen, so it cannot reach Command. The journey fails a Command start and checks what was sent.
+- The reading of Ask's stream and the answer view moved out of `ask-screen.tsx` into `ask-question.ts` and `ask-turn.tsx`, used by both screens.
+
+**Point 2, the right sentence**
+- The worker sends the faults standing now: `speech`, `voice`, `reply` or `network`. The page shows one sentence for each. Only a weak connection is spoken as one.
+- The page tells the worker when LiveKit has called the person's own connection poor for 10 seconds (`WEAK_AFTER_MS`, my choice).
+
+**Point 3:** voice spend shows under AI spend on Integration health and in its own section on Admin › Agents, outside the agents' totals. The stop switch is there too, for an Executive viewing all companies; a General Manager reads its state. `/voice` says when talks are stopped.
+
+**Point 4:** a call on the timeline says why it has no transcript, with Try again where that can help. The state goes as flat fields in the row's payload.
+
+**Documents:** INCIDENTS §17 and §18, and the lines of §16 and of phase2 §7.5 that this made untrue; DATABASE and SECURITY for the claim.
+
+**Migrations:** 0414 and 0415 were generated again in this lane, so the claim is in them. 0415 redefines `app.voice_session_open()` and `app.attach_call_transcript()`: check both against `main`'s latest when renumbering.
+
+**Tests added in this lane:** the two-connection claim, its expiry, the wrong label and the timeline in `copilot-runs.test.ts`; 3 cases for the hold in `transcript-failures.test.ts`; the worker's faults in `session.test.ts`; `ask-question.test.ts` (3), `call-transcript.test.tsx` (3), `voice-spend-section.test.tsx` (2), and cases in `livekit-room.test.ts` and `voice-screen.test.tsx`. Journeys: `call-transcript.spec.ts` (new), a General Manager's typed question and the fault sentences in `voice.spec.ts`, the stop switch in `agents.spec.ts`, and voice spend in `integrations.spec.ts`.
+
+**Checks**
+@@CHECKS@@
+
+**For the prep lane**
+- **Make again:** `admin-agents.png` (`agents.spec.ts`) and `integration-health.png` (`integrations.spec.ts`), each in `desktop-light`, `desktop-dark` and `phone`. Both pages are taller.
+- **Not compared:** I ran outside the Playwright image, where every picture differs by 1 to 2 % of its pixels, which I take to be fonts. A journey stops at its first differing picture, so `voice-live.png` was never compared; I expect no change to it.
+- **New seed rows:** three leads of the tele-caller in company 1, each with a logged call (`e2e/setup/copilot.ts`). I did not check the pictures of specs I did not run.
+- **`/voice` is at 205.9 kB of its 206 kB budget.** The next merge with `main` could push it over. I did not raise the budget; the answer view already loads only with the first question.
+
+**Found outside this slice, not changed**
+- **The Agent Inbox can approve the wrong suggestion.** In one of six runs of its journey (`agents.spec.ts`, "a Suggest item opens the customer…"), pressing `A` with a Suggest card in focus sent `approveSuggestion`, and the server approved a suggestion. `onKeyDown` in `inbox-screen.tsx` acts on `items[active]`, not on the card that has the focus. I think the focus came before the page was ready, but I did not reproduce it. The file is unchanged by this slice. It deserves its own fix.
+- **A Command talk's cards may not appear live.** `readMessage()` in `livekit-room.ts` has no case for the worker's `command` message, so a real LiveKit room would drop it; the journeys use a fake room and miss this. Read in the code, not tested.
+
+**Assumptions**
+- Used-up minutes count as "cannot start", so the text box shows then too.
+- INCIDENTS §16 is outside the lines the brief names, but its statement that no switch exists had become untrue, so I changed it.
+- `calls.summary.hold` writes no audit row: it is a short lock, not a business change.
+
+**Left for the lead:** `check-doc-links.py` still names this run file as linked from nowhere.
+
+**Skills loaded:** `add-command`, `vercel-react-best-practices` and `web-design-guidelines`. The last one fetches its rules from a site this slice may not reach, so I followed `docs/08-design-system.md` instead.
 
 ### 22-12-2026, seat 15: early check (lanes 455 and 502)
 Built: the schema, migrations, commands, queries and worker of points 3 and 4, with their tests. Nothing on a screen yet except labels in the Activity log.
