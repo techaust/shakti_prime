@@ -1,12 +1,12 @@
 seat: 4
 max_agents: 2
-updated: 23-12-2026 11:27 UTC
+updated: 23-12-2026 12:50 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 638
+lane: 660
 role: build
 branch: fix/fu-teams
 run_file: docs/runs/phase7/fu-teams.md
 wait_for: none
-done_when: report: fu-teams early check
-note: Tier A, and first in line: production cannot open without it. Very good brief, confirmed whole. Start from the queue (origin/fix/fu-page-weight, pull request 453) with origin/fix/fu-group-writes taken in too, which is in its two reviews: take it in again when it changes, and main once they are there. Point 10 is new. Points 1, 2, 4, 5 and 10, the command half of 3 and the function of 6, with their tests and the measure of 5,000 leads, then stop at the early check.
+done_when: report: fu-teams done
+note: continue. The lead read your early check: very good; decisions 1 to 8 stand. On 5: when no one is left to review a sizing outside its limits, the screen says so at once and the customer's page keeps saying it, so that it is never silent. On 7: let the action's answer carry the number if that is a small change, else the page's list. Now the screens: the Team field in the invitation and in Change roles, the Teams page, the note where a team is needed, the sentences of point 8, the documents and set-up steps of point 9, and the journeys on people and a team made only through the screens. The seat session makes the slot's database fresh first, which also proves the migrations from nothing. fu-group-writes gets its fix round now: take it in again when it reports. The queue is origin/fix/fu-imports-truth now, which holds pull request 454: take it in; yours are numbered after 0424 for now. The new page needs its line in js-budget.json, so the owner's label: say its figure.
