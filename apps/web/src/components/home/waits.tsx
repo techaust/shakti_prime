@@ -1,0 +1,357 @@
+import { Button } from '@shakti/ui';
+import { CallIcon, InboxIcon, WaitsIcon } from '@shakti/ui/icons';
+import { Section } from '@shakti/ui/section';
+import { TodoItem, TodoList } from '@shakti/ui/todo-list';
+import { getTranslations } from 'next-intl/server';
+import type { Route } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { callerQueueHref } from '../../screens/calling';
+import { customerHref } from '../../screens/customers';
+import { formatCount, formatTime } from '../../screens/format';
+import type { DaySection } from '../../screens/home';
+import { callersWithCallsDue, firstOf } from '../../screens/home-day';
+import {
+  listedLines,
+  waitingLines,
+  type HomeReach,
+  type WaitingLine,
+} from '../../screens/home-waiting';
+import { firstFailure } from '../../screens/result';
+import { FailedPart } from './home-part';
+import {
+  readCaller,
+  readInbox,
+  readLanes,
+  readNow,
+  readSteps,
+  readTeamQueues,
+  readWaiting,
+} from './reads';
+import { LineButton, WaitingLineItem } from './waiting';
+import { homeWords } from './words';
+
+/** How many of Converting's next steps Home names before it says how many there are. */
+const STEPS_SHOWN = 5;
+
+const sum = (numbers: readonly number[]) => numbers.reduce((n, x) => n + x, 0);
+
+/** What nobody waits for: one sentence, what comes next, and one button (point 3). */
+async function Quiet({
+  sections,
+  next,
+  unanswered,
+  reports,
+}: {
+  sections: readonly DaySection[];
+  next: string | undefined;
+  unanswered: number;
+  /** Whether the person's menu opens the reports. */
+  reports: boolean;
+}) {
+  const t = await getTranslations('home.quiet');
+  const a = await getTranslations('home.actions');
+  const calls = sections.some((s) => s === 'caller' || s === 'converter' || s === 'lead');
+  const button: { href: Route; text: string } | undefined =
+    unanswered > 0
+      ? { href: '/home?list=quotes_unanswered', text: t('seeQuotes', { count: unanswered }) }
+      : sections.includes('converter')
+        ? { href: '/converting', text: a('openConverting') }
+        : sections.includes('caller')
+          ? { href: '/calling', text: a('startCalling') }
+          : sections.includes('lead')
+            ? { href: '/calling', text: a('openTeam') }
+            : reports
+              ? { href: '/reports', text: t('reports') }
+              : undefined;
+  return (
+    <section className="flex max-w-form flex-col items-start gap-1">
+      <h2 className="text-h3">{t('plain')}</h2>
+      <p className="text-text-muted">{next ?? (calls ? t('nothing') : t('nothingTeam'))}</p>
+      {button === undefined ? null : (
+        <Button asChild size="sm" variant="secondary" className="mt-3">
+          <Link href={button.href}>{button.text}</Link>
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** Converting's own list of next steps, in its order, for a Lead Converter. */
+async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean }) {
+  const steps = await readSteps();
+  if (!steps.ok) return <FailedPart part="waiting" failure={steps.failure} />;
+  const t = await getTranslations('home.steps');
+  const say = await getTranslations('home.waiting');
+  const words = await homeWords(await readNow());
+  return (
+    <>
+      {steps.data.slice(0, STEPS_SHOWN).map((step, i) => {
+        const who = words.who({ name: step.customerName, place: step.lead?.village ?? null });
+        const late = step.rule === 'callback_due';
+        const href =
+          step.lead !== undefined && reach.opens(step.entityId, 'customers')
+            ? customerHref(step.lead.accountId, step.entityId)
+            : ('/converting' as Route);
+        return (
+          <TodoItem
+            key={`${step.opportunityId}-${step.rule}`}
+            icon={late ? <CallIcon /> : <WaitsIcon />}
+            title={who}
+            detail={t(step.rule, { when: step.at === null ? '' : words.when(step.at) })}
+            {...(late ? { lateText: say('late') } : {})}
+            action={
+              <LineButton
+                href={href}
+                word={say('button.open')}
+                what={who}
+                primary={primary && i === 0}
+              />
+            }
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** The callers with calls due, for a team lead: whose, how many and the way to the queue. */
+async function CallersDue({ primary }: { primary: boolean }) {
+  const queues = await readTeamQueues();
+  if (!queues.ok) return <FailedPart part="waiting" failure={queues.failure} />;
+  const t = await getTranslations('home.waiting');
+  return (
+    <>
+      {callersWithCallsDue(queues.data).map((q, i) => {
+        const title =
+          q.due === 0
+            ? t('firstCalls', { name: q.callerName, count: q.late })
+            : q.late === 0
+              ? t('callbacks', { name: q.callerName, count: q.due })
+              : t('both', { name: q.callerName, calls: q.due + q.late, first: q.late });
+        return (
+          <TodoItem
+            key={`${String(q.entityId)}-${q.callerId}`}
+            icon={<CallIcon />}
+            title={title}
+            detail={t('callerDetail', { count: q.callsToday })}
+            {...(q.late === 0 ? {} : { lateText: t('late') })}
+            action={
+              <LineButton
+                href={callerQueueHref(q.callerId, q.entityId)}
+                word={t('button.queue')}
+                what={title}
+                primary={primary && i === 0}
+              />
+            }
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * What waits for this person, over every role and company of theirs (points 4 and 7): each kind
+ * once, what is past its limit first, each line with at most one button and the way to exactly
+ * the records it counts. The General Manager's stands as two lists, as the drawing has it.
+ */
+export async function HomeWaits({
+  sections,
+  reach,
+  primaryHere,
+}: {
+  sections: readonly DaySection[];
+  reach: HomeReach;
+  /** Whether the first line carries the page's main button, for a header without one. */
+  primaryHere: boolean;
+}) {
+  const has = (section: DaySection) => sections.includes(section);
+  const suggests = has('executive') && reach.viewed.some((id) => reach.opens(id, 'inbox'));
+  const [waiting, day, now, caller, queues, steps, inbox] = await Promise.all([
+    readWaiting(),
+    readLanes(),
+    readNow(),
+    has('caller') ? readCaller() : undefined,
+    has('lead') ? readTeamQueues() : undefined,
+    has('converter') ? readSteps() : undefined,
+    suggests ? readInbox() : undefined,
+  ]);
+  if (!waiting.ok) return <FailedPart part="waiting" failure={firstFailure(waiting)} />;
+  const t = await getTranslations('home');
+  const words = await homeWords(now);
+  const lines = listedLines(waitingLines(waiting.data), sections);
+  const next = has('caller') || has('converter') ? firstOf(day.ok ? day.data.next : []) : null;
+  const toCall = caller?.ok === true ? sum(caller.data.map((c) => c.waiting)) : 0;
+  const suggestions = inbox?.ok === true ? inbox.data.open : 0;
+  const callersDue = queues?.ok === true ? callersWithCallsDue(queues.data).length : 0;
+  const stepCount = steps?.ok === true ? steps.data.length : 0;
+  /** A part whose own read failed says so in its place, so the list is never called empty. */
+  const failed = [caller, queues, steps, inbox].some((r) => r !== undefined && !r.ok);
+  const pressing = lines.filter((l) => l.kind !== 'quotes_unanswered');
+  if (!failed && pressing.length + suggestions + callersDue + stepCount + toCall === 0) {
+    const visit = day.ok
+      ? day.data.lanes
+          .filter((l) => l.lane === 'visits')
+          .flatMap((l) => l.marks)
+          .find((m) => m.tone === 'to_come' && !m.allDay)
+      : undefined;
+    const callback =
+      next === null
+        ? undefined
+        : t('quiet.callback', { who: words.who(next), when: words.when(next.at) });
+    return (
+      <Quiet
+        sections={sections}
+        next={
+          callback ??
+          (visit === undefined ? undefined : t('quiet.visit', { time: formatTime(visit.startsAt) }))
+        }
+        reports={reach.viewed.some((id) => reach.opens(id, 'reports'))}
+        unanswered={sum(lines.filter((l) => l.kind === 'quotes_unanswered').map((l) => l.count))}
+      />
+    );
+  }
+
+  const item = (line: WaitingLine, i: number, lead = primaryHere) => (
+    <WaitingLineItem
+      key={line.kind}
+      line={line}
+      reach={reach}
+      now={now}
+      primary={lead && i === 0}
+    />
+  );
+  const late = lines.filter((l) => l.late);
+  const other = lines.filter((l) => !l.late);
+  const total = (n: number) => (n > 0 ? { note: formatCount(n) } : {});
+
+  if (sections.length === 1 && has('manager')) {
+    return (
+      <>
+        {late.length === 0 ? null : (
+          <Section title={t('sections.pastLimit')} {...total(late.length)}>
+            <TodoList label={t('sections.pastLimit')}>{late.map((l, i) => item(l, i))}</TodoList>
+          </Section>
+        )}
+        {other.length === 0 ? null : (
+          <Section title={t('sections.alsoWaiting')} {...total(other.length)}>
+            <TodoList label={t('sections.alsoWaiting')}>
+              {other.map((l, i) => item(l, i, primaryHere && late.length === 0))}
+            </TodoList>
+          </Section>
+        )}
+      </>
+    );
+  }
+
+  const [only] = sections;
+  const title: ReactNode =
+    sections.length === 1 && (only === 'caller' || only === 'converter')
+      ? t('sections.nextUp')
+      : sections.length === 1 && only === 'lead'
+        ? t('sections.needsYou')
+        : t('sections.waits');
+  const link =
+    stepCount > STEPS_SHOWN ? (
+      <Link href="/converting">{t('sections.allSteps', { count: stepCount })}</Link>
+    ) : undefined;
+  return (
+    <Section title={title} {...(link === undefined ? {} : { link })}>
+      <TodoList label={t('waiting.label')}>
+        {has('lead') ? <CallersDue primary={false} /> : null}
+        {has('converter') ? <Steps reach={reach} primary={false} /> : null}
+        {late.map((l, i) => item(l, i))}
+        {next === null ? null : (
+          <TodoItem
+            icon={<CallIcon />}
+            title={t('waiting.nextCallback', { who: words.who(next), when: words.when(next.at) })}
+            detail={t('waiting.nextCallbackDetail')}
+            {...(next.accountId === null || !reach.opens(next.entityId, 'customers')
+              ? {}
+              : {
+                  action: (
+                    <LineButton
+                      href={customerHref(next.accountId, next.entityId)}
+                      word={t('waiting.button.open')}
+                      what={words.who(next)}
+                    />
+                  ),
+                })}
+          />
+        )}
+        {lines.length === 0 && toCall > 0 ? (
+          <TodoItem
+            icon={<CallIcon />}
+            title={t('waiting.toCall', { count: toCall })}
+            detail={t('waiting.toCallDetail')}
+            action={
+              <LineButton
+                href="/calling"
+                word={t('waiting.button.queue')}
+                what={t('waiting.toCall', { count: toCall })}
+              />
+            }
+          />
+        ) : null}
+        {other.map((l, i) => item(l, i, primaryHere && late.length === 0))}
+        {suggestions === 0 ? null : (
+          <TodoItem
+            icon={<InboxIcon />}
+            title={t('waiting.suggestions', { count: suggestions })}
+            detail={t('waiting.suggestionsDetail')}
+            action={
+              <LineButton
+                href="/inbox"
+                word={t('waiting.button.inbox')}
+                what={t('waiting.suggestions', { count: suggestions })}
+                primary={primaryHere && lines.length === 0}
+              />
+            }
+          />
+        )}
+      </TodoList>
+      {inbox?.ok === false ? <FailedPart part="suggestions" failure={firstFailure(inbox)} /> : null}
+      {caller?.ok === false ? <FailedPart part="calls" failure={firstFailure(caller)} /> : null}
+    </Section>
+  );
+}
+
+/** The title of the day: a sentence with a count that was read, or a plain "Today" (point 1). */
+export async function HomeTitle({ section }: { section: DaySection }) {
+  const t = await getTranslations('home.day');
+  if (section === 'caller') {
+    const queue = await readCaller();
+    const count = queue.ok ? sum(queue.data.map((q) => q.waiting)) : 0;
+    return count === 0 ? t('title') : t('titles.caller', { count });
+  }
+  if (section === 'converter') {
+    const steps = await readSteps();
+    const count = steps.ok ? steps.data.length : 0;
+    return count === 0 ? t('title') : t('titles.converter', { count });
+  }
+  if (section === 'lead') {
+    const queues = await readTeamQueues();
+    const count = queues.ok ? sum(queues.data.map((q) => q.due + q.late)) : 0;
+    return count === 0 ? t('title') : t('titles.lead', { count });
+  }
+  return t('title');
+}
+
+/** The team lead's main button: the queue of the caller with the most late calls. */
+export async function LateQueueButton() {
+  const t = await getTranslations('home.actions');
+  const queues = await readTeamQueues();
+  const [worst] = queues.ok ? callersWithCallsDue(queues.data) : [];
+  return (
+    <Button asChild>
+      {worst === undefined ? (
+        <Link href="/calling">{t('openTeam')}</Link>
+      ) : (
+        <Link href={callerQueueHref(worst.callerId, worst.entityId)}>
+          {t('openQueue', { name: worst.callerName })}
+        </Link>
+      )}
+    </Button>
+  );
+}

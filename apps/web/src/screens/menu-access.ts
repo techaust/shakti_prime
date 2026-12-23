@@ -20,6 +20,7 @@ import {
 } from '../menu';
 import type { KeptMessages } from '../i18n/client-messages';
 import { NAV_ITEMS, type NavItem } from '../nav';
+import type { HomeReach } from './home-waiting';
 import { PALETTE_ACTIONS, type PaletteAction, type SearchReach } from './palette';
 
 // What the principal's grants open in the shell: the menu's screens, the palette's actions and
@@ -160,4 +161,20 @@ export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
     hasGrant(grants, 'admin.users.write', 'all')
     ? 'records'
     : 'pages';
+}
+
+/** What a person may open and do from Home, by their own grants in each company viewed. */
+export function homeReach(
+  entities: readonly { entityId: number; grants: readonly PermissionGrant[] }[],
+  viewed: readonly number[],
+): HomeReach {
+  const grants = new Map(entities.map((e) => [e.entityId, e.grants]));
+  const screens = new Map(
+    entities.map((e) => [e.entityId, new Set(visibleNav(e.grants).map((item) => item.id))]),
+  );
+  return {
+    viewed,
+    opens: (entityId, screen) => screens.get(entityId)?.has(screen) === true,
+    may: (entityId, [key, scope]) => hasGrant(grants.get(entityId) ?? [], key, scope),
+  };
 }

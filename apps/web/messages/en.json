@@ -1612,6 +1612,8 @@
       "moreCallers": "{count, plural, one {# more caller has callbacks today. The table below names everyone.} other {# more callers have callbacks today. The table below names everyone.}}",
       "newLeads": "{count} waiting",
       "dispatch": "Dispatch {number}",
+      "handedOver": "{count} handed over",
+      "firstCalls": "{count, plural, one {# first call} other {# first calls}}",
       "noCustomer": "A customer"
     },
     "actions": {
@@ -1635,6 +1637,8 @@
       "callback": "Your next callback is with {who}, {when}.",
       "visit": "The next visit today is at {time}.",
       "dispatch": "{count, plural, one {# dispatch is ready to leave.} other {# dispatches are ready to leave.}}",
+      "seeQuotes": "{count, plural, one {See the # quote with no answer} other {See the # quotes with no answer}}",
+      "reports": "Open reports",
       "nothing": "New leads and callbacks show here as they come in.",
       "nothingTeam": "What needs you shows here as soon as it comes up."
     },
@@ -1655,15 +1659,12 @@
         "check": "Check",
         "openChats": "Open chats",
         "inbox": "Open Inbox",
-        "queue": "Open queue",
-        "call": "Call",
-        "converting": "Open"
+        "queue": "Open queue"
       },
       "buttonFor": "{button}: {what}",
       "days": "{count, plural, one {# day late} other {# days late}}",
       "oldestDays": "{count, plural, one {The oldest is # day late} other {The oldest is # days late}}",
       "late": "Late",
-      "since": "Late since {time}",
       "past": "{count, plural, one {# past the time limit} other {# past the time limit}}",
       "over": "{amount} over the limit.",
       "owner": "{name} looks after it.",
@@ -1672,7 +1673,9 @@
       "nobody": "{count, plural, one {# has no owner} other {# have no owner}}",
       "step": "a step",
       "nextCallback": "{who}: call back {when}",
-      "nextCallbackDetail": "Your next callback.",
+      "nextCallbackDetail": "Your next callback today or later.",
+      "toCall": "{count, plural, one {# lead to call} other {# leads to call}}",
+      "toCallDetail": "Your queue has them in the order to call.",
       "suggestions": "{count, plural, one {# suggestion from the assistants} other {# suggestions from the assistants}}",
       "suggestionsDetail": "Approve, change or reject them in the Inbox.",
       "firstCalls": "{count, plural, one {{name} has # late first call} other {{name} has # late first calls}}",
@@ -1690,7 +1693,8 @@
           "one": "{who} has had no first call",
           "many": "{count, plural, one {# new lead has had no first call} other {# new leads have had no first call}}",
           "detail": "Came in {when}.",
-          "details": "The oldest came in {when}."
+          "details": "The oldest came in {when}.",
+          "short": "{count, plural, one {# first call} other {# first calls}}"
         },
         "leads_new": {
           "one": "{who} is a new lead",
@@ -1809,12 +1813,10 @@
       }
     },
     "steps": {
-      "callback_due": "Call back due {when}.",
+      "callback_due": "The call back was due {when}.",
       "quote_expiring": "The quote ends {when}.",
       "order_held": "The order is held for credit since {when}.",
-      "sizing_missing": "Needs a sizing before a quote.",
-      "sizing": "Sizing",
-      "call": "Call"
+      "sizing_missing": "Needs a sizing before a quote."
     },
     "targets": {
       "day": "Your target today",
@@ -1836,7 +1838,6 @@
       "sort": "Sort by",
       "most": "most first",
       "period": "Period",
-      "company": "Company",
       "empty": "No callers in this team yet."
     },
     "week": {
@@ -1867,6 +1868,7 @@
       "atWork": "At work",
       "ofTotal": "{count} of {total}",
       "notIn": "Not in yet",
+      "notInList": "{count, plural, one {# person not in yet: see who} other {# people not in yet: see who}}",
       "goneHome": "Gone home",
       "onLeave": "On leave",
       "dayOff": "Day off",
@@ -1923,11 +1925,11 @@
       "empty": "No project is late."
     },
     "list": {
+      "title": "What waits",
       "back": "Home",
       "next": "Show the next {count}",
       "first": "Back to the first",
       "none": "Nothing waits here any more.",
-      "shown": "{shown} of {count} shown",
       "company": "{company}: {count}"
     },
     "part": {
@@ -1939,6 +1941,8 @@
         "title": "the title",
         "day": "your day",
         "waiting": "what waits for you",
+        "suggestions": "the assistants’ suggestions",
+        "calls": "your queue",
         "targets": "the targets",
         "callers": "your callers",
         "week": "the figures of this week",
@@ -1949,9 +1953,17 @@
         "money": "the money to come in",
         "stuck": "the late projects",
         "briefing": "this morning’s summary",
-        "steps": "your next steps",
         "list": "this list"
       }
+    },
+    "roles": {
+      "caller": "Your calls",
+      "converter": "Your converting",
+      "lead": "Your team",
+      "manager": "The companies you manage",
+      "accounts": "Accounts",
+      "executive": "The business",
+      "inventory": "Stock"
     }
   },
   "profile": {

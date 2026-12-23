@@ -6,6 +6,7 @@ import type {
   HomePeopleDto,
   HomeWaitingRowDto,
   HomeWeekDto,
+  PipelineStagesDto,
   TeamQueueDto,
 } from '@shakti/contracts';
 import { moneyFromPaise, toPaise } from '@shakti/domain';
@@ -235,4 +236,25 @@ export function callersWithCallsDue(queues: readonly TeamQueueDto[]): TeamQueueD
 /** An amount in words short enough for a line of text: no paise where there are none. */
 export function shortRupees(formatted: string): string {
   return formatted.replace(/\.00$/, '');
+}
+
+/**
+ * Open leads by stage over the pipelines and companies: a stage of the same name counts once, in
+ * the order the pipelines have them.
+ */
+export function addStages(
+  pipelines: readonly PipelineStagesDto[],
+): { name: string; leads: number }[] {
+  const stages = new Map<string, { name: string; leads: number; position: number }>();
+  for (const s of pipelines.flatMap((p) => p.stages)) {
+    const held = stages.get(s.stageName);
+    stages.set(s.stageName, {
+      name: s.stageName,
+      leads: (held?.leads ?? 0) + s.leads,
+      position: Math.min(held?.position ?? s.position, s.position),
+    });
+  }
+  return [...stages.values()]
+    .sort((a, b) => a.position - b.position)
+    .map(({ name, leads }) => ({ name, leads }));
 }

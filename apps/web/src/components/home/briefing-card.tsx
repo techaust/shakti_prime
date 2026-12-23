@@ -4,10 +4,13 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatDateTime, formatRupees, formatTime } from '../../screens/format';
 import { checkTimeLine } from '../../screens/briefing';
-import { HomeBlock } from './progress';
+import { homeBriefing } from '../../actions/home';
+import { firstFailure } from '../../screens/result';
+import { FailedPart } from './home-part';
+import { Section } from '@shakti/ui/section';
 
-// The Chief of Staff's morning card (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 10), at the
-// top of the Executive's and the General Manager's home: per company, the summary the Chief wrote
+// The Chief of Staff's morning card (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 10), one
+// short block under what waits for the Executive and the General Manager: per company, the summary the Chief wrote
 // at 08:00 (when the viewer reads it) and each check that found something, read under the viewer
 // as the page renders, each linked to its list. Counts, times and, under `finance.read`, the money
 // received: no cost, margin or rate, and no chart.
@@ -45,7 +48,7 @@ export async function BriefingCard({
 }) {
   const t = await getTranslations('home.briefing');
   return (
-    <HomeBlock id="home-briefing" title={t('heading')}>
+    <Section title={t('heading')}>
       {cards.map((card) => {
         const found = card.checks.filter(
           (c): c is ChiefCheckDto & { check: CountedCheck } =>
@@ -53,10 +56,7 @@ export async function BriefingCard({
         );
         const cash = card.checks.find((c) => c.check === 'cash_received');
         return (
-          <div
-            key={card.entityId}
-            className="bg-surface border-border flex flex-col gap-3 rounded-lg border p-4"
-          >
+          <div key={card.entityId} className="flex flex-col gap-3">
             {cards.length > 1 ? (
               <h3 className="font-semibold">{companies[card.entityId]}</h3>
             ) : null}
@@ -115,6 +115,24 @@ export async function BriefingCard({
           </div>
         );
       })}
-    </HomeBlock>
+    </Section>
+  );
+}
+
+/**
+ * The morning card of the person's companies. A check whose records a line above already names has
+ * no link of its own here (`links`).
+ */
+export async function BriefingPart({
+  companies,
+  links,
+}: {
+  companies: Record<number, string>;
+  links: React.ComponentProps<typeof BriefingCard>['links'];
+}) {
+  const cards = await homeBriefing();
+  if (!cards.ok) return <FailedPart part="briefing" failure={firstFailure(cards)} />;
+  return cards.data.length === 0 ? null : (
+    <BriefingCard cards={cards.data} companies={companies} links={links} />
   );
 }

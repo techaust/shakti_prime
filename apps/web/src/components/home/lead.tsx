@@ -1,0 +1,172 @@
+import type { TargetMetric, TargetPeriod, TeamProgressDto } from '@shakti/contracts';
+import { PlainTable } from '@shakti/ui/plain-table';
+import { Section } from '@shakti/ui/section';
+import { getTranslations } from 'next-intl/server';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { cache } from 'react';
+import { teamProgress } from '../../actions/targets';
+import { callerQueueHref } from '../../screens/calling';
+import { TARGET_METRICS, TARGET_PERIODS } from '../../screens/contract-values';
+import { formatCount } from '../../screens/format';
+import { metricNumber } from '../../screens/home';
+import { firstFailure } from '../../screens/result';
+import { FailedPart } from './home-part';
+import { PeriodChoice } from './period-choice';
+import { hasTargets } from './progress';
+import { readTeamQueues } from './reads';
+import { TargetBars } from './targets';
+
+// The Sales Team Lead's figures (docs/runs/phase7/vs-home.md point 11): one table of the callers,
+// their queues beside what they did, and the team's own targets.
+
+/** The page's own answers, one a company, shared by the table and the targets. */
+const readTeams = cache(async (entities: string, period: TargetPeriod, metric: TargetMetric) => {
+  const answers = await Promise.all(
+    entities
+      .split(',')
+      .filter((id) => id !== '')
+      .map((id) => teamProgress({ entityId: Number(id), period, metric })),
+  );
+  const failure = firstFailure(...answers);
+  return failure === undefined
+    ? { ok: true as const, data: answers.flatMap((a) => (a.ok ? a.data : [])) }
+    : { ok: false as const, failure };
+});
+
+const callersHref = (period: TargetPeriod, metric: TargetMetric) =>
+  `/home?period=${period}&metric=${metric}` as Route;
+
+interface TeamView {
+  entityIds: readonly number[];
+  period: TargetPeriod;
+  metric: TargetMetric;
+  companies: Record<number, string>;
+}
+
+/** Where a team's name says which team a block is of: only where there are several. */
+const teamName = (team: TeamProgressDto, companies: Record<number, string>) =>
+  [companies[team.entityId], team.teamName].filter(Boolean).join(', ');
+
+export async function Callers({ entityIds, period, metric, companies }: TeamView) {
+  const [teams, queues] = await Promise.all([
+    readTeams(entityIds.join(','), period, metric),
+    readTeamQueues(),
+  ]);
+  if (!teams.ok) return <FailedPart part="callers" failure={teams.failure} />;
+  if (!queues.ok) return <FailedPart part="callers" failure={queues.failure} />;
+  const t = await getTranslations('home.callers');
+  const p = await getTranslations('home.progress');
+  const lead = await getTranslations('home.lead');
+  const names = await getTranslations('targets.metric');
+  return (
+    <Section title={t('title')}>
+      <PeriodChoice
+        legend={t('period')}
+        value={period}
+        options={TARGET_PERIODS.map((value) => ({
+          value,
+          label: p(`period.${value}`),
+          href: callersHref(value, metric),
+        }))}
+      />
+      {teams.data.length === 0 ? <p className="text-text-muted">{lead('noTeam')}</p> : null}
+      {teams.data.map((team) => {
+        const queueOf = (callerId: string) =>
+          queues.data.find((q) => q.callerId === callerId && q.entityId === team.entityId);
+        return (
+          <div key={team.teamId} className="flex min-w-0 flex-col gap-2">
+            {teams.data.length > 1 ? (
+              <h3 className="font-semibold">{teamName(team, companies)}</h3>
+            ) : null}
+            {team.leaderboard.length === 0 ? (
+              <p className="text-text-muted">{t('empty')}</p>
+            ) : (
+              <PlainTable
+                caption={t('caption', { period: p(`period.${period}`) })}
+                sortLabel={t('sort')}
+                rows={team.leaderboard}
+                rowKey={(row) => row.callerId}
+                columns={[
+                  {
+                    id: 'caller',
+                    header: t('caller'),
+                    primary: true,
+                    cell: (row) => (
+                      <Link
+                        href={callerQueueHref(row.callerId, team.entityId)}
+                        className="font-medium underline-offset-4 hover:underline"
+                      >
+                        {row.callerName}
+                      </Link>
+                    ),
+                  },
+                  ...TARGET_METRICS.map((m) => ({
+                    id: m,
+                    header: names(m),
+                    align: 'end' as const,
+                    numeric: true,
+                    sort: {
+                      by: <Link href={callersHref(period, m)} scroll={false} />,
+                      ...(m === metric ? { now: { order: 'desc' as const, text: t('most') } } : {}),
+                    },
+                    cell: (row: TeamProgressDto['leaderboard'][number]) => {
+                      const own = row.metrics.find((x) => x.metric === m);
+                      if (own === undefined) return '0';
+                      const actual = metricNumber(m, own.actual);
+                      return own.target === null
+                        ? actual
+                        : p('of', { actual, target: metricNumber(m, own.target) });
+                    },
+                  })),
+                  {
+                    id: 'due',
+                    header: t('due'),
+                    align: 'end',
+                    numeric: true,
+                    cell: (row) => {
+                      const q = queueOf(row.callerId);
+                      return formatCount((q?.due ?? 0) + (q?.late ?? 0));
+                    },
+                  },
+                  {
+                    id: 'waiting',
+                    header: t('waiting'),
+                    align: 'end',
+                    numeric: true,
+                    cell: (row) => formatCount(queueOf(row.callerId)?.waiting ?? 0),
+                  },
+                ]}
+              />
+            )}
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
+
+const TEAM_TITLE = { day: 'teamDay', week: 'teamWeek', month: 'teamMonth' } as const;
+
+export async function TeamTargets({ entityIds, period, metric, companies }: TeamView) {
+  const teams = await readTeams(entityIds.join(','), period, metric);
+  if (!teams.ok) return <FailedPart part="targets" failure={teams.failure} />;
+  if (teams.data.length === 0) return null;
+  const t = await getTranslations('home.targets');
+  return (
+    <Section title={t(TEAM_TITLE[period])}>
+      {teams.data.map((team) => (
+        <div key={team.teamId} className="flex flex-col gap-3">
+          {teams.data.length > 1 ? (
+            <h3 className="font-semibold">{teamName(team, companies)}</h3>
+          ) : null}
+          {hasTargets(team.team) ? (
+            <TargetBars metrics={team.team} />
+          ) : (
+            <p className="text-text-muted">{t('teamNone')}</p>
+          )}
+        </div>
+      ))}
+    </Section>
+  );
+}

@@ -1,0 +1,226 @@
+import type { HomeLaneDto, HomeMarkDto } from '@shakti/contracts';
+import { DayLine, type DayLane, type DayMark } from '@shakti/ui/day-line';
+import { getTranslations } from 'next-intl/server';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { callerQueueHref } from '../../screens/calling';
+import { customerHref } from '../../screens/customers';
+import { dispatchHref } from '../../screens/dispatch';
+import { formatCount, formatTime } from '../../screens/format';
+import type { DaySection } from '../../screens/home';
+import { callersWithCallsDue, dayFrame, mergeLanes, minutesToday } from '../../screens/home-day';
+import {
+  homeListHref,
+  lineHref,
+  waitingLines,
+  type HomeReach,
+  type WaitingLine,
+} from '../../screens/home-waiting';
+import { projectHref } from '../../screens/projects';
+import { quoteHref } from '../../screens/quotes';
+import { firstFailure } from '../../screens/result';
+import { FailedPart } from './home-part';
+import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
+import { homeWords } from './words';
+
+const STATE = { done: 'done', to_come: 'next', late: 'late' } as const;
+
+/** The menu screen that opens a lane's records, and the whole of what the line has no room for. */
+const LANES = {
+  callbacks: { screen: 'customers', all: '/calling', allScreen: 'calling' },
+  quotes: { screen: 'quotes', all: homeListHref('quotes_lapsing_today'), allScreen: 'home' },
+  visits: { screen: 'projects', all: '/projects/schedule', allScreen: 'projects-schedule' },
+  left: {
+    screen: 'inventory-dispatch',
+    all: '/inventory/dispatch',
+    allScreen: 'inventory-dispatch',
+  },
+  to_leave: {
+    screen: 'inventory-dispatch',
+    all: '/inventory/dispatch',
+    allScreen: 'inventory-dispatch',
+  },
+} as const satisfies Record<
+  HomeLaneDto['lane'],
+  { screen: string; all: string; allScreen: string }
+>;
+
+function markHref(
+  lane: HomeLaneDto['lane'],
+  mark: HomeMarkDto,
+  entityId: number,
+  reach: HomeReach,
+): Route | undefined {
+  if (!reach.opens(entityId, LANES[lane].screen)) return undefined;
+  if (lane === 'callbacks') {
+    return mark.accountId === null ? undefined : customerHref(mark.accountId, entityId);
+  }
+  if (lane === 'quotes') return quoteHref(entityId, mark.opens);
+  return lane === 'visits' ? projectHref(entityId, mark.opens) : dispatchHref(mark.opens);
+}
+
+/**
+ * The person's day (docs/08-design-system.md §6, the day line): what has a time the product
+ * records, a lane a kind of work, or a lane a caller for a team lead; and what has waited since an
+ * hour of today, from that hour to now.
+ */
+export async function HomeDay({
+  sections,
+  reach,
+}: {
+  sections: readonly DaySection[];
+  reach: HomeReach;
+}) {
+  const isLead = sections.includes('lead');
+  const [day, waiting, queues, now] = await Promise.all([
+    readLanes(),
+    readWaiting(),
+    isLead ? readTeamQueues() : undefined,
+    readNow(),
+  ]);
+  if (!day.ok || !waiting.ok) {
+    return <FailedPart part="day" failure={firstFailure(day, waiting)} />;
+  }
+  if (queues?.ok === false) return <FailedPart part="day" failure={queues.failure} />;
+  const t = await getTranslations('home.day');
+  const words = await homeWords(now);
+  const nowMinute = minutesToday(now.toISOString(), now) ?? 0;
+  /** Each lane's own company: a merged lane holds marks of several. */
+  const entityOf = new Map(
+    day.data.lanes.flatMap((l) => l.marks.map((m) => [m.id, l.entityId] as const)),
+  );
+
+  const toMark = (lane: HomeLaneDto['lane'], m: HomeMarkDto): DayMark => {
+    const from = m.allDay ? undefined : minutesToday(m.startsAt, now);
+    const to = m.endsAt === null || from === undefined ? undefined : minutesToday(m.endsAt, now);
+    const name =
+      m.name ?? (lane === 'left' || lane === 'to_leave' ? dispatchName(m.number) : t('noCustomer'));
+    const text =
+      lane === 'visits'
+        ? m.step === null
+          ? t('visitStep', { place: m.place ?? name })
+          : t('visit', { step: words.step(m.step), place: m.place ?? name })
+        : name;
+    const href = markHref(lane, m, entityOf.get(m.id) ?? 0, reach);
+    return {
+      id: m.id,
+      text,
+      state: STATE[m.tone],
+      stateText: t(`tone.${m.tone}`),
+      timeText:
+        from === undefined
+          ? t('times.allDay')
+          : to === undefined
+            ? t('times.at', { from: formatTime(m.startsAt) })
+            : t('times.span', { from: formatTime(m.startsAt), to: formatTime(m.endsAt ?? '') }),
+      ...(from === undefined ? {} : { from }),
+      ...(to === undefined || from === undefined || to <= from ? {} : { to }),
+      ...(href === undefined ? {} : { href }),
+    };
+  };
+  const dispatchName = (number: string | null) => t('dispatch', { number: number ?? '' });
+
+  /** A line of what waits as one mark: from when the first came today, up to now. */
+  const waitMark = (line: WaitingLine, text: string, late: boolean): DayMark => {
+    const from = minutesToday(line.at, now);
+    const href = lineHref(line, reach, now);
+    return {
+      id: line.kind,
+      text,
+      state: late ? 'late' : 'next',
+      stateText: t(late ? 'tone.late' : 'tone.to_come'),
+      timeText:
+        from === undefined ? t('times.allDay') : t('times.since', { from: formatTime(line.at) }),
+      ...(from === undefined || from >= nowMinute ? {} : { from, to: nowMinute }),
+      ...(href === undefined ? {} : { href }),
+    };
+  };
+
+  const lines = waitingLines(waiting.data);
+  const waits = await getTranslations('home.waiting.kind');
+  const lanes: DayLane[] = mergeLanes(day.data.lanes).map((lane) => {
+    const rule = LANES[lane.lane];
+    const more = lane.more > 0 ? t('more', { count: formatCount(lane.more) }) : undefined;
+    const all =
+      lane.person === null ? (rule.all as Route) : callerQueueHref(lane.person.id, lane.entityId);
+    return {
+      id: lane.person === null ? lane.lane : lane.person.id,
+      name: lane.person?.name ?? t(`lanes.${lane.lane}`),
+      items: lane.marks.map((m) => toMark(lane.lane, m)),
+      ...(more === undefined
+        ? {}
+        : {
+            more: reach.viewed.some((id) => reach.opens(id, rule.allScreen)) ? (
+              <Link href={all}>{more}</Link>
+            ) : (
+              more
+            ),
+          }),
+    };
+  });
+  // A caller's late first calls stand on the caller's own lane, where the late call is.
+  const first = await getTranslations('home.day');
+  for (const q of callersWithCallsDue(queues?.data ?? [])) {
+    if (q.late === 0) continue;
+    const mark: DayMark = {
+      id: `late-${q.callerId}`,
+      text: first('firstCalls', { count: q.late }),
+      state: 'late',
+      stateText: t('tone.late'),
+      timeText: t('times.allDay'),
+      href: callerQueueHref(q.callerId, q.entityId),
+    };
+    const own = lanes.findIndex((l) => l.id === q.callerId);
+    const held = lanes[own];
+    if (held === undefined) lanes.push({ id: q.callerId, name: q.callerName, items: [mark] });
+    else lanes[own] = { ...held, items: [mark, ...held.items] };
+  }
+  const line = (kind: WaitingLine['kind']) => lines.find((l) => l.kind === kind);
+  const fresh = line('leads_new');
+  const handed = line('leads_handed_over');
+  if (fresh !== undefined || handed !== undefined) {
+    lanes.push({
+      id: 'new_leads',
+      name: t('lanes.new_leads'),
+      items: [
+        ...(fresh === undefined
+          ? []
+          : [waitMark(fresh, t('newLeads', { count: fresh.count }), fresh.past > 0)]),
+        ...(handed === undefined
+          ? []
+          : [waitMark(handed, t('handedOver', { count: handed.count }), false)]),
+      ],
+    });
+  }
+  const late = line('first_calls_late');
+  if (late !== undefined) {
+    lanes.push({
+      id: 'late',
+      name: t('lanes.late'),
+      items: [waitMark(late, waits('first_calls_late.short', { count: late.count }), true)],
+    });
+  }
+  const minutes = lanes.flatMap((l) => l.items.flatMap((m) => [m.from ?? [], m.to ?? []].flat()));
+  const frame = dayFrame([...minutes, nowMinute]);
+  const clock = (at: number) =>
+    `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <DayLine
+        label={t('line')}
+        from={frame.from}
+        to={frame.to}
+        hours={frame.hours.map((at) => ({ at, text: clock(at) }))}
+        now={{ at: nowMinute, text: t('now', { time: clock(nowMinute) }) }}
+        lanes={lanes}
+        emptyText={t('empty')}
+        linkAs={Link}
+      />
+      {day.data.moreCallers > 0 ? (
+        <p className="text-text-muted text-body-dense">
+          {t('moreCallers', { count: day.data.moreCallers })}
+        </p>
+      ) : null}
+    </div>
+  );
+}

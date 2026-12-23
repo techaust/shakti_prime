@@ -1,13 +1,10 @@
-import {
-  hasGrant,
-  HomeWaitingKindSchema,
-  type HomeFirstCallsDto,
-  type HomeWaitingDto,
-  type HomeWaitingKind,
-  type HomeWaitingRowDto,
-  type PermissionGrant,
-  type PermissionKey,
-  type Scope,
+import type {
+  HomeFirstCallsDto,
+  HomeWaitingDto,
+  HomeWaitingKind,
+  HomeWaitingRowDto,
+  PermissionKey,
+  Scope,
 } from '@shakti/contracts';
 import {
   CallIcon,
@@ -31,7 +28,6 @@ import { expenseClaimsHref } from './expense-approval';
 import type { DaySection } from './home';
 import { reportHref } from './inventory-reports';
 import { istDay } from './ist';
-import { visibleNav } from './menu-access';
 import { messagesHref } from './messaging/links';
 import { ordersHref } from './order-filter';
 import { orderHref } from './orders';
@@ -263,10 +259,24 @@ export const KINDS_OF_SECTION: Record<DaySection, readonly HomeWaitingKind[]> = 
   executive: ['orders_held', 'purchase_orders_to_approve', 'price_lists_unpriced'],
 };
 
+/** Kinds a role's day line shows and its list leaves to who acts on them. */
+export const LINE_ONLY_KINDS: Partial<Record<DaySection, readonly HomeWaitingKind[]>> = {
+  executive: ['first_calls_late'],
+};
+
+/** The lines a person's list shows: the kinds of the roles they hold. */
+export function listedLines(
+  lines: readonly WaitingLine[],
+  sections: readonly DaySection[],
+): WaitingLine[] {
+  const listed = new Set(sections.flatMap((section) => KINDS_OF_SECTION[section]));
+  return lines.filter((line) => listed.has(line.kind));
+}
+
 /** The kind an address names, if it names one. */
 export function waitingKind(raw: string | string[] | undefined): HomeWaitingKind | undefined {
-  const kind = HomeWaitingKindSchema.safeParse(Array.isArray(raw) ? raw[0] : raw);
-  return kind.success ? kind.data : undefined;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return ORDER.find((kind) => kind === value);
 }
 
 const firstTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
@@ -314,21 +324,6 @@ export interface HomeReach {
   /** Whether the menu opens a screen there. */
   opens: (entityId: number, screen: string) => boolean;
   may: (entityId: number, grant: readonly [PermissionKey, Scope]) => boolean;
-}
-
-export function homeReach(
-  entities: readonly { entityId: number; grants: readonly PermissionGrant[] }[],
-  viewed: readonly number[],
-): HomeReach {
-  const grants = new Map(entities.map((e) => [e.entityId, e.grants]));
-  const screens = new Map(
-    entities.map((e) => [e.entityId, new Set(visibleNav(e.grants).map((item) => item.id))]),
-  );
-  return {
-    viewed,
-    opens: (entityId, screen) => screens.get(entityId)?.has(screen) === true,
-    may: (entityId, [key, scope]) => hasGrant(grants.get(entityId) ?? [], key, scope),
-  };
 }
 
 /** The address of a kind's own list on Home, for every company or for one. */

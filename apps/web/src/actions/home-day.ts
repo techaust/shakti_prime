@@ -24,7 +24,7 @@ import {
   homeWeek,
 } from '@shakti/domain';
 import { DAY_SECTIONS, type DaySection } from '../screens/home';
-import { KINDS_OF_SECTION, type WaitingPart } from '../screens/home-waiting';
+import { KINDS_OF_SECTION, LINE_ONLY_KINDS, type WaitingPart } from '../screens/home-waiting';
 import { inEach, whereAllowed } from './home-support';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedInIn, testNow } from './support';
@@ -69,7 +69,10 @@ export async function homeWaiting(): Promise<ActionResult<WaitingPart[]>> {
           scope,
           async (context) => {
             const parts: WaitingPart[] = [];
-            for (const kind of KINDS_OF_SECTION[section]) {
+            for (const kind of [
+              ...KINDS_OF_SECTION[section],
+              ...(LINE_ONLY_KINDS[section] ?? []),
+            ]) {
               const part = await whereAllowed(() => HOME_WAITING_READS[kind](context, {}, now));
               if (part !== undefined) parts.push(part);
             }

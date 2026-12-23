@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addOrders,
   addPastDue,
+  addStages,
   addWeeks,
   beside,
   callersWithCallsDue,
@@ -176,6 +177,36 @@ describe('the figures over the companies', () => {
       [90, undefined, '0.00'],
     ]);
   });
+});
+
+it('adds the open leads up by stage over pipelines and companies, in the pipelines’ order', () => {
+  const pipeline = (entityId: number, stages: [string, number, number][]) => ({
+    entityId,
+    pipelineId: newId(),
+    pipelineName: 'Pumps',
+    stages: stages.map(([stageName, position, leads]) => ({
+      stageId: newId(),
+      stageName,
+      position,
+      leads,
+    })),
+  });
+  expect(
+    addStages([
+      pipeline(2, [
+        ['New', 1, 3],
+        ['Quoted', 4, 1],
+      ]),
+      pipeline(3, [
+        ['New', 1, 2],
+        ['Survey', 2, 5],
+      ]),
+    ]),
+  ).toEqual([
+    { name: 'New', leads: 5 },
+    { name: 'Survey', leads: 5 },
+    { name: 'Quoted', leads: 1 },
+  ]);
 });
 
 describe('callersWithCallsDue', () => {

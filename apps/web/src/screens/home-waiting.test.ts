@@ -3,15 +3,14 @@ import {
   HomeWaitingDto,
   newId,
   type HomeWaitingKind,
-  type PermissionGrant,
   type StaffRoleKey,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { DAY_SECTIONS } from './home';
+import { homeReach } from './menu-access';
 import {
-  homeReach,
   KINDS_OF_SECTION,
   lineButton,
   lineHref,
@@ -57,7 +56,7 @@ const reach = (roles: Record<number, StaffRoleKey>, viewed = Object.keys(roles).
   homeReach(
     Object.entries(roles).map(([id, role]) => ({
       entityId: Number(id),
-      grants: grantsForRole(role) as PermissionGrant[],
+      grants: grantsForRole(role),
     })),
     viewed,
   );

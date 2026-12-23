@@ -1,0 +1,199 @@
+import { Button } from '@shakti/ui';
+import { TodoItem } from '@shakti/ui/todo-list';
+import { getTranslations } from 'next-intl/server';
+import type { Route } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { formatDate } from '../../screens/format';
+import {
+  lineButton,
+  lineHref,
+  mayAct,
+  rowHref,
+  WAITING,
+  type HomeReach,
+  type WaitingLine,
+  type WaitingRow,
+} from '../../screens/home-waiting';
+import { homeWords, rupees } from './words';
+
+/** A name the table of kinds makes from its key: the catalogue holds every one (its test). */
+type Say = (key: string, values?: Record<string, string | number>) => string;
+
+/** A line's or a row's button: the word people see, and the whole of it for a screen reader. */
+export async function LineButton({
+  href,
+  word,
+  what,
+  primary = false,
+}: {
+  href: Route;
+  word: string;
+  what: string;
+  primary?: boolean;
+}) {
+  const t = await getTranslations('home.waiting');
+  return (
+    <Button asChild size="sm" variant={primary ? 'primary' : 'secondary'}>
+      <Link href={href} aria-label={t('buttonFor', { button: word, what })}>
+        {word}
+      </Link>
+    </Button>
+  );
+}
+
+/** The sentences of one record of a kind: its title and the facts under it. */
+async function recordWords(
+  kind: WaitingLine['kind'],
+  row: WaitingRow,
+  { time, cannot, now }: { time: WaitingLine['time']; cannot: boolean; now: Date },
+) {
+  const say = (await getTranslations('home.waiting')) as unknown as Say & {
+    has: (key: string) => boolean;
+  };
+  const words = await homeWords(now);
+  const vendor = kind.startsWith('purchase_orders');
+  const nameless = vendor ? say('vendor') : say('somebody');
+  const person =
+    kind === 'people_not_in' || kind === 'leave_to_decide' || kind === 'claims_to_check';
+  const values = {
+    who: row.name === null && (vendor || person) ? nameless : words.who(row),
+    number: row.number ?? '',
+    amount: row.amount === null ? '' : rupees(row.amount),
+    step: row.step === null ? say('step') : words.step(row.step),
+    missing: row.missing ?? 0,
+    from: row.from === null ? '' : formatDate(row.from),
+    to: row.to === null ? '' : formatDate(row.to),
+    when: words.when(row.at),
+  };
+  const detail =
+    kind === 'purchase_orders_to_approve' && row.amount !== null
+      ? 'amount'
+      : kind === 'leave_to_decide' && row.from === row.to
+        ? 'day'
+        : 'detail';
+  const facts = [
+    say(`kind.${kind}.${detail}`, values),
+    ...(row.overBy === null ? [] : [say('over', { amount: rupees(row.overBy) })]),
+    ...(row.person === null
+      ? []
+      : [say(kind === 'projects_late' ? 'owner' : 'has', { name: row.person.name })]),
+    ...(cannot && say.has(`kind.${kind}.cannot`) ? [say(`kind.${kind}.cannot`)] : []),
+  ];
+  const late = !WAITING[kind].late
+    ? undefined
+    : row.days !== null && row.days > 0
+      ? say('days', { count: row.days })
+      : time === 'since'
+        ? say('late')
+        : undefined;
+  return { title: say(`kind.${kind}.one`, values), detail: facts.join(' '), late };
+}
+
+/** One record of a kind, as the kind's own list shows it: the same words as a line of one. */
+export async function WaitingRecord({
+  kind,
+  row,
+  time,
+  reach,
+  now,
+}: {
+  kind: WaitingLine['kind'];
+  row: WaitingRow;
+  time: WaitingLine['time'];
+  reach: HomeReach;
+  now: Date;
+}) {
+  const say = (await getTranslations('home.waiting')) as unknown as Say;
+  const own = { kind, entityIds: [row.entityId], rows: [row] };
+  const words = await recordWords(kind, row, { time, cannot: !mayAct(own, reach), now });
+  const href = rowHref(kind, row, reach, now);
+  const Icon = WAITING[kind].icon;
+  return (
+    <TodoItem
+      icon={<Icon />}
+      title={words.title}
+      detail={words.detail}
+      {...(words.late === undefined ? {} : { lateText: words.late })}
+      {...(href === undefined
+        ? {}
+        : {
+            action: (
+              <LineButton
+                href={href}
+                word={say(`button.${lineButton(own, reach)}`)}
+                what={words.title}
+              />
+            ),
+          })}
+    />
+  );
+}
+
+/** One line of what waits: a kind, how many, and where exactly those open. */
+export async function WaitingLineItem({
+  line,
+  reach,
+  now,
+  primary = false,
+}: {
+  line: WaitingLine;
+  reach: HomeReach;
+  now: Date;
+  /** The page's one main button, where the header has none. */
+  primary?: boolean;
+}) {
+  const say = (await getTranslations('home.waiting')) as unknown as Say & {
+    has: (key: string) => boolean;
+  };
+  const words = await homeWords(now);
+  const { kind, count } = line;
+  const [first] = line.rows;
+  const cannot = !mayAct(line, reach);
+  const one =
+    count === 1 && first !== undefined
+      ? await recordWords(kind, first, { time: line.time, cannot, now })
+      : undefined;
+  const title = one?.title ?? say(`kind.${kind}.many`, { count });
+  const have = line.people.flatMap((p) =>
+    p.name === null
+      ? [say('nobody', { count: p.count })]
+      : [say('people', { name: p.name, count: p.count })],
+  );
+  const detail: ReactNode =
+    one?.detail ??
+    [
+      say(`kind.${kind}.details`, { when: words.when(line.at) }),
+      ...(have.length === 0 ? [] : [`${have.slice(0, 4).join(', ')}.`]),
+      ...(cannot && say.has(`kind.${kind}.cannot`) ? [say(`kind.${kind}.cannot`)] : []),
+    ].join(' ');
+  const days = first?.days ?? null;
+  const late = !line.late
+    ? undefined
+    : line.past > 0
+      ? say('past', { count: line.past })
+      : (one?.late ??
+        (days === null || days < 1 ? say('late') : say('oldestDays', { count: days })));
+  const href = lineHref(line, reach, now);
+  const Icon = WAITING[kind].icon;
+  return (
+    <TodoItem
+      icon={<Icon />}
+      title={title}
+      detail={detail}
+      {...(late === undefined ? {} : { lateText: late })}
+      {...(href === undefined
+        ? {}
+        : {
+            action: (
+              <LineButton
+                href={href}
+                word={say(`button.${lineButton(line, reach)}`)}
+                what={title}
+                primary={primary}
+              />
+            ),
+          })}
+    />
+  );
+}
