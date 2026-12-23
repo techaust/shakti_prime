@@ -64,11 +64,13 @@ export async function writePrintPages(): Promise<void> {
   });
   const pages: Record<(typeof PRINT_PAGES)[number], string> = {
     quote: (await renderQuote({ ...spikeQuote(1), company })).html,
-    proof: renderLetterheadProof({
-      company,
-      upiId: spikeProforma().upiId,
-      printedOn: '2026-10-04',
-    }).html,
+    proof: (
+      await renderLetterheadProof({
+        company,
+        upiId: spikeProforma().upiId,
+        printedOn: '2026-10-04',
+      })
+    ).html,
     // Q1: each label kind on the stock its workshop default names.
     'label-serial': await renderLabelsHtml(
       spikeLabels(1),

@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { SUBSIDY_GATE_KEYS, type SubsidyGateKey } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
-import { bankBlock, companyBlock, imageSource } from './company';
+import { bankBlock, companyBlock, imageSource, type CompanyPrint } from './company';
 import { printCopy } from './copy';
 import {
   spikeCompany,
@@ -17,7 +17,7 @@ import { discomPackFacts } from './discom-pack-facts';
 import { declaresInstalled, renderDiscomPack } from './discom-pack-template';
 import { fixtureDiscomPackPrint } from './fixtures/discom-pack';
 import { formatRupees } from './format';
-import { renderHandoverKit } from './handover-kit-template';
+import { renderHandoverKit, warrantyRows } from './handover-kit-template';
 import { escapeHtml, html, trusted } from './html';
 import { renderLabelsHtml } from './label-template';
 import { renderLetterheadProof } from './letterhead-proof-template';
@@ -316,7 +316,7 @@ describe('the company block', () => {
       proforma: (await renderProforma({ ...spikeProforma(), company })).html,
       kit: renderHandoverKit(spikeHandoverKit(1), company, '2026-10-04').html,
       pack: renderDiscomPack({ ...fixtureDiscomPackPrint(), company }).html,
-      proof: renderLetterheadProof({ company, upiId: null, printedOn: '2026-10-04' }).html,
+      proof: (await renderLetterheadProof({ company, upiId: null, printedOn: '2026-10-04' })).html,
     };
     for (const [paper, page] of Object.entries(papers)) {
       expect(page, paper).toContain('+91 98123 45678');
@@ -326,14 +326,15 @@ describe('the company block', () => {
 });
 
 describe('the proof page', () => {
-  it('prints every detail as documents do, and says which are not recorded yet', () => {
+  it('prints every detail as documents do, and says which are not recorded yet', async () => {
     const company = spikeCompany({ logo: { contentType: 'image/png', base64: 'AQID' } });
-    const { html: page, options } = renderLetterheadProof({
+    const { html: page, options } = await renderLetterheadProof({
       company,
       upiId: 'agrosolarhub@sbi',
       printedOn: '2026-10-04',
     });
-    expect(page).toMatch(/UPI ID<\/th>\s*<td>agrosolarhub@sbi</);
+    expect(page).toMatch(/UPI ID<\/th>\s*<td>\s*agrosolarhub@sbi\s*<div class="scan">\s*<svg/);
+    expect(page).toContain(escapeHtml(en.print.proof.scan));
     expect(page).toContain(en.print.proof.heading);
     expect(page).toContain(escapeHtml(company.legalName));
     for (const line of company.addressLines) expect(page).toContain(escapeHtml(line));
@@ -353,9 +354,9 @@ describe('the proof page', () => {
     expect(options.footerTemplate).toContain(escapeHtml(company.brandName));
   });
 
-  it('marks the GSTIN, address, phone and account not recorded when they are not', () => {
+  it('marks the GSTIN, address, phone and account not recorded when they are not', async () => {
     const company = { ...spikeCompany(), addressLines: [], gstin: null, bank: null };
-    const { html: page } = renderLetterheadProof({
+    const { html: page } = await renderLetterheadProof({
       company,
       upiId: null,
       printedOn: '2026-10-04',
@@ -363,6 +364,9 @@ describe('the proof page', () => {
     // Letterhead, logo, address, GSTIN, phone, email, website, UPI ID and the four bank lines.
     expect(page.match(new RegExp(en.print.proof.missing, 'g'))).toHaveLength(12);
     expect(page).not.toContain(en.print.company.bankHeading);
+    // No code to scan, and no word of one, without a UPI ID.
+    expect(page).not.toContain('<svg');
+    expect(page).not.toContain(escapeHtml(en.print.proof.scan));
   });
 });
 
@@ -410,7 +414,7 @@ describe('the stock count sheet', () => {
   it('says so when the records held no stock where it was counted', () => {
     const { html: page } = renderStockCountSheet({ ...sheet(true), lines: [], netValue: '0.00' });
     expect(page).toContain(en.print.stockCount.empty);
-    expect(page).toContain('<td colspan="9">');
+    expect(page).toContain('<td colspan="8">');
     expect(page).not.toContain(en.print.stockCount.netValue);
     expect(renderStockCountSheet(sheet(true)).html).not.toContain(en.print.stockCount.empty);
   });
@@ -447,10 +451,82 @@ describe('the stock count sheet', () => {
   });
 });
 
+describe('the order of a stock count sheet', () => {
+  const line = (item: string, counted: string | null, variance: string | null) => ({
+    bin: 'RACK-01-SHELF-04',
+    item,
+    sku: 'CBL-4',
+    serial: null,
+    atStart: '10.000',
+    moved: '0.000',
+    expected: '10.000',
+    counted,
+    variance,
+    value: null,
+  });
+  const sheet: StockCountPrint = {
+    company: 'Shakti Supreme',
+    hub: 'Main godown (GD-1)',
+    scope: 'The whole hub',
+    state: 'Being reviewed',
+    startedAt: '2026-11-27T09:00:00.000Z',
+    startedBy: 'Rekha Verma',
+    postedAt: null,
+    note: null,
+    lines: [
+      line('Agrees', '10.000', '0.000'),
+      line('Not reached', null, null),
+      line('Short', '8.000', '-2.000'),
+    ],
+    showsValues: false,
+    netValue: null,
+    printedOn: '2026-11-27',
+  };
+  const shown = (over: Partial<StockCountPrint> = {}) =>
+    renderStockCountSheet({ ...sheet, ...over }).html.replace(/<style>[\s\S]*?<\/style>/g, '');
+
+  it('says first how many lines differ, then lists those, those not counted and the rest', () => {
+    const page = shown();
+    const words = en.print.stockCount;
+    const order = [
+      words.differ,
+      '1 of 3',
+      '1 line was not counted',
+      words.groups.differ,
+      'Short',
+      words.groups.notCounted,
+      'Not reached',
+      words.groups.agree,
+      'Agrees',
+      words.signCounted,
+      words.signReviewed,
+      words.signApproved,
+    ].map((part) => page.indexOf(part));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('gives no heading to a group without lines', () => {
+    const page = shown({ lines: [line('Agrees', '10.000', '0.000')] });
+    expect(page).toContain('0 of 1');
+    expect(page).not.toContain(en.print.stockCount.groups.differ);
+    expect(page).not.toContain(en.print.stockCount.groups.notCounted);
+    expect(page).toContain(en.print.stockCount.groups.agree);
+  });
+
+  it('numbers its pages by the page’s own print rules, no word able to end them', () => {
+    const { html: page } = renderStockCountSheet({ ...sheet, hub: '"; } * { color: red' });
+    const rules = /@page\{[\s\S]*?\n\}/.exec(page)?.[0] ?? '';
+    expect(rules).toContain('content:"Page " counter(page) " of " counter(pages) ""');
+    expect(rules).not.toContain('color: red');
+    expect(rules).toContain('Stock count sheet');
+  });
+});
+
 describe('the handover kit (J11)', () => {
   const photo = { contentType: 'image/png' as const, base64: 'iVBORw0KGgo=' };
 
-  it('prints the cover, a card per serial, the other items and the certificates, light only', () => {
+  it('prints the answers, each warranty, the other items and the certificates, light only', () => {
     const print = spikeHandoverKit(25, photo);
     const company = spikeCompany();
     const { html: page, options } = renderHandoverKit(print, company, '2026-11-28');
@@ -459,11 +535,10 @@ describe('the handover kit (J11)', () => {
     expect(page).toContain(print.kit.soNo);
     expect(page).toContain('28-11-2026');
     expect(page).toContain(escapeHtml(print.kit.customerName));
-    expect(page.match(/class="card"/g)).toHaveLength(25);
     for (const s of print.kit.serials) expect(page).toContain(s.serialNo);
     expect(page).toContain('27-11-2051');
     expect(page).toContain('DC cable, 4 sq mm');
-    expect(page).toContain('<td class="num">30</td>');
+    expect(page).toMatch(/<td class="num">30 m<\/td>/);
     expect(page).toContain(en.print.handoverKit.certificates.commissioning_report);
     expect(page).toContain(`data:image/png;base64,${photo.base64}`);
     expect(page).toContain('27-11-2031');
@@ -486,6 +561,44 @@ describe('the handover kit (J11)', () => {
     expect(words).not.toMatch(/\+91|\b\d{4}\s?\d{4}\s?\d{4}\b/);
   });
 
+  it('gives one row to the serials of one product with the same dates, and another to other dates', () => {
+    const serial = (serialNo: string, itemName: string, endsOn: string | null) => ({
+      itemName,
+      serialNo,
+      startsOn: '2026-11-28',
+      endsOn,
+    });
+    const rows = warrantyRows([
+      serial('A1', 'Solar panel', '2051-11-27'),
+      serial('B1', 'Inverter', '2031-11-27'),
+      serial('A2', 'Solar panel', '2051-11-27'),
+      serial('A3', 'Solar panel', null),
+    ]);
+    expect(rows.map((row) => [row.itemName, row.endsOn, row.serials])).toEqual([
+      ['Solar panel', '2051-11-27', ['A1', 'A2']],
+      ['Inverter', '2031-11-27', ['B1']],
+      ['Solar panel', null, ['A3']],
+    ]);
+    // Twenty-five panels are one row, each serial whole.
+    const print = spikeHandoverKit(25);
+    const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
+    expect(page.match(/class="product"/g)).toHaveLength(warrantyRows(print.kit.serials).length);
+    expect(page.match(/class="whole"/g)).toHaveLength(25);
+  });
+
+  it('says whom to call by what the company records, and nothing when it records neither', () => {
+    const words = (over: Partial<CompanyPrint>) =>
+      renderHandoverKit(spikeHandoverKit(1), { ...spikeCompany(), ...over }, '2026-11-28').html;
+    const phone = '+91 98123 45678';
+    const email = 'office@agrosolarhub.in';
+    expect(words({ phone, email })).toContain(
+      `If a product does not work, call Agro Solar Hub on ${phone} or write to ${email}. Keep its serial number at hand.`,
+    );
+    expect(words({ phone, email: null })).toContain(`call Agro Solar Hub on ${phone}. Keep its`);
+    expect(words({ phone: null, email })).toContain(`write to Agro Solar Hub at ${email}, with`);
+    expect(words({ phone: null, email: null })).not.toContain('If a product does not work');
+  });
+
   it('escapes a customer name and an item instead of running them', () => {
     const print = spikeHandoverKit(1);
     print.kit.customerName = '<img src=x onerror=alert(1)>';
@@ -506,18 +619,18 @@ describe('the handover kit (J11)', () => {
     expect(page).not.toContain(en.print.handoverKit.certificates.commissioning_report);
     expect(page).not.toContain(en.print.handoverKit.certificates.net_meter_certificate);
     expect(page).not.toContain(en.print.handoverKit.holds.items);
-    expect(page).not.toContain(en.print.handoverKit.card.ends);
-    expect(page).toContain(en.print.handoverKit.holds.cards);
+    expect(page).not.toContain(en.print.handoverKit.columns.until);
+    expect(page).toContain(en.print.handoverKit.holds.warranty);
     expect(page).toContain(print.kit.serials[0]?.serialNo ?? 'no serial');
   });
 
-  it('says a standard project’s kit has no maintenance contract, and a kit with no serial has no cards', () => {
+  it('says a standard project’s kit has no maintenance contract, and a kit with no serial no warranty', () => {
     const print = spikeHandoverKit(0);
     print.kit.flow = 'standard';
     print.kit.cmc = null;
     const { html: page } = renderHandoverKit(print, spikeCompany(), '2026-11-28');
     expect(page).not.toContain(en.print.handoverKit.cmcTitle);
-    expect(page).toContain(en.print.handoverKit.noCards);
+    expect(page).toContain(en.print.handoverKit.noSerials);
   });
 });
 

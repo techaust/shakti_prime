@@ -7,6 +7,7 @@
 // are the print page's light tokens (classes the template styles), so it prints light.
 import type { PrintCopy } from './copy';
 import { html, type Html } from './html';
+import { linesAtMost } from './label-fit';
 
 /** An inverter of the order, by its recorded rating. */
 export interface SldInverter {
@@ -27,25 +28,55 @@ export interface SldFacts {
   discom: string | null;
 }
 
-/** The diagram's own size, the same margin on both sides; it scales to the page's width. */
-export const SLD_WIDTH = 810;
-export const SLD_HEIGHT = 360;
+/**
+ * The diagram's own size: a unit is a pixel of the page, which is this wide between its margins, so
+ * the words print at the size the template gives them (12 px, 9 pt). The same margin on both sides.
+ */
+const SLD_WIDTH = 680;
 
-const BOX_W = 160;
-const BOX_H = 100;
-const BOX_Y = 70;
+const BOX_W = 148;
+/** Room for a company's name and the sanctioned load under the grid's title, six lines. */
+const BOX_H = 136;
+const BOX_Y = 10;
 const BUS_Y = BOX_Y + BOX_H / 2;
-const COLUMNS = [10, 220, 430, 640] as const;
-const LINE_CHARS = 24;
+const COLUMNS = [2, 178, 354, 530] as const;
+/** Between two lines of a box, and from its top to its title and to its first line. */
+const LINE = 17;
+const TITLE_AT = 22;
+const DETAIL_AT = 42;
+/** Under the boxes: the earthing marks, and a battery where one is recorded. */
+const UNDER = 64;
+const BATTERY_H = 70;
 const MAX_LINES = 4;
+/** The width a box's words may take, in millimetres, and their size in points. */
+const ROOM = ((BOX_W - 6) * 25.4) / 96;
+const SIZE = 9;
+
+const fits = (words: string) => linesAtMost(words, ROOM, SIZE) === 1;
+
+/** A word too wide for a box by itself, in pieces that fit. */
+function pieces(word: string): string[] {
+  const out: string[] = [];
+  let piece = '';
+  for (const letter of word) {
+    if (piece !== '' && !fits(piece + letter)) {
+      out.push(piece);
+      piece = '';
+    }
+    piece += letter;
+  }
+  return piece === '' ? out : [...out, piece];
+}
 
 /** Words broken into lines that fit a box, at most `MAX_LINES`, the last cut short with "…". */
-export function wrapLines(text: string, width = LINE_CHARS): string[] {
+export function wrapLines(text: string): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const word of text.split(/\s+/).filter((w) => w !== '')) {
+  // A number keeps its unit: "10.00 kW" is one word here.
+  const words = text.replace(/(\d)\s+(?=k?W)/g, '$1\u00a0').split(/[ \t\n]+/);
+  for (const word of words.flatMap(pieces)) {
     const next = line === '' ? word : `${line} ${word}`;
-    if (next.length <= width || line === '') {
+    if (line === '' || fits(next)) {
       line = next;
     } else {
       lines.push(line);
@@ -59,8 +90,8 @@ export function wrapLines(text: string, width = LINE_CHARS): string[] {
   return kept;
 }
 
-/** How many detail lines a box of height `h` holds under its title (four in a component's box). */
-export const linesHeld = (h: number): number => Math.floor((h - 48) / 16) + 1;
+/** How many detail lines a box of height `h` holds under its title (six in a component's box). */
+export const linesHeld = (h: number): number => Math.floor((h - DETAIL_AT - 6) / LINE) + 1;
 
 /**
  * A box's detail lines, each wrapped: `details` when they fit in `held` lines, else `summary`
@@ -95,13 +126,12 @@ function box(
   const held = linesHeld(h);
   const lines = wrapped.slice(0, held);
   if (wrapped.length > held) lines[held - 1] = `${lines[held - 1] ?? ''}…`;
+  const middle = x + BOX_W / 2;
+  const at = (line: number) => y + DETAIL_AT + line * LINE;
   return html`<g class="${missing ? 'sld-box sld-missing' : 'sld-box'}">
     <rect x="${x}" y="${y}" width="${BOX_W}" height="${h}" rx="6" />
-    <text x="${x + BOX_W / 2}" y="${y + 22}" class="sld-title">${title}</text>
-    ${lines.map(
-      (line, i) =>
-        html`<text x="${x + BOX_W / 2}" y="${y + 42 + i * 16}" class="sld-detail">${line}</text>`,
-    )}
+    <text x="${middle}" y="${y + TITLE_AT}" class="sld-title">${title}</text>
+    ${lines.map((line, i) => html`<text x="${middle}" y="${at(i)}" class="sld-detail">${line}</text>`)}
   </g>`;
 }
 
@@ -170,11 +200,12 @@ export function singleLineDiagram(facts: SldFacts, t: PrintCopy): Html {
       ? t('discomPack.sld.loadMissing')
       : t('discomPack.sld.load', { kw: facts.sanctionedLoadKw }),
   ];
-  const batteryY = BOX_Y + BOX_H + 60;
+  const batteryY = BOX_Y + BOX_H + UNDER;
+  const height = facts.batteries > 0 ? batteryY + BATTERY_H + 2 : BOX_Y + BOX_H + UNDER;
   return html`<svg
     class="sld"
     xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 ${SLD_WIDTH} ${SLD_HEIGHT}"
+    viewBox="0 0 ${SLD_WIDTH} ${height}"
     role="img"
     aria-label="${t('discomPack.sld.title')}"
   >
@@ -208,7 +239,7 @@ export function singleLineDiagram(facts: SldFacts, t: PrintCopy): Html {
             ${box(
               inverterX,
               batteryY,
-              70,
+              BATTERY_H,
               t('discomPack.sld.battery'),
               [t('discomPack.sld.batteries', { count: facts.batteries })],
               false,

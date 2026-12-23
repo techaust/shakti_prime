@@ -26,6 +26,8 @@ const more = (figures: string, than: string) => {
     .join(' ');
 };
 
+const distinct = (figures: string) => [...new Set(figures.split(' '))].join(' ');
+
 /** What a paper no longer prints, each with its reason. */
 const GONE: Record<string, string> = {
   // The bank account: a cancelled proforma shows nowhere to pay.
@@ -42,6 +44,23 @@ describe('every paper prints the figures it printed before it took the one style
     const now = figuresOf((await PAPERS[name]?.())?.html ?? '');
     expect(was).toBeDefined();
     if (was === undefined) return;
+    if (name.startsWith('handover-kit')) {
+      // One row holds the serials of a product with the same dates, so a date is printed fewer
+      // times (`warrantyRows()` has its own test); every figure still stands on the paper.
+      expect(more(distinct(was.all), distinct(now.all))).toBe('');
+      return;
+    }
+    if (name.startsWith('count-sheet')) {
+      // The same lines, now in three groups, with ₹ in the heading of their values and not on each
+      // one; and the same net value, now set as a total.
+      const bare = (figures: string) => figures.replace(/₹/g, '');
+      const lines = (of: PaperFigures) =>
+        of.lines.map((line) => bare(line).split(' | ').sort().join(' | ')).sort();
+      expect(lines(now)).toEqual(lines(was));
+      expect(more(now.totals.join(' '), was.all)).toBe('');
+      expect(more(bare(was.all), bare(now.all))).toBe('');
+      return;
+    }
     expect(now.totals).toEqual(was.totals);
     expect(now.words).toEqual(was.words);
     expect(now.lines).toEqual(was.lines);

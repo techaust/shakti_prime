@@ -4692,8 +4692,8 @@
       "legalName": "Legal name",
       "brandName": "Brand name",
       "address": "Registered address",
-      "printedOn": "Printed on {date}",
-      "fileName": "Proof page of {name}.pdf"
+      "fileName": "Proof page of {name}.pdf",
+      "scan": "Scan this code with a UPI app, and check that the name it shows is the company's."
     },
     "states": {
       "01": "Jammu and Kashmir",
@@ -4824,9 +4824,7 @@
     "stockCount": {
       "title": "Stock count sheet",
       "fileTitle": "Stock count sheet, {hub}",
-      "company": "Company",
       "hub": "Hub",
-      "scope": "What was counted",
       "started": "Started",
       "startedBy": "Started by",
       "state": "Status",
@@ -4835,22 +4833,30 @@
       "columns": {
         "bin": "Bin",
         "item": "Item",
-        "serial": "Serial number",
         "atStart": "At the start",
         "moved": "Moved",
         "expected": "Records",
         "counted": "Counted",
         "variance": "Difference",
-        "value": "Value"
+        "value": "Value (₹)"
       },
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
-      "printedOn": "Printed on {date}",
+      "printedOn": "Printed on",
       "signCounted": "Counted by",
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
-      "print": "Print",
-      "empty": "The records held no stock here when this count started."
+      "empty": "The records held no stock here when this count started.",
+      "scopeOf": "Counted: {scope}",
+      "differ": "Lines that differ from the records",
+      "differOf": "{count} of {total}",
+      "notCountedLines": "{count, plural, one {# line was not counted} other {# lines were not counted}}",
+      "groups": {
+        "differ": "Lines with a difference",
+        "notCounted": "Lines not counted",
+        "agree": "Lines that agree with the records"
+      },
+      "serial": "Serial number:"
     },
     "challan": {
       "title": "Delivery challan",
@@ -4890,7 +4896,6 @@
       "project": "Project number",
       "gate": "Approval",
       "prepared": "Prepared on",
-      "printed": "Printed on {date}",
       "gates": {
         "portal_registration": "Portal registration",
         "feasibility": "Feasibility",
@@ -4921,9 +4926,7 @@
       "suppliedHeading": "System supplied",
       "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
       "columns": {
-        "item": "Item",
         "details": "Details",
-        "quantity": "Quantity",
         "document": "Document",
         "needed": "Needed",
         "filed": "Filed"
@@ -5022,44 +5025,38 @@
       "structureCapacity": "Capacity of the structure",
       "arrayCarried": "Solar array it carries",
       "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
-      "signFor": "For {company}",
-      "signatory": "Authorised signatory",
-      "signature": "Signature",
-      "signName": "Name",
-      "signDate": "Date"
+      "signatory": "Authorised signatory"
     },
     "handoverKit": {
       "title": "Handover kit",
       "project": "Project number",
-      "order": "Order number",
       "handedOver": "Handed over on",
       "customer": "Customer",
       "holdsTitle": "What this kit holds",
       "holds": {
-        "cards": "A warranty card for each product with a serial number",
+        "warranty": "The warranty dates of each product with a serial number",
         "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
-      "cardsTitle": "Warranty cards",
-      "noCards": "No product with a serial number was delivered.",
-      "card": {
-        "product": "Product",
-        "serial": "Serial number",
-        "starts": "Warranty starts",
-        "ends": "Warranty ends"
-      },
       "itemsTitle": "Other items delivered",
       "columns": {
-        "item": "Item",
-        "quantity": "Quantity"
+        "product": "Product",
+        "serials": "Serial numbers",
+        "from": "Warranty from",
+        "until": "Warranty until"
       },
       "certificates": {
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "printed": "Printed on {date}",
-      "fileName": "Handover kit {number}.pdf"
+      "fileName": "Handover kit {number}.pdf",
+      "cmcUntil": "Until {end}",
+      "warrantyTitle": "Warranty",
+      "noSerials": "No product with a serial number was delivered.",
+      "callOrWrite": "If a product does not work, call {company} on {phone} or write to {email}. Keep its serial number at hand.",
+      "call": "If a product does not work, call {company} on {phone}. Keep its serial number at hand.",
+      "write": "If a product does not work, write to {company} at {email}, with its serial number."
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",

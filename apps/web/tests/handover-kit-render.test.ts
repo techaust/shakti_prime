@@ -351,7 +351,7 @@ describe('a handover kit through the render route', () => {
     expect(page).toContain('data:image/png;base64,');
     expect(page).not.toContain(kit.certificates.net_meter_certificate);
     expect(page).not.toMatch(/not recorded yet/i);
-    expect(page).toContain(kit.noCards);
+    expect(page).toContain(kit.noSerials);
     expect(page).not.toContain('₹');
 
     // The same delivery again records nothing more and says nothing more.

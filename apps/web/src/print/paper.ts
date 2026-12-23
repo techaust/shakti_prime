@@ -122,13 +122,21 @@ export function footTemplate(left: string, options: TemplateOptions = {}): strin
     .replace('\u0001', '<span class="pageNumber"></span>')
     .replace('\u0002', '<span class="totalPages"></span>');
   const fonts = options.fonts === 'viewer' ? '' : (interFontFaces().split('\n')[0] ?? '');
+  // A foot too long for one line breaks between its parts, never inside a number or a date.
+  const parts = left.split(' · ');
+  const said = parts.map(
+    (part, i) =>
+      html`<span style="display:inline-block;"
+        >${part}${i === parts.length - 1 ? '' : ' ·'}</span
+      > `,
+  );
   return html`<div
     style="width:100%;margin:0 15mm;display:flex;justify-content:space-between;gap:24px;font-family:Inter,system-ui,sans-serif;font-size:9pt;line-height:12pt;color:${lightColor('text-muted')};"
   >
     <style>
       ${trusted(fonts)}
     </style>
-    <span>${left}</span><span style="white-space:nowrap;">${trusted(page)}</span>
+    <span>${said}</span><span style="white-space:nowrap;">${trusted(page)}</span>
   </div>`.value;
 }
 
@@ -441,3 +449,7 @@ export function companySigns(company: CompanyPrint, name: string | null, t: Prin
     ],
   };
 }
+
+/** Words as a CSS string: every character but a plain letter, digit or space by its code point. */
+export const cssText = (words: string): string =>
+  `"${words.replace(/[^A-Za-z0-9 ]/gu, (c) => `\\${(c.codePointAt(0) ?? 0).toString(16)} `)}"`;
