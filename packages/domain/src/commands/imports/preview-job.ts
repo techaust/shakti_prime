@@ -39,6 +39,7 @@ import {
   parseMappingFor,
   toImportJobDto,
   updateJob,
+  type LoadedJob,
 } from './shared';
 
 /** Rows updated, and phones or names looked up, per statement. */
@@ -584,6 +585,181 @@ function jobCompanies(
   return ids;
 }
 
+/** What a check of a job's rows found, and the job as it left it. */
+interface CheckedJob {
+  job: LoadedJob;
+  /** For the audit row of the command that ran the check. */
+  found: {
+    state: 'previewed';
+    validRows: number;
+    invalidRows: number;
+    skippedRows: number;
+    suggested: number;
+    linked: number;
+    companies: number | null;
+  };
+}
+
+/**
+ * Checks every row of a mapped job against the records as they stand and keeps what it finds, on
+ * the rows and in the job's counts; the job is then `previewed`. The preview runs it, and so does
+ * the start of adding when a customer or vendor a row may be has come since (`matchedSince`).
+ */
+export async function checkJobRows(ctx: CommandContext, loaded: LoadedJob): Promise<CheckedJob> {
+  const { entityId } = loaded.job;
+  const kind = implementedKind(loaded.job);
+  const r = schema.importRows;
+  const rows = (await ctx.tx
+    .select({ rowNo: r.rowNo, raw: r.rawJson })
+    .from(r)
+    .where(eq(r.jobId, loaded.job.id))
+    .orderBy(asc(r.rowNo))) as FileRow[];
+
+  const mapping = loaded.job.mappingJson;
+  const findings =
+    kind === 'leads'
+      ? await previewLeads(ctx, rows, parseMappingFor('leads', mapping), entityId)
+      : kind === 'accounts'
+        ? await previewAccounts(ctx, rows, parseMappingFor('accounts', mapping), entityId)
+        : kind === 'vendors'
+          ? await previewVendors(ctx.tx, rows, parseMappingFor('vendors', mapping))
+          : kind === 'pin_codes'
+            ? previewPinCodes(rows, parseMappingFor('pin_codes', mapping))
+            : kind === 'items'
+              ? await previewItems(ctx, rows, parseMappingFor('items', mapping))
+              : // H1 stock ledger, and R3's installed base
+                (kind === 'installed_base'
+                  ? await previewInstalledBase(
+                      ctx.tx,
+                      rows,
+                      parseMappingFor('installed_base', mapping),
+                      entityId,
+                      ctx.now,
+                    )
+                  : await previewOpeningStock(
+                      ctx.tx,
+                      rows,
+                      parseMappingFor('opening_stock', mapping),
+                      entityId,
+                    )
+                ).map((finding, index): RowFinding => {
+                  const rowNo = rows[index]?.rowNo ?? 0;
+                  return finding.state === 'invalid'
+                    ? invalid(rowNo, finding.errors)
+                    : {
+                        row_no: rowNo,
+                        state: 'valid',
+                        normalised_json: finding.input,
+                        errors_json: [],
+                        dedupe_json: null,
+                      };
+                });
+
+  for (let start = 0; start < findings.length; start += CHUNK) {
+    const chunk = JSON.stringify(findings.slice(start, start + CHUNK));
+    await ctx.tx.execute(sql`
+      update import_rows r
+         set state = x.state, normalised_json = x.normalised_json, errors_json = x.errors_json,
+             dedupe_json = x.dedupe_json, updated_by = ${ctx.principal.id}
+        from jsonb_to_recordset(${chunk}::jsonb)
+             as x(row_no int, state text, normalised_json jsonb, errors_json jsonb, dedupe_json jsonb)
+       where r.job_id = ${loaded.job.id} and r.row_no = x.row_no`);
+  }
+
+  const count = (state: RowFinding['state']) => findings.filter((f) => f.state === state).length;
+  const counts = {
+    validRows: count('valid'),
+    invalidRows: count('invalid'),
+    skippedRows: count('skipped'),
+  };
+  const companyIds =
+    kind === 'pin_codes' || kind === 'items'
+      ? null
+      : jobCompanies(entityId, findings, await companiesSeenThrough(ctx.tx, findings));
+  const job = await updateJob(ctx.tx, loaded, {
+    state: 'previewed',
+    ...counts,
+    entityIds: companyIds,
+    updatedBy: ctx.principal.id,
+  });
+
+  return {
+    job,
+    found: {
+      state: 'previewed',
+      ...counts,
+      suggested: findings.filter(isSuggested).length,
+      linked: findings.filter((f) => f.dedupe_json?.linkedTo !== undefined).length,
+      companies: companyIds?.length ?? null,
+    },
+  };
+}
+
+/** A ready row as its look-up reads it again, with the matches its check showed. */
+interface ReadyRow {
+  rowNo: number;
+  phone: string | null;
+  name: string | null;
+  village: string | null;
+  gstin: string | null;
+  shown: ImportDedupeDto | null;
+}
+
+/**
+ * Whether a customer or vendor a ready row may be has come since the rows were checked: the same
+ * look-up the check makes, by phone, by name and village and by a vendor's name, against what it
+ * kept on each row. One nobody was shown sends the job back to its check, so two people who
+ * checked the same new name do not both add it without a word. The other kinds match nothing by
+ * name.
+ */
+export async function matchedSince(tx: RequestTx, loaded: LoadedJob): Promise<boolean> {
+  const kind = implementedKind(loaded.job);
+  if (kind !== 'leads' && kind !== 'accounts' && kind !== 'vendors') return false;
+  const r = schema.importRows;
+  const cell = (path: string) => sql<string | null>`${r.normalisedJson} #>> ${path}::text[]`;
+  const rows = (await tx
+    .select({
+      rowNo: r.rowNo,
+      phone: cell('{contact,phone}'),
+      name: cell(kind === 'vendors' ? '{vendor,name}' : '{contact,name}'),
+      village: cell('{site,village}'),
+      gstin: cell('{vendor,gstin}'),
+      shown: r.dedupeJson,
+    })
+    .from(r)
+    .where(and(eq(r.jobId, loaded.job.id), eq(r.state, 'valid')))
+    .orderBy(asc(r.rowNo))) as ReadyRow[];
+  if (kind === 'vendors') {
+    const unnumbered = rows.filter((row) => row.gstin === null);
+    const named = await activeVendorsNamed(
+      tx,
+      unnumbered.map((row) => row.name ?? ''),
+    );
+    return unnumbered.some((row) =>
+      (named.get(matchKey(row.name)) ?? []).some((v) => !row.shown?.vendors?.includes(v.id)),
+    );
+  }
+  const now = await customerSuggestions(
+    tx,
+    rows.map((row) => ({
+      rowNo: row.rowNo,
+      phone: row.phone ?? '',
+      name: row.name ?? '',
+      village: row.village ?? undefined,
+    })),
+  );
+  // A customer shown for its name alone who has the row's number by now counts as well: a row of a
+  // customers file is then added to that customer.
+  return rows.some((row) =>
+    now(row.rowNo).some(
+      (m) =>
+        !row.shown?.existing.some(
+          (s) => s.accountId === m.accountId && s.matchedBy === m.matchedBy,
+        ),
+    ),
+  );
+}
+
 /**
  * `imports.job.preview` (IMP-01): every row checked through the input its commit uses, with the
  * findings of each kind: leads and customers with dedupe suggestions by phone and by name and
@@ -627,95 +803,16 @@ export const previewImportJob = defineCommand({
     if (kind === 'items') await assertItemImport(ctx);
     if (kind === 'installed_base') assertInstalledBaseImport(ctx.principal);
 
-    const r = schema.importRows;
-    const rows = (await ctx.tx
-      .select({ rowNo: r.rowNo, raw: r.rawJson })
-      .from(r)
-      .where(eq(r.jobId, loaded.job.id))
-      .orderBy(asc(r.rowNo))) as FileRow[];
-
-    const mapping = loaded.job.mappingJson;
-    const findings =
-      kind === 'leads'
-        ? await previewLeads(ctx, rows, parseMappingFor('leads', mapping), input.entityId)
-        : kind === 'accounts'
-          ? await previewAccounts(ctx, rows, parseMappingFor('accounts', mapping), input.entityId)
-          : kind === 'vendors'
-            ? await previewVendors(ctx.tx, rows, parseMappingFor('vendors', mapping))
-            : kind === 'pin_codes'
-              ? previewPinCodes(rows, parseMappingFor('pin_codes', mapping))
-              : kind === 'items'
-                ? await previewItems(ctx, rows, parseMappingFor('items', mapping))
-                : // H1 stock ledger, and R3's installed base
-                  (kind === 'installed_base'
-                    ? await previewInstalledBase(
-                        ctx.tx,
-                        rows,
-                        parseMappingFor('installed_base', mapping),
-                        input.entityId,
-                        ctx.now,
-                      )
-                    : await previewOpeningStock(
-                        ctx.tx,
-                        rows,
-                        parseMappingFor('opening_stock', mapping),
-                        input.entityId,
-                      )
-                  ).map((finding, index): RowFinding => {
-                    const rowNo = rows[index]?.rowNo ?? 0;
-                    return finding.state === 'invalid'
-                      ? invalid(rowNo, finding.errors)
-                      : {
-                          row_no: rowNo,
-                          state: 'valid',
-                          normalised_json: finding.input,
-                          errors_json: [],
-                          dedupe_json: null,
-                        };
-                  });
-
-    for (let start = 0; start < findings.length; start += CHUNK) {
-      const chunk = JSON.stringify(findings.slice(start, start + CHUNK));
-      await ctx.tx.execute(sql`
-        update import_rows r
-           set state = x.state, normalised_json = x.normalised_json, errors_json = x.errors_json,
-               dedupe_json = x.dedupe_json, updated_by = ${ctx.principal.id}
-          from jsonb_to_recordset(${chunk}::jsonb)
-               as x(row_no int, state text, normalised_json jsonb, errors_json jsonb, dedupe_json jsonb)
-         where r.job_id = ${loaded.job.id} and r.row_no = x.row_no`);
-    }
-
-    const count = (state: RowFinding['state']) => findings.filter((f) => f.state === state).length;
-    const counts = {
-      validRows: count('valid'),
-      invalidRows: count('invalid'),
-      skippedRows: count('skipped'),
-    };
-    const entityIds =
-      kind === 'pin_codes' || kind === 'items'
-        ? null
-        : jobCompanies(input.entityId, findings, await companiesSeenThrough(ctx.tx, findings));
-    const previewed = await updateJob(ctx.tx, loaded, {
-      state: 'previewed',
-      ...counts,
-      entityIds,
-      updatedBy: ctx.principal.id,
-    });
+    const checked = await checkJobRows(ctx, loaded);
 
     ctx.audit({
       aggregateType: 'import_job',
       aggregateId: loaded.job.id,
       entityId: input.entityId,
       before: { state: before },
-      after: {
-        state: 'previewed',
-        ...counts,
-        suggested: findings.filter(isSuggested).length,
-        linked: findings.filter((f) => f.dedupe_json?.linkedTo !== undefined).length,
-        companies: entityIds?.length ?? null,
-      },
+      after: checked.found,
     });
 
-    return toImportJobDto(previewed);
+    return toImportJobDto(checked.job);
   },
 });

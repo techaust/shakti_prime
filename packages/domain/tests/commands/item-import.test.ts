@@ -478,7 +478,10 @@ describe('catalogue.item.restore', () => {
       details: { reason: 'catalogue_item_missing' },
     });
     const [row] = await asMigrator(
-      (m) => m<{ out: boolean }[]>`select archived_at is not null as out from items where id = ${itemId}`,
+      (m) =>
+        m<
+          { out: boolean }[]
+        >`select archived_at is not null as out from items where id = ${itemId}`,
     );
     expect(row?.out).toBe(true);
   });

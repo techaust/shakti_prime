@@ -13,6 +13,7 @@ export const RECONCILIATION_LINES = [
   'refused',
   'waiting',
   'undone',
+  'kept',
 ] as const;
 export type ReconciliationLine = (typeof RECONCILIATION_LINES)[number];
 

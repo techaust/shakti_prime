@@ -57,6 +57,7 @@ const reconciliation: ImportReconciliationDto = {
   refused: 1,
   waiting: 2,
   undone: 0,
+  kept: 0,
   suggested: 2,
   refusedByReason: [],
 };
@@ -70,6 +71,7 @@ const row = (over: Partial<ImportRowDto>): ImportRowDto => ({
   createdType: null,
   createdId: null,
   committedBatch: null,
+  kept: false,
   ...over,
 });
 

@@ -33,6 +33,7 @@ import { importRowKey } from '../../imports/row-key';
 import { keepMappedCells } from '../../imports/vendor-rows';
 import { commitVendorRow } from '../../imports/vendors';
 import { createLead } from '../crm/create-lead';
+import { checkJobRows, matchedSince } from './preview-job';
 import {
   assertContentNotImported,
   assertEntityInScope,
@@ -139,7 +140,9 @@ const LEAD_WRITE = [
  * `imports.job.commit` (IMP-01): a previewed job with valid rows starts committing, unless a job of
  * another upload with the same content is adding its rows or has added them in the company
  * (`import_file_duplicate`, asked under the company's lock on that content, so two such jobs never
- * both commit). The rows go
+ * both commit). The customers and vendors its rows may be are looked up again first: when one has
+ * come since the check, the whole check runs again and the job is answered still `previewed`, with
+ * the new match on its row, for the person to see before they add it. The rows go
  * in batch by batch through `imports.job.commit_batch`, run by the import worker; asking again
  * while the job commits changes nothing, so the screen can ask the worker to carry on.
  */
@@ -150,7 +153,16 @@ export const commitImportJob = defineCommand({
   alsoRequires: LEAD_WRITE,
   input: CommitImportJobInput,
   output: ImportJobDto,
-  auditFields: ['state', 'validRows', 'committedRows'],
+  auditFields: [
+    'state',
+    'validRows',
+    'committedRows',
+    'invalidRows',
+    'skippedRows',
+    'suggested',
+    'linked',
+    'companies',
+  ],
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const loaded = await loadJob(ctx.tx, input.entityId, input.jobId, true);
@@ -178,6 +190,17 @@ export const commitImportJob = defineCommand({
       throw new DomainError('validation_failed', 'no valid rows to import', {
         reason: 'import_nothing_to_commit',
       });
+    }
+    if (await matchedSince(ctx.tx, loaded)) {
+      const checked = await checkJobRows(ctx, loaded);
+      ctx.audit({
+        aggregateType: 'import_job',
+        aggregateId: loaded.job.id,
+        entityId: input.entityId,
+        before: { state: before },
+        after: checked.found,
+      });
+      return toImportJobDto(checked.job);
     }
     // U1 review L9: once a vendor list is committed, its rows keep only the mapped columns' cells.
     if (implementedKind(loaded.job) === 'vendors') {

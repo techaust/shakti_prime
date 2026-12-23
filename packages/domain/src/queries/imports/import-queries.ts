@@ -46,13 +46,7 @@ export async function getImportJob(
 }
 
 type ReconciliationBucket =
-  | 'created'
-  | 'attached'
-  | 'skipped'
-  | 'refused'
-  | 'waiting'
-  | 'undone'
-  | 'kept';
+  'created' | 'attached' | 'skipped' | 'refused' | 'waiting' | 'undone' | 'kept';
 
 /**
  * Whether a committed row that names a record of each type made it, or was added to one already

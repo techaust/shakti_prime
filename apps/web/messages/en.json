@@ -5011,7 +5011,8 @@
         "skipped": "Repeated in the file",
         "refused": "Not added",
         "waiting": "Checked, not added yet",
-        "undone": "Added, then taken back"
+        "undone": "Added, then taken back",
+        "kept": "Kept, because it is in use"
       },
       "reasonsTitle": "Why rows were not added",
       "reasons": {
