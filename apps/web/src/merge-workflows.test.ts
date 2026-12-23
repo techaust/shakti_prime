@@ -1338,47 +1338,50 @@ describe.skipIf(noJq)('a look at a pull request that changes the checks', () => 
   });
 });
 
-describe.skipIf(noJq).each(PNPM_FILES)('a look at a pull request with a %s of a package', (name) => {
-  const path = `packages/new/${name}`;
-  const draft = 'packages/new/draft.txt';
-  const one = 'scripts:\n  test: vitest run\n';
-  const other = 'scripts:\n  test: "true"\n';
+describe.skipIf(noJq).each(PNPM_FILES)(
+  'a look at a pull request with a %s of a package',
+  (name) => {
+    const path = `packages/new/${name}`;
+    const draft = 'packages/new/draft.txt';
+    const one = 'scripts:\n  test: vitest run\n';
+    const other = 'scripts:\n  test: "true"\n';
 
-  describe.each<{ change: string; scene: Scene }>([
-    { change: 'added', scene: { after: [path], files: { [path]: { pushed: one } } } },
-    {
-      change: 'changed',
-      scene: { after: [path], files: { [path]: { base: one, pushed: other } } },
-    },
-    { change: 'deleted', scene: { after: [path], files: { [path]: { base: one } } } },
-    {
-      change: 'renamed to',
-      scene: { after: [draft, path], files: { [draft]: { base: one }, [path]: { pushed: one } } },
-    },
-  ])('$change', ({ scene }) => {
-    it('waits for the label', () => {
-      const result = look({ scene, labels: [], events: [] });
-      expect(result.calls).toEqual([]);
-      expect(result.summary).toBe(
-        `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${path}); waits for the owner's checks-ok label\n`,
+    describe.each<{ change: string; scene: Scene }>([
+      { change: 'added', scene: { after: [path], files: { [path]: { pushed: one } } } },
+      {
+        change: 'changed',
+        scene: { after: [path], files: { [path]: { base: one, pushed: other } } },
+      },
+      { change: 'deleted', scene: { after: [path], files: { [path]: { base: one } } } },
+      {
+        change: 'renamed to',
+        scene: { after: [draft, path], files: { [draft]: { base: one }, [path]: { pushed: one } } },
+      },
+    ])('$change', ({ scene }) => {
+      it('waits for the label', () => {
+        const result = look({ scene, labels: [], events: [] });
+        expect(result.calls).toEqual([]);
+        expect(result.summary).toBe(
+          `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${path}); waits for the owner's checks-ok label\n`,
+        );
+        expect(result.status).toBe(0);
+      });
+
+      it('merges with the label, nothing pushed since', () => {
+        const result = look({ scene, pushes: [made('09:00:00', SHAS.pushed)] });
+        expect(result.calls).toEqual(MERGED);
+        expect(result.status).toBe(0);
+      });
+    });
+
+    it('takes the label off when a push after it added the file', () => {
+      refuses(
+        { scene: { before: [SCREEN], after: [SCREEN, path], files: { [path]: { pushed: one } } } },
+        `the push changed ${path} beyond taking main into the branch`,
       );
-      expect(result.status).toBe(0);
     });
-
-    it('merges with the label, nothing pushed since', () => {
-      const result = look({ scene, pushes: [made('09:00:00', SHAS.pushed)] });
-      expect(result.calls).toEqual(MERGED);
-      expect(result.status).toBe(0);
-    });
-  });
-
-  it('takes the label off when a push after it added the file', () => {
-    refuses(
-      { scene: { before: [SCREEN], after: [SCREEN, path], files: { [path]: { pushed: one } } } },
-      `the push changed ${path} beyond taking main into the branch`,
-    );
-  });
-});
+  },
+);
 
 const PLAIN: Scene = { before: [SCREEN], after: [SCREEN], files: {} };
 

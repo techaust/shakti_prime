@@ -5,9 +5,9 @@
 | Branch | `fix/fu-close-out-ci` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lane 597), Opus 5.6 at high |
+| State | built |
+| Next step | the review, then the owner's `checks-ok` |
 
 ## Brief
 Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package from `package.yaml` or `package.json5` as well as from `package.json`, so a new package under either name brings its `scripts` in without the owner's label. The repository holds neither. **Needs:** nothing unmerged.
@@ -37,5 +37,63 @@ Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package fro
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 12 (lane 597): done
+Built in the cloud VM of seat 12. Skills loaded: none (the brief names none). Seven names are checks files whole, in any folder; before, only the root's `pnpm-workspace.yaml` was.
+
+**What was built**
+- `.github/workflows/automerge.yml`, `CHECKS_PATH`: `package.yaml`, `package.json5`, `.pnpmfile.cjs`, `.pnpmfile.mjs`, `.npmrc` and `binding.gyp` added, and `pnpm-workspace.yaml` widened from the root to any folder. Nothing else of the workflow changes.
+- `AGENTS.md` §8, `CLAUDE.md`, TESTING §6 and slice-integration §8 (a fourth list the brief did not name) give the same names. SECURITY §8 holds no list, only a link to TESTING §6, so it is unchanged. `docs/11-decisions.md` (13-10-2026) records the owner's list of that day and is the lead's.
+
+**What pnpm reads.** `package.json` names pnpm 12.10.1 (the lane's note says 12.6.0). It is a native binary, so **I could not read its source**. "Tried" is a small workspace in a throwaway folder, `--offline` or with nothing to fetch, in a network namespace with no network; "read" is its `CHANGELOG.md` or the text inside the binary.
+
+| Name | Held before | What pnpm does with it | Now |
+|---|---|---|---|
+| `package.yaml`, `package.json5` | no | Tried: `install` runs their `postinstall` and `prepare`, `pnpm run` their scripts. `package.json` wins over `package.json5`, and that over `package.yaml` | added |
+| `.pnpmfile.cjs`, `.pnpmfile.mjs` | no | Tried: run at `install`, with `--frozen-lockfile` too (`.cjs`), and at `pnpm run` (`.mjs`; it wins over `.cjs`). In a package's folder only with `sharedWorkspaceLockfile: false` or its own `pnpm-workspace.yaml` | added |
+| `.npmrc` | no | Tried: the root's sets the registry packages come from; its `script-shell` and `ignore-scripts` are ignored. A package's counts only beside its own `pnpm-workspace.yaml` | added |
+| `binding.gyp` | no | Tried: in a package with no install script, or at the root, `install` runs `node-gyp rebuild`, and a command written in the file ran | added |
+| `pnpm-workspace.yaml` in a package | no, the root's only | Tried: that package becomes its own workspace, and its `scriptShell` runs its scripts. **With the repository's own turbo, a package whose test fails passed once this file named a shell that only prints a line** | added |
+| `pnpm-workspace.yaml` at the root | yes | Holds `configDependencies`, `patchedDependencies`, `scriptShell` and the path of another pnpmfile (read) | as before |
+| the `pnpm` field of `package.json` | no | Tried: ignored, with a warning | not needed |
+| `scripts` of `package.json` | yes, by key | | as before |
+
+Tried and **not read**: `package.yml`, `package.jsonc`, `package.toml`, `package.js`, `package.cjs`, `Package.yaml`, `package.YAML`, `.pnpmfile.js`, `pnpmfile.cjs`, `pnpmfile.mjs`, `pnpmfile.js`, `pnpm-workspace.yml`, `pnpm-workspaces.yaml`, `.pnpm-workspace.yaml`, `config.yaml`, `auth.ini`, `.pnpmrc`, `.env`, `node_modules/.hooks`, and a folder with only `pyproject.toml` and `Cargo.toml` (those two need a setting of the root's `pnpm-workspace.yaml`, read).
+
+**Tests** (`merge-workflows.test.ts`, on the definitions of the workflow file): 64 more, 196 in the file.
+- For each of the seven names: added, changed, deleted and renamed to, each with and without the label, one look a case (56); and the label taken off when a push after it added the file (7).
+- One on the names in three folders, with fourteen ordinary paths that must not wait (`pnpm-lock.yaml`, `infra/aws/files.yaml`, `package.yml` and the like).
+- `'name the files of the owner's decision'` now looks for the pattern in place of the exact root name.
+- Each new line taken out of the workflow in turn failed at least 6 cases.
+- `merge-evals-gate.test.ts` needed no change. The 63 looks add about 12 seconds here to the file's 28; the slowest takes 365 ms.
+
+**The attack, with each name** (107 cases on the same definitions, not in the repository). None merged a change unread:
+- oddly named folders (`%64b`, `#`, `?`, a line break), a link in its place (a person looks, labelled or not), renamed away, a `package.json` turned into it, a list cut short: all wait;
+- after the label, a push that changes, deletes or adds it, one within 15 minutes, a label by a workflow: the label comes off. `main` taken in cleanly stands, a conflict does not, a failed read leaves the label on.
+
+**An ordinary pull request is not stopped.** Over 6,093 paths (every tracked file and every path in this clone's commits since 01-10-2026) the old and new lists pick the same 72. An owner's version bump and a Dependabot group (`package.json` and the lockfile) merge with no label.
+
+**Checks**
+- `pnpm typecheck`: 12 successful, 12 total. `eslint --max-warnings 0 apps/web/src`: clean. `pnpm format:check`: clean.
+- The two test files: 204 passed (204). `pnpm --filter web test`: test files 230 passed (230), tests 1938 passed | 1 skipped (1939).
+- `pnpm build`: passed. `pnpm --filter web js-budget`: every page is within its budget (137 pages). These and the web suite ran before Prettier re-indented the new cases; the other checks ran after.
+- `check-doc-links.py`: one orphan, this run file, which the runs' index does not link yet (the lead's document).
+- Not run: `pnpm test:security` and the journeys (no schema, command, query, suite or screen touched). `EXPLAIN` does not apply.
+- The first typecheck failed with "Exec format error": this VM's pnpm 12.10.1 was half installed. `repair_pnpm_self_install` of `tools/integration/lib.sh` mended it, for the whole VM, and the typecheck above is the run after it.
+
+**Not verified:** nothing ran on GitHub; the change takes effect once merged.
+
+**Found outside the brief, not built.** Each merges today with no label (seen in the definitions for 1, 3, 4, `vite.config.ts` and `.node-version`):
+1. A tool committed under `node_modules/.bin`. Tried: a committed `node_modules/.bin/node`, at the root or in a package, survives `pnpm install` and runs in place of Node in that package's scripts. `.gitignore` names the folder, but a forced add goes past it. A line for `(^|/)node_modules/` would close it and stop no ordinary pull request.
+2. `packageManager`, `devEngines` and `engines` of `package.json` choose the pnpm and Node that run the checks; only its `scripts` wait.
+3. `.gitattributes`: `*.ts binary` hides those files' text from `git log -p` (tried). Whether gitleaks then misses a secret is likely, not tried.
+4. A name in other capitals (`PACKAGE.YAML`): Linux does not read it (`Package.yaml` tried), but the Tally connector's workflows install on Windows, where a file name's capitals do not count. The same holds for `package.json` today. Not tried.
+5. `vite.config.ts` in a package with no vitest config, `.node-version`, and the lockfile, which every dependency bump changes.
+
+**Assumptions**
+- `binding.gyp`, `.npmrc` and the nested `pnpm-workspace.yaml` were not named as additions; point 1 asks for whatever the list lacks, and I tried each.
+- All seven count in any folder, though `.npmrc` and the pnpmfiles are read in a package only beside another setting: the rule stays simple, and the repository holds none of them.
+
+**For the lead:** `main` is 36 commits ahead at this report; it merges without a conflict and changed no checks file, so the merge workflow can take it in under the label. Otherwise nothing may be pushed after this report. The owner's label counts from 15 minutes after this push.
 
 ## Review
