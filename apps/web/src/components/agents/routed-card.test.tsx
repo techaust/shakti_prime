@@ -30,6 +30,7 @@ function routed(consentChannel: InboxItemDto['consentChannel']): InboxItemDto {
     refusalReason: null,
     visitEnded: false,
     project: null,
+    answers: null,
     summary: [],
     fields: [],
     segment: 'farmer_pumps',

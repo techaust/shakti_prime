@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { isAgent } from '../../command/run-command';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { inboxScope } from './inbox';
+import { decidable } from './inbox-rights';
 import { repliesOfEndedVisits } from './visit-replies';
 import { checkShadowReader, istEndAfter, istStart } from './shadow-report';
 import {
@@ -83,6 +84,7 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
         eq(a.state, 'proposed'),
         sql`${a.inputJson} ->> 'threadId' = ${input.threadId}`,
         inboxScope(ctx),
+        decidable(ctx),
       ),
     )
     .orderBy(desc(a.createdAt), desc(a.id))

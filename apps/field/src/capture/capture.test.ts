@@ -34,7 +34,10 @@ function phone(office: FakeOffice): SyncEngine {
   const transport = office.transport(PERSON);
   // F5: the uploader sends the photos beside the engine (`test/with-uploads.ts`).
   return withUploads(
-    createSyncEngine(memoryDatabase(`capture-${String(n)}`), transport, { now: office.now }),
+    createSyncEngine(memoryDatabase(`capture-${String(n)}`), transport, {
+      owner: PERSON,
+      now: office.now,
+    }),
     transport.photos,
     { now: office.now },
   );
@@ -260,7 +263,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
         pull: (since, limit) => transport.pull(since, limit),
         push: (key, commands) => transport.push(key, commands),
       },
-      { now: office.now },
+      { owner: PERSON, now: office.now },
     );
     const at = new Date(office.now()).toISOString();
     const receipt = await keepReceipt(engine, { entityId: ENTITY, photo: photo('bill'), at });

@@ -15,7 +15,7 @@ import { recordCheckIn } from '../capture/capture';
 import { PHOTO_MISSING } from '../auth/api';
 import { createSyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
-import { ENTITY, fakeOffice } from '../test/fake-office';
+import { PERSON, ENTITY, fakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import { keptOnPhone, UpdateScreen } from './update-screen';
 
@@ -208,11 +208,13 @@ describe('the authenticator code asked again (SR1-M1)', () => {
     expect(await screen.findByText(t('errors.totp_invalid'))).toBeTruthy();
 
     // And while the phone signs out, the code cannot be sent.
-    api.refresh.mockImplementation(() => new Promise(() => undefined));
+    const clear = jest.spyOn(tokenStore, 'clear');
+    clear.mockImplementation(() => new Promise(() => undefined));
     await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '492039');
     await fireEvent.press(button(t('settings.signOut')));
     expect(button(t('codeAgain.submit'))).toBeDisabled();
     expect(session.getState()).toEqual({ status: 'codeDue' });
+    clear.mockRestore();
   });
 
   it('closes the keyboard and takes Android’s Back, so neither reaches the app beneath', async () => {
@@ -305,7 +307,9 @@ describe('the update gate', () => {
   });
 
   it('says what is kept on the phone and that it is sent after the update (F5)', async () => {
-    const engine = createSyncEngine(memoryDatabase('update-gate'), fakeOffice().transport(), {});
+    const engine = createSyncEngine(memoryDatabase('update-gate'), fakeOffice().transport(), {
+      owner: PERSON,
+    });
     await recordCheckIn(engine, {
       type: 'office_in',
       entityId: ENTITY,
@@ -324,11 +328,9 @@ describe('the update gate', () => {
   });
 
   it('counts only what is sent after the update: not To check, not a photo gone (F5)', async () => {
-    const engine = createSyncEngine(
-      memoryDatabase('update-gate-sent'),
-      fakeOffice().transport(),
-      {},
-    );
+    const engine = createSyncEngine(memoryDatabase('update-gate-sent'), fakeOffice().transport(), {
+      owner: PERSON,
+    });
     for (const [name, at] of [
       ['first', '2026-12-04T05:00:00.000Z'],
       ['second', '2026-12-04T06:00:00.000Z'],

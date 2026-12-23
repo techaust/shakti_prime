@@ -358,6 +358,7 @@ import {
   listProjectMilestoneSends,
 } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
+import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import {
   readDispatchGates,
   readOrderDispatchGates,
@@ -748,6 +749,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   searchRecordsAcross: (ctx) =>
     searchRecordsAcross(ctx.principal, (_, read) => read(ctx), { q: 'zz9' }),
   readDispatchGates: (ctx) => readDispatchGates(ctx, { entityId: 1, dispatchId: newId() }),
+  readDispatchHolds: (ctx) => readDispatchHolds(ctx, { entityId: 1, dispatchId: newId() }),
   readOrderDispatchGates: (ctx) => readOrderDispatchGates(ctx, { entityId: 1, orderId: newId() }),
   listOrderDispatches: (ctx) => listOrderDispatches(ctx, { entityId: 1, salesOrderId: newId() }),
   loadChallanForPrint: (ctx) => loadChallanForPrint(ctx, newId()),

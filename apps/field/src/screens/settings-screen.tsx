@@ -13,7 +13,7 @@ import { UploadPanel } from '../uploads/upload-panel';
 /**
  * Who is signed in, the app's version (F5: and a newer one on the Play Store, which never blocks),
  * what waits to be sent, the photos and the alerts (F5), and signing this phone out, which first
- * names what is typed and not saved: someone else's sign-in takes it off the phone.
+ * names what is typed and not saved: it stays for this person's next sign-in here, 30 days at most.
  */
 export function SettingsScreen() {
   const session = useSession();
