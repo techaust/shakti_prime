@@ -441,3 +441,18 @@ On 54331, made fresh by the seat's lead before this part.
 - No agent file, migration, policy, limit or baseline changed.
 
 ## Review
+
+### 23-12-2026 (UTC), seat 7, lane 707: the second review (in progress)
+Of `9f2228e1a`, on the branch `review/vs-shared-2`, in the worktree `vs-shared-2`, Postgres on 54332. The first review was not read. Not finished: the browser probes and the reader's plans follow.
+
+**Findings so far**
+
+| # | Severity | Where | What is wrong, and what a person would see | Fix | Evidence |
+|---|---|---|---|---|---|
+| 1 | medium | `apps/web/src/components/screens/held-action.ts:16`, `:61`, `:189`; `use-held.ts:16` | The time of the press reaches the callbacks and never `send(input, key)`, so a screen has to put its own time into `input`, as the brief of `leads` does with `startedAt`. Built again after a lost answer, that input differs by its time alone and gets a new key. A caller presses No answer, the line drops after the call was saved, they press No answer again: the call is recorded twice and one more attempt is used up | Hand `send` the whole press, or its `pressedAt`; and say at `again` that the input given back is the one to send | Ran: keys `k1`, `k2` for one outcome. The same with the fields in another order |
+| 2 | low, one line | `held-action.ts:229` | What is left is worked out from the device's clock with no upper bound. If that clock is set back an hour while a press is held and the pointer crosses the notice, the timer is set to 3,608 seconds: the notice counts an hour and nothing is sent until the page is left | `left = Math.min(left, Math.max(0, view.endsAt - clock.now()))` | Ran |
+| 3 | low | `packages/domain/src/sales/ready-to-quote.ts:17`, `:67` | `closed` also stands for a lead set to Follow up later, and no comment at the type says so. A screen that words it "This lead is closed" would be wrong about a lead that waits for its next call | Say it at the type, or name the state apart | Read |
+| 4 | low | `apps/web/src/components/files/picture.ts:166` | A picture whose kind nobody gave, already drawn, that then fails in the dialog is called "It may be a document". It was on the screen a moment before | Remember that it was drawn, and say `notDrawn` | Ran on the logic |
+| 5 | low, one line | `packages/domain/src/queries/sales/quote-readiness.ts:126` | The comment names `converting-explain.ts` for the plans; they are in `open-leads-explain.ts` | Name that file | Read |
+
+**Ran so far:** `pnpm test:security`, whole, on the empty database: 4 of 4 tasks, no failure, web 799 passed and 3 skipped, 32 min 35 s. Then `open-leads-explain.ts` with its 50,000 leads.
