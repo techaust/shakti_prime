@@ -51,6 +51,8 @@ export const CLIENT_SCOPES = {
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
     'targets',
+    // The question before a role's changes are left unsaved.
+    'unsaved',
     'users',
   ],
   '/ask': ['ask'],
@@ -89,8 +91,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   '/hr': ['common', 'hr', 'incentives'],
-  // F4: My expenses, with the receipt uploader's words and the question before unsaved changes go.
-  '/expenses': ['common', 'expenses', 'files'],
+  // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
+  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -183,12 +185,15 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'leadSources',
+    // A company's list being read, or not read, and the question before unsaved changes are left.
+    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
     'projects',
     'taxSettings',
+    'unsaved',
     'whatsappTemplates',
   ],
   '/targets': ['targets'],

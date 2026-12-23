@@ -11,7 +11,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useEffectEvent, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useEffectEvent, type ReactNode, type SyntheticEvent } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from './failure';
 import { useCommand, type CommandFailure } from './use-command';
@@ -137,34 +137,6 @@ export function ConfirmCommand<I, T>({
       onClose={onClose}
     >
       {body}
-    </ConfirmDialog>
-  );
-}
-
-/** Asks before changes nobody has saved are thrown away (`useLeaveGuard`). */
-export function LeaveQuestion({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
-  const t = useTranslations('common.unsaved');
-  const common = useTranslations('common');
-  // Asked from many places, so what held focus is read as it opens. A link in the phone's menu
-  // goes with the menu, and then the page's own content takes the keyboard's place.
-  const [asker] = useState(() =>
-    document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
-  return (
-    <ConfirmDialog
-      title={t('title')}
-      submitLabel={t('leave')}
-      cancelLabel={t('keep')}
-      closeLabel={common('close')}
-      danger
-      returnFocusTo={() => [
-        asker === document.body ? null : asker,
-        document.getElementById('main-content'),
-      ]}
-      onConfirm={onLeave}
-      onClose={onStay}
-    >
-      {t('body')}
     </ConfirmDialog>
   );
 }

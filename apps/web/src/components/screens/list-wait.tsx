@@ -21,7 +21,7 @@ export function ListWait({
   onRetry?: () => void;
   boxId?: string;
 }) {
-  const t = useTranslations('common.list');
+  const t = useTranslations('listWait');
   const block = useRef<HTMLDivElement>(null);
   if (failure === undefined) {
     return (

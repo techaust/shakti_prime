@@ -2,8 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { LeaveQuestion } from './confirm-dialog';
 import { HISTORY_MOVE } from './history-first';
+import type { LeaveQuestion } from './leave-question';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 
@@ -42,7 +42,7 @@ export function useLeaveGuard(unsaved: boolean): {
   // Its code comes as the screen opens, since with no signal it could not come when it is asked;
   // if it did not, each press asks for it again, and it is shown once it is here.
   useEffect(() => {
-    import('./confirm-dialog').then(
+    import('./leave-question').then(
       (m) => {
         setQuestion(() => m.LeaveQuestion);
       },

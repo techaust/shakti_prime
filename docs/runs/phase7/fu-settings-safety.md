@@ -242,11 +242,11 @@ With nothing unsaved it runs at once. Until vs-shell uses it, those four still l
 | fu-money-confirm, `claim-editor.tsx`: `useLeaveGuard(unsaved, onAsk)` | `const guard = useLeaveGuard(unsaved)`, with `{guard.question}` in place of its leave `ConfirmDialog` and `leaving` state |
 | its *Back to your claims* | `guard.ask(onClose)` |
 | its `router.replace(href)` on a link | gone: the guard goes there itself, by `push`, since there is no entry to replace |
-| its `leave-guard.ts` and test, and `expenses.leaveDialog` | go; `common.unsaved` has the words. `confirm-questions.test.ts` names the old question and must follow |
+| its `leave-guard.ts` and test, and `expenses.leaveDialog` | go; the catalogue's group `unsaved` has the words, and each part of the app that guards a page is sent it (`client-namespaces.ts`). `confirm-questions.test.ts` names the old question and must follow |
 | its `confirm-dialog.tsx` | the same `ConfirmDialog` is in this file, with one line more, so take this file whole |
 | fu-stock-truth, `order-form.tsx`: `guardLeaving()` loaded once `touched` | `useLeaveGuard(touched)` and `{guard.question}`. Its *leave* case goes from `OrderFormAsks`; the *vendor* question stays, since it is another one |
 | its Back button | `askBeforeLeaving(() => router.back())`, not `guard.ask`, which would meet the guard a second time |
-| its `leave-guard.ts` and test | go. The browser's own Back is then asked about too, which it was not |
+| its `leave-guard.ts` and test | go. The question is `LeaveQuestion` in `components/screens/leave-question.tsx`, with its words in the catalogue's group `unsaved`: add `'unsaved'` to `/procurement` in `client-namespaces.ts`, or the question shows no words. The browser's own Back is then asked about too, which it was not |
 
 The guard adds about 1 kB to a page's first load, where fu-stock-truth fetched its own only when needed, so check `/procurement/orders/new` against its budget.
 

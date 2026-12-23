@@ -2078,17 +2078,6 @@
     }
   },
   "common": {
-    "unsaved": {
-      "title": "Leave without saving?",
-      "body": "What you changed here is not saved yet. If you leave now, it is lost.",
-      "keep": "Keep editing",
-      "leave": "Leave"
-    },
-    "list": {
-      "loading": "Loading the list",
-      "notLoaded": "The list is not shown because it did not load.",
-      "tryAgain": "Try again"
-    },
     "loadMore": "Load more",
     "cancel": "Cancel",
     "close": "Close",
@@ -2151,6 +2140,17 @@
       "viewRenamed": "The view is now called {name}.",
       "viewDeleted": "{name} is deleted."
     }
+  },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "body": "What you changed here is not saved yet. If you leave now, it is lost.",
+    "keep": "Keep editing",
+    "leave": "Leave"
+  },
+  "listWait": {
+    "loading": "Loading the list",
+    "notLoaded": "The list is not shown because it did not load.",
+    "tryAgain": "Try again"
   },
   "companies": {
     "title": "Companies",
