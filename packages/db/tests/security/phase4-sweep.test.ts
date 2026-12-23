@@ -643,6 +643,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     },
   },
   'app.job_dispatches(uuid[])': { of: 'F3' },
+  'app.merge_customers(uuid,uuid,uuid,smallint,uuid)': {
+    of: 'D1, the customer merge, which moves projects and papers too',
+    people: true,
+    control: { by: 'owner:executive' },
+  },
   'app.next_document_no(smallint,text,text,text)': {
     of: 'the numbering',
     open: 'the next number of a series, read by whoever issues one in the company',
@@ -778,6 +783,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.status_summary(uuid)': { of: 'J1, the STATUS reply', control: { by: 'system:workers' } },
   'app.subsidy_module_lines(uuid)': { of: 'J4' },
   'app.sync_project_sites(uuid[])': { of: 'F2' },
+  'app.unmerge_customers(uuid)': {
+    of: 'D1, the undoing of a customer merge',
+    people: true,
+    control: { by: 'owner:executive' },
+  },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
     control: {
