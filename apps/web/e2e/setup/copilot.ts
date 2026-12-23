@@ -97,9 +97,13 @@ async function freshLead(caller: Principal, name: string) {
   });
 }
 
-/** Makes each project's lead whose saved call has a recording and a transcript that failed. */
+/**
+ * Makes each project's lead whose saved call has a recording and a transcript that failed. They are
+ * the Lead Converter's: her calls are those transcribed, and the tele-caller's leads list, which is
+ * held to a weight (`leads.spec.ts`), gains none.
+ */
 export async function ensureTranscriptJourneys(callerId: string): Promise<void> {
-  const caller = principalFor('tele_caller_cc', [ENTITY], { id: callerId });
+  const caller = principalFor('tele_caller_lc', [ENTITY], { id: callerId });
   for (const project of PROJECTS) {
     const lead = await freshLead(caller, TRANSCRIPT_LEADS[project]);
     const call = newId();

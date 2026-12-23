@@ -29,7 +29,7 @@ export const COPILOT_JOURNEY = {
 } as const;
 
 /**
- * A lead of the tele-caller, one per project and made afresh on every run, whose saved call has a
+ * A lead of the Lead Converter, one per project and made afresh on every run, whose saved call has a
  * recording and no transcript, since the speech service did not answer (`call-transcript.spec.ts`).
  */
 export const TRANSCRIPT_LEADS: Record<ProjectName, string> = {

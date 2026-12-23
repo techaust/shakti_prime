@@ -1388,7 +1388,7 @@ await suggestFollowUp({
 
 progress('the Caller Co-pilot journey');
 await ensureCopilotJourneys(ids.teleCaller ?? '');
-await ensureTranscriptJourneys(ids.teleCaller ?? '');
+await ensureTranscriptJourneys(ids.converter ?? '');
 
 progress('the WhatsApp Concierge journey');
 await ensureConciergeJourneys(ids.teleCaller ?? '');

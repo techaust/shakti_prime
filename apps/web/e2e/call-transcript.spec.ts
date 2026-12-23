@@ -12,8 +12,8 @@ import {
 // customer's page says why on the call, and the person who reads the call asks for it again. The
 // failure is the seed's (`e2e/setup/copilot.ts`); asking again runs the real command.
 
-test.describe('a failed call transcript, as the tele-caller', () => {
-  test.use(signedInAs('teleCaller'));
+test.describe('a failed call transcript, as the Lead Converter', () => {
+  test.use(signedInAs('converter'));
   // The journey asks again once for its seeded call, so a retry can only fail.
   test.describe.configure({ retries: 0 });
 
