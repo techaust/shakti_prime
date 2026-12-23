@@ -155,7 +155,7 @@ describe('StageBoard', () => {
   });
 
   it('does not ask a dealer lead for a sizing, and tells an empty board how leads arrive', () => {
-    expect(view(board([lead({ segment: 'dealer_wholesale' })]))).not.toContain(
+    expect(view(board([lead({ segment: 'dealer_wholesale', sizeGap: null })]))).not.toContain(
       en.converting.board.notSized,
     );
     expect(view(board([]))).toContain(en.converting.board.empty);

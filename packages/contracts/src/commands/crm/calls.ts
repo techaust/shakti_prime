@@ -10,6 +10,7 @@ import {
 } from '../../crm/enums';
 import { DispositionNextActionSchema } from '../../crm/config';
 import { DispositionDto } from './config';
+import { CallerPresenceSchema } from './handover';
 import { ActivityDto } from '../../dto/customer';
 import { SearchTextSchema } from '../../dto/search';
 import { EntityIdSchema, IdSchema } from '../../ids';
@@ -112,6 +113,13 @@ export const CallQueueReasonSchema = z.enum([
 export type CallQueueReason = z.infer<typeof CallQueueReasonSchema>;
 
 /**
+ * The queue's two views: `now`, the leads to call at once, and `later`, those with a call set for
+ * later today (IST), earliest first.
+ */
+export const CallQueueViewSchema = z.enum(['now', 'later']);
+export type CallQueueView = z.infer<typeof CallQueueViewSchema>;
+
+/**
  * A caller's queue, a page at a time. `callerId` names a member of the team for a team lead (it
  * needs `calls.log` at team scope or wider); left out, the caller's own queue.
  */
@@ -119,6 +127,7 @@ export const ListCallQueueInput = z
   .object({
     entityId: EntityIdSchema.optional(),
     callerId: IdSchema.optional(),
+    view: CallQueueViewSchema.default('now'),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })
@@ -140,7 +149,7 @@ export const CallQueueItemDto = z
     score: z.number().int(),
     createdAt: z.iso.datetime(),
     reason: CallQueueReasonSchema,
-    /** The call task that is due, for `call_due` and `nurture_due`. */
+    /** When the call falls due, for `call_due` and `nurture_due`: later today in the view `later`. */
     dueAt: z.iso.datetime().nullable(),
     /** Unanswered attempts in a row so far. */
     attempts: z.number().int().min(0),
@@ -155,11 +164,41 @@ export const CallQueuePageDto = z
   .object({
     items: z.array(CallQueueItemDto),
     nextCursor: z.string().nullable(),
+    /** How many leads each view holds in all, whatever page or view is read. */
+    counts: z.object({ now: z.number().int().min(0), later: z.number().int().min(0) }).strict(),
     /** The moment the queue was read at; the next page reads as of the same moment. */
     asOf: z.iso.datetime(),
   })
   .strict();
 export type CallQueuePageDto = z.infer<typeof CallQueuePageDto>;
+
+/**
+ * What pressing an outcome does to the lead, worked out for the lead as it stands
+ * (`outcomeEffect()` in the domain, by the rules `calls.call.log` follows):
+ * - `asks_time`: the caller picks when to call back;
+ * - `calls_again`: the next attempt is set for `at`;
+ * - `follow_up_later`: the last attempt is used, so the lead goes to Follow up later, first called
+ *   at `at`; `asks_follow_up_reason` does the same once the caller gives a reason;
+ * - `keeps_follow_up`: a lead already in Follow up later stays there, next called at `at` (null
+ *   when no call of it is left);
+ * - `qualifies`: the lead moves to Qualified; `stays_qualified`: it is there or past it already;
+ * - `closes`: the lead is closed as lost once the caller gives a reason.
+ */
+export const OutcomeEffectSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('asks_time') }).strict(),
+  z.object({ kind: z.literal('calls_again'), at: z.iso.datetime() }).strict(),
+  z.object({ kind: z.literal('follow_up_later'), at: z.iso.datetime().nullable() }).strict(),
+  z.object({ kind: z.literal('asks_follow_up_reason'), at: z.iso.datetime().nullable() }).strict(),
+  z.object({ kind: z.literal('keeps_follow_up'), at: z.iso.datetime().nullable() }).strict(),
+  z.object({ kind: z.literal('qualifies') }).strict(),
+  z.object({ kind: z.literal('stays_qualified') }).strict(),
+  z.object({ kind: z.literal('closes') }).strict(),
+]);
+export type OutcomeEffect = z.infer<typeof OutcomeEffectSchema>;
+
+/** An outcome the caller may press, with what it does to this lead now. */
+export const CallOutcomeDto = DispositionDto.extend({ effect: OutcomeEffectSchema }).strict();
+export type CallOutcomeDto = z.infer<typeof CallOutcomeDto>;
 
 /** The lead open in the workspace. */
 export const LoadCallLeadInput = z.object(LeadRef).strict();
@@ -192,7 +231,7 @@ export const CallLeadDto = z
     canLog: z.boolean(),
     /** What the current stage asks before the lead can move on. */
     exitChecks: z.array(ExitCheckDto),
-    dispositions: z.array(DispositionDto),
+    dispositions: z.array(CallOutcomeDto),
     attempts: z.number().int().min(0),
     maxAttempts: z.number().int().min(1),
     nextCall: z.object({ kind: TaskKindSchema, dueAt: z.iso.datetime() }).strict().nullable(),
@@ -231,8 +270,34 @@ export const TeamQueueDto = z
     due: z.number().int().min(0),
     /** Of those, new leads whose first call is late. */
     late: z.number().int().min(0),
+    /** Since when the oldest of the due calls and the late first calls waits; null with none. */
+    behindSince: z.iso.datetime().nullable(),
     /** Calls the caller logged today (IST). */
     callsToday: z.number().int().min(0),
+    /** The caller's target of calls for a day; null when none is set, or the reader may not see it. */
+    dailyTarget: z.number().min(0).nullable(),
+    /** The caller's own word on whether they take new leads now. */
+    presence: CallerPresenceSchema,
   })
   .strict();
 export type TeamQueueDto = z.infer<typeof TeamQueueDto>;
+
+/** The open leads nobody looks after in one company: how many, and when the oldest came in. */
+export const UnownedLeadsDto = z
+  .object({
+    entityId: EntityIdSchema,
+    leads: z.number().int().min(0),
+    oldestAt: z.iso.datetime().nullable(),
+  })
+  .strict();
+export type UnownedLeadsDto = z.infer<typeof UnownedLeadsDto>;
+
+/** Calling's team as its lead opens it: the leads nobody has, and everybody's queue. */
+export const CallingTeamDto = z
+  .object({
+    asOf: z.iso.datetime(),
+    unowned: z.array(UnownedLeadsDto),
+    people: z.array(TeamQueueDto),
+  })
+  .strict();
+export type CallingTeamDto = z.infer<typeof CallingTeamDto>;

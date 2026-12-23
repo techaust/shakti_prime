@@ -66,10 +66,11 @@ export async function loadCallLead(rawInput: unknown): Promise<ActionResult<Call
     const principal = await signedIn();
     const input = parseInput(LoadCallLeadInput, rawInput);
     const { requestId } = await requestMeta();
+    const now = await testNow();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (context) => loadCallLeadQuery(context, input),
+      (context) => loadCallLeadQuery(context, input, now),
       { name: 'loadCallLead' },
     );
   });

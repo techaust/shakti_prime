@@ -137,6 +137,7 @@ import {
   listTeamQueues,
   loadCallLead,
 } from '../../src/queries/calls/call-queue';
+import { loadCallingTeam, unownedLeads } from '../../src/queries/calls/calling-team';
 import {
   listCustomers,
   listMyTasks,
@@ -717,6 +718,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
+  listCallQueueLater: (ctx) => listCallQueue(ctx, { limit: 20, view: 'later' }, new Date(NOW)),
+  loadCallingTeam: (ctx) =>
+    loadCallingTeam(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
+  unownedLeads: (ctx) => unownedLeads(ctx),
   listQuotesAcross: (ctx) =>
     listQuotesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, QUOTES_AT),
   listQuotes: (ctx) => listQuotes(ctx, { limit: 20 }, QUOTES_AT),

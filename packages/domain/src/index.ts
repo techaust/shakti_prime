@@ -215,6 +215,7 @@ export {
   listTeamQueues,
   loadCallLead,
 } from './queries/calls/call-queue';
+export { loadCallingTeam, unownedLeads } from './queries/calls/calling-team';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
 export { setPrice } from './commands/pricing/set-price';
 export {
