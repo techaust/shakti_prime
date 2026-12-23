@@ -43,6 +43,7 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   'app.call_opt_out(uuid)': REFUSED,
   'app.dial_phone_taken(text)': REFUSED,
   'app.document_intake_masked(uuid,uuid,text,text,text,integer,text)': '40001',
+  'app.hold_visit_reply_project(uuid)': REFUSED,
   'app.ingest_record_questions(uuid,jsonb)': REFUSED,
   // A leave of no company of the caller's; its answers on a real leave are in hr.test.ts.
   'app.leave_sole_approver(uuid)': REFUSED,

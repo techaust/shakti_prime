@@ -17,6 +17,7 @@ import {
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seesOrdersWithoutPrices } from '../../src/queries/sales/orders-without-prices';
 import { recordIsHere } from '../../src/queries/shell/record-place';
 
 // Whether a record is of the request's companies, for the page that says a record belongs to
@@ -83,13 +84,30 @@ describe('recordIsHere', () => {
           );
           return rows.length > 0;
         });
-        expect(await here(there, kind, id), role).toBe(shown);
+        // Whoever sends the goods without reading leads opens every order, without its prices.
+        const opens = shown || (kind === 'order' && seesOrdersWithoutPrices(there));
+        expect(await here(there, kind, id), role).toBe(opens);
         expect(await here(principalFor(role, [1], { id: matrix.ownerId }), kind, id), role).toBe(
           false,
         );
       }
     },
   );
+
+  it('an order: the Inventory Manager finds one of a lead in its company, which no row shows', async () => {
+    const id = await recordIn('order', 2);
+    const manager = (entityIds: readonly number[]) =>
+      principalFor('inventory_manager', entityIds, { id: matrix.ownerId });
+    expect(
+      await asPrincipal(manager([2]), async (ctx) => {
+        const rows = await ctx.tx.execute(sql`select 1 from sales_orders where id = ${id}`);
+        return rows.length;
+      }),
+    ).toBe(0);
+    expect(await here(manager([2]), 'order', id)).toBe(true);
+    expect(await here(manager([1]), 'order', id)).toBe(false);
+    expect(await here(manager([2]), 'order', newId())).toBe(false);
+  });
 
   it.each([
     ['customer', 'accounts'],

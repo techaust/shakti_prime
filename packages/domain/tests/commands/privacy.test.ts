@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import { setPrivacyContact } from '../../src/commands/privacy/contact';
 import {
   duePrivacyExports,
@@ -891,6 +892,184 @@ describe('privacy.request.erase', () => {
       shared: `Shared person ${tag}`,
       links: [second],
     });
+  });
+
+  const join = (kept: string, merged: string) =>
+    run(exec, mergeCustomers, { entityId: 1, keptAccountId: kept, mergedAccountId: merged });
+  const accountsOf = (ids: string[]) =>
+    asMigrator(
+      (m) => m<{ name: string; gstin: string | null; anonymised: boolean }[]>`
+        select a.name, a.gstin, a.anonymised_at is not null as anonymised
+          from accounts a where a.id = any (${ids}::uuid[])
+         order by array_position(${ids}::uuid[], a.id)`,
+    );
+  const GONE = { name: '', gstin: null, anonymised: true };
+  const KEPT = { name: `Erase farm ${tag}`, gstin: GSTIN, anonymised: false };
+
+  it('erases with a customer everyone joined into it, one through another, and no one else', async () => {
+    const [asks, second, third, other] = [
+      await customer(),
+      await customer(),
+      await customer(),
+      await customer(),
+    ];
+    // Each customer's own trail and the import that made it hold its name.
+    const job = newId();
+    const fileId = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+          values (${fileId}, 1, 'import', 'local', ${`1/import/${fileId}.csv`}, 'leads.csv', 'text/csv', 10,
+                  ${'d'.repeat(64)}, 'ready', ${exec.id})`;
+        await tx`insert into import_jobs (id, entity_id, kind, file_id, format, columns_json, created_by)
+          values (${job}, 1, 'accounts', ${fileId}, 'csv', '[]'::jsonb, ${exec.id})`;
+        for (const [n, c] of [second, third, other].entries()) {
+          await tx`insert into import_rows (job_id, entity_id, row_no, raw_json, state, created_type, created_id, created_by)
+            values (${job}, 1, ${n + 1}, ${tx.json({ name: 'Erase farm' })}, 'committed', 'account', ${c.account},
+                    ${exec.id})`;
+          await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
+                     aggregate_type, aggregate_id, outcome, input_json)
+            values (${newId()}, 1, ${exec.id}, 'user', 'test.erase_joined', 'customer', ${c.account}, 'ok',
+                    ${tx.json({ accountId: c.account, name: 'Erase farm' })})`;
+        }
+      }),
+    );
+    await join(second.account, third.account);
+    await join(asks.account, second.account);
+    // The three people are now of one customer, so the case names one of its leads, not a person.
+    const requestId = await inHand({ kind: 'lead', id: asks.lead });
+    const done = await run<{ erasure: { erased: Record<string, number> } }>(
+      exec,
+      erasePrivacyRequest,
+      { entityId: 1, requestId, confirm: true },
+    );
+    expect(done.erasure.erased).toMatchObject({ customers: 3, people: 3, phones: 3, leads: 3 });
+    expect(await accountsOf([asks.account, second.account, third.account, other.account])).toEqual([
+      GONE,
+      GONE,
+      GONE,
+      KEPT,
+    ]);
+    const imported = await asMigrator(
+      (m) => m<{ raw: unknown }[]>`
+        select raw_json as raw from import_rows where job_id = ${job} order by row_no`,
+    );
+    expect(imported.map((r) => r.raw)).toEqual([{}, {}, { name: 'Erase farm' }]);
+    const trail = await asMigrator(
+      (m) => m<{ id: string; named: boolean }[]>`
+        select aggregate_id as id, input_json::text like '%Erase farm%' as named from audit_logs
+         where command = 'test.erase_joined' and input_json ->> 'accountId' = aggregate_id
+           and aggregate_id = any (${[second.account, third.account, other.account]})`,
+    );
+    expect(Object.fromEntries(trail.map((r) => [r.id, r.named]))).toEqual({
+      [second.account]: false,
+      [third.account]: false,
+      [other.account]: true,
+    });
+  });
+
+  it('leaves a customer whose join was undone, and no join of an erased customer is undone', async () => {
+    const [asks, back, stays] = [await customer(), await customer(), await customer()];
+    const undone = await join(asks.account, back.account);
+    await run(exec, unmergeCustomers, { entityId: 1, mergeId: undone.id });
+    const live = await join(asks.account, stays.account);
+    const requestId = await inHand({ kind: 'lead', id: asks.lead });
+    await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    expect(await accountsOf([asks.account, back.account, stays.account])).toEqual([
+      GONE,
+      KEPT,
+      GONE,
+    ]);
+    expect(
+      await failure(run(exec, unmergeCustomers, { entityId: 1, mergeId: live.id })),
+    ).toMatchObject({ code: 'conflict', reason: 'merge_undo_erased' });
+  });
+
+  it('keeps the name of a joined customer only for a tax record that was its own', async () => {
+    const [asks, claimed, plain] = [await customer(), await customer(), await customer()];
+    const claim = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by)
+        values (${claim}, 1, ${`PV${tag}/${claim.slice(-6)}`}, ${claimed.account}, 'No water flow', 'raised', ${exec.id})`,
+    );
+    await join(asks.account, claimed.account);
+    await join(asks.account, plain.account);
+    const requestId = await inHand({ kind: 'lead', id: asks.lead });
+    const done = await run<{ erasure: { kept: { record: string; count: number }[] } }>(
+      exec,
+      erasePrivacyRequest,
+      { entityId: 1, requestId, confirm: true },
+    );
+    // The claim was the claimed one's, whichever merge moved it since: the law keeps that name and
+    // no other. The customer that asked goes on holding the claim, with no name of its own.
+    const [asked, ...others] = await accountsOf([asks.account, claimed.account, plain.account]);
+    expect(asked).toMatchObject({ name: '', gstin: null });
+    expect(others).toEqual([KEPT, GONE]);
+    expect(done.erasure.kept.find((k) => k.record === 'customer')?.count).toBe(1);
+  });
+
+  it('erases one person of a joined customer with others, with the rows that made the customer joined into it', async () => {
+    const [stays, theirs] = [await customer(), await customer()];
+    const job = newId();
+    const fileId = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+          values (${fileId}, 1, 'import', 'local', ${`1/import/${fileId}.csv`}, 'leads.csv', 'text/csv', 10,
+                  ${'d'.repeat(64)}, 'ready', ${exec.id})`;
+        await tx`insert into import_jobs (id, entity_id, kind, file_id, format, columns_json, created_by)
+          values (${job}, 1, 'accounts', ${fileId}, 'csv', '[]'::jsonb, ${exec.id})`;
+        await tx`insert into import_rows (job_id, entity_id, row_no, raw_json, state, created_type, created_id, created_by)
+          values (${job}, 1, 1, ${tx.json({ person: `Erase person ${tag}` })}, 'committed', 'account',
+                  ${theirs.account}, ${exec.id})`;
+      }),
+    );
+    await join(stays.account, theirs.account);
+    const requestId = await inHand({ kind: 'contact', id: theirs.person });
+    await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    const [imported] = await asMigrator(
+      (m) => m<{ raw: unknown }[]>`select raw_json as raw from import_rows where job_id = ${job}`,
+    );
+    expect(imported?.raw).toEqual({});
+    // The customer has another person, so it is kept; the one joined into it had only this one.
+    expect(await accountsOf([stays.account, theirs.account])).toEqual([KEPT, GONE]);
+  });
+
+  it('waits for a join of the customer it erases, and erases what it brought', async () => {
+    const [asks, late] = [await customer(), await customer()];
+    const requestId = await inHand({ kind: 'lead', id: asks.lead });
+    let joined!: () => void;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (joined = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const joining = asPrincipal(exec, async (context) => {
+      await runCommand(
+        mergeCustomers,
+        { context, audit, outbox },
+        { entityId: 1, keptAccountId: asks.account, mergedAccountId: late.account },
+      );
+      joined();
+      await released;
+    });
+    await Promise.race([held, joining]);
+    const erasing = run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
+    erasing.catch(() => undefined);
+    const deadline = Date.now() + 10_000;
+    await asMigrator(async (m) => {
+      for (;;) {
+        const [row] = await m<{ n: number }[]>`
+          select count(*)::int as n from pg_stat_activity
+           where wait_event_type = 'Lock' and query like '%erase_privacy_subject%'`;
+        if ((row?.n ?? 0) > 0 || Date.now() > deadline) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    });
+    release();
+    await joining;
+    await erasing;
+    expect(await accountsOf([asks.account, late.account])).toEqual([GONE, GONE]);
   });
 
   it('erases only an erasure request in hand', async () => {

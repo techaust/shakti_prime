@@ -1,6 +1,11 @@
-import type { ImplementedImportKind, PermissionKey, Scope } from '@shakti/contracts';
+import type {
+  ImplementedImportKind,
+  PermissionGrant,
+  PermissionKey,
+  Scope,
+} from '@shakti/contracts';
 import type { Route } from 'next';
-import { navRequires } from '../nav';
+import { navAnyOf, navRequires } from '../nav';
 
 /**
  * Where the records a finished import added are seen (visual audit P29), with the menu screen whose
@@ -33,7 +38,9 @@ export function addedScreen(
 ): Route | undefined {
   const added = ADDED[kind];
   if (added === undefined) return undefined;
-  return navRequires(added.screen).every((grant) => can(grant.key, grant.scope))
+  const holds = (grant: PermissionGrant) => can(grant.key, grant.scope);
+  const choice = navAnyOf(added.screen);
+  return navRequires(added.screen).every(holds) && (choice.length === 0 || choice.some(holds))
     ? added.href(entityId)
     : undefined;
 }

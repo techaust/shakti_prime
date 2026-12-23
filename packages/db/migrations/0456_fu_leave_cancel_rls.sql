@@ -511,6 +511,9 @@ create or replace function app.privacy_export_records(p_entity smallint, p_reque
 declare
   r public.privacy_requests%rowtype;
   v_accounts uuid[];
+  v_people uuid[];
+  -- The customers whose own record the copy lists: v_accounts with the joined ones that were theirs.
+  v_records uuid[];
   v_contacts uuid[];
   v_phones uuid[];
   v_leads uuid[];
@@ -602,11 +605,12 @@ begin
     v_accounts := array(select o.account_id from public.opportunities o
                          where o.id = r.opportunity_id and o.entity_id = p_entity);
     v_leads := array[r.opportunity_id];
-    -- The customer's person, when it has only one.
-    v_contacts := array(select ac.contact_id from public.account_contacts ac
-                         where ac.account_id = any (v_accounts)
-                           and (select pg_catalog.count(*) from public.account_contacts x
-                                 where x.account_id = ac.account_id) = 1);
+    -- The customer's person, when it has only one, by one record or several (app.same_person()).
+    v_people := array(select ac.contact_id from public.account_contacts ac
+                       where ac.account_id = any (v_accounts) order by 1);
+    v_contacts := case when v_people <@ app.same_person(v_people[1], p_entity)
+                       then v_people else '{}'::uuid[] end;
+    v_records := v_accounts || app.joined_customers_of_person(v_accounts, v_contacts);
     v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v_contacts));
     v_sites := array(select o.site_id from public.opportunities o
                       where o.id = r.opportunity_id and o.site_id is not null);
@@ -616,16 +620,22 @@ begin
                           and (th.contact_phone_id is null or th.contact_phone_id = any (v_phones)));
     v_customer_wide := false;
   else
-    v_contacts := array[r.contact_id];
-    v_phones := array(select p.id from public.contact_phones p where p.contact_id = r.contact_id);
+    v_contacts := app.same_person(r.contact_id, p_entity);
+    v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v_contacts));
     -- The customers of the company the person is the only person of.
-    v_accounts := array(select ac.account_id from public.account_contacts ac
+    v_accounts := array(select distinct ac.account_id from public.account_contacts ac
                           join public.account_entities ae
                             on ae.account_id = ac.account_id and ae.entity_id = p_entity
-                         where ac.contact_id = r.contact_id
+                         where ac.contact_id = any (v_contacts)
                            and not exists (select 1 from public.account_contacts x
                                             where x.account_id = ac.account_id
-                                              and x.contact_id <> r.contact_id));
+                                              and not (x.contact_id = any (v_contacts))));
+    -- With them the customers that were the person's own before they were joined, into one of these
+    -- or into a customer with other people; never one that was someone else's, kept for tax with
+    -- its name when that person was erased.
+    v_people := array(select distinct ac.account_id from public.account_contacts ac
+                       where ac.contact_id = any (v_contacts));
+    v_records := v_accounts || app.joined_customers_of_person(v_people, v_contacts);
     v_leads := array(select o.id from public.opportunities o
                       where o.entity_id = p_entity and o.account_id = any (v_accounts));
     v_sites := array(select s.id from public.customer_sites s where s.account_id = any (v_accounts));
@@ -634,6 +644,16 @@ begin
                           and (th.contact_phone_id = any (v_phones) or th.account_id = any (v_accounts)));
     v_customer_wide := true;
   end if;
+  -- A customer joined into another is listed only when it dealt with this company itself.
+  v_records := array(
+    select distinct a from pg_catalog.unnest(v_records) a
+     where a = any (v_accounts)
+        or exists (select 1 from public.account_entities ae
+                    where ae.account_id = a and ae.entity_id = p_entity)
+        or exists (select 1 from public.customer_merges cm
+                     join public.account_entities ae
+                       on ae.id = any (app.merge_moved_ids(cm.moved_json, 'relationships'))
+                    where cm.merged_account_id = a and cm.undone_at is null and ae.entity_id = p_entity));
   v_orders := array(select so.id from public.sales_orders so
                      where so.entity_id = p_entity and so.opportunity_id = any (v_leads));
   v_projects := array(select pj.id from public.projects pj
@@ -661,7 +681,7 @@ begin
     'customers', (select coalesce(jsonb_agg(jsonb_build_object(
                     'name', a.name, 'type', a.type, 'gstin', a.gstin, 'addedAt', a.created_at)
                     order by a.created_at, a.id), '[]'::jsonb)
-                    from public.accounts a where a.id = any (v_accounts)),
+                    from public.accounts a where a.id = any (v_records) and a.name <> ''),
     'sites', (select coalesce(jsonb_agg(jsonb_build_object(
                 'type', s.type, 'address', s.address, 'village', s.village, 'tehsil', s.tehsil,
                 'district', s.district, 'stateCode', s.state_code, 'pin', s.pin,

@@ -874,6 +874,8 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.payment_reminder_step(date,date,smallint[])': { slice: 'FN3', kind: 'helper', pools: APP },
   'app.payment_reminders_append_only()': { slice: 'FN3', kind: 'trigger', public: TRIGGER_ONLY },
+  // TC3's payments, whose guard lets a customer merge change the customer alone.
+  'app.payments_append_only()': { slice: 'TC3', kind: 'trigger' },
   // ---- FN4 -----------------------------------------------------------------------------------
   'app.stock_valuation_check_follows(smallint,date,integer,numeric)': {
     slice: 'FN4',

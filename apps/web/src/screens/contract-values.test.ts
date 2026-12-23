@@ -1,4 +1,5 @@
 import {
+  HIDDEN_AMOUNT,
   // DP1 privacy rights
   PRIVACY_ERASED_RECORDS as CONTRACT_PRIVACY_ERASED_RECORDS,
   PRIVACY_EXPORT_SECTIONS as CONTRACT_PRIVACY_EXPORT_SECTIONS,
@@ -318,6 +319,7 @@ import {
   CLICK_TO_DIAL_FLAG,
   WHATSAPP_MESSAGE_KINDS,
   WHATSAPP_BUTTON_KINDS,
+  HIDDEN_AMOUNT_MARK,
   WHATSAPP_MESSAGE_STATUSES,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_HEADERS,
@@ -653,6 +655,7 @@ describe('the contract values copied for the browser', () => {
     expect(WHATSAPP_TEMPLATE_STATUSES).toEqual(WhatsAppTemplateStatusSchema.options);
     expect(WHATSAPP_TEMPLATE_HEADERS).toEqual(WhatsAppTemplateHeaderSchema.options);
     expect(WHATSAPP_BUTTON_KINDS).toEqual(WhatsAppTemplateButtonSchema.shape.kind.options);
+    expect(HIDDEN_AMOUNT_MARK).toBe(HIDDEN_AMOUNT);
     expect(WHATSAPP_TEMPLATE_PURPOSES).toEqual(WhatsAppTemplatePurposeSchema.options);
     expect(WHATSAPP_MILESTONES).toEqual(WhatsAppMilestoneSchema.options);
     expect(Object.keys(WHATSAPP_LIVE_MILESTONE_VALUES)).toEqual([...WHATSAPP_LIVE_MILESTONES]);
