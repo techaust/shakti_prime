@@ -217,3 +217,10 @@ Specs `orchestrator`, `projects`, `subsidy`, `schedule`, `visits`, `project-visi
 - Skills: none loaded with the Skill tool (the brief names none).
 
 ## Review
+
+### 23-12-2026, seat 8 (lane 713), of `6752770ac`
+**In progress:** the full security suite is still running; the verdict is written once it ends.
+
+| # | Severity | Where | What is wrong | How it fails | Fix | Mark |
+|---|---|---|---|---|---|---|
+| 1 | Medium (one line, fix it before the merge) | `apps/web/help/projects-subsidy.md:15` | The in-app help of Subsidy approvals still says of Cancel project: "Its booked visits stay until you cancel them on Visit schedule." | A Project Manager reads the help, cancels the project expecting the visits to stay (or goes to the schedule to cancel them one by one), and the engineers have already been told. The question they answer says the opposite of its own help. | "Its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told." | Confirmed |
