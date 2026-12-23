@@ -5,6 +5,7 @@ import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
 // H4: the Inventory Manager's section, the Inventory home's figures.
 export const HOME_SECTIONS = [
   'caller',
+  'converter',
   'lead',
   'manager',
   'accounts',
@@ -15,7 +16,7 @@ export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 const SECTION_OF_ROLE: Partial<Record<StaffRoleKey, HomeSection>> = {
   tele_caller_cc: 'caller',
-  tele_caller_lc: 'caller',
+  tele_caller_lc: 'converter',
   sales_team_lead: 'lead',
   general_manager: 'manager',
   accounts: 'accounts',
@@ -23,6 +24,30 @@ const SECTION_OF_ROLE: Partial<Record<StaffRoleKey, HomeSection>> = {
   // H4
   inventory_manager: 'inventory',
 };
+
+/**
+ * The sections whose home opens on the person's day (docs/runs/phase7/vs-home.md, Part A). The
+ * other roles keep their figures and the menu's cards until Part B (`vs-home-work`) gives them one.
+ */
+export const DAY_SECTIONS = ['caller', 'converter', 'lead', 'manager', 'executive'] as const;
+export type DaySection = (typeof DAY_SECTIONS)[number];
+
+export function daySections(sections: readonly HomeSection[]): DaySection[] {
+  return DAY_SECTIONS.filter((section) => sections.includes(section));
+}
+
+/** The views of the General Manager's and the Executive's home: their day, figures and stock. */
+export type HomeView = 'day' | 'figures' | 'inventory';
+
+/** The view the address asks for, the day where the person has no such view. */
+export function dayView(
+  raw: string | string[] | undefined,
+  has: { figures: boolean; inventory: boolean },
+): HomeView {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === 'figures' && has.figures) return 'figures';
+  return value === 'inventory' && has.inventory ? 'inventory' : 'day';
+}
 
 /**
  * The sections of the home page for the roles a person holds in the companies being viewed, in the

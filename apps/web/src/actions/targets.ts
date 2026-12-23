@@ -67,7 +67,7 @@ export async function targetsScreen(rawInput: unknown): Promise<ActionResult<Tar
  */
 export async function myProgress(): Promise<ActionResult<MyProgressDto[]>> {
   return toResult('myProgress', async () => {
-    const entityIds = await sessionSectionEntities('caller');
+    const entityIds = await sessionSectionEntities('caller', 'converter');
     const { requestId } = await requestMeta();
     const parts = await Promise.all(
       entityIds.map(async (entityId) => {
