@@ -155,9 +155,10 @@ describe('the import walk itself', () => {
 });
 
 describe('the first load of every signed-in page', () => {
-  it('does not hold the menu table: the server draws the menu (nav.ts)', () => {
+  it('holds neither table of the menu: the server draws it (nav.ts, menu.ts)', () => {
     const shell = firstLoad(SHELL);
     expect(shell).not.toContain('apps/web/src/nav.ts');
+    expect(shell).not.toContain('apps/web/src/menu.ts');
     expect(shell).not.toContain('apps/web/src/help/registry.ts');
     // The bell loads beside every page, so the table must not hide in its code either.
     const bell = firstLoad([join(src, 'components', 'notifications', 'notification-bell.tsx')]);

@@ -1217,7 +1217,54 @@
     "helpForScreen": "Help for this screen",
     "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
     "partRetry": "Try again",
-    "partClose": "Close"
+    "partClose": "Close",
+    "menu": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "pricesAndItems": "Prices and items",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "returnsAndLeftovers": "Returns and leftovers",
+      "stockCounts": "Stock counts",
+      "warrantyClaims": "Warranty claims",
+      "purchaseOrders": "Purchase orders",
+      "vendors": "Vendors",
+      "projects": "Projects",
+      "visitSchedule": "Visit schedule",
+      "papersAndApprovals": "Papers and approvals",
+      "paymentsDue": "Payments due",
+      "dealerCredit": "Dealer credit",
+      "expenseClaims": "Expense claims",
+      "tallyWork": "Tally work",
+      "jobCosts": "Job costs",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave to decide",
+      "staff": "Staff",
+      "incentives": "Incentives",
+      "salarySheets": "Salary sheets",
+      "ask": "Ask",
+      "files": "Files",
+      "playbook": "Playbook",
+      "reports": "Reports",
+      "settings": "Settings",
+      "myWork": "My work"
+    },
+    "menuAreas": {
+      "sales": "Sales",
+      "stock": "Stock",
+      "buying": "Buying",
+      "projects": "Projects",
+      "money": "Money",
+      "people": "People",
+      "knowledge": "Knowledge"
+    }
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -14430,5 +14477,102 @@
     "download": "Download file",
     "fileName": "{report} {date}.csv",
     "downloaded": "The file is saved in your downloads."
+  },
+  "settingsList": {
+    "title": "Settings",
+    "groups": {
+      "company": "Company",
+      "sales": "Sales",
+      "projects": "Projects",
+      "people": "People",
+      "safety": "Safety",
+      "connections": "Connections"
+    },
+    "lines": {
+      "companies": {
+        "name": "Companies",
+        "about": "Each company's details, logo, letterhead and bank account"
+      },
+      "pricesAndTax": {
+        "name": "Prices and tax",
+        "about": "GST rates and the split for solar"
+      },
+      "messageTemplates": {
+        "name": "Message templates",
+        "about": "What customers get on WhatsApp, and when"
+      },
+      "paymentTerms": {
+        "name": "Payment terms",
+        "about": "The parts an order is paid in"
+      },
+      "lenders": {
+        "name": "Lenders",
+        "about": "Banks and finance companies for customers' loans"
+      },
+      "pipelinesAndStages": {
+        "name": "Pipelines and stages",
+        "about": "The stages a lead goes through, call results and lead scores"
+      },
+      "leadSources": {
+        "name": "Lead sources",
+        "about": "Lead forms and websites that send leads here"
+      },
+      "projectSteps": {
+        "name": "Project steps",
+        "about": "The steps of a new project"
+      },
+      "checklists": {
+        "name": "Checklists",
+        "about": "What is checked at each step"
+      },
+      "papersToCollect": {
+        "name": "Papers to collect",
+        "about": "What a step cannot finish without"
+      },
+      "teamMembers": {
+        "name": "Team members",
+        "about": "Who can sign in, and in which company"
+      },
+      "roles": {
+        "name": "Roles",
+        "about": "What each role can see and do"
+      },
+      "shiftsLeaveAndHolidays": {
+        "name": "Shifts, leave and holidays",
+        "about": "Working hours, kinds of leave and days off"
+      },
+      "offices": {
+        "name": "Offices",
+        "about": "Where people check in"
+      },
+      "incentiveRules": {
+        "name": "Incentive rules",
+        "about": "What each role earns against its target"
+      },
+      "privacyCases": {
+        "name": "Privacy cases",
+        "about": "What customers ask about their own records"
+      },
+      "activityLog": {
+        "name": "Activity log",
+        "about": "Who changed what, and when"
+      },
+      "isEverythingWorking": {
+        "name": "Is everything working?",
+        "about": "WhatsApp, calls, lead forms and Tally"
+      },
+      "tally": {
+        "name": "Tally",
+        "about": "The office computers that read Tally"
+      },
+      "bringInAFile": {
+        "name": "Bring in a file",
+        "about": "Leads, customers, vendors, items and stock from a file"
+      },
+      "assistants": {
+        "name": "Assistants",
+        "about": "What each assistant may do, and its cost"
+      }
+    }
   }
 }

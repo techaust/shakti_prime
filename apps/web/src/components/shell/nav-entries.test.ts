@@ -130,16 +130,18 @@ describe('the menu stays out of the browser', () => {
       if (statSync(path).isDirectory()) return files(path);
       return /\.tsx?$/.test(name) && !name.includes('.test.') ? [path] : [];
     });
-  // The table (`nav.ts`), the filter that reads it (`menu-access.ts`), and the server modules
-  // built on it (`nav-entries.ts`, `menu-icons.ts`), by a relative path or the `@/` alias.
+  // The tables (`nav.ts`, `menu.ts`), the filter that reads them (`menu-access.ts`), and the server
+  // modules built on it (`nav-entries.ts`, `menu-icons.ts`), by a relative path or the `@/` alias.
   const navImport =
-    /^import\s+(?!type\s)[^;]*from '(?:@\/|(?:\.\.?\/)+)(?:[\w-]+\/)*(?:nav|menu-access|nav-entries|menu-icons)';/m;
+    /^import\s+(?!type\s)[^;]*from '(?:@\/|(?:\.\.?\/)+)(?:[\w-]+\/)*(?:nav|menu|menu-access|nav-entries|menu-icons)';/m;
 
   it('finds a client import of the table and of every server module built on it', () => {
     for (const path of [
       '../../nav',
       '../nav',
       '@/nav',
+      '../../menu',
+      '@/menu',
       '../../screens/menu-access',
       '@/screens/menu-access',
       './nav-entries',
@@ -148,7 +150,14 @@ describe('the menu stays out of the browser', () => {
     ]) {
       expect(navImport.test(`import { x } from '${path}';`), path).toBe(true);
     }
-    for (const path of ['./nav-entry', './menu-icon', '../../screens/navigation', 'lucide-react']) {
+    for (const path of [
+      './nav-entry',
+      './staff-menu',
+      './menu-icon',
+      './phone-menu',
+      '../../screens/navigation',
+      'lucide-react',
+    ]) {
       expect(navImport.test(`import { x } from '${path}';`), path).toBe(false);
     }
     expect(navImport.test(`import type { NavGroup } from '../../nav';`)).toBe(false);
@@ -184,5 +193,6 @@ describe('the menu stays out of the browser', () => {
     follow(join(src, 'components', 'shell', 'app-shell.tsx'), '');
     expect(reached.size).toBeGreaterThan(8);
     expect(reached.get(join(src, 'nav.ts'))).toBeUndefined();
+    expect(reached.get(join(src, 'menu.ts'))).toBeUndefined();
   });
 });
