@@ -163,7 +163,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 
 **Security, point by point.** `verifyTurnstile()`, `create-auth.ts`, the limits, the lock and the links have no change in code or test. The changes to `actions/auth.ts` are three: `beginTwoFactor()` also answers with the app's link; its square is drawn larger; and a sign-in with a screen to come back to goes by way of `/two-factor`, which sends everyone who is done straight on, so that the set-up no longer drops that screen. `safeReturnPath()` still reads `returnTo` on every page, and the suite has a case for another site. The email typed on the forgotten-password page stays in the page's memory; the answer, the wait and the words are the same for every address, the first time and again.
 
-**The pages, seen beside the drawing** (production build and dev server; computer, phone, tablet, 320 px, text at twice its size, light, dark, the system's high-contrast colours, no signal, keyboard; the landing page and the notice also with scripts off; the notice and the codes on paper). Scores are mine, against the ten points of the checklist.
+**The pages, seen beside the drawing** (production build and dev server; computer, phone, tablet, 320 px, text at twice its size, light, dark, the system's high-contrast colours, keyboard; sign in with no signal; the landing page and the notice with scripts off; the notice and the codes on paper). Scores are mine, against the ten points of the checklist.
 
 | Page | Differs from the drawing, and why | Score, and what keeps it from 10 |
 |---|---|---|
@@ -191,7 +191,7 @@ The base is `main` with `vs-kit`, fu-page-weight and fu-papers in it. Points 1, 
 **For the lead**
 - `(bos)/layout.tsx` (the shell's) sends a person whose set-up is due to `/two-factor` with no `returnTo`; adding it there would keep the screen for a session that is already open.
 - The kit could take a mail icon.
-- `docs/runs/phase7/vs-kit.md` is an orphan to `check-doc-links.py` on `main` already.
+- `docs/runs/phase7/vs-kit.md` was an orphan to `check-doc-links.py` on the `main` this branch took, until this report named it.
 - The stand-in for the robot check cannot prove the vendor's `interaction-only` look; DEPLOY step 7 asks for it on the real widget.
 - **Pictures for the prep lane,** in three looks each. Remake: `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password`, `set-password-expired`, `two-factor-enrol`, `two-factor-scan`, `two-factor-verify`, `privacy-notice`. New: `forgot-password-sent`, `set-password-differ`, `set-password-saved`, `two-factor-codes`, `two-factor-backup`. They will be in `apps/web/e2e/__screenshots__`.
 - `tools/copy-lint/copy-lint.config.json` has five new button keys; no checks file of the `checks-ok` list was changed.
