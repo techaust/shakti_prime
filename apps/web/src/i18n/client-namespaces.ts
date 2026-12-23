@@ -137,7 +137,7 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'design', 'leadBoard'],
+  '/design': ['common', 'design', 'formPage', 'leadBoard', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],

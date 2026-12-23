@@ -2266,6 +2266,32 @@
       "swapNo": "Keep the item",
       "swapItem": "The new item",
       "swapMissing": "Choose an item from the list."
+    },
+    "viewForm": "A form",
+    "form": {
+      "title": "Opening hours of a hub",
+      "intro": "A form that is saved as a whole. Nothing you change here is kept.",
+      "state": "Open today",
+      "back": "Shared parts",
+      "name": "Name of the hub",
+      "phone": "Phone number of the hub",
+      "nameStart": "Central hub",
+      "days": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      },
+      "opens": "Opens at",
+      "breakFrom": "Break from",
+      "breakUntil": "Break until",
+      "closes": "Closes at",
+      "cancel": "Undo changes",
+      "save": "Save changes",
+      "saved": "Your changes are saved until you leave this page."
     }
   },
   "errorPage": {
@@ -15363,5 +15389,8 @@
         "about": "What each assistant may do, and its cost"
       }
     }
+  },
+  "formPage": {
+    "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
   }
 }
