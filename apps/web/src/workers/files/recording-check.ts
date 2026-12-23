@@ -27,7 +27,7 @@ const CHECKS: Record<WhatsAppRecordingType, (bytes: Uint8Array) => Uint8Array | 
   'audio/mp4': (b) => isoMedia(b, (m) => m.tracks.has('soun') && !m.tracks.has('vide')),
   'video/mp4': (b) => isoMedia(b, (m) => m.tracks.has('vide') && m.brands[0] !== 'qt  '),
   'video/3gpp': (b) =>
-    isoMedia(b, (m) => m.tracks.has('vide') && m.brands.some((brand) => /^3g/.test(brand))),
+    isoMedia(b, (m) => m.tracks.has('vide') && m.brands.some((brand) => brand.startsWith('3g'))),
 };
 
 export function checkCustomerRecording(

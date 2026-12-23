@@ -4,7 +4,7 @@
  */
 const bytes = (...parts: (string | readonly number[] | Uint8Array)[]): Uint8Array =>
   Uint8Array.from(
-    parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : [...p])),
+    parts.flatMap((p) => (typeof p === 'string' ? [...Buffer.from(p, 'latin1')] : [...p])),
   );
 const u32 = (n: number): number[] => [24, 16, 8, 0].map((shift) => (n >>> shift) & 0xff);
 
