@@ -651,7 +651,10 @@ describe('click-to-dial turned off for a company', () => {
 
   it('follows the group’s switch in a company with none of its own', async () => {
     try {
-      await turn(exec, null, false);
+      // The group's row serves every company, so only a request for all of them writes it.
+      expect(await failure(turn(exec, null, false))).toMatchObject({ code: 'forbidden' });
+      expect(await offered(caller)).toMatchObject({ available: true, switchedOff: false });
+      await turn({ ...exec, entityIds: [1, 2, 3, 4] }, null, false);
       expect(await offered(caller)).toMatchObject({ available: false, switchedOff: true });
       await turn(exec, ENTITY, true);
       expect(await offered(caller)).toMatchObject({ available: true, switchedOff: false });
