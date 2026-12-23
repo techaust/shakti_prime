@@ -9,7 +9,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
-import { creditStanding } from '../../sales/credit-check';
+import { creditStanding, type CreditStanding } from '../../sales/credit-check';
 import {
   afterCursor,
   keysetOrder,
@@ -202,4 +202,71 @@ export async function dealerCreditHistory(
     terms: terms.map((row) => ({ ...row, enteredAt: row.enteredAt.toISOString() })),
     outstanding: outstanding.map((row) => ({ ...row, enteredAt: row.enteredAt.toISOString() })),
   });
+}
+
+/** Which dealers to judge: those of the companies, one of them, or those whose name holds `name`. */
+export interface DealerScope {
+  entityIds: readonly number[];
+  accountId?: string | undefined;
+  /** A `containsPattern()` of the dealer's name. */
+  name?: string | undefined;
+}
+
+/** A dealer in one company with its credit position and where it stands against its terms. */
+export interface JudgedDealer {
+  entityId: number;
+  accountId: string;
+  name: string;
+  creditLimit: string | null;
+  creditDays: number | null;
+  /** Null when no figure was ever entered or read from Tally. */
+  outstanding: string | null;
+  asOf: string | null;
+  confirmedUnpaid: string;
+  oldestUnpaidInvoiceDate: string | null;
+  oldestUnpaidInvoiceNo: string | null;
+  standing: CreditStanding;
+}
+
+/**
+ * Each live dealer's credit position in each company (`app.dealer_credit_position()`), unexecuted
+ * so that the plan can be read (`tests/spike/orders-explain.ts`, `targets-explain.ts`).
+ */
+export function dealerPositionsSql({ entityIds, accountId, name }: DealerScope) {
+  return sql`
+    select e.id as "entityId", a.id as "accountId", a.name,
+           p.credit_limit::numeric(14, 2)::text as "creditLimit", p.credit_days as "creditDays",
+           case when p.as_of is null then null else p.outstanding::numeric(14, 2)::text end
+             as "outstanding",
+           p.as_of::text as "asOf",
+           p.confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid",
+           p.oldest_unpaid_invoice_date::text as "oldestUnpaidInvoiceDate",
+           p.oldest_unpaid_invoice_no as "oldestUnpaidInvoiceNo"
+      from unnest(${`{${entityIds.join(',')}}`}::int[]) as e(id)
+      join account_entities ae on ae.entity_id = e.id
+      join accounts a on a.id = ae.account_id
+      cross join lateral app.dealer_credit_position(e.id::smallint, a.id, null) p
+     where a.type = 'dealer' and a.archived_at is null
+       ${accountId === undefined ? sql`` : sql`and a.id = ${accountId}::uuid`}
+       ${name === undefined ? sql`` : sql`and a.name ilike ${name}`}`;
+}
+
+/**
+ * The dealers of the scope, each read by `creditStanding()`, the one place the exposure and the
+ * overdue test are worked out (ARCH-5): Accounts' home and `/dealer-credit` both read them here, so
+ * they count alike and as the confirmation judges. The caller checks who asks.
+ */
+export async function judgedDealers(
+  ctx: Pick<RequestContext, 'tx'>,
+  scope: DealerScope,
+  now: Date,
+): Promise<JudgedDealer[]> {
+  const rows = (await ctx.tx.execute(dealerPositionsSql(scope))) as unknown as Omit<
+    JudgedDealer,
+    'standing'
+  >[];
+  return rows.map((row) => ({
+    ...row,
+    standing: creditStanding({ ...row, outstanding: row.outstanding ?? '0.00' }, '0.00', now),
+  }));
 }

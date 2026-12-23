@@ -710,6 +710,7 @@ export {
   dealerCreditQuery,
   listDealerCredit,
 } from './queries/sales/dealer-credit';
+export { listDealerStandings, readDealerStanding } from './queries/sales/dealer-standings';
 export { listPriceTierOptions } from './queries/pricing/price-tiers';
 export { loadQuoteForPrint } from './queries/sales/quote-print';
 export type { QuoteForPrint } from './queries/sales/quote-print';

@@ -31,9 +31,9 @@ import { shareOf } from '../../ai/shares';
 import { loadPromotionReport } from '../agents/promotion-report';
 import { readAgentSpend } from '../agents/spend';
 import { readAgeing } from '../finance/ageing';
-import { creditStanding } from '../../sales/credit-check';
 import { periodBounds, periodStartOn } from '../../sales/targets';
 import { teamQueueCountsSql } from '../calls/call-queue';
+import { judgedDealers } from '../sales/dealer-credit';
 import { targetActualsSql } from '../sales/targets';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -277,28 +277,10 @@ export function heldOrdersSql(entityIds: readonly number[]) {
 export const HELD_FOR_CREDIT = sql`so.state = 'draft' and so.credit_held_at is not null`;
 
 /**
- * Each live dealer's credit position in each company of the request
- * (`app.dealer_credit_position()`), which `creditStanding()` reads as the confirmation does.
- */
-export function dealerPositionsSql(entityIds: readonly number[]) {
-  return sql`
-    select e.id as entity_id,
-           p.credit_limit::numeric(14, 2)::text as credit_limit, p.credit_days,
-           p.outstanding::numeric(14, 2)::text as outstanding,
-           p.confirmed_unpaid::numeric(14, 2)::text as confirmed_unpaid,
-           p.oldest_unpaid_invoice_date::text as oldest_unpaid_invoice_date
-      from unnest(${idList(entityIds)}) as e(id)
-      join account_entities ae on ae.entity_id = e.id
-      join accounts a on a.id = ae.account_id
-      cross join lateral app.dealer_credit_position(e.id::smallint, a.id, null) p
-     where a.type = 'dealer' and a.archived_at is null`;
-}
-
-/**
  * Dealer credit per company (Accounts' home): orders held for credit, dealers whose exposure is
  * over their limit, and dealers whose oldest unpaid invoice is older than their credit days today
- * in IST. Each dealer is read by `creditStanding()`, the one place the exposure and the overdue
- * test are worked out (ARCH-5), so the home counts what the confirmation would hold;
+ * in IST. The dealers are those `/dealer-credit` lists, judged by the same function
+ * (`judgedDealers()`), so the home counts what that page shows and the confirmation would hold;
  * `sales.credit.write` at company scope, for the companies of the request.
  */
 export async function homeCredit(ctx: Ctx, now: Date = new Date()): Promise<CreditHomeDto[]> {
@@ -308,38 +290,14 @@ export async function homeCredit(ctx: Ctx, now: Date = new Date()): Promise<Cred
     entity_id: number;
     held_orders: number;
   }[];
-  const positions = (await ctx.tx.execute(dealerPositionsSql(ctx.entityIds))) as unknown as {
-    entity_id: number;
-    credit_limit: string | null;
-    credit_days: number | null;
-    outstanding: string;
-    confirmed_unpaid: string;
-    oldest_unpaid_invoice_date: string | null;
-  }[];
+  const dealers = await judgedDealers(ctx, { entityIds: ctx.entityIds }, now);
   return held.map((r) => {
-    let overLimit = 0;
-    let overdue = 0;
-    for (const p of positions) {
-      if (p.entity_id !== r.entity_id) continue;
-      const standing = creditStanding(
-        {
-          creditLimit: p.credit_limit,
-          creditDays: p.credit_days,
-          outstanding: p.outstanding,
-          confirmedUnpaid: p.confirmed_unpaid,
-          oldestUnpaidInvoiceDate: p.oldest_unpaid_invoice_date,
-        },
-        '0.00',
-        now,
-      );
-      if (standing.overLimit) overLimit += 1;
-      if (standing.overdue) overdue += 1;
-    }
+    const own = dealers.filter((d) => d.entityId === r.entity_id);
     return CreditHomeDto.parse({
       entityId: r.entity_id,
       heldOrders: r.held_orders,
-      dealersOverLimit: overLimit,
-      overdueInvoices: overdue,
+      dealersOverLimit: own.filter((d) => d.standing.overLimit).length,
+      overdueInvoices: own.filter((d) => d.standing.overdue).length,
     });
   });
 }
