@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): permissions, a worker, the visit schedule |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 456), screen (lane 496) and fixes (lane 566) built, and the prep (lane 567) made, on Opus 5.6 at high, seat 19 |
-| State | prepped on `main` `5500b49a2`; `main` has moved since (Integration prep) |
-| Next step | the lead takes the newer `main` in (the migrations then move to 0417 and 0418), then opens the pull request, whose CI makes the comparing run of the pictures |
+| State | prepped on the merge queue, `fix/fu-page-weight` `815253ef1` (lane 628); `main` has since taken that queue in and #454 beside it (`04af8a9dd`) |
+| Next step | the lead takes `main` in (one picture conflicts; the migrations stay 0422 and 0423), then opens the pull request, whose CI makes the comparing run of the pictures |
 
 ## Brief
 HR1's review left two gaps. Read the HR1, HR2 and J5 run files first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -282,7 +282,9 @@ Opus 5.6 at high.
 - **`check-doc-links.py`:** the one finding of before, this file's `ORPHAN`.
 
 ### 23-12-2026 (VM clock), seat 19, lane 628: onto the merge queue (Postgres 54332, app 3032; the integration database on 54340)
-Opus 5.6 at high. In progress: the security suite, the journeys and the pictures follow.
+Opus 5.6 at high.
+
+**Take `main` in before the pull request.** `main` moved to `04af8a9dd` (#454, fu-ci-journeys) while the journeys ran. It holds the queue, and its last migration is still 0421, so this slice's numbers stand. `git merge-tree` finds one conflict: the phone's `schedule-time-away.png`, where this branch's picture is the one to try first. Without `main`, CI's comparing run would fail on two pictures that are not this slice's (below). It was not taken in, as the lane says; every result here is for the queue at `815253ef1`.
 
 - **Merged:** `origin/fix/fu-page-weight` at `815253ef1`, which holds `main` `fcae5097c`, fu-projects-truth and fu-files-guides. Premerge `4b51b033f`, merge commit `121ae4737`. The queue's branch moved while I worked, to `bf0f08f61`, a change of `apps/web/e2e/projects.spec.ts` alone; it was not taken again.
 - **Migrations:** now `0422_fu_hr_leave` and `0423_fu_hr_leave_rls`, after 0421 and with later journal times, their SQL unchanged. `pnpm db:generate`: "No schema changes, nothing to migrate". The three rows of `05-database.md` that name the numbers follow, and `pnpm db:docs` ran after them.
@@ -292,7 +294,6 @@ Opus 5.6 at high. In progress: the security suite, the journeys and the pictures
   - `schedule.test.ts` (domain): the conflict was the imports; both sides' cases stay.
 - **Redefinitions against the queue's latest:** `app.schedule_slots_guard()` is the queue's (0418), and this slice does not redefine it. `app.unavailability_guard()` (latest before: 0287) keeps its refusals and gains the branches for a leave's rows. `app.platform_only_permissions()` (latest before: 0367) keeps every key and gains one. The queue's 0415 to 0421 redefine neither.
 - **Shared lists:** no key twice in `en.json` or in the copy lint's settings.
-- **The picture `schedule-time-away`:** the journey hides the rows of the list behind the dialog while the picture is taken, and takes it on a fixed screen (`screenHeight: 1400`, as the clash picture does).
 - **The design's line on leave** (phase 5, §6.4) links this file.
 
 **The unit tests failed once, on two tests of the queue's, for want of time.** In the run of all 12 packages at once (4 min 49 s, `d62b90eb0`), two web tests met vitest's 5 seconds. The other 1917 passed.
@@ -305,3 +306,39 @@ Opus 5.6 at high. In progress: the security suite, the journeys and the pictures
 - Both files are the queue's, written on fu-page-weight on 22-12 and 23-12-2026, and are the same there. This slice adds 7 messages to the queue's 11,928 and does not slow them.
 - The whole web suite, run again through the lock with nothing beside it: 236 files, 1919 passed, 1 skipped, in 162 s. No limit was raised and nothing skipped.
 - **For the lead:** both tests go over most of the app or the catalogue in one case, so a busy machine can stop them again, in CI too.
+
+**Checks.** All ran on the code of `d62b90eb0`; every commit since changes only pictures and this file.
+- `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0; the typecheck ran right after the merge as well, 12 of 12 tasks.
+- `unit`: `=== INTEGRATION FAILED`, rc=1, for the two tests above alone. In that run: tokens 146, copy-lint 20, ui 122, voice 51, voice-agent 62, contracts 378, db 209, tally-connector 148 and 1 skipped, field 250, domain 4272. Web passed whole in its own run after it.
+- `=== INTEGRATION PARTIAL (security dbverify)`, both rc=0, on a fresh database: db 3593 (111 files), domain 2790 (181 files), web 796 and 3 skipped (72 files); "every migration is applied as it is on disk".
+- `=== INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, every step rc=0. Every page is within its new limit (137 pages), so nothing had to load later and no limit was raised: `/hr/people/[id]` 199.9 of 210 kB, `/hr/leave` 200.2 of 210 kB, `/projects/schedule` 201.5 of 213 kB.
+
+**Journeys** (`e2e:snap` in the image, each project whole, on a fresh database, `--update-snapshots=changed`). `hr`, `schedule`, `projects` and `visits` passed in the three projects, each on its first try.
+
+| Project | Passed | Skipped | Needed a second try | Pictures written again |
+|---|---|---|---|---|
+| desktop-light | 433 (23.8 min) | 2 | none | `schedule-time-away`, `project-hold-dialog` |
+| desktop-dark | 411 (18.6 min) | 24 | none | `schedule-time-away`, `project-hold-dialog` |
+| phone | 410 (19.3 min) | 24 | 1, `procurement.spec.ts:138` | `schedule-time-away`, `visit-book-from-free-times` |
+
+The phone's second try: axe measured a notice at contrast 3.63 of 4.5, which reads as one fading out, on the vendor page, which this slice does not touch. #454 ends such fades while axe measures.
+
+**`schedule-time-away` no longer depends on `hr.spec.ts`; committed in the three projects.** The journey hides the rows of the list behind the dialog while the picture is taken, and takes it on a fixed screen (`screenHeight: 1400`, as the clash picture does).
+- Remade in each project's whole run, where the approved leave stands in the list. Then `schedule.spec.ts` ran alone on a fresh database in each project, 21 passed, and did not write the picture again: it matches in both states.
+- Opened: no block lies over the dialog. The desktop pictures look as they did before this slice. The phone's now shows the whole dialog with its two buttons (956 pixels high), where the old one stopped above them (828).
+
+**Every other picture written again was put back, since none is this slice's:**
+
+| Picture | What was written | Cause | Done |
+|---|---|---|---|
+| `project-hold-dialog`, light and dark | Two blocks over the dialog's lower left corner: the masked times of the steps behind it | The queue's. The journey can leave the page scrolled down. The queue's own CI on `815253ef1`, without this slice, failed on this picture in both projects (841 and 849 pixels; here 858). `6b4bf4b93`, on the queue after `815253ef1`, scrolls to the top first. With that commit's `projects.spec.ts` in place for one run each, the committed picture matched in both projects | Put back. **CI fails on it until `main` is taken in** |
+| `visit-book-from-free-times`, phone | One more block at the dialog's lower edge: a row of the list behind it | The queue's. Its CI on `bf0f08f61`, without this slice, failed on the same picture with the same 440 pixels. #454 masks only what is inside the pictured element, and remade the picture | Put back. **CI fails on it until `main` is taken in** |
+| `schedule-visit-clash`, three projects, only when `schedule.spec.ts` ran alone | The blocks down the right side sit elsewhere | The queue list behind the dialog holds other journeys' rows; it matches in each whole run. #454 mends it as above | Put back |
+
+- With `projects.spec.ts` alone, `projects-engineer` did not match either, in light and dark: its list holds other journeys' rows in a whole run, where it matches. Nothing was written.
+- `leave-ask-for-person-dialog`, `hr-people` and `hr-shifts` matched in the three projects.
+
+**For the lead, when `main` is taken in:**
+- #454's `snap()` masks only what is inside the pictured element, so hiding the rows in `schedule.spec.ts` is no longer needed there. It does no harm; the fixed screen is still worth keeping.
+- #454 remade `hr-shifts`, `hr-leave-types` and the pictures above; this branch changes none of them. `leave-ask-for-person-dialog` was made with the older `snap()` and has no block in it.
+- CI now runs each project in two parts, so the pictures' next check is by part.
