@@ -1,6 +1,6 @@
 seat: 14
 max_agents: 2
-updated: 23-12-2026 10:50 UTC
+updated: 23-12-2026 11:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 605
@@ -10,3 +10,11 @@ run_file: docs/runs/phase7/fu-messaging-controls.md
 wait_for: none
 done_when: report: fu-messaging-controls prepped
 note: The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (it holds main, fu-projects-truth, fu-files-guides and the lighter pages; pull request 453, about to merge) and renumber after 0421. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
+
+lane: 642
+role: prep
+branch: fix/fu-inbox-knowledge
+run_file: docs/runs/phase7/fu-inbox-knowledge.md
+wait_for: report: fu-inbox-knowledge fixes
+done_when: report: fu-inbox-knowledge prepped
+note: The queue before this slice: take origin/fix/fu-page-weight in rather than main alone (pull request 453, unless main holds it by then) and renumber after main's last. The limits are lower there: none is raised. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so.
