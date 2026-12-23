@@ -308,6 +308,8 @@ describe('a team’s figures count the work done while a person was in it', () =
                where user_id = ${storekeeper.id}`;
       await m`delete from user_entity_roles where user_id = ${removed.id}`;
     });
+    // Taken out of the company the day after, as the record would have it.
+    await writeTeamHistory(removed.id, E, [...stays, { teamId: null, from: at(15, '10:00:00') }]);
     const a = await progress(t.leadA, 'day', at(14, '18:00:00'));
     expect(a.team.calls).toBe(4);
     for (const who of [suspended, gone, storekeeper, removed]) {

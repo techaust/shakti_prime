@@ -17,9 +17,9 @@ import {
 // Targets (docs/03-roadmap-appendix/phase1.md §9, docs/05-database.md §6.2, migrations 0124 and
 // 0125): read by the subject (their own, their team's), by the team lead over the team, by the GM
 // over the company and by the Executive; set by a holder of sales.targets.write as themselves;
-// never changed. The progress of a target is counted by app.target_actuals(), which answers the
-// caller for themselves and a team lead for the team. The suites never clean these tables, so
-// every row here is found by this run's own ids.
+// never changed. A person's progress is counted by app.target_actuals(), which answers a
+// person for themselves; a team's by app.team_actuals() (team-membership.test.ts). The suites never
+// clean these tables, so every row here is found by this run's own ids.
 
 afterAll(closeDb);
 
@@ -437,18 +437,19 @@ describe('app.target_actuals()', () => {
     expect(hers?.calls_n).toBe(1);
   });
 
-  it('answers a team lead for the team and refuses another team’s callers', async () => {
-    const team = await actuals(leadA, [callerA1.id, callerA2.id]);
-    expect(team.map((r) => [r.calls_n, r.orders_n]).sort()).toEqual([
-      [1, 2],
-      [3, 0],
-    ]);
-    expect(await failure(actuals(leadA, [callerB.id]))).toMatch(/yourself, or for your team/);
-    expect(await failure(actuals(leadB, [callerA1.id]))).toMatch(/yourself, or for your team/);
+  it('answers a team lead for themselves alone: a caller’s whole period may be another team’s work', async () => {
+    expect(await actuals(leadA, [leadA.id])).toHaveLength(1);
+    for (const [who, subject] of [
+      [leadA, callerA1],
+      [leadA, callerB],
+      [leadB, callerA1],
+    ] as const) {
+      expect(await failure(actuals(who, [subject.id]))).toMatch(/yourself, or for the company/);
+    }
   });
 
   it('refuses a caller asking for a teammate, and answers the GM and the Executive for the company', async () => {
-    expect(await failure(actuals(callerA1, [callerA2.id]))).toMatch(/yourself, or for your team/);
+    expect(await failure(actuals(callerA1, [callerA2.id]))).toMatch(/yourself, or for the company/);
     expect(await actuals(gm, [callerA1.id, callerB.id])).toHaveLength(2);
     expect(await actuals(exec, [callerB.id])).toHaveLength(1);
   });
@@ -458,7 +459,7 @@ describe('app.target_actuals()', () => {
     expect(await failure(actuals(agent, [callerA1.id]))).toMatch(/outside the request/);
     const workers = principalFor('system:workers', [E], { id: callerA1.id });
     expect(await failure(actuals(workers, [callerA1.id]))).toMatch(/outside the request/);
-    expect(await failure(actuals(accounts, [callerA1.id]))).toMatch(/yourself, or for your team/);
+    expect(await failure(actuals(accounts, [callerA1.id]))).toMatch(/yourself, or for the company/);
   });
 
   it('is not callable by the reporting role', async () => {
