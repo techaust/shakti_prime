@@ -125,4 +125,5 @@ export const FILE_SANITISING = [
   'sheet_checked',
   'document_checked',
   'audio_checked',
+  'recording_checked',
 ] as const satisfies readonly FileSanitising[];

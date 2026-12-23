@@ -36,6 +36,8 @@ export interface ScanResult {
    * customer document, which its filing keeps as the identity document's (SECURITY §5).
    */
   lastFour?: { aadhaar: string[]; bankAccount: string[] };
+  /** The customer sent it as a WhatsApp sticker (`messaging.media.attach`). */
+  sticker?: boolean;
 }
 
 export function scanResultOf(row: Pick<FileRow, 'scanResult'>): ScanResult {

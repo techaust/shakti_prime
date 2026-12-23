@@ -38,9 +38,22 @@ async function openingPosted(tx: RequestTx, entityId: number): Promise<boolean> 
 }
 
 /**
+ * A serial that only an opening since undone brought in: it is scrapped, and every movement it has
+ * is an opening or the reversal of one. The ledger takes it in again with a corrected file, so the
+ * check does too. One scrapped for any other reason, or entered with no movement, is still held.
+ */
+const undoneOpening = sql`(${schema.serials.state} = 'scrapped'
+  and exists (select 1 from stock_movements m where m.serial_id = ${schema.serials.id})
+  and not exists (
+    select 1 from stock_movements m
+      left join stock_movements o on o.id = m.reverses_id
+     where m.serial_id = ${schema.serials.id} and coalesce(o.reason, m.reason) <> 'opening'))`;
+
+/**
  * Checks every row of an opening stock file for the job's company: the hub, bin and item by
  * code, the quantity and unit cost, and the serial a tracked item needs (each once, in any case,
- * and not one the company already holds). Opening stock already entered refuses every row.
+ * and not one the company already holds; a serial an undone opening took back may come in again).
+ * Opening stock already entered refuses every row.
  */
 export async function previewOpeningStock(
   tx: RequestTx,
@@ -103,7 +116,7 @@ export async function previewOpeningStock(
     const existing = await tx
       .select({ itemId: s.itemId, serialNo: s.serialNo })
       .from(s)
-      .where(and(eq(s.entityId, entityId), inArray(s.itemId, tracked)));
+      .where(and(eq(s.entityId, entityId), inArray(s.itemId, tracked), sql`not ${undoneOpening}`));
     for (const e of existing) held.add(`${e.itemId}/${e.serialNo.toLowerCase()}`);
   }
 

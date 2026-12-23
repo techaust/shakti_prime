@@ -182,7 +182,7 @@ Built on `origin/fix/fu-papers` at `615b70ae6`, which holds `main` at `04af8a9dd
 | 1 | The purpose `package_label_sheet`, with the rights of `label_sheet`. `LABEL_PURPOSES` is a `Record<LabelKind, RenderedFilePurpose>`, so a new kind of label does not compile until someone chooses | `contracts` `api/files.ts`, `print.ts`; `domain` `purposes.ts`, `limits.ts`; `render-job.ts`; migration `fu_label_files_rls` |
 | 2 | The check `files_package_label_key_check` ties such a row to its own key | `packages/db/src/schema/files.ts`, migration `fu_label_files` |
 | 3 | `WORKSHOP_DEFAULTS.retention.packageLabelDays: 30`, from `files.created_at`; both definers also hold 30 days by the database's clock | `workshop-defaults.ts`, `fu_label_files_rls` |
-| 4 | `app.package_labels_due()`, `app.package_labels_gone()` and the index `files_package_label_kept_idx` | the two migrations (0429 and 0430 for now) |
+| 4 | `app.package_labels_due()`, `app.package_labels_gone()` and the index `files_package_label_kept_idx` | the two migrations (0437 and 0438 for now) |
 | 5 | `files.package_label.expire`, one audit row a file with `deletedAt` only, and the two labels in `en.json` | `packages/domain/src/commands/files/expire-package-labels.ts` |
 | 6 | One sweep over two sources; the route's answer has `packageLabels` beside `retired` | `sweep-retired.ts`, the sweep's `route.ts` |
 

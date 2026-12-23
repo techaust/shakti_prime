@@ -91,6 +91,7 @@ const ACTIONS = {
   'org.entity.update': 'entityUpdate',
   'org.channel.set': 'channelSet',
   'org.channel.archive': 'channelArchive',
+  'org.channel.restore': 'channelRestore',
   'crm.phone.dnd_record': 'phoneDndRecord',
   'messaging.message.send': 'whatsappSend',
   'messaging.reply.send': 'whatsappReply',
@@ -108,6 +109,9 @@ const ACTIONS = {
   'messaging.message.claim': 'whatsappClaim',
   'messaging.message.record_send': 'whatsappSendRecorded',
   'messaging.media.attach': 'whatsappMediaAttach',
+  'messaging.media.note_video': 'whatsappVideoNotKept',
+  'messaging.voice_note.play': 'whatsappVoiceNotePlay',
+  'messaging.voice_note.delete': 'whatsappVoiceNoteDelete',
   'messaging.milestone.set': 'whatsappMilestoneSet',
   'messaging.milestone.send': 'whatsappMilestoneSend',
   'messaging.answer.queue': 'whatsappAnswerQueue',
@@ -454,6 +458,7 @@ const ACTIONS = {
   'projects.slot.done': 'slotDone',
   'projects.crew.save': 'crewSave',
   'projects.unavailability.record': 'unavailabilityRecord',
+  'projects.unavailability.record_leave': 'unavailabilityRecordLeave',
   'projects.unavailability.remove': 'unavailabilityRemove',
   // F3 field jobs in the app
   'projects.survey.save': 'surveySave',
@@ -867,6 +872,7 @@ const CODE_GROUPS = [
   'whatsappMessageKind',
   'whatsappHandler',
   'whatsappHandoffReason',
+  'feature',
   'whatsappTemplateCategory',
   'whatsappTemplateStatus',
   'whatsappTemplatePurpose',
@@ -1338,6 +1344,8 @@ const FIELD_KINDS = [
   ['filterReason', 'agentFilterReason'],
   ['edited', 'yesNo'],
   ['dailySpendCap', 'money'],
+  // The feature switched on or off (admin.flag.set)
+  ['feature', 'feature'],
   ['enabled', 'yesNo'],
   // AU1 promotion, Automatic and demotion
   ['decided', 'number'],

@@ -25,6 +25,8 @@ export interface StoredFile {
   originalKey: string | undefined;
   /** What the checks did to the bytes (`masked` for a vault photo or PDF), once they are done. */
   sanitising?: string | undefined;
+  /** The customer sent it as a WhatsApp sticker. */
+  sticker?: boolean | undefined;
   /** Pages of a vault PDF the worker has sent the checks on from; absent before the first. */
   maskedPagesSent?: number | undefined;
   /** When the bytes were deleted from the store (an import file its job no longer needs). */
@@ -48,6 +50,7 @@ function toStoredFile(row: FileRow): StoredFile {
     createdBy: row.createdBy,
     originalKey: scanResultOf(row).originalKey,
     sanitising: scanResultOf(row).sanitising,
+    sticker: scanResultOf(row).sticker,
     maskedPagesSent: scanResultOf(row).maskedPagesSent,
     deletedAt: row.deletedAt,
     rejectReason: row.status === 'rejected' ? scanResultOf(row).rejectReason : undefined,
