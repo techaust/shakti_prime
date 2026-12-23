@@ -85,7 +85,7 @@ The apps and packages, and which may import which: [AGENTS §3](AGENTS.md#3-repo
 - After every test edit, run `pnpm typecheck` and lint the folder you edited (`pnpm exec eslint --max-warnings 0 <folder>`, for example `packages/domain`); the whole-repository `pnpm lint` is the final check, through the heavy-command lock.
 - Turbo caches every task except the three set to `cache: false` in `turbo.json` (`test:security`, `test:e2e` and `db:generate`): a task that prints "cache hit, replaying logs" did not run; force it with `pnpm exec turbo run <task> --force` (`pnpm test -- --force` hands the flag to vitest, which rejects it).
 - Never report the security suite as verified without running it against the local Docker Postgres.
-- Screenshot baselines are made and verified one project at a time, each on its own fresh database, as CI runs them; a picture holds only seed rows or what its own journey made ([slice-integration §10](docs/runbooks/slice-integration.md#10-lessons)).
+- Screenshot baselines are made and verified one project and one part at a time, each on its own fresh database, as CI runs them; a picture holds only seed rows or what its own journey made ([slice-integration §10](docs/runbooks/slice-integration.md#10-lessons)).
 - Journeys and screenshot baselines run on a fresh database in a slot worktree (`fresh-db.sh`), never on the main checkout's database, which ages with every run and fails the journeys that read a recent window.
 
 ### Local database

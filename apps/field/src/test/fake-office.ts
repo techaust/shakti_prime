@@ -87,10 +87,10 @@ export function stepRecord(projectId: string, position: number, key: string) {
   return { ...milestoneRecord(projectId, position), key };
 }
 
-/** F3: a booked visit of the person to a project's step. */
+/** F3: a booked visit of the person to a project's step, or, with none, to a subsidy stage. */
 export function slotRecord(
   projectId: string,
-  milestoneId: string,
+  milestoneId: string | null,
   startsAt: string,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
@@ -98,6 +98,7 @@ export function slotRecord(
     entityId: ENTITY,
     projectId,
     milestoneId,
+    subsidyStage: null,
     engineerId: PERSON,
     crewId: null,
     startsAt,
