@@ -9,5 +9,6 @@ The group's hubs and the bins in each. Every company's stock is kept in these bi
 
 ## Good to know
 
+- Every company uses the same hubs and bins, so only an Executive can add, change or archive them. Choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.
 - A bin that holds stock cannot be archived until it is empty.
 - Print a bin's QR label from [Stock](/inventory/stock).
