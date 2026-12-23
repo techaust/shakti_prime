@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which leads; the order's credit hold |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 7, Opus 5.6 at high |
-| State | fix round done: findings 1, 2 and 4 fixed; 3 and 5 are the lead's follow-ups, 6 is `fu-scope-null` |
-| Next step | the prep: `main` is taken in and every part of `integrate.sh` passed; the journeys and Linux pictures are running |
+| State | prepped: `main` `7760a9115` taken in, every part of `integrate.sh` passed, the journeys passed on the three projects, no picture changed. Findings 1, 2 and 4 fixed; 3 and 5 are the lead's follow-ups, 6 is `fu-scope-null` |
+| Next step | the lead's integration: `main` has moved to `fcae5097c` (450); take it in or let the merge workflow do so, then the pull request |
 
 ## Brief
 Lists that hide rows without saying so, and buttons that offer the wrong next step. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-sales:docs/14-reviews/2026-12-ux-audit/sales.md`, `git show origin/docs/audit-leads:docs/14-reviews/2026-12-ux-audit/leads.md`. **Needs:** nothing unmerged.
@@ -265,7 +265,7 @@ Skills loaded: none; the brief names none, and no command or table was added.
 ## Integration prep
 
 ### 23-12-2026 (UTC), seat 1, lane 580
-**`main` taken in:** `7760a9115` (pull requests 441 to 448), by the merge commit `90e2b00dc`, with no conflict. `main` has moved since: pull request 450 (`fcae5097c`) is not taken in.
+**`main` taken in:** `7760a9115` (pull requests 441 to 448), by the merge commit `90e2b00dc`, with no conflict. `main` has moved since: pull requests 449 and 450 (`fcae5097c`, with migrations 0415 and 0416) are not taken in; `git merge-tree` finds no conflict with them, and no code file but `en.json` is changed on both sides.
 
 **Before the merge:** findings 1, 2 and 4 were read in the code and are fixed as the fix round says. Nothing marked to fix is open.
 
@@ -284,8 +284,22 @@ Skills loaded: none; the brief names none, and no command or table was added.
 | Part | Verdict | Counts |
 |---|---|---|
 | install, lint, format, copylint, generated, typecheck | `INTEGRATION PARTIAL`, each rc=0 | typecheck 12 of 12; no Prettier finding |
-| unit | `INTEGRATION PARTIAL`, rc=0 | copy-lint 20, tokens 146, ui 110, voice 51, voice-agent 62, contracts 378, db 208, tally-connector 148 (1 skipped), domain 4,273, web 1,906 (1 skipped) |
+| unit | `INTEGRATION PARTIAL`, rc=0 | copy-lint 20, tokens 146, ui 110, voice 51, voice-agent 62, field 185, contracts 378, db 208, tally-connector 148 (1 skipped), domain 4,273, web 1,906 (1 skipped) |
 | security, dbverify | `INTEGRATION PARTIAL`, each rc=0 | db 3,555, domain 2,763, web 783 (3 skipped); every migration applied as on disk |
 | audit, build, jsbudget, gitleaks | `INTEGRATION PARTIAL`, each rc=0 | 137 pages within budget; 23 commits scanned, no leak; 7 reviewed audit findings ignored |
 
 `check-doc-links.py`: one finding, as before: no page links to this run file.
+
+**Journeys and Linux pictures.** One run a project of every journey, in the Playwright image, on a fresh database each time, with `--update-snapshots=changed`. The comparing run is CI's on the pull request, as the lead asked, and was not made here.
+
+| Project | Journeys | Pictures rewritten |
+|---|---|---|
+| `desktop-light` | 418 passed, 2 skipped, none failed or retried | 0 |
+| `desktop-dark` | 397 passed, 23 skipped, none failed or retried | 0 |
+| `phone` | 398 passed, 22 skipped, none failed or retried | 0 |
+
+- No picture changed and none is new, so there is no pictures commit. A difference within the 300 pixels a picture is allowed is not reported by such a run.
+- The skips are the journeys' own rules (light only, one project only, no OCR model on this machine); this slice adds none.
+- The dispatch sheets the reviewer named first, `dispatch-gates-loan` and `dispatch-gates-panels`, match on all three. The loan's was opened: its dispatch needs no e-way bill, so no new line shows.
+- `/leads` stays within its document weight on `phone`, in the full run.
+- **Not seen by eye, since no picture shows them:** the merge question's longer line on a phone, the archived leads line, the duplicate card's new lines (the `duplicates` picture is of a company with no pair) and the order page's "What the next dispatch waits for". The `duplicates` and `dispatch-gates` journeys check the words of all but the archived leads line, and accessibility, on each project; `merge-dialog.test.ts` holds when that line shows.
