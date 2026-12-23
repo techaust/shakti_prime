@@ -5,9 +5,9 @@
 | Branch | `fix/fu-shell-search` on GitHub, from `main` `05b5fee86` (last migration 0413) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each role can find, across companies |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check built by seat 2, Opus 5.6 at high, 22 and 23-12-2026 |
-| State | early check reported: point 1's queries, tests and plans |
-| Next step | the lead reads the early check, then a lane with the note `continue` for points 2 to 8 and the box's use of the new search |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest (lane 531) built by seat 2, Opus 5.6 at high, 22 and 23-12-2026 |
+| State | done reported: the box and points 1 to 8, not yet reviewed |
+| Next step | review; at integration, the pictures in the Playwright image and the whole domain suite again |
 
 ## Brief
 Search opens the wrong thing, cannot find a customer, and one failed download replaces the whole app. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`. **Needs:** nothing unmerged.
@@ -135,12 +135,12 @@ The box and points 2 to 8 are built. No skill was loaded; the brief names none. 
 - `pnpm format:check`: "All matched files use Prettier code style!" `pnpm copy-lint`: clean. `pnpm db:docs`: no change.
 - `pnpm build`, then `js-budget`: "Every page is within its budget (137 pages)."
 - `check-doc-links.py`: **fails**, `bad 1`: no document links this run file, as in the early check.
-- Journeys: still to run on a fresh seed; this line is replaced once they have.
+- Journeys, pictures ignored (`--ignore-snapshots`), at `234d39358` on a second empty database, freshly seeded: 13 specs (`shell`, `access`, `help`, `notifications`, `customers`, `leads`, `quotes`, `inventory-home`, `admin`, `uat`, `session`, `procurement`, `profile`) at three widths, 277 passed, 9 skipped, none failed or flaky, the `/leads` weight check included. Then, on the same database, the 17 other specs that change company, on desktop light only: 84 passed. The rest of the journeys were not run.
 
 **Not proven, or over a limit**
-- **`/leads` is over its 55 kB document limit when the tele-caller has a full page of 50 leads**, on this branch and without it. On the same data the page weighs 58,976 bytes here and 59,011 bytes on the early-check commit `4999f71d5` (gzip).
+- **`/leads` is over its 55 kB document limit when the tele-caller has a full page of 50 leads**, on this branch and without it. The journey passes on a fresh seed; on a database seeded several times it failed at 58.3 to 58.4 kB. On the same data the page weighs 58,976 bytes here and 59,011 bytes on the early-check commit `4999f71d5` (gzip).
 - **An Executive's two-letter search is over the brief's 300 ms in one of two measurements:** the 95th percentile of "Ra" was 298 ms and 306 ms in the last run, and 274 ms in the early check. A Sales Team Lead of two companies is at 155 ms on names, villages and digits, and 135 ms on "Ra". The times exclude the server action, network and rendering (`lists.md`, "Records at volume").
-- **The quotes journey lost one press** on "Set price tier" on desktop dark, and passed on its retry. I did not find the cause.
+- **The quotes journey lost one press** on "Set price tier" on desktop dark in the run before, and passed on its retry. It passed at every width in the last run. I did not find the cause.
 - **The pictures are not judged.** This VM does not run the pinned Playwright image, and nearly every picture differs by about 1 %, on screens this slice did not touch too. They need the image at integration.
 - **Filters a list keeps outside its address** were not checked. The rule for the address is unit tested, and one journey covers it, on the leads board.
 - A part that fails before the page's toasts have loaded cannot say so, since the toast is fetched too.
