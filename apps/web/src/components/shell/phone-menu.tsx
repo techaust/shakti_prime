@@ -39,7 +39,7 @@ export function PhoneMenu({
             event.preventDefault();
           }
         }}
-        className="bg-ground w-full gap-2 border-r-0 px-1.5 pt-4 pb-4"
+        className="bg-ground w-full gap-2 border-r-0 px-1.5 pt-5.5 pb-4"
       >
         <SheetTitle className="px-4.5 pb-2">{title}</SheetTitle>
         {children}
