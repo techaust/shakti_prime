@@ -449,10 +449,25 @@ Of `9f2228e1a`, on the branch `review/vs-shared-2`, in the worktree `vs-shared-2
 
 | # | Severity | Where | What is wrong, and what a person would see | Fix | Evidence |
 |---|---|---|---|---|---|
-| 1 | medium | `apps/web/src/components/screens/held-action.ts:16`, `:61`, `:189`; `use-held.ts:16` | The time of the press reaches the callbacks and never `send(input, key)`, so a screen has to put its own time into `input`, as the brief of `leads` does with `startedAt`. Built again after a lost answer, that input differs by its time alone and gets a new key. A caller presses No answer, the line drops after the call was saved, they press No answer again: the call is recorded twice and one more attempt is used up | Hand `send` the whole press, or its `pressedAt`; and say at `again` that the input given back is the one to send | Ran: keys `k1`, `k2` for one outcome. The same with the fields in another order |
-| 2 | low, one line | `held-action.ts:229` | What is left is worked out from the device's clock with no upper bound. If that clock is set back an hour while a press is held and the pointer crosses the notice, the timer is set to 3,608 seconds: the notice counts an hour and nothing is sent until the page is left | `left = Math.min(left, Math.max(0, view.endsAt - clock.now()))` | Ran |
-| 3 | low | `packages/domain/src/sales/ready-to-quote.ts:17`, `:67` | `closed` also stands for a lead set to Follow up later, and no comment at the type says so. A screen that words it "This lead is closed" would be wrong about a lead that waits for its next call | Say it at the type, or name the state apart | Read |
-| 4 | low | `apps/web/src/components/files/picture.ts:166` | A picture whose kind nobody gave, already drawn, that then fails in the dialog is called "It may be a document". It was on the screen a moment before | Remember that it was drawn, and say `notDrawn` | Ran on the logic |
-| 5 | low, one line | `packages/domain/src/queries/sales/quote-readiness.ts:126` | The comment names `converting-explain.ts` for the plans; they are in `open-leads-explain.ts` | Name that file | Read |
+| 1 | medium | `apps/web/src/components/screens/held-action.ts:17`, `:61`, `:189`; `use-held.ts:18` | The time of the press reaches the callbacks and never `send(input, key)`, so a screen has to put its own time into `input`, as the brief of `leads` does with `startedAt`. Built again after a lost answer, that input differs by its time alone and gets a new key. A caller presses No answer, the line drops after the call was saved, they press No answer again: the call is recorded twice and one more attempt is used up | Hand `send` the whole press, or its `pressedAt`; and say at `again` that the input given back is the one to send | Ran: keys `k1`, `k2` for one outcome. The same with the fields in another order |
+| 2 | low, one line | `held-action.ts:214` | What is left is worked out from the device's clock with no upper bound. If that clock is set back an hour while a press is held and the pointer crosses the notice, the timer is set to 3,608 seconds: the notice counts an hour and nothing is sent until the page is left | `left = Math.min(left, Math.max(0, view.endsAt - clock.now()))` | Ran |
+| 3 | low | `packages/domain/src/sales/ready-to-quote.ts:18`, `:65` | `closed` also stands for a lead set to Follow up later, and no comment at the type says so. A screen that words it "This lead is closed" would be wrong about a lead that waits for its next call | Say it at the type, or name the state apart | Read |
+| 4 | low | `apps/web/src/components/files/picture.ts:144` | A picture whose kind nobody gave, already drawn, that then fails in the dialog is called "It may be a document". It was on the screen a moment before | Remember that it was drawn, and say `notDrawn` | Ran on the logic |
+| 5 | low, one line | `packages/domain/src/queries/sales/quote-readiness.ts:121` | The comment names `converting-explain.ts` for the plans; they are in `open-leads-explain.ts` | Name that file | Read |
 
 **Ran so far:** `pnpm test:security`, whole, on the empty database: 4 of 4 tasks, no failure, web 799 passed and 3 skipped, 32 min 35 s. Then `open-leads-explain.ts` with its 50,000 leads.
+
+**The readiness of 200 leads, measured here:** 51,515 leads, 33,453 quotes and 100,214 sizes in the tables, under row security, `EXPLAIN (ANALYZE, BUFFERS)`, the middle of 5 runs; "all four" is the middle (longest) of 20 runs of `quoteReadinessOf()` without it.
+
+| Role and pool | Place and tier | Quotes | Sizes | Lists | All four |
+|---|---|---|---|---|---|
+| Executive, `app_user` | 6.0 ms, 2,269 buffers | 23.1 ms, 1,627 | 23.5 ms, 2,262 | 0.1 ms, 3 | 54.3 (62.3) ms |
+| Executive, `app_reader` | 5.6 ms, 2,269 | 18.0 ms, 1,627 | 18.9 ms, 2,262 | 0.1 ms, 3 | 55.0 (60.5) ms |
+| General Manager, `app_user` | 4.4 ms, 2,006 | 9.6 ms, 1,459 | 9.9 ms, 2,023 | 0.1 ms, 3 | 34.2 (35.7) ms |
+| General Manager, `app_reader` | 4.3 ms, 2,006 | 9.9 ms, 1,459 | 10.5 ms, 2,023 | 0.1 ms, 3 | 34.0 (36.6) ms |
+| Team lead, `app_user` | 3.7 ms, 1,859 | 7.1 ms, 1,411 | 7.8 ms, 1,869 | 0.1 ms, 3 | 29.1 (31.0) ms |
+| Team lead, `app_reader` | 3.7 ms, 1,859 | 7.3 ms, 1,411 | 7.9 ms, 1,869 | 0.1 ms, 3 | 29.2 (32.0) ms |
+| Lead Converter, `app_user` | 3.7 ms, 1,669 | 5.6 ms, 1,314 | 6.1 ms, 1,546 | 0.1 ms, 3 | 26.1 (27.9) ms |
+| Lead Converter, `app_reader` | 3.6 ms, 1,669 | 5.6 ms, 1,314 | 5.6 ms, 1,546 | 0.1 ms, 3 | 27.1 (28.8) ms |
+
+The quotes and the sizes each read the whole of `opportunities` once (about 1,300 buffers) for their read policy, for a converter too, so the cost follows the leads table and not the 200 asked. Under the brief's 100 ms today.
