@@ -333,6 +333,11 @@ A first run of the new journeys failed twice on one of them, "a form pressed aga
 
 **For the lead:** the push alert's `sitePath()` and S5 are the two follow-ups; the state on the phone's day line is one for the kit.
 
+### 24-12-2026, the lead: GitHub's run on `3e5a33a7c`, and the check
+
+Run [51454440292](https://github.com/techaust/shakti_prime/actions/runs/51454440292): everything passes but nine pictures in each project (`privacy-notice`; `landing`, `sign-in`, `sign-in-wrong-password`, `forgot-password`, `set-password-expired`, `set-password`, `two-factor-enrol`, `two-factor-verify`), which are the ones lane 800 makes, and one figure: `/leads` weighs 55.4 kB of 55 for a tele-caller. The limit stays. `fix/fu-error-words` takes the error sentences out of every staff page and goes to the merge before this branch.
+From seat 20's check, for seat 12 while the branch is open: **N1**, the form itself is remembered, not a yes or no, with a journey of four presses; **N3**, one line. Then the landing page's picture is made after N3. N2 and N4 are `main`'s and go on the lead's list.
+
 ## Review
 
 ### Review, 23-12-2026, seat 20 (lane 708), Opus 5.6 at high
