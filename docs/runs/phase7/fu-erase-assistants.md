@@ -5,17 +5,161 @@
 | Branch | `fix/fu-erase-assistants` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by definers and a nightly job |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
-| State | outline, to be drafted into a brief; production waits for it |
-| Next step | the brief lane; the build waits for `fix/fu-erase-own` and `fix/fu-joined-retention` |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 7 (lane 757), Opus 5.6 at high, 23-12-2026 |
+| State | brief drafted |
+| Next step | the lead settles the choices marked below; the build waits for `fix/fu-erase-own` and `fix/fu-joined-retention` on `main`; production waits for the build |
 
 ## Brief
-Found by `fu-erase-own` (its fifth question), on `main` today. **Needs:** `fix/fu-erase-own`, `fix/fu-joined-retention`.
+**The lead, 23-12-2026** (his answer to the fifth question of `fu-erase-own`): "A slice of its own, before production: the text of the assistants' drafts, a lead's facts in `agent_actions` and the words of our own WhatsApp messages."
 
-1. **What stays after an erasure and after the 24-month clean-up,** read from the code: the text of the assistants' drafts (`agent_actions`, `inbox_items`, runs and traces kept), a lead's facts in what an assistant proposed, the words of our own WhatsApp messages and templates' filled fields, the Chief of Staff's notes, Ask's answers that name a customer. For each: what it holds, how it shows whose it is, how long it is kept today and why.
-2. **What goes and what stays.** The words go with the person; what an assistant did, when, and who decided stays without them, since the promotion of an assistant and the audit trail count it. A message we sent to a person is theirs as one they sent is.
-3. **Both ways:** the erasure on request, by the functions of `fu-erase-own`, and the nightly clean-up, by those of `fu-joined-retention`; the person's copy of their data holds them too.
-4. **The list stays whole:** each table takes its place in `PRIVACY_COVERAGE` and `PRIVACY_SHARED`, so a new assistant's table fails the suite until it does.
+**What this brief rests on.** The code was read, not run; no test was run for it. The plans in "The reads and their cost" were measured on made-up rows on this slot's database. Read at:
+- `main` `e5d2ea37d` (#472), for every `file:line` with no branch named. A bare number such as `0207:193` is a file of `packages/db/migrations`;
+- `fix/fu-erase-own` `45b410369` (EO below; its functions are in `0453_fu_erase_own_rls.sql`), not merged and still moving;
+- `fix/fu-joined-retention` `4b627eaf6` (JR below): a brief with the lead's answers, not built;
+- `fix/fu-joined-customers` `50bb37bc3` (JC below), which EO contains.
+
+Read EO's and JR's lines again at the start of the build, and find their functions by name.
+
+### What is true today
+Both ways, the erasure on request (`app.erase_privacy_subject()`, EO `0453:769`) and the nightly clean-up (`app.anonymise_stale_leads()`, last in `0207`), empty the same few things, each with its own copy of the statements.
+
+**What stays for good after both:**
+
+| | What | Whose it is | Why it stays |
+|---|---|---|---|
+| a | **The Concierge's draft reply**, `agent_actions.input_json.body`, and the words a person changed, `decided_input_json.body` | `threadId` and `accountId`; no lead (`packages/contracts/src/commands/messaging/concierge.ts:35-42`) | Only the keys `note` and `title` go, and only by `opportunityId` (`0207:193`; EO `0453:1133`) |
+| b | **A lead's facts** in what the Co-pilot and the Concierge proposed, `input_json.facts`: well depth, pump size, monthly bill, roof, load and, from the Concierge, the electricity consumer number | `opportunityId` | The same. The lead's own row loses the number and the bill (EO `0453:1155`); the proposal keeps both |
+| c | **Every word we sent on WhatsApp**: `whatsapp_messages.body_masked` of an outbound row (typed by staff, a sent draft, an answer to STATUS) and `template_params` (a template's filled fields: a quote or order number, amounts, whatever a person typed) | `thread_id` | Both ways ask for `direction = 'inbound'` (`0207:225-228`; EO `0453:1188`), and the guard allows nothing else (`0188:66-79`) |
+| d | **The name of a file a person sent**, `media_summary.name` | `thread_id` | Neither way touches it, and `app.whatsapp_media_summary_guard()` refuses any change (`0222:34`). It can also be **written after** the clean-up: the later removal of the voice note or file copies its name there (`0432:118`, `0222:221`) |
+| e | **The same words in the audit trail.** `agents.run.record` audits its whole input but the trace, on three rows: the run, the action, the inbox item (`packages/domain/src/commands/agents/record-run.ts:75`, `:213`, `:243`, `:296`). `agents.inbox.edit` audits a person's changed words on two (`packages/domain/src/commands/agents/inbox.ts:226`, `:150`, `:157`) | the ids of the run, the action and the item | Rows are found by the lead the proposal names, which a reply does not have (`0207:297-300`; EO `0453:1323`), and `agent_action` is on neither list of record kinds. The redactor masks numbers, not names. So "The record of who did what, without personal details" (`apps/web/messages/en.json:14068`) is not true of these rows, nor is the owner's decision of 13-10-2026 kept ([DECISIONS](../../11-decisions.md)) |
+
+**What goes, but late:**
+
+| | What | Today |
+|---|---|---|
+| f | A run's trace (`agent_run_traces.calls_json`: the prompt with the chat, and the answer) of a chat erased as the asker's on a customer others share, or of a chat with no customer | Up to 30 days. The trigger looks for the lead or customer, and for the chats **of a customer** named (`0323:97-107`). EO names the chat itself (`0453:1104`), which matches nothing |
+| g | A suggestion still open about the person | It stays in the inbox with its words, and can be approved |
+
+**What is right already** (say so in the report, build nothing): the Co-pilot's briefs and summaries (`copilot_notes`, deleted with the lead or call); the notes of routed work (`inbox_items.note`); voice commands about a lead (`0350:137`); recordings and transcripts; traces of a lead or of a whole customer. The rows below hold no words of a customer: `agent_runs` and `agent_evals` (ids, codes, cost, scores), `agent_actions` of Triage's codes, duplicates, assignments, template requests, quotes and the Orchestrator (ids, codes, amounts and times; Triage's `note` goes), `notifications`, `payment_reminders`, `whatsapp_milestone_sends`, `outbox_events`. **The outline's "Chief of Staff's notes" need nothing:** `chief_briefings` names staff only, by its filter, and goes after 90 days.
+
+**What an id cannot find.** No column says whose words these are; only the text might:
+
+| What | How long | What can be said |
+|---|---|---|
+| **Ask**: `ask_conversations.title`, `ask_messages.question` and `.answer` | 90 days after last use (`0180`) | A lookup never gives the model a customer's name (`packages/domain/src/ai/ask/tools.ts:38-41`), so an answer holds one only when the question did. `cited_json` and `returned_json` name leads, quotes and orders by id, but "returned" is every row of a list of the newest leads, not whom the question was about |
+| **The Knowledge Vault and the Playbook** (`knowledge_files.transcript`, `knowledge_chunks`, `playbook_directives`) | no period | Staff file them, about no customer |
+| **A voice session's sound and transcript** (`voice_sessions`, files kept only with the staff member's consent) | no period (the register says so) | A staff member may say a customer's name |
+| **Words about the person on another customer's lead, chat or note** | with that customer | As EO leaves them |
+| **Copies in transit**: `webhook_inbox.payload_json` (30 days, row 90), `idempotency_keys.response_json` (7 days), the model's kept answer in Redis (1 hour) | as shown | Found by a number at most, never by the person's record |
+| **Copies at a supplier**: the model's provider, the embeddings, speech, the calls, WhatsApp, the queue, error tracking | by each contract | Nothing hosted exists today ([STATUS](../../10-status.md#hosted-environments)) |
+
+A search of the text for the name would miss spellings and take other people's words with the same name. **Do not search free text** (lead to confirm; recommended). The answer says so instead: point 8.
+
+### What to build
+1. **One function for both ways.** `app.erase_assistant_words(p_leads uuid[], p_threads uuid[])`, a definer no request role may run (as `app.erase_privacy_projects()`), called by `app.erase_privacy_subject()` and by `app.anonymise_stale_leads()` in place of their own statements on `agent_actions` and `whatsapp_messages`. It:
+   - finds the actions by `opportunityId` in the leads or `threadId` in the chats, with the ids of their runs and inbox items;
+   - names those ids in `app.lead_anonymise_scope`, does points 2 to 5, and answers the counts.
+   The caller decides whose the leads and chats are and passes only those. On a customer others share that is what EO found to be the asker's or the handler chose; **the function never takes a customer's id**, since `accountId` of a shared customer would reach other people's drafts.
+2. **The words go, the act stays.** Take the keys `body`, `facts`, `note` and `title` out of both JSON columns, in every state, Shadow included. Everything else stays: ids, codes, state, autonomy, times, who decided, `edited`, `result_id`, the reversal.
+   - Promotion and demotion count only what stays (`packages/domain/src/ai/promotion.ts`; `0321:157-195`), so no figure moves. `app.agent_note_reversal()` reads `facts` with an empty default (`0383:262`): an erasure is never counted as a person undoing the assistant.
+   - The Shadow reports then show such a draft without its words. Accept it (lead to confirm; recommended).
+   - Widen the exception of `app.agent_actions_append_only()` (`0321:118-124`): these four keys and nothing else, and only when **the action's own id** is in the scope. Drop the old test by `opportunityId`, so there is one rule.
+3. **An open suggestion is closed, undecided** (lead to confirm; recommended). Its inbox item becomes `done` with the actor and time; the action stays `proposed`. Rejecting it would count against the assistant, and `dismissed` is refused for one that needs approval. Without this, `loadConciergeDraft()` reads a draft with no body and fails (`packages/domain/src/queries/agents/concierge.ts:67-99`). Approving it later finds a closed item and is refused with today's sentence.
+4. **Our words on WhatsApp go as theirs do.** In the chats named, both directions: `body_masked`, `button_payload` and `template_params` become null, and `media_summary` loses `name` only. The row stays with its direction, kind, template's name, status, times, sender and `drafted_by_agent_action_id`, which is what says that a message was sent.
+   - `app.whatsapp_messages_guard()` and `app.whatsapp_media_summary_guard()` each allow exactly that, only for a chat in the scope.
+   - `app.whatsapp_expire_media()` and `app.drop_voice_note()` leave the name out for a chat whose number is gone (`wa_id` null), so it does not come back later.
+   - A message still queued is not sent: with no number the worker skips or refuses it (`apps/web/src/workers/messaging/send.ts:210`, `:225`). Prove it by a test.
+   - The chat screen shows an emptied message as an empty box with its time, theirs today and ours after this slice (`apps/web/src/screens/messaging/whatsapp-thread.tsx:282`). Show "The words of this message were erased." for a message of kind text or button with none, once the chat has no number (lead to confirm; recommended; built with point 8).
+5. **The audit trail loses the words too.** Blank with `app.audit_blank()` the rows of aggregate `agent_run`, `agent_action` and `inbox_item` with the ids of point 1. The guard already accepts a row whose `aggregate_id` is in the scope (EO `0453:525`), so **it does not change**, and the index on the aggregate serves the read.
+   - *At the source as well* (lead to confirm; recommended): `auditInput` of `agents.run.record` and `agents.inbox.edit` leaves the values of the four keys out and names which were there, as the messaging commands leave a text out already. The words then stand once, in `agent_actions`. Neither file is on an evals path.
+6. **The trace goes with its chat.** `app.drop_anonymised_agent_traces()` also matches `r.thread_id = new.subject_id`; the index exists.
+7. **Nothing is written after.** A run that read the chat before the erasure can file its draft just after it; nothing refuses that today (`refuse_anonymised_customer` is not on the assistants' tables, `0142:566-588`). A trigger before insert on `agent_actions` takes `for key share` on the lead or chat named, and refuses when the lead is anonymised or the chat has no number (lead to confirm; recommended). A refused proposal is recorded again at once as a failed run, **with its trace** (`packages/domain/src/ai/runtime.ts:260-274`), so on `agent_run_traces` the same check leaves the row out and raises nothing: the failed run is kept, without the chat. The erasure holds the same rows `for update` (EO `0453:874`, `:927`), so one waits for the other. The clean-up takes no lock on the chats before it reads them (`0207:169`): add it there, in id order. Raise it with a code `runtime.ts` counts as a refusal (`REFUSALS`), as that file is not to be changed.
+8. **The answer says what was not searched.** In the case's page, under "What was erased":
+   - a new line `assistant_drafts` in `PRIVACY_ERASED_RECORDS`: "{count} suggestions an assistant wrote about them". The count of `messages` now takes in ours, so its words stay as they are;
+   - after "What was kept, and why", one fixed paragraph: "We don't search free text for a person's name. A question a staff member asked the assistant may name them, and is removed {days} days after it was last used. A note about another customer may also name them." The days come from `WORKSHOP_DEFAULTS.retention.askDays`. The words are the lead's to confirm, and the lawyer's before production;
+   - the confirmation dialog's list (`en.json:14237`) says "WhatsApp messages and files, theirs and ours".
+9. **The person's copy holds what we sent.** `app.privacy_export_records()` lists both directions already, but only `body_masked`, so each template we sent is an empty line (EO `0453:1984`). Add the template's label and its filled values, from the row already read, with the two columns in `packages/domain/src/privacy/export.ts` and their names in `en.json`.
+   - A draft never sent stays out, as an internal note is today; the facts an assistant found and a person accepted are in the copy already, under the enquiry's details. Whether that is enough in law is question O3.
+10. **The list stays whole.**
+    - `PRIVACY_COVERAGE`: `agent_actions` names all eight paths (four keys in two columns) and its new count; `whatsapp_messages` names `template_params` and `media_summary.name`, and its note reads "what the person sent and what we sent". `PRIVACY_SHARED` (EO) holds these columns already; check that it still says the truth.
+    - **Why the guard did not notice:** a column covers when any rule empties it, so `body_masked` passed though half its rows stayed, and `isPersonDataColumn()` (`packages/contracts/src/privacy/coverage.ts:1101`) does not know the JSON columns. Add `input_json`, `decided_input_json`, `calls_json`, `template_params`, `media_summary`, `question` and `answer` to its names, and give each table that then fails its true entry.
+    - **A new kind of suggestion fails too** (lead to confirm; recommended): one list in `packages/contracts/src/privacy`, `ASSISTANT_WORDS`, names for each action type the keys that hold words. A unit test walks the input schema of every `AGENT_ACTION_TYPES` entry and fails on a text field that is no id, code or time and is not on the list; a security test keeps the keys the SQL takes out equal to it.
+
+**People already erased:** no hosted database exists, so nobody was erased anywhere but in tests. No backfill (lead to confirm; recommended). If this merges after production opens, it needs one.
+
+**Not in this slice:** how a lead shows who asked (`contact_id`, its own slice); the photos and papers a person sent on WhatsApp at the 24 months, with their `files.name` (open with the owner, [STATUS](../../10-status.md)); notices about a lead (JR leaves them); any new period.
+
+**No agent's file changes:** no prompt, `agent-defaults.ts`, `provider.ts`, `models.ts` or eval set. If the build finds it needs one, stop: that is the owner's `checks-ok`.
+
+### Who decides what
+**The lead** confirms the marks above. **None of the questions below holds the build**; each has what the build does until it is answered.
+
+| | Question | Whose | Until then |
+|---|---|---|---|
+| O1 | Must the words of a message we sent be kept as proof (a payment reminder, a quote's total)? | CA and lawyer | They go. That it was sent, which template, when and to which order or quote stays; the amounts stand on the kept order, proforma and payment |
+| O2 | Must each supplier be told to erase its copy, and how long does each keep one? | Owner, with the lawyer, as the accounts are opened (SECURITY §5; ADR 0011 asks for zero retention from the model's and embeddings' providers) | Nothing: no account exists. The answer to a person says nothing of suppliers |
+| O3 | Does a draft never sent belong in the person's copy? | Lawyer | Left out, as internal notes are |
+| O4 | Are 90 days right for Ask, whose questions may name a customer, and what is the period for a voice session's files? | Owner | 90 days, said in the answer; the files as today |
+| O5 | How long do the words of a suggestion stay for a customer who is **not** erased? No rule covers `agent_actions` today | Owner, with the CA's periods (workshop pack FIN-2) | For as long as the customer stays, as today |
+
+### The reads and their cost
+Measured on this slot's database, in temporary tables with `main`'s indexes, in transactions rolled back. The guards' own time and the foreign keys are **not** in these figures.
+
+| Read | Rows | Time |
+|---|---|---|
+| Actions of one chat, **no index** (today) | 200,000 | 40 ms, reads the whole table |
+| The same, with a partial index on `(input_json ->> 'threadId') where input_json ? 'threadId'` | 200,000 (half of them replies) | 0.08 ms for one chat, 0.4 ms for 50. The index is 1.9 MB |
+| Audit rows of 750 ids by aggregate | 300,000 in one table, not partitioned | 13 ms |
+| Emptying one chat of 60 messages, both ways, no triggers | 300,000 in one table, not partitioned | 1 ms |
+
+- **The index is needed.** 40 ms for one request is nothing, but the clean-up asks once for each customer: 500 of them would take about 20 s, over JR's 10 s for a batch. The read must repeat `input_json ? 'threadId'`, or the planner cannot use the index. Actions of a lead have theirs (`agent_actions_opportunity_idx`), messages and traces too.
+- **Not known:** the guards on each row, and the audit trail over many months' partitions, where each id is looked up once per partition. Measure one batch of the clean-up with JR's own fixture and ten suggestions, a chat of 60 messages and 30 audit rows for each customer, before and after. If it goes over 10 s, lower `LEAD_RETENTION_BATCH` as JR's answers allow, never below 50.
+- Give `EXPLAIN (ANALYZE)` for the four reads on the real tables.
+
+### Early check (Tier A)
+Points 1 to 7 and 10 with their tests; points 8 and 9 (screen, copy, export) follow. Commit the tests first and run them: record which fail, and how. Then the migration, then `report: fu-erase-assistants early check`, and stop.
+
+Tests to commit first, in `packages/domain/tests/commands/assistants-erasure.test.ts` unless named, with EO's `erasure-support.ts` (`customer()`, `erase()`, `placesOf()`, `valuesOf()`). Run each of 1 to 6 **both ways**, by a request and by the clean-up. The right-hand column is read from the code, not run.
+
+| | Test | Today |
+|---|---|---|
+| 1 | Facts with a consumer number, in a suggestion shadowed, proposed, approved, edited and executed: `placesOf()` finds the number nowhere | expected to fail, by b |
+| 2 | A draft reply with a name in it, and the words a person changed it to, in the same states | expected to fail, by a |
+| 3 | A typed message, a sent draft and a template with values: no words left; the row, template, status, times and sender as before | expected to fail, by c |
+| 4 | A file's name is gone from `media_summary`; a voice note and a photo removed **after** the clean-up write none | expected to fail, by d |
+| 5 | The audit rows of the run, the action and the item, and of an edit, hold "removed" and keep who, what and when | expected to fail, by e |
+| 6 | An open suggestion is closed with no decision; the inbox and the chat still open; approving it is refused | expected to fail, by g |
+| 7 | A shared customer: the asker's chat goes with its drafts and its trace; another person's chat, drafts, facts, trace and audit rows are byte for byte the same; what the handler chose to keep stays | expected to fail for the trace (f) and the words |
+| 8 | A chat with no customer, reached by the number | expected to fail for the trace (f) |
+| 9 | Every figure of promotion, demotion and the shares is equal before and after, and no reversal is recorded | expected to pass; it must still pass |
+| 10 | A message still queued is not sent after the erasure | expected to pass; it must still pass |
+| 11 | Two sessions: a run filed while the erasure or the clean-up holds the lead or chat, in both orders. Nothing of the person stands at the end | expected to fail, by point 7 |
+| 12 | In `packages/db/tests/security`: each guard refuses any other key or column, a row not named, a name put back, and every role; no request role may run the new function | the new exceptions do not exist yet |
+| 13 | The register: the names of point 10 are known, every action type is on the list, and the SQL's keys equal it | expected to fail |
+| 14 | The copy shows a template's label and values (with point 9) | expected to fail |
+
+`packages/db/tests/security/whatsapp.test.ts:387` ("refuses a change of its text") and `lead-anonymise.test.ts:909` must pass unchanged: neither names a scope. No other test was found that asserts our words stay. One that does changes by this slice's intent only when named in the report.
+
+**Files owned:** `app.erase_assistant_words()`, the index, the insert trigger of point 7, `app.agent_actions_append_only()`, `app.drop_anonymised_agent_traces()`, `app.whatsapp_messages_guard()`, `app.whatsapp_media_summary_guard()`, and `app.whatsapp_expire_media()` and `app.drop_voice_note()` for the file's name only, in this slice's migrations; in `app.erase_privacy_subject()` and `app.anonymise_stale_leads()` **only** the statements on `agent_actions` and `whatsapp_messages`, the call and the count, restated from the latest text; the part `messages` of `app.privacy_export_records()`; `packages/db/src/schema/agents.ts` (the index); `auditInput` in `record-run.ts` and `inbox.ts`; the entries and names of point 10 in `packages/contracts/src/privacy`; `packages/domain/src/privacy/export.ts` (`messages`); `privacy-case-screen.tsx`, the emptied message in `whatsapp-thread.tsx`, and their keys in `en.json`; the new suite, the fixture rows in `packages/db/src/testing/privacy-subjects.ts`; the lines this makes untrue in SECURITY §5, DATABASE §4.1, §6 and §7, and `docs/data/`.
+
+**Do not touch:** who a record belongs to (`app.privacy_shared_records()`, `app.privacy_erasure_items()`, the choices), the rest of the erasure definers, `app.erase_privacy_left()` and `erasure-support.ts` but to import it (EO); the questions the clean-up asks before it takes a customer, its window and its answer (JR); `app.audit_logs_append_only()` and `app.audit_blank()`; the promotion and demotion rules; `packages/domain/src/ai` but to import it; the purges and every period; the WhatsApp media job's switches; the public privacy notice (its words are the lawyer's). No permission is added, and `system:workers` gains none.
+
+**Skills:** `supabase-postgres-best-practices` if the session lists it; `writing-guidelines` for point 8. `add-table` and `add-command` are not needed: no table and no command is added.
+
+**Review checklist:**
+- By data, both ways: a search of every text, list and JSON column of every table for each name, number, consumer number, file name and sentence planted, in our words and theirs, in every state of a suggestion.
+- By data, the other side: on a shared customer, every row of the other people is the same before and after, their drafts and traces included; a request answered *Keep* keeps.
+- The function never works by a customer's id, and takes nothing its caller did not pass. A chat and a lead of two different people on one customer do not pull each other in.
+- What stays is enough: who, what, when, which template, which decision. Each figure of promotion, demotion, the shares and the Shadow reports is equal before and after.
+- Each guard opens only for the named keys, only to empty, only for a row named in this transaction; `app.lead_anonymise_scope` is empty at the end; no request role may write it or run the function. Every function fixes its `search_path` and revokes from `public`.
+- Nothing comes back: a run filed late, a photo or voice note removed later, a delivery report, a second try of a queued message, a second erasure of the same person.
+- Erasure, clean-up, a run being recorded, an approval and a send, two at a time: no deadlock, and never half.
+- The inbox, the chat, the Co-pilot's panel, the Shadow report and pack, and the assistants' settings open with emptied rows, without an error or an empty box.
+- The audit trail holds no word of either kind, for old rows and new ones; `en.json`'s sentence about it is now true.
+- The answer to the person says what was not searched, in plain words, with the days read from the defaults, and claims nothing the code does not do. It names no supplier and gives no legal reason nobody confirmed.
+- The register fails on a new table, a new column of words and a new kind of suggestion: try each.
+- The plans use the indexes named; a batch of the clean-up stays under JR's limit, with the figure in the report.
+- No agent's file, prompt or eval set changed. No test was weakened; any that changed is named with its reason.
 
 ## How this slice runs
 - **Your role:** you are this slice's builder (or, in a review or prep lane, its reviewer or prepper), not the lead. Follow `.claude/agents/slice-builder.md` (or `slice-reviewer.md`), with this file as your brief. `CLAUDE.md` calls every session the lead; that does not apply to you. Never run the `start-session` or `end-session` skills, open or merge a pull request, push to `main` or `ops/seats`, touch a hosted service or a GitHub setting, delete a branch, force-push, or install a package.
@@ -30,6 +174,11 @@ Found by `fu-erase-own` (its fifth question), on `main` today. **Needs:** `fix/f
 - **Migrations:** number yours after `main`'s last when you start; the lead or the prep renumbers them at the merge. Never cite a migration number in code.
 - **Documents:** change the lines of the module documents your change makes untrue. `docs/10-status.md`, `docs/11-decisions.md` and `CHANGELOG.md` are the lead's.
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
+
+**Built beside you (the queued slices).** Of the branches not merged on 23-12-2026, these redefine a function this slice restates:
+- **Needs, on `main` first:** `fix/fu-erase-own`, which contains `fix/fu-joined-customers` (`app.erase_privacy_subject()`, `app.privacy_export_records()`, `PRIVACY_SHARED`, `erasure-support.ts`), then `fix/fu-joined-retention` (`app.anonymise_stale_leads()`, not built yet). Start from the text on `main` after both. If JR's build has already moved the clean-up's statements on `agent_actions` or `whatsapp_messages` elsewhere, put the call there.
+- **`fix/fu-leave-cancel`** redefines `app.privacy_export_records()` as well: whichever merges second restates the other's change.
+- No other branch redefines the four guards, the traces' trigger or the clean-up.
 
 ## Report
 
