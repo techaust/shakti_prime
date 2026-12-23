@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
-| State | the frame (part one, points 1 to 9) built by seat 18, 23-12-2026; its last checks are running |
+| State | the frame (part one, points 1 to 9) built by seat 18, 24-12-2026; part two is not begun |
 | Next step | the review by another seat, then the prep lane makes the pictures of the whole app |
 
 ## Brief
@@ -460,8 +460,10 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 **7. Decisions the brief did not settle**
 - `/leads` pages: the words of one page alone are sent by that page, and `addWords()` joins them to the group its layout sent.
 - Whoever holds `audit.read` or `help.feedback.read` gets the names of all screens, since those lists name any screen.
-- fu-settings-safety was taken in at `e2886ba98`, its last change of code, because it mends the sign-in page's weight and the focus after leaving a claim. What it pushed later is pictures and its report.
-- `main` was last taken in at `809114a64`. **`main` at `e5d2ea37d` (#472) is left to the prep.** It conflicts in three files: `docs/08-design-system.md`, `packages/ui/src/cn-classes.ts` and `tools/copy-lint/copy-lint.config.json`.
+- fu-settings-safety was taken in at `e2886ba98`, its last change of code, because it mends the sign-in page's weight and the focus after leaving a claim. Later it pushed `be79ba89e` (how the page hears Back first), which is **not** taken in.
+- `main` was last taken in at `809114a64`. **`main` after that (`e5d2ea37d`, #472, and since then `e3b147768`, #474) is left to the prep.**
+  - `e5d2ea37d` conflicts in `docs/08-design-system.md`, `packages/ui/src/cn-classes.ts` and `tools/copy-lint/copy-lint.config.json`.
+  - `e3b147768` adds `apps/web/messages/en.json`, `docs/05-database.md`, and `page.tsx` and `parts-gallery.tsx` of `/design`.
 - Found, not mine: on Offices the company select's arrow stands far from its box (vs-settings).
 - Early in the lane I once stopped servers by name rather than by process id. I did not look first whether another app was running in the VM; since then I stop my own by id.
 
@@ -475,10 +477,12 @@ Seen by eye, each at 1280 or 1360 px and on a phone of 400 px:
 | `pnpm test`, on `581a048c3` | 12 of 12 tasks; web 2,656 passed and 1 skipped, ui 216 passed |
 | The phone's journeys, whole, on a fresh seed | 528 passed, 38 skipped (other sizes' own), 10 failed: 9 of `leave-guard` and 1 of `shell`, all in how the test went, not in the app. Mended; both files pass whole |
 | The desktop-light journeys, whole, on the fresh seed before, on `4c5742eee` | 559 passed, 11 skipped, 6 failed; each mended and passed since, `/leads` among them on the fresh seed |
-| The dispatch journeys the seat asked about | pass on a fresh seed, on desktop light and the phone |
+| The desktop-dark journeys, whole, on a fresh seed | 534 passed, 41 skipped, 1 passed at its second try: `shell`'s unsaved changes, where the spec's own locator was loose. Mended: that case passed 15 of 15 without a second try, five in each project |
+| `shell.spec.ts`, whole, again on desktop light and dark | passes |
+| The dispatch journeys the seat asked about | pass on a fresh seed, in the three projects |
 | `pnpm test:security`, the web part again, on `744b4c0aa` (the database the phone's journeys had used) | 832 passed, 3 skipped. The db and domain parts were not run again: nothing under `packages/db`, `packages/domain` or `packages/contracts` changed after their run |
-| `pnpm typecheck`, `pnpm lint` (whole), `pnpm format:check`, `pnpm copy-lint`, on `581a048c3` | clean |
-| `check-doc-links.py` | names only `docs/runs/phase7/vs-kit.md` as an orphan, which is `main`'s |
+| `pnpm typecheck`, `pnpm lint` (whole), `pnpm format:check`, `pnpm copy-lint`, on `581a048c3` | clean. After it only `shell.spec.ts` and this file changed; that spec was linted, type-checked and formatted by itself |
+| `check-doc-links.py` | clean |
 
 ### 24-12-2026, the lead: GitHub's run on `1a6af3410` or the tip then
 
@@ -487,7 +491,7 @@ Run [51442941327](https://github.com/techaust/shakti_prime/actions/runs/51442941
 - Twice on a second try, so by order or time: `stock-counts.spec.ts:52` (started for a hub) in all three, `visits.spec.ts:32` (books a visit) on the desktop. Look whether the first try failed for its picture alone.
 
 ### 24-12-2026, seat 18: answers to the lead's two points
-1. **`leave-guard.spec.ts` on the phone:** `bc7849e0a` mends the nine cases. The fault was the spec's: on a phone the way from one setting to another goes by the list of settings, where a name has its explanation after it, and that list is then the page before. The app asked as it should. The whole file passes on the phone; its two desktop runs are going.
+1. **`leave-guard.spec.ts` on the phone:** `bc7849e0a` mends the nine cases. The fault was the spec's: on a phone the way from one setting to another goes by the list of settings, where a name has its explanation after it, and that list is then the page before. The app asked as it should. The whole file now passes in the three projects: 29 on the phone and 28 on desktop light (each with its sign-ins), and inside the whole dark run.
 2. **`stock-counts:52` and `visits:32`** are no fault of their own, by my reading of GitHub's log:
    - On the desktops the first try of both passed. A later case of the same file failed for its picture, the whole serial group was repeated, and the repeat met a count already started and a visit already booked.
    - On the phone `stock-counts:52` went the same way, and `visits:32` failed for its own picture.
