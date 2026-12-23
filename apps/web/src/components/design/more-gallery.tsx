@@ -3,9 +3,10 @@ import { Facts } from '@shakti/ui/facts';
 import { Fold } from '@shakti/ui/fold';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { LimitBar } from '@shakti/ui/limit-bar';
-import { getMessages, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { AskingPreview, BesidePreview, SortedTablePreview } from './asking-preview';
+import type { DesignCopy } from './component-gallery';
 import { Shelf } from './shelf';
 import { PANELS, panelOf, ThemeFrame } from './theme-frame';
 
@@ -134,9 +135,14 @@ async function LimitsAndFolds({ panel }: { panel: string }) {
  * them is longer on a phone than a browser can picture. `reply` is the open item of the list at a
  * page's width.
  */
-export async function MoreView({ reply }: { reply: string | undefined }) {
+export async function MoreView({
+  copy: { controls, parts },
+  reply,
+}: {
+  copy: Pick<DesignCopy, 'controls' | 'parts'>;
+  reply: string | undefined;
+}) {
   const t = await getTranslations('design.parts');
-  const { controls, parts } = (await getMessages()).design;
   const copy = {
     ...controls,
     beside: parts.beside,

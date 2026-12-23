@@ -105,7 +105,7 @@ export default async function DesignPage({
         {shown === 'parts' ? (
           <PartsView />
         ) : (
-          <MoreView reply={typeof reply === 'string' ? reply : undefined} />
+          <MoreView copy={copy} reply={typeof reply === 'string' ? reply : undefined} />
         )}
       </Page>
     );
