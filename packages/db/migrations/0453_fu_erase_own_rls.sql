@@ -381,9 +381,13 @@ revoke execute on function app.privacy_asked_kinds() from public, readonly_repor
 
 -- What is asked about before an erasure, in every company, as the erasure itself goes: the kind,
 -- the id, the company and the day only. What a record says is read under the viewer's own policies.
+-- Two kinds no one who handles a request may be able to open, so what to go by is told of them, or
+-- the request could never be done: a file never filed is its uploader's alone to see (uploaded_by),
+-- and a customer joined into another may have no company left of its own (joined_into, the customer
+-- it is part of now).
 create or replace function app.privacy_erasure_items(p_entity smallint, p_request uuid)
   returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
-                 choice text)
+                 choice text, uploaded_by uuid, joined_into uuid)
   language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_column
 declare
@@ -403,7 +407,14 @@ begin
   end if;
   select * into v from app.privacy_erasure_reach(p_entity, r.subject_kind, r.opportunity_id, r.contact_id);
   return query
-    select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, i.choice
+    select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, i.choice,
+           case s.kind when 'upload' then (select f.created_by from public.files f where f.id = s.record_id) end,
+           case s.kind when 'customer' then
+             (select a from pg_catalog.unnest(v.person_accounts) a
+               where s.record_id = any (app.joined_customers(array[a]))
+                 and not exists (select 1 from public.customer_merges cm
+                                  where cm.merged_account_id = a and cm.undone_at is null)
+               order by a limit 1) end
       from app.privacy_shared_records(v.person_accounts, v.people) s
       left join public.privacy_request_items i
         on i.request_id = p_request and i.kind = s.kind and i.record_id = s.record_id
@@ -424,6 +435,7 @@ create or replace function app.choose_privacy_item(p_entity smallint, p_request 
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   r public.privacy_requests%rowtype;
+  v_asked record;
 begin
   if app.user_id() is null or not app.has_perm('privacy.write:entity') then
     raise exception 'privacy.write is required' using errcode = '42501';
@@ -441,23 +453,25 @@ begin
     raise exception 'privacy request % asks about nothing now', p_request
       using errcode = 'check_violation', constraint = 'privacy_request_transition_not_allowed';
   end if;
-  if not exists (select 1 from app.privacy_erasure_items(p_entity, p_request) x
-                  where x.kind = p_kind and x.record_id = p_record) then
+  select pg_catalog.count(*) filter (where x.kind = p_kind and x.record_id = p_record) as asked,
+         pg_catalog.count(*) filter (where x.kind = p_kind and x.record_id = p_record
+                                       and not (x.entity_id = any (app.entity_ids()))) as outside,
+         pg_catalog.count(*) filter (where x.choice is null
+                                       and not (x.kind = p_kind and x.record_id = p_record)) as others_left
+    into v_asked from app.privacy_erasure_items(p_entity, p_request) x;
+  if v_asked.asked = 0 then
     raise exception 'privacy request % does not ask about it', p_request
       using errcode = 'check_violation', constraint = 'privacy_item_not_asked';
   end if;
   -- One of a company the caller does not act for is chosen by someone who does.
-  if exists (select 1 from app.privacy_erasure_items(p_entity, p_request) x
-              where x.kind = p_kind and x.record_id = p_record
-                and not (x.entity_id = any (app.entity_ids()))) then
+  if v_asked.outside > 0 then
     raise exception 'the record is of a company outside the request' using errcode = '42501';
   end if;
   insert into public.privacy_request_items (id, entity_id, request_id, kind, record_id, choice, created_by)
   values (pg_catalog.gen_random_uuid(), p_entity, p_request, p_kind, p_record, p_choice, app.user_id())
   on conflict on constraint privacy_request_items_record_unique
   do update set choice = excluded.choice, updated_by = app.user_id();
-  return (select pg_catalog.count(*)::integer from app.privacy_erasure_items(p_entity, p_request) x
-           where x.choice is null);
+  return v_asked.others_left;
 end
 $$;
 --> statement-breakpoint

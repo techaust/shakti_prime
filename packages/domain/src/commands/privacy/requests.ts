@@ -462,8 +462,9 @@ const ERASED_FILES_PER_EVENT = 200;
  * `privacy.request.item.choose` (docs/runs/phase7/fu-erase-own.md, point 4): one record of a
  * customer several people share, which nothing shows to be the asker's or another person's, erased
  * with the person or kept. The erasure waits until each has a choice; a choice can change until
- * then. The caller must be able to open the record itself. The audit row names the kind and the
- * choice, never the record's words.
+ * then. A record of a company the caller does not work in is chosen by someone who does; one that no
+ * one who handles a request could open (`PRIVACY_ITEM_CLOSED`) they choose with what is told of it.
+ * The audit row names the kind and the choice, never the record's words.
  */
 export const choosePrivacyItem = defineCommand({
   name: 'privacy.request.item.choose',
@@ -494,7 +495,7 @@ export const choosePrivacyItem = defineCommand({
         reason: 'privacy_item_missing',
       });
     }
-    if (!item.visible) {
+    if (item.closed === 'elsewhere') {
       throw new DomainError('forbidden', 'the caller may not open this record', {
         reason: 'privacy_item_hidden',
       });

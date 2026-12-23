@@ -48,6 +48,31 @@ function Words({ item }: { item: PrivacyItemDto }) {
   );
 }
 
+/** Whether the viewer may choose about it: anyone who may not leaves it to a colleague who may. */
+const mayChoose = (item: PrivacyItemDto) => item.closed !== 'elsewhere';
+
+/** What stands in place of the words of a record the viewer may not open. */
+function Closed({
+  item,
+  entityId,
+  company,
+}: {
+  item: PrivacyItemDto;
+  entityId: number;
+  company: string | undefined;
+}) {
+  const t = useTranslations('privacy.choices');
+  if (item.closed === 'uploader') {
+    return item.uploadedBy === null
+      ? t('onlyUploader')
+      : t('onlyUploaderNamed', { name: item.uploadedBy });
+  }
+  if (item.closed === 'joined') return t('joinedAway');
+  return item.entityId === null || item.entityId === entityId || company === undefined
+    ? t('hidden')
+    : t('hiddenIn', { company });
+}
+
 /** One record: what it is and says, a way to read it in full, and the choice about it. */
 function Row({
   item,
@@ -94,16 +119,14 @@ function Row({
           )}
           {item.namesAsker ? <StatusBadge tone="neutral">{t('named')}</StatusBadge> : null}
         </p>
-        {item.visible ? (
+        {item.closed === null ? (
           <Words item={item} />
         ) : (
           <p className="text-sm">
-            {item.entityId === null || item.entityId === entityId || company === undefined
-              ? t('hidden')
-              : t('hiddenIn', { company })}
+            <Closed item={item} entityId={entityId} company={company} />
           </p>
         )}
-        {item.visible && item.kind === 'document' && item.entityId !== null ? (
+        {item.closed === null && item.kind === 'document' && item.entityId !== null ? (
           <Button
             size="sm"
             variant="secondary"
@@ -116,12 +139,12 @@ function Row({
             {t('openPaper')}
           </Button>
         ) : null}
-        {item.visible && item.kind === 'call' && item.entityId !== null ? (
+        {item.closed === null && item.kind === 'call' && item.entityId !== null ? (
           <PlayRecording entityId={item.entityId} providerCallId={item.recordId} />
         ) : null}
         <FailureMessage failure={paper.failure} />
       </div>
-      {item.visible ? (
+      {mayChoose(item) ? (
         <RadioField<PrivacyItemChoice>
           legend={t('choose', { what })}
           legendHidden
@@ -208,7 +231,7 @@ export function ErasureChoices({
 
   /** The first record still to choose about, brought into the list and given the focus. */
   function showFirst() {
-    const first = open.find((i) => i.visible) ?? open[0];
+    const first = open.find(mayChoose) ?? open[0];
     if (first === undefined) return;
     const at = items.filter((i) => i.kind === first.kind).indexOf(first);
     flushSync(() => {
@@ -289,7 +312,7 @@ export function ErasureChoices({
       )}
       {unready > 0 && left > 0 ? (
         <p key={unready} role="alert" className="text-danger text-sm">
-          {open.some((i) => i.visible) ? t('choices.firstChoose') : t('choices.firstOthers')}
+          {open.some(mayChoose) ? t('choices.firstChoose') : t('choices.firstOthers')}
         </p>
       ) : null}
       <Button ref={button} variant="danger" className="self-start" onClick={erase}>

@@ -65,9 +65,19 @@ export const ListPrivacyItemsInput = z
 export type ListPrivacyItemsInput = z.input<typeof ListPrivacyItemsInput>;
 
 /**
+ * Why a record may not be opened by the person who handles the request:
+ *   `elsewhere`  it is of a company they do not work in, so someone who does chooses;
+ *   `uploader`   a file never filed is its uploader's alone to see, whoever handles the request;
+ *   `joined`     a customer joined into one they may open has no company left of its own.
+ * About the last two no one else could choose either, so they do, with what is told of them.
+ */
+export const PRIVACY_ITEM_CLOSED = ['elsewhere', 'uploader', 'joined'] as const;
+export const PrivacyItemClosedSchema = z.enum(PRIVACY_ITEM_CLOSED);
+export type PrivacyItemClosed = z.infer<typeof PrivacyItemClosedSchema>;
+
+/**
  * One record to choose about. What it says is read under the viewer's own row security: with
- * `visible` false they may not open it, so only its kind, company and day are told, and they
- * cannot choose about it.
+ * `closed` they may not open it, so only its kind, company and day are told.
  */
 export const PrivacyItemDto = z
   .object({
@@ -76,12 +86,15 @@ export const PrivacyItemDto = z
     /** The company it is of; null for a customer or a site, which the companies share. */
     entityId: EntityIdSchema.nullable(),
     at: z.iso.datetime({ offset: true }),
-    visible: z.boolean(),
+    /** Null when the viewer may open it. */
+    closed: PrivacyItemClosedSchema.nullable(),
+    /** Who uploaded a file only they can see, to ask them. */
+    uploadedBy: z.string().nullable(),
     /** Its own words: a note, a task's title, an address, a file's name, the last message. */
     text: z.string().nullable(),
     /** What kind of paper, call or enquiry it is, as a code the screen has a word for. */
     detail: z.string().nullable(),
-    /** The customer it is on, to open it there. */
+    /** The customer it is on, or is joined into, to open it there. */
     customer: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
     /** The asker's name or number stands in its words: a sign, never a proof. */
     namesAsker: z.boolean(),

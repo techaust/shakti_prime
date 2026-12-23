@@ -67,7 +67,8 @@ function item(over: Partial<PrivacyItemDto>): PrivacyItemDto {
     recordId: `01a2a4b1-de10-7043-9c48-${String(n).padStart(12, '0')}`,
     entityId: 1,
     at: '2026-11-20T05:00:00.000Z',
-    visible: true,
+    closed: null,
+    uploadedBy: null,
     text: 'Gate is on the left',
     detail: null,
     customer: null,
@@ -120,14 +121,28 @@ describe('the records an erasure asks about', () => {
 
   it('that the viewer may not open are told by kind and day, with who can choose', () => {
     const { html, text } = section([
-      item({ visible: false, text: null, entityId: 2 }),
-      item({ kind: 'site', visible: false, text: null, entityId: null }),
-      item({ visible: false, text: null, entityId: 3, choice: 'keep' }),
+      item({ closed: 'elsewhere', text: null, entityId: 2 }),
+      item({ kind: 'site', closed: 'elsewhere', text: null, entityId: null }),
+      item({ closed: 'elsewhere', text: null, entityId: 3, choice: 'keep' }),
     ]);
     expect(html).not.toContain('type="radio"');
     expect(text).toContain('An Executive who also works in Second company needs to choose.');
     expect(text).toContain(en.privacy.choices.hidden);
     expect(text).toContain('2 of 3 records still need a choice.');
+  });
+
+  it('that no one who handles a case could open are still chosen about, with what is told of them', () => {
+    const kept = { id: '01a2a4b1-de10-7043-9c48-dc321fda95c2', name: 'Rao farm' };
+    const { html, text } = section([
+      item({ kind: 'upload', closed: 'uploader', uploadedBy: 'Meena', text: null }),
+      item({ kind: 'upload', closed: 'uploader', text: null }),
+      item({ kind: 'customer', closed: 'joined', text: null, entityId: null, customer: kept }),
+    ]);
+    expect(html.match(/type="radio"/g)).toHaveLength(6);
+    expect(text).toContain('Only Meena, who uploaded this file, can see it.');
+    expect(text).toContain(en.privacy.choices.onlyUploader);
+    expect(text).toContain(en.privacy.choices.joinedAway);
+    expect(text).toContain('Rao farm');
   });
 
   it('are shown twenty of a kind at a time, and long words behind one press', () => {

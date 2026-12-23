@@ -1,6 +1,7 @@
 import {
   ListPrivacyItemsInput,
   type PrivacyItemChoice,
+  type PrivacyItemClosed,
   type PrivacyItemKind,
   PrivacyItemsDto,
 } from '@shakti/contracts';
@@ -17,7 +18,8 @@ export interface PrivacyItemRow {
   recordId: string;
   entityId: number | null;
   at: string | Date;
-  visible: boolean;
+  closed: PrivacyItemClosed | null;
+  uploadedBy: string | null;
   text: string | null;
   detail: string | null;
   customer: { id: string; name: string } | null;
@@ -28,7 +30,7 @@ export interface PrivacyItemRow {
 /**
  * The records an erasure request asks about (`app.privacy_erasure_items()` names them in every
  * company), each read under the caller's own row security: one they may not open has no words and
- * is not `visible`. With `recordId`, only that one.
+ * says why it is `closed`. With `recordId`, only that one.
  */
 export async function privacyItemRows(
   tx: RequestTx,
@@ -38,10 +40,13 @@ export async function privacyItemRows(
     request.recordId === undefined ? sql`true` : sql`x.record_id = ${request.recordId}::uuid`;
   return (await tx.execute(sql`
     select x.kind, x.record_id as "recordId", x.entity_id as "entityId", x.at,
-           coalesce(r.visible, false) as visible, r.text, r.detail,
+           c.closed, r.text, r.detail,
+           case when c.closed = 'uploader'
+                then (select p.display_name from principals p where p.id = x.uploaded_by) end as "uploadedBy",
            case when ca.id is not null then json_build_object('id', ca.id, 'name', ca.name) end as customer,
-           -- A sign that the person is named is told only with the words it is in.
-           coalesce(r.visible, false) and x.names_asker as "namesAsker", x.choice
+           -- A sign that the person is named is told only with the words it is in, or of a customer
+           -- that is part of one the caller may open.
+           coalesce(c.closed, 'joined') = 'joined' and x.names_asker as "namesAsker", x.choice
       from app.privacy_erasure_items(${request.entityId}::smallint, ${request.requestId}::uuid) x
       left join lateral (
         select true as visible, a.name as text, null::text as detail, a.id as account_id
@@ -77,7 +82,12 @@ export async function privacyItemRows(
                coalesce((select o.account_id from opportunities o where o.id = i.subject_id), i.subject_id)
           from inbox_items i where x.kind = 'enquiry_note' and i.id = x.record_id
       ) r on true
-      left join accounts ca on ca.id = r.account_id
+      left join accounts ca on ca.id = coalesce(r.account_id, x.joined_into)
+      cross join lateral (
+        select case when r.visible then null
+                    when x.kind = 'upload' and x.entity_id = any (app.entity_ids()) then 'uploader'
+                    when x.kind = 'customer' and ca.id is not null then 'joined'
+                    else 'elsewhere' end as closed) c
      where ${only}`)) as unknown as PrivacyItemRow[];
 }
 

@@ -5,8 +5,8 @@
 // name and number is a test value. DP1b: that customer has a rooftop project under PM Surya Ghar
 // with its subsidy application, which the erasure keeps and names with its reason. A third customer
 // has another merged into it, which its person's erasure says it takes along. A fourth has two people
-// and two notes nothing shows to be either's (fu-erase-own), which the Executive chooses about; a
-// fifth an order under way, which its person's erasure waits for.
+// and two notes nothing shows to be either's (fu-erase-own), with a file the tele-caller uploaded and
+// never filed, which only they can see; the Executive chooses about each. A fifth has an order under way, which its person's erasure waits for.
 import { newId } from '@shakti/contracts';
 import { asMigrator, PIPELINE_SEED, stageId, tierId } from '@shakti/db/testing';
 import { PRIVACY_JOURNEY, PROJECTS, privacyJourneyOf, privacySharedNotes } from '../support/users';
@@ -65,6 +65,7 @@ async function addFamily(
   other: { name: string; phone: string },
   notes: readonly string[],
   by: string,
+  uploader?: string,
 ): Promise<void> {
   const contact = newId();
   await m`insert into contacts (id, name, created_by) values (${contact}, ${other.name}, ${by})`;
@@ -79,6 +80,12 @@ async function addFamily(
     await m`insert into activities (id, entity_id, account_id, type, actor_principal_id, body)
             values (${newId()}, ${ENTITY}, ${account}, 'note', ${by}, ${body})`;
   }
+  if (uploader === undefined) return;
+  const file = newId();
+  await m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
+                             account_id, created_by)
+          values (${file}, ${ENTITY}, 'customer_document', 'local', ${`${String(ENTITY)}/customer_document/${file}`},
+                  'Journey paper.pdf', 'application/pdf', 10, ${'e'.repeat(64)}, 'ready', ${account}, ${uploader})`;
 }
 
 /** A confirmed order of the customer with nothing sent, invoiced or paid: it is under way. */
@@ -105,7 +112,10 @@ async function ensurePerson(
   phone: string,
   by: string,
   extra?:
-    'subsidy' | 'merged' | 'order' | { other: string; phone: string; notes: readonly string[] },
+    | 'subsidy'
+    | 'merged'
+    | 'order'
+    | { other: string; phone: string; notes: readonly string[]; uploader?: string },
 ): Promise<void> {
   const [found] = await m<{ account: string; projects: number }[]>`
     select ac.account_id as account,
@@ -133,12 +143,16 @@ async function ensurePerson(
   if (extra === 'merged') await addMergedCustomer(m, account, `${farm} before`, by);
   if (extra === 'order') await addOpenOrder(m, account, by);
   if (typeof extra === 'object') {
-    await addFamily(m, account, { name: extra.other, phone: extra.phone }, extra.notes, by);
+    const { other, phone: theirs, notes, uploader } = extra;
+    await addFamily(m, account, { name: other, phone: theirs }, notes, by, uploader);
   }
 }
 
 /** Makes the privacy fixtures. */
-export async function ensurePrivacyJourneys(executiveId: string): Promise<void> {
+export async function ensurePrivacyJourneys(
+  executiveId: string,
+  teleCallerId: string,
+): Promise<void> {
   await asMigrator(async (m) => {
     for (const [i, project] of PROJECTS.entries()) {
       const j = privacyJourneyOf(project);
@@ -163,6 +177,7 @@ export async function ensurePrivacyJourneys(executiveId: string): Promise<void> 
         other: j.sharedOther,
         phone: `+9198700001${String(i)}4`,
         notes: privacySharedNotes(j.sharedPerson),
+        uploader: teleCallerId,
       });
       await ensurePerson(
         m,

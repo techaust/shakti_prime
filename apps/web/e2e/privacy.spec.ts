@@ -172,7 +172,12 @@ test.describe('as the Executive, privacy cases', () => {
     await logCase(page, 'Erase their records', j.sharedPerson, 'Asked by letter to be forgotten');
     await page.getByRole('button', { name: 'Start work' }).click();
     await expect(page.getByRole('heading', { name: 'Records to choose about' })).toBeVisible();
-    await expect(page.getByText('3 of 3 records still need a choice.')).toBeVisible();
+    await expect(page.getByText('4 of 4 records still need a choice.')).toBeVisible();
+    // A file never filed is its uploader's alone to see: the page says whom to ask.
+    await expect(
+      page.getByText('Only Neha Saini, who uploaded this file, can see it.', { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByText('Journey paper.pdf')).toHaveCount(0);
     await expect(page.getByText('Mentions this person')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
     await expectNoAxeViolations(page);
@@ -189,14 +194,17 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(lead.getByRole('radio', { name: 'Keep' })).toBeFocused();
     // By the keyboard: the space bar chooses.
     await page.keyboard.press('Space');
-    await expect(page.getByText('2 of 3 records still need a choice.')).toBeVisible();
+    await expect(page.getByText('3 of 4 records still need a choice.')).toBeVisible();
     const first = page.getByRole('group', { name: new RegExp(gate) });
     await first.getByText('Erase', { exact: true }).click();
-    await expect(page.getByText('1 of 3 records still needs a choice.')).toBeVisible();
+    await expect(page.getByText('2 of 4 records still need a choice.')).toBeVisible();
     // A choice can change until the erasure.
     await first.getByText('Keep', { exact: true }).click();
     const second = page.getByRole('group', { name: new RegExp(named.slice(0, 40)) });
     await second.getByText('Erase', { exact: true }).click();
+    await expect(page.getByText('1 of 4 records still needs a choice.')).toBeVisible();
+    const upload = page.getByRole('group', { name: /Choose for: File/ });
+    await upload.getByText('Keep', { exact: true }).click();
     await expect(page.getByText('You have chosen for every record.')).toBeVisible();
     // Each was saved as it was made.
     await expect(async () => {
@@ -211,7 +219,7 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(erase.getByText('You chose to erase: 1 note.')).toBeVisible();
     await expect(
       erase.getByText(
-        'You chose to keep: 1 enquiry and 1 note. The answer to this person says so.',
+        'You chose to keep: 1 enquiry, 1 note, and 1 file. The answer to this person says so.',
       ),
     ).toBeVisible();
     await expectNoAxeViolations(page);

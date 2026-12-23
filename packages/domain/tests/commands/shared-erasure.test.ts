@@ -141,7 +141,12 @@ async function task(account: string, title: string, leadId: string): Promise<str
   return id;
 }
 
-async function file(purpose: string, name: string, account: string | null = null): Promise<string> {
+async function file(
+  purpose: string,
+  name: string,
+  account: string | null = null,
+  by: string = exec.id,
+): Promise<string> {
   const id = newId();
   await asMigrator(
     (
@@ -149,7 +154,7 @@ async function file(purpose: string, name: string, account: string | null = null
     ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
                                 account_id, created_by)
       values (${id}, 1, ${purpose}, 'local', ${`1/${purpose}/${id}`}, ${name}, 'application/pdf', 10,
-              ${'e'.repeat(64)}, 'ready', ${account}, ${exec.id})`,
+              ${'e'.repeat(64)}, 'ready', ${account}, ${by})`,
   );
   return id;
 }
@@ -436,7 +441,7 @@ describe('two people typed on one customer', () => {
     );
     expect(items.find((i) => i.kind === 'note')).toMatchObject({
       text: f.words,
-      visible: true,
+      closed: null,
       namesAsker: false,
       choice: null,
       entityId: 1,
@@ -1056,13 +1061,78 @@ describe('the choice', () => {
     const here = await createTestPrincipal('executive', [1]);
     const { items } = await listed(here, requestId);
     expect(items).toMatchObject([
-      { kind: 'note', recordId: away, entityId: 2, visible: false, text: null, detail: null },
+      { kind: 'note', recordId: away, entityId: 2, closed: 'elsewhere', text: null, detail: null },
     ]);
     const input = { entityId: 1, requestId, kind: 'note', recordId: away, choice: 'erase' };
     expect(await reasonOf(run(here, choosePrivacyItem, input))).toBe('privacy_item_hidden');
     await run(exec, choosePrivacyItem, input);
     await eraseNow(requestId);
     expect(await rowsOf('activities', 'id', away)).toEqual([]);
+  });
+
+  it('about a file only its uploader can see is still made by who handles the request', async () => {
+    const first = await customer();
+    await addPerson(first.account);
+    const teleCaller = await createTestPrincipal('tele_caller_cc', [1]);
+    const upload = await file('customer_document', 'scan.pdf', first.account, teleCaller.id);
+    const requestId = await inHand('erasure', contact(first.person));
+    const items = await itemsOf(requestId);
+    // Its name is the uploader's alone to read; who that is, is told, to ask them.
+    const [who] = await asMigrator(
+      (m) =>
+        m<
+          { name: string }[]
+        >`select display_name as name from principals where id = ${teleCaller.id}`,
+    );
+    expect(items).toMatchObject([
+      { kind: 'upload', recordId: upload, closed: 'uploader', uploadedBy: who?.name, text: null },
+    ]);
+    // Not of a company the caller does not work in: that stays with someone who does.
+    expect(
+      await reasonOf(
+        run(await createTestPrincipal('executive', [2]), choosePrivacyItem, {
+          entityId: 2,
+          requestId,
+          kind: 'upload',
+          recordId: upload,
+          choice: 'erase',
+        }),
+      ),
+    ).toBe('privacy_request_missing');
+    for (const item of items) await choose(requestId, item, 'erase');
+    await eraseNow(requestId);
+    expect(await gone([upload])).toEqual([upload]);
+  });
+
+  it('about a customer joined away with no company left of its own is made on the one it is part of', async () => {
+    const mark = testTag(10);
+    const into = await customer();
+    const away = await customer({ personName: `Ramesh ${mark}`, entityId: 2 });
+    const stays = await addPerson(away.account);
+    await asMigrator(
+      (m) =>
+        m`update accounts set name = ${`Ramesh ${mark} and family`} where id = ${away.account}`,
+    );
+    await join(into.account, away.account);
+    expect(await rowsOf('account_entities', 'account_id', away.account)).toEqual([]);
+    const requestId = await inHand('erasure', contact(away.person));
+    const items = (await itemsOf(requestId)).filter((i) => i.kind === 'customer');
+    expect(items).toMatchObject([
+      {
+        recordId: away.account,
+        closed: 'joined',
+        text: null,
+        namesAsker: true,
+        customer: { id: into.account, name: into.name },
+      },
+    ]);
+    for (const item of await itemsOf(requestId)) await choose(requestId, item, 'erase');
+    await eraseNow(requestId);
+    expect((await accounts(away.account, into.account)).map((a) => a.name)).toEqual([
+      stays.name,
+      into.name,
+    ]);
+    expect(await placesOf([`Ramesh ${mark}`])).toEqual([]);
   });
 });
 
