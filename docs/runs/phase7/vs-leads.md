@@ -6,8 +6,8 @@
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
 | Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, all Opus 5.6 at high, 23-12-2026 |
-| State | the early check is being built. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | the early check: R1 to R7 with their tests and plans, the index, `quote_ready`, `leadPageHref()` and the two lists of props. The screens wait for `vs-shell` |
+| State | the early check is built and pushed; the whole security suite and the handover journey wait for a fresh database on 54333. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | a fresh database on 54333, then `pnpm test:security` in full, then the report of the early check. The screens wait for `vs-shell` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -192,5 +192,53 @@ Part 2 has its own run file, [vs-customers.md](vs-customers.md); "point 9" to "p
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 6 (lane 705)
+
+Built on `feat/vs-leads`: `feat/vs-shared` with its fixes and the line (`e7da7ae98`, migrations to 0446), taken in by merge commits. Part 2 moved whole to [vs-customers.md](vs-customers.md) in the first commit. No screen of part 1 is built; the only screen touched is the leads list, for its weight (the lane's third point).
+
+**What there is now**
+
+| Point | What | Where | Tests |
+|---|---|---|---|
+| `quote_ready` | The step Ready for a quote, on vs-shared's own rule (`quotesReady`, `sizeGap`), between a held order and a missing size | `domain/src/crm/next-best-action.ts`, `queries/crm/converting-board.ts`; PRD TEL-03 | `next-best-action.test.ts`, `converting-board.test.ts` |
+| R1 | A lead's page under `crm.lead.read`: the stages with their days, the one thing it waits for, sizes, quotes, readiness, held order, next call, last contact, counts, and what each outcome does | `queries/crm/lead-page.ts`, `lead-parts.ts`, `crm/stage-line.ts`, `crm/lead-waits.ts`; contract `dto/lead-page.ts` | `lead-page.test.ts` (20), two unit files |
+| R2, R3 | The queue's views Now and Later today with both counts from the page's own scan; the calling team with since when each is behind, presence, the daily target and the leads nobody has | `queries/calls/call-queue.ts`, `calling-team.ts`, `telecom/outcome-effect.ts` | `call-queue`, `calling-team`, `outcome-effects` |
+| R4 | The converters' team, each counted as their own board counts them | `queries/crm/converting-team.ts` | `converting-team.test.ts` (9, one compares the counts with each board) |
+| R5, R6 | The chats in three views, each with the customer's last words; how many wait | `queries/messaging/chats.ts` | `chats.test.ts` (14) |
+| R7 | The people a lead may be given to, with presence, open leads and limit | `queries/crm/lead-people.ts` | `lead-people.test.ts` (10) |
+| Index | `whatsapp_threads_entity_latest_idx`, in the migration `vs_leads_chats_index`, now 0447. It redefines no function, check or key | `packages/db` | the plans below |
+| Names for the screens | `leadPageHref()` and the tabs; the props of `lead-body.tsx` and `lead-questions.tsx`, types only | `apps/web/src/screens/lead-page.ts`, `components/leads` | `lead-page.test.ts` |
+
+Every read is tested for each role that holds its right, for one that does not, in the wrong company, and for a team lead of two companies.
+
+**The weight of `/leads`: 60.8 kB before, 54.2 kB now, under the 55 of `js-budget.json`, which is unchanged**
+- **The check now weighs a full page.** The seed gives one caller of RCREF 51 leads of names, numbers and scores that all differ (`e2e/setup/full-leads.ts`), and `leads.spec.ts` opens the list as that caller, sees 50 leads and Load more, and weighs it. It failed first: "/leads sends 60.8 kB of HTML (gzip), over its document budget of 55 kB". The 56.9 kB in the lane's note was a page of other leads; mine carry three reasons for each score, as a company with scoring rules has.
+- **What was cut, and nothing a person sees:** ids, codes and names of each row that the list never used (2.1 kB); the line-of-business data around the stage names (0.2); the words of the board and of the two forms, now groups of their own (`leadBoard`, `leadNew`, `leadWalkIn`) that only those pages get (2.0); the words of sign-in and passwords, which every staff page carried and only Settings uses in part (0.8); the reasons for a score, written when a person opens them instead of twice for each lead (1.3).
+- **What still weighs:** the 955 error sentences, 27.9 kB of the 54.2, on every staff page. Every new sentence adds about 28 bytes, so the 0.8 kB left is about 28 sentences, or what vs-shell adds. See question 1.
+- `client-namespaces.test.ts` now also checks a part of a group (`auth.home`) and the pages below a folder. The board, `/converting` and `/design` lost words they never used.
+
+**Assumptions, for the lead to confirm**
+1. **A lead whose sized pump cannot be sold** is not ready, and has no row on the converters' list: its size is good, so the list does not ask for one. The lead's page and body say why (`readiness.gaps`: `pump_unavailable`). The same holds for a missing price tier or price list. If converters should be told on the list, that is a new rule there.
+2. **The index is not the brief's.** It is on `(entity_id, coalesce(last_inbound_at, created_at), id)`, so a chat we began and the customer never answered has its place in All chats, and a page stops at its last row.
+3. A rooftop size on a pump lead no longer counts as a size, and commercial leads are no longer asked for one, both from vs-shared's rule. A missing size still shows where a quote stands, as before.
+4. Accounts and the Project Manager see what a lead waits for without Ready for a quote, since they hold no right to quote.
+5. The count of waiting chats comes with the first page only.
+6. `QuoteGap` moved from vs-shared's file into the contracts, since the lead's page answers it.
+
+**Plans at volume** (all under the 300 ms target but one, which is explained; [calling.md](../../04-architecture-appendix/calling.md) has the tables), 95th percentile on the final tree: the queue 37 to 44 ms with 2,000 leads, later today 35 to 42, a lead's page 52 to 63, the calling team 89 to 91 (20,191 leads), the converters' list with Ready for a quote 77 (150 leads), the converters' team 153 for a team lead and 183 for the Executive (20,000 leads), the people 12. Chats, of 20,000 with 6,600 waiting, under `EXPLAIN (ANALYZE)`: 3 to 34 ms for a General Manager, 11 to 88 for a caller. **A team lead whose own team holds all 6,600 waiting chats pays 546 ms**, 0.08 ms for each waiting chat; 200 of them cost about 16 ms.
+
+**Questions**
+1. **The error sentences.** Loading them once as a file the browser keeps, as the menu's icons are, would take about 28 kB off every staff page. It touches how every screen shows a failure, so it needs a slice of its own. Until then each slice that adds sentences or shell words spends the 0.8 kB left on `/leads`.
+
+**For the others**
+- **vs-customers:** the words `leads.board`, `leads.new` and `leads.walkIn` are now `leadBoard`, `leadNew` and `leadWalkIn`; the list's rows are `LeadRow` (`screens/lead-rows.ts`).
+- **vs-shell:** its board page reads `t('board.intro')` from `leads`; after the merge that is `getTranslations('leadBoard')`. The type check names it.
+- **vs-home:** `countUnownedLeads`, `behindSince` and the count of waiting chats are here to use. That its figure of calls due equals the queue's is still to prove, since it has no code yet.
+- `leadHref` in `palette.ts`, `actions/leads-page.ts` and the hold of point 4 (vs-shared's `useHeld`: `send(press)`, `startedAt` from `press.pressedAt`) come with the screens.
+
+**Checks so far** (final tree): typecheck of six workspaces, `pnpm lint`, `pnpm copy-lint`, `pnpm db:generate` (no change) and `db:docs`: pass. Unit tests: contracts 382, db 240, domain 4,426, web 2,768 passed and 1 skipped. `pnpm build` and `js-budget`: every page inside its budget (137). `check-doc-links.py`: one orphan, `vs-kit.md`, not of this slice. Journeys on this used database, light and phone, without comparing pictures: 154 passed, 2 failed, both "a qualified lead with no Lead Converter in its company": the suites left 12 active converters in that company, so the lead goes to one of them.
+
+**Not run yet:** the whole `pnpm test:security` and that journey. Each needs an empty database.
 
 ## Review
