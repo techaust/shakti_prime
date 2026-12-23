@@ -5,7 +5,7 @@ import { Button, Field, Textarea } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
-import { AskTurn } from '../ask/ask-turn';
+import type { AskTurn } from '../ask/ask-turn';
 import { FailureMessage } from '../screens/failure';
 import { signInAfter, type CommandFailure } from '../screens/use-command';
 
@@ -25,7 +25,15 @@ export function TypedQuestion() {
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [lookup, setLookup] = useState<AskLookup | undefined>();
+  /** How an answer is shown, loaded with the first question: most visits to `/voice` ask none. */
+  const [Answer, setAnswer] = useState<typeof AskTurn | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
+
+  function fail(error: string) {
+    const to = signInAfter(error, window.location.pathname);
+    if (to !== undefined) window.location.assign(to);
+    setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
+  }
 
   async function send(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -33,6 +41,15 @@ export function TypedQuestion() {
     if (text === '' || asking) return;
     setAsking(true);
     setFailure(undefined);
+    // Before the question goes, so no answer is made that the page then could not show.
+    try {
+      const shown = await import('../ask/ask-turn');
+      setAnswer(() => shown.AskTurn);
+    } catch {
+      setAsking(false);
+      fail('ask_interrupted');
+      return;
+    }
     await askQuestion(
       { conversationId, question: text },
       {
@@ -43,11 +60,7 @@ export function TypedQuestion() {
           setSources((known) => new Map([...known, ...cited.map((s) => [s.id, s] as const)]));
           setQuestion('');
         },
-        onFailure: (error) => {
-          const to = signInAfter(error, window.location.pathname);
-          if (to !== undefined) window.location.assign(to);
-          setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
-        },
+        onFailure: fail,
       },
     );
     setAsking(false);
@@ -62,11 +75,11 @@ export function TypedQuestion() {
         </h2>
         <p className="text-text-muted text-sm">{t('intro')}</p>
       </div>
-      {messages.length === 0 ? null : (
+      {messages.length === 0 || Answer === undefined ? null : (
         <ol className="flex flex-col gap-6">
           {messages.map((m) => (
             <li key={m.id}>
-              <AskTurn message={m} sources={sources} />
+              <Answer message={m} sources={sources} />
             </li>
           ))}
         </ol>
