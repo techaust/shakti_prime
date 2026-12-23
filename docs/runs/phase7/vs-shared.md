@@ -276,7 +276,7 @@ In a cloud VM, in the worktree `vs-shared`, Postgres on 54331. Skills loaded: `v
 | Part | Files | Proof |
 |---|---|---|
 | (a) the policy, `contentType` in `openFile`, SECURITY §8 | `apps/web/src/csp.ts`, `actions/files.ts`, `docs/07-security.md` | `csp.test.ts`, 11 new cases (18 in all): the whole header to the letter with no store; an address signed by `s3FileStore` has its origin in the policy; one line more in an existing case of `tests/files.test.ts` |
-| (b) the rule | `packages/domain/src/sales/ready-to-quote.ts`; `needsQuote` of the converters' board through `atQualified()` | 87 unit cases, 76 of them the rule against `quoteMachine`'s `create` guards |
+| (b) the rule | `packages/domain/src/sales/ready-to-quote.ts`; `needsQuote` of the converters' board through `atQualified()` | 87 unit cases, 75 of them the rule against `quoteMachine`'s `create` guards |
 | (b) its read | `packages/domain/src/queries/sales/quote-readiness.ts` | 19 cases on Postgres; a lead of each kind of work it calls ready is quoted by `sales.quote.create`, one of each gap is refused for that reason; tier and list equal `loadQuoteBuilder()`'s |
 | (d) the counts, and the board on the first | `packages/domain/src/queries/crm/open-leads.ts`, `list-board-leads.ts` | 17 cases on Postgres; `lead-board.test.ts` unchanged and green |
 | The types of the viewer and the hook | `components/files/picture-viewer.tsx`, `components/screens/use-held.ts` | types and `HOLD_MS` alone, no component or hook yet |
@@ -299,7 +299,7 @@ A first whole run failed one db test (`fail-closed.test.ts`: 9 assistants for 6)
 
 **Not run:** the journeys (`leads`, `converting`, `content-policy`) and the whole-repository lint, which belong to the last stage.
 
-**Plans,** `tests/spike/open-leads-explain.ts`: 50,000 leads in four companies, a tenth closed, 80 people, a size of each kind per lead, two quotes for three leads, 100 price lists. "Plan" is `EXPLAIN (ANALYZE, BUFFERS)`'s execution time; "read" is the middle of 20 runs without it, and the longest.
+**Plans,** `tests/spike/open-leads-explain.ts`: 50,000 leads in four companies, a tenth closed, 80 people, a size of each kind per lead, a quote for two leads in three, 100 price lists. "Plan" is `EXPLAIN (ANALYZE, BUFFERS)`'s execution time; "read" is the middle of 20 runs without it, and the longest.
 
 | Count | Executive, 4 companies | General Manager | Team lead | Lead Converter |
 |---|---|---|---|---|
