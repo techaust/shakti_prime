@@ -2371,7 +2371,7 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
       },
     ].map(({ what, held }) => ({
       what: `a peer that the runner’s entry names and its snapshot holds under ${what}`,
-      pushed: relocked(...ADDED, AS_PEER, ...(held as [string, string][])),
+      pushed: relocked(...ADDED, AS_PEER, ...held),
       names: 'vitest brings fake (new)',
     })),
     {
@@ -2523,6 +2523,11 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
     {
       what: 'a deprecation whose first line stands too far in',
       pushed: relocked([DEPRECATION, '    deprecated: |-\n        far\n      near\n']),
+      line: '        far',
+    },
+    {
+      what: 'the same after a line of nothing but spaces',
+      pushed: relocked([DEPRECATION, '    deprecated: |-\n      \n        far\n      near\n']),
       line: '        far',
     },
     {
