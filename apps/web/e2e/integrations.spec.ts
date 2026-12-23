@@ -44,6 +44,10 @@ test.describe('as an Executive', () => {
       await expect(messages.getByText(source, { exact: true })).toBeVisible();
     }
 
+    // What Talk to Shakti costs, beside the assistants' spend and outside its totals.
+    await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 3 })).toBeVisible();
+    await expect(page.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
+
     // Locally and in CI no queue is configured, so the check's worker runs in the app itself.
     await page.getByRole('button', { name: 'Check delivery speed' }).click();
     await expect(page.getByRole('status').filter({ hasText: /^Arrived in / })).toBeVisible();

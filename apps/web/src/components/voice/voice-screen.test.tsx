@@ -50,7 +50,8 @@ describe('/voice before a talk', () => {
     expect(html).toContain(en.voice.stopped);
     expect(html).not.toContain(en.voice.start.startButton);
     expect(html).toContain(en.voice.typed.heading);
-    // With talks to be had, the form is the talk's alone.
+    // With the day's minutes used, typing helps too; with talks to be had, the form is alone.
+    expect(render(true, 0)).toContain(en.voice.typed.heading);
     expect(render(true)).not.toContain(en.voice.typed.heading);
   });
 

@@ -48,7 +48,7 @@ import { wordDocument } from '../support/docx';
 import { writePrintPages } from './print-pages';
 import { ensureConvertingJourneys } from './converting';
 import { ensureConciergeJourneys } from './concierge';
-import { ensureCopilotJourneys } from './copilot';
+import { ensureCopilotJourneys, ensureTranscriptJourneys } from './copilot';
 import { ensureDocumentJourneys } from './documents';
 import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
@@ -1388,6 +1388,7 @@ await suggestFollowUp({
 
 progress('the Caller Co-pilot journey');
 await ensureCopilotJourneys(ids.teleCaller ?? '');
+await ensureTranscriptJourneys(ids.teleCaller ?? '');
 
 progress('the WhatsApp Concierge journey');
 await ensureConciergeJourneys(ids.teleCaller ?? '');

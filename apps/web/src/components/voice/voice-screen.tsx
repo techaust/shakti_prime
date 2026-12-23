@@ -69,9 +69,8 @@ export function dayMinutesLeft(
  * then the listening light, the captions, the cited records of an answer, Teach's drafts with a
  * Save on each, push-to-talk and a text box when speech does not work, with a sentence for what is
  * wrong (the person's connection, or which service). When a talk cannot be held at all (not set up,
- * stopped for everyone, a start that failed, a talk that broke off), a text box asks Ask the
- * Business instead (`TypedQuestion`). The minutes left today
- * and the minutes left in the talk are kept apart: the worker reports the talk's, and the day's
+ * stopped for everyone, no minutes left today, a start that failed, a talk that broke off), a text
+ * box asks Ask the Business instead (`TypedQuestion`). The minutes left today and the minutes left in the talk are kept apart: the worker reports the talk's, and the day's
  * come from the server again after every talk. The recording answer is cleared after every talk
  * and every failed start, so it is asked before each one.
  */
@@ -331,7 +330,9 @@ export function VoiceScreen({
           onStart={(e) => void start(e)}
         />
       )}
-      {live === undefined && canAsk && (typing || stopped || !setUp) ? <TypedQuestion /> : null}
+      {live === undefined && canAsk && (typing || stopped || !setUp || left === 0) ? (
+        <TypedQuestion />
+      ) : null}
       <VoiceCommands commands={commands} onChange={setCommands} />
     </div>
   );

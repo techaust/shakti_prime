@@ -59,6 +59,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue, type KeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { listTimeline } from '../../src/queries/crm/customers';
 import { loadCopilotPanel, loadCopilotReport } from '../../src/queries/agents/copilot';
 import { effectiveDispositions } from '../../src/queries/crm/pipeline-settings';
 
@@ -1184,6 +1185,34 @@ describe('a call transcription that failed', () => {
     await summarise(call, deps(store, transcriber(HEARD), provider), false, eventId);
     expect(await stateFor(l.owner, call)).toBeUndefined();
     expect(await notesOf(l.opportunityId)).toHaveLength(1);
+    await drop(cap);
+  });
+
+  it('is said on the call in the customer’s timeline, until a transcript is attached', async () => {
+    const { l, call, store } = await recorded();
+    const cap = await setting({ cap: 50_000 });
+    const { provider } = model(answer());
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into activities (id, entity_id, opportunity_id, account_id, type, actor_principal_id, payload_json)
+               values (${newId()}, ${ENTITY}, ${l.opportunityId}, ${l.accountId}, 'call_logged', ${l.owner.id},
+                       ${m.json({ providerCallId: call })})`,
+    );
+    const shown = async () => {
+      const page = await asPrincipal(l.owner, (ctx) =>
+        listTimeline(ctx, { accountId: l.accountId }),
+      );
+      const row = page.items.find((i) => i.payload.providerCallId === call);
+      expect(row).toBeDefined();
+      return row?.payload.callTranscript;
+    };
+    expect(await shown()).toBeUndefined();
+    const eventId = newId();
+    await refusal(summarise(call, deps(store, down(), provider), false, eventId));
+    expect(await shown()).toEqual(failed('service_unavailable'));
+    await summarise(call, deps(store, transcriber(HEARD), provider), false, eventId);
+    expect(await shown()).toBeUndefined();
     await drop(cap);
   });
 

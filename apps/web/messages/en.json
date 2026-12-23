@@ -518,9 +518,9 @@
     "whatsapp_template_mapped": "A customer update is sent with this template, so only its label can change. Choose another template for that update first.",
     "whatsapp_code_required": "A quote of this value is accepted on WhatsApp only with the code sent to the customer.",
     "dial_phone_in_use": "Another person in this company already takes calls on this number. Enter your own phone, or ask them to clear theirs from their profile.",
-    "voice_unavailable": "Talking to Shakti is not working right now. Type your question instead.",
+    "voice_unavailable": "Talking to Shakti is not working right now. Try again later.",
     "voice_cap_reached": "You have used today's time for talking to Shakti. You can talk again tomorrow.",
-    "voice_stopped": "Talking to Shakti is stopped for everyone right now. Type your question instead.",
+    "voice_stopped": "Talking to Shakti is stopped for everyone right now.",
     "voice_session_ended": "This talk with Shakti has ended. Start a new one to go on.",
     "voice_recording_refused": "This talk with Shakti cannot keep a recording. Only a Teach session you agreed to record keeps one, once.",
     "voice_browser": "This browser cannot talk to Shakti. Open this page in a recent Chrome, Edge, Firefox or Safari.",
@@ -8686,10 +8686,10 @@
   "voice": {
     "title": "Talk to Shakti",
     "intro": "Ask about the business, or teach Shakti how you work, by speaking. Shakti answers aloud and shows what it hears.",
-    "notSetUp": "Talking to Shakti is not set up yet. Type your question instead.",
-    "stopped": "Talking to Shakti is stopped for everyone right now. Type your question instead.",
+    "notSetUp": "Talking to Shakti is not set up yet.",
+    "stopped": "Talking to Shakti is stopped for everyone right now.",
     "typed": {
-      "heading": "Type your question",
+      "heading": "Type your question instead",
       "intro": "Shakti answers in writing from the records you can see, and shows where each answer comes from."
     },
     "minutesLeft": "{minutes, plural, =0 {No minutes left today} one {# minute left today} other {# minutes left today}}",
@@ -8725,7 +8725,7 @@
       "holdToTalk": "Hold to talk",
       "holdOrType": "Hold the button to speak, or type below.",
       "fault": {
-        "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection. Type below, or hold the button to try again.",
+        "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection.",
         "voice": "Shakti cannot speak right now, so read the answers here.",
         "reply": "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes.",
         "network": "Your connection is weak."

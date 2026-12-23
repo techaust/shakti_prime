@@ -3,6 +3,7 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   showCompany,
   signedInAs,
@@ -227,6 +228,32 @@ test.describe('as an Executive', () => {
     await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
     await expect(card).toHaveCount(0);
   });
+
+  test('Talk to Shakti is stopped for everyone and started again', async ({ page }) => {
+    // The switch is the whole group's, so one project alone works it.
+    test.skip(projectName() !== KILL_SWITCH.project, 'one project works the stop switch');
+    await page.goto('/admin/agents');
+    const voice = page.getByRole('region', { name: 'Talk to Shakti' });
+    await expect(voice.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
+    await (await hydrated(voice.getByRole('button', { name: 'Stop new talks' }))).click();
+    await expect(voice.getByText('New talks are stopped for everyone.')).toBeVisible();
+    try {
+      await expectNoAxeViolations(page);
+      await page.goto('/voice');
+      await expect(
+        page.getByText('Talking to Shakti is stopped for everyone right now.'),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Start talking' })).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Type your question instead' })).toBeVisible();
+      await expectNoAxeViolations(page);
+    } finally {
+      await page.goto('/admin/agents');
+      await (await hydrated(voice.getByRole('button', { name: 'Let talks start' }))).click();
+      await expect(voice.getByText('New talks may start.')).toBeVisible();
+    }
+    await page.goto('/voice');
+    await expect(page.getByRole('button', { name: 'Start talking' })).toBeVisible();
+  });
 });
 
 test.describe('as a General Manager', () => {
@@ -240,6 +267,13 @@ test.describe('as a General Manager', () => {
     ).toBeVisible();
     await expect(page.getByRole('combobox', { name: /^Autonomy of / })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Stop Caller Co-pilot' })).toBeVisible();
+    // What talks cost is theirs to read; the group's stop switch is the Executive's.
+    const voice = page.getByRole('region', { name: 'Talk to Shakti' });
+    await expect(voice.getByText(/^Spent today: /)).toBeVisible();
+    await expect(
+      voice.getByText('Only an Executive stops talks or lets them start again.'),
+    ).toBeVisible();
+    await expect(voice.getByRole('button')).toHaveCount(0);
   });
 });
 
