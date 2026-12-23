@@ -458,21 +458,23 @@ const instant = (v: unknown): string | null =>
   typeof v === 'string' || v instanceof Date ? new Date(v).toISOString() : null;
 
 /**
- * The person's own visits, booked or done: their engineer's, their crew's, or of a project they
- * run or are on (`schedule_slots_read`), from the end of the visit at most `finishedProjectDays`
- * back to its start at most `visitDaysAhead` ahead. A proposed visit is not a booking (PRJ-04) and
+ * The person's own visits, booked or done: their engineer's or their crew's, from the end of the
+ * visit at most `finishedProjectDays` back to its start at most `visitDaysAhead` ahead. A
+ * colleague's visit to a project they share never reaches the phone, which shows every visit it
+ * holds as the person's own; `schedule_slots_read` would let them read it. A proposed visit is not a booking (PRJ-04) and
  * a cancelled one is gone, so neither reaches the phone. A visit joins the set when it is
  * confirmed or comes within the days ahead, whichever is later (its `since`); one leaving it makes
  * the next round a full one, as a finished project does. The person on it marks it done
  * (`projects.slot.done`, rule `state`). The person's own visits are found first, by their indexes
- * (engineer, crew, project), so the policy's `own` predicate runs for those rows only.
+ * (engineer, crew), so the policy's `own` predicate runs for those rows only.
  */
 const scheduleSlots: SyncCollectionSpec = {
   collection: 'schedule_slots',
-  code: 'ss1',
+  // `ss2`: a visit may name a subsidy stage in place of a step.
+  code: 'ss2',
   record: SyncScheduleSlotRecord,
   scope:
-    "The person's own confirmed and done visits (their engineer's, their crew's, or of a project they run or are on) within the named days back and ahead, under schedule_slots_read.",
+    "The person's own confirmed and done visits (their engineer's or their crew's) within the named days back and ahead, under schedule_slots_read.",
   source: () => sql`
     select s.id,
            greatest(s.created_at, s.confirmed_at,
@@ -494,10 +496,7 @@ const scheduleSlots: SyncCollectionSpec = {
                     union all
                     select x.id from public.schedule_slots x
                      where x.crew_id in (select cm.crew_id from public.crew_members cm
-                                          where cm.person_id = (select app.user_id()))
-                    union all
-                    select x.id from public.schedule_slots x
-                     where x.project_id in (select p.id from (${memberProjects()}) p))`,
+                                          where cm.person_id = (select app.user_id())))`,
   toRecords: (_tx, rows) =>
     Promise.resolve(
       rows.map((r) => ({

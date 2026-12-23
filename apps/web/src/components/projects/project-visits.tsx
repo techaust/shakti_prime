@@ -10,27 +10,49 @@ const SENTENCE = {
   confirmed: 'visitBooked',
   done: 'visitLast',
 } as const satisfies Record<ProjectVisitDto['state'], string>;
+type Sentence = (typeof SENTENCE)[keyof typeof SENTENCE] | 'visitPassed' | 'visitLapsed';
 
 /**
  * What the project's page says of its visits (docs/03-roadmap-appendix/phase4.md §7.2): each visit
- * proposed or booked, with whom and when; that none is, else, with the last one done. Drawn on the server.
+ * proposed or booked, with whom and when; that none is, else, with each whose time passed with
+ * nothing recorded and the last one done. A project that `ended` names only what is left on the
+ * schedule. Drawn on the server.
  */
-export function ProjectVisits({ visits }: { visits: ProjectVisitsDto }) {
+export function ProjectVisits({
+  visits,
+  ended = false,
+}: {
+  visits: ProjectVisitsDto;
+  /** The project is completed or cancelled. */
+  ended?: boolean;
+}) {
   const t = useTranslations('projects.page');
   const stepName = useVisitStepName();
-  const told = (v: ProjectVisitDto) =>
-    t(SENTENCE[v.state], {
+  const told = (v: ProjectVisitDto, sentence: Sentence = SENTENCE[v.state]) =>
+    t(sentence, {
       step: stepName(v),
       day: formatDate(v.startsAt),
       from: istTime(v.startsAt),
       to: istTime(v.endsAt),
       who: v.who ?? t('visitSomeone'),
     });
-  if (visits.open.length > 0) return visits.open.map((v) => <p key={v.id}>{told(v)}</p>);
+  const open = visits.open.map((v) => <p key={v.id}>{told(v)}</p>);
+  const passed = visits.passed.map((v) => (
+    <p key={v.id}>{told(v, v.state === 'proposed' ? 'visitLapsed' : 'visitPassed')}</p>
+  ));
+  if (ended) {
+    return (
+      <>
+        {open}
+        {open.length === 0 ? null : <p>{t('visitEnded')}</p>}
+      </>
+    );
+  }
   return (
     <>
-      <p>{t('visitNone')}</p>
-      {visits.lastDone === null ? null : <p>{told(visits.lastDone)}</p>}
+      {open.length === 0 ? <p>{t('visitNone')}</p> : open}
+      {passed}
+      {open.length > 0 || visits.lastDone === null ? null : <p>{told(visits.lastDone)}</p>}
     </>
   );
 }

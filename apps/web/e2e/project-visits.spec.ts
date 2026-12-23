@@ -126,12 +126,12 @@ test.describe('as the Project Manager', () => {
     await cancel.getByRole('button', { name: 'Cancel project' }).click();
     await expect(page.getByText('Project cancelled.')).toBeVisible();
     await expect(
-      page.getByText(`Survey: a visit is booked for ${again}, 11:00 to 12:00, with ${crew}.`),
-    ).toBeVisible();
-    await expect(
       page.getByText(
         'This project has ended, but its visits stay until they are cancelled on the visit schedule.',
       ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(`Survey: a visit is booked for ${again}, 11:00 to 12:00, with ${crew}.`),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: `Book a visit for ${projectNo}` })).toHaveCount(0);
     await expectNoAxeViolations(page);

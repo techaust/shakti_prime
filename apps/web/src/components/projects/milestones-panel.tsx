@@ -119,6 +119,9 @@ export function MilestonesPanel({
   );
 }
 
+/** The step whose completion goes to the customer (`handleProjectInstalled`). */
+const INSTALL_STEP = 'install';
+
 /** The question before a step is marked done; a refusal is shown here, and goes with the question. */
 function DoneDialog({
   entityId,
@@ -147,7 +150,10 @@ function DoneDialog({
       <DialogContent closeLabel={common('close')}>
         <DialogHeader>
           <DialogTitle>{t('doneTitle', { step: stepName(milestone) })}</DialogTitle>
-          <DialogDescription>{t('doneIntro')}</DialogDescription>
+          <DialogDescription>
+            {t('doneIntro')}
+            {milestone.key === INSTALL_STEP ? ` ${t('doneTellsCustomer')}` : null}
+          </DialogDescription>
         </DialogHeader>
         <FailureMessage failure={failure} />
         <DialogFooter>

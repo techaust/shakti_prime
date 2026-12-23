@@ -93,7 +93,6 @@ export async function loadDocumentQueue(
   });
 }
 
-/** Files a waiting document as the kind the person chooses. */
 /** How many documents wait in each of the person's companies, so one company's queue names the others. */
 export async function loadWaitingDocumentCounts(): Promise<ActionResult<WaitingDocumentCountsDto>> {
   return toResult('loadWaitingDocumentCounts', async () => {
@@ -105,6 +104,7 @@ export async function loadWaitingDocumentCounts(): Promise<ActionResult<WaitingD
   });
 }
 
+/** Files a waiting document as the kind the person chooses. */
 export async function fileWaitingDocument(
   rawInput: unknown,
   idempotencyKey?: unknown,

@@ -479,9 +479,12 @@ export default async function ProjectPage({
       {project.flow === 'surya_ghar' ? (
         <p className="text-text-muted">{t('page.suryaGhar')}</p>
       ) : null}
-      {/* J5: a project not yet closed says which visit is booked, with whom and when. */}
-      {project.state !== 'active' && project.state !== 'on_hold' ? null : visits.ok ? (
-        <ProjectVisits visits={visits.data} />
+      {/* J5: which visit is booked, with whom and when; an ended project names any left booked. */}
+      {visits.ok ? (
+        <ProjectVisits
+          visits={visits.data}
+          ended={project.state === 'completed' || project.state === 'cancelled'}
+        />
       ) : (
         <FailureMessage failure={firstFailure(visits)} />
       )}

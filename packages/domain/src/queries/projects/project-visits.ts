@@ -99,6 +99,7 @@ async function nextPurpose(
 export async function projectVisits(
   ctx: VisitReadContext,
   rawInput: unknown,
+  now = new Date(),
 ): Promise<ProjectVisitsDto> {
   const input = parseQueryInput(ProjectVisitsInput, rawInput, 'projects.visits.list');
   checkPermission(ctx.principal, 'projects.read', 'own');
@@ -120,11 +121,14 @@ export async function projectVisits(
     endsAt: r.endsAt.toISOString(),
     state: r.state as ProjectVisitDto['state'],
   }));
+  const undone = visits.filter((v) => v.state !== 'done').reverse();
+  const ended = (v: ProjectVisitDto) => Date.parse(v.endsAt) <= now.getTime();
   return ProjectVisitsDto.parse({
     projectId: project.id,
     projectNo: project.projectNo,
     next: await nextPurpose(ctx, project),
-    open: visits.filter((v) => v.state !== 'done').reverse(),
+    open: undone.filter((v) => !ended(v)),
+    passed: undone.filter(ended),
     lastDone: visits.find((v) => v.state === 'done') ?? null,
   });
 }

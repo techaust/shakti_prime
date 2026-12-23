@@ -9954,6 +9954,9 @@
       "visitBooked": "{step}: a visit is booked for {day}, {from} to {to}, with {who}.",
       "visitProposed": "{step}: a visit is proposed for {day}, {from} to {to}, with {who}. It still needs to be confirmed.",
       "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
+      "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
+      "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
+      "visitEnded": "This project has ended, but its visits stay until they are cancelled on the visit schedule.",
       "visitNone": "No visit is booked.",
       "visitSomeone": "someone"
     },
@@ -9977,7 +9980,8 @@
       "markDone": "Mark done",
       "markedDone": "Step marked done.",
       "doneTitle": "Mark {step} as done",
-      "doneIntro": "It is recorded as done today, under your name. It can't be opened again.",
+      "doneIntro": "It is recorded as done today, under your name. It can't be opened again. A visit still booked for this step stays booked.",
+      "doneTellsCustomer": "The customer is then told on WhatsApp, if that message is set up.",
       "empty": "This project has no steps.",
       "doneBadge": "Done"
     },
@@ -10001,7 +10005,7 @@
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project.",
+      "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project. Visits already booked stay until you cancel them on the visit schedule.",
       "cancelSubmit": "Cancel project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
@@ -12416,7 +12420,7 @@
       "creditMissing": "Enter the day as DD-MM-YYYY.",
       "creditSubmit": "Record subsidy",
       "cancelTitle": "Cancel {projectNo}",
-      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again.",
+      "cancelIntro": "This cancels the whole project, with its subsidy steps. A cancelled project can't be opened again. Visits already booked stay until you cancel them on the visit schedule.",
       "cancelSubmit": "Cancel project",
       "keep": "Go back"
     },

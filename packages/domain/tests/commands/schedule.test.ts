@@ -55,7 +55,7 @@ import {
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
 import { decodeCursor, encodeCursor } from '../../src/sync/cursor';
-import { syncPull } from '../../src/sync/pull';
+import { syncPull, type SyncPullOutcome } from '../../src/sync/pull';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -1443,24 +1443,26 @@ describe('a visit on the engineer’s phone', () => {
       }),
     );
     const cursorKey = new Uint8Array(32);
-    const visits = async (since?: string) => {
-      const pulled = await asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since }));
-      if (pulled.kind !== 'changes') throw new Error(pulled.kind);
-      const { changes, nextCursor } = pulled.response;
-      return {
-        nextCursor,
-        ids: changes.filter((c) => c.collection === 'schedule_slots').map((c) => c.id),
-      };
+    const pull = (since?: string) =>
+      asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since }));
+    const visitsIn = (pulled: SyncPullOutcome) => {
+      if (pulled.kind !== 'changes') return pulled.kind;
+      return pulled.response.changes
+        .filter((c) => c.collection === 'schedule_slots')
+        .map((c) => c.id);
     };
-    const first = await visits();
-    expect(first.ids).toEqual([slot.id]);
-    expect((await visits(first.nextCursor)).ids).toEqual([]);
-    // The same phone, as it stood with the visits in their first shape.
+    const first = await pull();
+    expect(visitsIn(first)).toEqual([slot.id]);
+    if (first.kind !== 'changes') throw new Error(first.kind);
+    // An up-to-date phone is sent nothing again.
+    const { nextCursor } = first.response;
+    expect(visitsIn(await pull(nextCursor))).toEqual([]);
+    // One that holds the visits in their first shape is told to load everything again.
     const owner = { personId: engineer.id, entityIds: [E] };
-    const base = decodeCursor(first.nextCursor, owner, cursorKey)?.base;
+    const base = decodeCursor(nextCursor, owner, cursorKey)?.base;
     if (!base) throw new Error('the round did not finish');
     const covered = base.covered.map((code) => code.replace(/^ss\d+$/, 'ss1'));
     const older = encodeCursor({ base: { ...base, covered } }, owner, cursorKey);
-    expect((await visits(older)).ids).toEqual([slot.id]);
+    expect(visitsIn(await pull(older))).toBe('cursor_expired');
   });
 });

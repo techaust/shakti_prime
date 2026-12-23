@@ -499,8 +499,10 @@ export const ProjectVisitsDto = z
       })
       .strict()
       .nullable(),
-    /** The visits proposed or booked, soonest first. */
+    /** The visits proposed or booked whose time has not ended, soonest first. */
     open: z.array(ProjectVisitDto),
+    /** The visits proposed or booked whose time ended with nothing recorded, oldest first. */
+    passed: z.array(ProjectVisitDto),
     /** The newest visit recorded as done. */
     lastDone: ProjectVisitDto.nullable(),
   })
