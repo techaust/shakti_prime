@@ -14,7 +14,14 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import {
   approveSuggestion,
   completeRoutedWork,
@@ -40,12 +47,18 @@ import { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/documen
 import { projectHref } from '../../screens/projects';
 import { quoteSuggestionHref } from '../../screens/quotes';
 import { DateTime, momentValues } from '../date-time';
+import type { DecisionQuestion } from '../screens/decision-dialog';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** The edit dialog loads when first opened, so the list itself stays light. */
 const EditSuggestionDialog = dynamic(() =>
   import('./edit-suggestion-dialog').then((m) => m.EditSuggestionDialog),
+);
+
+/** The question a deciding key asks loads when a key first asks it. */
+const DecisionDialog = dynamic(() =>
+  import('../screens/decision-dialog').then((m) => m.DecisionDialog),
 );
 
 /** AG1: a suggested quote's panel reads its figures when the card renders, so it loads with it. */
@@ -84,16 +97,48 @@ function typing(target: EventTarget): boolean {
 const actYourself = (item: InboxItemDto): boolean =>
   item.kind === 'routed_work' || item.autonomy === 'suggest';
 
-/** Whether a key's decision applies to the item: approve and reject, or dismiss, by autonomy. */
+/**
+ * Whether a key's decision applies to the item: approve and reject, or dismiss, by autonomy; never
+ * the approval of a reply about a visit of a project that has ended.
+ */
 const fits = (item: InboxItemDto, decision: Decision): boolean =>
-  actYourself(item) === (decision === 'dismiss');
+  actYourself(item) === (decision === 'dismiss') && !(decision === 'approve' && item.visitEnded);
+
+/** Whom or what a suggestion is for, in one line: its project, or its customer. */
+function useSubjectLine(): (item: InboxItemDto) => string {
+  const t = useTranslations('agents');
+  return (item) => {
+    if (item.subjectType === 'project') {
+      return item.project === null
+        ? t('inbox.forUnknownProject')
+        : t('inbox.forProject', { project: item.project.projectNo });
+    }
+    return item.subjectName === null
+      ? t('inbox.forUnknown')
+      : t('inbox.forCustomer', { customer: item.subjectName });
+  };
+}
+
+/** Routed work's heading: a qualified lead names the lead, an enquiry names the customer. */
+function useRoutedTitle(): (item: InboxItemDto) => string {
+  const t = useTranslations('agents');
+  return (item) =>
+    item.subjectName === null
+      ? t('inbox.routedUnknown')
+      : t(item.subjectType === 'opportunity' ? 'inbox.handoverFor' : 'inbox.routedFor', {
+          customer: item.subjectName,
+        });
+}
 
 /**
  * The Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1): the caller's open suggestions, newest first.
  * Keyboard first: J and K (or the arrow keys) move between suggestions; on one that needs approval
- * A approves, E opens Edit and R rejects; on one for the person to act on themselves (Suggest) O
- * opens the customer and D dismisses it. A decision runs as the caller, then the suggestion leaves
- * the list and the count in the top bar is read again. Each card keeps its own idempotency keys.
+ * A asks to approve, E opens Edit and R asks to reject; on one for the person to act on themselves
+ * (Suggest) O opens the customer and D asks to dismiss it. A key never decides: it opens the
+ * question, which a second press answers (WCAG 2.2, 2.1.4), while a card's own button decides at
+ * once. A key acts on the card that holds the focus, never on a remembered place in the list, which
+ * may have changed since. A decision runs as the caller, then the suggestion leaves the list and the
+ * count in the top bar is read again. Each card keeps its own idempotency keys.
  */
 export function InboxScreen({
   initial,
@@ -105,56 +150,102 @@ export function InboxScreen({
   const t = useTranslations('agents');
   const common = useTranslations('common');
   const router = useRouter();
-  const [items, setItems] = useState(initial.items);
+  // `active` is the card Tab reaches; `decided` counts the cards that left after a decision.
+  const [{ items, active, decided }, setList] = useState({
+    items: initial.items,
+    active: initial.items[0]?.id,
+    decided: 0,
+  });
   const [cursor, setCursor] = useState(initial.nextCursor);
-  const [active, setActive] = useState(0);
   const [editing, setEditing] = useState<InboxItemDto | undefined>();
+  const [asking, setAsking] = useState<{ item: InboxItemDto; decision: Decision } | undefined>();
   const more = useQuery<InboxPageDto>();
   const cards = useFocusTargets<string>();
   const editButtons = useFocusTargets<string>();
   const decisions = useRef(new Map<string, (decision: Decision) => void>());
   const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const severalCompanies = Object.keys(companies).length > 1;
+  const companyOf = (item: InboxItemDto) =>
+    severalCompanies ? companies[item.entityId] : undefined;
+  const subjectLine = useSubjectLine();
+  const routedTitle = useRoutedTitle();
 
-  function focusAt(index: number) {
-    const item = items[index];
-    if (item === undefined) return;
-    setActive(index);
-    cards.get(item.id)[0]?.focus();
+  /** Where the person goes on: the card Tab reaches, or the heading of an empty list. */
+  const place = useCallback(
+    () => list.current?.querySelector<HTMLElement>('li[tabindex="0"]') ?? heading.current,
+    [],
+  );
+
+  // A decided card that held the focus passes it on. One the person had left, for another card or
+  // for a question about one, leaves their focus alone.
+  useEffect(() => {
+    const held = document.activeElement;
+    if (decided > 0 && (held === null || held === document.body)) place()?.focus();
+  }, [decided, place]);
+
+  function activate(id: string) {
+    setList((now) => (now.active === id ? now : { ...now, active: id }));
   }
 
-  /** The decided item leaves the list; focus stays where the person was working. */
-  function decided(item: InboxItemDto, message: string) {
-    const index = items.findIndex((i) => i.id === item.id);
-    const rest = items.filter((i) => i.id !== item.id);
-    setItems(rest);
+  /** Whether an item is still listed: a question or an edit closes when its card has gone. */
+  const listed = (item: InboxItemDto) => items.some((i) => i.id === item.id);
+
+  /** The decided item leaves the list as it is now, which may have changed since it was sent. */
+  function leave(item: InboxItemDto, message: string) {
+    setList((now) => {
+      const at = now.items.findIndex((i) => i.id === item.id);
+      const rest = now.items.filter((i) => i.id !== item.id);
+      return {
+        items: rest,
+        active: now.active === item.id ? rest[Math.min(at, rest.length - 1)]?.id : now.active,
+        decided: now.decided + 1,
+      };
+    });
     toast.success(message);
     router.refresh();
-    const next = rest[Math.min(index, rest.length - 1)];
-    setActive(Math.max(0, Math.min(index, rest.length - 1)));
-    requestAnimationFrame(() => {
-      if (next === undefined) heading.current?.focus();
-      else cards.get(next.id)[0]?.focus();
-    });
+  }
+
+  /** What a deciding key asks: the decision, on which suggestion and for whom. */
+  function questionOf(item: InboxItemDto, decision: Decision): DecisionQuestion {
+    if (item.kind === 'routed_work') {
+      return {
+        title: t('inbox.ask.doneTitle'),
+        intro: t('inbox.ask.doneIntro', { work: routedTitle(item) }),
+        confirm: t('inbox.routedComplete'),
+      };
+    }
+    const action = actionTypeName(item.actionType);
+    const suggestion = `${
+      action === undefined ? t('outcome.proposed') : t(`actionTypes.${action}`)
+    }. ${subjectLine(item)}`;
+    return {
+      title: t(`inbox.ask.${decision}Title`),
+      intro: t(`inbox.ask.${decision}Intro`, { suggestion }),
+      confirm: t(`inbox.${decision}`),
+    };
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLUListElement>) {
     if (typing(event.target)) return;
     const action = inboxKeyAction(event);
-    const item = items[active];
+    const target = event.target as Node;
+    const at = items.findIndex((i) => cards.get(i.id)[0]?.contains(target));
+    const item = items[at];
     if (action === undefined || item === undefined) return;
     event.preventDefault();
-    if (action === 'next') focusAt(Math.min(active + 1, items.length - 1));
-    else if (action === 'previous') focusAt(Math.max(active - 1, 0));
-    else if (action === 'edit') {
-      if (actYourself(item) || item.fields.length === 0) return;
+    if (action === 'next' || action === 'previous') {
+      const to = items[action === 'next' ? at + 1 : at - 1] ?? item;
+      cards.get(to.id)[0]?.focus();
+    } else if (action === 'edit') {
+      if (actYourself(item) || item.fields.length === 0 || item.visitEnded) return;
       if (suggestedQuote(item)) router.push(builderOf(item));
       else setEditing(item);
     } else if (action === 'open') {
       // AG2: an Orchestrator suggestion opens its project.
       if (item.project !== null) router.push(projectHref(item.entityId, item.project.projectId));
       else if (item.accountId !== null) router.push(customerHref(item.accountId, item.entityId));
-    } else if (fits(item, action)) decisions.current.get(item.id)?.(action);
+    } else if (fits(item, action)) setAsking({ item, decision: action });
   }
 
   return (
@@ -166,41 +257,45 @@ export function InboxScreen({
       {items.length === 0 ? (
         <EmptyState message={t('inbox.empty')} />
       ) : (
-        <ul aria-label={t('inbox.caption')} className="flex flex-col gap-3" onKeyDown={onKeyDown}>
-          {items.map((item, index) =>
+        <ul
+          ref={list}
+          aria-label={t('inbox.caption')}
+          className="flex flex-col gap-3"
+          onKeyDown={onKeyDown}
+        >
+          {items.map((item) =>
             item.kind === 'routed_work' ? (
               <RoutedCard
                 key={item.id}
                 item={item}
-                focusable={index === active}
-                company={severalCompanies ? companies[item.entityId] : undefined}
+                focusable={item.id === active}
+                company={companyOf(item)}
                 cards={cards}
                 decisions={decisions}
                 onFocus={() => {
-                  setActive(index);
+                  activate(item.id);
                 }}
                 onDone={() => {
-                  decided(item, t('inbox.routedDone'));
+                  leave(item, t('inbox.routedDone'));
                 }}
               />
             ) : (
               <InboxCard
                 key={item.id}
                 item={item}
-                focusable={index === active}
-                company={severalCompanies ? companies[item.entityId] : undefined}
+                focusable={item.id === active}
+                company={companyOf(item)}
                 cards={cards}
                 editButtons={editButtons}
                 decisions={decisions}
                 onFocus={() => {
-                  setActive(index);
+                  activate(item.id);
                 }}
                 onEdit={() => {
-                  setActive(index);
                   setEditing(item);
                 }}
                 onDecided={(decision) => {
-                  decided(item, t(`inbox.${decision.state}`));
+                  leave(item, t(`inbox.${decision.state}`));
                 }}
               />
             ),
@@ -216,10 +311,14 @@ export function InboxScreen({
             more.load(
               () => listInbox({ limit: PAGE_SIZE, cursor }),
               (page) => {
-                setItems((all) => [
-                  ...all,
-                  ...page.items.filter((i) => !all.some((a) => a.id === i.id)),
-                ]);
+                setList((now) => {
+                  const added = page.items.filter((i) => !now.items.some((a) => a.id === i.id));
+                  return {
+                    ...now,
+                    items: [...now.items, ...added],
+                    active: now.active ?? added[0]?.id,
+                  };
+                });
                 setCursor(page.nextCursor);
               },
             );
@@ -229,19 +328,30 @@ export function InboxScreen({
         </Button>
       )}
       <FailureMessage failure={more.failure} />
-      {editing === undefined ? null : (
+      {asking === undefined || !listed(asking.item) ? null : (
+        <DecisionDialog
+          question={questionOf(asking.item, asking.decision)}
+          returnFocusTo={() => [cards.get(asking.item.id), place()]}
+          onConfirm={() => {
+            setAsking(undefined);
+            decisions.current.get(asking.item.id)?.(asking.decision);
+          }}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+        >
+          <Facts item={asking.item} company={companyOf(asking.item)} />
+        </DecisionDialog>
+      )}
+      {editing === undefined || !listed(editing) ? null : (
         <EditSuggestionDialog
           item={editing}
           closeLabel={common('close')}
-          returnFocusTo={() => [
-            editButtons.get(editing.id),
-            cards.get(editing.id),
-            heading.current,
-          ]}
+          returnFocusTo={() => [editButtons.get(editing.id), cards.get(editing.id), place()]}
           onDecided={(decision) => {
             const item = editing;
             setEditing(undefined);
-            decided(item, t(`inbox.${decision.state}`));
+            leave(item, t(`inbox.${decision.state}`));
           }}
           onClose={() => {
             setEditing(undefined);
@@ -282,8 +392,6 @@ export function InboxCard({
   const t = useTranslations('agents');
   // AU1: the sentence of a refused execution's reason.
   const errors = useTranslations('errors');
-  const customers = useTranslations('customers');
-  const documents = useTranslations('documents');
   const approve = useCommand(approveSuggestion);
   const reject = useCommand(rejectSuggestion);
   const dismiss = useCommand(dismissSuggestion);
@@ -293,6 +401,7 @@ export function InboxCard({
   const titleId = `inbox-item-${item.id}`;
   const yourself = actYourself(item);
   const quote = suggestedQuote(item);
+  const subjectLine = useSubjectLine();
 
   function run(decision: Decision) {
     if (pending || !fits(item, decision)) return;
@@ -362,68 +471,17 @@ export function InboxCard({
           </p>
         </div>
       )}
+      {item.visitEnded ? (
+        <p role="note" className="border-border bg-surface-2 rounded-md border p-3 text-sm">
+          {t('inbox.visitEnded')}
+        </p>
+      ) : null}
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span>
-          {item.subjectType === 'project'
-            ? project === null
-              ? t('inbox.forUnknownProject')
-              : t('inbox.forProject', { project: project.projectNo })
-            : item.subjectName === null
-              ? t('inbox.forUnknown')
-              : t('inbox.forCustomer', { customer: item.subjectName })}
-        </span>
+        <span>{subjectLine(item)}</span>
         {yourself ? null : openCustomer}
       </p>
       {quote ? <QuoteSuggestionPanel item={item} /> : null}
-      <dl hidden={quote} className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {item.summary.map((entry) => {
-          const name = agentSummaryName(entry.name);
-          let shown: string;
-          if (entry.value === null) shown = t('inbox.noValue');
-          else if (entry.kind === 'person') shown = entry.label ?? t('inbox.someone');
-          else if (entry.kind === 'template') shown = entry.label ?? entry.value;
-          else if (entry.kind === 'crew') shown = entry.label ?? t('inbox.noValue');
-          else if (entry.name === 'stepKey' && isOneOf(DOCUMENT_STEPS, entry.value)) {
-            shown = documents(`step.${entry.value}`);
-          } else if (entry.name === 'kind' && isOneOf(TASK_KINDS, entry.value)) {
-            shown = customers(`tasks.kind.${entry.value}`);
-          } else if (entry.name === 'occasion' && isOneOf(TEMPLATE_OCCASION_VALUES, entry.value)) {
-            shown = t(`inbox.occasion.${entry.value}`);
-          } else shown = entry.value;
-          return (
-            <div key={entry.name} className="contents">
-              <dt className="text-text-muted">
-                {name === undefined ? entry.name : t(`inbox.summary.${name}`)}
-              </dt>
-              <dd>{shown}</dd>
-            </div>
-          );
-        })}
-        {project === null ? null : <ProjectFacts project={project} />}
-        {item.fields.map((field) => {
-          const name = agentFieldName(field.name);
-          return (
-            <div key={field.name} className="contents">
-              <dt className="text-text-muted">
-                {name === undefined ? field.name : t(`fields.${name}`)}
-              </dt>
-              <dd>
-                {field.value === null ? (
-                  t('inbox.noValue')
-                ) : field.kind === 'date_time' ? (
-                  <DateTime value={field.value} />
-                ) : (
-                  field.value
-                )}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-      <p className="text-text-muted text-sm">
-        {t.rich('inbox.received', momentValues(item.createdAt))}
-        {company === undefined ? null : ` · ${t('inbox.companyLine', { company })}`}
-      </p>
+      <SuggestionFacts item={item} company={company} />
       {yourself ? <p className="text-text-muted text-sm">{t('inbox.actYourself')}</p> : null}
       <FailureMessage failure={approve.failure ?? reject.failure ?? dismiss.failure} />
       <div className="flex flex-wrap items-center gap-3">
@@ -452,17 +510,19 @@ export function InboxCard({
           </>
         ) : (
           <>
-            <Button
-              size="sm"
-              aria-keyshortcuts="A"
-              pending={approve.pending}
-              onClick={() => {
-                run('approve');
-              }}
-            >
-              {t('inbox.approve')}
-            </Button>
-            {item.fields.length === 0 ? null : quote ? (
+            {item.visitEnded ? null : (
+              <Button
+                size="sm"
+                aria-keyshortcuts="A"
+                pending={approve.pending}
+                onClick={() => {
+                  run('approve');
+                }}
+              >
+                {t('inbox.approve')}
+              </Button>
+            )}
+            {item.fields.length === 0 || item.visitEnded ? null : quote ? (
               <Button asChild size="sm" variant="secondary" aria-keyshortcuts="E">
                 <Link ref={editButtons.ref(item.id)} href={builderOf(item)}>
                   {t('quotePanel.change')}
@@ -495,6 +555,130 @@ export function InboxCard({
         )}
       </div>
     </li>
+  );
+}
+
+/** What an item holds, on its card and in the question a key asks about it. */
+interface FactsProps {
+  item: InboxItemDto;
+  /** The company's name, when the inbox lists several companies. */
+  company: string | undefined;
+}
+
+/** An item's facts, so a question tells it apart from another of its kind for the same customer. */
+const Facts = (props: FactsProps) =>
+  props.item.kind === 'routed_work' ? <RoutedFacts {...props} /> : <SuggestionFacts {...props} />;
+
+/**
+ * What a suggestion would do: who it is for, its kind, the message it answers and the fields a
+ * person may change, then when it came. A suggested quote's own figures are in its panel instead.
+ */
+function SuggestionFacts({ item, company }: FactsProps) {
+  const t = useTranslations('agents');
+  const customers = useTranslations('customers');
+  const documents = useTranslations('documents');
+  return (
+    <>
+      <dl
+        hidden={suggestedQuote(item)}
+        className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"
+      >
+        {item.summary.map((entry) => {
+          const name = agentSummaryName(entry.name);
+          let shown: string;
+          if (entry.value === null) shown = t('inbox.noValue');
+          else if (entry.kind === 'person') shown = entry.label ?? t('inbox.someone');
+          else if (entry.kind === 'template') shown = entry.label ?? entry.value;
+          else if (entry.kind === 'crew') shown = entry.label ?? t('inbox.noValue');
+          else if (entry.name === 'stepKey' && isOneOf(DOCUMENT_STEPS, entry.value)) {
+            shown = documents(`step.${entry.value}`);
+          } else if (entry.name === 'kind' && isOneOf(TASK_KINDS, entry.value)) {
+            shown = customers(`tasks.kind.${entry.value}`);
+          } else if (entry.name === 'occasion' && isOneOf(TEMPLATE_OCCASION_VALUES, entry.value)) {
+            shown = t(`inbox.occasion.${entry.value}`);
+          } else shown = entry.value;
+          return (
+            <div key={entry.name} className="contents">
+              <dt className="text-text-muted">
+                {name === undefined ? entry.name : t(`inbox.summary.${name}`)}
+              </dt>
+              <dd>{shown}</dd>
+            </div>
+          );
+        })}
+        {item.project === null ? null : <ProjectFacts project={item.project} />}
+        {/* The customer's own words, shown as text and never as markup. */}
+        {item.answers === null ? null : (
+          <div className="contents">
+            <dt className="text-text-muted">{t('inbox.answers')}</dt>
+            <dd className="break-words whitespace-pre-line">
+              {item.answers.body ?? t('inbox.answersFile')}
+              <span className="text-text-muted block">
+                <DateTime value={item.answers.sentAt} />
+              </span>
+            </dd>
+          </div>
+        )}
+        {item.fields.map((field) => {
+          const name = agentFieldName(field.name);
+          return (
+            <div key={field.name} className="contents">
+              <dt className="text-text-muted">
+                {name === undefined ? field.name : t(`fields.${name}`)}
+              </dt>
+              <dd>
+                {field.value === null ? (
+                  t('inbox.noValue')
+                ) : field.kind === 'date_time' ? (
+                  <DateTime value={field.value} />
+                ) : (
+                  field.value
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <p className="text-text-muted text-sm">
+        {t.rich('inbox.received', momentValues(item.createdAt))}
+        {company === undefined ? null : ` · ${t('inbox.companyLine', { company })}`}
+      </p>
+    </>
+  );
+}
+
+/** What routed work brings: its interest, its note and any consent, then when it was passed on. */
+function RoutedFacts({ item, company }: FactsProps) {
+  const t = useTranslations('agents');
+  const segments = useTranslations('activity.values.segment');
+  const segment = SEGMENTS.find((s) => s === item.segment);
+  return (
+    <>
+      {segment === undefined && item.note === null ? null : (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          {segment === undefined ? null : (
+            <div className="contents">
+              <dt className="text-text-muted">{t('inbox.routedInterest')}</dt>
+              <dd>{segments(segment)}</dd>
+            </div>
+          )}
+          {item.note === null ? null : (
+            <div className="contents">
+              <dt className="text-text-muted">{t('inbox.routedNote')}</dt>
+              <dd>{item.note}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {/* A consent the form captured came with the enquiry and is recorded on the customer. */}
+      {item.consentChannel === null ? null : (
+        <p className="text-sm">{t('inbox.routedConsent', { channel: item.consentChannel })}</p>
+      )}
+      <p className="text-text-muted text-sm">
+        {t.rich('inbox.routedReceived', momentValues(item.createdAt))}
+        {company === undefined ? null : ` · ${t('inbox.companyLine', { company })}`}
+      </p>
+    </>
   );
 }
 
@@ -577,8 +761,8 @@ export function RoutedCard({
   onDone: () => void;
 }) {
   const t = useTranslations('agents');
-  const segments = useTranslations('activity.values.segment');
   const complete = useCommand(completeRoutedWork);
+  const routedTitle = useRoutedTitle();
   const titleId = `inbox-item-${item.id}`;
 
   function run(decision: Decision) {
@@ -595,7 +779,6 @@ export function RoutedCard({
     };
   });
 
-  const segment = SEGMENTS.find((s) => s === item.segment);
   return (
     <li
       ref={cards.ref(item.id)}
@@ -605,42 +788,14 @@ export function RoutedCard({
       className="border-border bg-surface focus-visible:outline-focus flex flex-col gap-3 rounded-lg border p-4 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <div className="flex flex-col gap-1">
-        {/* A qualified lead no Lead Converter could take names the lead; an enquiry names the customer. */}
         <p className="text-text-muted text-sm">
           {item.subjectType === 'opportunity' ? t('inbox.handoverFrom') : t('inbox.routedFrom')}
         </p>
         <h3 id={titleId} className="text-h3">
-          {item.subjectName === null
-            ? t('inbox.routedUnknown')
-            : t(item.subjectType === 'opportunity' ? 'inbox.handoverFor' : 'inbox.routedFor', {
-                customer: item.subjectName,
-              })}
+          {routedTitle(item)}
         </h3>
       </div>
-      {segment === undefined && item.note === null ? null : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          {segment === undefined ? null : (
-            <div className="contents">
-              <dt className="text-text-muted">{t('inbox.routedInterest')}</dt>
-              <dd>{segments(segment)}</dd>
-            </div>
-          )}
-          {item.note === null ? null : (
-            <div className="contents">
-              <dt className="text-text-muted">{t('inbox.routedNote')}</dt>
-              <dd>{item.note}</dd>
-            </div>
-          )}
-        </dl>
-      )}
-      {/* A consent the form captured came with the enquiry and is recorded on the customer. */}
-      {item.consentChannel === null ? null : (
-        <p className="text-sm">{t('inbox.routedConsent', { channel: item.consentChannel })}</p>
-      )}
-      <p className="text-text-muted text-sm">
-        {t.rich('inbox.routedReceived', momentValues(item.createdAt))}
-        {company === undefined ? null : ` · ${t('inbox.companyLine', { company })}`}
-      </p>
+      <RoutedFacts item={item} company={company} />
       <FailureMessage failure={complete.failure} />
       <div className="flex flex-wrap items-center gap-3">
         {item.accountId === null ? null : (

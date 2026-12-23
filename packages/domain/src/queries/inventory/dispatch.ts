@@ -181,9 +181,10 @@ export function dispatchSection(view: ListDispatchesInput['view'], now: Date): S
 }
 
 /**
- * `inventory.dispatch.list`: one company's dispatches in one section, newest first, a page at a
- * time by `(created_at, id)`: to pick (draft), ready, in transit, or delivered since the start of
- * today in India.
+ * `inventory.dispatch.list`: one company's dispatches in one section, a page at a time by
+ * `(created_at, id)`: to pick (draft), ready and in transit, the oldest first, so the customer who
+ * has waited longest leads the list, each with how many the section holds; or delivered since the
+ * start of today in India, newest first.
  */
 export async function listDispatches(
   ctx: Ctx,
@@ -193,24 +194,37 @@ export async function listDispatches(
   const input = parseQueryInput(ListDispatchesInput, rawInput, 'inventory.dispatch.list');
   requireCompany(ctx, input.entityId);
   const section = dispatchSection(input.view, now);
+  const work = input.view !== 'delivered_today';
   const after =
     input.after === undefined
       ? sql`true`
-      : sql`(d.created_at, d.id) < (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
+      : sql`(d.created_at, d.id) ${work ? sql`>` : sql`<`} (${input.after.createdAt}::timestamptz, ${input.after.id}::uuid)`;
   const rows = (await ctx.tx.execute(sql`
     select ${ROW_COLUMNS}, ${microsecondText(sql`d.created_at`)} as "createdKey"
       from dispatches d ${ROW_JOINS}
      where d.entity_id = ${input.entityId} and ${section} and ${after}
-     order by d.created_at desc, d.id desc
+     order by ${work ? sql`d.created_at, d.id` : sql`d.created_at desc, d.id desc`}
      limit ${input.limit + 1}`)) as unknown as (RowFacts & { createdKey: string })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  // A first page that holds the whole section is its own count.
+  let waiting: number | null = null;
+  if (work && input.after === undefined) {
+    waiting = page.length;
+    if (rows.length > input.limit) {
+      const [all] = (await ctx.tx.execute(sql`
+        select count(*)::int as n from dispatches d
+         where d.entity_id = ${input.entityId} and ${section}`)) as unknown as { n: number }[];
+      waiting = all?.n ?? page.length;
+    }
+  }
   return DispatchListDto.parse({
     items: await rowsOf(ctx, page),
     next:
       rows.length > input.limit && last !== undefined
         ? { createdAt: last.createdKey, id: last.id }
         : null,
+    waiting,
   });
 }
 

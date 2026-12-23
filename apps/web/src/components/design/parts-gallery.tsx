@@ -32,8 +32,8 @@ import { StepLine } from '@shakti/ui/step-line';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { getTranslations } from 'next-intl/server';
-import type { ReactNode } from 'react';
 import { ActionLook } from './action-look';
+import { Shelf } from './shelf';
 
 const ICONS = [
   ['stock', StockIcon],
@@ -58,17 +58,6 @@ const COMPANIES = [
 ] as const;
 const MONTHS = ['jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
 const at = (hour: number, minute = 0) => hour * 60 + minute;
-
-function Shelf({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <h3 className="text-text-muted text-body font-semibold">{title}</h3>
-      <div className="bg-surface border-border flex min-w-0 flex-col gap-6 rounded-lg border p-4">
-        {children}
-      </div>
-    </div>
-  );
-}
 
 /** The line of steps and the day line, which take another form where they have less room. */
 async function StepsAndDay({ here }: { here: string }) {

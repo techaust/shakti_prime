@@ -270,6 +270,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   whatsapp_media: ACCOUNT_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
+  // A sheet of a dispatch's package labels, read as the other labels are.
+  package_label_sheet: grant('inventory.stock.move', 'own'),
   // U2: a purchase order's PDF prints its rates.
   purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).

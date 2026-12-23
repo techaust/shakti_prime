@@ -115,25 +115,34 @@ export function useCallAllowed(opportunityId: string) {
 /**
  * The call to a lead in the Cold Caller workspace: how it would go out, then the bar that places
  * it. Where an Executive turned calling from the screen off, the bar tells the caller to dial by
- * hand only once the plan says every calling rule is met. `barKey` mounts the bar afresh once a
- * call is saved.
+ * hand only once the plan says every calling rule is met. `saved` and `leaving` are the bar's
+ * (`useCallLogging`).
  */
 export function LeadCall({
   lead,
-  barKey,
   dialKey,
+  saved,
+  leaving,
   onCall,
 }: {
   lead: CallLeadDto;
-  barKey: number;
   dialKey?: boolean;
+  saved: readonly string[];
+  leaving: boolean;
   onCall: (call: DialledCall | undefined) => void;
 }) {
   const { allowed, onPlan } = useCallAllowed(lead.opportunityId);
   return (
     <>
       <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
-      <CallBar key={barKey} lead={lead} allowed={allowed} dialKey={dialKey} onCall={onCall} />
+      <CallBar
+        lead={lead}
+        allowed={allowed}
+        dialKey={dialKey}
+        saved={saved}
+        leaving={leaving}
+        onCall={onCall}
+      />
     </>
   );
 }

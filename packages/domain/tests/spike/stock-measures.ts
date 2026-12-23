@@ -46,6 +46,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getStockCard, listStockBalances } from '../../src/queries/inventory/stock';
 import { checkStockLedger } from '../../src/queries/platform/stock-alert-counts';
 import { stockMove, type StockMoveLine } from '../../src/stock/move';
+import { orderSeen } from '../fixtures/seen';
 import { draftOrder, reservationFixture } from '../stock/reservation-fixture';
 
 const PREFIX = 'STX-';
@@ -280,7 +281,7 @@ async function receipt(manager: Principal, tag: string): Promise<void> {
     deliverToWarehouseId: ids.hub,
     lines: [{ itemId: ids.item, qty: String(SERIALS), rate: '100.00' }],
   });
-  await run(checker, approvePurchaseOrder, { purchaseOrderId: po.id });
+  await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
   await run(manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
   const [line] = await asMigrator(
     (m) => m<{ id: string }[]>`select id from po_lines where po_id = ${po.id}`,

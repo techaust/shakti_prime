@@ -1078,6 +1078,8 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           ['vendor_quote', per(e, 0x82), 'application/pdf'],
           // Q1: a sheet of QR labels, read with inventory.stock.move.
           ['label_sheet', per(e, 0x90), 'application/pdf'],
+          // A sheet of a dispatch's package labels, read as the other labels are.
+          ['package_label_sheet', per(e, 0xfc), 'application/pdf'],
           // U2: a purchase order's PDF, read with procurement.rate.read.
           ['purchase_order_pdf', per(e, 0xa0), 'application/pdf'],
           // FN1: a proforma's PDF, read with finance.read.
@@ -1285,8 +1287,13 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, created_by)
           values (${file}, ${e}, 'import', 'matrix', ${`matrix/${file}`}, 'matrix.csv', 'text/csv', 1, ${sha}, ${ownerId})`;
         for (const [purpose, fileId, type] of purposeFiles) {
+          // A package label's file is stored under its own key (files_package_label_key_check).
+          const fileKey =
+            purpose === 'package_label_sheet'
+              ? `${String(e)}/${purpose}/${fileId}.pdf`
+              : `matrix/${fileId}`;
           await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
-            values (${fileId}, ${e}, ${purpose}, 'matrix', ${`matrix/${fileId}`}, 'matrix file', ${type}, 1, ${sha}, 'ready', ${ownerId})`;
+            values (${fileId}, ${e}, ${purpose}, 'matrix', ${fileKey}, 'matrix file', ${type}, 1, ${sha}, 'ready', ${ownerId})`;
         }
         // J3: the company's customer's bill and identity paper, each filed from its own customer
         // document, the paper's last four digits, and a requirement of the company.
