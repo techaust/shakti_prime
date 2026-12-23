@@ -241,4 +241,8 @@ Every read is tested for each role that holds its right, for one that does not, 
 
 **`pnpm test:security` on the empty database, with `main` (#472) in:** db 3,847 passed; domain 3,160 passed and 1 failed; web was not reached, and run alone afterwards passed 831 with 3 skipped. The failure was a test of this slice, not the read: the calling team names 200 people at most, by name (as on `main`), the suites before it leave over 500 callers in the four companies, and the test's caller came last in the alphabet. The test's people now come first by name. The slice's other new tests were read for the same weakness (a list with a limit, an order by name, a count of rows other suites also make), and none has it. **Still to run:** the whole suite once more, on an empty database.
 
+### 24-12-2026, the lead: GitHub runs the suite
+
+The whole of CI runs on this branch's tip on GitHub, each suite on an empty database of its own: no fresh database is needed here. Write the report of the early check now (`report: vs-leads early check`), with what you measured; the lead adds the run's result. If the run finds something, a short fix lane follows.
+
 ## Review
