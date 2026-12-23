@@ -48,7 +48,7 @@ function OpenFile({ id, sign }: { id: string; sign: SignFile }) {
 /** What stands in the place of a file that is not drawn: a sentence and what to do next. */
 function Notice({ children, alert = false }: { children: ReactNode; alert?: boolean }) {
   return (
-    <p className="text-text-muted text-sm" {...(alert ? { role: 'alert' } : {})}>
+    <p className="text-text-muted text-body" {...(alert ? { role: 'alert' } : {})}>
       {children}
     </p>
   );
@@ -158,16 +158,15 @@ function StepButton({
   children: ReactNode;
 }) {
   return (
-    <Button asChild variant="secondary" className={TOUCH}>
-      <button
-        type="button"
-        aria-disabled={off || undefined}
-        onClick={() => {
-          if (!off) onPress();
-        }}
-      >
-        {children}
-      </button>
+    <Button
+      variant="secondary"
+      className={TOUCH}
+      aria-disabled={off || undefined}
+      onClick={() => {
+        if (!off) onPress();
+      }}
+    >
+      {children}
     </Button>
   );
 }
@@ -204,7 +203,7 @@ export function PictureSteps({
         {t('nextPicture')}
         <ChevronRight aria-hidden />
       </StepButton>
-      <p role="status" className="text-text-muted text-sm tabular-nums">
+      <p role="status" className="text-text-muted text-body tabular-nums">
         {t('position', { number: shown + 1, total })}
       </p>
     </div>
