@@ -130,14 +130,16 @@ The lead's two answers and points 3 to 7 are built with their tests. **No point 
 **The search limit must be set again with the real model.** Measured with the stand-in embedding (`packages/domain/tests/spike/knowledge-floor.ts`): real questions 0.436 to 0.875, off-topic 0.707 to 1.000, nonsense 0.846 to 1.000. The ranges overlap, so 0.95 stops only questions that share nothing with a file; 3 of 4 off-topic and 1 of 4 nonsense questions still get an answer.
 
 **Not finished**
-- The full `pnpm test:security` has not been run on this code, only the files named below. It needs a fresh database: the db suite stops at its set-up on one the journeys have used (they make the quote series of company 1 that its fixture inserts).
-- The last journeys run is in progress; the unit tests of every package and `pnpm format:check` are still to run.
+- No clean run of `pnpm test:security` in one go yet. Its three suites were run one by one on the journeys' database (below). A clean run needs a fresh database: the db suite stops at its set-up on one the journeys have used (they make the quote series of company 1 that its fixture inserts).
+- The domain suite is running. `ask.spec.ts` is to be rerun.
 
 **Checks so far**
 - `pnpm typecheck`: 12 of 12 tasks. `pnpm build` and `js-budget`: passed (`/inbox` 210.5 of 211 kB, `/knowledge/playbook` 209.9 of 211).
 - eslint: clean on `packages/contracts`, `ui`, `db`, `domain/src`, `domain/tests`, `apps/web/src`, `tests` and `e2e`; `e2e/ask.spec.ts` changed since and is being linted again.
 - `pnpm copy-lint`, `db:docs`, `machines:docs`: passed. `check-doc-links.py`: `bad 1`, this run file, linked from no document (the lead's to add).
-- Suite files run alone: db `knowledge` and `grants` 497 of 497 (with the journeys' quote series set aside for the run); domain `inbox-rights` 16 of 16, `knowledge` and `knowledge-audio` passed before the last test was added to the second; web `knowledge-files` 8 of 8. Web component and screen unit tests: 537 of 537.
+- `pnpm format:check`: passed. `pnpm test`: 12 of 12 tasks (domain 4,252, web 1,758 and 1 skipped, db 208, contracts 377, ui 114).
+- Suites on the journeys' database: db 3,601 of 3,602, with the journeys' quote series set aside for the run; the one failure, `alert-counts`, inserts an `agent_configs` row the journeys' seed has already written. Web 758 passed, 3 skipped.
+- Suite files run alone earlier: db `knowledge` and `grants` 497 of 497 (with the journeys' quote series set aside for the run); domain `inbox-rights` 16 of 16, `knowledge` and `knowledge-audio` 45 of 45 (61 with `inbox-rights`, whose one failure was my fixture, since fixed); web `knowledge-files` 8 of 8. Web component and screen unit tests: 537 of 537.
 
 **Journeys**
 - On the freshly made database, with the early check's build: `handover.spec.ts` **passes** in all three projects. `triage.spec.ts` **fails in all three, only at its `triage-proposals` picture**; the name it failed on in the early check is found, so an aged database was that cause.
