@@ -19,6 +19,7 @@ describe('accountChangeMail (SR1-M2)', () => {
     'passwordReset',
     'authenticatorSetUp',
     'backupCodesNew',
+    'authenticatorCodeReused',
   ];
 
   it('says what changed, when in India time, and what to do if it was not them', () => {
@@ -42,6 +43,20 @@ describe('accountChangeMail (SR1-M2)', () => {
       'A new Shakti Prime password was chosen',
       'An authenticator app was set up for Shakti Prime',
       'New Shakti Prime backup codes were made',
+      'A Shakti Prime authenticator code was used twice',
     ]);
+  });
+
+  it('tells a person whose code was used twice what it may mean, with no code in it (ASVS 2.8.5)', () => {
+    const at = new Date('2026-11-29T21:40:00Z');
+    const mail = accountChangeMail(
+      'authenticatorCodeReused',
+      { email: 'm@shakti.test', name: 'M' },
+      at,
+    );
+    expect(mail.text).toContain('used twice within two minutes');
+    expect(mail.text).toContain('If you pressed the button twice, there is nothing to do.');
+    expect(mail.text).toContain('someone may know your password');
+    expect(mail.text).not.toMatch(/\d{6}/);
   });
 });

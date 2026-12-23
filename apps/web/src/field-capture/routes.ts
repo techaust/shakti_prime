@@ -24,7 +24,7 @@ import { apiFailure } from '../api-failure';
 import { withBearerOrSession, type BearerOrSessionDeps } from '../auth/bearer-or-session';
 import { clientMeta } from '../auth/client-address';
 import { logger } from '../log';
-import { declaredTooLarge, readTextWithin } from '../request-body';
+import { declaredTooLarge, readTextWithin, refuseNonJson } from '../request-body';
 
 /**
  * The field app's capture routes (docs/06-api.md §3.2, docs/03-roadmap-appendix/phase4.md §8.5):
@@ -76,6 +76,8 @@ async function readBody(request: Request, maxBytes: number, requestId: string): 
   const rawKey = request.headers.get(API_HEADERS.idempotencyKey);
   const key = rawKey === null ? undefined : IdempotencyKeySchema.safeParse(rawKey);
   if (key?.success === false) return refused;
+  const notJson = refuseNonJson(request, requestId);
+  if (notJson !== undefined) return { ok: false, response: notJson };
   if (declaredTooLarge(request.headers, maxBytes)) return refused;
   const text = await readTextWithin(request, maxBytes).catch(() => undefined);
   if (text === undefined) return refused;
