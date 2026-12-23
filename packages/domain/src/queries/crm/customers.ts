@@ -24,6 +24,7 @@ import { and, asc, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL }
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { playableRecordings } from '../calls/provider-calls';
+import { callTranscriptStates } from '../calls/transcript-states';
 import {
   afterCursor,
   keysetOrder,
@@ -353,6 +354,8 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
     ),
   ];
   const playable = await playableRecordings(ctx, dialledCalls);
+  // And whether its transcript failed or is asked for again, read with the call itself.
+  const transcripts = await callTranscriptStates(ctx, dialledCalls);
   const withNames = (payload: unknown): Record<string, unknown> => {
     const p = payload as Record<string, unknown>;
     const name = typeof p.tagId === 'string' ? tagNames.get(p.tagId) : undefined;
@@ -360,11 +363,20 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
       typeof p.dispositionId === 'string' ? outcomeNames.get(p.dispositionId) : undefined;
     const recordingCompany =
       typeof p.providerCallId === 'string' ? playable.get(p.providerCallId) : undefined;
+    const transcript =
+      typeof p.providerCallId === 'string' ? transcripts.get(p.providerCallId) : undefined;
     return {
       ...p,
       ...(name === undefined ? {} : { tagName: name }),
       ...(outcome === undefined ? {} : { outcomeName: outcome }),
       ...(recordingCompany === undefined ? {} : { recordingCompany }),
+      // Flat, as every value of a row's payload is.
+      ...(transcript === undefined
+        ? {}
+        : { transcriptState: transcript.state, transcriptCompany: transcript.entityId }),
+      ...(transcript?.state === 'failed'
+        ? { transcriptFailure: transcript.failure, transcriptCanRetry: transcript.canRetry }
+        : {}),
     };
   };
   return {
