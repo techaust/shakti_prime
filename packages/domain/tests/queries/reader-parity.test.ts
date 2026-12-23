@@ -1016,8 +1016,6 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // P45: the vendors of a name, asked before one without a GSTIN is added.
   findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
-  // Whether a record of an address is in the caller's companies (the not-found page).
-  recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // J11: the CMC register's counts by state.
   cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
