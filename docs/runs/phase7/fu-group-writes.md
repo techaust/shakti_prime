@@ -191,3 +191,48 @@ No `EXPLAIN`: no list or search was added or changed.
 **Standing for this slice, no question needed:** the seat session recreates its slot's database whenever a step wants a fresh one (`fresh-db.sh`, no other agent on it). Now: a fresh database, the seed, the five journey files without the suite before them, then `report: fu-group-writes done`.
 
 ## Review
+
+### 23-12-2026, seat 8 (cloud, Opus 5.6 at high): the first of two, by data
+
+Reviewed: `ae5d8a047..ce0fd54b9`. **Nothing blocks the merge.** No critical or high finding; one medium and two low. The merge still waits for fu-test-suites, as the brief says.
+
+**Findings**
+
+| # | Severity | Where | What is wrong | What can happen | Fix |
+|---|---|---|---|---|---|
+| 1 | Medium, confirmed | `packages/db/tests/security/shared-writes.test.ts`, `callableDefiners()` (`!f.is_trigger`); SECURITY §3.2 and ADR 0016, "every table, definer and command" | The list leaves out trigger functions and foreign keys' own actions, and does not say so. Point 1 of the brief asks for every definer that writes such a record. Eight definer triggers on `main` write past row security and stand nowhere; `log_price_change` writes `price_change_log`, which has no company. | In a scratch database I added a definer trigger on `tasks` that rewrites every lead source: the list's test passed, 116 of 116. Two writes that reach another company today, each documented as designed (DATABASE §4.1, §6.2), are named by no list. An Executive of company 1 who changes a shared customer's type from referral partner to household clears the kept mark on company 2's lead (`retention_kept_lapse_type`). Taking a number off that customer empties `contact_phone_id` on company 2's chats and call (`on delete set null`). No new harm in this slice: both were so before it. | A second list, read from `pg_trigger` and `pg_constraint`: the definer triggers that write, and the `cascade` and `set null` keys of the tables a request role may delete from, each with its reason. Or say in SECURITY and the ADR what the list does not cover. |
+| 2 | Low, confirmed by data and reading | `en.json`: `inventory.hubs.groupNote` (9305), `integrations.webhooks.groupNote` (5374); the same advice in `help/inventory-hubs.md` and `help/admin-integrations.md` | For an Executive of three of the four companies the notes also show when "All companies" is already chosen, and tell them to choose it. The refusals (`hub_needs_all_companies`, `webhook_needs_all_companies`) say who can; the notes do not. | They hold the three companies, choose All companies, see no Add hub and no Process again, and read "choose All companies at the top of the screen first". | One sentence more in each: "If you do not work in every company, ask an Executive who does." The catalogue's and GST's notes on `main` have the same gap. |
+| 3 | Low, confirmed by reading | `packages/db/src/testing/shared-writes.ts`: `erase_privacy_subject` and `anonymise_stale_leads`, reason `CUSTOMER` | The reason says the write follows the customer's relationship with a company. Both erase the customer's leads in every company, and what hangs on them, from a request for one (DP1's decision, DATABASE §4.1). The rule's check passes because the body also reads the request's companies. | The next reader of the list takes these two for writes that stay in the request's companies. | A reason of their own, naming the records of the other companies and DP1. |
+
+**In the other review's part, one line:** a policy or a definer counts as looking at the companies if its text names `app.entity_ids()` anywhere, so "the grant at all, or the company" (what `mobile_devices_revoke` was) would pass on a table that has a company; my sweep found no such write now.
+
+**What each may still write, before and after**
+
+Two databases in the slot's container, one with the base's migrations and one with this branch's, the same seed and fixture. Every table `app_user` may write; every seeded role, agents and the workers included; requests for none, 1, 1 and 2, 1 to 3 and all four companies, and 2 alone; as the rows' owner and as a stranger. Every update, delete and insert was undone.
+
+- **Only the Executive lost a write, and nobody gained one:** `bins`, `warehouses`, `lead_sources`, `price_tiers`, a new row of `entities`, `teams`, `principals`, a new row of `users`, `mobile_devices`. Each loss matches the table in the early check.
+- **What still reaches outside the request** is what the lists say: a new customer or contact nobody sees yet, the caller's own audit row, suppliers, a phone or person of a company held, a newly invited person.
+- **Definers:** each one that writes and that `app_user` may call, called with every permission in a request for company 2 and with company 1's records. The only write outside the request was `record_voice_session`, a job of the platform. For 56 the arguments did not get past a refusal even for their own company; I read the company check of those a person or an agent can reach. The five Tally ones are fu-test-suites'.
+- **The migration** changes 15 policies and 3 functions and nothing else, compared in the two catalogues.
+
+**By the commands**, the same 27 calls on both databases:
+
+| | One company of four | Three of four | All four | Company 4 archived, the other three |
+|---|---|---|---|---|
+| Hubs and bins | refused, was allowed | refused, was allowed | allowed | allowed |
+| Process again, filed under no company | refused, was allowed | refused, was allowed | allowed | allowed |
+| Process again, filed under a company held | allowed | allowed | allowed | allowed |
+| Sign out a phone of a person of a company held | allowed | allowed | allowed | allowed |
+| Sign out a phone of a person of company 4 only, or of none | refused, was allowed | refused, was allowed | allowed | allowed |
+| Invite, invite again, change roles, suspend | as before | as before | as before | as before |
+
+- With no company in the request everything is refused but the caller's own phone. The General Manager and the Project Manager sign out the same phones as before. No other role was allowed any of these calls, before or after.
+- **What a person loses that they need:** nothing found for their own company. An Executive of three companies can no longer change a hub or put back a delivery filed under none: that is the rule. If no Executive works in every active company, nobody can. That is so for a while after a company is added (ADR 0016, Consequences).
+- **Agents, workers, imports:** none lost a write. The seed, the first Executive's script and the workers' definers do not go through the changed policies.
+
+**Found sound:** the three functions keep their grants and `search_path`; each refusal reaches its plain sentence; `signedIn()` narrows the caller by the switcher, so screen and command judge the same companies; "All companies" takes the grants common to every company, so a person who is an Executive in only some does not pass. fu-test-suites' functions, policies and reason fit these lists once the `closedBy` lines go (read, not run).
+
+**Checks**
+- `pnpm test:security`, whole, one run on the empty database, nothing cached: green. db 3672, domain 2768, web 750 with 3 skipped.
+- **Not run:** the journeys (`inventory`, `integrations`, `field-phones`, `labels`, `help`), whose changed cases I read; screenshots; `pnpm build`, lint, typecheck and unit tests, for which I rely on the builder's report.
+- The two scratch databases had no pg_cron (it lives in one database per server), so its functions were stood in for; their policies equal the slot database's but for pg_cron's own two. Both are dropped. The sweep had no rows for twelve tables, GST splits, kits, PIN codes and feature flags among them, so those rest on the list's reading of their policies.
