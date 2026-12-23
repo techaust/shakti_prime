@@ -221,6 +221,7 @@ import {
   searchQuotes,
 } from '../../src/queries/sales/list-quotes';
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
+import { listDealerStandings, readDealerStanding } from '../../src/queries/sales/dealer-standings';
 // H1 stock ledger
 import { listHubs } from '../../src/queries/inventory/hubs';
 // F4 expense capture
@@ -903,6 +904,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listWhatsAppTemplateSettings: (ctx) => listWhatsAppTemplateSettings(ctx),
   // The screen-pop's read of a ringing call, under the person's own policies.
   readScreenPop: (ctx) => readScreenPop(ctx, RINGING),
+  listDealerStandings: (ctx) => listDealerStandings(ctx, { view: 'all', limit: 5 }, QUOTES_AT),
+  readDealerStanding: (ctx) =>
+    readDealerStanding(ctx, { entityId: 1, accountId: newId() }, QUOTES_AT),
   listDealerCredit: (ctx) => listDealerCredit(ctx, { entityId: 1, limit: 20 }),
   // H1 stock ledger
   listHubs: (ctx) => listHubs(ctx, { includeArchived: true }),
