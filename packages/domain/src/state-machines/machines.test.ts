@@ -1150,7 +1150,7 @@ const GUARDS: GuardCase[] = [
     record: { startsAt: new Date(NOW.getTime() + HOUR) },
     params: { reason: ' ' },
     code: 'validation_failed',
-    reason: 'reason_required',
+    reason: 'transition_reason_missing',
   },
   {
     fixture: 'schedule_slot',

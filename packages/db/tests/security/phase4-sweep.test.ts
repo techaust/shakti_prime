@@ -521,6 +521,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J1',
     control: { by: 'system:workers' },
   },
+  'app.cancel_visits_of_ended_project(smallint,uuid)': {
+    of: 'fu-visits-end',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /the project has not ended/ },
+    },
+  },
   'app.cmc_reminders_run(smallint,date,integer,uuid,integer)': {
     of: 'J11',
     control: { by: 'system:workers' },
@@ -693,6 +700,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /a standard project has no subsidy flow/ },
     },
   },
+  'app.hold_visit_project(smallint,uuid)': { of: 'fu-visits-end' },
   'app.order_cancelled_project(smallint,uuid)': { of: 'J1', control: { by: 'system:workers' } },
   'app.order_loan_gate(uuid)': { of: 'J2' },
   'app.privacy_export_records(smallint,uuid,uuid)': {
