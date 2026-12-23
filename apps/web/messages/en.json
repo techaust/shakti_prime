@@ -9,70 +9,63 @@
     "metaTitle": "Shakti Prime · Every lead, quote and order, in one place",
     "metaDescription": "One system for the four companies of the Shakti group: leads, calling, quotes, orders, stock, projects, payments and the team.",
     "previewAlt": "The Shakti Prime logo with the words: every lead, quote and order, in one place.",
-    "heroHeading": "<line>Every lead,</line> <line>quote and order,</line> <line>in one place</line>",
-    "heroLead": "Callers, sales and store staff, engineers and the accounts team work every solar and pump lead from the same records, always up to date.",
-    "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email.",
-    "previewLabel": "The leads board in Shakti Prime, with leads moving from New to Quoted.",
-    "stages": {
-      "new": "New",
-      "contacted": "Contacted",
-      "qualified": "Qualified",
-      "quoted": "Quoted"
+    "heading": "Every lead, quote and order, in one place",
+    "lead": "Callers, stores, engineers and accounts of the four Shakti companies work from the same records.",
+    "day": {
+      "heading": "What a working day looks like",
+      "body": "Each person opens their own day: what is done, and what comes next.",
+      "picture": "A picture of one working day, at twenty to twelve. Callers have made their calls, and callbacks come after two. Stores have taken goods in, and send dispatches out next. Engineers have done surveys, and installations follow. Accounts have checked claims, and payments and Tally work are to come.",
+      "now": "11:40",
+      "hour": "{hour}:00",
+      "time": "{from} to {to}",
+      "done": "Done",
+      "next": "To come",
+      "lanes": {
+        "callers": "Callers",
+        "stores": "Stores",
+        "engineers": "Engineers",
+        "accounts": "Accounts"
+      },
+      "work": {
+        "calls": "Calls",
+        "callbacks": "Callbacks",
+        "goodsIn": "Goods in",
+        "dispatches": "Dispatches",
+        "surveys": "Surveys",
+        "installations": "Installations",
+        "claims": "Claims",
+        "payments": "Payments",
+        "tally": "Tally work"
+      }
     },
-    "companiesLabel": "One system for",
+    "parts": {
+      "sell": {
+        "heading": "Sell",
+        "body": "Leads from ads, WhatsApp and phone calls in one queue. Quotes from one price list, with the tax worked out."
+      },
+      "deliver": {
+        "heading": "Deliver",
+        "body": "Stock in each godown, purchase orders, dispatches, and projects with every subsidy step in order."
+      },
+      "getPaid": {
+        "heading": "Get paid",
+        "body": "Proformas, payments and job costs, matched with Tally. Attendance, leave and salary sheets."
+      },
+      "getHelp": {
+        "heading": "Get help",
+        "body": "Assistants draft replies and next steps, and a person approves each one. Managers can ask aloud with Talk to Shakti."
+      }
+    },
+    "companiesHeading": "The four companies",
+    "companiesAnswerHeading": "The four companies, and who answers for your personal details",
     "companies": {
       "supreme": "Shakti Supreme",
       "motorPumps": "Shakti Motor Pumps",
       "agroSolar": "Agro Solar Hub",
       "rcref": "RCREF"
     },
-    "featuresHeading": "What you can do in Shakti Prime",
-    "features": {
-      "leads": {
-        "heading": "Leads and calling",
-        "body": "Leads from ads, WhatsApp and phone calls land in one queue, and callers work through them with scripts and reminders."
-      },
-      "quotes": {
-        "heading": "Quotes and orders",
-        "body": "Quotes are priced from the price list with tax worked out, and become orders in one step."
-      },
-      "assistants": {
-        "heading": "Assistants and <phrase>Talk to Shakti</phrase>",
-        "body": "Assistants follow up on leads and draft replies, which wait in the Agent Inbox for a person to approve. Managers can ask about the business out loud with Talk to Shakti."
-      },
-      "customers": {
-        "heading": "One record per customer",
-        "body": "One customer record shared by the four companies, with every call, note, quote and order on its timeline."
-      },
-      "stock": {
-        "heading": "Stock, buying and dispatch",
-        "body": "Stock in each godown, supplier quotes and purchase orders, and dispatches that leave with their e-way bill."
-      },
-      "projects": {
-        "heading": "Projects and subsidy",
-        "body": "Solar installations from site visit to handover, with every subsidy step and document kept in order."
-      },
-      "field": {
-        "heading": "Field app",
-        "body": "An Android app for engineers: site visits, photos, attendance and expenses, even without a signal."
-      },
-      "finance": {
-        "heading": "Payments and accounts",
-        "body": "Proformas, payments and job costs, matched with Tally so the accounts team works from the same numbers."
-      },
-      "team": {
-        "heading": "Team and pay",
-        "body": "Attendance, leave, incentives and expenses, with the salary sheet ready for the accounts team."
-      }
-    },
-    "closingHeading": "Start your day in Shakti Prime",
-    "closingBody": "Sign in with the email address your invitation came to.",
-    "forgotPassword": "Forgot your password?",
-    "footerNote": "The business system of the Shakti group, Jaipur.",
     "credit": "© <yearMark>{year}</yearMark> Shakti Prime. Designed and developed by <link>TecHaust Technologies</link>.",
-    "newTab": " (opens in a new tab)",
-    "privacyNotice": "Privacy notice",
-    "grievanceOfficer": "Grievance officer of {company}: {name}, {email}, {phone}"
+    "newTab": " (opens in a new tab)"
   },
   "errors": {
     "knowledge_file_transition_not_allowed": "This file can't do that in its current status. Refresh the page to see where it stands.",
@@ -111,14 +104,14 @@
     "price_list_missing": "This price list is not available. Choose another list or ask an Executive.",
     "price_list_closed": "This price list has ended and can no longer be changed. Start a new price list instead.",
     "price_item_missing": "This item is not active, so it cannot be priced. Check the item list.",
-    "sign_in_failed": "We couldn't sign you in with that email and password. Please check both and try again.",
+    "sign_in_failed": "That email and password don't match. Check the email, then type the password again.",
     "password_incorrect": "That password is not right. Please try again.",
     "password_too_short": "Your password needs at least 12 characters. A short sentence works well.",
     "password_too_long": "Your password is too long. Keep it under 128 characters.",
     "password_breached": "This password has appeared in a known leak, so it isn't safe. Please choose a different one.",
     "password_mismatch": "The two passwords don't match. Please type them again.",
     "link_expired": "This link has expired or was already used. Ask for a new one from the sign-in screen.",
-    "code_incorrect": "That code didn't work. Open your authenticator app and enter the latest code.",
+    "code_incorrect": "That code didn't work. Wait for the app to show the next one, then type it.",
     "authenticator_already_set": "Your authenticator app is already set up. Sign in with a code from it.",
     "authenticator_missing": "Your authenticator app is not set up yet. Set it up first.",
     "account_locked": "Too many attempts. Please wait a while before trying again.",
@@ -1018,46 +1011,75 @@
     "signIn": {
       "title": "Sign in",
       "intro": "Use your work email and the password you chose.",
-      "email": "Email",
+      "email": "Work email",
       "password": "Password",
       "submit": "Sign in",
-      "working": "Signing in…",
-      "forgot": "Forgot your password?",
-      "privacyNotice": "Privacy notice"
+      "forgot": "Forgot your password?"
     },
     "setPassword": {
       "title": "Choose your password",
-      "intro": "This password is yours alone. Use at least 12 characters; a short sentence is easy to remember and hard to guess.",
+      "intro": "Use 12 characters or more. A short sentence is easy to remember and hard to guess.",
       "password": "New password",
       "confirm": "Type it again",
+      "differ": "The two are not the same. Press the eye to see what you typed.",
       "submit": "Save password",
-      "done": "Your password is saved. You can sign in now.",
-      "goSignIn": "Go to sign in",
-      "askNew": "Ask for a new link"
+      "savedTitle": "Your password is saved",
+      "savedIntro": "Use it with your work email from now on.",
+      "savedNote": "You are ready to sign in",
+      "savedNext": "If your role needs a second check, the next page sets it up with you.",
+      "goSignIn": "Sign in",
+      "expiredTitle": "This link no longer works",
+      "expiredIntro": "An invitation link works for one day and a password link for one hour, once each.",
+      "askNew": "Get a new link",
+      "back": "Back to sign in",
+      "expiredNote": "A new link comes to the same email address, for an invitation too."
     },
     "twoFactor": {
-      "enrolTitle": "Set up your authenticator app",
-      "enrolIntro": "Your role needs a second check at sign-in. Install an authenticator app from your phone's app store, then confirm your password to begin.",
+      "step": "Step {step} of 3",
+      "enrolTitle": "Add a second check to your sign-in",
+      "enrolIntro": "Your role sees money and staff records, so a password alone is not enough.",
+      "install": "Install an authenticator app on your phone from its app store. Then confirm that it is you.",
       "password": "Your password",
-      "start": "Begin setup",
-      "scanTitle": "Scan this with your authenticator app",
-      "scanIntro": "Open the app, choose “Add account” and scan the square. If the camera doesn't work, type the key below by hand.",
-      "secretLabel": "Key to type by hand",
-      "backupTitle": "Keep these backup codes safe",
-      "backupIntro": "If you lose your phone, sign in with one of these codes. Each code works only once. Write them down or save them somewhere private.",
-      "codeLabel": "6-digit code from the app",
-      "verify": "Confirm",
-      "verifyTitle": "Enter the code from your authenticator app",
-      "verifyIntro": "Open the app on your phone and type the 6-digit code shown for Shakti Prime.",
-      "useBackupCode": "Use a backup code",
-      "useAppCode": "Use the app code",
-      "backupCodeLabel": "One of your backup codes",
-      "backToSignIn": "Back to sign in",
+      "continue": "Continue",
+      "signOut": "Sign out",
+      "connectTitle": "Connect your authenticator app",
+      "connectIntro": "The app then shows a new code for Shakti Prime every 30 seconds.",
+      "openApp": "Open authenticator app",
+      "openHint": "The app asks you to add Shakti Prime. If nothing opens, scan the square from another phone or type the key by hand.",
+      "scanOther": "Scan from another phone",
+      "scan": "In the app, choose to add an account and scan this square.",
+      "scanLabel": "The square to scan with your authenticator app",
+      "typeKey": "Type the key by hand",
+      "keyHelp": "In the app, choose to type a key. Use “Shakti Prime” as the name.",
       "copyKey": "Copy key",
-      "copyCodes": "Copy codes",
-      "downloadCodes": "Download codes",
+      "stay": "Finish all three steps in one go. If you start again you get a new key, and the entry already in your app stops working.",
+      "keepTitle": "Keep your backup codes",
+      "keepIntro": "If you lose your phone, one of these signs you in. Each works once.",
+      "codesLabel": "Your backup codes",
+      "download": "Download",
+      "print": "Print",
+      "copyCodes": "Copy",
       "copied": "Copied",
-      "codesFile": "shakti-prime-backup-codes.txt"
+      "copyFailed": "We couldn't copy it. Please write it down.",
+      "codesFile": "shakti-prime-backup-codes.txt",
+      "paperTitle": "Shakti Prime backup codes",
+      "kept": "I have kept these codes in a safe place",
+      "keptFirst": "Keep the codes first, then tick this box.",
+      "enrolCode": "6-digit code the app shows now",
+      "finish": "Finish",
+      "back": "Back",
+      "verifyTitle": "Enter the code from your phone",
+      "verifyIntro": "Open your authenticator app and type the 6 digits shown for Shakti Prime.",
+      "code": "6-digit code",
+      "verify": "Confirm",
+      "backupTitle": "Use a backup code",
+      "backupIntro": "It is one of the ten codes you kept when you set up the app. Each works once.",
+      "backupCode": "Backup code",
+      "submitBackup": "Sign in",
+      "useBackupCode": "Use a backup code",
+      "useAppCode": "Use the app instead",
+      "backToSignIn": "Back to sign in",
+      "lost": "Lost your phone and your codes? Ask an Executive to reset the app for you."
     },
     "home": {
       "title": "Welcome",
@@ -1076,11 +1098,21 @@
     },
     "forgotPassword": {
       "title": "Get a new password link",
-      "intro": "Enter your work email. If it belongs to a staff account, we'll send a link to choose a new password.",
-      "email": "Email",
+      "intro": "We send it to your work email.",
+      "email": "Work email",
       "submit": "Send link",
-      "done": "If this email belongs to a staff account, a link is on its way. It works for one hour. Check your inbox, and your spam folder too.",
-      "back": "Back to sign in"
+      "back": "Back to sign in",
+      "sentTitle": "Check your email",
+      "sentIntro": "If {email} belongs to a staff account, a link is on its way to it.",
+      "stepOpen": "Open the email named “{reset}”, or “{invitation}” if you are choosing your first password. Look in the spam folder too.",
+      "stepPress": "Open the link in it within one hour. Only the newest link works.",
+      "sendAgain": "Send it again",
+      "sentAgain": "If {email} belongs to a staff account, a newer link is on its way. The one before it no longer works.",
+      "useDifferent": "Use a different email"
+    },
+    "check": {
+      "slow": "We are checking that you're a person. If a box appears above, please answer it.",
+      "offline": "We couldn't reach Shakti Prime. Check your internet connection and try again. If it happens again, refresh the page."
     }
   },
   "nav": {
@@ -13804,11 +13836,24 @@
   "privacyNotice": {
     "metaTitle": "Privacy notice · Shakti Prime",
     "title": "Privacy notice",
+    "inForce": "In force since {date}.",
     "intro": "This notice explains how the companies of the Shakti group (Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF) use the personal details of customers, people who contact us and staff, and how you can use your rights under India's Digital Personal Data Protection Act, 2023.",
+    "partsLabel": "Parts of this notice",
     "sections": {
       "collect": {
         "heading": "What we collect",
-        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; when you agreed to be contacted; photos of your site and of the work, with where and when each was taken; and your signature when the work is handed over. For our staff, we also keep each attendance check-in with the place it was made. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+        "items": {
+          "name": "Your name, phone numbers and email address",
+          "place": "Your address, village and the details of your site",
+          "business": "What you ask us about and what we quote, sell, deliver and install for you",
+          "talk": "Our calls and WhatsApp messages with you",
+          "payments": "Your payments",
+          "consent": "When you agreed to be contacted",
+          "photos": "Photos of your site and of the work, with where and when each was taken",
+          "signature": "Your signature when the work is handed over"
+        },
+        "staff": "For our staff, we also keep each attendance check-in with the place it was made.",
+        "aadhaar": "<strong>We never keep Aadhaar numbers:</strong> if a document shows one, we hide all but its last four digits before we store it."
       },
       "why": {
         "heading": "Why we use it",
@@ -13821,12 +13866,32 @@
       "keep": {
         "heading": "How long we keep it",
         "items": {
-          "tax": "Bills, orders that were dispatched or invoiced, proformas and payments: 8 years.",
-          "kyc": "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents: for the life of the project and 8 years after it.",
-          "recordings": "Recordings of calls: 12 months. The written transcript and summary of a call stay after its recording is removed.",
-          "media": "Photos and documents you send on WhatsApp: 3 years. The text of the messages stays.",
-          "enquiries": "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you.",
-          "audit": "The record of who changed what, and when: 8 years."
+          "tax": {
+            "what": "Bills, orders that were dispatched or invoiced, proformas and payments",
+            "period": "8 years"
+          },
+          "kyc": {
+            "what": "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents",
+            "period": "For the life of the project and 8 years after it"
+          },
+          "recordings": {
+            "what": "Recordings of calls",
+            "period": "12 months",
+            "note": "The written transcript and summary of a call stay after its recording is removed."
+          },
+          "media": {
+            "what": "Photos and documents you send on WhatsApp",
+            "period": "3 years",
+            "note": "The text of the messages stays."
+          },
+          "enquiries": {
+            "what": "Enquiries that did not go ahead",
+            "period": "Your details are removed 24 months after we last heard from you"
+          },
+          "audit": {
+            "what": "The record of who changed what, and when",
+            "period": "8 years"
+          }
         }
       },
       "rights": {
@@ -13834,7 +13899,7 @@
         "body": "You can ask us to show you the records we hold about you, to correct them, or to erase them, apart from records the law requires us to keep. You can withdraw your consent at any time, and you can complain to us. We reply to you in writing."
       },
       "how": {
-        "heading": "How to use them",
+        "heading": "How to use your rights",
         "withContact": "Write to or call the grievance officer of the company you deal with, named below. We may ask you to show who you are before we act.",
         "withoutContact": "Tell any of our staff, who will pass it on to the right person. We may ask you to show who you are before we act."
       },
@@ -13847,9 +13912,7 @@
         "body": "If a leak or loss puts your details at risk, we tell you and the Data Protection Board, and say what we are doing about it."
       }
     },
-    "contactsHeading": "Grievance officers",
-    "contactLine": "{company}: {name}, {email}, {phone}",
-    "home": "Shakti Prime home"
+    "contactsHeading": "Grievance officers"
   },
   "paperGaps": {
     "intro": "{paper, select, quote {This quote} proforma {This proforma} handover_kit {The handover kit} other {This pack}} will print without these details, which are not recorded yet:",
@@ -14405,5 +14468,12 @@
     "download": "Download file",
     "fileName": "{report} {date}.csv",
     "downloaded": "The file is saved in your downloads."
+  },
+  "publicPages": {
+    "skip": "Skip to the page",
+    "home": "Shakti Prime home",
+    "privacyNotice": "Privacy notice",
+    "footNote": "The business system of the Shakti group, Jaipur.",
+    "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email."
   }
 }

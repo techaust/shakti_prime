@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { currentSession } from '../../../auth/current-principal';
-import { SIGN_IN_REASONS } from '../../../auth/sign-in-reasons';
-import { SignInForm } from '../../../components/auth/sign-in-form';
-import { Card, FormError } from '../../../components/form';
-import { requestNonce } from '../../../nonce';
-import { safeReturnPath } from '../../../session-gate';
+import { currentSession } from '../../../../auth/current-principal';
+import { SIGN_IN_REASONS } from '../../../../auth/sign-in-reasons';
+import { SignInForm } from '../../../../components/auth/sign-in-form';
+import { codePagePath } from '../../../../components/auth/return-to';
+import { Column, ColumnHeading } from '../../../../components/public/column';
+import { SMALL_APART } from '../../../../components/public/looks';
+import { requestNonce } from '../../../../nonce';
+import { safeReturnPath } from '../../../../session-gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,27 +26,25 @@ export default async function SignInPage({
   const { reason, returnTo } = await searchParams;
   // The BOS screen the person was on when their sign-in ended (WEB-7); never another site.
   const back = safeReturnPath(returnTo);
+  const returning = back === '/home' ? undefined : back;
   const session = await currentSession();
   if (session && session.blocked === undefined) {
-    redirect(session.principal ? back : '/two-factor');
+    redirect(session.principal ? back : codePagePath('app', returning));
   }
-  const known = SIGN_IN_REASONS.find((r) => r === reason);
-  const t = await getTranslations('auth.signIn');
+  const [t, frame] = await Promise.all([
+    getTranslations('auth.signIn'),
+    getTranslations('publicPages'),
+  ]);
   return (
-    <Card title={t('title')} intro={t('intro')}>
-      <FormError id="sign-in-reason" errorKey={known} />
+    <Column>
+      <ColumnHeading title={t('title')} intro={t('intro')} />
       <SignInForm
         turnstileSiteKey={process.env.TURNSTILE_SITE_KEY ?? ''}
         nonce={await requestNonce()}
-        returnTo={back === '/home' ? undefined : back}
+        returnTo={returning}
+        reason={SIGN_IN_REASONS.find((r) => r === reason)}
       />
-      {/* DP1: the privacy notice, for anyone about to sign in. */}
-      <Link
-        href="/privacy"
-        className="text-accent-text text-sm font-medium underline-offset-4 hover:underline"
-      >
-        {t('privacyNotice')}
-      </Link>
-    </Card>
+      <p className={SMALL_APART}>{frame('inviteNote')}</p>
+    </Column>
   );
 }
