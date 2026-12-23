@@ -982,7 +982,7 @@ describe('a phone signed out by its own refresh token', () => {
 
   it('waits for the same person’s new sign-in under way, and leaves it standing', async () => {
     const at = await engineerOnPhone();
-    const next = refreshTokenHash('B'.repeat(43));
+    const next = refreshTokenHash(`the new sign-in of ${at.phone.deviceId}`);
     // The new sign-in has written the row and not committed when the late sign-out arrives.
     const out = await asMigrator((m) =>
       m.begin(async (tx) => {
