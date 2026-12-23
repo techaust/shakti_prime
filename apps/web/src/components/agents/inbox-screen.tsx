@@ -569,7 +569,10 @@ function SuggestionFacts({ item, company }: FactsProps) {
   const documents = useTranslations('documents');
   return (
     <>
-      <dl hidden={suggestedQuote(item)} className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dl
+        hidden={suggestedQuote(item)}
+        className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"
+      >
         {item.summary.map((entry) => {
           const name = agentSummaryName(entry.name);
           let shown: string;
