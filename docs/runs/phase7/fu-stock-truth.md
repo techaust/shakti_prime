@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock changes, dispatch gates, purchase approval |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026; checked, mended and finished by seat 11 (lane 612), Opus 5.6 at high, 23-12-2026 |
-| State | points 1 to 10 built and read again; the static checks pass (see the third report) |
-| Next step | the journeys in one pass on a fresh database, then the whole security suite on another, then the done report |
+| State | done: points 1 to 10 built, every check passes on the final code (see the third report) |
+| Next step | the review, then the prep lane (its journeys and the suite need separate databases) |
 
 ## Brief
 Actions that change stock or commit money too easily, and lists that lose their oldest rows. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-inventory:docs/14-reviews/2026-12-ux-audit/inventory.md`, `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.
@@ -151,13 +151,13 @@ Built in the same worktree (lane 532). No migration, no new permission; the ledg
 
 **Tests changed because the behaviour changed:** `purchase-orders.spec.ts` (its drafter pressed Approve to read the refusal; Approve is now absent and the sentence is on the sheet, and the command's refusal stays tested in the domain suite; the receipt types its count), `dispatch-gates.spec.ts` (types its count), `returns.spec.ts` (also checks the keyboard's place), `stock-counts.spec.ts` (Not now).
 
-### 23-12-2026, seat 11: the whole diff read again, mended and checked
+### 23-12-2026, seat 11: done
 
 Lane 612, in the same worktree. I read the whole diff against the ten points, the "Do not touch" list and the review checklist. No gate, ledger, definer or approval rule is changed, there is no migration, and the total and `approvalHolds` reach only a reader of rates. No skill was loaded.
 
 **Mended**
 - A sentence on what is missing stayed on the order form and on Receive goods after the person had put it right ("Choose the hub the goods go to." beside a chosen hub; "1 more than the order still expects" beside a corrected count). It now goes at the next change. `purchase-orders.spec.ts` checks both.
-- A reorder rule's failed removal was shown in the next rule's dialog, and its key was sent again with the other rule. The removal is now named by its rule. No test of its own: it needs two rules and a failing command, and the web suite renders no clicks.
+- A reorder rule's failed removal was shown in the next rule's dialog, and its key was sent again with the other rule. The removal is now named by its rule. The web unit tests render no clicks (no DOM is among `web`'s packages), so the reorder journey in `inventory.spec.ts` tests it: the answer to one rule's removal is cut off, its dialog says so, and the other rule's dialog says nothing. With the fix taken out, that check fails.
 - On the counts list, Count stood higher than Cancel count beside it. They are now on one line.
 - One lint error in the orders page, and four comments wrapped.
 
@@ -177,5 +177,44 @@ Lane 612, in the same worktree. I read the whole diff against the ten points, th
 | 10 | `returns.spec` (Decide not focused), `purchase-orders.spec` (Remove not focused) |
 
 Not shown: `leave-guard`, `receive-goods`, `companies`, `approval-holds` and `departure-holds` test modules the old code does not have, so against it they can only fail to load.
+
+**Checks.** The final code is `6928bfeed`; every later commit up to this report changes no file.
+
+| Check | Commit | Result |
+|---|---|---|
+| Journeys, screenshots not compared, no retry, new database on 54331 | `6928bfeed` | one pass of the eleven specs in the three projects: 195 passed, 4 skipped (the two label print cases run in light only). The first case of `returns.spec` passed to its end in all three |
+| `field-jobs` and `reservations`, which open screens of this slice, on the same database after it | `6928bfeed` | 37 passed |
+| `pnpm test:security`, whole, new database on 54336 | `6928bfeed`'s tree | db 3,554 of 3,554; domain 2,755 of 2,755; web 750, 3 skipped. `sync.test.ts` passes, so its failure at the early check was the used database |
+| `pnpm lint` (whole repository), `pnpm typecheck`, `pnpm format:check`, `pnpm copy-lint` | `6928bfeed`'s tree | clean |
+| `pnpm build`, `js-budget` | `6928bfeed` | pass, no limit changed; the closest are `/inventory/counts` 246.8 of 247 kB, `/inventory/dispatch` and `/inventory/returns` 199.2 of 200 |
+| `pnpm test` | `58e8185a6` | all packages: domain 4,261, web 1,786 (1 skipped), contracts 377, db 208. After it only the type of one link in the orders page and a journey changed |
+| `db:docs`, `machines:docs` | `58e8185a6` | nothing to change |
+| `check-doc-links.py` | `58e8185a6` | 1: this run file is linked from no document, as before this slice |
+
+Earlier runs, not counted as the pass: dark and phone, 135 passed, on `27034d76a`'s code; light, 35 passed and 4 failed, on `cba0df06f`, on a database whose light orders and serials my run of the old screens had used up.
+
+**The changed screens, seen in dark and at phone width (which is light), and most in light on a desktop** (pictures at each accessibility check, and a tour): the dispatch list, sheet and dialogs, the returns list with Load more and the return's dialogs, the counts list and review with their dialogs, the new order with its company and its three questions, the order's sheet with the approval sentence and dialogs, Receive goods with what is short, and the reorder rule's dialog. Words, buttons and colours read right. Not opened in light on a desktop: a dispatch being picked, a return's own dialogs, and the warranty, label and vendor dialogs whose only change is Not now. The hub, bin and serial-certificate dialogs were seen only where a journey opens them. Closing or reloading a part-filled order asks in the browser's own words.
+
+**Not seen, or resting on less**
+- The reorder card's new words were not seen on a screen: no seed row shows the card. A unit test covers them.
+- Point 1's failing test rests on seat 8's run (6 of 11 cases) and on my look at the old Returns list. I did not run those cases against the old queries myself, and nobody has a kept journey for Load more on the dispatch list (seat 8's was a throwaway).
+- The browser's own Back button, and a phone's back gesture, leave a part-filled order without asking. Back on the page, every link and closing the tab ask. Holding the browser's button means changing the app's history, which I left.
+- The `EXPLAIN (ANALYZE)` figures are the early check's; the two list queries have not changed since. The approval's holds add no query.
+
+**For the prep lane**
+- Run the journeys and the security suite on separate databases: each leaves rows that fail the other (the AI Copilot setting of company 3, "Salary sheet journeys holiday", long numbers on the phone).
+- Linux baselines that will change, in the three projects unless the journey pictures fewer:
+  - `dispatch.spec`: `dispatch-list`. `dispatch-gates.spec`: `dispatch-gates-loan`, `dispatch-gates-panels`.
+  - Because the way out is now Not now: `inventory.spec` `stock-adjust-dialog`, `stock-move-dialog`, `stock-reverse-dialog`; `purchase-orders.spec` `purchase-order-email-dialog`; `warranty.spec` `warranty-raise-dialog`, `warranty-identify-dialog`, `warranty-replace-dialog`, `warranty-rma-dialog`, `warranty-settle-dialog`; `labels.spec` `labels-hub-dialog`, `labels-reprint-dialog`; `reservations.spec` `reservations-extend-dialog`.
+  - This list is read from the code; I compared no picture. Any other that changes is worth a look.
+
+**For the visual build**
+- The dispatch sheet says a loan or panel hold twice: in "What it waits for" and in "Checks before it leaves" below it.
+- While a dispatch is held, its only strongly coloured button is Cancel dispatch, since Send off is gone.
+
+**Decisions the brief did not settle**
+- Not now is the way out of every dialog of the four folders, not only of those with a Cancel action beside it.
+- A count above what is still to come is stopped, not asked about: the command refuses it too.
+- A reader without supplier rates is told nothing of what holds an approval, only that an Executive or another approver must give it.
 
 ## Review
