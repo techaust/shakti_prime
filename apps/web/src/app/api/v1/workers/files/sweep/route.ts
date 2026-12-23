@@ -24,6 +24,9 @@ export const dynamic = 'force-dynamic';
 /** Seconds; a run refuses at most a few hundred uploads a company. */
 export const maxDuration = 60;
 
+/** How long the retired files' sweep keeps starting deletions, before anything else. */
+const RETIRED_BUDGET_MS = 5_000;
+
 /**
  * How long a run keeps starting import purges after the sweep, well inside `maxDuration`: a call
  * clears at most twenty jobs, and the next hour's run takes the rest.
@@ -36,17 +39,17 @@ const CALLS_SWEEP_BUDGET_MS = 10_000;
 /** How long the selfies' retention keeps starting companies after the calls (`expireSelfies`). */
 const SELFIES_BUDGET_MS = 5_000;
 
-/** How long the retired files' sweep keeps starting deletions after the selfies. */
-const RETIRED_BUDGET_MS = 5_000;
-
 /**
- * The sweep of abandoned uploads (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6),
- * then the import purge, the calls' upkeep, the selfies' retention (F4) and the bytes of replaced
- * proof pages (`sweepRetiredFiles`) (audit SEC-1: import files deleted once their job ends or after a week,
- * rows cleared after the reconciliation period; `purgeImports`). Only the QStash
- * schedule calls it, every hour: every call must carry a valid signature for this route and body.
- * The schedule asks for no retries, so a run that fails answers 500 and is not tried again; that
- * is harmless, as the next hour's run carries on where it stopped; the third failed hour in a row
+ * The hourly files sweep (docs/03-roadmap-appendix/phase1.md §6.3, docs/06-api.md §3.6): first the
+ * bytes of replaced proof pages and guides (`sweepRetiredFiles`), then the abandoned uploads, the
+ * import purge (audit SEC-1: import files deleted once their job ends or after a week, rows cleared
+ * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
+ * erased files (DP1) and the selfies' retention (F4). The replaced files go first because a proof
+ * page prints a bank account in full and their time is short and fixed: a later step that fails or
+ * runs to the route's limit then never costs them their hour. Only the QStash schedule calls it,
+ * every hour: every call must carry a valid signature for this route and body. The schedule asks
+ * for no retries, so a run that fails answers 500 and is not tried again; that is harmless, as the
+ * next hour's run carries on where it stopped; the third failed hour in a row
  * tells the owner (`recordJobOutcome`).
  */
 export async function POST(request: Request): Promise<Response> {
@@ -74,6 +77,7 @@ export async function POST(request: Request): Promise<Response> {
   const scheduled = fromSchedule(request.headers);
   try {
     const store = fileStore();
+    const retired = await sweepRetiredFiles({ store, requestId, budgetMs: RETIRED_BUDGET_MS });
     const swept = await sweepAbandonedUploads({ store, requestId });
     const imports = await purgeImports({ store, requestId, budgetMs: IMPORT_PURGE_BUDGET_MS });
     // T3: unplaced dials closed and call recordings past retention removed (phase 2 design §6.3).
@@ -84,7 +88,6 @@ export async function POST(request: Request): Promise<Response> {
     const erasedFiles = await sweepErasedFiles({ store, requestId });
     // F4: check-in selfies past their days removed (phase 4 design §8.5).
     const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
-    const retired = await sweepRetiredFiles({ store, requestId, budgetMs: RETIRED_BUDGET_MS });
     await recordJobOutcome('files-sweep', 'ok', { requestId, scheduled });
     return Response.json(
       { ...swept, imports, calls, privacyExports, erasedFiles, selfies, retired },

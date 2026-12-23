@@ -428,24 +428,47 @@ describe('files.document.record_deleted (the files sweep)', () => {
     expect(await run(worker, recordRetiredFilesDeleted, gone([infected]))).toEqual({ deleted: 0 });
   });
 
-  it('never lists a file whose key a live file of any company uses', async () => {
-    const key = (id: string) => uploadKey(1, 'print_proof', id, 'application/pdf');
-    // Each sharing file belongs to a company the worker's request cannot see: one is stored under
-    // the same key in another bucket, one names it as the upload its checked copy was made from.
-    for (const share of [
-      (bucket: string, shared: string) => ({ bucket: `${bucket}-2`, key: shared, scan: null }),
-      (bucket: string, shared: string) => ({
-        bucket,
-        key: uploadKey(2, 'letterhead', newId(), 'application/pdf'),
-        scan: { originalKey: shared },
-      }),
-    ]) {
-      const { earlier, bucket } = await replaced();
-      const live = await fileOf({ entityId: 2, status: 'ready', ...share(bucket, key(earlier)) });
-      expect(await due(worker, bucket)).toEqual([]);
-      // Once that file is no longer live, the retired one is due.
-      await asMigrator((m) => m`update files set deleted_at = now() where id = ${live}`);
-      expect(await due(worker, bucket)).toEqual([earlier]);
-    }
+  const proofKey = (id: string) => uploadKey(1, 'print_proof', id, 'application/pdf');
+
+  it('never lists a file whose bytes a live file of any company uses', async () => {
+    const { earlier, bucket } = await replaced();
+    // No second file can be recorded under the same bucket and key, in any company.
+    const sameBytes = { entityId: 2, bucket, key: proofKey(earlier), status: 'ready', scan: null };
+    await expect(fileOf(sameBytes)).rejects.toMatchObject({
+      code: '23505',
+      constraint_name: 'files_bucket_key_unique',
+    });
+    // One, of a company the worker's request cannot see, names it as the upload its checked copy
+    // was made from.
+    const live = await fileOf({
+      entityId: 2,
+      bucket,
+      key: uploadKey(2, 'letterhead', newId(), 'application/pdf'),
+      status: 'ready',
+      scan: { originalKey: proofKey(earlier) },
+    });
+    expect(await due(worker, bucket)).toEqual([]);
+    // Once that file is no longer live, the retired one is due.
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${live}`);
+    expect(await due(worker, bucket)).toEqual([earlier]);
+  });
+
+  it('lists a file whose key live files use in another bucket, where it names other bytes', async () => {
+    const { earlier, bucket } = await replaced();
+    const elsewhere = { entityId: 2, bucket: `${bucket}-2`, status: 'ready' };
+    const same = await fileOf({ ...elsewhere, key: proofKey(earlier), scan: null });
+    await fileOf({
+      ...elsewhere,
+      key: uploadKey(2, 'letterhead', newId(), 'application/pdf'),
+      scan: { originalKey: proofKey(earlier) },
+    });
+    expect(await due(worker, bucket)).toEqual([earlier]);
+    // The live files are the other bucket's, and never due there.
+    expect(
+      await due(principalFor('system:workers', [2], { id: worker.id }), `${bucket}-2`),
+    ).toEqual([]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, same]))).toEqual({
+      deleted: 1,
+    });
   });
 });

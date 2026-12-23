@@ -8,6 +8,7 @@ import {
   guideOfVersion,
   PO_PDF_AS_APPROVED,
   type ChallanForPrint,
+  type Guide,
   type HandoverKitForPrint,
   PO_PDF_CANCELLED,
   type LabelKind,
@@ -107,6 +108,11 @@ export interface DocumentType<D> {
   fileName: (data: D) => string;
   load: (target: DocumentTarget, ctx: LoadContext) => Promise<D>;
   render: (data: D) => Promise<PrintDocument> | PrintDocument;
+  /**
+   * Whether the job asks for a file this app would now fill with something else (a guide's edition
+   * of another release): the worker then finishes it without printing.
+   */
+  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
   /**
    * Attaches the recorded file to the document's own record, for a document that has one (a
    * quote's PDF on the quote); run after the file is recorded, again on a delivery that runs
@@ -244,6 +250,11 @@ const letterheadProof: DocumentType<LetterheadProofPrint> = {
   attach: (_target, fileId, ctx) => retireEarlier(ctx, fileId, { purpose: 'print_proof' }),
 };
 
+/** Whether `fileId` is one of the ids of the guide's edition this app prints now. */
+async function currentGuideFile(entityId: number, guide: Guide, fileId: string): Promise<boolean> {
+  return guideFileIds(entityId, guide, await guideEdition(guide)).includes(fileId);
+}
+
 // HP1: a role's one-page guide.
 const roleGuide: DocumentType<GuidePrint> = {
   purpose: 'role_guide',
@@ -263,13 +274,17 @@ const roleGuide: DocumentType<GuidePrint> = {
     return guideHelp(guide);
   },
   render: (data) => renderGuide(data),
-  // The guide's earlier editions are retired once the one the app prints now is recorded. A late
-  // job of an earlier edition retires nothing: its own file goes when the current one is printed.
+  // A job asked for before a release, or by one since taken back, names another edition's file,
+  // which must never hold these words: nothing is printed, and asking again gets the current guide.
+  outdated: async (target, entityId) => {
+    const guide = guideOfVersion(target.version);
+    return guide !== undefined && !(await currentGuideFile(entityId, guide, target.documentId));
+  },
+  // The guide's earlier editions are retired once the one the app prints now is recorded. A
+  // delivery that finds another edition's file already recorded retires nothing.
   attach: async (target, fileId, ctx) => {
     const guide = guideOfVersion(target.version);
-    if (guide === undefined) return;
-    const current = guideFileIds(ctx.entityId, guide, await guideEdition(guide));
-    if (!current.includes(fileId)) return;
+    if (guide === undefined || !(await currentGuideFile(ctx.entityId, guide, fileId))) return;
     await retireEarlier(ctx, fileId, {
       purpose: 'role_guide',
       documentVersion: target.version,
@@ -507,6 +522,7 @@ export interface RegisteredDocument {
     target: DocumentTarget,
     ctx: LoadContext,
   ) => Promise<{ document: PrintDocument; fileName: string }>;
+  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
   attach?: (target: DocumentTarget, fileId: string, ctx: AttachContext) => Promise<void>;
 }
 
@@ -518,6 +534,7 @@ function register<D>(type: DocumentType<D>): RegisteredDocument {
       const data = await type.load(target, ctx);
       return { document: await type.render(data), fileName: type.fileName(data) };
     },
+    ...(type.outdated === undefined ? {} : { outdated: type.outdated }),
     ...(type.attach === undefined ? {} : { attach: type.attach }),
   };
 }

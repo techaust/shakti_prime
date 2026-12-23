@@ -6,9 +6,12 @@
 -- grant), for the companies of its request alone; no person reaches them.
 
 -- 1. The retired files of the request's companies kept in the store `p_bucket`, retired before
---    `p_before` and not yet recorded deleted, oldest first. A key a live file of any company still
---    uses, as its own or as the upload its checked copy was made from, is left out, so the sweep
---    never deletes a file in use.
+--    `p_before` and not yet recorded deleted. The bytes are named by the bucket and the key
+--    together: a file is left out when a live file of any company uses them, as its own (which
+--    `files_bucket_key_unique` also refuses, and serves) or as the upload its checked copy was made
+--    from, so the sweep never deletes a file in use. The same key in another bucket is another
+--    object. The order is shuffled by the hour of `p_before`: the sweep stops at a company's few
+--    refusals, and the files a store keeps refusing must not go first every hour.
 create or replace function app.retired_files_due(p_bucket text, p_before timestamptz,
                                                  p_limit integer)
   returns table (file_id uuid, entity_id smallint, bucket text, key text)
@@ -27,16 +30,20 @@ begin
        and f.updated_at < p_before
        and f.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
        and not exists (select 1 from public.files o
-                        where o.key = f.key
+                        where o.bucket = f.bucket
+                          and o.key = f.key
                           and o.id <> f.id
                           and o.deleted_at is null
                           and o.status <> 'rejected')
        and not exists (select 1 from public.files o
-                        where o.scan_result ->> 'originalKey' = f.key
+                        where o.bucket = f.bucket
+                          and o.scan_result ->> 'originalKey' = f.key
                           and o.id <> f.id
                           and o.deleted_at is null
                           and o.status <> 'rejected')
-     order by f.created_at, f.id
+     order by pg_catalog.hashtextextended(
+                f.id::text, pg_catalog.floor(extract(epoch from p_before) / 3600)::bigint),
+              f.id
      limit least(greatest(coalesce(p_limit, 0), 0), 500);
 end
 $$;

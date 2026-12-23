@@ -192,8 +192,8 @@ describe('help.feedback.submit', () => {
 describe('help.guide.request', () => {
   /** An edition of this run's own, so a file an earlier run printed is never found. */
   const anEdition = () => sha256Hex(new TextEncoder().encode(newId()));
-  const ask = (by: Principal, edition: string, entityId = E) =>
-    run<GuideRequestedDto>(by, requestGuide, { entityId, edition });
+  const ask = (by: Principal, edition: string, entityId = E, bucket = 'local') =>
+    run<GuideRequestedDto>(by, requestGuide, { entityId, edition, bucket });
 
   const askedFor = (fileId: string) =>
     asOutboxPublisher(
@@ -202,7 +202,7 @@ describe('help.guide.request', () => {
     );
 
   /** Records the guide's file as the render worker does once it is printed. */
-  const print = (fileId: string, entityId = E, documentVersion = 1) =>
+  const print = (fileId: string, entityId = E, documentVersion = 1, bucket = 'local') =>
     run<FileDto>(
       principalFor('system:workers', [entityId], { id: SYSTEM_WORKERS_PRINCIPAL_ID }),
       recordRenderedFile,
@@ -210,7 +210,7 @@ describe('help.guide.request', () => {
         entityId,
         fileId,
         purpose: 'role_guide',
-        bucket: 'local',
+        bucket,
         key: uploadKey(entityId, 'role_guide', fileId, 'application/pdf'),
         name: 'Guide for tele-callers.pdf',
         size: 2048,
@@ -265,6 +265,24 @@ describe('help.guide.request', () => {
     expect((await ask(caller, anEdition())).fileId).not.toBe(fileId);
   });
 
+  it('prints a guide again when the file printed before is in another store, where none opens it', async () => {
+    const edition = anEdition();
+    const ids = guideFileIds(E, 'tele-caller', edition);
+    const { fileId } = await ask(caller, edition);
+    await print(fileId);
+    // The environment's bucket changed (a restored database, a new bucket): the next id is asked
+    // for, printed, and from then on handed back.
+    const moved = await ask(caller, edition, E, 'local-2');
+    expect(moved.fileId).toBe(ids[1]);
+    expect(await askedFor(moved.fileId)).toHaveLength(1);
+    await print(moved.fileId, E, 1, 'local-2');
+    expect((await ask(caller, edition, E, 'local-2')).fileId).toBe(ids[1]);
+    expect(await askedFor(moved.fileId)).toHaveLength(1);
+    // A third store finds neither, and the first still finds its own.
+    expect((await ask(caller, edition, E, 'local-3')).fileId).toBe(ids[2]);
+    expect((await ask(caller, edition)).fileId).toBe(fileId);
+  });
+
   it('gives two people asking at the same moment one file, recorded once', async () => {
     const edition = anEdition();
     const colleague = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
@@ -281,7 +299,7 @@ describe('help.guide.request', () => {
           const answer = await runCommand(
             requestGuide,
             { context, audit, outbox },
-            { entityId: E, edition },
+            { entityId: E, edition, bucket: 'local' },
           );
           asked += 1;
           if (asked === people.length) bothAsked();

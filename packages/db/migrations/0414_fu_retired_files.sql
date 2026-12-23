@@ -1,1 +1,2 @@
-CREATE INDEX "files_retired_kept_idx" ON "files" USING btree ("entity_id","created_at") WHERE "files"."status" = 'rejected' and "files"."deleted_at" is null and "files"."scan_result" ->> 'rejectReason' = 'file_replaced';
+CREATE INDEX "files_retired_kept_idx" ON "files" USING btree ("entity_id","created_at") WHERE "files"."status" = 'rejected' and "files"."deleted_at" is null and "files"."scan_result" ->> 'rejectReason' = 'file_replaced';--> statement-breakpoint
+CREATE INDEX "files_original_key_idx" ON "files" USING btree ("bucket",("scan_result" ->> 'originalKey')) WHERE "files"."scan_result" ->> 'originalKey' is not null;

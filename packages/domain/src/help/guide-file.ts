@@ -10,7 +10,8 @@ import { createHash } from 'node:crypto';
 
 /**
  * How many times one edition can be printed for a company: once, and again each time an earlier
- * edition comes back after another replaced it (a release taken back), whose file is gone.
+ * edition comes back after another replaced it (a release taken back), whose file is gone, or the
+ * environment keeps its files in another bucket.
  */
 export const GUIDE_PRINTS = 50;
 

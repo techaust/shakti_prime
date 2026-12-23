@@ -5,6 +5,7 @@ import {
   PdfRenderResult,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type DeliveredEvent,
+  type Guide,
   type PdfRenderJob,
   type Principal,
 } from '@shakti/contracts';
@@ -22,10 +23,12 @@ import {
   databaseAuditSink,
   databaseOutboxSink,
   envelopeCipher,
+  executeCommand,
   guideFileIds,
   localDiskFileStore,
   localKeyProvider,
   memoryKeyValue,
+  recordRenderedFile,
   runCommand,
   sha256Hex,
   updateEntity,
@@ -425,20 +428,82 @@ describe('POST /api/v1/workers/pdf/render (ADR 0009)', () => {
     target: { kind: 'document', documentType: 'role_guide', documentId: fileId, version },
   });
 
-  it('prints one file for two jobs of one guide at the same moment, and retires its earlier editions', async () => {
-    // Prints of earlier runs hold the edition's first ids: the next one is this test's.
-    const free = async (ids: string[]) => {
-      for (const id of ids) if ((await fileRow(id)) === undefined) return id;
-      throw new Error('every id of the edition is taken');
-    };
-    const earlier = guideFileIds(ENTITY, 'tele-caller', sha256Hex(randomBytes(32)))[0] ?? '';
-    const current = await free(
-      guideFileIds(ENTITY, 'tele-caller', await guideEdition('tele-caller')),
-    );
-    const otherRole = guideFileIds(ENTITY, 'store', sha256Hex(randomBytes(32)))[0] ?? '';
+  /** An id of a guide's edition of another release. */
+  const otherEdition = (guide: Guide) =>
+    guideFileIds(ENTITY, guide, sha256Hex(randomBytes(32)))[0] ?? '';
 
-    // A job of an earlier edition prints its file and retires nothing.
-    await renderPdfJob(guideJob(otherRole, guideVersion('store')), renderDeps(worker, newId()));
+  /** The next id of the guide's edition this app prints: earlier runs' prints hold the first. */
+  const nextOfCurrentEdition = async (guide: Guide) => {
+    for (const id of guideFileIds(ENTITY, guide, await guideEdition(guide))) {
+      if ((await fileRow(id)) === undefined) return id;
+    }
+    throw new Error('every id of the edition is taken');
+  };
+
+  /** A guide's file as the release that prints that edition recorded it. */
+  const recordGuide = async (fileId: string, guide: Guide) => {
+    const key = uploadKey(ENTITY, 'role_guide', fileId, 'application/pdf');
+    await state.store?.put(key, PDF, 'application/pdf');
+    await executeCommand(worker, { entityIds: [ENTITY], requestId: newId() }, recordRenderedFile, {
+      entityId: ENTITY,
+      fileId,
+      purpose: 'role_guide',
+      bucket: 'local',
+      key,
+      name: 'Guide.pdf',
+      size: PDF.length,
+      sha256: sha256Hex(PDF),
+      documentVersion: guideVersion(guide),
+    });
+  };
+
+  it('prints nothing for a job of another edition, before or after the current one is printed', async () => {
+    const current = await nextOfCurrentEdition('sales');
+    const version = guideVersion('sales');
+    for (const step of ['before', 'after']) {
+      const outdated = otherEdition('sales');
+      const lines: string[] = [];
+      const outcome = await renderPdfJob(guideJob(outdated, version), {
+        ...renderDeps(worker, newId()),
+        logger: {
+          log: (_level, event) => {
+            lines.push(event);
+          },
+        },
+      });
+      expect(outcome, step).toEqual({ fileId: outdated, pages: 0, bytes: 0 });
+      expect(lines).toEqual(['print.outdated']);
+      expect(state.pages).toHaveLength(step === 'before' ? 0 : 1);
+      // Neither recorded nor stored: these words never stand under another edition's id.
+      expect(await fileRow(outdated)).toBeUndefined();
+      const key = uploadKey(ENTITY, 'role_guide', outdated, 'application/pdf');
+      expect(await state.store?.get(key)).toBeUndefined();
+      if (step === 'before') {
+        await renderPdfJob(guideJob(current, version), renderDeps(worker, newId()));
+      }
+      expect((await fileRow(current))?.status).toBe('ready');
+    }
+
+    // The queue's delivery is answered as done, so it is not sent again.
+    const job = guideJob(otherEdition('sales'), version);
+    const response = await call(JSON.stringify(job));
+    expect(response.status).toBe(200);
+    expect(PdfRenderResult.parse(await response.json())).toMatchObject({
+      eventId: job.eventId,
+      outcome: 'done',
+      pages: 0,
+      bytes: 0,
+    });
+  });
+
+  it('prints one file for two jobs of one guide at the same moment, and retires its earlier editions', async () => {
+    const earlier = otherEdition('tele-caller');
+    const current = await nextOfCurrentEdition('tele-caller');
+    const otherRole = otherEdition('store');
+    await recordGuide(otherRole, 'store');
+    await recordGuide(earlier, 'tele-caller');
+
+    // A delivery that finds another edition's file already recorded retires nothing.
     await renderPdfJob(guideJob(earlier), renderDeps(worker, newId()));
     expect((await fileRow(earlier))?.status).toBe('ready');
 

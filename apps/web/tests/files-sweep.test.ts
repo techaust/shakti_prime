@@ -16,14 +16,30 @@ import {
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as PurgeImports from '../src/workers/files/purge-imports';
 
 // The sweep of abandoned uploads (docs/03-roadmap-appendix/phase1.md §6.3) outside a Next.js request: the file
 // store is a stand-in; the upload command, the sweep, its query and the database are real.
-const state = vi.hoisted((): { store: FileStore | undefined } => ({ store: undefined }));
+const state = vi.hoisted((): { store: FileStore | undefined; purgeFails: boolean } => ({
+  store: undefined,
+  purgeFails: false,
+}));
 vi.mock('../src/files/store', () => ({ fileStore: () => state.store }));
+// The import purge is the real one, unless a test has it fail.
+vi.mock('../src/workers/files/purge-imports', async (importOriginal) => {
+  const real = await importOriginal<typeof PurgeImports>();
+  return {
+    ...real,
+    purgeImports: (deps: Parameters<typeof real.purgeImports>[0]) =>
+      state.purgeFails
+        ? Promise.reject(new Error('the import purge failed'))
+        : real.purgeImports(deps),
+  };
+});
 
 const { presignUpload } = await import('../src/files/uploads');
-const { RETIRED_AFTER_MS, sweepRetiredFiles } = await import('../src/workers/files/sweep-retired');
+const { RETIRED_AFTER_MS, RETIRED_REFUSALS_PER_COMPANY, sweepRetiredFiles } =
+  await import('../src/workers/files/sweep-retired');
 const { sweepAbandonedUploads } = await import('../src/workers/files/sweep-uploads');
 const { POST } = await import('../src/app/api/v1/workers/files/sweep/route');
 
@@ -129,9 +145,47 @@ describe('the sweep of abandoned uploads', () => {
   });
 });
 
+const PAGE = new TextEncoder().encode('%PDF-1.4 a proof page');
+
+/** A company's earlier proof page, replaced by a newer one, whose bytes were never deleted. */
+async function replacedProofIn(store: FileStore, entityId = 1) {
+  const workers = principalFor('system:workers', [entityId], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+  const page = async () => {
+    const id = newId();
+    const key = uploadKey(entityId, 'print_proof', id, 'application/pdf');
+    await store.put(key, PAGE, 'application/pdf');
+    await executeCommand(
+      workers,
+      { entityIds: [entityId], requestId: newId() },
+      recordRenderedFile,
+      {
+        entityId,
+        fileId: id,
+        purpose: 'print_proof',
+        bucket: store.bucket,
+        key,
+        name: 'Proof page.pdf',
+        size: PAGE.length,
+        sha256: sha256Hex(PAGE),
+      },
+    );
+    return { id, key };
+  };
+  const [earlier, newer] = [await page(), await page()];
+  await executeCommand(
+    workers,
+    { entityIds: [entityId], requestId: newId() },
+    retireRenderedFiles,
+    {
+      entityId,
+      purpose: 'print_proof',
+      keepFileId: newer.id,
+    },
+  );
+  return { earlier, newer };
+}
+
 describe('the sweep of retired files', () => {
-  const PAGE = new TextEncoder().encode('%PDF-1.4 a proof page');
-  const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
   /** The clock of a run past the hour a retired file waits. */
   const later = () => new Date(Date.now() + RETIRED_AFTER_MS + 60_000);
   let store: ReturnType<typeof memoryFileStore>;
@@ -140,32 +194,7 @@ describe('the sweep of retired files', () => {
     store = memoryFileStore(`retired-${newId()}`);
   });
 
-  /** A company's earlier proof page, replaced by a newer one, whose bytes were never deleted. */
-  async function replacedProof() {
-    const page = async () => {
-      const id = newId();
-      const key = uploadKey(1, 'print_proof', id, 'application/pdf');
-      await store.put(key, PAGE, 'application/pdf');
-      await executeCommand(workers, { entityIds: [1], requestId: newId() }, recordRenderedFile, {
-        entityId: 1,
-        fileId: id,
-        purpose: 'print_proof',
-        bucket: store.bucket,
-        key,
-        name: 'Proof page.pdf',
-        size: PAGE.length,
-        sha256: sha256Hex(PAGE),
-      });
-      return { id, key };
-    };
-    const [earlier, newer] = [await page(), await page()];
-    await executeCommand(workers, { entityIds: [1], requestId: newId() }, retireRenderedFiles, {
-      entityId: 1,
-      purpose: 'print_proof',
-      keepFileId: newer.id,
-    });
-    return { earlier, newer };
-  }
+  const replacedProof = (entityId?: number) => replacedProofIn(store, entityId);
 
   async function deletedAt(id: string) {
     const [row] = await asMigrator(
@@ -227,15 +256,16 @@ describe('the sweep of retired files', () => {
     expect(await deletedAt(earlier.id)).toBeNull();
   });
 
-  it('never deletes a key a live file uses', async () => {
+  it('never deletes bytes a live file was made from, until it is live no more', async () => {
     const { earlier } = await replacedProof();
     const sharing = newId();
     await asMigrator(
       (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
-                                  sha256, status, created_by)
-               values (${sharing}, 2, 'letterhead', ${`${store.bucket}-2`}, ${earlier.key},
+                                  sha256, status, scan_result, created_by)
+               values (${sharing}, 2, 'letterhead', ${store.bucket},
+                       ${uploadKey(2, 'letterhead', sharing, 'application/pdf')},
                        'Shared.pdf', 'application/pdf', ${PAGE.length}, ${sha256Hex(PAGE)},
-                       'ready', ${gm.id})`,
+                       'ready', ${m.json({ originalKey: earlier.key })}, ${gm.id})`,
     );
     expect(await sweepRetiredFiles({ store, requestId: newId(), now: later })).toMatchObject({
       deleted: 0,
@@ -248,6 +278,87 @@ describe('the sweep of retired files', () => {
       deleted: 1,
     });
     expect(store.objects.has(earlier.key)).toBe(false);
+  });
+
+  it('deletes only from its own bucket: a live file of the same key in another keeps its bytes', async () => {
+    const { earlier } = await replacedProof();
+    const other = memoryFileStore(`${store.bucket}-2`);
+    await other.put(earlier.key, PAGE, 'application/pdf');
+    const live = newId();
+    await asMigrator(
+      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                  sha256, status, created_by)
+               values (${live}, 2, 'letterhead', ${other.bucket}, ${earlier.key}, 'Shared.pdf',
+                       'application/pdf', ${PAGE.length}, ${sha256Hex(PAGE)}, 'ready', ${gm.id})`,
+    );
+    for (const swept of [store, other]) {
+      await sweepRetiredFiles({ store: swept, requestId: newId(), now: later });
+    }
+    expect(store.objects.has(earlier.key)).toBe(false);
+    expect(await deletedAt(earlier.id)).toBeInstanceOf(Date);
+    expect(other.objects.has(earlier.key)).toBe(true);
+    expect(await deletedAt(live)).toBeNull();
+  });
+
+  const HOUR_MS = 60 * 60 * 1000;
+  const silent = { log: () => undefined };
+
+  it('reaches every company within as many hours as there are, whichever refuses slowly', async () => {
+    // Company 1 holds more refused files than one run tries, each refusal taking two seconds:
+    // its turn alone uses the whole budget.
+    for (let i = 0; i < 2; i += 1) await replacedProof(1);
+    const { earlier } = await replacedProof(2);
+    const [row] = await asMigrator(
+      (m) => m<{ n: number }[]>`select count(*)::int as n from entities`,
+    );
+    let clock = later().getTime();
+    const slow: FileStore = {
+      ...store,
+      delete: (key) => {
+        if (!key.startsWith('1/')) return store.delete(key);
+        clock += 2_000;
+        return Promise.reject(new Error('the store refuses this file'));
+      },
+    };
+    const start = clock;
+    for (let hour = 0; hour < (row?.n ?? 0); hour += 1) {
+      clock = start + hour * HOUR_MS;
+      await sweepRetiredFiles({
+        store: slow,
+        requestId: newId(),
+        logger: silent,
+        budgetMs: 5_000,
+        now: () => new Date(clock),
+      });
+    }
+    expect(store.objects.has(earlier.key)).toBe(false);
+    expect(await deletedAt(earlier.id)).toBeInstanceOf(Date);
+  });
+
+  it('leaves a company after a few refusals, and still comes to its files behind them', async () => {
+    // Five retired files of company 1, the store refusing all but the newest.
+    for (let i = 0; i < 2; i += 1) await replacedProof(1);
+    const { earlier: newest } = await replacedProof(1);
+    const refusing: FileStore = {
+      ...store,
+      delete: (key) =>
+        key === newest.key
+          ? store.delete(key)
+          : Promise.reject(new Error('the store refuses this file')),
+    };
+    const start = later().getTime();
+    let hours = 0;
+    for (; hours < 200 && store.objects.has(newest.key); hours += 1) {
+      const run = await sweepRetiredFiles({
+        store: refusing,
+        requestId: newId(),
+        logger: silent,
+        now: () => new Date(start + hours * HOUR_MS),
+      });
+      expect(run.failures).toBe(RETIRED_REFUSALS_PER_COMPANY);
+    }
+    expect(store.objects.has(newest.key)).toBe(false);
+    expect(await deletedAt(newest.id)).toBeInstanceOf(Date);
   });
 });
 
@@ -332,5 +443,19 @@ describe('POST /api/v1/workers/files/sweep', () => {
     expect(answer.retired.companies).toBeGreaterThanOrEqual(1);
     expect(await fileOf(stale.fileId)).toMatchObject({ status: 'rejected' });
     expect(files.objects.has(stale.key)).toBe(false);
+  });
+
+  it('takes the replaced files first, so a later step that fails never costs them the hour', async () => {
+    const { earlier } = await replacedProofIn(files);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + RETIRED_AFTER_MS + 60_000 });
+    state.purgeFails = true;
+    try {
+      const response = await call('{}', sign('{}'));
+      expect(response.status).toBe(500);
+    } finally {
+      state.purgeFails = false;
+      vi.useRealTimers();
+    }
+    expect(files.objects.has(earlier.key)).toBe(false);
   });
 });

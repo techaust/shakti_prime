@@ -119,6 +119,10 @@ export const files = pgTable(
       .where(
         sql`${t.status} = 'rejected' and ${t.deletedAt} is null and ${t.scanResult} ->> 'rejectReason' = 'file_replaced'`,
       ),
+    // The same sweep's check that no live file was made from an upload kept under the retired key.
+    index('files_original_key_idx')
+      .on(t.bucket, sql`(${t.scanResult} ->> 'originalKey')`)
+      .where(sql`${t.scanResult} ->> 'originalKey' is not null`),
     // The import purge: a company's import files whose bytes are still stored, oldest first.
     index('files_import_kept_idx')
       .on(t.entityId, t.createdAt)

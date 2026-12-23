@@ -83,10 +83,14 @@ export function guideOfVersion(version: number): Guide | undefined {
 /**
  * `help.guide.request`: the caller's own role's guide, printed in a company they work in. The
  * server gives its `edition`, the SHA-256 of the guide as it prints now (words, template, styles
- * and fonts); a browser never does.
+ * and fonts), and `bucket`, the store that would hold it and open it; a browser never does.
  */
 export const RequestGuideInput = z
-  .object({ entityId: EntityIdSchema, edition: FileSha256Schema })
+  .object({
+    entityId: EntityIdSchema,
+    edition: FileSha256Schema,
+    bucket: z.string().regex(/^[a-z0-9][a-z0-9.-]{1,62}$/),
+  })
   .strict();
 export type RequestGuideInput = z.infer<typeof RequestGuideInput>;
 

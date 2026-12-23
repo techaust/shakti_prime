@@ -129,9 +129,10 @@ export async function staleUploadCompanies(
 
 /**
  * At most `limit` files of the request's companies kept in `bucket` that a newer one replaced
- * before `before` (`file_replaced`) and whose bytes are not yet recorded deleted, oldest first; a
- * file whose key a live file still uses is left out. Through `app.retired_files_due()`
- * (`files.process`, the worker's): what the hourly files sweep deletes again.
+ * before `before` (`file_replaced`) and whose bytes are not yet recorded deleted, in an order that
+ * changes with the hour of `before`; a file whose bytes a live file still uses is left out. Through
+ * `app.retired_files_due()` (`files.process`, the worker's): what the hourly files sweep deletes
+ * again.
  */
 export async function retiredFilesDue(
   ctx: Pick<RequestContext, 'tx'>,
