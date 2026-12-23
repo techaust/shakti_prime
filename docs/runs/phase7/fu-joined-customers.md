@@ -366,7 +366,7 @@ The branch at `271772fbc`, Opus 5.6 at high. The product code is that of `4b4187
 | A chain of three, each person asking in turn | Nothing is left after the third |
 | Erased first, joined after | Refused both ways round, for an erased customer and for one kept for tax |
 | Joined, undone, then one erased | The other is untouched and unmarked, and is erased by its own request later |
-| A join, or an undo, at the same moment as an erasure | 8 runs of each. Every join went through and both customers were marked; every undo came first, and the other customer stayed whole and unmarked. Nothing of the asker's was left by name, number or GSTIN |
+| A join, or an undo, at the same moment as an erasure | 8 runs of each. Every join went through and both customers were marked; every undo came first, and the other customer stayed whole and unmarked. The asker's name was found nowhere after any of them |
 | A family's shared phone | The husband asks: his record and his row of the number go, his wife's stay. See N2 for what else stays |
 | Kept for tax, two companies | Only the customer with the claim keeps its name and GSTIN |
 | The person's own copy | Typed in twice, or three times through a chain: every customer of theirs is in it. The husband's copy holds his own customer and nothing that names his wife. See N1 |
@@ -380,7 +380,7 @@ The branch at `271772fbc`, Opus 5.6 at high. The product code is that of `4b4187
 | 4, 6 | Closed for a customer erased whole | Tried for a customer never joined; the joined cases by the slice's tests |
 | 5, 8, 9 | Closed | Read; the count of 5 tried |
 | 7 | Closed, but the fix brought N1 | Tried |
-| Seat 5: 1 to 7 | Closed | Fix and test read; TESTS_PENDING |
+| Seat 5: 1 to 7 | Closed | Fix and test read, and the tests run here, below |
 
 **New findings**
 
@@ -390,7 +390,9 @@ The branch at `271772fbc`, Opus 5.6 at high. The product code is that of `4b4187
 | N2 | Medium, tried. Does not block: a customer with two people that was never joined leaves the same on this code | `app.erase_privacy_subject()`, the customers in `own_accounts`; `en.json` `shared_customer` | **What was only the asker's stays when others are on the kept customer, and the answer does not name it.** B's person asks. Left: a note with their name and number, a light bill named after them (filed, and an upload never filed), the site and the lead. With the full fixture, B's identity papers too. The answer names "the customer, with its sites and leads", not papers or notes. The other person's copy then lists the note and B's papers, with the last four digits of an Aadhaar number. The same customer, not joined, is erased with nothing left. | The join recorded which papers, notes, sites and leads it brought. For the lead to decide with seat 19's question 1: erase those of an own customer, except what a tax record or a project holds. Until then, name papers and notes in the answer |
 | N3 | Low, tried | `app.erase_privacy_subject()`, the `shared_customer` line | A joined customer that an earlier request already blanked is counted again among those that stay "for other people": 3 were named where 2 had a name. | Leave out customers with no name |
 
-**Tests:** TESTS_PENDING
+**Tests, all passed here,** after the scripts above, on the same database:
+- `joined-erasure`, `customer-merge-coverage`, `privacy`, `privacy-coverage`, `duplicates` and `reconciliation`: 152. This covers the two files changed after the full suite.
+- `imports` and `grants`: 457. `apps/web/tests/privacy-export.test.ts`: 10. The unit tests of the erasure's question and the duplicates components: 8.
 
 **Not run**
 - The journeys `privacy`, `duplicates` and `customers`: this session cannot sign in. I read the new privacy case and its seed. The seed writes the join by SQL, with nothing moved, so the journey proves the words, not the erasure. The builder's one failing journey ("the duplicates of the snapshot company, show none") still needs a fresh database.
