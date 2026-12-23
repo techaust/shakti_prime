@@ -156,7 +156,7 @@ export function OrderForm({
   function leave(href: string | undefined) {
     setTouched(false);
     if (href === undefined) router.back();
-    else router.push(href as Route);
+    else router.push(href);
   }
 
   /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */

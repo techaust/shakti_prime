@@ -36,13 +36,13 @@ export function ReturnActionsBar({ ret, allowed }: { ret: ReturnFacts; allowed: 
   const t = useTranslations('returns.actions');
   const router = useRouter();
   const [open, setOpen] = useState<Open>();
-  const place = useKeptPlace(ret);
+  const { bar, acted } = useKeptPlace(ret);
   const close = () => {
     setOpen(undefined);
   };
   const done = (message: string) => {
     toast.success(message);
-    place.acted();
+    acted();
     setOpen(undefined);
     router.refresh();
   };
@@ -52,7 +52,7 @@ export function ReturnActionsBar({ ret, allowed }: { ret: ReturnFacts; allowed: 
   return (
     <div className="flex flex-col gap-3">
       <div
-        ref={place.bar}
+        ref={bar}
         role="group"
         aria-label={t('bar', { number: ret.returnNo })}
         tabIndex={-1}

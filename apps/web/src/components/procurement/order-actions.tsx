@@ -77,7 +77,7 @@ export function OrderActionsBar({
   const [reasonFor, setReasonFor] = useState<'cancel' | 'close' | undefined>();
   const [emailing, setEmailing] = useState(false);
   const [confirming, setConfirming] = useState<'approve' | 'sent' | undefined>();
-  const place = useKeptPlace(allowed);
+  const { bar, acted } = useKeptPlace(allowed);
   const approveButton = useRef<HTMLButtonElement>(null);
   const sentButton = useRef<HTMLButtonElement>(null);
   const emailButton = useRef<HTMLButtonElement>(null);
@@ -127,7 +127,7 @@ export function OrderActionsBar({
 
   const done = (message: string) => () => {
     toast.success(message);
-    place.acted();
+    acted();
     setConfirming(undefined);
     router.refresh();
   };
@@ -146,7 +146,7 @@ export function OrderActionsBar({
   return (
     <div className="flex flex-col gap-3">
       <div
-        ref={place.bar}
+        ref={bar}
         role="group"
         aria-label={t('bar', { number: poNo })}
         tabIndex={-1}
@@ -271,7 +271,7 @@ export function OrderActionsBar({
             setEmailing(false);
           }}
           onDone={() => {
-            place.acted();
+            acted();
             setEmailing(false);
             router.refresh();
           }}
@@ -289,7 +289,7 @@ export function OrderActionsBar({
             setReasonFor(undefined);
           }}
           onDone={() => {
-            place.acted();
+            acted();
             setReasonFor(undefined);
             router.refresh();
           }}
