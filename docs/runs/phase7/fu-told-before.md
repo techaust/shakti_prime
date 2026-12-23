@@ -5,8 +5,8 @@
 | Branch | `fix/fu-told-before` on GitHub, from `main` once what it waits for is there |
 | Tier | B: one new fact in an assistant's inbox query and one detail on a refusal; no migration, no new right (the lead confirms it) |
 | Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane: take `main` in first |
+| State | early check reported: points 1 and 3 below the screens |
+| Next step | the lead reads the early check, then the screens of points 1 and 3, and points 2, 4 and 5 |
 
 ## Brief
 Found by the fix rounds of fu-inbox-knowledge, fu-visits-end, fu-money-confirm and fu-group-writes. Each point names the branch its lines are of.
@@ -76,5 +76,58 @@ Any prompt, `agent-defaults.ts`, an eval set or script; `commands/messaging/repl
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 23-12-2026, seat 9, cloud
+
+Points 1 and 3 are built below the screens, with their tests. No screen, prompt, agent default or eval file changed. **One unit test is red, from the merge and not from this slice** (see "Red" below).
+
+**What the branch holds:** the queue at `c9d90b8ee` (fu-money-confirm), then `b9fd54d51` (fu-inbox-knowledge's fixes report). That branch has moved since; its later commits are not here.
+
+**The second merge**
+- `actions/files.ts`: `openFile()` refuses both a customer's voice note and a vault file.
+- `components/files/use-open-file.ts`: it takes a screen's own signing action and `onFailed`. My first join broke three tests of `my-expenses.test.tsx`; it now has the same lines as fu-inbox-knowledge's own prep (`95241f4d9`).
+- Its one migration moved to 0437, and `db:generate` reports no changes. It creates `app.knowledge_group_upload()` and redefines nothing. No key is used twice in the 60 code and JSON files that branch changed.
+- This slice has no migration of its own.
+
+**Point 3**
+- `checkLineRefs()` names the first line it is about: `lines.2.receiptFileId` or `lines.1.projectId`. Receipts are still checked before jobs; the code and the reason are the old ones. `assertOwnUpload()` takes the place as an optional last argument; the check-in, its other caller, gives none.
+- `actionFailure()` hands on `details.field` whatever the code, but only a path into the input: an id, a text or a serial number is dropped. An input problem's own path comes first, and an internal or integration failure never names one.
+- No error set a detail called `field` before (every `new DomainError()` of the domain, contracts, database and web source was read). `error-fields.test.ts` lists the two places that do now, and fails on a detail it cannot read.
+- `docs/06-api.md` says what an action's `field` is.
+
+**Point 1**
+- `InboxAnsweredMessageDto.wroteAgainAt`: when the customer last wrote after the draft was filed, or null. The time only.
+- `answeredMessagesSql()` reads it in the same statement, under the reader's own policies, after the chat itself.
+
+**Tests, seen to fail on the code before the change**
+
+| File | New | Failure on the old code |
+|---|---|---|
+| `packages/domain/tests/commands/attendance-expenses.test.ts` | 2 | both, at lines 715 and 742: `field` missing from the details |
+| `apps/web/src/actions/result.test.ts` | 4 | 1, at line 63: `field` missing; the other 3 hold what must not be handed on, and passed before |
+| `apps/web/src/actions/error-fields.test.ts` | 4 | 1: `expected [] to deeply equal` the two places; the other 3 passed before |
+| `packages/domain/tests/queries/inbox-rights.test.ts` | 5 | all 5, at lines 446, 462, 476, 487 and 498: `wroteAgainAt` missing |
+
+The five of the inbox: nothing since the draft (a message of the same moment counts as before it); one and then two since, with none of their words on the page; one of ours and one in another chat; two drafts on one chat; a chat the reader may not read, where the page holds neither time. The fixtures of `inbox-keys.test.tsx` and `answered-card.test.tsx` got the new field.
+
+**The plan** (`inbox-explain.ts`, `EXPLAIN (ANALYZE, BUFFERS)` under row security, 50 drafts on 50 chats of 2,000 messages each)
+- Chats the reader reads: 3.0 ms, 1,477 buffers. The new part reads one row a draft through each month's `(thread_id, created_at, id)` index, 0.012 ms a draft, 742 buffers in all.
+- Chats the reader may not read: 0.6 ms, no row, and no message looked at ("never executed").
+
+**Checks**
+- `pnpm test:security`, whole: db 3,649, domain 2,902, web 823 passed and 3 skipped, no failure. It ran once, on a database that `attendance-expenses`, `inbox-rights` (twice each) and `inbox-explain.ts` had used. After it only `use-open-file.ts` (browser code no suite reads), one line's format in `error-fields.test.ts` and a comment's wrapping in `actions/files.ts` changed.
+- Unit tests: web 2,145 passed and 1 skipped, domain 4,299, contracts 382, db 209, field 250 (its `describe.test.ts` unchanged), connector 148 and 1 skipped, tokens 146, voice 51, voice-agent 62, copy-lint 20. **ui: 125 passed, 1 failed.**
+- `pnpm typecheck` whole; eslint on the folders touched; `format:check`; `copy-lint`; `pnpm build`; `js-budget` (137 pages, `/inbox` 183.9 of 193 kB): passed.
+- `check-doc-links.py`: `bad 2`: no document links this run file, nor fu-inbox-knowledge's. The lead's to settle. The three links here to headings the file does not have are now plain words.
+- No journey ran: no screen changed.
+
+**Red: `packages/ui/src/source-rules.test.ts`,** "names no colour or type class a token does not make". The queue's `cn-classes.ts` names tailwind-merge's kinds of class (`outline-style`), and fu-inbox-knowledge's new rule reads them as classes. `main` has the answer already, a line that passes over that one file (vs-kit, #465). It comes with the next merge of `main`; I did not add an exception to a check in another slice's file.
+
+**Assumptions**
+- A draft with no message before it shows nothing of the chat, as before, so it cannot be marked. The assistant drafts only after a message.
+- Of several unusable receipts the first is named.
+
+**Question for the lead**
+- A receipt already on another claim (`expense_receipt_used`) names no spend: the unique constraint refuses it, and the brief does not list it. Should `checkLineRefs()` look for it first and name the line?
 
 ## Review
