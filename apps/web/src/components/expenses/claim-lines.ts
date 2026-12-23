@@ -1,5 +1,6 @@
 import type { ExpenseCategory, ExpenseLineDto } from '@shakti/contracts';
 import { clientId } from '../../screens/client-id';
+import { istDay } from '../../screens/ist';
 
 /** A company the person may claim in, by name. */
 export interface ExpenseCompany {
@@ -27,12 +28,10 @@ export interface Editing {
   lines: EditLine[];
 }
 
-const today = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
-
 export const newLine = (): EditLine => ({
   id: clientId(),
   category: 'travel',
-  spentOn: today(),
+  spentOn: istDay(new Date()),
   amount: '',
   description: '',
   projectId: null,
@@ -49,3 +48,10 @@ export const editLine = (line: ExpenseLineDto, id: string): EditLine => ({
   projectId: line.projectId,
   receiptFileId: line.receiptFileId,
 });
+
+/** Whether the form holds something its last save, or its opening, did not. */
+export const claimChanged = (
+  last: Pick<Editing, 'entityId' | 'lines'>,
+  now: Pick<Editing, 'entityId' | 'lines'>,
+): boolean =>
+  JSON.stringify([last.entityId, last.lines]) !== JSON.stringify([now.entityId, now.lines]);

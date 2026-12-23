@@ -2832,7 +2832,7 @@
       "costReverse": "Project cost reversed",
       "expenseClaimManagerApprove": "Expense claim approved by the manager",
       "expenseClaimAccountsApprove": "Expense claim approved by Accounts",
-      "expenseClaimReject": "Expense claim rejected",
+      "expenseClaimReject": "Expense claim turned down",
       "expenseReimburse": "Month's expense claims paid",
       "expenseReimbursementExport": "Expense payments downloaded",
       "visitBind": "Visit times tied to the assistant's reply",
@@ -10301,7 +10301,8 @@
         "office": "Office",
         "joined": "Joined on",
         "status": "Status"
-      }
+      },
+      "tryAgain": "Try again"
     },
     "form": {
       "addTitle": "Add a person to the staff",
@@ -10518,10 +10519,19 @@
         "name": "Name",
         "nameMissing": "Type the holiday's name.",
         "submit": "Save",
-        "saved": "Holiday saved."
+        "saved": "Holiday saved.",
+        "companyChoose": "Choose who it is for",
+        "companyMissing": "Choose who the holiday is for."
       },
       "renameLabel": "Rename the holiday on {date}",
-      "removeLabel": "Remove the holiday on {date}"
+      "removeLabel": "Remove the holiday on {date}",
+      "removeDialog": {
+        "title": "Remove this holiday",
+        "intro": "{name} on {date} is a day off for everyone in {who, select, group {all companies} other {{company}}}.",
+        "effect": "Once it is removed, that day counts like any other for them, in attendance and in leave they ask for after this.",
+        "submit": "Remove holiday"
+      },
+      "tryAgain": "Try again"
     },
     "leaveTypes": {
       "title": "Leave types",
@@ -10768,6 +10778,12 @@
           "radiusInvalid": "Give a whole number of metres in the range shown.",
           "submit": "Save",
           "saved": "Office saved."
+        },
+        "archiveDialog": {
+          "title": "{kind, select, hub {Archive this hub} other {Archive this office}}",
+          "intro": "Check-ins of the people of {company} are no longer measured from {name}.",
+          "effect": "An office check-in there then waits for review, unless another office or hub is near enough. Check-ins already made stay as they are.",
+          "submit": "Archive"
         }
       }
     },
@@ -11115,7 +11131,7 @@
     },
     "expenses": {
       "title": "Expense claims",
-      "intro": "Claims sent for approval in this company. Approve or reject the ones waiting for you, and see where each claim stands.",
+      "intro": "Claims sent for approval in this company. Approve or turn down the ones waiting for you, and see where each claim stands.",
       "company": "Company",
       "openPayments": "Monthly payments",
       "payments": {
@@ -11160,11 +11176,11 @@
       "views": "Which claims to show",
       "viewNames": {
         "waiting": "Waiting for me",
-        "submitted": "Sent",
-        "manager_approved": "Approved by manager",
+        "submitted": "Waiting for approval",
+        "manager_approved": "Approved by the manager",
         "approved": "Approved",
-        "rejected": "Rejected",
-        "reimbursed": "Paid"
+        "rejected": "Turned down",
+        "reimbursed": "Paid back"
       },
       "caption": "Expense claims: {view}",
       "columns": {
@@ -11182,12 +11198,12 @@
       "firstPage": "First page",
       "nextPage": "Next page",
       "states": {
-        "draft": "Draft",
-        "submitted": "Waiting for the manager",
-        "manager_approved": "Waiting for Accounts",
-        "approved": "Approved, to be paid",
-        "rejected": "Rejected",
-        "reimbursed": "Paid"
+        "draft": "Not sent yet",
+        "submitted": "Waiting for approval",
+        "manager_approved": "Approved by the manager",
+        "approved": "Approved",
+        "rejected": "Turned down",
+        "reimbursed": "Paid back"
       },
       "lineColumns": {
         "category": "Spend",
@@ -11214,10 +11230,10 @@
       "backToList": "Back to claims",
       "approveManager": "Approve as manager",
       "approveAccounts": "Approve for payment",
-      "reject": "Reject",
+      "reject": "Turn down",
       "managerApproved": "Claim approved. It now waits for Accounts.",
       "accountsApproved": "Claim approved. It will be paid with its month.",
-      "rejected": "Claim rejected. The person can see your reason.",
+      "rejected": "Claim turned down. The person can see your reason.",
       "notYet": "Not yet",
       "stepBy": "{name}, {when}",
       "claimTitle": "Expense claim of {person}",
@@ -11228,24 +11244,28 @@
         "sent": "Sent",
         "manager": "Manager's approval",
         "accounts": "Accounts' approval",
-        "rejected": "Rejected",
-        "paid": "Paid"
+        "rejected": "Turned down",
+        "paid": "Paid back"
       },
       "rejectedBy": "{name}, {when}: {reason}",
       "linesCaption": "Spends on this claim",
       "noLines": "This claim has no spends.",
       "rejectDialog": {
-        "title": "Reject this claim",
-        "intro": "The whole claim of {person} is rejected. To be paid, they make a new claim.",
+        "title": "Turn down this claim",
+        "intro": "The whole claim of {person} is turned down. To be paid, they make a new claim.",
         "reason": "Reason",
         "reasonHelper": "The person reads this on their expenses page.",
         "reasonInvalid": "Write a reason of 3 to 300 characters.",
-        "submit": "Reject claim"
+        "submit": "Turn down claim"
       },
       "payDialog": {
         "title": "Pay {month}",
         "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
         "submit": "Mark as paid"
+      },
+      "yourTurn": {
+        "submitted": "Your turn, as the manager",
+        "manager_approved": "Your turn, for Accounts"
       }
     },
     "jobCosts": {
@@ -12711,6 +12731,12 @@
       "amount": "Amount",
       "for": "For",
       "copyHelp": "To be paid for these spends, copy them to a new claim. The receipts come with them, so you can put right what was wrong and send it again."
+    },
+    "leaveDialog": {
+      "title": "Leave without saving?",
+      "intro": "What you changed on this claim since it was last saved will be lost. To keep it, go back to the claim and choose Save for later.",
+      "submit": "Leave",
+      "keep": "Keep editing"
     }
   },
   "checklists": {
@@ -12801,7 +12827,19 @@
     "findNumber": "Order or proforma number",
     "findHint": "As printed on the order or proforma, such as its company code, year and number.",
     "find": "Find",
-    "findNone": "No order or proforma of this company has that number."
+    "findNone": "No order or proforma of this company has that number.",
+    "linkDialog": {
+      "title": "Link to order {order}",
+      "intro": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} will be linked to order {order} of {customer}.",
+      "effect": "{type, select, receipt {The receipt then pays what is owed on that order.} credit_note {The credit note then lowers what is owed on that order.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
+      "submit": "Link"
+    },
+    "unlinkDialog": {
+      "title": "Unlink this record",
+      "intro": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is linked to {hasOrder, select, yes {order {order}} other {an order you can't see}}.",
+      "effect": "{type, select, receipt {Unlinking takes the {applied} it paid back off the order, so that is owed again.} credit_note {Unlinking takes back the {applied} it lowered, so that is owed again.} sales {Unlinking takes this invoice off the order.} other {}} The record then waits to be linked again.",
+      "submit": "Unlink"
+    }
   },
   "tallyReleases": {
     "heading": "Connector versions",

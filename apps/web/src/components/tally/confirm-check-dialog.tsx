@@ -1,20 +1,10 @@
 'use client';
 
 import type { HeldTallySnapshotDto } from '@shakti/contracts';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import type { ReturnFocusTo } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import type { SyntheticEvent } from 'react';
 import { confirmTallySnapshot } from '../../actions/tally';
-import { FailureMessage } from '../screens/failure';
+import { ConfirmDialog } from '../screens/confirm-dialog';
 import { useCommand } from '../screens/use-command';
 
 /**
@@ -39,41 +29,24 @@ export function ConfirmCheckDialog({
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(confirmTallySnapshot, check.snapshotId);
 
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    run({ entityId: check.entityId, snapshotId: check.snapshotId }, (done) => {
-      onDone(done.tombstoned);
-    });
-  }
-
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <ConfirmDialog
+      title={t('title', { company: check.tallyCompany })}
+      submitLabel={t('submit')}
+      cancelLabel={common('cancel')}
+      closeLabel={common('close')}
+      danger
+      pending={pending}
+      failure={failure}
+      returnFocusTo={returnFocusTo}
+      onConfirm={() => {
+        run({ entityId: check.entityId, snapshotId: check.snapshotId }, (done) => {
+          onDone(done.tombstoned);
+        });
       }}
+      onClose={onClose}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>{t('title', { company: check.tallyCompany })}</DialogTitle>
-            <DialogDescription>
-              {t('records', { count: check.wouldRemove })}{' '}
-              {t('payments', { count: paymentsUndone })}
-            </DialogDescription>
-          </DialogHeader>
-          <FailureMessage failure={failure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" variant="danger" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      {t('records', { count: check.wouldRemove })} {t('payments', { count: paymentsUndone })}
+    </ConfirmDialog>
   );
 }

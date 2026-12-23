@@ -1,0 +1,79 @@
+'use client';
+
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  type ReturnFocusTo,
+} from '@shakti/ui';
+import type { ReactNode, SyntheticEvent } from 'react';
+import { FailureMessage } from './failure';
+import type { CommandFailure } from './use-command';
+
+/**
+ * The question before a step that changes much on one press: what it is about and what follows,
+ * the way back first, then the step. It stays open while the step runs, which a second press does
+ * not start again, and shows why it failed. Its words come from the screen that asks.
+ */
+export function ConfirmDialog({
+  title,
+  children,
+  submitLabel,
+  cancelLabel,
+  closeLabel = cancelLabel,
+  danger = false,
+  pending = false,
+  failure,
+  returnFocusTo,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  submitLabel: string;
+  cancelLabel: string;
+  closeLabel?: string;
+  /** Whether the step takes something away. */
+  danger?: boolean;
+  pending?: boolean;
+  failure?: CommandFailure | undefined;
+  returnFocusTo: ReturnFocusTo;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!pending) onConfirm();
+  }
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent closeLabel={closeLabel} returnFocusTo={returnFocusTo}>
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{children}</DialogDescription>
+          </DialogHeader>
+          <FailureMessage failure={failure} />
+          <DialogFooter>
+            <Button variant="secondary" onClick={onClose}>
+              {cancelLabel}
+            </Button>
+            <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

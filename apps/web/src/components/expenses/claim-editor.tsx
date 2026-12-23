@@ -6,14 +6,19 @@ import {
   DateInput,
   EmptyState,
   Field,
+  firstFocusable,
   Input,
   Select,
   toast,
   Uploader,
+  useFocusTargets,
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
+import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
@@ -22,14 +27,27 @@ import { moneyFromTyped } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
+import { useLeaveGuard } from '../screens/leave-guard';
 import { useCommand } from '../screens/use-command';
-import { newLine, type Editing, type EditLine, type ExpenseCompany } from './claim-lines';
+import {
+  claimChanged,
+  newLine,
+  type Editing,
+  type EditLine,
+  type ExpenseCompany,
+} from './claim-lines';
+
+// The question before unsaved work is left loads when it is first asked.
+const ConfirmDialog = dynamic(() =>
+  import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
+);
 
 type LineProblem = 'amount' | 'description' | 'spentOn';
 
 /**
  * The form of a claim not sent yet (My expenses): a new one, a saved draft or the copy of one
- * turned down. A new claim or copy is made on its first save and changed from then on.
+ * turned down. A new claim or copy is made on its first save and changed from then on. Leaving it
+ * with something unsaved asks first, by its own button, a link of the app or the browser's Back.
  */
 export function ClaimEditor({
   editing,
@@ -49,7 +67,9 @@ export function ClaimEditor({
   const t = useTranslations('expenses');
   const files = useTranslations('files');
   const errors = useTranslations('errors');
+  const router = useRouter();
   const [draft, setDraft] = useState(editing);
+  const [lastSaved, setLastSaved] = useState(editing);
   const [problems, setProblems] = useState<ReadonlyMap<string, LineProblem>>(new Map());
   const [uploading, setUploading] = useState(0);
   const create = useCommand(createExpenseClaim);
@@ -61,6 +81,28 @@ export function ClaimEditor({
   useEffect(() => {
     heading.current?.focus();
   }, []);
+  const unsaved = uploading > 0 || claimChanged(lastSaved, draft);
+  /** The question before leaving: for the page of `href`, or back to the person's claims. */
+  const [leaving, setLeaving] = useState<{ href: string | undefined } | undefined>();
+  useLeaveGuard(unsaved, (href) => {
+    setLeaving({ href });
+  });
+  const backButton = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const removeButtons = useFocusTargets<string>();
+
+  /** Takes a spend off; the keyboard goes to the next one's Remove, or to Add a spend. */
+  function removeSpend(index: number) {
+    const next = draft.lines[index + 1] ?? draft.lines[index - 1];
+    firstFocusable([
+      next === undefined ? undefined : removeButtons.get(next.id),
+      addButton.current,
+      heading.current,
+    ])?.focus();
+    const id = draft.lines[index]?.id;
+    setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.id !== id) }));
+  }
+
   /** Whether the spend's receipt is the one it opened with, or was saved with the claim. */
   const receiptOnFile = (line: EditLine) =>
     line.receiptFileId !== null &&
@@ -114,6 +156,7 @@ export function ClaimEditor({
     const saved = (claim: ExpenseClaimDto) => {
       // Saved, so the next save changes the claim: sent again as new it would answer as it stands.
       setDraft((d) => ({ ...d, known: true }));
+      setLastSaved(draft);
       if (!andSubmit) {
         toast.success(t('savedDraft'));
         onSaved({ ...draft, known: true });
@@ -307,11 +350,12 @@ export function ClaimEditor({
             />
             <div>
               <Button
+                ref={removeButtons.ref(line.id)}
                 variant="ghost"
                 size="sm"
                 aria-label={t('removeSpendLabel', { number: index + 1 })}
                 onClick={() => {
-                  setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.id !== line.id) }));
+                  removeSpend(index);
                 }}
               >
                 {t('removeSpend')}
@@ -322,6 +366,7 @@ export function ClaimEditor({
       })}
       <div>
         <Button
+          ref={addButton}
           variant="secondary"
           disabled={draft.lines.length >= EXPENSE_CLAIM_MAX_LINES}
           onClick={() => {
@@ -352,10 +397,37 @@ export function ClaimEditor({
         >
           {t('saveDraft')}
         </Button>
-        <Button variant="ghost" onClick={onClose}>
+        <Button
+          ref={backButton}
+          variant="ghost"
+          onClick={() => {
+            if (unsaved) setLeaving({ href: undefined });
+            else onClose();
+          }}
+        >
           {t('backToList')}
         </Button>
       </div>
+      {leaving === undefined ? null : (
+        <ConfirmDialog
+          title={t('leaveDialog.title')}
+          submitLabel={t('leaveDialog.submit')}
+          cancelLabel={t('leaveDialog.keep')}
+          danger
+          returnFocusTo={() => [backButton.current]}
+          onConfirm={() => {
+            setLeaving(undefined);
+            // The page replaces the entry the guard holds in the history.
+            if (leaving.href === undefined) onClose();
+            else router.replace(leaving.href);
+          }}
+          onClose={() => {
+            setLeaving(undefined);
+          }}
+        >
+          {t('leaveDialog.intro')}
+        </ConfirmDialog>
+      )}
     </section>
   );
 }
