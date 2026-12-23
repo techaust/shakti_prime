@@ -100,4 +100,16 @@ By seat 1, on `db7c83ae4`, the code of `3df098126`: `pnpm typecheck`, lint of th
 - *Erase* on a customer's name calls the customer by the person who has been on it longest, and clears its GSTIN.
 - The asker's own copy does not yet hold their records on a customer others share (the brief asks only that the other person's copy holds none of them). An undecided chat on a shared number stays in the copy of the person whose record it names.
 
+### 24-12-2026, the lead's answers to the five questions
+
+1. **As you propose:** the blueprint holds; a project's papers are kept with their reason, and only an order under way is waited for. The brief's point 3 is corrected by it.
+2. **As you propose, a slice of its own, before production:** a nullable `contact_id` on `opportunities`, set wherever a lead is made. Until then the handler is asked.
+3. **As you propose, here:** an erasure asked for by lead is refused when the customer has several people, with a sentence that asks for the person.
+4. **As you propose, later.**
+5. **A slice of its own, before production:** the text of the assistants' drafts, a lead's facts in `agent_actions` and the words of our own WhatsApp messages.
+
+- **The asker's own copy** holds what is shown to be theirs on a customer others share, by the list of point 1: here, if it is the same read; else say what it costs.
+- **A row named by its own id with a person beside it** stands: it is narrower than naming the customer, no request role can write the scope, and the tests hold each side. Seat 20 or another looks at exactly this in the review.
+- The seat session makes the fresh database for the whole run; then `report: fu-erase-own early check`.
+
 ## Review
