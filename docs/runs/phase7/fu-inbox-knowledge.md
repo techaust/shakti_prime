@@ -234,10 +234,13 @@ The database shows both causes. This slice changes neither the scan nor that tes
 
 **For the lead**
 - `orchestrator-scan.test.ts` passes only after the domain suite and only once on a database (above): it should make a project in company 1 and remove what it makes. `vitest.security.config.ts` says the web suite does not depend on the order. Not this slice's files.
-- `/inbox` is at 210.8 of 211 kB (210.5 before this round), so what `main` brings at the merge may take it over. **A clean way to win back 4.6 kB, measured and taken out again:** the page carries all of `apps/web/src/screens/contract-values.ts` for five small things. Moved to a file of their own that `contract-values.ts` exports again, as `document-values.ts` already does for the catalogue page (`AGENT_ROLES`, `agentNameKey` with its type, `SEGMENTS`, `TASK_KINDS`, `TEMPLATE_OCCASION_VALUES`), and imported from there by `inbox-screen.tsx`, `/inbox` measured 206.2 kB; `/settings/payment-terms` fell 4.8 kB too, and no other page moved more than 0.2. It is not built here, because `contract-values.ts` is a shared file outside this slice's list; it is the lead's or the prep's to take.
 - Component tests with keys, focus and held answers are new here: `apps/web/src/testing/mount.tsx`, in jsdom, which the lockfile already installs with Vitest. No package was added.
 - **Not fixed, seen on the way:** nothing on a draft's card says that the customer has written again since; that needs a new fact from the query. In Ask, deleting a conversation and choosing another before the answer comes closes the one chosen, as on `main`.
 - **Pictures for the prep lane:** the builder's list stands (`ask`, `agent-inbox`, `playbook`, and likely `finance-order-payments-accounts`, `finance-order-payments-converter`, `integration-health`, `voice-live`). This round changes no other.
+
+**For the lead: the size of `/inbox`, left out of this round**
+- It is within its limit with 0.2 kB left (210.8 of 211 kB; 210.5 before this round), so what `main` brings, or a lowered limit, may put it over at the merge.
+- A clean way to win back 4.6 kB, measured with a trial build and taken out again: the page carries all of `apps/web/src/screens/contract-values.ts` for five small things. Moved to a file of their own that `contract-values.ts` exports again, as `document-values.ts` already does for the catalogue page (`AGENT_ROLES`, `agentNameKey` with its type, `SEGMENTS`, `TASK_KINDS`, `TEMPLATE_OCCASION_VALUES`), and imported from there by `inbox-screen.tsx`, `/inbox` measured 206.2 kB; `/settings/payment-terms` fell 4.8 kB too, and no other page moved more than 0.2. It is not built here, because `contract-values.ts` is a shared file outside this slice's list; it is the lead's or the prep's to take.
 
 ## Review
 
