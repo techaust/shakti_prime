@@ -21,10 +21,10 @@ let exec: Principal;
 let connectorId: string;
 
 beforeAll(async () => {
-  exec = await createTestPrincipal('executive', [1]);
+  exec = await createTestPrincipal('executive', [1, 2, 3, 4]);
   const made = await executeCommand(
     exec,
-    { entityIds: [1] },
+    { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `TC2 alerts ${testTag(8)}`, key: newConnectorKey().key },
     { fieldCipher: cipher },
@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, { connectorId });
+  await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, { connectorId });
   await closeDb();
 });
 
