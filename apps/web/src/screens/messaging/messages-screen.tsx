@@ -1,13 +1,21 @@
 'use client';
 
-import type { ThreadViewDto, WaitingThreadDto, WaitingThreadPageDto } from '@shakti/contracts';
+import type { ThreadViewDto, WaitingThreadPageDto } from '@shakti/contracts';
 import { Button, EmptyState, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
-import { listWaitingThreads } from '../../actions/messaging';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { listWaitingThreads, recheckWaitingThreads } from '../../actions/messaging';
 import { FailureMessage } from '../../components/screens/failure';
+import { settle } from '../../components/screens/settle';
 import { useQuery } from '../../components/screens/use-command';
 import { formatDateTime, formatPhone } from '../format';
+import {
+  refreshed,
+  refreshInput,
+  WAITING_POLL_MS,
+  withNextPage,
+  type WaitingList,
+} from './waiting';
 import { WhatsAppThread } from './whatsapp-thread';
 
 /** Whether a key press is typing into a box, which the list's keys leave alone. */
@@ -20,8 +28,8 @@ function typing(target: EventTarget | null): boolean {
 
 /**
  * `/messages` (docs/03-roadmap-appendix/phase2.md §6.1): the WhatsApp chats waiting for a reply that
- * the person may answer, newest customer message first, and the chosen one beside them. J and K
- * move between chats, R goes to the reply box.
+ * the person may answer, newest customer message first, kept up to date while the page is in view,
+ * and the chosen one beside them. J and K move between chats, R goes to the reply box.
  */
 export function MessagesScreen({
   initial,
@@ -34,8 +42,11 @@ export function MessagesScreen({
 }) {
   const t = useTranslations('messaging');
   const threadT = useTranslations('messaging.thread');
-  const [items, setItems] = useState<WaitingThreadDto[]>(initial.items);
-  const [cursor, setCursor] = useState(initial.nextCursor);
+  const [list, setList] = useState<WaitingList>({
+    items: initial.items,
+    cursor: initial.nextCursor,
+  });
+  const { items, cursor } = list;
   const [chosen, setChosen] = useState<{ entityId: number; threadId: string } | undefined>(
     initialThread ??
       (initial.items[0] === undefined
@@ -45,6 +56,30 @@ export function MessagesScreen({
   const more = useQuery<WaitingThreadPageDto>();
   const reply = useRef<HTMLTextAreaElement>(null);
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
+
+  // The list is read again while the page is in view and when it comes back into view, so an
+  // answered chat goes and a new one comes without a reload. A missed read waits for the next one.
+  const refresh = useEffectEvent(async () => {
+    if (document.visibilityState !== 'visible' || more.pending) return;
+    const result = await settle(() => recheckWaitingThreads(refreshInput(list)));
+    if (result.ok) setList((shown) => refreshed(shown, result.data));
+  });
+  useEffect(() => {
+    const again = () => void refresh();
+    const timer = window.setInterval(again, WAITING_POLL_MS);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, []);
+  // The chat the person leaves for another may just have been answered.
+  const read = useRef(chosen?.threadId);
+  useEffect(() => {
+    if (read.current === chosen?.threadId) return;
+    read.current = chosen?.threadId;
+    void refresh();
+  }, [chosen?.threadId]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -137,8 +172,7 @@ export function MessagesScreen({
                 more.load(
                   () => listWaitingThreads({ cursor }),
                   (page) => {
-                    setItems((shown) => [...shown, ...page.items]);
-                    setCursor(page.nextCursor);
+                    setList((shown) => withNextPage(shown, page));
                   },
                 );
               }}

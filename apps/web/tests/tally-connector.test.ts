@@ -67,6 +67,8 @@ function signed(
     tamper?: boolean;
     /** The caller's address, as the hosting platform records it (G5's cap tests). */
     from?: string;
+    /** The body's declared type, `application/json` unless a case says otherwise. */
+    type?: string;
   } = {},
 ): Request {
   const body = options.body === undefined ? '' : JSON.stringify(options.body);
@@ -82,7 +84,7 @@ function signed(
     [CONNECTOR_HEADERS.id]: options.connector ?? connectorId,
     [CONNECTOR_HEADERS.timestamp]: timestamp,
     [CONNECTOR_HEADERS.signature]: signature,
-    'content-type': 'application/json',
+    'content-type': options.type ?? 'application/json',
   });
   if (options.idempotencyKey !== undefined) headers.set('idempotency-key', options.idempotencyKey);
   if (options.from !== undefined) headers.set('x-forwarded-for', options.from);
@@ -453,6 +455,30 @@ describe('the release route and a runtime with no cipher', () => {
     expect(over.status).toBe(429);
     expect(over.headers.get('retry-after')).toBe(String(window));
   }, 60_000);
+});
+
+describe('a body that does not say it is JSON (ASVS 13.1.5)', () => {
+  it('is answered 415 by the batch, snapshot and heartbeat routes, before the body is read', async () => {
+    const calls: [string, (r: Request) => Promise<Response>][] = [
+      ['batches', (r) => tallyBatchRoute(r, deps())],
+      ['snapshot', (r) => tallySnapshotRoute(r, deps())],
+      ['heartbeat', (r) => tallyHeartbeatRoute(r, deps())],
+    ];
+    for (const [path, route] of calls) {
+      const request = signed('POST', `${BASE}/${path}`, {
+        body: { company: COMPANY },
+        type: 'text/plain',
+        idempotencyKey: crypto.randomUUID(),
+      });
+      const { status, body } = await json(await route(request));
+      expect({ path, status, reason: reasonOf(body) }).toEqual({
+        path,
+        status: 415,
+        reason: 'content_type_not_json',
+      });
+      expect({ path, read: request.bodyUsed }).toEqual({ path, read: false });
+    }
+  });
 });
 
 describe('the snapshot and heartbeat routes', () => {

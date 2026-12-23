@@ -5,6 +5,7 @@ export * from './roles';
 export * from './principal';
 export * from './system-principal';
 export * from './agent-principals';
+export * from './paper-gaps';
 export * from './agents';
 // G6: the live-model eval runs' cap, pass rule and summary lines.
 export * from './agent-evals';
@@ -96,6 +97,7 @@ export * from './commands/messaging/whatsapp';
 export * from './commands/messaging/concierge';
 // W2 media retention.
 export * from './commands/messaging/media-retention';
+export * from './commands/messaging/voice-notes';
 export * from './commands/calls/provider-calls';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';

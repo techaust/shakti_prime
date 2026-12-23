@@ -1,0 +1,80 @@
+import type {
+  CommissionAccrualState,
+  QuoteAcceptedVia,
+  QuoteSendChannel,
+  QuoteState,
+  SalesOrderState,
+  SubsidyScheme,
+  TargetMetric,
+  TargetPeriod,
+  TargetScope,
+} from '@shakti/contracts';
+
+// Quotes, orders, targets and commission: the contract values browser code reads (see `contract-values.ts`).
+
+/** J11: the years a CMC is renewed for (`CMC_RENEW_YEARS_MIN`, `CMC_RENEW_YEARS_MAX`). */
+export const CMC_RENEW_YEARS_MIN = 1;
+
+export const CMC_RENEW_YEARS_MAX = 5;
+
+/** How a quote is sent (`QUOTE_SEND_CHANNELS`). */
+export const QUOTE_SEND_CHANNELS = [
+  'recorded',
+  'whatsapp',
+] as const satisfies readonly QuoteSendChannel[];
+
+/** Where a quote stands, as the quote screens show it (docs/03-roadmap-appendix/phase1.md §7.3). */
+export const QUOTE_STATES = [
+  'draft',
+  'sent',
+  'accepted',
+  'expired',
+  'superseded',
+  'withdrawn',
+] as const satisfies readonly QuoteState[];
+
+/** Where a sales order stands (docs/03-roadmap-appendix/phase1.md §8.3). */
+export const SALES_ORDER_STATES = [
+  'draft',
+  'confirmed',
+  'partially_dispatched',
+  'dispatched',
+  'invoiced',
+  'closed',
+  'cancelled',
+] as const satisfies readonly SalesOrderState[];
+
+/** Whose a target is, what it counts and how long its period is (design §9, TEL-06). */
+export const TARGET_SCOPES = ['caller', 'team'] as const satisfies readonly TargetScope[];
+
+export const TARGET_METRICS = [
+  'calls',
+  'qualified',
+  'orders',
+  'kw',
+] as const satisfies readonly TargetMetric[];
+
+export const TARGET_PERIODS = ['day', 'week', 'month'] as const satisfies readonly TargetPeriod[];
+
+/** How a customer accepted a quote (SAL-05). */
+export const QUOTE_ACCEPTED_VIA = [
+  'whatsapp_reply',
+  'whatsapp_otp',
+  'signed_upload',
+] as const satisfies readonly QuoteAcceptedVia[];
+
+/** Where a referral partner's commission on an order stands (CRM-09). */
+export const COMMISSION_ACCRUAL_STATES = [
+  'accrued',
+  'cancelled',
+] as const satisfies readonly CommissionAccrualState[];
+
+/** The subsidy schemes a quote may be sold under, as the builder offers them. */
+export const SUBSIDY_SCHEMES = [
+  'none',
+  'pm_surya_ghar',
+  'pm_kusum',
+] as const satisfies readonly SubsidyScheme[];
+
+/** The largest quantity one quote line takes (`QUOTE_MAX_QTY`). */
+export const QUOTE_MAX_QTY = 100_000;

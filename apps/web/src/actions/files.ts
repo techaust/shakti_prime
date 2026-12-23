@@ -117,13 +117,16 @@ export async function openFile(
       name: 'openFile',
     });
     // A customer document opens only through its document (`documents.document.view`), so the opening of
-    // an identity or bank paper is audited (J3, DATABASE §4.3), and a vault file only through its
-    // page's actions (`openKnowledgeFile`, `playKnowledgeRecording`), which keep the vault's rules.
+    // an identity or bank paper is audited (J3, DATABASE §4.3); a customer's voice note plays only
+    // through its message (`messaging.voice_note.play`), which audits each listen; and a vault file
+    // only through its page's actions (`openKnowledgeFile`, `playKnowledgeRecording`), which keep
+    // the vault's rules.
     if (
       file?.status !== 'ready' ||
       file.deletedAt !== null ||
       file.purpose === 'customer_document' ||
-      file.purpose === 'knowledge'
+      file.purpose === 'knowledge' ||
+      (file.purpose === 'whatsapp_media' && file.contentType.startsWith('audio/'))
     ) {
       throw new DomainError('not_found', 'file not visible', { reason: 'file_missing' });
     }

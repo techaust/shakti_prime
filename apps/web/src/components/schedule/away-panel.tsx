@@ -21,7 +21,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { recordUnavailability, removeUnavailability } from '../../actions/schedule';
 import { UNAVAILABILITY_KINDS } from '../../screens/contract-values';
 import { formatDateTime } from '../../screens/format';
-import { istInstant } from '../../screens/schedule';
+import { istInstant, lastMinuteAway } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -29,7 +29,8 @@ import { useCommand } from '../screens/use-command';
 /**
  * Unavailability (docs/03-roadmap-appendix/phase4.md §2): the company's people's time away not yet
  * over, soonest first, which the board's conflict check reads; a scheduler records a new one
- * (leave, training or other) or removes one recorded in error.
+ * (leave, training or other) or removes one recorded in error, which asks first, since visits can
+ * then be booked for that time. An approved leave's follows HR's record and is not removed here.
  */
 export function AwayPanel({
   entityId,
@@ -46,7 +47,7 @@ export function AwayPanel({
 }) {
   const t = useTranslations('schedule.away');
   const [recording, setRecording] = useState(false);
-  const remove = useCommand(removeUnavailability);
+  const [removing, setRemoving] = useState<UnavailabilityDto | undefined>();
   const names = new Map(people.map((p) => [p.id, p.name]));
   return (
     <div className="flex flex-col gap-4">
@@ -59,7 +60,6 @@ export function AwayPanel({
           {t('record')}
         </Button>
       </div>
-      <FailureMessage failure={remove.failure} />
       {items.length === 0 ? (
         <EmptyState message={t('empty')} />
       ) : (
@@ -90,33 +90,37 @@ export function AwayPanel({
             </thead>
             <tbody>
               {items.map((item) => {
+                // An approved leave's row follows HR's record: it is named so and has no Remove.
                 const person = names.get(item.personId) ?? t('someone');
                 return (
                   <tr key={item.id} className="border-border border-t">
                     <th scope="row" className="px-3 py-2 text-left font-normal">
                       {person}
                     </th>
-                    <td className="px-3 py-2">{t(`kinds.${item.kind}`)}</td>
+                    <td className="px-3 py-2">
+                      {item.approvedLeave ? t('approvedLeave') : t(`kinds.${item.kind}`)}
+                    </td>
                     <td className="px-3 py-2">
                       <time dateTime={item.startsAt}>{formatDateTime(item.startsAt)}</time>
                     </td>
                     <td className="px-3 py-2">
-                      <time dateTime={item.endsAt}>{formatDateTime(item.endsAt)}</time>
+                      <time dateTime={item.endsAt}>
+                        {formatDateTime(lastMinuteAway(item.endsAt))}
+                      </time>
                     </td>
                     <td className="px-3 py-2">{item.note ?? ''}</td>
                     <td className="px-3 py-2 text-right">
-                      <Button
-                        variant="secondary"
-                        pending={remove.pending}
-                        aria-label={t('removeLabel', { person })}
-                        onClick={() => {
-                          remove.run({ entityId, unavailabilityId: item.id }, () => {
-                            onChanged(t('removed'));
-                          });
-                        }}
-                      >
-                        {t('remove')}
-                      </Button>
+                      {item.approvedLeave ? null : (
+                        <Button
+                          variant="secondary"
+                          aria-label={t('removeLabel', { person })}
+                          onClick={() => {
+                            setRemoving(item);
+                          }}
+                        >
+                          {t('remove')}
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -124,6 +128,20 @@ export function AwayPanel({
             </tbody>
           </table>
         </div>
+      )}
+      {removing === undefined ? null : (
+        <RemoveDialog
+          entityId={entityId}
+          item={removing}
+          person={names.get(removing.personId) ?? t('someone')}
+          onClose={() => {
+            setRemoving(undefined);
+          }}
+          onDone={() => {
+            setRemoving(undefined);
+            onChanged(t('removed'));
+          }}
+        />
       )}
       {recording ? (
         <RecordDialog
@@ -140,6 +158,61 @@ export function AwayPanel({
         />
       ) : null}
     </div>
+  );
+}
+
+/** The question before a time away is removed: whose, of what kind and when (exported for its test). */
+export function RemoveDialog({
+  entityId,
+  item,
+  person,
+  onClose,
+  onDone,
+}: {
+  entityId: number;
+  item: UnavailabilityDto;
+  person: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = useTranslations('schedule.away');
+  const common = useTranslations('common');
+  const { run, pending, failure } = useCommand(removeUnavailability);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent closeLabel={common('close')}>
+        <DialogHeader>
+          <DialogTitle>{t('removeTitle', { person })}</DialogTitle>
+          <DialogDescription>
+            {t('removeIntro', {
+              kind: t(`kinds.${item.kind}`),
+              from: formatDateTime(item.startsAt),
+              to: formatDateTime(lastMinuteAway(item.endsAt)),
+              person,
+            })}
+          </DialogDescription>
+        </DialogHeader>
+        <FailureMessage failure={failure} />
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {common('cancel')}
+          </Button>
+          <Button
+            pending={pending}
+            onClick={() => {
+              run({ entityId, unavailabilityId: item.id }, onDone);
+            }}
+          >
+            {t('remove')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

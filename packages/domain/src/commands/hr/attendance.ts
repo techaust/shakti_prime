@@ -24,9 +24,9 @@ import { assertConfigScope } from '../crm/config-scope';
  * Attendance (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01, HR-1): HR keeps the offices and
  * hubs, and each person records their own check-ins from the field app (offline, pushed later) or
  * the web. A check-in is measured against the nearest office or hub, or a site check-in against
- * the visit's site, and is always recorded: outside the geofence, or with a fix less precise than
- * it, it is marked for review (HR2's, Phase 5). The selfie is never compared with anything. People
- * only.
+ * the visit's site, and is always recorded: outside the geofence, with a fix less precise than it,
+ * or with no position at all (the phone's location was off), it is marked for review (HR2's,
+ * Phase 5). The selfie is never compared with anything. People only.
  */
 
 type SiteRow = typeof schema.attendanceSites.$inferSelect;
@@ -225,8 +225,8 @@ const CHECK_IN_AUDIT_FIELDS = [
 
 /**
  * `hr.attendance.check_in`: one check-in or check-out of the caller's own, at the time and place
- * the device recorded. The client's `id` makes it once: sent again, it answers the check-in
- * already recorded. The audit row records no position.
+ * the device recorded, the place left out when it had none. The client's `id` makes it once: sent
+ * again, it answers the check-in already recorded. The audit row records no position.
  */
 export const checkIn = defineCommand({
   name: 'hr.attendance.check_in',
@@ -279,7 +279,7 @@ export const checkIn = defineCommand({
       visit === null
         ? await officePlaces(ctx, input.entityId)
         : await visitPlace(ctx, input.entityId, visit.projectId, visit.siteId);
-    const outcome = measureCheckIn({ ...input.geo }, places);
+    const outcome = measureCheckIn(input.geo, places);
     // A time later than the office's own clock allows (a phone's clock set wrong) is for review.
     const ahead = new Date(input.at).getTime() > ctx.now.getTime() + CHECK_IN_CLOCK_AHEAD_MS;
     const [row] = await ctx.tx
@@ -290,9 +290,9 @@ export const checkIn = defineCommand({
         employeeId: employee.id,
         type: input.type,
         occurredAt: new Date(input.at),
-        lat: input.geo.lat.toFixed(6),
-        lng: input.geo.lng.toFixed(6),
-        accuracyM: Math.round(input.geo.accuracyM),
+        lat: input.geo?.lat.toFixed(6) ?? null,
+        lng: input.geo?.lng.toFixed(6) ?? null,
+        accuracyM: input.geo === undefined ? null : Math.round(input.geo.accuracyM),
         attendanceSiteId: visit === null ? outcome.placeId : null,
         projectId: visit?.projectId ?? null,
         customerSiteId: visit?.siteId ?? null,

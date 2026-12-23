@@ -12,8 +12,9 @@
 // Options: --email-domain <domain> (example.com), --staging-ref <project ref> (a hosted
 // project only),
 // --callers <n> (100), --converters <n> (8), --sized-leads <n> (20), and for `volume`
-// --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long, on a
-// hosted project, the seed waits for the queue to deliver the volume's events before Triage is on again).
+// --leads <n> (100000), --import-rows <n> (150000) and --drain-minutes <n> (120: how long the seed
+// waits for the volume's events to be delivered before Triage is on again: by the queue on a hosted
+// project, by the seed itself on this machine, so a k6 run does not start with them waiting).
 // LOAD_TEST_PASSWORD is the load accounts' password, which this command sets and signs in with;
 // it is never written down. Every write is a domain command, as the first Executive, a load
 // account or the platform, as the app itself would make it.
@@ -26,11 +27,12 @@ import { firstExecutive } from '../../../apps/web/src/auth/operator-principal';
 import { DemoTargetRefused, demoTarget } from '../../../apps/web/scripts/demo-data-target';
 import { checkTarget, PREVIEW_FILES_BUCKET, TargetRefused } from '../lib/target';
 import { actor, loadAuth } from './auth';
+import { drainLocalOutbox } from './drain';
 import { prepareCatalogue, prepareConverters } from './fixtures';
 import { prepareKeys, writeK6Input } from './keys';
 import { plannedAccounts, preparePeople } from './people';
 import { readState, writeState } from './state';
-import { StopRequested, stopSignal, withTriagePaused } from './guard';
+import { STOP_SIGNALS, StopRequested, stopSignal, withTriagePaused } from './guard';
 import { pauseTriage, resumeTriage } from './triage';
 import { importVolume, ingestVolume } from './volume';
 
@@ -163,17 +165,18 @@ try {
     const rows = count('import-rows', 150_000);
     const drainMinutes = count('drain-minutes', 120);
     const triage = { operator: operator.principal, kind, log, save };
-    // Ctrl-C or SIGTERM stops the writes after the one in hand; Triage is then switched on again
-    // as after any other end. A second Ctrl-C stops at once, with the state saved and what to run.
+    // Ctrl-C, SIGTERM or a closed terminal (SIGHUP) stops the writes after the one in hand; Triage is
+    // then switched on again as after any other end. A second Ctrl-C stops at once, with the state
+    // saved and what to run.
     const stop = stopSignal();
     const onSignal = (signal: NodeJS.Signals) => {
-      if (!stop.requested) {
-        stop.requested = true;
+      const answer = stop.signalled(signal);
+      if (answer === 'stopping') {
         log(
           `${signal}: stopping after the write in hand; Triage is switched on again before the end`,
         );
-        return;
       }
+      if (answer !== 'at_once') return;
       save();
       console.error(
         `Stopped at once. Triage may still be off in companies ${state.volume.triagePaused.join(', ') || 'none'}: ` +
@@ -181,14 +184,22 @@ try {
       );
       process.exit(130);
     };
-    process.on('SIGINT', onSignal);
-    process.on('SIGTERM', onSignal);
+    for (const signal of STOP_SIGNALS) process.on(signal, onSignal);
+    // A closed terminal also fails the next line written to it, which with no listener would end the
+    // process there and then, with Triage off. It is taken as the signal, which may come later or not
+    // at all; the lines after it go nowhere.
+    for (const output of [process.stdout, process.stderr]) {
+      output.on('error', () => {
+        onSignal('SIGHUP');
+      });
+    }
     const volumeDeps = { kind, log, save, stop };
     try {
       await withTriagePaused({
-        // Triage is off in the load companies while the volume is written, and on again after.
+        // Triage is off in the load companies while the volume is written, and on again after. On
+        // this machine it is off with nothing to write too, since the events that wait are delivered.
         pause: async () => {
-          if (leads + rows === 0) return;
+          if (leads + rows === 0 && kind === 'staging') return;
           const companies = [...new Set(state.accounts.map((a) => a.entityId))];
           await pauseTriage(triage, state, companies);
         },
@@ -207,7 +218,26 @@ try {
             );
           }
         },
-        resume: () => resumeTriage(triage, state, drainMinutes),
+        resume: async (paused) => {
+          if (kind === 'local' && !paused) {
+            log(
+              'Triage could not be switched off in every company, so the events that wait stay in the outbox',
+            );
+          } else if (kind === 'local') {
+            try {
+              const answer = await drainLocalOutbox(
+                { operator: operator.principal, kind, log, stop },
+                drainMinutes,
+              );
+              if (answer === 'stopped') exitCode = 130;
+            } catch (error) {
+              // Triage is switched on again whatever happened to the events.
+              console.error('The events that wait could not all be delivered:', error);
+              exitCode = 1;
+            }
+          }
+          await resumeTriage(triage, state, drainMinutes);
+        },
         resumeFailed: () => {
           console.error(
             `Triage could not be switched on again in companies ${state.volume.triagePaused.join(', ')}: ` +

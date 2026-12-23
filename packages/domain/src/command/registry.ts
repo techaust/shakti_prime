@@ -31,6 +31,11 @@ import { recordInboundCall, signalRinging } from '../commands/calls/inbound-call
 import { logCall } from '../commands/calls/log-call';
 import { playCallRecording } from '../commands/calls/play-recording';
 import {
+  deleteVoiceNote,
+  noteWhatsAppVideo,
+  playVoiceNote,
+} from '../commands/messaging/voice-notes';
+import {
   attachCallRecording,
   deleteCallRecording,
   recordProviderCall,
@@ -88,6 +93,7 @@ import { completeUpload } from '../commands/files/complete-upload';
 import { recheckFiles } from '../commands/files/recheck-files';
 import { sweepUploads } from '../commands/files/sweep-uploads';
 import { recordRenderedFile } from '../commands/files/record-rendered';
+import { recordRetiredFilesDeleted } from '../commands/files/record-retired-deleted';
 import { retireRenderedFiles } from '../commands/files/retire-rendered';
 import {
   addKnowledgeFile,
@@ -120,7 +126,11 @@ import { purgeImportRows, recordImportFilesDeleted } from '../commands/imports/p
 import { rollbackImportJob } from '../commands/imports/rollback-job';
 import { replayDeadLetter } from '../commands/integrations/replay-dead-letter';
 import { updateEntity } from '../commands/org/update-entity';
-import { archiveEntityChannel, setEntityChannel } from '../commands/org/channels';
+import {
+  archiveEntityChannel,
+  restoreEntityChannel,
+  setEntityChannel,
+} from '../commands/org/channels';
 import { recordPhoneDnd } from '../commands/crm/record-phone-dnd';
 import { sendWhatsAppReply } from '../commands/messaging/reply';
 import { sendWhatsAppMessage } from '../commands/messaging/send-message';
@@ -440,6 +450,7 @@ import {
   recordUnavailability,
   removeUnavailability,
 } from '../commands/projects/schedule-unavailability';
+import { recordLeaveUnavailability } from '../commands/projects/leave-unavailability';
 // AG2 the Project Orchestrator.
 import { alertLateStep, dismissLateStep } from '../commands/projects/sla-alerts';
 // HP1 in-app help and feedback.
@@ -511,6 +522,7 @@ export const commands = Object.freeze({
   [updateEntity.name]: updateEntity,
   [setEntityChannel.name]: setEntityChannel,
   [archiveEntityChannel.name]: archiveEntityChannel,
+  [restoreEntityChannel.name]: restoreEntityChannel,
   [recordPhoneDnd.name]: recordPhoneDnd,
   [sendWhatsAppMessage.name]: sendWhatsAppMessage,
   [sendWhatsAppReply.name]: sendWhatsAppReply,
@@ -528,6 +540,9 @@ export const commands = Object.freeze({
   [claimWhatsAppMessage.name]: claimWhatsAppMessage,
   [recordWhatsAppSend.name]: recordWhatsAppSend,
   [attachWhatsAppMedia.name]: attachWhatsAppMedia,
+  [noteWhatsAppVideo.name]: noteWhatsAppVideo,
+  [playVoiceNote.name]: playVoiceNote,
+  [deleteVoiceNote.name]: deleteVoiceNote,
   [setWhatsAppMilestone.name]: setWhatsAppMilestone,
   [sendWhatsAppMilestone.name]: sendWhatsAppMilestone,
   [queueWhatsAppAnswer.name]: queueWhatsAppAnswer,
@@ -711,6 +726,7 @@ export const commands = Object.freeze({
   [sweepUploads.name]: sweepUploads,
   [recordRenderedFile.name]: recordRenderedFile,
   [retireRenderedFiles.name]: retireRenderedFiles,
+  [recordRetiredFilesDeleted.name]: recordRetiredFilesDeleted,
   [requestPrintProof.name]: requestPrintProof,
   [setAccountTier.name]: setAccountTier,
   [createQuote.name]: createQuote,
@@ -914,6 +930,7 @@ export const commands = Object.freeze({
   [saveCrew.name]: saveCrew,
   [recordUnavailability.name]: recordUnavailability,
   [removeUnavailability.name]: removeUnavailability,
+  [recordLeaveUnavailability.name]: recordLeaveUnavailability,
   // HP1 in-app help and feedback.
   [submitFeedback.name]: submitFeedback,
   [requestGuide.name]: requestGuide,

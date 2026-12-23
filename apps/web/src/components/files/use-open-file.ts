@@ -19,7 +19,7 @@ export function useOpenFile(sign: SignFile = openFile) {
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
-  function follow(tab: Window | null, address: () => ReturnType<SignFile>) {
+  function follow(tab: Window | null, address: () => ReturnType<SignFile>, onFailed?: () => void) {
     setOpening(true);
     void settle(address).then((result) => {
       setOpening(false);
@@ -30,6 +30,7 @@ export function useOpenFile(sign: SignFile = openFile) {
         return;
       }
       tab?.close();
+      onFailed?.();
       setFailure((previous) => ({
         error: result.error,
         reference: result.reference,
@@ -38,10 +39,11 @@ export function useOpenFile(sign: SignFile = openFile) {
     });
   }
 
-  function open(fileId: string) {
+  /** `onFailed` runs when the file cannot be opened, for a screen that then offers another way. */
+  function open(fileId: string, onFailed?: () => void) {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
-    follow(tab, () => sign(fileId));
+    follow(tab, () => sign(fileId), onFailed);
   }
 
   function save(fileId: string) {
