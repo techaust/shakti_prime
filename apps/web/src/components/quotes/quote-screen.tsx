@@ -181,7 +181,7 @@ export function QuoteScreen({
         </p>
       ) : null}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Detail label={t('columns.company')}>{company}</Detail>
+        <Detail label={t('page.company')}>{company}</Detail>
         <Detail label={t('page.madeOn')}>
           <time dateTime={quote.createdAt}>{formatDateTime(quote.createdAt)}</time>
         </Detail>

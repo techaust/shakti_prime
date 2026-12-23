@@ -7536,6 +7536,7 @@
       "suggestionApproved": "Suggestion approved. The draft quote is made."
     },
     "page": {
+      "company": "Company",
       "status": "Status",
       "customer": "Customer",
       "madeBy": "Made by",
@@ -8656,25 +8657,117 @@
     }
   },
   "orders": {
-    "title": "Orders",
-    "intro": "Orders made from accepted quotes and dealers' own orders, newest first.",
-    "caption": "Orders",
-    "filterState": "Show",
-    "allStates": "All orders",
-    "empty": "No orders yet. An order is made when a customer's signed quote is recorded, or from a dealer's page.",
-    "emptyState": "No orders in this list.",
-    "heldForCredit": "Held for credit",
-    "fromQuote": "From a quote",
-    "fromDealer": "Dealer's own order",
-    "columns": {
-      "number": "Order number",
-      "customer": "Customer",
-      "state": "Status",
-      "source": "Made from",
-      "total": "Total",
-      "created": "Made on",
-      "company": "Company"
+    "list": {
+      "title": "Orders",
+      "newOrder": "New dealer order",
+      "viewsLabel": "Views of the orders",
+      "views": {
+        "attention": "Needs attention",
+        "on_the_way": "On the way",
+        "delivered": "Delivered",
+        "all": "All"
+      },
+      "urgent": "{count, plural, one {needs attention} other {need attention}}",
+      "find": "Find orders",
+      "search": "Customer or order number",
+      "madeBy": "Made by",
+      "anyone": "Anyone",
+      "show": "Show",
+      "anyWait": "Whatever it waits for",
+      "anyState": "Every order",
+      "columns": {
+        "customer": "Customer",
+        "waits": "What it waits for",
+        "stands": "Where it stands",
+        "since": "Since",
+        "made": "Made on",
+        "total": "Total"
+      },
+      "waits": {
+        "credit": {
+          "badge": "Credit decision",
+          "who": "An Executive decides"
+        },
+        "confirmation": {
+          "badge": "To be confirmed",
+          "who": "The salesperson confirms it"
+        },
+        "payment": {
+          "badge": "Payment",
+          "who": "Accounts records it"
+        },
+        "loan": {
+          "badge": "Customer's loan",
+          "who": "The salesperson follows it up"
+        },
+        "stock": {
+          "badge": "Stock",
+          "who": "The store orders it"
+        },
+        "ready": {
+          "badge": "Ready to leave",
+          "who": "The store sends it"
+        }
+      },
+      "stands": {
+        "draft": {
+          "badge": "Not confirmed yet",
+          "who": "The salesperson confirms it"
+        },
+        "confirmed": {
+          "badge": "Confirmed",
+          "who": "Nothing holds it back. The store sends it."
+        },
+        "partially_dispatched": {
+          "badge": "Partly delivered",
+          "who": "The rest is still to come"
+        },
+        "dispatched": {
+          "badge": "Delivered",
+          "who": "All its goods arrived"
+        },
+        "invoiced": {
+          "badge": "Invoiced",
+          "who": "All its goods arrived"
+        },
+        "closed": {
+          "badge": "Closed",
+          "who": "Nothing is left to do"
+        },
+        "cancelled": {
+          "badge": "Cancelled",
+          "who": "Its goods are not sent"
+        }
+      },
+      "days": "{days, plural, =0 {Today} one {# day} other {# days}}",
+      "confirmedOn": "Confirmed on {day}",
+      "empty": {
+        "attention": {
+          "title": "No order needs attention",
+          "detail": "An order comes here when a person must move it on."
+        },
+        "on_the_way": {
+          "title": "No order is on the way",
+          "detail": "A confirmed order that nothing holds back stands here."
+        },
+        "delivered": {
+          "title": "No order is delivered yet",
+          "detail": "An order comes here once all its goods have arrived."
+        },
+        "all": {
+          "title": "No orders yet",
+          "detail": "An order is made when a customer accepts a quote, or for a dealer."
+        }
+      },
+      "nothingTitle": "No order matches here",
+      "nothingDetail": "Check the spelling, look under All, or clear the search.",
+      "searchCapped": "Many customers or numbers match these words, so some orders may be left out. Type more of them.",
+      "pickCompanyTitle": "Choose one company",
+      "pickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders.",
+      "failedTitle": "We could not show the orders",
+      "failedDetail": "They are safe. Check your internet connection, then try again."
     },
+    "heldForCredit": "Held for credit",
     "state": {
       "draft": "Not confirmed yet",
       "confirmed": "Confirmed",
@@ -8781,15 +8874,7 @@
       "quantityTooLarge": "One line takes at most {max}. Lower the quantity on this line.",
       "back": "Back to the dealer",
       "made": "Order {number} made."
-    },
-    "searchLabel": "Find an order",
-    "searchHelper": "Any part of the order number, at least 2 characters",
-    "search": "Search",
-    "clearSearch": "Show all",
-    "emptySearch": "No orders have a number like this. Check the number and try again.",
-    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders.",
-    "searchTooShort": "Type at least 2 characters of the order number.",
-    "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one."
+    }
   },
   "dealerCredit": {
     "title": "Dealer credit",

@@ -3,7 +3,10 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderScreen } from '../../../components/orders/order-screen';
 import { OrderWithoutPricesScreen } from '../../../components/orders/order-without-prices-screen';
-import { OrdersScreen } from '../../../components/orders/orders-screen';
+import { OrdersList } from '../../../components/orders/orders-list';
+import { ListFailed } from '../../../components/sales-lists/list-failed';
+import { ViewTabs } from '../../../components/sales-lists/view-tabs';
+import { EmptyState } from '@shakti/ui';
 
 // Which read the Orders list and page make for whom, and that a page hands on nothing but that
 // read. The answers are stand-ins; the reads themselves are proved on the database
@@ -11,8 +14,9 @@ import { OrdersScreen } from '../../../components/orders/orders-screen';
 
 const caller = vi.hoisted((): { principal: unknown } => ({ principal: undefined }));
 const reads = vi.hoisted(() => ({
-  listOrders: vi.fn(),
-  listOrdersWithoutPrices: vi.fn(),
+  listOrderView: vi.fn(),
+  listOrderViewWithoutPrices: vi.fn(),
+  listSalespeople: vi.fn(),
   getOrder: vi.fn(),
   getOrderWithoutPrices: vi.fn(),
 }));
@@ -91,6 +95,10 @@ function find(node: ReactNode, type: unknown): { props: Record<string, unknown> 
   return element.type === type ? element : find(element.props.children, type);
 }
 
+/** The page's own views, which its header is handed. */
+const tabsOf = (tree: ReactNode) =>
+  find((tree as { props: { tabs: ReactNode } }).props.tabs, ViewTabs);
+
 const full = {
   id: orderId,
   entityId: 1,
@@ -99,13 +107,24 @@ const full = {
   totals: { grandTotal: '6667.68' },
 };
 const without = { id: orderId, entityId: 1, state: 'confirmed', lines: [], waits: ['payment'] };
-const list = () => OrdersPage({ searchParams: Promise.resolve({ show: 'held' }) });
+const pageOf = (items: unknown[]) => ({
+  ok: true,
+  data: {
+    items,
+    nextCursor: null,
+    searchCapped: false,
+    counts: { attention: items.length, on_the_way: 0, delivered: 0, all: items.length },
+  },
+});
+const list = (params: Record<string, string> = { show: 'held' }) =>
+  OrdersPage({ searchParams: Promise.resolve(params) });
 const page = () => OrderPage({ params: Promise.resolve({ entityId: '1', orderId }) });
 
 beforeEach(() => {
   availability.getLineAvailability.mockReset().mockResolvedValue({ ok: false, error: 'forbidden' });
-  reads.listOrders.mockReset().mockResolvedValue({ ok: true, data: { items: [full] } });
-  reads.listOrdersWithoutPrices.mockReset().mockResolvedValue({ ok: true, data: { items: [] } });
+  reads.listOrderView.mockReset().mockResolvedValue(pageOf([full]));
+  reads.listOrderViewWithoutPrices.mockReset().mockResolvedValue(pageOf([without]));
+  reads.listSalespeople.mockReset().mockResolvedValue({ ok: true, data: [] });
   reads.getOrder.mockReset().mockResolvedValue({ ok: false, error: 'order_missing' });
   reads.getOrderWithoutPrices.mockReset().mockResolvedValue({ ok: true, data: without });
 });
@@ -113,10 +132,16 @@ beforeEach(() => {
 describe('the orders list', () => {
   it('is read without prices for whoever sends the goods and reads no lead', async () => {
     as(DISPATCH);
-    const screen = find(await list(), OrdersScreen);
-    expect(screen?.props).toMatchObject({ withoutPrices: true, initial: { items: [] } });
-    expect(reads.listOrdersWithoutPrices).toHaveBeenCalledWith({ limit: 50, heldForCredit: true });
-    expect(reads.listOrders).not.toHaveBeenCalled();
+    const screen = find(await list(), OrdersList);
+    expect(screen?.props).toMatchObject({ withoutPrices: true, first: { items: [without] } });
+    expect(reads.listOrderViewWithoutPrices).toHaveBeenCalledWith({
+      view: 'attention',
+      limit: 50,
+      heldForCredit: true,
+    });
+    expect(reads.listOrderView).not.toHaveBeenCalled();
+    // Nor are they told whose orders there are: their list has no such choice.
+    expect(reads.listSalespeople).not.toHaveBeenCalled();
   });
 
   it('is read in full for whoever reads every order, and for whoever sends nothing', async () => {
@@ -125,25 +150,52 @@ describe('the orders list', () => {
       [grant('crm.account.read', 'own'), grant('crm.lead.read', 'own')],
     ]) {
       as(grants);
-      expect(find(await list(), OrdersScreen)?.props).toMatchObject({ withoutPrices: false });
+      expect(find(await list(), OrdersList)?.props).toMatchObject({ withoutPrices: false });
     }
-    expect(reads.listOrdersWithoutPrices).not.toHaveBeenCalled();
+    expect(reads.listOrderViewWithoutPrices).not.toHaveBeenCalled();
+  });
+
+  it('takes the view, the search and the state from the address, and nothing it does not know', async () => {
+    as([grant('crm.account.read'), grant('crm.lead.read')]);
+    await list({ view: 'delivered', q: ' ram ', by: 'nobody' });
+    expect(reads.listOrderView).toHaveBeenLastCalledWith({
+      view: 'delivered',
+      limit: 50,
+      q: 'ram',
+    });
+    await list({ show: 'confirmed' });
+    expect(reads.listOrderView).toHaveBeenLastCalledWith({
+      view: 'all',
+      limit: 50,
+      state: 'confirmed',
+    });
+  });
+
+  it('that could not be read says so, never that there is none, and keeps its views', async () => {
+    as([grant('crm.account.read'), grant('crm.lead.read')]);
+    reads.listOrderView.mockResolvedValue({ ok: false, error: 'internal', reference: 'abc' });
+    const tree = await list();
+    expect(find(tree, ListFailed)?.props).toMatchObject({ failure: { reference: 'abc' } });
+    expect(find(tree, EmptyState)).toBeUndefined();
+    const views = tabsOf(tree)?.props.views as { count?: number }[];
+    expect(views.map((v) => v.count)).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
 
 describe('several companies whose roles share no read of orders', () => {
   const shared = [grant('crm.account.read'), grant('finance.read')];
-  const picks = async () => find(await list(), OrdersScreen)?.props.pickCompany;
+  const says = async () => find(await list(), EmptyState)?.props.title;
 
   it('says to pick one company, and in one company or with orders to read does not', async () => {
     as(shared, [1, 2]);
-    expect(await picks()).toBe(true);
+    expect(await says()).toBe('list.pickCompanyTitle');
     as(shared);
-    expect(await picks()).toBe(false);
+    expect(await says()).toBe('list.empty.all.title');
+    expect(reads.listOrderView).not.toHaveBeenCalled();
     as([...shared, grant('crm.lead.read')], [1, 2]);
-    expect(await picks()).toBe(false);
+    expect(await says()).toBeUndefined();
     as(DISPATCH, [1, 2]);
-    expect(await picks()).toBe(false);
+    expect(await says()).toBeUndefined();
   });
 });
 

@@ -5,7 +5,7 @@ import {
   CreateSalesOrderInput,
   DealerCreditHistoryInput,
   ListDealerCreditInput,
-  ListSalesOrdersInput,
+  ListOrderViewInput,
   RecordDealerOutstandingInput,
   SalesOrderBuilderInput,
   SalesOrderReasonInput,
@@ -17,11 +17,11 @@ import {
   type DealerOutstandingDto,
   type DealerTermsDto,
   type OrderWithoutPricesDto,
-  type OrderWithoutPricesPageDto,
+  type OrderViewPageDto,
+  type OrderViewPageWithoutPricesDto,
   type QuoteDto,
   type SalesOrderBuilderDto,
   type SalesOrderDto,
-  type SalesOrderPageDto,
   type SalesOrderPreviewDto,
   type SalespersonDto,
 } from '@shakti/contracts';
@@ -36,8 +36,8 @@ import {
   getOrderWithoutPrices as getOrderWithoutPricesQuery,
   getSalesOrder as getSalesOrderQuery,
   listDealerCredit as listDealerCreditQuery,
-  listOrdersWithoutPrices as listOrdersWithoutPricesQuery,
-  listSalesOrdersAcross,
+  listOrderView as listOrderViewQuery,
+  listOrderViewWithoutPrices as listOrderViewWithoutPricesQuery,
   listSalespeople as listSalespeopleQuery,
   loadSalesOrderBuilder as loadSalesOrderBuilderQuery,
   previewSalesOrder as previewSalesOrderQuery,
@@ -146,16 +146,16 @@ export async function getOrder(rawInput: unknown): Promise<ActionResult<SalesOrd
   });
 }
 
-/** A page of `/orders`, newest first, in the companies being viewed. */
-export async function listOrders(rawInput: unknown): Promise<ActionResult<SalesOrderPageDto>> {
-  return toResult('listOrders', async () => {
+/** A page of a view of `/orders`, with the views' counts beside the first, in the companies viewed. */
+export async function listOrderView(rawInput: unknown): Promise<ActionResult<OrderViewPageDto>> {
+  return toResult('listOrderView', async () => {
     const principal = await signedIn();
-    const input = parseInput(ListSalesOrdersInput, rawInput);
+    const input = parseInput(ListOrderViewInput, rawInput);
     const { requestId } = await requestMeta();
-    return listSalesOrdersAcross(
+    return listOrderViewQuery(
       principal,
       (scope, read) =>
-        executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrders' }),
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listOrderView' }),
       input,
     );
   });
@@ -189,19 +189,19 @@ export async function getOrderWithoutPrices(
   });
 }
 
-/** A page of `/orders` without a price (`seesOrdersWithoutPrices()`), in the companies being viewed. */
-export async function listOrdersWithoutPrices(
+/** The same views without a price (`seesOrdersWithoutPrices()`), in the companies being viewed. */
+export async function listOrderViewWithoutPrices(
   rawInput: unknown,
-): Promise<ActionResult<OrderWithoutPricesPageDto>> {
-  return toResult('listOrdersWithoutPrices', async () => {
+): Promise<ActionResult<OrderViewPageWithoutPricesDto>> {
+  return toResult('listOrderViewWithoutPrices', async () => {
     const principal = await signedIn();
-    const input = parseInput(ListSalesOrdersInput, rawInput);
+    const input = parseInput(ListOrderViewInput.omit({ madeBy: true }), rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
       { requestId },
-      (context) => listOrdersWithoutPricesQuery(context, input),
-      { name: 'listOrdersWithoutPrices' },
+      (context) => listOrderViewWithoutPricesQuery(context, input),
+      { name: 'listOrderViewWithoutPrices' },
     );
   });
 }
