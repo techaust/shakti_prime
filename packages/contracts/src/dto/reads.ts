@@ -125,3 +125,13 @@ export const ListPricesInput = z
   })
   .strict();
 export type ListPricesInput = z.input<typeof ListPricesInput>;
+
+/** What a price list leaves out, asked before it is approved. */
+export const CountUnpricedInput = z.object({ priceListId: IdSchema }).strict();
+export type CountUnpricedInput = z.infer<typeof CountUnpricedInput>;
+
+/** The items and kits still sold that have no price on one list, so no quote can use them from it. */
+export const UnpricedCountDto = z
+  .object({ items: z.number().int().min(0), kits: z.number().int().min(0) })
+  .strict();
+export type UnpricedCountDto = z.infer<typeof UnpricedCountDto>;
