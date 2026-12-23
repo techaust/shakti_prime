@@ -1653,9 +1653,10 @@ export const FIELD_NOTICES_JOURNEY = {
  * (`e2e/setup/project-handover.ts`) afresh each run, in company 1: per journey project, a standard
  * project of a customer of its own with every step done, whose order delivered two of the dispatch
  * journeys' pumps, which the Project Manager completes; and a PM Surya Ghar project handed over
- * five years ago whose maintenance contract is due, which the General Manager renews. One more
- * PM Surya Ghar project, whose contract has ended, is only ever shown. Every name and number here
- * is a test value for these journeys alone.
+ * five years ago whose maintenance contract is due, which the General Manager renews. Three more
+ * PM Surya Ghar projects are only ever shown: one whose contract has ended, one waiting for its net
+ * meter's approval with a delivered panel whose item records no warranty months, and one waiting
+ * for the subsidy. Every name and number here is a test value for these journeys alone.
  */
 export const HANDOVER_JOURNEY = {
   entityId: 1,
@@ -1689,5 +1690,11 @@ export const HANDOVER_JOURNEY = {
     phone: 'Journey rooftop, phone',
   },
   endedCustomer: 'Journey rooftop, ended',
+  /** At the net meter's approval, sent by the Project Manager: only ever shown. */
+  netMeter: 'JRN/PRJ/2098-99/0181',
+  netMeterId: '01990000-0000-7000-8000-0000e2eb0130',
+  /** Past the net meter's approval, waiting for the subsidy: only ever shown. */
+  creditWaits: 'JRN/PRJ/2098-99/0182',
+  creditWaitsId: '01990000-0000-7000-8000-0000e2eb0131',
   village: 'Journey village',
 } as const;

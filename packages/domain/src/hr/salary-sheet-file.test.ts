@@ -167,6 +167,32 @@ describe('salarySheetWorkbook', () => {
     }
   });
 
+  it('wraps a long name and a long label of the header, never cutting them', async () => {
+    const name = 'Mahendra Pratap Singh Shekhawat of the Jaipur office';
+    const [line, claim] = [person(1, { name }), CONTENT.claims[0]];
+    if (claim === undefined) throw new Error('a claim');
+    const content = { ...CONTENT, lines: [line], claims: [{ ...claim, name }] };
+    const book = await readBack(await salarySheetWorkbook(content, TEXT));
+    for (const [sheet, texts] of [
+      ['People', [TEXT.workingDays, name, TEXT.totals]],
+      ['Claims', [name]],
+    ] as const) {
+      const wrapped: unknown[] = [];
+      sheetOf(book, sheet)
+        .getColumn(1)
+        .eachCell((cell) => {
+          if (cell.alignment?.wrapText === true) wrapped.push(cell.value);
+        });
+      expect(wrapped).toEqual(expect.arrayContaining([...texts]));
+    }
+    // No row but the heading has a height of its own, so each grows with its name when opened.
+    const heights: number[] = [];
+    sheetOf(book, 'People').eachRow((row, n) => {
+      if ((row.height as number | undefined) !== undefined) heights.push(n);
+    });
+    expect(heights).toHaveLength(1);
+  });
+
   it('writes the header, one row per line in order, then the totals', async () => {
     const book = await readBack(await salarySheetWorkbook(CONTENT, TEXT));
     const people = sheetOf(book, 'People');

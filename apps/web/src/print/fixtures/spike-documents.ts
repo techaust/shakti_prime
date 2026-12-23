@@ -324,7 +324,7 @@ export function spikePackageLabels(count: number): PackageLabelPrint[] {
 /**
  * One label of each kind with the longest words the contracts allow (INV-07): an item name of 120
  * characters, an item code of 40, a serial of 100, a bin code of 41, a hub's code of 20 and its
- * name of 80. `widest` writes the codes in the widest letter of the type.
+ * name of 80, a customer's name of 120 and a place of 551. `widest` writes the codes in the widest letter of the type.
  */
 export function longestLabels(widest: boolean): {
   serial: SerialLabelPrint[];
@@ -355,14 +355,15 @@ export function longestLabels(widest: boolean): {
       ...label,
       hubName,
       toName: words(120),
-      place: `${words(300)}, 302013`,
+      // A site with no village: its address, tehsil, district and PIN code.
+      place: `${words(300)}, ${words(120)}, ${words(120)} 302013`,
     })),
   };
 }
 
 /**
  * A PM Surya Ghar handover kit (J11) with `serials` warranty cards (every fifth item with no
- * warranty months, so "Not recorded yet"), three items without serials, its maintenance contract,
+ * warranty months, so no dates on its card), three items without serials, its maintenance contract,
  * and the commissioning report drawn from `photo` (the net meter certificate left unfiled).
  */
 export function spikeHandoverKit(serials = 25, photo: PrintImage | null = null): HandoverKitPrint {

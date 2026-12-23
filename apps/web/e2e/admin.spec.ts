@@ -77,7 +77,7 @@ test.describe('as an Executive', () => {
 
     // As it is kept, and as the papers print it.
     await edit.click();
-    await expect(contact.getByLabel('Phone')).toHaveValue('+91 14123 45678');
+    await expect(contact.getByLabel('Phone')).toHaveValue('+91 1412345678');
     await expect(contact.getByLabel('Website')).toHaveValue('shaktiprime.com');
     // Nothing invented stays behind for another journey's papers.
     await save('', '', '');

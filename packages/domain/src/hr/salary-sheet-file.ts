@@ -157,6 +157,11 @@ function readable(
   widths.forEach((width, i) => {
     sheet.getColumn(i + 1).width = width;
   });
+  // A person's name and a label of the header block, whole on as many lines as they need: a row
+  // with no height of its own grows with its wrapped cell when the sheet is opened.
+  sheet.getColumn(1).eachCell((cell) => {
+    cell.alignment = { wrapText: true };
+  });
   heading.font = { bold: true };
   heading.alignment = { wrapText: true, vertical: 'top' };
   heading.height =

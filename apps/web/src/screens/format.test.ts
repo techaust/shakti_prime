@@ -10,6 +10,13 @@ describe('screen formats (docs/08-design-system.md §9)', () => {
   it('groups an Indian mobile the way people read it and leaves other numbers alone', () => {
     expect(formatPhone('+919812345678')).toBe('+91 98123 45678');
     expect(formatPhone('+14155550100')).toBe('+14155550100');
+    expect(formatPhone('+911400000101')).toBe('+91 14000 00101');
+    expect(formatPhone('+911600000101')).toBe('+91 16000 00101');
+  });
+
+  it('never groups an office line as a mobile, so its area code can be told (Jaipur, 0141)', () => {
+    expect(formatPhone('+911412345678')).toBe('+91 1412345678');
+    expect(formatPhone('+912212345678')).toBe('+91 2212345678');
   });
 
   it('reads a typed price as a two-decimal amount without rounding it', () => {

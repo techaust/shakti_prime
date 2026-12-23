@@ -903,6 +903,10 @@ function DecideDialog({
         {kind === 'approve' && gate.gate === 'feasibility' && load !== null ? (
           <p>{t('dialogs.approveFeasibility', { load })}</p>
         ) : null}
+        {/* The net meter's approval hands the project over, which makes the kit and sends it once. */}
+        {kind === 'approve' && gate.gate === 'net_metering' ? (
+          <PaperGaps paper={{ paper: 'handover_kit', entityId, projectId: gate.projectId }} />
+        ) : null}
         {kind === 'return' ? (
           <Field
             id="subsidy-return-reason"
@@ -967,7 +971,6 @@ function CreditDialog({
         >
           <DateInput name="creditedOn" />
         </Field>
-        <PaperGaps paper={{ paper: 'handover_kit', ...projectRef }} />
         <FailureMessage failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>

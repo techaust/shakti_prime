@@ -91,7 +91,7 @@ export function renderHandoverKit(
           [kit.site.district, kit.site.pin].filter(Boolean).join(' '),
           state(kit.site.stateCode),
         ].filter((line): line is string => line !== null && line !== '');
-  // What the records lack is the office's to see before the kit is made (`paperGapsOf()`), never
+  // What the records lack is the office's to see before the kit is made (`handoverKitPaperGaps()`), never
   // the customer's: a date not recorded and a certificate not filed leave no line and no page.
   const dated = (label: string, value: string | null) =>
     value === null

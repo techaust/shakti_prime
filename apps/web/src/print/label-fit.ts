@@ -1,8 +1,10 @@
 // How large a label's words are set, so that nothing that tells one record from another is cut
 // (INV-07): a serial, an item code or a bin code prints whole up to the longest the contracts
 // allow. The page runs no script, so the lines are counted here from the widest each letter of
-// Inter can be; the count is never less than the lines Chromium makes, and `print.spec.ts` checks
-// that on the longest labels. An ordinary label keeps the first step, the design's own sizes.
+// Inter can be. The count is close, not exact: Chromium may break a code elsewhere and take up to
+// a line more, which the margin left around the words takes in. `print.spec.ts` checks on the
+// longest labels that nothing leaves the paper. An ordinary label keeps the first step, the
+// design's own sizes.
 import type { LabelSize } from '@shakti/contracts';
 
 /** The words of a label beside its code: one line over the name, the name, and its fields. */
@@ -93,13 +95,17 @@ const NAMED: readonly LabelStep[] = [
 ];
 const NAMED_LAST = step(0.58, 0.58, 'beside', 1);
 
-/** A name that matters as much as the codes: whole until the smallest type. */
+/**
+ * A name that matters as much as the codes: whole down to the smallest type, which holds the
+ * longest name and place in ordinary letters. Only past that (both long and in capitals) does the
+ * name end in "…", so that the place under it stays on the label.
+ */
 const WHOLE: readonly LabelStep[] = [
   step(1, 1, 'above', null),
   step(1, 1, 'beside', null),
-  ...[0.92, ...SMALLER, 0.58].map((k) => step(k, k, 'beside', null)),
+  ...[0.92, ...SMALLER, 0.58, 0.54].map((k) => step(k, k, 'beside', null)),
 ];
-const WHOLE_LAST = step(0.58, 0.58, 'beside', 2);
+const WHOLE_LAST = step(0.54, 0.54, 'beside', 2);
 
 /** A name that is a code. */
 const CODED: readonly LabelStep[] = [
@@ -125,7 +131,7 @@ export function breakable(text: string): string[] {
   return text.match(/[^\s\-/]*[\s\-/]|[^\s\-/]+$/g) ?? [];
 }
 
-/** The most lines `text` takes in `width` millimetres at `size` points; a long piece breaks inside. */
+/** The lines `text` is counted to take in `width` millimetres at `size` points; a long piece breaks inside. */
 export function linesAtMost(text: string, width: number, size: number): number {
   const em = size * MM_PER_POINT;
   let lines = 1;
@@ -152,7 +158,7 @@ export function linesAtMost(text: string, width: number, size: number): number {
   return lines;
 }
 
-/** The tallest a label's words can be in a step, in millimetres. */
+/** How tall a label's words are counted to be in a step, in millimetres. */
 export function heightAtMost(words: LabelWords, size: LabelSize, s: LabelStep): number {
   const box = LABEL_BOX[size];
   const nameType = words.nameIsCode ? box.binName : box.name;

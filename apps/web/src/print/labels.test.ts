@@ -230,9 +230,10 @@ describe('a label holds the longest words the contracts allow (INV-07)', () => {
         if (label === undefined) throw new Error('no label');
         const size = WORKSHOP_DEFAULTS.labels.sizeByKind[kind];
         const words = labelText(label);
-        expect(heightAtMost(words, size, labelStep(words, size))).toBeLessThanOrEqual(
-          LABEL_BOX[size].height,
-        );
+        const step = labelStep(words, size);
+        expect(heightAtMost(words, size, step)).toBeLessThanOrEqual(LABEL_BOX[size].height);
+        // Only a serial label's item name may end in "…".
+        if (kind !== 'serial') expect(step.nameLines).toBeNull();
         // Whole on the page: the codes, whatever tags let them break between lines.
         const page = (await renderLabelsHtml([label], size)).replaceAll('<wbr />', '');
         for (const { value } of words.fields) expect(page).toContain(value);
