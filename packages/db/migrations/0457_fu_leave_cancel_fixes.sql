@@ -350,14 +350,17 @@ grant execute on function app.person_leave_companies(uuid) to app_user, app_read
 -- 10. The people on visits of a company who go on visits for no other reason, for the commands that
 --     make, move, cancel or finish a visit, or end its project: their leave comes on the schedule
 --     and goes off it with the visit alone. Ids alone. Whoever ends a project, records a visit done
---     or cancels a project for its order reads neither every crew nor other people's roles.
+--     or cancels a project for its order reads neither every crew nor other people's roles; a
+--     person holding projects.write for their own work asks it of the visits they are on.
 create function app.visit_only_people(p_entity smallint, p_slots uuid[])
   returns table (person_id uuid)
   language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_user uuid := app.user_id();
+  v_every boolean := app.has_perm('projects.schedule.write:entity')
+                     or app.has_perm('projects.write:entity') or app.has_perm('projects.draft:entity');
 begin
-  if app.user_id() is null
-     or not (app.has_perm('projects.schedule.write:entity') or app.has_perm('projects.write:own')
-             or app.has_perm('projects.draft:entity')) then
+  if v_user is null or not (v_every or app.has_perm('projects.write:own')) then
     raise exception 'projects.schedule.write, projects.write or projects.draft is required'
       using errcode = '42501';
   end if;
@@ -369,6 +372,9 @@ begin
       select s.engineer_id, s.crew_id
         from public.schedule_slots s
        where s.id = any (p_slots) and s.entity_id = p_entity
+         and (v_every or s.engineer_id = v_user
+              or exists (select 1 from public.crew_members me
+                          where me.crew_id = s.crew_id and me.person_id = v_user))
     ), people as (
       select s.engineer_id as id from slots s where s.engineer_id is not null
       union

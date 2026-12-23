@@ -536,7 +536,8 @@ describe("the time away of an approved leave is the platform's alone", () => {
   it('the inner functions answer nobody', async () => {
     for (const who of [workers(), manager, principalFor('executive', [1])]) {
       for (const call of [
-        sql`select app.goes_on_visits(1::smallint, ${engineerA.id}::uuid)`,
+        sql`select app.goes_on_visits(${engineerA.id}::uuid)`,
+        sql`select app.on_visit_board(${engineerA.id}::uuid)`,
         sql`select * from app.leave_stretches(1::smallint, array[${LEAVE_A}::uuid])`,
         sql`select * from app.sync_leave_unavailability(1::smallint, array[${LEAVE_A}::uuid])`,
       ]) {
@@ -545,30 +546,43 @@ describe("the time away of an approved leave is the platform's alone", () => {
     }
   });
 
-  it("the migration's own step takes off the leave of people who do not go on visits", async () => {
-    // The manager's row, as the earlier definer wrote it for every person with a sign-in.
-    const rows = await asMigrator(async (m) => {
-      await m`begin`;
-      try {
-        await m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, leave_request_id, created_by)
-          values (${id(0x0043)}, 1, ${manager.id}, '2098-08-31T18:30:00Z', '2098-09-01T18:30:00Z', 'leave', ${LEAVE_A}, ${manager.id}),
-                 (${id(0x0044)}, 1, ${engineerA.id}, '2098-09-01T18:30:00Z', '2098-09-02T18:30:00Z', 'leave', ${LEAVE_A}, ${manager.id})`;
-        const file = readdirSync(MIGRATIONS).find((f) => f.endsWith('_fu_leave_cancel_rls.sql'));
-        const statement = readFileSync(`${MIGRATIONS}${file ?? ''}`, 'utf8')
-          .split('--> statement-breakpoint')
-          .find((s) =>
-            s.includes(
-              'delete from public.unavailability u\n where u.leave_request_id is not null and not',
-            ),
-          );
-        await m.unsafe(statement ?? '');
-        return await m<{ id: string }[]>`
-          select id::text as id from unavailability where leave_request_id = ${LEAVE_A}`;
-      } finally {
-        await m`rollback`;
-      }
-    });
-    expect(rows.map((r) => r.id)).toEqual([id(0x0044)]);
+  it("the migration's own steps take off leave that is over or of people who go on no visits, and add what is missing", async () => {
+    const file = readdirSync(MIGRATIONS).find((f) => f.endsWith('_fu_leave_cancel_fixes.sql'));
+    const statements = readFileSync(`${MIGRATIONS}${file ?? ''}`, 'utf8').split(
+      '--> statement-breakpoint',
+    );
+    const step = (starts: string) => {
+      const found = statements.find((s) => s.replace(/^\s*(--.*\n)*/, '').startsWith(starts));
+      if (found === undefined) throw new Error(`no step: ${starts}`);
+      return found;
+    };
+    /** What stands of the leave after `steps`, from three rows of it, in a transaction undone. */
+    const after = (...steps: string[]) =>
+      asMigrator(async (m) => {
+        await m`begin`;
+        try {
+          // The manager's row, as the earlier definer wrote it for every person with a sign-in, and
+          // two of the engineer's: one long over, one to come.
+          await m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, leave_request_id, created_by)
+            values (${id(0x0043)}, 1, ${manager.id}, '2098-08-31T18:30:00Z', '2098-09-01T18:30:00Z', 'leave', ${LEAVE_A}, ${manager.id}),
+                   (${id(0x0045)}, 1, ${engineerA.id}, '2021-08-31T18:30:00Z', '2021-09-01T18:30:00Z', 'leave', ${LEAVE_A}, ${manager.id}),
+                   (${id(0x0044)}, 1, ${engineerA.id}, '2098-09-01T18:30:00Z', '2098-09-02T18:30:00Z', 'leave', ${LEAVE_A}, ${manager.id})`;
+          for (const statement of steps) await m.unsafe(statement);
+          return await m<{ id: string; person: string }[]>`
+            select id::text as id, person_id::text as person
+              from unavailability where leave_request_id = ${LEAVE_A}`;
+        } finally {
+          await m`rollback`;
+        }
+      });
+    const remove = step(
+      'delete from public.unavailability u\n where u.leave_request_id is not null\n',
+    );
+    const add = step('insert into public.unavailability\n');
+    expect((await after(remove, add)).map((r) => r.id)).toEqual([id(0x0044)]);
+    // With none of the leave's rows there, the second step writes the engineer's.
+    const none = `delete from public.unavailability where leave_request_id = '${LEAVE_A}'`;
+    expect((await after(none, add)).map((r) => r.person)).toEqual([engineerA.id]);
   });
 
   it("holds the link to the leave's own company, and to time away of kind leave", async () => {

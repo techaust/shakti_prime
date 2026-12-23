@@ -1036,6 +1036,12 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
   'app.drop_attendance_selfie(smallint,uuid,timestamp with time zone)': {
     p_file: () => uuid(matrixId(1, 0xc0)),
   },
+  // A visit on the day of the fixture's approved leave.
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    p_people: () => sql`array[${uuid(PHASE5_RECORDS.otherUser)}]`,
+    p_from: () => sql`'2098-02-02T04:00:00Z'::timestamptz`,
+    p_to: () => sql`'2098-02-02T06:00:00Z'::timestamptz`,
+  },
   'app.expense_claim_cost_entries(uuid)': { p_claim: () => uuid(SWEEP_RECORDS.approvedClaim) },
   'app.expense_reimburse_month(smallint,date)': {
     p_month_end: () => sql`'1990-01-31'::date`,

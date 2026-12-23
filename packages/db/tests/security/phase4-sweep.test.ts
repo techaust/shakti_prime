@@ -1016,10 +1016,18 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
     of: "J5, HR1's approved leave",
+    // A visit on the fixture's day of approved leave.
+    args: () => ({
+      1: sql`array[${uuid(PHASE5_RECORDS.otherUser)}]`,
+      2: sql`'2098-02-02T04:00:00Z'::timestamptz`,
+      3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
+    }),
   },
   'app.person_leave_companies(uuid)': {
     of: "J5, HR1's approved leave",
+    group: 'company ids alone: a visit of one company moves the person’s leave in each',
     control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(PHASE5_RECORDS.otherUser) }),
   },
   'app.visit_only_people(smallint,uuid[])': {
     of: "J5, HR1's approved leave",

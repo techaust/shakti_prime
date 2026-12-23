@@ -768,6 +768,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
       // HR1: whether an Executive who typed a request for leave is the only one who may approve it.
+      // Whether the leave HR is about to cancel stands on the visit schedule, and which companies
+      // hold a person's leave, the worker's only.
+      'app.leave_on_schedule(uuid)',
       'app.leave_sole_approver(uuid)',
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
@@ -798,6 +801,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
+      'app.person_leave_companies(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).

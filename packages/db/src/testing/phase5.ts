@@ -1069,6 +1069,9 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     kind: 'definer',
     pools: BOTH,
     callers: grant('projects.unavailability.process', 'all'),
+    with: { p_person: 'otherUser' },
+    caller:
+      'company ids alone, in every company: the worker then puts each one right as that company’s own',
   },
   'app.sync_leave_unavailability(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
   // Approved leave as time away on J5's schedule, written by the workers principal alone.
