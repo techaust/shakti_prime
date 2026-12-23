@@ -173,4 +173,8 @@ Not run: the security suite (no server code; the slot's Postgres is stopped) and
 
 `fu-phone-signout` waits for the owner's label, because it changes `apps/field/src/test/setup.ts`. It was taken out of the merge line by a revert, so a merge of `main` would take its code out of this branch as well. Build on what the branch holds. Take in `origin/fix/fu-phone-signout` when the lead says so, and `main` after it.
 
+### 24-12-2026, the lead: the way to today's `main`
+
+`origin/fix/fu-phone-signout` holds today's `main` (pull request 472 in it) with the phone's code put back, and waits for the owner's label as pull request 473. Take that branch in now, by one merge commit, never `main` itself before 473 has merged. After the merge check that `apps/field/src/auth/signed-out-work.ts` and the rest of that slice are there, and that your own changes to its files stand.
+
 ## Review
