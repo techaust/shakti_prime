@@ -297,6 +297,10 @@ The team lead's whole list walked in 52 pages of 100: 5,125 rows, 5,125 differen
 - The specs of every screen whose reads or parts this slice changed, with their pictures, one project after another: desktop light 123 passed and 1 flaky, desktop dark 120 passed and 1 failed, phone 121 passed and 1 failed. No picture of a touched screen changed, so none was remade.
   - The flaky one is the picture of the CMC register (1,249 pixels, passed on its second try), which this slice does not touch.
   - The failure in dark and phone is one test, the weight of `/leads` for the tele-caller (58.7 kB against 55 kB). It grows with the leads the earlier projects' journeys gave her (32 after the first project, 73 after the third). With the later runs' leads archived it passes on both.
-- All journeys on desktop light, first half: two fail, `chief-briefing.spec.ts:54` and the picture in `copilot.spec.ts:133`. The Co-pilot table shows the summaries of each of this database's seed runs, where the picture has one run's. The cause of the first is being checked. The second half is running.
+- Every journey on desktop light, in CI's two parts: 251 passed and 3 failed, then 274 passed. The three come from this database's age (five seed runs), and none from this slice's rows, which raise no event and no notice:
+  - `leads.spec.ts:66`, the same weight as above;
+  - `copilot.spec.ts:133`, whose table shows the summaries of every seed run, where the picture has one run's;
+  - `chief-briefing.spec.ts:54`: its notice was written once, by the first seed run, and 34 newer notices of possible duplicates had pushed it off the centre's first page.
+- Not run: every journey on desktop dark and the phone, and any of them on a database made for that project alone, as CI does.
 
 ## Review
