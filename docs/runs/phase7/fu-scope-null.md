@@ -127,4 +127,8 @@ No band of the new form, in these or in the seven cases left out (orders written
 1. **A team lead who works in several companies can no longer merge their own team's customers.** `actions/duplicates.ts` runs a merge, its undo and a lead merge with every company the caller works for, so such a person never carries a team there. They were let through only by this fault; now a row of a team member is refused with "A colleague already looks after this customer". Their own rows still merge, and a team lead of one company is not touched. They mostly do not see such a card either, because the read policies already hide their team's rows under All companies. If they should merge them, the request must carry the caller's team in each company; that is a change to the request's context and to the merge definers, which fu-joined-customers holds.
 2. The chance failure of `search.test.ts` belongs to fu-test-suites: a misspelling that always changes the letters would end it.
 
+### 23-12-2026, the lead's answer
+
+**The early check is the whole slice: it goes to its two reviews.** On question 1: the refusal stands until fu-customers-across, whose point 3.3 runs a merge narrowed to the pair's company; that slice waits for this one. Question 2, the search test's chance failure, goes to the tests slice fu-aged-suites.
+
 ## Review
