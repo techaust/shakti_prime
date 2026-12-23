@@ -1,6 +1,6 @@
 import { SearchSerialsInput, SerialSearchHitDto } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
 
@@ -26,14 +26,22 @@ export function serialTailPattern(q: string): string {
 
 export async function searchSerials(ctx: Ctx, rawInput: unknown): Promise<SerialSearchHitDto[]> {
   const input = parseQueryInput(SearchSerialsInput, rawInput, 'inventory.serial.search');
+  const rows = (await ctx.tx.execute(serialSearchQuery(ctx, input))) as unknown as Record<
+    string,
+    unknown
+  >[];
+  return rows.map((r) => SerialSearchHitDto.parse(r));
+}
+
+/** The query `searchSerials` runs, its columns named as the hit's. Checks the permission. */
+export function serialSearchQuery(ctx: Ctx, input: { q: string; limit: number }): SQL {
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
-  const rows = (await ctx.tx.execute(sql`
+  return sql`
     select s.id, s.entity_id as "entityId", s.serial_no as "serialNo", i.sku,
            i.name as "itemName", s.state
       from serials s join items i on i.id = s.item_id
      where s.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::smallint[])
        and reverse(lower(s.serial_no)) like ${serialTailPattern(input.q)}
      order by lower(s.serial_no) = ${input.q.toLowerCase()} desc, s.serial_no, s.id
-     limit ${input.limit}`)) as unknown as Record<string, unknown>[];
-  return rows.map((r) => SerialSearchHitDto.parse(r));
+     limit ${input.limit}`;
 }
