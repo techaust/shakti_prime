@@ -3,6 +3,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  openPhoneMenu,
   projectName,
   signedInAs,
   snap,
@@ -242,7 +243,7 @@ test.describe('as the Field Engineer, on another project', () => {
 
     // On a phone the menu is drawn only once it is opened.
     if (projectName() === 'phone') {
-      await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
+      await openPhoneMenu(page);
     }
     await expect(page.getByRole('link', { name: 'CMC register' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Projects', exact: true }).first()).toBeAttached();

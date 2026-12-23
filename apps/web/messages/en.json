@@ -769,7 +769,7 @@
     "document_missing": "We could not find this document. It may have been unfiled, or you may not be allowed to see it.",
     "document_already_unfiled": "This document is already unfiled.",
     "document_identity_kind": "This file shows an identity or bank account number, so it can only be filed as an identity proof or bank proof. Ask someone who may file identity papers, such as your project manager.",
-    "document_requirement_taken": "Someone added this requirement to the step just now. Refresh the page and change it there.",
+    "document_requirement_taken": "This step already lists that document, so nothing was changed. Refresh the page, then use Edit beside it.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
     "stock_check_missing": "This month has no stock check yet. Record one first.",
@@ -1032,7 +1032,8 @@
     "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
     "slot_step_required": "Choose the step this visit is for.",
-    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again."
+    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
+    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements."
   },
   "auth": {
     "signIn": {
@@ -1081,10 +1082,7 @@
     },
     "home": {
       "title": "Welcome",
-      "role": "Role: {role}",
-      "companies": "Companies you can see",
-      "allCompanies": "All companies",
-      "signOut": "Sign out"
+      "role": "Role: {role}"
     },
     "changePassword": {
       "title": "Change your password",
@@ -1113,7 +1111,6 @@
     "adminUsers": "Team members",
     "adminActivity": "Activity log",
     "settingsCompanies": "Companies",
-    "design": "Design preview",
     "customers": "Customers",
     "adminIntegrations": "Integration health",
     "catalogue": "Catalogue",
@@ -1182,8 +1179,6 @@
   "shell": {
     "skipToContent": "Skip to main content",
     "mainMenu": "Main menu",
-    "adminHeading": "Admin",
-    "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
@@ -1209,7 +1204,7 @@
       "invite": "Invite a person"
     },
     "companyMenu": "Showing {company}. Choose a company",
-    "profileMenu": "Your account",
+    "profileMenu": "Your account:",
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",
@@ -1237,7 +1232,101 @@
     "helpForScreen": "Help for this screen",
     "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
     "partRetry": "Try again",
-    "partClose": "Close"
+    "partClose": "Close",
+    "menu": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "pricesAndItems": "Prices and items",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "returnsAndLeftovers": "Returns and leftovers",
+      "stockCounts": "Stock counts",
+      "warrantyClaims": "Warranty claims",
+      "purchaseOrders": "Purchase orders",
+      "vendors": "Vendors",
+      "projects": "Projects",
+      "visitSchedule": "Visit schedule",
+      "papersAndApprovals": "Papers and approvals",
+      "paymentsDue": "Payments due",
+      "dealerCredit": "Dealer credit",
+      "expenseClaims": "Expense claims",
+      "tallyWork": "Tally work",
+      "jobCosts": "Job costs",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave to decide",
+      "staff": "Staff",
+      "incentives": "Incentives",
+      "salarySheets": "Salary sheets",
+      "ask": "Ask",
+      "files": "Files",
+      "playbook": "Playbook",
+      "reports": "Reports",
+      "settings": "Settings",
+      "myWork": "My work"
+    },
+    "menuAreas": {
+      "sales": "Sales",
+      "stock": "Stock",
+      "buying": "Buying",
+      "projects": "Projects",
+      "money": "Money",
+      "people": "People",
+      "knowledge": "Knowledge"
+    },
+    "allWork": "All work",
+    "phoneBarLabel": "Main screens",
+    "phoneBar": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "purchaseOrders": "Buying",
+      "projects": "Projects",
+      "visitSchedule": "Visits",
+      "papersAndApprovals": "Papers",
+      "paymentsDue": "Payments",
+      "expenseClaims": "Claims",
+      "tallyWork": "Tally",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave",
+      "staff": "Staff",
+      "menu": "Menu"
+    },
+    "pageTabs": "Pages of {name}",
+    "talk": "Talk to Shakti",
+    "moreFailed": "The list of actions didn't open. Check your connection and try again.",
+    "person": {
+      "companies": "{role}, {count, plural, one {# company} other {# companies}}",
+      "company": "{role}, {company}",
+      "takingLeads": "Taking new leads",
+      "taking": "On. New leads can come to you.",
+      "notTaking": "Off. No new leads come to you.",
+      "leadsLoading": "Checking if you take new leads",
+      "leadsFailed": "We couldn't check. Press to try again.",
+      "password": "Password and devices",
+      "contrastHint": "For a phone in the sun."
+    },
+    "filters": {
+      "clear": "Clear them",
+      "tooShort": "Type {least} letters or more to search."
+    },
+    "companies": "Companies you can see",
+    "signOut": "Sign out",
+    "allCompanies": "All companies"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -1252,7 +1341,6 @@
       "adminUsers": "Invite staff, change their roles and sign them out.",
       "adminActivity": "See who changed what, and when.",
       "settingsCompanies": "Change each company's details, logo and letterhead.",
-      "design": "See every colour, text size and control in both themes.",
       "customers": "See a customer's contacts, sites, leads, tasks and history on one page.",
       "adminIntegrations": "See updates waiting to go out, send held-back ones again, and time delivery.",
       "catalogue": "See every item and kit the group sells, with their specifications.",
@@ -1531,7 +1619,7 @@
     },
     "signInAttempts": {
       "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: open \"Your account\" at the top right of any screen and choose \"Change password\".\n\nShakti Prime"
+      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: press your name at the foot of the menu on any screen and choose \"Password and devices\".\n\nShakti Prime"
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
@@ -1580,11 +1668,11 @@
     "hr_admin": "HR Admin"
   },
   "theme": {
-    "label": "Appearance",
-    "system": "Same as device",
+    "label": "Light or dark",
+    "system": "As the device",
     "light": "Light",
     "dark": "Dark",
-    "highContrast": "Higher contrast",
+    "highContrast": "Stronger contrast",
     "highContrastHint": "Sharper text and stronger outlines, easier to read on a phone in sunlight. Kept on your profile, so it follows you to every device."
   },
   "design": {
@@ -2052,6 +2140,17 @@
         "ramdev": "Shri Ramdev Ji Ki Dhani",
         "ramdevAsks": "Wants to change the visit",
         "ramdevReply": "We can come on Friday morning in place of Thursday."
+      },
+      "filters": "Search and filters of a list",
+      "filter": {
+        "label": "Find orders",
+        "search": "Find an order",
+        "company": "Company",
+        "allCompanies": "All companies",
+        "supreme": "Shakti Supreme",
+        "agro": "Agro Solar Hub",
+        "waiting": "Waiting for payment",
+        "mine": "My orders"
       }
     },
     "controls": {
@@ -6445,7 +6544,7 @@
   "taxSettings": {
     "title": "Tax rates",
     "intro": "GST rates by HSN code or item, and the goods and services split of composite supplies. Quotes keep the rate they were made with.",
-    "groupNote": "These rates apply to every company in the group. To change them, choose All companies at the top of the screen first.",
+    "groupNote": "These rates apply to every company in the group. To change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
     "ratesHeading": "GST rates",
     "ratesCaption": "GST rates with the dates they apply",
     "ratesEmpty": "No GST rates yet. Accounts adds each rate with the notification it comes from.",
@@ -6516,7 +6615,8 @@
       "dateWrong": "Enter the date as DD-MM-YYYY.",
       "submit": "Save split",
       "done": "The composite supply split is saved."
-    }
+    },
+    "groupAsk": "These rates apply to every company in the group. Someone in Accounts or an Executive can change them, if they work in every company. Ask one of them when a rate needs to change."
   },
   "adminRoles": {
     "title": "Roles",
@@ -6902,7 +7002,8 @@
     "dateHelper": "As DD-MM-YYYY.",
     "dateInvalid": "Enter a real date as DD-MM-YYYY.",
     "addCommissionRule": "Add commission rule",
-    "commissionSaved": "The commission rule is saved."
+    "commissionSaved": "The commission rule is saved.",
+    "nothingToSave": "Nothing has changed, so there is nothing to save."
   },
   "sizing": {
     "title": "Sizing",
@@ -7599,7 +7700,7 @@
       "title": "Agents",
       "intro": "Choose how far each agent may go on its own and how much it may spend a day, and stop any agent at once.",
       "levelGroup": "These settings apply to every company. Choose a company at the top to set one company apart.",
-      "levelCompany": "These settings apply to {company} only. Choose All companies at the top to change them for the whole group.",
+      "levelCompany": "These settings apply to {company} only. A person who works in every company changes them for the whole group, after choosing All companies at the top.",
       "notConnected": "The AI service is not connected yet, so agents make no calls. These settings apply once it is.",
       "allHeading": "All agents",
       "allRunning": "All agents may run.",
@@ -7985,7 +8086,8 @@
       "empty": "No runs match in the last 30 days.",
       "older": "Older runs",
       "newest": "Newest runs",
-      "readOnly": "Read only"
+      "readOnly": "Read only",
+      "companyFilter": "Company"
     },
     "trace": {
       "title": "What the agent read and wrote",
@@ -9138,7 +9240,12 @@
     "keySiteHelper": "Its leads go to that website's line of business, and its consent box is recorded as set there.",
     "noSite": "No website: the form must name the line of business",
     "forSite": "For {name}",
-    "siteGone": "a website no longer connected"
+    "siteGone": "a website no longer connected",
+    "disconnectTitle": "Disconnect {name}?",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside on Integration health until the form is connected again. Leads already here stay.",
+    "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
+    "turnOffTitle": "Turn off {label}?",
+    "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one."
   },
   "qualification": {
     "heading": "Lead details",
@@ -9297,7 +9404,8 @@
       "blanksNone": "None",
       "changeBack": "Go back to the form",
       "changeIt": "Change it"
-    }
+    },
+    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save."
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",
@@ -12525,7 +12633,15 @@
       "reasonHelper": "Say which backup was restored and its date. It is kept in the activity log.",
       "submit": "Read from the start",
       "done": "{tally} is being read again from the start. Its records arrive over the next few minutes."
-    }
+    },
+    "groupNote": "The connector serves every company in the group. To set one up, change its keys, turn it off or publish a version, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+    "groupAsk": "The connector serves every company in the group. Ask an Executive who works in every company to set one up, change its keys, turn it off or publish a version.",
+    "retireTitle": "Turn the old key off?",
+    "retireBody": "After this only the new key, which ends with {nextKeyHint}, works. If {name} still uses the old one, which ends with {keyHint}, its records stop coming in until the new key is typed into its setup. A key that is turned off cannot be turned on again.",
+    "revokeTitle": "Turn off {name}?",
+    "revokeBody": "Its keys stop working and no more Tally records come in through it. It cannot be turned on again: you would set up a new connector and type its key in on the office computer. Records already here stay.",
+    "unlinkTitle": "Unlink {tally}?",
+    "unlinkBody": "Its records stop coming in to {company}. Records already here stay, and you can link it again later."
   },
   "tallyChecks": {
     "title": "Tally checks",
@@ -12749,7 +12865,9 @@
       "mandatoryCheck": "Must be filed before the step is completed",
       "activeCheck": "In use",
       "submitRequirement": "Save requirement",
-      "savedToast": "Requirement saved."
+      "savedToast": "Requirement saved.",
+      "requirementHelper": "Only documents this step does not list yet. To change one it lists, use Edit beside it.",
+      "stepListsAll": "This step already lists every document. Use Edit beside one to change it."
     },
     "intakeState": {
       "pending": "Received",
@@ -13587,13 +13705,6 @@
       "copyHelp": "To be paid for these spends, copy them to a new claim. The receipts come with them, so you can put right what was wrong and send it again.",
       "copiedHelp": "These spends are already on your claim of {total}, started on {day}, so they can't be copied again. The same bill can't be claimed twice.",
       "open": "Open that claim"
-    },
-    "leaveDialog": {
-      "title": "Leave without saving?",
-      "intro": "What you changed on this claim since it was last saved will be lost. To keep it, go back to the claim and choose Save for later.",
-      "submit": "Leave",
-      "keep": "Keep editing",
-      "close": "Close"
     }
   },
   "checklists": {
@@ -14329,8 +14440,8 @@
       "open": "Open",
       "closed": "Closed",
       "back": "All incidents",
-      "tellBoard": "Board told",
-      "tellPeople": "People told",
+      "tellBoard": "Mark the Board as told",
+      "tellPeople": "Mark people as told",
       "addStep": "Add step",
       "close": "Close incident",
       "pageTitle": "Privacy incident",
@@ -14966,5 +15077,113 @@
       "documents": "In the project's documents: {names}."
     },
     "next": "Record what you can first, or go on without it."
+  },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "body": "What you changed here is not saved yet. If you leave now, it is lost.",
+    "keep": "Keep editing",
+    "leave": "Leave"
+  },
+  "listWait": {
+    "loading": "Loading the list",
+    "notLoaded": "The list is not shown because it did not load.",
+    "tryAgain": "Try again"
+  },
+  "settingsList": {
+    "title": "Settings",
+    "groups": {
+      "company": "Company",
+      "sales": "Sales",
+      "projects": "Projects",
+      "people": "People",
+      "safety": "Safety",
+      "connections": "Connections"
+    },
+    "lines": {
+      "companies": {
+        "name": "Companies",
+        "about": "Each company's details, logo, letterhead and bank account"
+      },
+      "pricesAndTax": {
+        "name": "Prices and tax",
+        "about": "GST rates and the split for solar"
+      },
+      "messageTemplates": {
+        "name": "Message templates",
+        "about": "What customers get on WhatsApp, and when"
+      },
+      "paymentTerms": {
+        "name": "Payment terms",
+        "about": "The parts an order is paid in"
+      },
+      "lenders": {
+        "name": "Lenders",
+        "about": "Banks and finance companies for customers' loans"
+      },
+      "pipelinesAndStages": {
+        "name": "Pipelines and stages",
+        "about": "The stages a lead goes through, call results and lead scores"
+      },
+      "leadSources": {
+        "name": "Lead sources",
+        "about": "Lead forms and websites that send leads here"
+      },
+      "projectSteps": {
+        "name": "Project steps",
+        "about": "The steps of a new project"
+      },
+      "checklists": {
+        "name": "Checklists",
+        "about": "What is checked at each step"
+      },
+      "papersToCollect": {
+        "name": "Papers to collect",
+        "about": "What a step cannot finish without"
+      },
+      "teamMembers": {
+        "name": "Team members",
+        "about": "Who can sign in, and in which company"
+      },
+      "roles": {
+        "name": "Roles",
+        "about": "What each role can see and do"
+      },
+      "shiftsLeaveAndHolidays": {
+        "name": "Shifts, leave and holidays",
+        "about": "Working hours, kinds of leave and days off"
+      },
+      "offices": {
+        "name": "Offices",
+        "about": "Where people check in"
+      },
+      "incentiveRules": {
+        "name": "Incentive rules",
+        "about": "What each role earns against its target"
+      },
+      "privacyCases": {
+        "name": "Privacy cases",
+        "about": "What customers ask about their own records"
+      },
+      "activityLog": {
+        "name": "Activity log",
+        "about": "Who changed what, and when"
+      },
+      "isEverythingWorking": {
+        "name": "Is everything working?",
+        "about": "WhatsApp, calls, lead forms and Tally"
+      },
+      "tally": {
+        "name": "Tally",
+        "about": "The office computers that read Tally"
+      },
+      "bringInAFile": {
+        "name": "Bring in a file",
+        "about": "Leads, customers, vendors, items and stock from a file"
+      },
+      "assistants": {
+        "name": "Assistants",
+        "about": "What each assistant may do, and its cost"
+      }
+    }
   }
 }
