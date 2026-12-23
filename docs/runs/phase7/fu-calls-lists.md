@@ -235,3 +235,23 @@ That comparison ran without seeding again, and four other cases failed in it. Al
 **For the prep:** this branch holds `main` at `e5d2ea37d`.
 
 ## Review
+
+**In progress, no verdict yet.** Reviewed code: `eebb2f48d` (only this file changed after it).
+
+**Confirmed so far**
+
+| Rank | Where | What is wrong | Evidence | Fix |
+|---|---|---|---|---|
+| Low | `apps/web/messages/en.json:5374`, `:5379` (`rolledBackIntro`, `rollbackDialog`, leads) | The question, the message after it and the page say the leads "were taken back", with no exception, while a lead in use stays. The table under them says so ("Kept, because it is in use"), so the page disagrees with itself. | Three leads added in the browser, one worked on, then undone: "The leads from this file were taken back" above "Added, then taken back 2" and "Kept, because it is in use 1", on a computer and a phone. | Say "except any in use since", as the customers' and the serials' words do. |
+| Low | `apps/web/messages/en.json:5379` (`rollbackDialog`, items) | The question says "You can't reverse this", while the same file sent again puts the items back in sale. | Undone, sent again and undone again in the browser; the second file added both items back. | Say that the same file sent again puts them back. |
+
+**Suspected, being proved:** a vendor a person archived before the undo, which nothing refers to, looks to be deleted by `app.import_vendors_undo()` (`0449`, line 50), so the file sent again would add it back; two people who add at once (the builder's follow-up 1).
+
+**Sound so far**
+- Items by data, through the import worker, five items over three rounds of add and undo: what a person took out of sale before, between and after the undo stayed out; the item in a kit stayed in sale and was counted as kept; the rest came back and went out again.
+- Names: 181,390 random strings in some 23 scripts give the same key in the code and in the database; 200,000 plain Roman names keep the key they had.
+- Browser, by scripts of the review's own, on a computer and a phone, with a slow line and none: Calling, Converting and the Co-pilot saved nothing on either lead while one was on its way, and two unsaved calls were each named and each saved once.
+
+**Run so far:** migrate, seed and build passed; the journeys calling, converting, copilot, imports, messages, click-to-dial in desktop-dark, 35 passed and 2 skipped, pictures not compared; `ocr-trace` in desktop-light, 2 passed.
+
+**Still to do:** vendors by data, the new command's refusals, two people at once, Messages with more than fifty chats, a file of 10,000 rows.
