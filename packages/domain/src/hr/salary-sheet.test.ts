@@ -48,6 +48,7 @@ function event(type: AttendanceEventType, at: Date): DayCheckIn {
     occurredAt: at,
     needsReview: false,
     withinGeofence: true,
+    noPlace: false,
     review: null,
   };
 }

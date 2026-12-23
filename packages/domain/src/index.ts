@@ -589,9 +589,10 @@ export {
   createSignInGuard,
   lockoutDelaySeconds,
   LOCKOUT_FREE_ATTEMPTS,
+  SIGN_IN_ACCOUNT_CAP,
   SIGN_IN_NOTICE_EVERY,
 } from './auth/lockout';
-export type { Lockout, SignInGuard } from './auth/lockout';
+export type { Lockout, LockoutPlace, SignInGuard, SignInPlace } from './auth/lockout';
 export { greaterNumber, memoryKeyValue } from './ports/key-value';
 export type { KeyValue } from './ports/key-value';
 export { consoleMailer, memoryMailer, recipientOnlyMailer } from './ports/mailer';

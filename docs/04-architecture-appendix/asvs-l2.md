@@ -3,7 +3,7 @@
 > **Summary.** Walked on 30-11-2026 over `main` at `4534c16e` (migrations through 0291), by the code and a local database only; no hosted environment was probed.
 > - **Scope:** every route under `apps/web/src/app/api` and the one route under `(bos)`, every server action in `apps/web/src/actions`, the 295 registered commands and the queries of `packages/domain`, the workers, the proxy, the auth module, the field app's API (`/api/v1/auth/mobile/*`, `/api/v1/sync/*`), the Tally connector's routes (`/api/v1/connector/tally/*`) and the voice agent (`apps/voice-agent`).
 > - **Result:** no high finding. Five medium and twelve low findings, each with its fix, are in the run file's Report ([sr1-security-review](../runs/phase7/sr1-security-review.md)); this page names them as `SR1-M<n>` and `SR1-L<n>` beside the requirements they fail.
-> - **Fixed since:** SR1 part two ([sr1-hardening](../runs/phase7/sr1-hardening.md)) fixes SR1-M2, SR1-L1, SR1-L3, SR1-L8 and SR1-L12, and SR1-L9 on the routes it names; the rows of those requirements cite the fixes.
+> - **Fixed since:** SR1 part two ([sr1-hardening](../runs/phase7/sr1-hardening.md)) fixes SR1-M2, SR1-L1, SR1-L3, SR1-L8 and SR1-L12, and SR1-L9 on the routes it names; [sr1-sessions-lockout](../runs/phase7/sr1-sessions-lockout.md) fixes SR1-M1, SR1-M3, the reused code's mail and SR1-L9 on the other JSON routes; the rows of those requirements cite the fixes.
 > - **Not reviewed here:** the slices of the integration queue, listed under [After the queue](#after-the-queue), which part two walks.
 
 **Contents:** [How it was walked](#how-it-was-walked) · [V1](#v1-architecture-design-and-threat-modelling) · [V2](#v2-authentication) · [V3](#v3-session-management) · [V4](#v4-access-control) · [V5](#v5-validation-sanitization-and-encoding) · [V6](#v6-stored-cryptography) · [V7](#v7-error-handling-and-logging) · [V8](#v8-data-protection) · [V9](#v9-communication) · [V10](#v10-malicious-code) · [V11](#v11-business-logic) · [V12](#v12-files-and-resources) · [V13](#v13-api-and-web-service) · [V14](#v14-configuration) · [SECURITY §9 and §11](#security-9-and-11-the-deferred-items) · [Scans](#dependency-and-secret-scans) · [After the queue](#after-the-queue)
@@ -72,7 +72,7 @@
 | 2.1.10 | No periodic rotation | met | none is asked |
 | 2.1.11 | Paste and password managers allowed | met | `autoComplete="new-password"` and `current-password`, no paste block |
 | 2.1.12 | The typed password can be shown | met | SR1 part two (SR1-L3): the Show password toggle of `PasswordInput` on every password box (sign-in, set-password, change password, the sign-out dialog; `apps/web/e2e/sign-ins.spec.ts`) |
-| 2.2.1 | Anti-automation; at most 100 failures an hour on one account | not met | SR1-M3: the web sign-in locks an account per address only; the account-wide count only emails the owner (`docs/07-security.md` §2) |
+| 2.2.1 | Anti-automation; at most 100 failures an hour on one account | met | SR1-M3: besides the per-address lock, `SIGN_IN_ACCOUNT_CAP` (`packages/domain/src/auth/lockout.ts`) refuses an account after 50 failures in the hour from its first try, on the website and the field app, before the password is checked and however the tries arrive (each takes its place first) (`lockout.test.ts`, `apps/web/tests/auth.test.ts`, `mobile-auth.test.ts`) |
 | 2.2.2 | Weak authenticators only as a second step | met | email carries only set-password links; the second factor is an authenticator app |
 | 2.2.3 | Notices after changes to authentication details | met | SR1 part two (SR1-M2): a mail after a password is changed or reset, an authenticator app is set up or new backup codes are made, sent once the change is stored (`notifyAccountChange()`, `apps/web/src/auth/create-auth.ts`; `mail.*` in `apps/web/messages/en.json`; `apps/web/tests/auth.test.ts`) |
 | 2.3.1 | First secrets random, at least 6 characters, expiring | met | invitation links stored hashed, 24 hours (`create-auth.ts:42`) |
@@ -98,7 +98,7 @@
 | 2.8.2 | Their keys protected | met | the TOTP secrets stored encrypted (`docs/07-security.md` §10) |
 | 2.8.3 | Approved algorithms | met | RFC 6238 through Better Auth's `twoFactor` plugin |
 | 2.8.4 | A code used once | met | `refuseReusedCode` (`create-auth.ts:285`) |
-| 2.8.5 | A reused code logged and the holder told | not met | refused and audited, but the person is not told (SR1-M2); the mail is a follow-up of SR1 part two |
+| 2.8.5 | A reused code logged and the holder told | met | a reused code is refused as a wrong one, audited `auth.two_factor.verify` `CODE_REUSED`, and mailed to its owner when its first use verified, at most once an hour (`refuseReusedCode` in `apps/web/src/auth/create-auth.ts`, `mail.authenticatorCodeReused`; `apps/web/tests/auth.test.ts`, `mobile-auth.test.ts`) |
 | 2.8.6 | A lost generator can be revoked | met | the Executive's reset removes the app and signs the person out everywhere |
 | 2.9.1 to 2.9.3 | Cryptographic authenticators | n/a | none are used |
 | 2.10.1 | Service secrets not unchanging | met | each role's password is rotated by the procedure of `docs/runbooks/deploy.md` §5, every 6 months (`docs/07-security.md` §10) |
@@ -115,7 +115,7 @@
 | 3.2.3 | Tokens kept in protected cookies | met | `create-auth.ts:512` to `:523` |
 | 3.2.4 | Approved algorithms for tokens | met | ES256 for the field app and Realtime; HMAC-SHA256 for the refresh family |
 | 3.3.1 | Sign-out and expiry end the session | met | `refuseRevokedSession` on every auth route (`create-auth.ts:241`); `apps/web/tests/auth.test.ts` |
-| 3.3.2 | Re-authentication after 12 hours, or 30 minutes idle | not met | SR1-M1: idle 12 hours, absolute 7 days (`enums.ts:34`, `:35`); the field app's refresh lasts 30 days |
+| 3.3.2 | Re-authentication after 12 hours, or 30 minutes idle | met | SR1-M1: a website session ends 12 hours after its sign-in (`SESSION_ABSOLUTE_SECONDS`), a changed password included, idle 12 hours; a field app phone of a person with an authenticator app asks for the code again 12 hours after the last (`SECOND_FACTOR_AGAIN_SECONDS`, `mobile_devices.second_factor_at`); a phone of a person with no app keeps its 30-day refresh, which the code cannot strengthen (`apps/web/tests/auth.test.ts`, `mobile-auth.test.ts`) |
 | 3.3.3 | Other sessions can be ended on a password change | met | `revokeOtherSessions` (`apps/web/src/auth/session-principal.ts:162`) |
 | 3.3.4 | People can see and end their own sessions | met | SR1 part two (SR1-L1): Settings › Profile, "Where you are signed in", lists the person's browsers and field app phones and signs one out after the current password, audited (`apps/web/src/components/profile/sign-ins-panel.tsx`, `apps/web/src/actions/sign-ins.ts`, the commands `profile.session.end` and `profile.phone.sign_out`; `apps/web/e2e/sign-ins.spec.ts`) |
 | 3.4.1 | `Secure` | met | `create-auth.ts:518` |
@@ -281,11 +281,11 @@
 | 13.1.1 | One set of encodings and parsers | met | UTF-8 JSON with Zod |
 | 13.1.3 | No secrets in API addresses | not met | SR1-L2 |
 | 13.1.4 | Authorisation at the route and the resource | met | each route checks its caller (session, bearer, signature or HMAC), then row security |
-| 13.1.5 | Unexpected content types refused | partly met | SR1 part two (SR1-L9): `refuseNonJson()` (`apps/web/src/request-body.ts`) answers 415 on `/api/v1/auth/mobile/*`, `/api/v1/sync/push` and `/api/v1/ingest/leads`; `/files/presign`, `/files/{id}/complete`, `/ask`, `/voice/*`, `/realtime/token`, `/connector/tally/*`, `/admin/integrations/replay` and F4's `/attendance/check-in` and `/expenses` are a follow-up |
+| 13.1.5 | Unexpected content types refused | met | `refuseNonJson()` (`apps/web/src/request-body.ts`) answers 415 on every route that takes a JSON body, each with its case in its suite; `apps/web/src/json-routes.test.ts` fails a new body-taking route until it is listed as JSON or exempt with its reason (the vendors' webhooks, the QStash workers, the local upload) |
 | 13.2.1 | Only valid HTTP methods enabled | met | each route exports only its methods |
 | 13.2.2 | JSON schema validation | met | Zod contracts for every body |
 | 13.2.3 | CSRF protection on cookie routes | met | as 4.2.2 |
-| 13.2.5 | The incoming content type checked | partly met | as 13.1.5: checked before the body is read on the routes SR1-L9 named (`apps/web/tests/mobile-auth.test.ts`, `sync.test.ts`, `lead-ingest.test.ts`), the other JSON routes a follow-up |
+| 13.2.5 | The incoming content type checked | met | as 13.1.5: checked before the body is read on every JSON route (`apps/web/src/json-routes.test.ts` names each route's suite and its 415 case) |
 | 13.2.6 | Messages protected in transit | met | the connector's HMAC, the providers' and QStash's signatures |
 | 13.3.1 | XML schema validation | n/a | no XML or SOAP service |
 | 13.3.2 | WS-Security | n/a | no SOAP service |
