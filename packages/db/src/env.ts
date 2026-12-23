@@ -3,7 +3,9 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Load the repo-root .env for local scripts and tests. Hosted environments set real variables.
-const rootEnv = resolve(process.cwd(), '../../.env');
+// The comment keeps a build from packing the file with the server: next.config.ts leaves it out of
+// the routes, and that setting does not reach the server's start (`instrumentation`).
+const rootEnv = resolve(/* turbopackIgnore: true */ process.cwd(), '../../.env');
 if (existsSync(rootEnv)) config({ path: rootEnv, quiet: true });
 else if (existsSync(resolve(process.cwd(), '.env'))) config({ quiet: true });
 
