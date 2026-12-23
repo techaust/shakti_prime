@@ -283,6 +283,24 @@ Skills loaded: `add-command` (its checklist, read from the file).
 
 ## Review
 
-### 23-12-2026, seat 17 (lane 518), the second review (the tests): in progress
+### 23-12-2026, seat 17 (lane 518), the second review (the tests): findings so far
 
-First results; the full table follows with the last runs. The clean db suite passes (110 files, 3,564 cases). One finding so far, confirmed: 18 Phase 5 definers lost their role check in one run and all 352 cases of the three sweeps still passed, because a definer whose control answers nothing may also answer nothing to those it should refuse.
+Reviewed at `56eb032b1`. The review is not finished; "Still to run" lists what is left.
+
+| # | Severity | Where | What is wrong | Failure scenario | Fix |
+|---|---|---|---|---|---|
+| 1 | High, *confirmed* | `packages/db/tests/security/phase5-isolation.test.ts`, `refusedOrNothing()` and the control case | A definer whose control answers nothing passes, and an answer of nothing also counts as a refusal. For 29 of the 100 Phase 5 definers the two look the same, so the sweep cannot see their check go. `app.expense_claim_cost_entries()` has the same hole by another way: its refusal for the claim's state is also `42501`. The brief asks that every changed case fails when its rule is broken | I took the role check out of 18 of them at once (the sign-in check left in): all 352 cases of the three sweeps passed. The other db suites catch 13 of the 18. Nothing in the db suite notices for `attach_proforma_pdf`, `attendance_selfies_due`, `drop_attendance_selfie`, `recon_commission` and `recon_milestones_fall_due`. No definer is open today: on the slice's code each refuses aloud | Where the control answers nothing, count only `42501` as the refusal, and for `expense_claim_cost_entries` do not count the refusal `PAST_GUARD` names in the role cases. On the clean database every such call already gives `42501`, but for `app.tally_require_admin()` in the company 2 case, whose answer is always empty |
+| 2 | Medium, *confirmed*, older than the slice | `packages/db/tests/security/phase4-sweep.test.ts`, the control case | The control accepts any answer, also of nothing: 38 of its 74 definers answer nothing, and nothing requires them to refuse aloud | With `app.has_perm()` always true, 42 of 73 definers show no failure in the refusal cases; some of those hold another check | A follow-up: the rule of finding 1 there too |
+| 3 | Low, *plausible* | `phase5-isolation.test.ts`, the company 2 case | It asks as Accounts, an Executive and the connector, never as the workers, so the company line of the definers only the platform calls is not reached | With `app.entity_ids()` always every company, 13 platform definers still refuse on the permission, so the case says nothing of their company line | A follow-up: add the workers in company 2 |
+
+**Broken once, and seen to fail** (each restored; the functions, policies, grants and roles compared equal to the slice's afterwards):
+- The five Tally definers without the group check: their five cases, the company 2 case and the release case in `tally-releases.test.ts`.
+- The `feature_flags` policies as they were: its case.
+- `readonly_reporter` given a policy on `proformas`, a grant on `tally_vouchers` and `app.recon_waiting()`: both signed-in cases and both catalogue cases. Given `app.target_actuals()`: the `targets.test.ts` case.
+- `expected_qty` granted to `app_user`: both of its cases. `app.stock_count_review()` raising `22023`: the control, every principal's case and the holder case.
+
+**Checked:** the db suite on the slice's code, 110 files and 3,564 passed, as reported.
+
+**Still to run:** India's day on both sides of 18:30 UTC, the stock fixture's leftovers, the commands' own refusals, points 5 and 6 under load, the case names before and after, and the domain and web suites.
+
+**Journeys not run:** `tally.spec.ts`, `tally-releases.spec.ts` and `tally-read-again.spec.ts` use the changed commands. By reading, their Executive holds all four companies and picks none, so acts for the whole group.
