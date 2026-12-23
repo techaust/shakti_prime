@@ -461,12 +461,12 @@ const instant = (v: unknown): string | null =>
  * The person's own visits, booked or done: their engineer's or their crew's, from the end of the
  * visit at most `finishedProjectDays` back to its start at most `visitDaysAhead` ahead. A
  * colleague's visit to a project they share never reaches the phone, which shows every visit it
- * holds as the person's own; `schedule_slots_read` would let them read it. A proposed visit is not a booking (PRJ-04) and
- * a cancelled one is gone, so neither reaches the phone. A visit joins the set when it is
- * confirmed or comes within the days ahead, whichever is later (its `since`); one leaving it makes
- * the next round a full one, as a finished project does. The person on it marks it done
- * (`projects.slot.done`, rule `state`). The person's own visits are found first, by their indexes
- * (engineer, crew), so the policy's `own` predicate runs for those rows only.
+ * holds as the person's own; `schedule_slots_read` would let them read it. A proposed visit is
+ * not a booking (PRJ-04) and a cancelled one is gone, so neither reaches the phone. A visit joins
+ * the set when it is confirmed or comes within the days ahead, whichever is later (its `since`);
+ * one leaving it makes the next round a full one, as a finished project does. The person on it
+ * marks it done (`projects.slot.done`, rule `state`). The person's own visits are found first, by
+ * their indexes (engineer, crew), so the policy's `own` predicate runs for those rows only.
  */
 const scheduleSlots: SyncCollectionSpec = {
   collection: 'schedule_slots',
