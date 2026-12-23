@@ -59,6 +59,7 @@ import {
   VOICE_SESSION_MODE_VALUES,
   WHATSAPP_HANDOFF_REASONS,
   WHATSAPP_MESSAGE_KINDS,
+  CLICK_TO_DIAL_FLAG,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_PURPOSES,
   WHATSAPP_MILESTONES,
@@ -584,6 +585,8 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
         return oneOf(WHATSAPP_HANDOFF_REASONS, value)
           ? t(`values.whatsappHandoffReason.${value}`)
           : wordsOf(value);
+      case 'feature':
+        return value === CLICK_TO_DIAL_FLAG ? t('values.feature.clickToDial') : wordsOf(value);
       case 'whatsappTemplateCategory':
         return oneOf(WHATSAPP_TEMPLATE_CATEGORIES, value)
           ? t(`values.whatsappTemplateCategory.${value}`)

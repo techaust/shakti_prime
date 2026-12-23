@@ -105,7 +105,9 @@ import type {
   WhatsAppMessageDirection,
   WhatsAppMessageKind,
   WhatsAppMessageStatus,
+  WhatsAppTemplateButton,
   WhatsAppTemplateCategory,
+  WhatsAppTemplateHeader,
   WhatsAppMilestone,
   WhatsAppTemplatePurpose,
   WhatsAppTemplateStatus,
@@ -379,6 +381,9 @@ export const WHATSAPP_MESSAGE_KINDS = [
   'system',
 ] as const satisfies readonly WhatsAppMessageKind[];
 
+/** The flag that turns calling from the screen on or off (`admin.flag.set`). */
+export const CLICK_TO_DIAL_FLAG = 'calls.click_to_dial';
+
 export const WHATSAPP_MESSAGE_STATUSES = [
   'queued',
   'sent',
@@ -401,6 +406,17 @@ export const WHATSAPP_TEMPLATE_STATUSES = [
   'paused',
   'disabled',
 ] as const satisfies readonly WhatsAppTemplateStatus[];
+
+export const WHATSAPP_TEMPLATE_HEADERS = [
+  'none',
+  'document',
+  'image',
+] as const satisfies readonly WhatsAppTemplateHeader[];
+
+export const WHATSAPP_BUTTON_KINDS = [
+  'quick_reply',
+  'url',
+] as const satisfies readonly WhatsAppTemplateButton['kind'][];
 
 export const WHATSAPP_TEMPLATE_PURPOSES = [
   'welcome',
@@ -1138,6 +1154,7 @@ export const FILE_SANITISING = [
   'sheet_checked',
   'document_checked',
   'audio_checked',
+  'recording_checked',
 ] as const satisfies readonly FileSanitising[];
 
 /** `PLAYBOOK_DIRECTIVE_TYPES` (`@shakti/contracts`). */

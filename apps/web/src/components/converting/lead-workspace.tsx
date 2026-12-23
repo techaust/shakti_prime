@@ -13,7 +13,7 @@ import { QUOTE_STATE_TONE } from '../../screens/quotes';
 import { nextTab } from '../../screens/sizing';
 import { panelsFor, sizingKindFor } from '../../screens/converting';
 import { CallBar } from '../calling/call-bar';
-import { CallPlan } from '../calling/call-plan';
+import { CallPlan, usePlanAllowed } from '../calling/call-plan';
 import { DialNumber, Outcomes, Panel } from '../calling/calling-parts';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
@@ -119,9 +119,12 @@ function Summary({ lead, facts }: { lead: CallLeadDto; facts: ConvertingLeadDto 
 function CallsPanel({
   lead,
   calling,
+  onPlan,
 }: {
   lead: CallLeadDto;
   calling: ReturnType<typeof useCallLogging>;
+  /** Told whether the calling rules allow the call, which the call bar above the tabs says. */
+  onPlan: (lead: string, allowed: boolean) => void;
 }) {
   const t = useTranslations('calling');
   const { dial, save, picked } = calling;
@@ -135,7 +138,7 @@ function CallsPanel({
         pending={dial.pending}
         onShow={calling.showNumber}
       />
-      <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} />
+      <CallPlan entityId={lead.entityId} opportunityId={lead.opportunityId} onPlan={onPlan} />
       <Outcomes
         lead={lead}
         pending={save.pending || calling.leaving}
@@ -225,6 +228,7 @@ export function LeadWorkspace({
   const calls = useTranslations('calling');
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [allowed, onPlan] = usePlanAllowed(lead.opportunityId);
   const panels = panelsFor(facts);
   const active = panels.includes(panel) ? panel : 'calls';
 
@@ -238,7 +242,7 @@ export function LeadWorkspace({
   }
 
   const body: Record<ConvertingPanel, ReactNode> = {
-    calls: <CallsPanel lead={lead} calling={calling} />,
+    calls: <CallsPanel lead={lead} calling={calling} onPlan={onPlan} />,
     sizing: (
       <div className="flex flex-col gap-6">
         <QualificationCard
@@ -301,6 +305,7 @@ export function LeadWorkspace({
             change of tab and of lead, and shows a call only on the lead it was placed on. */}
         <CallBar
           lead={lead}
+          allowed={allowed}
           saved={calling.saved}
           leaving={calling.leaving}
           onCall={calling.onDialled}

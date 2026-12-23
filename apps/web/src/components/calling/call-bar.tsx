@@ -121,12 +121,27 @@ export function elapsedSeconds(call: ProviderCallDto, now: number): number {
 }
 
 /**
+ * In the bar's place where an Executive turned calling from the screen off. How to dial by hand is
+ * said only where the call's plan allows the call: a rule that stops a call stops one by hand too.
+ */
+export function CallingOff({ allowed }: { allowed: boolean }) {
+  const t = useTranslations('calling.bar');
+  return (
+    <p className="border-border border-t pt-3 text-sm" data-testid="call-bar-off">
+      {t('turnedOff')}
+      {allowed ? ` ${t('dialByHand')}` : null}
+    </p>
+  );
+}
+
+/**
  * The call bar (docs/03-roadmap-appendix/phase2.md §6.3, PRD TEL-01): Call from screen, with `C`
  * where the workspace gives the key, which has the provider ring the caller's own phone and then
  * the customer's from the company's number; then the call as the provider reports it (ringing, on
  * the line, ended) with its time. It is offered only where the runtime has a provider and the
  * lead's company has a calling number, and asks the caller to add their own phone first; the
- * manual flow beside it stays for every other case. A refused dial lists every rule it broke.
+ * manual flow beside it stays for every other case, and a company whose calling from the screen an
+ * Executive turned off says so in the bar's place (`CallingOff`). A refused dial lists every rule it broke.
  * The bar holds each lead's call until it is saved, and `onCall` hands the open lead's to the
  * workspace, whose log of it takes the provider call's start and length. Once that log is saved
  * the workspace names the call in `saved` (or mounts the bar afresh, which drops every other
@@ -134,14 +149,17 @@ export function elapsedSeconds(call: ProviderCallDto, now: number): number {
  */
 export function CallBar({
   lead,
+  allowed,
   dialKey = false,
   saved = NONE_SAVED,
   leaving = false,
   onCall,
 }: {
   lead: CallLeadDto;
+  /** The call's plan was read, and every calling rule is met. */
+  allowed: boolean;
   /** Whether `C` dials (the Cold Caller workspace; Converting keeps `C` for a callback). */
-  dialKey?: boolean;
+  dialKey?: boolean | undefined;
   /** The provider calls whose log is saved: none of them is shown or handed over again. */
   saved?: readonly string[];
   /** Another lead is on its way: Call waits, so it never rings the customer being left. */
@@ -252,6 +270,9 @@ export function CallBar({
     };
   }, [dialKey, press]);
 
+  if (ok?.switchedOff === true && lead.phoneLast4 !== null && !lead.consentWithdrawn) {
+    return <CallingOff allowed={allowed} />;
+  }
   if (!offered) return null;
   const refused: Refusals | [] = refusals?.lead === opportunityId ? refusals.reasons : [];
 

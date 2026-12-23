@@ -2918,14 +2918,42 @@
       "idx": 416,
       "version": "7",
       "when": 1797975723475,
-      "tag": "0416_fu_quote_sent_at",
+      "tag": "0416_fu_finance_speed_rls",
       "breakpoints": true
     },
     {
       "idx": 417,
       "version": "7",
       "when": 1797975724475,
-      "tag": "0417_fu_quote_sent_at_guard",
+      "tag": "0417_fu_msg_channel_restore",
+      "breakpoints": true
+    },
+    {
+      "idx": 418,
+      "version": "7",
+      "when": 1798010973430,
+      "tag": "0418_fu_msg_unkept_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 419,
+      "version": "7",
+      "when": 1798010983391,
+      "tag": "0419_fu_msg_voice_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 420,
+      "version": "7",
+      "when": 1798010984391,
+      "tag": "0420_fu_quote_sent_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 421,
+      "version": "7",
+      "when": 1798010985391,
+      "tag": "0421_fu_quote_sent_at_guard",
       "breakpoints": true
     }
   ]
