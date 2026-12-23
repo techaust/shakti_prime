@@ -395,6 +395,8 @@ Reviewed: the slice at `e52f18034`, the code this branch started from. **One hig
 
 A new sizing of the lead does open a second review, for the right team lead; the first stays open.
 
+**The fix of finding 1, tried** on this lane's own database and taken back: with the two updates choosing by the lead's owner instead of the assignee, A's other team lead reads the review, the follow-up (and may finish it) and the item, and B's team lead reads the review that came with the caller. Its plan with 5,000 leads was not measured. **It leaves one gap, older than this slice:** giving a lead to somebody of another team (`crm.opportunity.assign`, so Move all leads too) moves its callbacks and nurture calls only. Its follow-ups and inbox items keep the giver's team, so the new team lead reads the lead without them. A follow-up for the lead to place.
+
 **Every case of the lane note**
 
 | Case | Result |
@@ -422,11 +424,13 @@ A new sizing of the lead does open a second review, for the right team lead; the
 | The audit trail | One row for each change, with ids and counts, on the person; a team's own rows name it before and after. The Executive reads both; the company's General Manager only the team's rows; a team lead and another company neither. The event holds the role's id and no name. What the screen makes of it: finding 2 |
 | A session open during the change | Holds: the person's sessions and phones are ended with `role_changed`. Somebody signed in throughout, not changed themselves, reads the new work at their next request. A request already begun keeps the old rights until it ends: finding 6 |
 
+**Suites run here,** through the lock, on this lane's database after the probes and with the slice's own function back in place: seven files of `packages/domain` (`commands/teams`, `sizing`, `admin-users`, `handover`, `queries/teams`, `reader-parity`, `needs-team`), 112 passed; three of `packages/db` (`teams`, `write-policies`, `shared-writes`), 266 passed; five of `web` (`components/teams`, `user-roles`, `in-team`, `audit`, `result`), 46 passed. They pass with finding 1 in the code: no test has work whose person is not the lead's owner.
+
 **Read and found sound:** the migration's grants, `search_path` and refusals; the lock order; the forms send a team only when it was changed; the page's guard and menu entry; the copy but for findings 4 and 5; the lines the slice adds to DATABASE, SECURITY, DEPLOY, the cutover and the acceptance tests, against the code.
 
 **For the lead at the merge:** `main` has migrations 0426 to 0428 of its own now (`fu_papers`), so this slice's three move after them. They redefine no function or trigger of 0427.
 
 **Not run and not checked**
-- The journeys: I cannot sign in to them here, and read `teams.spec.ts` in full. It makes the team and its people through the screens alone, and nothing in it is stubbed but Turnstile. It never changes the team of a person already in one, nor renames or archives an empty team. I read the changes to `admin.spec.ts`, `field-phones.spec.ts` and `uat.spec.ts` too. No journey opens Targets, Calling, Converting or Lead converters as somebody in no team, so the sentences of point 8 are held by the component tests alone.
+- The journeys: I cannot sign in to them here, and read `teams.spec.ts` in full. It makes the team and its people through the screens alone, and nothing in it is stubbed but Turnstile. It never changes the team of a person already in one, nor renames or archives an empty team. I read the changes to `admin.spec.ts`, `field-phones.spec.ts` and `uat.spec.ts` too. No journey opens Targets, Calling, Converting or Lead converters as somebody in no team, so the sentences of point 8 are held by component tests on Calling and Targets, and on the other two only by the test of `isInTeam()`.
 - No screenshot was looked at: the Teams page has no baseline yet, and Team members' are to be made again.
 - `pnpm build`, the page budget, lint, typecheck, the whole security suite, `EXPLAIN` and the time of 5,000 leads: the builder's figures stand unchecked.
