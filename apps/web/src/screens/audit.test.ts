@@ -18,11 +18,11 @@ import {
   defaultWindow,
   eventNameKey,
   isNamedField,
-  istToday,
   NAMED_FIELDS,
   SIGN_IN_DETAILS,
-  wordsOf,
 } from './audit';
+import { istToday } from './ist';
+import { wordsOf } from './words';
 
 describe('the Activity log window', () => {
   it('opens on the last seven days in India, today included', () => {

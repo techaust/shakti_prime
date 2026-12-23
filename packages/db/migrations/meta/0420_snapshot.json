@@ -1,6 +1,6 @@
 {
-  "id": "5f380ab5-29a7-4df3-91ec-7c7ee05a430d",
-  "prevId": "5503d6b4-fee8-4054-b04f-5f8067dc2bc8",
+  "id": "0765bd1e-7ca0-4288-8a69-1a31629bfcb8",
+  "prevId": "c64032de-a39b-4a1b-9d3d-b9251c5904d8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -34353,7 +34353,13 @@
           "name": "milestone_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "subsidy_stage": {
+          "name": "subsidy_stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "engineer_id": {
           "name": "engineer_id",
@@ -34715,6 +34721,14 @@
         "schedule_slots_state_check": {
           "name": "schedule_slots_state_check",
           "value": "\"schedule_slots\".\"state\" in ('proposed', 'confirmed', 'done', 'cancelled')"
+        },
+        "schedule_slots_purpose_check": {
+          "name": "schedule_slots_purpose_check",
+          "value": "(\"schedule_slots\".\"milestone_id\" is null) <> (\"schedule_slots\".\"subsidy_stage\" is null)"
+        },
+        "schedule_slots_subsidy_stage_check": {
+          "name": "schedule_slots_subsidy_stage_check",
+          "value": "\"schedule_slots\".\"subsidy_stage\" is null or \"schedule_slots\".\"subsidy_stage\" in ('survey', 'installation', 'qc', 'net_metering')"
         },
         "schedule_slots_assignee_check": {
           "name": "schedule_slots_assignee_check",
@@ -46591,7 +46605,7 @@
         },
         "whatsapp_messages_media_summary_check": {
           "name": "whatsapp_messages_media_summary_check",
-          "value": "\"whatsapp_messages\".\"media_summary\" is null\n          or (jsonb_typeof(\"whatsapp_messages\".\"media_summary\") = 'object' and \"whatsapp_messages\".\"kind\" = 'media'\n              and (\"whatsapp_messages\".\"file_id\" is not null) = (\"whatsapp_messages\".\"media_summary\" ->> 'verdict' is distinct from 'not_kept')\n              and octet_length(\"whatsapp_messages\".\"media_summary\"::text) <= 1000)"
+          "value": "\"whatsapp_messages\".\"media_summary\" is null\n          or (jsonb_typeof(\"whatsapp_messages\".\"media_summary\") = 'object' and \"whatsapp_messages\".\"kind\" = 'media'\n              and \"whatsapp_messages\".\"file_id\" is not null and octet_length(\"whatsapp_messages\".\"media_summary\"::text) <= 1000)"
         }
       },
       "isRLSEnabled": false

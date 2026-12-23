@@ -1,6 +1,6 @@
 {
-  "id": "3f603224-f882-4cab-8737-0ed0a1e6972f",
-  "prevId": "5f380ab5-29a7-4df3-91ec-7c7ee05a430d",
+  "id": "f1881769-14a5-4323-bf80-99f0e474fd5a",
+  "prevId": "0765bd1e-7ca0-4288-8a69-1a31629bfcb8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13647,6 +13647,50 @@
           ],
           "isUnique": false,
           "where": "\"files\".\"bytes_pending\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "files_retired_kept_idx": {
+          "name": "files_retired_kept_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"files\".\"status\" = 'rejected' and \"files\".\"deleted_at\" is null and \"files\".\"scan_result\" ->> 'rejectReason' = 'file_replaced'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "files_original_key_idx": {
+          "name": "files_original_key_idx",
+          "columns": [
+            {
+              "expression": "bucket",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(\"scan_result\" ->> 'originalKey')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"files\".\"scan_result\" ->> 'originalKey' is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -30160,12 +30204,6 @@
           "notNull": true,
           "default": "now()"
         },
-        "sent_at": {
-          "name": "sent_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "subtotal": {
           "name": "subtotal",
           "type": "numeric(14, 2)",
@@ -30332,28 +30370,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "quotes_entity_sent_idx": {
-          "name": "quotes_entity_sent_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sent_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"quotes\".\"sent_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -34381,7 +34397,13 @@
           "name": "milestone_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "subsidy_stage": {
+          "name": "subsidy_stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "engineer_id": {
           "name": "engineer_id",
@@ -34743,6 +34765,14 @@
         "schedule_slots_state_check": {
           "name": "schedule_slots_state_check",
           "value": "\"schedule_slots\".\"state\" in ('proposed', 'confirmed', 'done', 'cancelled')"
+        },
+        "schedule_slots_purpose_check": {
+          "name": "schedule_slots_purpose_check",
+          "value": "(\"schedule_slots\".\"milestone_id\" is null) <> (\"schedule_slots\".\"subsidy_stage\" is null)"
+        },
+        "schedule_slots_subsidy_stage_check": {
+          "name": "schedule_slots_subsidy_stage_check",
+          "value": "\"schedule_slots\".\"subsidy_stage\" is null or \"schedule_slots\".\"subsidy_stage\" in ('survey', 'installation', 'qc', 'net_metering')"
         },
         "schedule_slots_assignee_check": {
           "name": "schedule_slots_assignee_check",
@@ -46619,7 +46649,7 @@
         },
         "whatsapp_messages_media_summary_check": {
           "name": "whatsapp_messages_media_summary_check",
-          "value": "\"whatsapp_messages\".\"media_summary\" is null\n          or (jsonb_typeof(\"whatsapp_messages\".\"media_summary\") = 'object' and \"whatsapp_messages\".\"kind\" = 'media'\n              and (\"whatsapp_messages\".\"file_id\" is not null) = (\"whatsapp_messages\".\"media_summary\" ->> 'verdict' is distinct from 'not_kept')\n              and octet_length(\"whatsapp_messages\".\"media_summary\"::text) <= 1000)"
+          "value": "\"whatsapp_messages\".\"media_summary\" is null\n          or (jsonb_typeof(\"whatsapp_messages\".\"media_summary\") = 'object' and \"whatsapp_messages\".\"kind\" = 'media'\n              and \"whatsapp_messages\".\"file_id\" is not null and octet_length(\"whatsapp_messages\".\"media_summary\"::text) <= 1000)"
         }
       },
       "isRLSEnabled": false

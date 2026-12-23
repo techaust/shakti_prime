@@ -1,6 +1,6 @@
 {
-  "id": "41b5446f-f9fd-43c6-bc18-fc80a929744c",
-  "prevId": "8073c8cf-9983-4f80-848a-339de849b28f",
+  "id": "6a9a9f3a-3ee6-4faf-80e5-870912904991",
+  "prevId": "33fef428-ba46-4665-a220-0fac6ca91fcc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -34353,7 +34353,13 @@
           "name": "milestone_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "subsidy_stage": {
+          "name": "subsidy_stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "engineer_id": {
           "name": "engineer_id",
@@ -34715,6 +34721,14 @@
         "schedule_slots_state_check": {
           "name": "schedule_slots_state_check",
           "value": "\"schedule_slots\".\"state\" in ('proposed', 'confirmed', 'done', 'cancelled')"
+        },
+        "schedule_slots_purpose_check": {
+          "name": "schedule_slots_purpose_check",
+          "value": "(\"schedule_slots\".\"milestone_id\" is null) <> (\"schedule_slots\".\"subsidy_stage\" is null)"
+        },
+        "schedule_slots_subsidy_stage_check": {
+          "name": "schedule_slots_subsidy_stage_check",
+          "value": "\"schedule_slots\".\"subsidy_stage\" is null or \"schedule_slots\".\"subsidy_stage\" in ('survey', 'installation', 'qc', 'net_metering')"
         },
         "schedule_slots_assignee_check": {
           "name": "schedule_slots_assignee_check",

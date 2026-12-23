@@ -116,6 +116,7 @@ import {
   SubsidyGateKeySchema,
   SubsidyGateStateSchema,
   SubsidyStageSchema,
+  SubsidyVisitStageSchema,
   // J11 handover and the CMC register
   CmcStateSchema,
   HandoverWarrantyBasisSchema,
@@ -658,8 +659,9 @@ const PAIRS: Record<string, readonly string[]> = {
   payments_source_check: PAYMENT_SOURCES,
   // FN4: where Tally's figure in a stock valuation check came from.
   stock_valuation_checks_tally_source_check: STOCK_CHECK_TALLY_SOURCES,
-  // J5: a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
+  // J5: the subsidy stages a visit may be for; a visit's states; a confirmed or done one says who confirmed it, a done one who did it, a
   // cancelled one why; the kinds of time away.
+  schedule_slots_subsidy_stage_check: SubsidyVisitStageSchema.options,
   schedule_slots_state_check: ScheduleSlotStateSchema.options,
   schedule_slots_confirmed_check: ['confirmed', 'done'],
   schedule_slots_done_check: ['done'],

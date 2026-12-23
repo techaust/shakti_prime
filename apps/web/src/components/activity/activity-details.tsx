@@ -19,14 +19,13 @@ import {
   auditChanges,
   CONFIRM_METHODS,
   eventNameKey,
-  oneOf,
   SIGN_IN_DETAILS,
-  wordsOf,
   type ChangeRow,
   type ChangeValue,
   type CodeGroup,
   WEEKDAY_CODES,
 } from '../../screens/audit';
+import { oneOf, wordsOf } from '../../screens/words';
 import {
   COMMISSION_BASES,
   DISPOSITION_NEXT_ACTIONS,
