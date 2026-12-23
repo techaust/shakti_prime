@@ -267,12 +267,12 @@ The guard adds about 1 kB to a page's first load, where fu-stock-truth fetched i
 
 | Check | Result |
 |---|---|
-| **Security suite, whole, one run on the empty database on 54336** | green, no rerun: db 3,554 passed (110 files), domain 2,751 (180), web 750 and 3 skipped (70). After it only two journey files and this report changed |
+| **Security suite, whole, one run on the empty database on 54336** | green, no rerun: db 3,554 passed (110 files), domain 2,751 (180), web 750 and 3 skipped (70). After it only two journey files and this file changed |
 | `pnpm typecheck` | 12 of 12 tasks |
 | `pnpm lint` (whole repository), `format:check`, `copy-lint` | clean; the touched folders linted again at the end |
 | Unit tests | contracts 377, db 208, domain 4,252, web 1,766 passed and 1 skipped |
 | `pnpm build`, `js-budget` | pass, 137 pages, no limit raised |
-| Journeys, no retries, pictures not compared | @JOURNEYS@ |
+| Journeys, no retries, pictures not compared | 276 passed, 13 skipped, none failed, in one pass of 14 spec files in three projects (289 counted with `--list` first) on the new database: `leave-guard`, `settings-safety`, `tally`, `tally-read-again`, `tally-releases`, `lead-sources`, `privacy`, `handover`, `roles`, `pipelines`, `catalogue`, `documents`, `finance`, `loans`. On the old database six had failed on desktop light. Two were faults of my new journeys (an empty list taken for granted, Next.js's own second try not waited for), corrected before this pass. The other four (`handover` twice, `finance`, `loans`) pass here, on the same build, so the cause was the rows the mistaken run had used up |
 | `check-doc-links.py` | 1 problem: this run file is linked from no document, as before |
 
 ## Review
