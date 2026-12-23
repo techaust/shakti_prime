@@ -69,7 +69,7 @@ Every finding of both reviews has its fix below, but two parts are the lead's (f
 **New:** the migration `fu_group_writes_people`, one grant: `app_reader` may execute `app.user_roles_outside_request()`, since the people list is read on that pool. `EXPLAIN (ANALYZE)` as `app_reader` with 2,124 people, 51 asked for: 7.9 ms, the definer called for the 51 rows only, after the sort and the limit.
 
 **For the lead**
-- `closedBy` stays on its seven entries and two groups of commands: `origin/fix/fu-test-suites` does not carry its "prepped" report (its head is `23084d5c5`).
+- `closedBy` stays on its six entries and two groups of commands: `origin/fix/fu-test-suites` does not carry its "prepped" report (its head is `23084d5c5`).
 - `AGENTS.md` and the skills are yours, so I changed neither. The lines I propose: AGENTS §6 and `add-table`, "A table with no company, or whose policies let another company's row through, a definer or trigger that writes, and a foreign key that changes other rows stand in `packages/db/src/testing/shared-writes.ts` with their rule; `shared-writes.test.ts` fails until they do." AGENTS §5 and `add-command`, "A command that reaches such a record stands in `packages/domain/tests/security/shared-write-commands.ts` under its record's rule."
 - DATABASE's rows of `app.replay_dead_letter()`, `app.webhook_health()` and `app.webhook_replay()` take this slice's migration as a later source, and `app.user_roles_outside_request()` the new one: the prep adds the numbers once they are final.
 - The catalogue's and the GST screen's notes on `main` lack the same sentence; I left them, since they are not this slice's screens.
