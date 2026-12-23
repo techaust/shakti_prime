@@ -341,7 +341,7 @@ export {
 } from './queries/platform/stock-alert-counts';
 // J8 DCR/ALMM and loan gates on dispatch
 export { setSerialDcrCertificate } from './commands/inventory/serial-dcr';
-export { readDispatchGates } from './queries/inventory/dispatch-gates';
+export { readDispatchGates, readOrderDispatchGates } from './queries/inventory/dispatch-gates';
 export {
   previewLineAvailability,
   readLineAvailability,
@@ -389,7 +389,12 @@ export type {
   PurchaseOrderPdfState,
   PurchaseOrderPrintData,
 } from './queries/procurement/order-queries';
-export { readQuoteComparison, getVendor, listVendors } from './queries/procurement/vendor-queries';
+export {
+  findVendorsNamed,
+  readQuoteComparison,
+  getVendor,
+  listVendors,
+} from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export {
@@ -578,6 +583,7 @@ export {
   groupUserGrants,
   intersectGrants,
   parseUserAccess,
+  principalForAll,
   principalForEntity,
   resolvePrincipalFromGrants,
 } from './auth/resolve-principal';
@@ -636,7 +642,8 @@ export {
 } from './queries/org/bank-details';
 export { loadCompanyForPrint } from './queries/org/company-print';
 export type { CompanyForPrint } from './queries/org/company-print';
-export { listLeads, countLeads } from './queries/crm/list-leads';
+export { customerScope } from './queries/across-companies';
+export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';
@@ -645,12 +652,19 @@ export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
 export { searchLeads } from './queries/crm/search-leads';
-export { accountQuotes, getQuote, listQuotes, searchQuotes } from './queries/sales/list-quotes';
+export {
+  accountQuotes,
+  getQuote,
+  listQuotes,
+  listQuotesAcross,
+  searchQuotes,
+} from './queries/sales/list-quotes';
 export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
 export {
   accountSalesOrders,
   getSalesOrder,
   listSalesOrders,
+  listSalesOrdersAcross,
   orderSearchQuery,
   salesOrderListQuery,
   searchSalesOrders,
@@ -687,7 +701,7 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
 export { toItemDto, toItemWithCostDto } from './queries/catalogue/item-dto';
 export {
   documentPrefix,
