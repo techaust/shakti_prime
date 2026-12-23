@@ -42,7 +42,7 @@ export function PictureDialog({
         closeLabel={t('close')}
         returnFocusTo={returnFocusTo}
         aria-describedby={undefined}
-        className="max-w-5xl"
+        className="h-dvh max-w-5xl"
         onKeyDown={(event) => {
           const step = stepOfKey(event);
           if (step === 0 || files[shown + step] === undefined) return;
@@ -57,7 +57,7 @@ export function PictureDialog({
           view={view}
           events={events}
           sign={sign}
-          className="h-[70dvh]"
+          className="min-h-48 flex-1"
         />
         <PictureSteps shown={shown} total={files.length} onShow={onShow} />
       </DialogContent>
