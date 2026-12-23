@@ -182,7 +182,7 @@ Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), 
 The time grows with the projects going on, about 0.05 ms each for the whole read: by estimate 200 ms is passed at some 3,000 to 4,000 of them in the companies chosen. The search of ⌘K takes what it took before the village was added to it: 13 to 25 ms for an Executive's projects in the run of `records-explain.ts` after the change.
 
 ### Papers and approvals, and the visit schedule
-Measured on 23-12-2026 on the same VM with `packages/domain/tests/spike/approvals-explain.ts`, which adds to those projects 1,600 asks that went out, 120 crews on 40 visits each and 1,400 lines of time away; the third run, on `app_user` and `app_reader` alike within 5 ms unless said.
+Measured on 23-12-2026 on the same VM with `packages/domain/tests/spike/approvals-explain.ts`, which adds to those projects some 1,800 asks that went out, 120 crews on 40 visits each and 1,400 lines of time away; the third run, on `app_user` and `app_reader` alike within 5 ms unless said.
 
 | Read | Execution, ms | Whole read, ms |
 |---|---|---|
