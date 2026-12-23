@@ -336,7 +336,14 @@ The last is plain and shows nothing technical, it is not this slice's, and no sc
 | 5 | Mended: the migration's comment says what the form costs. The form itself stays, as the review advises. |
 | 6 | Not built: fu-customers-across, with seat 3's finding 3. |
 
-**The checks**, `integrate.sh` in parts on the merged tree, each on a fresh database on 54340:
-- `=== INTEGRATION PARTIAL (install lint format copylint generated typecheck)`: the six steps rc=0 (typecheck 12 of 12).
-- `=== INTEGRATION PARTIAL (unit)`, on `74fe536af`: domain 4,272, web 1,925 with 1 skipped, contracts 378, db 208, tally-connector 148 with 1 skipped, tokens 146, ui 122, voice-agent 62, voice 51, copy lint 20.
-- `security dbverify`, on `74fe536af`, **does not count**: I stopped it by hand in the domain suite when the second review's findings arrived, since they change the migration and a suite. The db suite had passed whole (3,608). The script still ended with `INTEGRATION PARTIAL`, because turbo leaves with 0 when it is told to stop; the run that counts is below, on the final code.
+**The checks**, `integrate.sh` in parts, each on a fresh database on 54340. The runs that count are on `54167f0b3`, the final code; every later commit changes only this file (and pictures, if any).
+
+| Part | Commit | Verdict and counts |
+|---|---|---|
+| `lint format generated typecheck` | `54167f0b3` | `=== INTEGRATION PARTIAL (lint format generated typecheck)`, each rc=0; typecheck 12 of 12 |
+| `unit` | `54167f0b3` | `=== INTEGRATION PARTIAL (unit)`: domain 4,272, web 1,925 with 1 skipped, contracts 378, db 208, tally-connector 148 with 1 skipped, tokens 146, ui 122, voice-agent 62, voice 51, copy lint 20 |
+
+Before the second review's mends:
+- `install lint format copylint generated typecheck` on `f188e8065`: `=== INTEGRATION PARTIAL`, the six rc=0. Its `install` and `copylint` stand: no package and no copy changed after it.
+- `unit` on `74fe536af`: `=== INTEGRATION PARTIAL (unit)`, the same counts as above.
+- `security dbverify` on `74fe536af` **does not count.** I stopped it in the domain suite when the second review's findings arrived, since they change the migration and a suite. The db suite had passed whole (3,608). The script still ended with rc=0 and `INTEGRATION PARTIAL`, because turbo leaves with 0 when it is told to stop.
