@@ -52,7 +52,7 @@ function StepWords({ step }: { step: Step }) {
 
 /**
  * The steps a record goes through as one line (docs/08-design-system.md §6): done, now and to come,
- * each with its number or a tick and its words. On a phone it is a bar in segments with where the
+ * each with its number or a tick and its words. Where the line has no room, as on a phone, it is a bar in segments with where the
  * record is and what comes next, and the whole list behind one press of the browser's own
  * `details`, so it needs no script.
  */
@@ -66,16 +66,18 @@ export function StepLine({
   /** What the line shows, for screen readers: "Steps of this project". */
   label: string;
   steps: readonly Step[];
-  /** On a phone: "Step 4 of 10: Feasibility". */
+  /** Where it is narrow: "Step 4 of 10: Feasibility". */
   progressText: ReactNode;
-  /** On a phone: "Next: Agreement"; left out at the last step. */
+  /** Where it is narrow: "Next: Agreement"; left out at the last step. */
   nextText?: ReactNode;
-  /** On a phone, the words that open the whole list: "See every step". */
+  /** Where it is narrow, the words that open the whole list: "See every step". */
   allLabel: ReactNode;
 }) {
+  // Six steps have room for their words in half a page; more of them need a whole one.
+  const few = steps.length <= 6;
   return (
-    <>
-      <ol aria-label={label} className="hidden gap-1.5 md:flex">
+    <div className="@container">
+      <ol aria-label={label} className={join('hidden gap-2', few ? '@2xl:flex' : '@5xl:flex')}>
         {steps.map((step, i) => (
           <li
             key={step.id}
@@ -83,14 +85,14 @@ export function StepLine({
             className="flex min-w-0 flex-1 flex-col gap-2"
           >
             <span aria-hidden className={join('h-1 rounded-full', BAR[step.state])} />
-            <span className="text-body-dense flex min-w-0 items-start gap-2 max-xl:flex-col max-xl:gap-1">
+            <span className="text-body-dense flex min-w-0 flex-col items-start gap-1">
               <Mark step={step} number={i + 1} />
               <StepWords step={step} />
             </span>
           </li>
         ))}
       </ol>
-      <div className="flex flex-col gap-2 md:hidden">
+      <div className={join('flex flex-col gap-2', few ? '@2xl:hidden' : '@5xl:hidden')}>
         <div aria-hidden className="flex gap-1">
           {steps.map((step) => (
             <span key={step.id} className={join('h-1.5 flex-1 rounded-full', BAR[step.state])} />
@@ -123,6 +125,6 @@ export function StepLine({
           </ol>
         </details>
       </div>
-    </>
+    </div>
   );
 }

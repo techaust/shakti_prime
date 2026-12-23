@@ -63,6 +63,140 @@ function Shelf({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The line of steps and the day line, which take another form where they have less room. */
+async function StepsAndDay({ here }: { here: string }) {
+  const t = await getTranslations('design.parts');
+  const day = {
+    from: at(9),
+    to: at(18),
+    hours: [9, 12, 15, 18].map((hour) => ({ at: at(hour), text: `${String(hour)}:00` })),
+    now: { at: at(11, 20), text: t('dayLine.now') },
+    emptyText: t('dayLine.empty'),
+  };
+  const mark = (state: 'done' | 'next' | 'late') => ({ state, stateText: t(`dayLine.${state}`) });
+  return (
+    <>
+      <Shelf title={t('steps')}>
+        <StepLine
+          label={t('stepsLabel')}
+          progressText={t('step.progress')}
+          nextText={t('step.nextUp')}
+          allLabel={t('step.all')}
+          steps={[
+            {
+              id: 'survey',
+              name: t('step.survey'),
+              state: 'done',
+              stateText: t('step.done'),
+              detail: t('step.surveyDay'),
+            },
+            {
+              id: 'dispatch',
+              name: t('step.dispatch'),
+              state: 'done',
+              stateText: t('step.done'),
+              detail: t('step.dispatchDay'),
+            },
+            { id: 'install', name: t('step.install'), state: 'now', stateText: t('step.now') },
+            { id: 'check', name: t('step.check'), state: 'next', stateText: t('step.next') },
+            { id: 'handover', name: t('step.handover'), state: 'next', stateText: t('step.next') },
+          ]}
+        />
+      </Shelf>
+
+      <Shelf title={t('day')}>
+        <DayLine
+          {...day}
+          label={t('dayLabel')}
+          lanes={[
+            {
+              id: 'visits',
+              name: t('dayLine.visits'),
+              items: [
+                {
+                  id: 'survey',
+                  text: t('dayLine.survey'),
+                  from: at(9),
+                  to: at(10, 30),
+                  timeText: t('dayLine.surveyTime'),
+                  href: here,
+                  ...mark('done'),
+                },
+                {
+                  id: 'install',
+                  text: t('dayLine.install'),
+                  from: at(12),
+                  to: at(15, 30),
+                  timeText: t('dayLine.installTime'),
+                  href: here,
+                  ...mark('next'),
+                },
+              ],
+            },
+            {
+              id: 'dispatch',
+              name: t('dayLine.dispatch'),
+              items: [
+                {
+                  id: 'pumps',
+                  text: t('dayLine.pumps'),
+                  from: at(10),
+                  to: at(11),
+                  timeText: t('dayLine.pumpsTime'),
+                  href: here,
+                  ...mark('late'),
+                },
+                {
+                  id: 'panels',
+                  text: t('dayLine.panels'),
+                  from: at(10, 30),
+                  to: at(12),
+                  timeText: t('dayLine.panelsTime'),
+                  ...mark('next'),
+                },
+              ],
+              more: t('dayLine.more'),
+            },
+            {
+              id: 'papers',
+              name: t('dayLine.papers'),
+              items: [
+                {
+                  id: 'pack',
+                  text: t('dayLine.pack'),
+                  timeText: t('dayLine.packTime'),
+                  ...mark('next'),
+                },
+                {
+                  id: 'call',
+                  text: t('dayLine.call'),
+                  from: at(16),
+                  timeText: t('dayLine.callTime'),
+                  ...mark('next'),
+                },
+              ],
+            },
+          ]}
+        />
+        <DayLine {...day} label={t('dayEmptyLabel')} lanes={[]} />
+      </Shelf>
+    </>
+  );
+}
+
+/** The two parts whose full form needs the width of a page, below the panels, in the viewer's theme. */
+export async function WideParts() {
+  const t = await getTranslations('design.parts');
+  return (
+    <section aria-labelledby="design-wide" className="flex min-w-0 flex-col gap-6">
+      <h2 id="design-wide" className="text-h2 tracking-[-0.01em]">
+        {t('wide')}
+      </h2>
+      <StepsAndDay here="#design-wide" />
+    </section>
+  );
+}
+
 /**
  * The shared parts that need no script, in one theme of the design preview
  * (docs/08-design-system.md §6): the server draws them, so they add nothing to the page's
@@ -75,14 +209,6 @@ export async function PartsGallery({ panel }: { panel: string }) {
     values.map((value) => ({ value, text: t('line.value', { value }) }));
   const months = MONTHS.map((month) => t(`month.${month}`));
   const farmer = lakh([38, 34, 41, 52, 58, 49]);
-  const day = {
-    from: at(9),
-    to: at(18),
-    hours: [9, 12, 15, 18].map((hour) => ({ at: at(hour), text: `${String(hour)}:00` })),
-    now: { at: at(11, 20), text: t('dayLine.now') },
-    emptyText: t('dayLine.empty'),
-  };
-  const mark = (state: 'done' | 'next' | 'late') => ({ state, stateText: t(`dayLine.${state}`) });
 
   return (
     <>
@@ -214,110 +340,7 @@ export async function PartsGallery({ panel }: { panel: string }) {
         </TodoList>
       </Shelf>
 
-      <Shelf title={t('steps')}>
-        <StepLine
-          label={t('stepsLabel')}
-          progressText={t('step.progress')}
-          nextText={t('step.nextUp')}
-          allLabel={t('step.all')}
-          steps={[
-            {
-              id: 'survey',
-              name: t('step.survey'),
-              state: 'done',
-              stateText: t('step.done'),
-              detail: t('step.surveyDay'),
-            },
-            {
-              id: 'dispatch',
-              name: t('step.dispatch'),
-              state: 'done',
-              stateText: t('step.done'),
-              detail: t('step.dispatchDay'),
-            },
-            { id: 'install', name: t('step.install'), state: 'now', stateText: t('step.now') },
-            { id: 'check', name: t('step.check'), state: 'next', stateText: t('step.next') },
-            { id: 'handover', name: t('step.handover'), state: 'next', stateText: t('step.next') },
-          ]}
-        />
-      </Shelf>
-
-      <Shelf title={t('day')}>
-        <DayLine
-          {...day}
-          label={t('dayLabel')}
-          lanes={[
-            {
-              id: 'visits',
-              name: t('dayLine.visits'),
-              items: [
-                {
-                  id: 'survey',
-                  text: t('dayLine.survey'),
-                  from: at(9),
-                  to: at(10, 30),
-                  timeText: t('dayLine.surveyTime'),
-                  href: here,
-                  ...mark('done'),
-                },
-                {
-                  id: 'install',
-                  text: t('dayLine.install'),
-                  from: at(12),
-                  to: at(15, 30),
-                  timeText: t('dayLine.installTime'),
-                  href: here,
-                  ...mark('next'),
-                },
-              ],
-            },
-            {
-              id: 'dispatch',
-              name: t('dayLine.dispatch'),
-              items: [
-                {
-                  id: 'pumps',
-                  text: t('dayLine.pumps'),
-                  from: at(10),
-                  to: at(11),
-                  timeText: t('dayLine.pumpsTime'),
-                  href: here,
-                  ...mark('late'),
-                },
-                {
-                  id: 'panels',
-                  text: t('dayLine.panels'),
-                  from: at(10, 30),
-                  to: at(12),
-                  timeText: t('dayLine.panelsTime'),
-                  ...mark('next'),
-                },
-              ],
-              more: t('dayLine.more'),
-            },
-            {
-              id: 'papers',
-              name: t('dayLine.papers'),
-              items: [
-                {
-                  id: 'pack',
-                  text: t('dayLine.pack'),
-                  timeText: t('dayLine.packTime'),
-                  ...mark('next'),
-                },
-                {
-                  id: 'call',
-                  text: t('dayLine.call'),
-                  from: at(16),
-                  timeText: t('dayLine.callTime'),
-                  ...mark('next'),
-                },
-              ],
-            },
-          ]}
-        />
-        <DayLine {...day} label={t('dayEmptyLabel')} lanes={[]} />
-      </Shelf>
+      <StepsAndDay here={here} />
 
       <Shelf title={t('table')}>
         <PlainTable

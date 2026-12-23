@@ -35,6 +35,7 @@ import {
   type PaletteGroup,
   type StatusTone,
 } from '@shakti/ui';
+import { join, roomForButtons } from '@shakti/ui/join';
 import { CalendarCheck, Inbox, Plus, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -279,7 +280,7 @@ export function ComponentGallery({
       </Section>
 
       <Section title={copy.overlays}>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={join('flex flex-wrap items-center gap-3', roomForButtons)}>
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="secondary">{copy.openDialog}</Button>

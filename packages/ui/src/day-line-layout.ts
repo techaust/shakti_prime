@@ -16,7 +16,7 @@ export interface Placed<T> {
  * The least width of a mark, in percent of the day: a short visit still shows its first words, and
  * the marks after it are placed as if it were this wide, so that none ever covers another.
  */
-export const LEAST_WIDTH = 9;
+export const LEAST_WIDTH = 14;
 
 function clamp(value: number, least: number, most: number): number {
   return Math.min(Math.max(value, least), most);

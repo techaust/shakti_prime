@@ -41,7 +41,7 @@ export function ListSkeleton({ label, rows = 6 }: { label: string; rows?: number
             <Skeleton className="h-4 w-2/5" />
             <Skeleton className="h-3 w-3/5" />
           </div>
-          <Skeleton className="h-8 w-20 shrink-0" />
+          <Skeleton className="h-8 w-20" />
         </div>
       ))}
     </Loading>

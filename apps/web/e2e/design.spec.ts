@@ -94,14 +94,13 @@ test('the choices answer to the keys the browser gives them', async ({ page }) =
   await expect(pumps).toHaveValue('20');
 });
 
-test('nothing runs off the smallest phone, with text at twice its size too', async ({ page }) => {
+test('no part runs off the smallest phone, with text at twice its size too', async ({ page }) => {
   await openDesign(page);
   await page.setViewportSize({ width: 320, height: 700 });
+  // The page's own part of the screen: the bar above it is the shell's.
   const tooWide = () =>
-    page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-  expect(await tooWide()).toBeLessThanOrEqual(0);
+    page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth);
+  await expect.poll(tooWide).toBeLessThanOrEqual(0);
   await page.addStyleTag({ content: 'html { font-size: 200% }' });
-  expect(await tooWide()).toBeLessThanOrEqual(0);
+  await expect.poll(tooWide).toBeLessThanOrEqual(0);
 });

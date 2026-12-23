@@ -92,8 +92,8 @@ describe('LineChart', () => {
   });
 
   it('names each line beside its end and above the chart on a phone', () => {
-    expect(chart).toMatch(/<ul aria-hidden="true"[^>]*md:hidden[^>]*>.*Farmer pumps.*<\/ul>/);
-    expect(chart).toMatch(/max-md:hidden[^>]*>.*Farmer pumps/);
+    expect(chart).toMatch(/<ul aria-hidden="true"[^>]*@md:hidden[^>]*>.*Farmer pumps.*<\/ul>/);
+    expect(chart).toMatch(/@md:block[^>]*>.*Farmer pumps/);
   });
 });
 

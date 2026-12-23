@@ -5,6 +5,7 @@ import { CheckField } from '@shakti/ui/checkbox';
 import { FailedState } from '@shakti/ui/failed-state';
 import { FilterToggle } from '@shakti/ui/filter-toggle';
 import { PrintIcon } from '@shakti/ui/icons';
+import { join, roomForButtons } from '@shakti/ui/join';
 import { MoreMenu } from '@shakti/ui/more-menu';
 import { NumberStepper } from '@shakti/ui/number-stepper';
 import { PhoneSort } from '@shakti/ui/phone-sort';
@@ -123,7 +124,7 @@ export function ControlsGallery({ panel, copy }: { panel: string; copy: Copy }) 
       </Shelf>
 
       <Shelf title={copy.actions}>
-        <div className="flex items-center gap-2">
+        <div className={join('flex flex-wrap items-center gap-2', roomForButtons)}>
           <Button
             variant="secondary"
             onClick={() => {

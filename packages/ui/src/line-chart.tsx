@@ -17,11 +17,15 @@ export interface ChartLine {
 
 /** The first three chart colours can be told apart in any order, colour-blind sight included. */
 const COLOURS = [
-  { stroke: 'stroke-chart-1', fill: 'bg-chart-1' },
-  { stroke: 'stroke-chart-2', fill: 'bg-chart-2' },
-  { stroke: 'stroke-chart-3', fill: 'bg-chart-3' },
+  { stroke: 'stroke-chart-1', fill: 'bg-chart-1', edge: 'border-chart-1' },
+  { stroke: 'stroke-chart-2', fill: 'bg-chart-2', edge: 'border-chart-2' },
+  { stroke: 'stroke-chart-3', fill: 'bg-chart-3', edge: 'border-chart-3' },
 ] as const;
-const BEFORE = { stroke: 'stroke-text-subtle', fill: 'bg-text-subtle' } as const;
+const BEFORE = {
+  stroke: 'stroke-text-subtle',
+  fill: 'bg-text-subtle',
+  edge: 'border-text-subtle',
+} as const;
 
 /** Two names beside the lines stand at least this far apart: 20 px of the chart's 208. */
 const NAME_GAP = 10;
@@ -46,7 +50,7 @@ function path(points: ChartLine['points'], x: (i: number) => number, y: (value: 
 
 /**
  * One to three lines over time (docs/08-design-system.md §6). Each line is named beside its end, or
- * above the chart on a phone, never by its colour alone; the period before is one grey dashed
+ * above a narrow chart, never by its colour alone; the period before is one grey dashed
  * line. It fills the width it is given: the drawing is stretched and the words are placed over it,
  * so it needs no script. `summary` says in words what it shows, the pointer brings up the figures
  * of a step, and the table behind the chart holds every figure for everybody.
@@ -94,20 +98,23 @@ export function LineChart({
     NAME_GAP,
   );
   const swatch = (line: (typeof drawn)[number]) => (
-    <span aria-hidden className={join('h-0.5 w-3.5 shrink-0 rounded-full', line.look.fill)} />
+    <span
+      aria-hidden
+      className={join('w-3.5 shrink-0 border-t-2', line.dashed && 'border-dashed', line.look.edge)}
+    />
   );
   // On a narrow chart every name along the foot would run into the next.
   const every = Math.ceil(steps.length / 6);
 
   return (
-    <figure className="flex min-w-0 flex-col gap-3">
+    <figure className="@container flex min-w-0 flex-col gap-3">
       <figcaption>
         <p className="font-semibold">{caption}</p>
         <p className="text-text-muted">{summary}</p>
       </figcaption>
       <ul
         aria-hidden
-        className="text-text-muted text-body-dense flex flex-wrap gap-x-4 gap-y-1 md:hidden"
+        className="text-text-muted text-body-dense flex flex-wrap gap-x-4 gap-y-1 @md:hidden"
       >
         {drawn.map((line) => (
           <li key={line.name} className="flex items-center gap-1.5">
@@ -223,7 +230,7 @@ export function LineChart({
             ))}
           </div>
         </div>
-        <div className="relative ml-2 h-52 w-28 shrink-0 max-md:hidden">
+        <div className="relative ml-2 h-52 hidden w-28 shrink-0 @md:block">
           {drawn.map((line, i) => (
             <span
               key={line.name}
@@ -247,39 +254,42 @@ export function LineChart({
             )}
           />
         </summary>
-        <table className="text-body-dense mt-2 w-full border-collapse">
-          <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr className="border-border text-text-muted text-caption border-b">
-              <th scope="col" className="py-2 pr-3 text-left font-medium">
-                {stepLabel}
-              </th>
-              {drawn.map((line) => (
-                <th
-                  key={line.name}
-                  scope="col"
-                  className="py-2 pl-3 text-right font-medium break-words"
-                >
-                  {line.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {steps.map((step, i) => (
-              <tr key={step} className="border-border border-b last:border-b-0">
-                <th scope="row" className="py-2 pr-3 text-left font-normal">
-                  {step}
+        {/* With large text on a small phone its columns run past the edge: it scrolls, by keys too. */}
+        <div role="region" aria-label={caption} tabIndex={0} className="relative overflow-x-auto">
+          <table className="text-body-dense mt-2 w-full border-collapse">
+            <caption className="sr-only">{caption}</caption>
+            <thead>
+              <tr className="border-border text-text-muted text-caption border-b">
+                <th scope="col" className="py-2 pr-3 text-left font-medium">
+                  {stepLabel}
                 </th>
                 {drawn.map((line) => (
-                  <td key={line.name} className="py-2 pl-3 text-right tabular-nums">
-                    {line.points[i]?.text}
-                  </td>
+                  <th
+                    key={line.name}
+                    scope="col"
+                    className="py-2 pl-3 text-right font-medium break-words"
+                  >
+                    {line.name}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {steps.map((step, i) => (
+                <tr key={step} className="border-border border-b last:border-b-0">
+                  <th scope="row" className="py-2 pr-3 text-left font-normal">
+                    {step}
+                  </th>
+                  {drawn.map((line) => (
+                    <td key={line.name} className="py-2 pl-3 text-right tabular-nums">
+                      {line.points[i]?.text}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     </figure>
   );

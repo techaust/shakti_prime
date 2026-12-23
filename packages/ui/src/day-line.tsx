@@ -102,7 +102,7 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
     );
   };
   return (
-    <div className="relative hidden md:block">
+    <div className="relative hidden @2xl:block">
       <div aria-hidden className="grid grid-cols-[6.5rem_minmax(0,1fr)]">
         <div className="text-text-subtle text-caption relative col-start-2 h-10">
           {now === undefined ? null : (
@@ -118,7 +118,12 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
           {hours.map((hour) => (
             <span
               key={hour.at}
-              className="absolute top-5 -translate-x-1/2 whitespace-nowrap tabular-nums"
+              className={join(
+                'absolute top-5 whitespace-nowrap tabular-nums',
+                // The first and the last stay over the line instead of half past its end.
+                hour.at > from && hour.at < to && '-translate-x-1/2',
+                hour.at >= to && '-translate-x-full',
+              )}
               style={{ left: percent(placeOf(hour.at, from, to)) }}
             >
               {hour.text}
@@ -126,6 +131,17 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
           ))}
         </div>
       </div>
+      {/* Under the marks, so that it never runs through their words. */}
+      {now === undefined ? null : (
+        <div aria-hidden className="pointer-events-none absolute top-9 right-0 bottom-0 left-26">
+          <span
+            className="bg-sun absolute inset-y-0 w-0.5 -translate-x-1/2"
+            style={{ left: percent(placeOf(now.at, from, to)) }}
+          >
+            <span className="bg-sun ring-sun/25 absolute -top-1 left-1/2 size-3 -translate-x-1/2 rounded-full ring-4" />
+          </span>
+        </div>
+      )}
       {lanes.map((lane) => {
         const { placed, rows } = placeMarks(lane.items.filter(isTimed), from, to);
         const allDay = lane.items.filter((mark) => !isTimed(mark));
@@ -140,7 +156,7 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
             </p>
             <div className="min-w-0">
               {allDay.length === 0 ? null : (
-                <ul aria-labelledby={id} className="flex flex-wrap gap-1.5 pt-1.5">
+                <ul aria-labelledby={id} className="relative z-1 flex flex-wrap gap-1.5 pt-1.5">
                   {allDay.map((mark) => (
                     <li key={mark.id} className="max-w-full">
                       {body(mark)}
@@ -151,7 +167,11 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
               {placed.length === 0 && allDay.length > 0 ? (
                 <div className="h-1.5" />
               ) : (
-                <ul aria-labelledby={id} className="relative" style={{ height: rem(rows * ROW) }}>
+                <ul
+                  aria-labelledby={id}
+                  className="relative z-1"
+                  style={{ height: rem(rows * ROW) }}
+                >
                   {placed.map(({ item, row, left, width }) => (
                     <li
                       key={item.id}
@@ -174,16 +194,6 @@ function WideLine({ from, to, hours, now, lanes, linkAs: Link = 'a' }: DayLinePr
           </div>
         );
       })}
-      {now === undefined ? null : (
-        <div aria-hidden className="pointer-events-none absolute top-9 right-0 bottom-0 left-26">
-          <span
-            className="bg-sun absolute inset-y-0 w-0.5 -translate-x-1/2"
-            style={{ left: percent(placeOf(now.at, from, to)) }}
-          >
-            <span className="bg-sun ring-sun/25 absolute -top-1 left-1/2 size-3 -translate-x-1/2 rounded-full ring-4" />
-          </span>
-        </div>
-      )}
     </div>
   );
 }
@@ -208,7 +218,7 @@ function TallLine({ now, lanes, linkAs: Link = 'a' }: DayLineProps) {
       </li>
     );
   return (
-    <div className="flex flex-col gap-2 md:hidden">
+    <div className="flex flex-col gap-2 @2xl:hidden">
       <ol className="before:bg-border relative before:absolute before:inset-y-3 before:left-2 before:w-px before:-translate-x-1/2">
         {passed === 0 ? sun : null}
         {marks.map(({ mark, lane }, i) => (
@@ -269,15 +279,15 @@ function Row({ after, children }: { after: ReactNode; children: ReactNode }) {
 
 /**
  * The day as a line (docs/08-design-system.md §6): what is done, what is late and what is to come,
- * with the sun at the present hour, the only place it stands. From `md` up it runs sideways, a
- * lane for each kind of work; on a phone it runs down the hours as one list. Both are plain
+ * with the sun at the present hour, the only place it stands. Where it has the room of a page it
+ * runs sideways, a lane for each kind of work; on a phone it runs down the hours as one list. Both are plain
  * markup placed by numbers, so the server draws it with no script, and a mark that is a link takes
  * the keyboard's focus by itself.
  */
 export function DayLine(props: DayLineProps) {
   const empty = props.lanes.every((lane) => lane.items.length === 0 && lane.more === undefined);
   return (
-    <div role="group" aria-label={props.label}>
+    <div role="group" aria-label={props.label} className="@container">
       {empty ? (
         <p className="text-text-muted">
           {props.now === undefined ? null : (

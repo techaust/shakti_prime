@@ -23,7 +23,7 @@ export function PageTabs({
   return (
     <nav
       aria-label={label}
-      className="border-border overflow-x-auto border-b [scrollbar-width:none]"
+      className="border-border relative overflow-x-auto border-b [scrollbar-width:none]"
     >
       <ul className="flex gap-5">{children}</ul>
     </nav>

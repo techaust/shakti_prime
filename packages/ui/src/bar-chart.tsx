@@ -42,7 +42,7 @@ export function BarChart({
     width: percent(Math.abs(place(value) - nought)),
   });
   return (
-    <figure className="flex min-w-0 flex-col gap-3">
+    <figure className="@container flex min-w-0 flex-col gap-3">
       <figcaption>
         <p className="font-semibold">{caption}</p>
         <p className="text-text-muted">{summary}</p>
@@ -62,8 +62,8 @@ export function BarChart({
                 {bar.name}
               </th>
               <td className="py-1.5">
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                  <span aria-hidden className="flex min-w-0 grow basis-24 flex-col gap-0.5">
+                <span className="flex flex-col gap-0.5 @md:flex-row @md:items-center @md:gap-3">
+                  <span aria-hidden className="flex min-w-0 grow flex-col gap-0.5">
                     <span className="relative h-4">
                       <span
                         className={join(
@@ -82,7 +82,7 @@ export function BarChart({
                       </span>
                     )}
                   </span>
-                  <span className="w-28 text-right">
+                  <span className="@md:w-36 @md:text-right">
                     <span className="font-medium tabular-nums">{bar.text}</span>
                     {bar.before === undefined ? null : (
                       <span className="text-text-muted text-caption block tabular-nums">

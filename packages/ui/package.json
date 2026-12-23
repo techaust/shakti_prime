@@ -20,6 +20,7 @@
     "./failed-state": "./src/failed-state.tsx",
     "./figure": "./src/figure.tsx",
     "./filter-toggle": "./src/filter-toggle.tsx",
+    "./join": "./src/join.ts",
     "./line-chart": "./src/line-chart.tsx",
     "./more-menu": "./src/more-menu.tsx",
     "./notice-band": "./src/notice-band.tsx",

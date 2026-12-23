@@ -7,7 +7,7 @@ import {
   WaitsIcon,
   WentWrongIcon,
 } from './icons';
-import { join } from './join';
+import { join, roomForButtons } from './join';
 
 /** The look that `NoticeBand` and `WaitBand` share; the two say what each one means. */
 export type BandLook = 'you' | 'others' | 'plain' | 'done' | 'failed';
@@ -46,16 +46,22 @@ export function Band({
       role={look === 'failed' || look === 'done' ? ROLE[look] : undefined}
       className={join('flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl px-4 py-3.5', box)}
     >
-      <div className="flex min-w-0 grow basis-64 items-start gap-2.5">
+      <div className="flex min-w-0 grow basis-64 flex-wrap items-start gap-2.5">
         <Icon aria-hidden className={join(ICON_SIZE.menu, icon, 'mt-px shrink-0')} />
-        <div className="min-w-0 break-words">
+        {/* With large text on a small phone the words go under the icon and keep their width. */}
+        <div className="min-w-0 grow basis-0 break-words max-md:basis-40">
           <p className="text-text font-semibold">{title}</p>
           {detail === undefined ? null : <p className={second}>{detail}</p>}
           {who === undefined ? null : <p className={join('text-body-dense', second)}>{who}</p>}
         </div>
       </div>
       {action === undefined ? null : (
-        <div className="flex shrink-0 flex-wrap gap-2 max-md:w-full max-md:[&>*]:grow">
+        <div
+          className={join(
+            'flex shrink-0 flex-wrap gap-2 max-md:w-full max-md:[&>*]:grow',
+            roomForButtons,
+          )}
+        >
           {action}
         </div>
       )}

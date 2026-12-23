@@ -118,11 +118,11 @@ const words = (markup: string) =>
     .trim();
 
 describe('DayLine', () => {
-  const [wide = '', phone = ''] = draw().split('<div class="flex flex-col gap-2 md:hidden">');
+  const [wide = '', phone = ''] = draw().split('<div class="flex flex-col gap-2 @2xl:hidden">');
 
   it('is plain markup with no script: a named group with both forms', () => {
-    expect(wide).toMatch(/^<div role="group" aria-label="Your day">/);
-    expect(wide).toContain('hidden md:block');
+    expect(wide).toMatch(/^<div role="group" aria-label="Your day" /);
+    expect(wide).toContain('hidden @2xl:block');
     expect(phone).not.toBe('');
   });
 
@@ -154,8 +154,9 @@ describe('DayLine', () => {
   it('stands the sun first before the day starts and last after it, and nowhere on another day', () => {
     const only = (now: number) =>
       words(
-        draw({ now: { at: now, text: 'Now' }, lanes: lanes.slice(0, 1) }).split('md:hidden">')[1] ??
-          '',
+        draw({ now: { at: now, text: 'Now' }, lanes: lanes.slice(0, 1) }).split(
+          '@2xl:hidden">',
+        )[1] ?? '',
       );
     expect(only(at(7))).toMatch(/^Now 9:00/);
     expect(only(at(19))).toMatch(/To come Now Visits: and 3 more$/);

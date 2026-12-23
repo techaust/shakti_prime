@@ -14,7 +14,7 @@ import { getMessages, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
 import { ControlsPreview } from '../../../components/design/controls-preview';
-import { PartsGallery } from '../../../components/design/parts-gallery';
+import { PartsGallery, WideParts } from '../../../components/design/parts-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
 import { PrintPreview } from '../../../components/design/print-preview';
@@ -123,6 +123,7 @@ export default async function DesignPage() {
           />
         ))}
       </div>
+      <WideParts />
       <PrintPreview copy={copy} quoteHtml={quoteDoc.html} labelHtml={labelHtml} />
     </Page>
   );
@@ -243,7 +244,11 @@ async function ThemePanel({
                     lineHeight: `var(--font-${role}-line)`,
                     fontWeight: font.weight,
                   }}
-                  className={role === 'numeric' || role === 'figure' ? 'tabular-nums' : undefined}
+                  className={
+                    role === 'numeric' || role === 'figure'
+                      ? 'break-words tabular-nums'
+                      : 'break-words'
+                  }
                 >
                   {role === 'numeric' || role === 'figure' ? t('numericSample') : t('typeSample')}
                 </span>

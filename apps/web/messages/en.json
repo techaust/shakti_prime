@@ -1743,6 +1743,7 @@
       "terms": "The terms of sale are not recorded yet."
     },
     "parts": {
+      "wide": "With the width of a page",
       "icons": "Icons",
       "iconsNote": "Each stands beside its word. One picture means one thing on every screen.",
       "icon": {

@@ -13,6 +13,7 @@ import {
 import { Field } from './field';
 import { NeedsYouIcon } from './icons';
 import { Textarea } from './input';
+import { roomForButtons } from './join';
 import type { QuestionProps } from './question';
 
 /** What is asked: its words, its reason and its two buttons. It is made anew at each opening. */
@@ -80,7 +81,7 @@ function Asked({
           <span>{error}</span>
         </p>
       )}
-      <DialogFooter>
+      <DialogFooter className={roomForButtons}>
         <Button
           ref={keep}
           variant="secondary"

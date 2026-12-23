@@ -107,7 +107,7 @@ export function RadioField<V extends string>({
 
 /** A choice drawn as a small box: a chip of `RadioField`, or a `FilterToggle`. */
 export const chipClasses =
-  'h-control max-md:h-control-phone relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 font-medium whitespace-nowrap transition-colors duration-(--motion-fast) ease-out';
+  'h-control max-md:min-h-control-phone relative inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-3 font-medium whitespace-nowrap max-md:h-auto max-md:py-1 max-md:whitespace-normal transition-colors duration-(--motion-fast) ease-out';
 
 /** The box while it is not chosen, and once it is; the tick beside its words says so too. */
 export const chipLook = (on: boolean) =>

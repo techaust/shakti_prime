@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { join } from './join';
+import { join, roomForButtons } from './join';
 
 /**
  * Things for a person to do, one line each (docs/08-design-system.md §6): what it is, a second line
@@ -39,7 +39,7 @@ export function TodoItem({
   const late = lateText !== undefined;
   return (
     <li className="border-border flex flex-wrap items-center gap-x-3 gap-y-2 border-b py-3 last:border-b-0">
-      <div className="flex min-w-0 grow basis-56 items-center gap-3">
+      <div className="flex min-w-0 grow basis-56 flex-wrap items-center gap-3">
         {icon === undefined ? null : (
           <span
             aria-hidden
@@ -51,7 +51,7 @@ export function TodoItem({
             {icon}
           </span>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 grow basis-0 max-md:basis-28">
           <p className="font-medium break-words">{title}</p>
           {detail === undefined && !late ? null : (
             <p className="text-text-muted text-body-dense break-words">
@@ -62,7 +62,9 @@ export function TodoItem({
           )}
         </div>
       </div>
-      {action === undefined ? null : <div className="shrink-0">{action}</div>}
+      {action === undefined ? null : (
+        <div className={join('max-w-full shrink-0', roomForButtons)}>{action}</div>
+      )}
     </li>
   );
 }
