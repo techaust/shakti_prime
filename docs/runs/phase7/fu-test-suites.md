@@ -299,10 +299,14 @@ Reviewed at `56eb032b1`. The review is not finished; "Still to run" lists what i
 - `readonly_reporter` given a policy on `proformas`, a grant on `tally_vouchers` and `app.recon_waiting()`: both signed-in cases and both catalogue cases. Given `app.target_actuals()`: the `targets.test.ts` case.
 - `expected_qty` granted to `app_user`: both of its cases. `app.stock_count_review()` raising `22023`: the control, every principal's case and the holder case.
 
+- `app.subsidy_applications_guard()` counting the server's day (sessions at UTC-12): two cases fail, and none of the 19 in the suite as it was. Letting India's tomorrow through: one fails.
+- The Tally commands and `admin.flag.set` without their own refusal, the database's left in: three cases fail. The five definers without theirs, the commands' left in: the domain cases pass, so each layer has its own proof.
+- The stock fixture removing nothing: both of its cases fail.
+
 **Checked:** the db suite on the slice's code, 110 files and 3,564 passed, as reported.
 
 **India's day:** the five db files (279 cases) pass at 07:42 UTC, where the server's day is India's, and again with the database's sessions set to UTC-12, where the server's day was one behind India's, as it is after 18:30 UTC.
 
-**Still to run:** the stock fixture's leftovers, the commands' own refusals, points 5 and 6 under load, the case names before and after, and the domain and web suites.
+**Still to run:** the stock fixture's leftovers, points 5 and 6 under load, the case names before and after, and the domain and web suites.
 
 **Journeys not run:** `tally.spec.ts`, `tally-releases.spec.ts` and `tally-read-again.spec.ts` use the changed commands. By reading, their Executive holds all four companies and picks none, so acts for the whole group.
