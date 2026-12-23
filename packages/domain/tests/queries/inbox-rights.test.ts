@@ -321,9 +321,10 @@ describe('what each role is offered', () => {
       write(
         (
           tx,
-        ) => tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id, created_at)
-          values (${newId()}, ${COMPANY}, ${threadId}, ${direction}, ${body === null ? 'media' : 'text'},
-                  ${body}, ${`inbox-rights-${newId()}`}, now() + ${at}::interval)`,
+        ) => tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked, provider_message_id, status, sent_by, created_at)
+          values (${newId()}, ${COMPANY}, ${threadId}, ${direction}, ${body === null ? 'media' : 'text'}, ${body},
+                  ${`inbox-rights-${newId()}`}, ${direction === 'outbound' ? 'sent' : null},
+                  ${direction === 'outbound' ? caller.id : null}, now() + ${at}::interval)`,
       );
     await write(async (tx) => {
       await tx`insert into whatsapp_threads (id, entity_id, channel_id, account_id, opportunity_id, created_by)
