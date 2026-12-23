@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): workers, spend limits, permissions |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 15, Opus 5.6 at high (lanes 455 and 502 to the early check, lane 536 to done) |
-| State | done: points 1, 3 and 4, and point 2 without one spoken line (see the report) |
-| Next step | review, then prep (the two pictures named in the report) |
+| State | review findings fixed (seat 10, lane 639); the journeys still to run |
+| Next step | the journeys on a fresh database, then prep (the two pictures named in the report) |
 
 ## Brief
 When live voice, speech or transcription fails, the screen blames the network or says nothing. Read the V1, V2, VC1 and A2 run files and INCIDENTS §17 and §18 first. The items come from [STATUS's open follow-ups](../../10-status.md#open-follow-ups). **Needs:** nothing unmerged.
@@ -40,6 +40,45 @@ When live voice, speech or transcription fails, the screen blames the network or
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 23-12-2026, seat 10, lane 639: fixes, the journeys still to run
+All nine findings are fixed and the spoken line is in. The journeys wait for a fresh database.
+
+| # | What changed | Its test |
+|---|---|---|
+| 1 | `readMessage()` in `livekit-room.ts` passes `command` to the page | One valid message of every type, in a list that does not compile until a new type is added |
+| 2 | A call's summary is kept and filed under the call, not the event | Try again, then the dial's event again, with a note the filter refuses: speech 1, model 1, one inbox item. It fails with the old key |
+| 3 | A try-again an hour old, with no transcript and no run holding the call, reads as failed and can be asked again (`CALL_TRANSCRIPT_REQUEST_MINUTES`; the query and `app.retry_call_transcript()`) | Both sides of the hour, held and not held, in db and in domain |
+| 4 | The lead's ruling: in a Command talk the box reads **Type what to set up**, and says that what is typed is a task like what is said. No change to what the worker does with it | The worker's real responder, typed beside spoken: the same masked words, filing, refusals (not allowed, time past, too many) and end at the day's spend. The box in all three modes. A new journey for it; the journey of a question typed outside a talk stands |
+| 5 | LiveKit's `lost` counts as weak | `lost` alone, and in turn with `poor` |
+| 6 | At one company, both screens say "Talks across several companies are counted only under All companies." | Both components, and both journeys |
+| 7 | After `other_file`, a run answers `recent` once the summary is there | A hold that runs out in mid-transcription. It fails without the line |
+| 8 | `letRun` is in the button keys | `pnpm copy-lint` |
+| 9 | The stop switch is on for one page load; the talks' journeys load `/voice` until a talk can start (`openVoice`) | The journeys themselves |
+
+**The spoken line:** `voice_speech_failed`, in the approved words, said once when a talk goes over to typing because the speech service failed. A weak connection keeps its own line.
+
+**The merge workflow's rules** (its own jq, over this branch's changed files against `main`): `EVAL_PATHS` answers `false`, `checks_path` answers no file, and no `package.json` changes. A control path answered `true`.
+
+**Checks**
+- `pnpm test:security` in full, on a database only two of its own files had used: db 3,569, domain 2,762, web 750 passed and 3 skipped (the same three as before).
+- Unit tests: contracts 377, domain 4,252, db 208, web 1,763 passed and 1 skipped, voice-agent 71, voice 51, ui 110, tokens 146, copy-lint 20, tally-connector 148 passed and 1 skipped.
+- `pnpm lint` (whole repository), `pnpm typecheck`, `pnpm format:check`, `pnpm copy-lint`: passed. Lint ran before one last edit to `agents.spec.ts` and `integrations.spec.ts`.
+- `pnpm build` and `pnpm --filter web js-budget`: passed. **`/voice` is still 205.9 kB of 206**, Integration health 257.6 of 258, Admin › Agents 246.8 of 247. No limit was raised.
+- `pnpm db:docs` changed nothing. `check-doc-links.py`: one finding, this run file linked from nowhere, as before.
+- **Plan** of the changed read (`EXPLAIN (ANALYZE, BUFFERS)` as the tables' owner, 200 calls of 50,157, rolled back): bitmap scan on `provider_calls_pkey`, 0.38 ms.
+
+**Pictures to make again (prep lane):** `admin-agents` and `integration-health`, in all three projects, as named before; both are taken at one company, so both also gain the new sentence. No other picture should change: no picture shows a Command talk's text box.
+
+**Migrations:** this branch's `0415_fu_voice_fallbacks_rls` was edited in place, since it is not on `main`; the numbers are as they were. All migrations applied to an empty database.
+
+**Assumptions**
+- The one-hour rule is safe against QStash's later tries: one that still comes finds the call held or done, and pays nothing.
+- The brief's checklist line on typed commands was corrected to the ruling, as the review asked.
+
+**Left open**
+- The stop switch can still meet a talk's journey in the moment that journey ends a talk and reads its minutes again. The window is one page load. Not seen; not tested.
+- The cards' heading still says "from what you said" for typed words too. Changing it alters the `voice-command` pictures, so I left it.
 
 ### 23-12-2026, seat 15: done (lane 536)
 Points 1, 3 and 4 are built, and point 2 except one spoken line. This adds to the early check below and settles its first two "Uncertain" items.
