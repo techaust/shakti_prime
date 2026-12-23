@@ -190,10 +190,10 @@ describe('a value the types would refuse', () => {
     for (const [key, message] of MESSAGES) {
       const { names, counts, moments, tags } = namesOf(message);
       if (names.length === 0) continue;
-      const values = {
-        ...Object.fromEntries(
+      const values: Values = {
+        ...Object.fromEntries<unknown>(
           names
-            .map((name) => [
+            .map((name): [string, unknown] => [
               name,
               moments.has(name) ? new Date('2026-12-22T19:30:00Z') : odd(name, counts.has(name)),
             ])
@@ -231,8 +231,11 @@ describe('a value the types would refuse', () => {
     expect(say([leads], { v: '0' })).toBe('No leads');
     expect(say([leads], { v: null })).toBe('0 leads');
     expect(say(['For ', ['name'], '.'], { name: null })).toBe('For .');
-    expect(() => say(['For ', ['name'], '.'], {})).toThrow('name');
-    expect(() => say(['For ', ['name'], '.'])).toThrow('name');
+    // In production next-intl's own formatter would write "undefined" here; its development copy,
+    // which the tests load, throws. A stand-in shows that the reading of the value throws in both.
+    const production = lenient((_, __, values) => `For ${String(values?.name)}`);
+    expect(() => production('k', ['For ', ['name']], {}, options())).toThrow('name');
+    expect(() => production('k', ['For ', ['name']], undefined, options())).toThrow('name');
   });
 });
 

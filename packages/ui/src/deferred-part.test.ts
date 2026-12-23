@@ -3,7 +3,7 @@ import { createDeferredPart, type Place } from './deferred-part';
 
 /** A stand-in for an element: it holds itself and the names it is given. */
 const place = (...inside: string[]): Place => ({
-  contains: (node) => inside.includes(String(node)),
+  contains: (node) => inside.includes(node as unknown as string),
 });
 const button = place('button', 'its icon');
 
