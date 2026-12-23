@@ -54,7 +54,7 @@ import {
   removeHomeDay,
   seedHomeDay,
   type HomeDayData,
-} from '../fixtures/home-day-data';
+} from '@shakti/db/testing';
 
 // Home's day (docs/runs/phase7/vs-home.md): every read by role (who is refused, who is answered),
 // by company (another company's rows never seen, rights in one company only, another role in each)
@@ -210,7 +210,7 @@ const READS: Record<
   },
   homeUnpricedLists: {
     run: (c) => homeUnpricedLists(c, {}, NOW),
-    roles: except('field_engineer', 'hr_admin'),
+    roles: except('inventory_manager', 'field_engineer', 'hr_admin'),
   },
   homePastDue: {
     run: (c) => homePastDue(c, {}, NOW),

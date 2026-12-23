@@ -1419,32 +1419,7 @@
       },
       "range": "{from} to {to}",
       "of": "{actual} of {target}",
-      "ofShort": "of {target} ({percent}%)",
       "met": "Target met"
-    },
-    "caller": {
-      "queueHeading": "Your calls",
-      "callsToday": "Calls today",
-      "due": "Calls due now",
-      "late": "First calls late",
-      "waiting": "Leads waiting",
-      "openQueue": "Open your calls",
-      "targetsHeading": "Your targets",
-      "targetsEmpty": "No target is set for you yet. Your team lead sets your targets, and they show here with your progress."
-    },
-    "lead": {
-      "teamHeading": "Your team",
-      "periodLabel": "Period",
-      "setTargets": "Set targets",
-      "noTeam": "You are not in a team yet. Ask an Executive to add you to one.",
-      "teamTargets": "Targets of {team}",
-      "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
-      "noCallers": "No callers in this team yet.",
-      "leaderboardCaption": "Callers of your team with their {metric} for {period}, each against their target",
-      "rank": "Rank",
-      "caller": "Caller",
-      "queuesHeading": "Queues of your team",
-      "rankBy": "Rank by"
     },
     "manager": {
       "responseHeading": "First calls",
@@ -1673,7 +1648,7 @@
       "nobody": "{count, plural, one {# has no owner} other {# have no owner}}",
       "step": "a step",
       "nextCallback": "{who}: call back {when}",
-      "nextCallbackDetail": "Your next callback today or later.",
+      "nextCallbackDetail": "Your next callback.",
       "toCall": "{count, plural, one {# lead to call} other {# leads to call}}",
       "toCallDetail": "Your queue has them in the order to call.",
       "suggestions": "{count, plural, one {# suggestion from the assistants} other {# suggestions from the assistants}}",
@@ -1826,8 +1801,7 @@
       "teamMonth": "Team target this month",
       "none": "No target is set for you yet. An Executive, the General Manager or your team lead sets it.",
       "teamNone": "No target is set for the team yet.",
-      "left": "{count, plural, =0 {Today is the last day.} one {# day left after today.} other {# days left after today.}}",
-      "kwText": "{actual} of {target} kW"
+      "left": "{count, plural, =0 {Today is the last day.} one {# day left after today.} other {# days left after today.}}"
     },
     "callers": {
       "title": "Callers",
@@ -1838,7 +1812,8 @@
       "sort": "Sort by",
       "most": "most first",
       "period": "Period",
-      "empty": "No callers in this team yet."
+      "empty": "No callers in this team yet.",
+      "noTeam": "You are not in a team yet. Ask an Executive to add you to one."
     },
     "week": {
       "title": "This week so far",

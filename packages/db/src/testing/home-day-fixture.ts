@@ -1,12 +1,6 @@
 import { newId, type Principal, type StaffRoleKey } from '@shakti/contracts';
-import {
-  asMigrator,
-  createTestPrincipal,
-  createTestTeam,
-  inLetters,
-  tierId,
-} from '@shakti/db/testing';
-import type { asMigrator as AsMigrator } from '@shakti/db/testing';
+import { asMigrator, createTestPrincipal, createTestTeam, tierId } from './index';
+import { inLetters } from './tag';
 
 // The fixture of Home's day (docs/runs/phase7/vs-home.md): one company's leads, callbacks, chats,
 // quotes, orders, payments, projects, visits, dispatches, purchase orders, a price list and people,
@@ -15,7 +9,7 @@ import type { asMigrator as AsMigrator } from '@shakti/db/testing';
 // of the company are read before and after. Every row goes again with `removeHomeDay()`; every value
 // is synthetic, never a client's.
 
-type Tx = Parameters<Parameters<Parameters<typeof AsMigrator>[0]>[0]['begin']>[1] extends (
+type Tx = Parameters<Parameters<Parameters<typeof asMigrator>[0]>[0]['begin']>[1] extends (
   tx: infer T,
 ) => unknown
   ? T

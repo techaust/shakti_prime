@@ -57,7 +57,6 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
   if (!queues.ok) return <FailedPart part="callers" failure={queues.failure} />;
   const t = await getTranslations('home.callers');
   const p = await getTranslations('home.progress');
-  const lead = await getTranslations('home.lead');
   const names = await getTranslations('targets.metric');
   return (
     <Section title={t('title')}>
@@ -70,7 +69,7 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
           href: callersHref(value, metric),
         }))}
       />
-      {teams.data.length === 0 ? <p className="text-text-muted">{lead('noTeam')}</p> : null}
+      {teams.data.length === 0 ? <p className="text-text-muted">{t('noTeam')}</p> : null}
       {teams.data.map((team) => {
         const queueOf = (callerId: string) =>
           queues.data.find((q) => q.callerId === callerId && q.entityId === team.entityId);
