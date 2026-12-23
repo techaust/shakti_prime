@@ -11,14 +11,6 @@
  ],
  "2": [
   {
-   "lane": 521,
-   "role": "review",
-   "branch": "fix/fu-sales-assistants",
-   "run_file": "docs/runs/phase7/fu-sales-assistants.md",
-   "done_when": "review: fu-sales-assistants done",
-   "note": "Tier B, one review. Your time on: sent_at's guard and every way a quote is sent; the report's figures against the lists for each role; the call bar staying with its own lead through every change of lead, tab and a slow load, and an outcome never saved on another; the filter still passing ordinary names while refusing look-alike words."
-  },
-  {
    "lane": 531,
    "role": "build",
    "branch": "fix/fu-shell-search",
@@ -29,12 +21,13 @@
  ],
  "3": [
   {
-   "lane": 519,
-   "role": "review",
-   "branch": "fix/fu-ci-journeys",
-   "run_file": "docs/runs/phase7/fu-ci-journeys.md",
-   "done_when": "review: fu-ci-journeys done",
-   "note": "Two independent reviews, yours the first (seat 12 makes the other on its own branch). Your part is that nothing is checked less: every spec once per pull request and none twice; the gathering job named Security suite (real Postgres) failing for a part that failed, was skipped, cancelled or timed out; the ruleset's six names; automerge.yml reading the whole run; the masks of point 5 hiding no more than before; the two flakes fixed at their cause and by no wait or retry."
+   "lane": 555,
+   "role": "prep",
+   "branch": "fix/fu-field-jobs",
+   "run_file": "docs/runs/phase7/fu-field-jobs.md",
+   "wait_for": "none",
+   "done_when": "report: fu-field-jobs prepped",
+   "note": "SR1 (feat/sr1-sessions-lockout, pull request 444) merges just before this slice and changes the same app. If main does not hold it yet when you start, take origin/feat/sr1-sessions-lockout in as well, after main, and renumber after its 0414. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so. The slice touches one website line only, so expect at most the attendance pictures to change. Run the field app's suites, auth, mobile-auth and attendance first after the merge."
   }
  ],
  "4": [
@@ -73,6 +66,23 @@
    "run_file": "docs/runs/phase7/fu-page-weight.md",
    "done_when": "review: fu-page-weight done",
    "note": "Tier B, one review, on a review branch while seat 4 preps the slice. Your time on what a person could notice: a menu whose code cannot be fetched, keyboard and screen reader on the parts that load late, a first frame that jumps, the compiled messages against the parsed ones with odd values, a class the short table does not know, the theme before paint; and that no limit rose."
+  },
+  {
+   "lane": 556,
+   "role": "fix",
+   "branch": "fix/fu-ci-journeys",
+   "run_file": "docs/runs/phase7/fu-ci-journeys.md",
+   "done_when": "report: fu-ci-journeys fixes",
+   "note": "Both reviews are in: seat 3's in this file, seat 12's in the same file on review/fu-ci-journeys-2 (copy it into the Review section first). Take main in first, since main now holds fu-dev-scripts. Fix every finding of medium or higher of both, and the low ones that are a few lines. On seat 12's 2, the limits must hold in time: the job's limit leaves room for its measured set-up. On its 3, a list of files that LOAD_PATHS must name includes ci.yml's own job, the lockfile and the test clock. On its 4, by the lead's word: every action must answer as expected at least once and no more than one answer in a hundred may be unexpected, so one dropped connection never holds up a merge."
+  },
+  {
+   "lane": 557,
+   "role": "prep",
+   "branch": "fix/fu-ci-journeys",
+   "run_file": "docs/runs/phase7/fu-ci-journeys.md",
+   "wait_for": "report: fu-ci-journeys fixes",
+   "done_when": "report: fu-ci-journeys prepped",
+   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "7": [
@@ -83,6 +93,14 @@
    "run_file": "docs/runs/phase7/fu-projects-truth.md",
    "done_when": "review: fu-projects-truth done",
    "note": "Tier B, one review. Your time on: a home rooftop project's visit from the queue to done, for the right engineer only, at each stage and after the project ends; the guard from main's latest; what else reads a visit's step and may now find none; filing a paper; every new question naming what it ends."
+  },
+  {
+   "lane": 543,
+   "role": "brief",
+   "branch": "feat/vs-sales",
+   "run_file": "docs/runs/phase7/vs-sales.md",
+   "done_when": "brief: vs-sales drafted",
+   "note": "A brief for the visual build, not a build: change only the run file, and commit brief: vs-sales drafted. Read docs/runs/phase7/visual-build.md first (on docs/design-approved until it is on main), then the drawing's pages and reports your outline names, the audit, and the screens' code as the fix slices leave it (their branches fix/fu-*). In place of the phase design named in your prompt, write the brief in the form of docs/runs/phase7/vs-kit.md on feat/vs-kit: the numbered points, screen by screen, each saying what changes for the person and which part of the kit it uses; every query that is missing with its cost; every new function of the drawing marked as such; what the drawing shows that the product cannot do, and what to do instead; the journeys and pictures; Files owned and Do not touch, so that no two area slices meet; the early check; the review checklist. A slice that would take longer than about a day of building is split in two, and you say where. Mark each choice of your own (lead to confirm)."
   }
  ],
  "8": [
@@ -104,14 +122,6 @@
   }
  ],
  "9": [
-  {
-   "lane": 529,
-   "role": "review",
-   "branch": "review/fu-field-jobs-2",
-   "run_file": "docs/runs/phase7/fu-field-jobs.md",
-   "done_when": "review: fu-field-jobs-2 done",
-   "note": "Check the fixes of your own findings on this review branch: run each reproduction again, then try to break the fix, the photo kept at the shutter first. Verdict: ready to merge or not."
-  },
   {
    "lane": 533,
    "role": "build",
@@ -139,17 +149,17 @@
    "run_file": "docs/runs/phase7/fu-messaging-controls.md",
    "done_when": "review: fu-messaging-controls done",
    "note": "Tier B, one review. Your time on: nothing passing consent, hours or DND by a switch or a rating; a held message neither lost nor sent twice; the restore and the new-number refusal between companies; the recordings' and stickers' checks fed hostile files; what a person hears, sees and may open; INCIDENTS' lines followed step by step."
+  },
+  {
+   "lane": 545,
+   "role": "brief",
+   "branch": "feat/vs-projects",
+   "run_file": "docs/runs/phase7/vs-projects.md",
+   "done_when": "brief: vs-projects drafted",
+   "note": "A brief for the visual build, not a build: change only the run file, and commit brief: vs-projects drafted. Read docs/runs/phase7/visual-build.md first (on docs/design-approved until it is on main), then the drawing's pages and reports your outline names, the audit, and the screens' code as the fix slices leave it (their branches fix/fu-*). In place of the phase design named in your prompt, write the brief in the form of docs/runs/phase7/vs-kit.md on feat/vs-kit: the numbered points, screen by screen, each saying what changes for the person and which part of the kit it uses; every query that is missing with its cost; every new function of the drawing marked as such; what the drawing shows that the product cannot do, and what to do instead; the journeys and pictures; Files owned and Do not touch, so that no two area slices meet; the early check; the review checklist. A slice that would take longer than about a day of building is split in two, and you say where. Mark each choice of your own (lead to confirm)."
   }
  ],
  "12": [
-  {
-   "lane": 520,
-   "role": "review",
-   "branch": "review/fu-ci-journeys-2",
-   "run_file": "docs/runs/phase7/fu-ci-journeys.md",
-   "done_when": "review: fu-ci-journeys done",
-   "note": "The second of two independent reviews, on a review branch. Your part is the workflow itself: shell, permissions, pinned actions, the time limits in their order, the number of jobs at once for one and for three pull requests, the load harness job's paths and its first real run's risks, the webhook phrases, Dependabot's line; and the journeys that hold only their own rows now, read for what else they could lean on."
-  },
   {
    "lane": 534,
    "role": "build",
@@ -197,6 +207,23 @@
    "run_file": "docs/runs/phase7/fu-inbox-knowledge.md",
    "done_when": "report: fu-inbox-knowledge done",
    "note": "continue. The early check is accepted, its assumptions too. Your questions: (1) yes, a file for the whole group opens in every company: by a narrow definer that answers only a published file whose readers include the caller's role, with its own tests for every role and company, and the files policy left as it is. (2) yes, an archived recording follows the same rule as other archived files. Go on to points 3 to 8 with their journeys."
+  },
+  {
+   "lane": 553,
+   "role": "fix",
+   "branch": "fix/fu-sales-assistants",
+   "run_file": "docs/runs/phase7/fu-sales-assistants.md",
+   "done_when": "report: fu-sales-assistants fixes",
+   "note": "Fix M1 and L1 to L6 of the review, each with its test. L3: an unsaved call of A is kept beside B's, so going back to A still logs it with its recording; if that turns out more than the call bar's own state, say so and leave it. L4: add the Latin letters the review names, with no word or threshold changed. L5: the sentence says what the count holds."
+  },
+  {
+   "lane": 554,
+   "role": "prep",
+   "branch": "fix/fu-sales-assistants",
+   "run_file": "docs/runs/phase7/fu-sales-assistants.md",
+   "wait_for": "report: fu-sales-assistants fixes",
+   "done_when": "report: fu-sales-assistants prepped",
+   "note": "Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
   }
  ],
  "17": [
@@ -209,7 +236,16 @@
    "note": "Tier A, the second of two independent reviews, on a review branch. Your part is the tests: break each rule once and see its case fail; no case dropped, the counts before and after; the control of each definer really reaching its answer; India's day on both sides of 18:30 UTC; the stock fixture leaving nothing; points 5 and 6 without a longer wait hiding a fault."
   }
  ],
- "18": [],
+ "18": [
+  {
+   "lane": 539,
+   "role": "build",
+   "branch": "feat/vs-kit",
+   "run_file": "docs/runs/phase7/vs-kit.md",
+   "done_when": "report: vs-kit early check",
+   "note": "The first slice of the visual build, and the one all others wait for: it comes before any other lane of yours. Stop at the early check."
+  }
+ ],
  "19": [
   {
    "lane": 527,
