@@ -259,7 +259,7 @@ Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 
 1. **One style:** `apps/web/src/print/paper.ts` holds the head, the band of answers, the lines, the totals, the tax for each rate, the cancelled box, the places to sign and the foot. `paper.test.ts` fails when a template writes one of its rules again or uses the accent. The smallest type is 12 px.
 2. **Places to sign:** as the brief's table. A name is printed only from a record; every other thing is a line to write on.
 3. **Page numbers:** "Page 1 of 2" with the company, the paper and its number on every page; the count sheet's come from its own `@page` rules, since the browser prints it. Read back from Chromium's PDF; not tried in another browser.
-4. **Pages:** seven lines fit one page on the quotation and on a proforma of two payments, without a letterhead strip. What closes a paper goes over together with the last line, held for 26 lengths of four papers. With a strip, or with three payments, seven lines take two pages.
+4. **Pages:** seven lines fit one page on the quotation and on a proforma of two payments, without a letterhead strip. What closes a paper goes over together with the last line, held for 26 lengths of four papers. With a strip, or with three payments of which some money came in, seven lines take two pages.
 5. **Quotation:** the price with GST, until when it holds and whom to ask stand first; the tax for each rate is new; the bank account stays on two lines; two signatures.
 6. **Proforma:** what to pay now and how, by `proformaAsk()`; the code to pay, on its four conditions; cancelled in words and red with the day, and nowhere to pay.
 7. **Purchase order:** where, by when and whom to ask first; the shared cancelled box; version 1 stays unmarked; the approver's name at the signature.
@@ -280,7 +280,7 @@ Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 
 | Paper | 1 | 5 | 9 | 10 | What keeps it under 10 |
 |---|---|---|---|---|---|
 | Quotation | 10 | 10 | 9 | 9 | the bank account, which the drawing leaves out, makes the foot full; with a letterhead strip seven lines take two pages |
-| Proforma | 10 | 10 | 9 | 9 | dense at seven lines; a part payment of three takes a second page |
+| Proforma | 10 | 10 | 9 | 9 | dense at seven lines; seven lines and three payments take a second page once some money came in |
 | Delivery challan | 10 | 10 | 9 | 9 | a second page for four lines when it is cancelled; the hub's code stands alone under its address |
 | Purchase order | 10 | 10 | 9 | 9 | not drawn; the lower half is empty on a short order |
 | Count sheet | 10 | 9 | 9 | 8 | many narrow columns; "0 of 0" on an empty count; its screen waits |
